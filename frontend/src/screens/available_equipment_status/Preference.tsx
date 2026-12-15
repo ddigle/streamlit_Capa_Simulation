@@ -1,14 +1,17 @@
 // Purpose: Preference — 입력 비가동(공정 × 생산월 대수).
-// 지금 manual_downtime_tab 과 같은 꼴: 제목 줄(제목 · 곁 ⓘ 풍선 · 바로 뒤 공용 버전 줄) → (잠김이면 자물쇠 표지) → 테두리 상자[저장 줄
-// (「입력 비가동 저장」 · 「되돌리기」 · 저장자 · 변경 메모 — 라벨 없이 칸 안 자리 글) → 알림 칸 → 편집 표] → 저장 이력(테두리 펼침).
-// 칸 고침은 편집 표 바닥(EditGrid)이 서버 편집본(결정 7 — 번호 뒤 초안)으로 보내고, 저장은 그 편집본의 보이는 칸을 버전 대조로 쓴다.
-// 가정 설비 시나리오면 잠근다(지금처럼 상자는 남고 단추 · 칸이 잠김). 「되돌리기」 는 고친 칸이 없어도 늘 선다(지금 앱처럼 —
+// 값은 설비 시나리오마다 따로다(일정 리비전이 든다). 지금 manual_downtime_tab 과 같은 꼴: 제목 줄(제목 · 곁 ⓘ 풍선 · 바로 뒤 「「시나리오」
+// rN · 저장자 · 메모 · 시각」) → (잠김이면 자물쇠 표지) → 테두리 상자[저장 줄(「입력 비가동 저장」 · 「되돌리기」 · 저장자 · 변경 메모 — 라벨 없이
+// 칸 안 자리 글) → 알림 칸 → 편집 표] → 저장 이력(테두리 펼침).
+// 칸 고침은 편집 표 바닥(EditGrid)이 서버 편집본(결정 7 — 번호 뒤 초안)으로 보내고, 저장은 그 편집본의 보이는 칸을 그 시나리오의 새
+// 리비전으로 쓴다(공식이면 바로 공식). 저장한 탭은 새 리비전으로 옮긴다(follow). 지금 보는 리비전이 그 시나리오 최신이
+// 아니면 잠근다(상자는 남고 단추 · 칸이 잠김 — 적던 중에 남이 일정만 저장한 것은 빼고). 「되돌리기」 는 고친 칸이 없어도 늘 선다(지금 앱처럼 —
 // preference-like-now (가), 칸 없음 갈래만 남은 초안이 있을 때). 표에 올리면 표 위 막대(칸 보이기 · 숨기기 · CSV · 찾기 · 전체 화면 —
 // 지금 st.data_editor 막대, 열람 등급은 CSV 없음 — 지금 toolbar_scope)가 선다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError } from '../../api/client.ts'
-import type { Source } from '../../api/queries.ts'
+import { followPair } from '../../api/equipmentScenario.ts'
+import { invalidateSharedData, type Source } from '../../api/queries.ts'
 import type { TableBlock } from '../../api/types.ts'
 import { EditGrid, GridServerError, GridStore, OpSender, discardDraft, draftTransport, type DraftState } from '../../grid/index.ts'
 import { useApp } from '../../state/app.ts'
@@ -24,7 +27,10 @@ import { TEXT } from './text.ts'
 const P = `${SCREEN}@Preference`
 
 type Meta = {
-  version: number
+  /** 화면이 보는 값 — 「설비 시나리오/값 지문」. 바뀌면(다른 시나리오 · 다른 값을 든 리비전) 편집본을 다시 연다. */
+  value: string
+  /** 공식 설비 시나리오인가 — 저장이 되싣는다. */
+  official: boolean
   help: string
   save_help: string
   revert_help: string
@@ -32,8 +38,8 @@ type Meta = {
   /** 넣을 칸이 없는 화면(공정 없는 설비 시나리오 · 달 없음) — 표 · 저장 줄 · 이력 대신 평문 한 줄과 풍선. */
   no_cells?: { text: string; help: string } | null
 }
-type ManualDraft = DraftState & { version: number; dropped: string | null }
-type Loaded = { store: GridStore; sender: OpSender; draftId: string; version: number }
+type ManualDraft = DraftState & { value: string; dropped: string | null }
+type Loaded = { store: GridStore; sender: OpSender; draftId: string }
 type Flash = { kind: 'success' | 'info' | 'warning' | 'error'; text: string }
 
 export function Preference(props: { data: ViewData | undefined; source: Source; onDirty: (dirty: boolean) => void }) {
@@ -56,11 +62,20 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   const [opening, setOpening] = useState(0)
   const [historyOpen, setHistoryOpen] = useState(false)
   const period = source.period ? `${source.period[0]}-${source.period[1]}` : ''
+  const official = meta?.official ?? false
   // 서버가 이 탭 편집본을 모두 잃은 횟수(재시작 · 수명) — 쥔 번호가 없어졌으니 저장된 값으로 새로 연다.
   const lostGen = useApp((state) => state.lostGen)
 
-  // 편집본 열기 — 처음 · 조회기간이 바뀔 때 · 저장 뒤(새 버전) · 서버가 편집본을 잃은 뒤. 같은 사람 · 탭이면 서버가 같은 번호 · 같은 초안을 준다.
+  // 편집본 열기 — 처음 · 조회기간이 바뀔 때 · 다른 값을 보게 될 때(설비 시나리오 바꿈 · 저장 뒤) · 서버가 편집본을 잃은 뒤. 같은 사람 · 탭 ·
+  // 값이면 서버가 같은 번호 · 같은 초안을 준다. 연 편집본이 이미 그 값의 것이면(저장 뒤 화면 값이 뒤따라 옴) 다시 열지 않는다.
+  const value = meta?.value ?? null
+  const openedFor = useRef('')
+  // 저장 줄 아래 알림은 그 저장의 결과다 — 다른 설비 시나리오를 열면 앞 시나리오의 글을 걷는다(제 저장이 값만 바꾼 것은 남긴다).
+  const scenario = value === null ? null : (value.split('/')[0] ?? null)
+  useEffect(() => setFlash(null), [scenario])
   useEffect(() => {
+    const round = `${period}|${opening}|${lostGen}|`
+    if (value === null || openedFor.current === round + value) return
     let alive = true
     send<ManualDraft>('POST', '/equipment/manual-downtime/draft', {}, periodQuery(source))
       .then((state) => {
@@ -68,7 +83,8 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
         const store = new GridStore(state.shell)
         store.replaceDraft(state.draft)
         const sender = new OpSender(store, draftTransport(state.draft_id), { rev: state.rev, gen: state.gen, counts: state.counts })
-        setLoaded({ store, sender, draftId: state.draft_id, version: state.version })
+        openedFor.current = round + state.value
+        setLoaded({ store, sender, draftId: state.draft_id })
         // 남의 저장이 버린 초안 칸 수는 알림창 · Alarm 으로만(지금 `_settle_draft` 의 popup_only — 그 자리에 고칠 입력이 없는 상태 글이라
         // 저장 줄 아래 곁 칸에는 세우지 않는다, 설계 규칙 UI-NTF-03).
         if (state.dropped) notify(state.dropped, 'warning')
@@ -79,9 +95,9 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
     return () => {
       alive = false
     }
-    // 원본 글(period)이 바뀌거나 저장 뒤(opening) · 서버가 편집본을 잃은 뒤(lostGen)에만 다시 연다.
+    // 원본 글(period) · 보는 값(value)이 바뀌거나 저장 뒤(opening) · 서버가 편집본을 잃은 뒤(lostGen)에만 다시 연다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, opening, lostGen])
+  }, [period, opening, lostGen, value])
 
   const subscribe = useMemo(() => (loaded ? loaded.sender.subscribe.bind(loaded.sender) : () => () => {}), [loaded])
   const snapshot = useMemo(() => (loaded ? loaded.sender.snapshot.bind(loaded.sender) : () => null), [loaded])
@@ -99,24 +115,32 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
         expected_rev: loaded.sender.snapshot().rev,
         saved_by: savedBy,
         note,
+        official,
       })
       setFlash({ kind: answer.saved ? 'success' : 'info', text: answer.message })
       if (answer.saved) {
         setNote('')
-        await queryClient.invalidateQueries({ queryKey: [SCREEN] })
-        setOpening((value) => value + 1)
+        // 저장은 그 시나리오의 새 일정 리비전이다(공식이면 공식 발행) — 쌍을 먼저 옮기고, 설비 저장본 · 공식 번호를 읽는 질의를 다시 받게
+        // 한다.
+        followPair(queryClient, answer.follow)
+        void queryClient.invalidateQueries({ queryKey: ['shell'] })
+        await invalidateSharedData(queryClient)
+        setOpening((count) => count + 1)
       }
     } catch (error) {
       const text = error instanceof ApiError ? (error.detail ?? TEXT.failed) : TEXT.failed
       setFlash({ kind: 'warning', text })
-      if (error instanceof ApiError && error.code === 'conflict') {
+      if (error instanceof ApiError && (error.code === 'conflict' || error.code === 'locked')) {
+        // 남이 먼저 이 시나리오의 입력 비가동을 저장했거나(또는 공식이 바뀜) 보는 리비전이 최신이 아니게 됐다 — 잠금 · 배지가 지금
+        // 목록으로 서게 다시 받는다.
+        void queryClient.invalidateQueries({ queryKey: ['shell'] })
         await queryClient.invalidateQueries({ queryKey: [SCREEN] })
-        setOpening((value) => value + 1)
+        setOpening((count) => count + 1)
       }
     } finally {
       setBusy(false)
     }
-  }, [loaded, busy, source, savedBy, note, queryClient])
+  }, [loaded, busy, source, savedBy, note, official, queryClient])
 
   const revert = useCallback(async () => {
     if (!loaded) return

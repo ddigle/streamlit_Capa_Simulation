@@ -743,8 +743,8 @@
   (2026-10-24 사용자 결정 — 두 탭 개편, 2026-10-27 셋째 탭): ① `설비 마스터`(처음 여는 탭 — 설비 마스터 표·작은 편집표 둘·오른쪽 칸 호기 상세/
   새 호기/저장 전 변경/저장 이력, 개편 B1·C — `components/equipment_master_tab.py`, 개편 전 `RawData`) ②
   `Summary`(안쪽 탭 `Main`·`Static 대비 일정` — 라벨 글자는 개편 전 그대로) ③ `Preference`(공정 × 생산월 **입력 비가동대수** —
-  `components/manual_downtime_tab.py`, 설비 `0032` 공용 프로필. 개편 전 같은 이름 탭은 Cut-off 표였다 — 그것은 지금 「가용설비
-  설정」 팝업이다). 공정별 Cut-off 는 사이드바 「가용설비 설정」 상자의 팝업(`equipment_settings_dialog.py` — 2026-11-03 부터
+  `components/manual_downtime_tab.py`, 설비 `0039`. 새 화면은 시나리오마다 따로, 이 페이지는 공식 값. 전 탭의
+  Cut-off 표는 「가용설비 설정」 팝업이다). 공정별 Cut-off 는 사이드바 「가용설비 설정」 상자의 팝업(`equipment_settings_dialog.py` — 2026-11-03 부터
   사이드바 설정 상자 `components/settings_box.py`, 그 전에는 제목 줄 끝 「설정」 단추, 개편 전 `Preference` 탭), Qual 마감
   계산기는 필요 단축 일정 머리의 팝업, 설비 시나리오 목록·리비전·발행은 시나리오 관리 › 설비 시나리오다. 설명은
   `guides/available_equipment_status.md`.

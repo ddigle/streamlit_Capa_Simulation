@@ -36,7 +36,7 @@ vi.mock('./api.ts', async (original) => ({
 
 beforeEach(() => {
   sendMock.mockReset()
-  sendMock.mockImplementation(async () => ({ shell: SHELL, draft: { cells: [], bad: [] }, draft_id: 'md-1', rev: 0, gen: 'g', applied: 0, counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 }, period: [202603, 202604], revision_id: 'r1', version: 1, dropped: null }))
+  sendMock.mockImplementation(async () => ({ shell: SHELL, draft: { cells: [], bad: [] }, draft_id: 'md-1', rev: 0, gen: 'g', applied: 0, counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 }, period: [202603, 202604], revision_id: 'r1', value: 'operations/v1', dropped: null }))
 })
 
 afterEach(cleanup)
@@ -48,7 +48,7 @@ function data(options: { noCells?: { text: string; help: string } | null; locked
     blocks: {
       [`${P}/downtime.heading`]: { items: ['#### :material/event_busy: 월별 비가동대수(입력)'] },
       [`${P}/downtime.caption`]: { items: ['공용 버전 v1'] },
-      [`${P}/downtime.meta`]: { version: 1, help: '도움말', save_help: '저장', revert_help: '되돌리기', locked: options.locked ?? null, no_cells: options.noCells ?? null },
+      [`${P}/downtime.meta`]: { value: 'operations/v1', official: true, help: '도움말', save_help: '저장', revert_help: '되돌리기', locked: options.locked ?? null, no_cells: options.noCells ?? null },
       'available_equipment_status/texts': { note_placeholder: '변경 메모', saved_by_placeholder: '저장자', manual_locked_mark: '입력 비가동 잠김' },
       'available_equipment_status/grades': { manual_downtime: options.editable ?? true },
       [`${P}/history.label`]: { items: ['저장 이력 0건'] },

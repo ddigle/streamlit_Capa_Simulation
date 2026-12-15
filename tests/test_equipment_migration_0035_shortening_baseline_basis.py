@@ -75,15 +75,16 @@ def test_old_baselines_read_as_master_and_new_ones_keep_their_basis(tmp_path: Pa
     before = _table_counts(path)
 
     repository = DuckDBEquipmentRepository(path)
-    assert repository.initialize() == (MIGRATION_VERSION, 36, 37)
-    # 뒤 번호 0036(누적 진척 빈 표 둘) · 0037(넣기 스냅숏 빈 표 셋)도 함께 걸린다 — 이 번호의 표가
-    # 아니라 셈에서 뺀다.
+    assert repository.initialize() == (MIGRATION_VERSION, 36, 37, 39)
+    # 뒤 번호 0036(누적 진척 빈 표 둘) · 0037(넣기 스냅숏 빈 표 셋) · 0039(리비전이 든 입력
+    # 비가동)도 함께 걸린다 — 이 번호의 표가 아니라 셈에서 뺀다.
     later = (
         "shortening_progress_log",
         "shortening_progress_goal",
         "shortening_progress_snapshot",
         "shortening_progress_snapshot_process",
         "shortening_progress_snapshot_unit",
+        "equipment_schedule_manual_downtime",
     )
     after = _table_counts(path)
     assert {table: after[table] for table in later} == dict.fromkeys(later, 0)

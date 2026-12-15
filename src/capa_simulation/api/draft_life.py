@@ -26,8 +26,8 @@
   막는다)을 싣는다. 표지는 처음 실은 뒤 `TOLD_GRACE_SECONDS` 동안 다시 실린다
   (같은 때 나간 다른 상태 응답에 묻히지 않게 — 화면이 id 로 한 번만 받는다).
 - **설비 시나리오 쌍 이어 쓰기**: 쌍은 브라우저 값이라 새로고침하면 기본값으로 돌아간다. 그 탭이
-  저장 안 한 설비 편집을 쥐었고 마지막 설비 고침의 쌍이 기본값이 아니면, 쌍 머리 없이 온 요청을
-  그 쌍으로 읽고(`DraftLife` — `X-Capa-Eq` 가 비었을 때만) 껍데기 상태가
+  저장 안 한 설비 편집이나 입력 비가동을 쥐었고 마지막 그 고침의 쌍이 기본값이 아니면, 쌍 머리 없이
+  온 요청을 그 쌍으로 읽고(`DraftLife` — `X-Capa-Eq` 가 비었을 때만) 껍데기 상태가
   `data.drafts.equipment_pair` 로 알려 화면이 쌍을 들게 한다. 쌍 머리 없이(새 세션 기본값) 고친
   탭은 그 편집이 선 쌍(그때 기본값)을 적어 두고, 남의 저장 · 발행으로 기본값이 옮은 뒤에만 그
   쌍으로 읽는다 — 지금 앱 세션은 첫 회차에 고정한 쌍에 남아 낡은 세션이 되지(「일정 잠김」 ·
@@ -277,6 +277,13 @@ def _equipment_work(user: str, tab: str) -> bool:
     return count > 0 or fab
 
 
+def _manual_source(user: str, tab: str) -> Pair | None:
+    """저장 안 한 입력 비가동 초안이 선 (설비 시나리오, 일정 리비전). 고친 칸이 없으면 None."""
+    from capa_simulation.api.available_equipment_view import manual_draft_source
+
+    return manual_draft_source(user, tab)
+
+
 def losses(user: str, tab: str) -> tuple[str, ...]:
     """그 탭을 버리면 사라지는 것이 있는 갈래(차례는 `FAMILIES`)."""
     from capa_simulation.api import scenario_save
@@ -474,33 +481,57 @@ def _default_selection() -> Pair | None:
         return None
 
 
+def _follows(pair: Pair, default: Pair | None, *, equipment: bool, manual: bool) -> bool:
+    """옮은 기본값에서도 이 탭의 편집이 같은 저장본 위의 고침인가 — 설비 편집(`equipment`)은 일정 쪽
+    내용이, 입력 비가동 초안(`manual`)은 그 값이 같으면 그렇다. 그 사이 공식 발행이 다른 쪽만 바꾼
+    것이면 옛 쌍에 묶지 않고 새 기본값을 따라간다. 설비 DB 를 못 열면 아니다."""
+    if default is None or pair[0] != default[0] or pair[1] is None or default[1] is None:
+        return False
+    from capa_simulation.api import space_editor
+    from capa_simulation.persistence.equipment_cache import get_equipment_repository
+
+    try:
+        repository = get_equipment_repository(str(space_editor.equipment_database()))
+        found = [repository.schedule_revision_summary(item) for item in (pair[1], default[1])]
+    except Exception:  # noqa: BLE001 — 판정 못 하면 그 편집이 선 쌍으로 읽는다.
+        return False
+    before, after = found
+    if before is None or after is None:
+        return False
+    return (not equipment or before.content_id == after.content_id) and (
+        not manual or before.manual_hash == after.manual_hash
+    )
+
+
 def _default_pin(user: str, tab: str) -> Pair | None:
     """쌍 머리 없는 고침이 선 쌍 — 그 탭 설비 편집본을 세운 기본값(시나리오, 일정 리비전). 저장 안
     한 설비 편집이 있을 때만이다(제 저장 뒤 FAB 대기분만 남긴 편집본은 옛 저장본을 든 채라 그 쌍을
-    적으면 제 저장 뒤 옛 리비전으로 읽힌다)."""
+    적으면 제 저장 뒤 옛 리비전으로 읽힌다). 설비 편집이 없으면 입력 비가동 초안이 선 쌍이다."""
     from capa_simulation.api import space_draft
 
     held = space_draft.peek(user, tab)
-    if held is None or held.pair is not None or held.schedule_id is None:
-        return None
-    if not held.unsaved():
-        return None
-    return held.scenario_id, held.schedule_id
+    if held is not None and held.pair is None and held.schedule_id is not None and held.unsaved():
+        return held.scenario_id, held.schedule_id
+    return _manual_source(user, tab)
 
 
 def _resume_pair(key: Key) -> tuple[Pair | None, bool]:
-    """그 탭이 이어 쓸 설비 시나리오 쌍 — 마지막 설비 고침의 쌍이 기본값이 아니고 저장 안 한 설비
-    편집이 아직 있을 때만(쌍 머리 없이 고친 쌍은 기본값이 옮았을 때만). 없어졌으면 쌍 기록을
-    지운다(다음 요청이 다시 보지 않게). 둘째 값은 쌍 머리 없는 고침에서 적은 쌍인가."""
+    """그 탭이 이어 쓸 설비 시나리오 쌍 — 마지막 설비(입력 비가동) 고침의 쌍이 기본값이 아니고 저장
+    안 한 그 편집이 아직 있을 때만(쌍 머리 없이 고친 쌍은 기본값이 다른 값으로 옮았을 때만).
+    없어졌으면 쌍 기록을 지운다(다음 요청이 다시 보지 않게). 둘째 값은 쌍 머리 없는 고침에서 적은
+    쌍인가."""
     with BOOK.lock:
         entry = BOOK.tabs.get(key)
         pair = None if entry is None else entry.pair
         from_default = entry is not None and entry.pair_default
     if pair is None:
         return None, False
-    if _equipment_work(*key):
-        if from_default and pair == _default_selection():
-            return None, False
+    equipment, manual = _equipment_work(*key), _manual_source(*key) is not None
+    if equipment or manual:
+        if from_default:
+            default = _default_selection()
+            if pair == default or _follows(pair, default, equipment=equipment, manual=manual):
+                return None, False
         return pair, from_default
     with BOOK.lock:
         if entry is not None and entry.pair == pair:
@@ -535,7 +566,11 @@ def leave(key: Key, before: dict[str, Any] | None, pair: Pair | None) -> None:
     쌍을 적는다 — 쌍 머리 없는 고침이면 그 편집이 선 기본값 쌍). 처리 중 표지를 내린다."""
     now = _now()
     after = _signature(*key) if before is not None else None
-    moved = before is not None and after is not None and after["equipment"] != before["equipment"]
+    moved = (
+        before is not None
+        and after is not None
+        and any(after[family] != before[family] for family in ("equipment", "manual_downtime"))
+    )
     pinned = _default_pin(*key) if moved and pair is None else None
     with BOOK.lock:
         entry = BOOK.tabs.setdefault(key, _Tab(edited=now, seen=now))

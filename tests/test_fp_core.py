@@ -480,6 +480,20 @@ def test_alerts_drop_volatile_and_page_fields_and_accept_server_text() -> None:
     assert not fp_core.compare(_manifest({"a": left}), _manifest({"a": right}))
 
 
+def test_only_the_manual_downtime_alerts_may_name_their_scope_differently() -> None:
+    """입력 비가동 알림 둘(`RS-05` · `EQ-23`)은 새 앱만 이름표에 설비 시나리오를 적는다 — 글은
+    견준다. 다른 알림의 이름표 차이는 실패다."""
+
+    def differs(code: str, field: str) -> bool:
+        note = {"code": code, "kind": "state", "active": True, "short": "글", "scope_label": "설비"}
+        blocks = [fp_core.alerts_block([one]) for one in (note, {**note, field: "다름"})]
+        return bool(blocks[0]["digest"] != blocks[1]["digest"])
+
+    for code in ("RS-05", "EQ-23"):
+        assert not differs(code, "scope_label") and differs(code, "short")
+    assert differs("RS-04", "scope_label")
+
+
 def test_values_are_not_written_unless_asked() -> None:
     blocks = [
         fp_core.table_block(_frame()),

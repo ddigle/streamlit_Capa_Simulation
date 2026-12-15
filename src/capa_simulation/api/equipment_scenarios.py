@@ -571,10 +571,18 @@ def _equipment_edits(user: str, tab: str, session: Any = None) -> int:
     return count
 
 
+def manual_edits(user: str, tab: str) -> bool:
+    """그 탭의 저장하지 않은 입력 비가동(Preference — 설비 시나리오마다 따로)이 있나. 시나리오를
+    바꾸는 불러오기는 설비 편집처럼 먼저 묻는다."""
+    from capa_simulation.api.available_equipment_view import manual_draft_source
+
+    return manual_draft_source(user, tab) is not None
+
+
 @_handled
 def edits_route(request: Request) -> Response:
-    """그 탭의 저장하지 않은 설비 편집이 있나 — 「이 리비전 불러오기」 의 「변경을 버리고 불러오기」
-    확인(지금 `equipment_scenario_management` DISCARD_KEY)."""
+    """그 탭의 저장하지 않은 설비 편집이나 입력 비가동이 있나 — 「이 리비전 불러오기」 의 「변경을
+    버리고 불러오기」 확인(지금 `equipment_scenario_management` DISCARD_KEY)."""
     from capa_simulation.api import app, space_draft
     from capa_simulation.components.equipment_scenario_management import LOAD_DISCARD_HELP
 
@@ -587,7 +595,7 @@ def edits_route(request: Request) -> Response:
     count = _equipment_edits(user, tab, session)
     return app.envelope(
         {
-            "unsaved": count > 0,
+            "unsaved": count > 0 or manual_edits(user, tab),
             "discard": "변경을 버리고 불러오기",
             "discard_help": LOAD_DISCARD_HELP,
         }
@@ -597,16 +605,23 @@ def edits_route(request: Request) -> Response:
 @_handled
 def edits_discard_route(request: Request) -> Response:
     """그 탭의 설비 편집본(설비 마스터 · Space 배치 — 한 벌)을 버린다 — 확인한 불러오기가 쌍을
-    바꾸기 전에. 저장 안 한 FAB 전체 배치는 설비 시나리오와 무관한 현행값이라 남긴다(지금
-    `select_equipment_scenario` 의 `reset_equipment_drafts(keep_fab=True)` — 새 쌍의 편집본으로
-    옮는다)."""
+    바꾸기 전에. 옮길 설비 시나리오(질의 `scenario`)가 입력 비가동 초안이 선 시나리오와 다르면 그
+    초안도 버린다 — 같은 시나리오의 다른 리비전이면 남긴다(값이 같으면 이어 쓰고, 다르면 Preference
+    가 버린 칸 수를 알린다). 저장 안 한 FAB 전체 배치는 설비 시나리오와 무관한 현행값이라
+    남긴다(지금 `select_equipment_scenario` 의 `reset_equipment_drafts(keep_fab=True)` — 새 쌍의
+    편집본으로 옮는다)."""
     from capa_simulation.api import app, equipment_drafts, space_draft
+    from capa_simulation.api.available_equipment_view import drop_manual_draft, manual_draft_source
 
     user, tab = space_draft.who()
     item = equipment_drafts.BOOK.previous(user, tab)
     if item is not None:
         equipment_drafts.BOOK.close(item.handle.draft_id, user)
     dropped = space_draft.reset(user, tab, keep_fab=True)
+    target = request.query_params.get("scenario")
+    source = manual_draft_source(user, tab)
+    if target and source is not None and source[0] != target:
+        dropped = drop_manual_draft(user, tab) or dropped
     return app.envelope({"discarded": item is not None or dropped})
 
 

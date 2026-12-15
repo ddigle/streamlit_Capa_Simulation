@@ -38,6 +38,7 @@ from capa_simulation.services.equipment_scenario import (
     UNIT_KEY_COLUMN,
     legacy_unit_key,
 )
+from capa_simulation.services.manual_downtime import EMPTY_MANUAL_HASH
 
 MIGRATION_VERSION = 27
 
@@ -275,6 +276,7 @@ def migrated(tmp_path: Path) -> tuple[Path, dict[str, list[tuple[object, ...]]]]
         35,
         36,
         37,
+        39,
     )
     return path, before
 
@@ -798,6 +800,8 @@ def test_the_operations_scenario_lists_its_revisions_and_its_release(
             latest_schedule_revision_id="legacy-r3",
             latest_revision_no=3,
             revision_count=3,
+            latest_manual_hash=EMPTY_MANUAL_HASH,
+            latest_content_revision_id="legacy-r3",
         )
     ]
     assert [

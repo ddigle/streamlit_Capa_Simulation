@@ -33,8 +33,8 @@ NEW_TABLES = (
     "equipment_schedule_layout_mark",
     "equipment_schedule_layout_label",
 )
-# 뒤 번호(설비 0032 — 입력 비가동 대수, 0034 — Space 겹친 순서, 0036 — 누적 진척)가 함께
-# 만드는 빈 표.
+# 뒤 번호(설비 0032 — 입력 비가동 대수, 0034 — Space 겹친 순서, 0036 — 누적 진척, 0039 — 리비전이
+# 든 입력 비가동)가 함께 만드는 빈 표.
 LATER_TABLES = (
     "manual_downtime_profile",
     "manual_downtime",
@@ -45,6 +45,7 @@ LATER_TABLES = (
     "shortening_progress_snapshot",
     "shortening_progress_snapshot_process",
     "shortening_progress_snapshot_unit",
+    "equipment_schedule_manual_downtime",
 )
 _EXPECTED_KEYS = {
     "equipment_schedule_layout_unit": ("schedule_revision_id", "unit_key"),
@@ -124,7 +125,8 @@ def test_a_new_database_gets_three_empty_tables_with_primary_keys_and_no_foreign
             "y_size",
             "layout_display_flag",
         ]
-        assert _columns(connection, "equipment_schedule_revision")[-1] == "layout_hash"
+        # 뒤 번호 0039 가 그 뒤에 입력 비가동 칸 둘을 더한다.
+        assert _columns(connection, "equipment_schedule_revision")[-3] == "layout_hash"
         foreign = connection.execute(
             "SELECT COUNT(*) FROM duckdb_constraints() WHERE constraint_type = 'FOREIGN KEY' "
             "AND table_name LIKE 'equipment_schedule_layout%'"
@@ -185,6 +187,7 @@ def test_a_database_at_0029_moves_nothing_and_reads_the_same(tmp_path: Path) -> 
         35,
         36,
         37,
+        39,
     )
 
     after = _table_counts(path)

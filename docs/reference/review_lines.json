@@ -1211,6 +1211,31 @@
    "answers": []
   },
   {
+   "id": "count-schedule-manual",
+   "plain": "입력 비가동을 일정 리비전마다 옮긴 칸 수 · 이관한 리비전 수 · 지문이 값과 어긋난 리비전 수(기대 0)",
+   "area": "7-8",
+   "source": "scripts/inspect_db_counts.py · 런북 7-8",
+   "keys": [
+    "count:schedule_manual"
+   ],
+   "kind": "conditional",
+   "when": {
+    "tables": [
+     "equipment_schedule_manual_downtime"
+    ],
+    "manual": "버킷 사본의 설비 번호가 처음 39 에 닿는 리뷰에 한 번 더"
+   },
+   "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
+   "hand": 0,
+   "why": "그 표를 만들거나 고치는 설비 마이그레이션이 실린 배포에 싣는다 — 이관이 공용 값을 모든 일정 리비전에 옮겼는지 보는 한 곳이다. 또 버킷 사본의 설비 번호가 처음으로 39 에 닿는 리뷰(직전 전문에서 이 칸이 비어 있던 리뷰)에 한 번 더",
+   "fold": "same",
+   "audit": {
+    "verdict": "조건부",
+    "state": "권장 · 보드 밖"
+   },
+   "answers": []
+  },
+  {
    "id": "new-exception-history",
    "plain": "선언을 판마다 저장하는 표의 행 수를 7-8 첫 줄에 셀지",
    "area": "7-8",

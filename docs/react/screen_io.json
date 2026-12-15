@@ -26737,7 +26737,7 @@
      "layer": "저장소",
      "module": "persistence.equipment_cache",
      "function": "load_merged_equipment_snapshot",
-     "sites": 4
+     "sites": 5
     },
     {
      "layer": "저장소",

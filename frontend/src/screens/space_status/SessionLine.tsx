@@ -30,7 +30,7 @@ function Move(props: {
     try {
       const done = await fetchEquipmentActivation(target.scenario, target.revision)
       if (props.gated) {
-        await discardEquipmentEdits()
+        await discardEquipmentEdits(done.scenario_id)
         appStore.getState().bumpEdits()
       }
       appStore.getState().setEquipment({ scenario: done.scenario_id, revision: done.schedule_revision_id })

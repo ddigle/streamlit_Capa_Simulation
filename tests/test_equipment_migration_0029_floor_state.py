@@ -37,6 +37,8 @@ LATER_TABLES = (
     "shortening_progress_snapshot",
     "shortening_progress_snapshot_process",
     "shortening_progress_snapshot_unit",
+    # 설비 0039 — 일정 리비전이 든 입력 비가동(공용 값이 없는 DB 라 빈 표).
+    "equipment_schedule_manual_downtime",
 )
 
 
@@ -137,6 +139,7 @@ def test_a_database_at_0027_keeps_every_other_row_and_gets_empty_tables(tmp_path
         35,
         36,
         37,
+        39,
     )
 
     after = _table_counts(path)

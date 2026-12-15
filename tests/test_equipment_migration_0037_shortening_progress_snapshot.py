@@ -133,16 +133,21 @@ def test_the_tables_refuse_rows_outside_their_rules(tmp_path: Path, statement: s
 def test_a_database_before_0037_keeps_every_other_row_and_gets_three_empty_tables(
     tmp_path: Path,
 ) -> None:
-    """0036 까지 모두 건 DB 위에 0037 하나만 선다."""
+    """0036 까지 모두 건 DB 위에 0037 이 서고, 그 뒤 번호(설비 0039)가 함께 걸린다."""
     path = tmp_path / "legacy.duckdb"
     build_legacy_database(path)
     _apply_through(path, MIGRATION_VERSION - 1)
     before = _table_counts(path)
     assert not set(NEW_TABLES) & set(before)
 
-    assert DuckDBEquipmentRepository(path).initialize() == (MIGRATION_VERSION,)
+    assert DuckDBEquipmentRepository(path).initialize() == (MIGRATION_VERSION, 39)
 
     after = _table_counts(path)
     assert {table: after[table] for table in NEW_TABLES} == dict.fromkeys(NEW_TABLES, 0)
-    assert {table: count for table, count in after.items() if table not in NEW_TABLES} == before
+    later = {"equipment_schedule_manual_downtime"}
+    assert {
+        table: count
+        for table, count in after.items()
+        if table not in NEW_TABLES and table not in later
+    } == before
     assert DuckDBEquipmentRepository(path).initialize() == ()

@@ -499,13 +499,12 @@ def _write(app: Any, draft: dict[str, Any], key: str, month: str, value: float) 
     return data
 
 
-def test_the_manual_downtime_draft_lives_on_the_server_and_saves_with_the_version(
-    app: Any,
-) -> None:
+def test_the_manual_downtime_draft_lives_on_the_server_and_saves_a_revision(app: Any) -> None:
     draft = _open_manual(app)
     shell = draft["shell"]
     assert shell["table"] == view.MANUAL_TABLE and shell["keyCols"][0]["name"] == "공정"
-    assert draft["version"] == 0 and draft["dropped"] is None
+    meta = _blocks(app)["available_equipment_status@Preference/downtime.meta"]
+    assert draft["value"] == meta["value"] and draft["dropped"] is None
     key, month = shell["keys"][0], shell["valueCols"][0]
     reply = _write(app, draft, key, month, 1.5)
     assert reply["counts"]["cells"] == 1 and reply["patch"][0]["v"] == 1.5
@@ -531,7 +530,11 @@ def test_the_manual_downtime_draft_lives_on_the_server_and_saves_with_the_versio
     assert table["rows"][0][1] == {"value": 1.5, "text": "1.50"}
 
 
-def test_someone_elses_save_drops_the_draft_and_says_how_many_cells(app: Any) -> None:
+def test_someone_elses_save_refuses_mine_and_keeps_the_cells_until_the_newest_is_loaded(
+    app: Any,
+) -> None:
+    """남이 먼저 저장했으면 거절하고 적은 칸은 남긴다 — 최신 값으로 다시 열 때 버린 칸 수를
+    말한다."""
     draft = _open_manual(app)
     key, month = draft["shell"]["keys"][0], draft["shell"]["valueCols"][0]
     reply = _write(app, draft, key, month, 2.0)
@@ -550,9 +553,11 @@ def test_someone_elses_save_drops_the_draft_and_says_how_many_cells(app: Any) ->
         "/equipment/manual-downtime",
         {"draft_id": draft["draft_id"], "expected_rev": reply["rev"], "saved_by": "", "note": ""},
     )
-    assert status == 409 and "1개를 버렸습니다" in body["message"], body
+    assert (status, body["error"]) == (409, "conflict"), body
+    assert "입력 비가동을 저장해 저장하지 않았습니다" in body["message"]
     reopened = _open_manual(app)
-    assert reopened["version"] == 1 and reopened["draft"]["cells"] == []
+    assert reopened["value"] != draft["value"] and reopened["draft"]["cells"] == []
+    assert "1개를 버렸습니다" in reopened["dropped"]
 
 
 # --------------------------------------------------------------------------- 설비 마스터 편집본

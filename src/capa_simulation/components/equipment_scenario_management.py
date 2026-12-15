@@ -741,7 +741,7 @@ def loaded_cell(session: EquipmentSession) -> str:
     if session.revision_no is None:
         return LOADED_MARK
     cell = f"{LOADED_MARK} r{session.revision_no}"
-    return f"{cell} · {STALE_WORD}" if session.stale else cell
+    return f"{cell} · {STALE_WORD}" if session.newer else cell
 
 
 def render_equipment_scenario_section() -> None:

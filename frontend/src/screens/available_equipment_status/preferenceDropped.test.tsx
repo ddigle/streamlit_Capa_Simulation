@@ -37,7 +37,7 @@ function data(): ViewData {
     blocks: {
       [`${P}/downtime.heading`]: { items: ['#### :material/event_busy: 월별 비가동대수(입력)'] },
       [`${P}/downtime.caption`]: { items: ['공용 버전 v1'] },
-      [`${P}/downtime.meta`]: { version: 1, help: '도움말', save_help: '저장', revert_help: '되돌리기', locked: null, no_cells: null },
+      [`${P}/downtime.meta`]: { value: 'operations/v1', official: true, help: '도움말', save_help: '저장', revert_help: '되돌리기', locked: null, no_cells: null },
       'available_equipment_status/texts': { note_placeholder: '변경 메모', saved_by_placeholder: '저장자', manual_locked_mark: '입력 비가동 잠김' },
       'available_equipment_status/grades': { manual_downtime: true },
       [`${P}/history.label`]: { items: ['저장 이력 0건'] },
@@ -60,7 +60,7 @@ beforeEach(() => {
     counts: { cells: 0, rows: 0, errors: 0, undo: 0, redo: 0 },
     period: [202603, 202603],
     revision_id: 'r1',
-    version: 2,
+    value: 'operations/v2',
     dropped: DROPPED,
   }))
 })

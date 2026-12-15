@@ -2,12 +2,14 @@
 
 """입력 비가동 대수 — 호기에 잇지 않고 공정 × 달로 넣는 비가동(2026-10-27 사용자 결정).
 
-저장은 설비 DB 의 `equipment_ops.manual_downtime_profile`·`manual_downtime`·`manual_downtime_save`
-(설비 `0032`)이고 SQL 은 `persistence/manual_downtime_store.py` 가 갖는다. 이 모듈은 Streamlit·DB 를
-모르는 규칙만 둔다.
+저장은 설비 시나리오 **일정 리비전이 소유하는 칸**(설비 `0039`
+`equipment_schedule_manual_downtime`)이고 SQL 은 `persistence/manual_downtime_store.py` 가 갖는다.
+이 모듈은 Streamlit·DB 를 모르는 규칙만 둔다.
 
-- **공용 프로필 하나**다 — 모든 설비 시나리오가 같이 쓴다(결정 2). 시나리오별로 두는 것은
-  다음 몫이다.
+- **설비 시나리오마다 따로**다 — 일정 리비전이 일정·비가동·배치 차이와 함께 들고, 저장은 그
+  시나리오 최신 위의 새 리비전이다. 복제·되돌리기·공식 지정은 리비전을 따라간다.
+- **겹친 저장은 값으로 가른다** — 편집을 시작할 때 본 칸의 지문(`manual_downtime_hash`)이 그
+  시나리오 최신의 지문과 같으면 그 사이 남이 일정을 저장했어도 받는다.
 - **값은 환산 대수**이고 소수를 받는다(0 이상). 빈칸은 0 이고 0 칸은 저장하지 않는다(행 없음 = 0).
   공정은 원본 공정명(설비 마스터 `공정소분류` = 시나리오 `공정`), 달은 `YYYYMM` 생산월(Cut-off W/D
   월 — 공정 Capa 상세와 같은 달)이다. 표시명(Proc Rename)은 닿지 않는다.
@@ -39,7 +41,9 @@ __all__ = [
     "MANUAL_DOWNTIME_BAND",
     "MANUAL_DOWNTIME_EFFECT_COLUMNS",
     "MANUAL_DOWNTIME_MAX_UNITS",
+    "EMPTY_MANUAL_HASH",
     "ManualDowntime",
+    "ManualDowntimeChange",
     "ManualDowntimeKey",
     "ManualDowntimeSave",
     "ManualRow",
@@ -49,6 +53,7 @@ __all__ = [
     "empty_manual_downtime_effect",
     "manual_cell_value",
     "manual_downtime_digest",
+    "manual_downtime_hash",
     "manual_downtime_key",
     "manual_effect_band",
     "manual_removed_text",
@@ -124,6 +129,28 @@ class ManualDowntimeSave:
     changed_cells: int
     filled_cells: int
     total_units: float
+
+
+@dataclass(frozen=True)
+class ManualDowntimeChange:
+    """한 설비 시나리오의 입력 비가동 저장 이력 한 줄 — 값이 바뀐 자리 하나.
+
+    - `revision_no` 가 있으면 그 번호(「rN」)의 일정 리비전이 바로 앞 리비전과 다른 값을 들었다 —
+      입력 비가동 저장이거나, 값이 다른 리비전으로 되돌렸거나, 값을 든 출처에서 복제한 첫
+      리비전이다.
+    - `migrated` 면 이관 줄이다 — 그때의 공용 값(`shared_version`)을 모든 설비 시나리오에 복사했다.
+    - 둘 다 아니면 이관 앞의 공용 저장(`shared_version`)이다.
+    """
+
+    saved_at: datetime
+    saved_by: str = ""
+    note: str = ""
+    changed_cells: int = 0
+    filled_cells: int = 0
+    total_units: float = 0.0
+    revision_no: int | None = None
+    shared_version: int | None = None
+    migrated: bool = False
 
 
 def manual_cell_value(value: object, *, where: str = "") -> float:
@@ -408,3 +435,25 @@ def manual_downtime_digest(rows: Iterable[ManualRow]) -> str:
     입력의 겹친 둘째 누름을 첫 결과로 알린다)이 쓴다."""
     payload = repr(sorted((str(p), int(m), round(float(u), _STORED_DECIMALS)) for p, m, u in rows))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+# 지문 글의 칸 · 줄 가름 글자(US · RS — 공정 이름에 들 수 없는 글자라 이름에 무엇이 있어도 갈린다).
+_HASH_FIELD: Final = "\x1f"
+_HASH_ROW: Final = "\x1e"
+
+
+def manual_downtime_hash(rows: Iterable[ManualRow]) -> str:
+    """일정 리비전이 든 입력 비가동의 지문(설비 `0039` `manual_downtime_hash`).
+
+    이관 SQL 과 **같은 식**이다 — (공정, 달) 차례로 「공정 US 달 US 대수 × 10^6 정수」 를 RS 로 이은
+    글의 md5(저장 값이 소수 여섯째 자리까지라 정수로 떨어진다). 식을 바꾸면 이관한 리비전과 새로 쓴
+    리비전의 같은 값이 다른 지문이 된다."""
+    text = _HASH_ROW.join(
+        _HASH_FIELD.join((str(process), str(int(month)), str(round(float(units) * 10**6))))
+        for process, month, units in sorted(rows)
+    )
+    return hashlib.md5(text.encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
+# 칸이 하나도 없는 벌의 지문.
+EMPTY_MANUAL_HASH: Final = manual_downtime_hash(())

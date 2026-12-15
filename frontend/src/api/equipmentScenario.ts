@@ -267,7 +267,7 @@ export async function moveEquipmentPair(
   const done = await fetchEquipmentActivation(scenario, revision)
   beforeMove?.()
   if (discard) {
-    await discardEquipmentEdits()
+    await discardEquipmentEdits(done.scenario_id)
     appStore.getState().bumpEdits()
   }
   const held = appStore.getState().equipment

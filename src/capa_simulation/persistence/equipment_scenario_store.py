@@ -1,4 +1,4 @@
-# Purpose: 설비 시나리오 표(0027 여섯·0031 배치 차이 셋)의 SQL 을 열린 연결 위에서만 둔다.
+# Purpose: 설비 시나리오 표(0027 여섯·0031 배치 차이 셋)와 일정 리비전 넣기의 SQL 을 둔다.
 
 """설비 시나리오 표의 SQL.
 
@@ -9,9 +9,14 @@
 
 표에는 외래 키가 없다(설비 DB `0027`·`0031`). 소유·정합은 저장소가 같은 트랜잭션에서 지킨다.
 
-일정 리비전의 **내용**(일정·비가동·배치 차이 세 표)은 넣기만 한다 — 이 모듈에 그 표들의 UPDATE 가
-없다(설비 0031 불변식 I1 — 합친 본문 캐시가 (공통, 일정) 쌍 키를 믿는 근거다). 고치는 것은
-이름표(시나리오 이름·리비전명)뿐이다.
+일정 리비전의 **내용**(일정·비가동·배치 차이 세 표·입력 비가동)은 넣기만 한다 — 이 모듈에 그 표들의
+UPDATE 가 없다(설비 0031 불변식 I1 — 합친 본문 캐시가 (공통, 일정) 쌍 키를 믿는 근거다). 고치는 것은
+이름표(시나리오 이름·리비전명)뿐이다. 입력 비가동(설비 0039) 칸의 SQL 은 `manual_downtime_store` 다.
+
+**일정이 같은 리비전 무리** — 출처가 `manual` 인 리비전은 바로 앞 리비전의 일정·비가동·배치 차이를
+그대로 들고 입력 비가동만 다르다. 리비전 줄의 `content_revision_id` 는 그런 리비전을 걷어 낸 바닥
+리비전이라, 둘이 같으면 일정 쪽 내용이 같다(남의 입력 비가동 저장이 설비 편집을 막거나 버리지 않게
+하는 판정 재료다).
 """
 
 from __future__ import annotations
@@ -24,6 +29,10 @@ import duckdb
 import pandas as pd
 
 from capa_simulation.persistence._sql_helpers import insert_by_name
+from capa_simulation.persistence.manual_downtime_store import (
+    insert_schedule_manual,
+    read_schedule_manual,
+)
 from capa_simulation.services.equipment_contract import (
     ARRIVAL_DATE_COLUMN,
     QUAL_DATE_COLUMN,
@@ -50,6 +59,7 @@ from capa_simulation.services.layout_overlay import (
     UnitChange,
     make_layout_overlay,
 )
+from capa_simulation.services.manual_downtime import ManualRow, manual_downtime_hash
 
 # 일정 일곱 칸(한글) ↔ `equipment_schedule_snapshot` 칸(영문). 날짜 여섯의 DB 이름은 설비 마스터
 # 표(`EQUIPMENT_MASTER_DB_COLUMNS`)와 같다 — 정지일정 `removal_date`,
@@ -78,14 +88,15 @@ SCHEDULE_DOWNTIME_DB_COLUMNS: Mapping[str, str] = MappingProxyType(
 )
 
 # 일정 리비전 하나가 소유하는 내용 표(소유 칸 `schedule_revision_id`) — 일정·비가동(0027)과 배치
-# 차이 셋(0031). 영구 삭제(2단계 E8)가 자식 먼저 지울 목록이고, 시험이 `information_schema` 로
-# 소유 칸을 가진 표를 모두 찾아 이 목록과 견준다.
+# 차이 셋(0031), 입력 비가동(0039). 영구 삭제(2단계 E8)가 자식 먼저 지울 목록이고, 시험이
+# `information_schema` 로 소유 칸을 가진 표를 모두 찾아 이 목록과 견준다.
 SCHEDULE_REVISION_OWNED_TABLES = (
     "equipment_schedule_snapshot",
     "equipment_schedule_downtime_snapshot",
     "equipment_schedule_layout_unit",
     "equipment_schedule_layout_mark",
     "equipment_schedule_layout_label",
+    "equipment_schedule_manual_downtime",
 )
 
 # 이관(0027)이 넣는 「운영 일정」 시나리오의 결정적 id. 동기화로 받은 DB 를 다른 PC 가 다시 이관해도
@@ -141,13 +152,27 @@ _SCHEDULE_REVISION_PROJECTION = """
     (SELECT COUNT(*) FROM equipment_ops.equipment_schedule_layout_mark m
      WHERE m.schedule_revision_id = s.schedule_revision_id) AS layout_mark_count,
     (SELECT COUNT(*) FROM equipment_ops.equipment_schedule_layout_label g
-     WHERE g.schedule_revision_id = s.schedule_revision_id) AS layout_label_count
+     WHERE g.schedule_revision_id = s.schedule_revision_id) AS layout_label_count,
+    COALESCE(s.manual_downtime_hash, (
+        SELECT arg_max(p.manual_downtime_hash, p.revision_no)
+        FROM equipment_ops.equipment_schedule_revision p
+        WHERE p.equipment_scenario_id = s.equipment_scenario_id
+          AND p.revision_no < s.revision_no AND p.manual_downtime_hash IS NOT NULL
+    )) AS manual_hash,
+    s.manual_downtime_shared_version AS manual_shared_version,
+    COALESCE((
+        SELECT arg_max(b.schedule_revision_id, b.revision_no)
+        FROM equipment_ops.equipment_schedule_revision b
+        WHERE b.equipment_scenario_id = s.equipment_scenario_id
+          AND b.revision_no <= s.revision_no AND b.origin <> 'manual'
+    ), s.schedule_revision_id) AS content_revision_id
 """
 
 # 공식 발행 한 줄 — 발행한 일정 리비전의 번호(`revision_no` — 화면의 「rN」)를 함께 싣는다.
 # 사이드바 팝업 라디오는 최근 n 개까지라(`equipment_cache.SCHEDULE_REVISION_LIST_LIMIT`) 공식이 그
 # 밖으로 밀릴 수 있고, 시나리오 표·발행 확인 글은 리비전 목록을 읽지 않는다 — 발행 줄이 늘 번호를
-# 들고 온다.
+# 들고 온다. 일정 쪽 내용 이름(`content_revision_id`)도 싣는다 — 두 발행 사이가 입력 비가동만 바꾼
+# 것인지 목록만으로 가른다.
 _RELEASE_PROJECTION = """
     o.release_no AS release_no,
     o.equipment_scenario_id AS equipment_scenario_id,
@@ -156,7 +181,15 @@ _RELEASE_PROJECTION = """
     o.released_by AS released_by,
     o.note AS note,
     (SELECT s.revision_no FROM equipment_ops.equipment_schedule_revision s
-     WHERE s.schedule_revision_id = o.schedule_revision_id) AS revision_no
+     WHERE s.schedule_revision_id = o.schedule_revision_id) AS revision_no,
+    COALESCE((
+        SELECT arg_max(b.schedule_revision_id, b.revision_no)
+        FROM equipment_ops.equipment_schedule_revision b
+        JOIN equipment_ops.equipment_schedule_revision r
+          ON r.schedule_revision_id = o.schedule_revision_id
+        WHERE b.equipment_scenario_id = r.equipment_scenario_id
+          AND b.revision_no <= r.revision_no AND b.origin <> 'manual'
+    ), o.schedule_revision_id) AS content_revision_id
 """
 
 
@@ -167,6 +200,24 @@ def _rows(
     cursor = connection.execute(sql, list(parameters))
     names = [str(column[0]) for column in cursor.description or ()]
     return [dict(zip(names, row, strict=True)) for row in cursor.fetchall()]
+
+
+def _with_manual_hash(
+    connection: duckdb.DuckDBPyConnection,
+    rows: list[dict[str, object]],
+    *,
+    id_column: str = "schedule_revision_id",
+    hash_column: str = "manual_hash",
+) -> list[dict[str, object]]:
+    """같은 시나리오 안에서 이을 앞 리비전이 없어 지문이 빈 줄(앞 판이 복제한 시나리오 — 설비
+    0039)은 값을 이은 출처에서 지문을 잰다. 그런 줄이 없으면 질의하지 않는다."""
+    for row in rows:
+        revision_id = row[id_column]
+        if row[hash_column] is None and revision_id is not None:
+            row[hash_column] = manual_downtime_hash(
+                read_schedule_manual(connection, str(revision_id))
+            )
+    return rows
 
 
 def schedule_revision_row(
@@ -182,7 +233,7 @@ def schedule_revision_row(
         """,
         [schedule_revision_id],
     )
-    return found[0] if found else None
+    return _with_manual_hash(connection, found)[0] if found else None
 
 
 def schedule_revision_rows(
@@ -192,16 +243,19 @@ def schedule_revision_rows(
     parameters: list[object] = [equipment_scenario_id]
     if limit is not None:
         parameters.append(limit)
-    return _rows(
+    return _with_manual_hash(
         connection,
-        f"""
-        SELECT {_SCHEDULE_REVISION_PROJECTION}
-        FROM equipment_ops.equipment_schedule_revision s
-        WHERE s.equipment_scenario_id = ?
-        ORDER BY s.revision_no DESC
-        {"LIMIT ?" if limit is not None else ""}
-        """,
-        parameters,
+        _rows(
+            connection,
+            f"""
+            SELECT {_SCHEDULE_REVISION_PROJECTION}
+            FROM equipment_ops.equipment_schedule_revision s
+            WHERE s.equipment_scenario_id = ?
+            ORDER BY s.revision_no DESC
+            {"LIMIT ?" if limit is not None else ""}
+            """,
+            parameters,
+        ),
     )
 
 
@@ -211,9 +265,11 @@ def scenario_rows(connection: duckdb.DuckDBPyConnection) -> list[dict[str, objec
     배치 차이(0031)는 함께 낸다 — 최신의 저장된 호기·요소·이름표 차이 행 수
     (`latest_layout_unit_count`·`_mark_count`·`_label_count`), 최신의 배치 지문
     (`latest_layout_hash`), **옛 코드 흔적**(`layout_trace_count` — 차이가 있는 리비전보다 번호가
-    큰데 지문이 NULL 인 리비전 수: 0031 을 모르는 코드가 저장해 배치안이 빠졌다).
+    큰데 지문이 NULL 인 리비전 수: 0031 을 모르는 코드가 저장해 배치안이 빠졌다). 최신의 입력 비가동
+    지문(`latest_manual_hash`)과 일정이 같은 무리의 바닥 리비전(`latest_content_revision_id`)도
+    낸다.
     """
-    return _rows(
+    found = _rows(
         connection,
         """
         WITH latest AS (
@@ -238,6 +294,16 @@ def scenario_rows(connection: duckdb.DuckDBPyConnection) -> list[dict[str, objec
                (SELECT COUNT(*) FROM equipment_ops.equipment_schedule_layout_label g
                 WHERE g.schedule_revision_id = l.schedule_revision_id) AS latest_layout_label_count,
                l.layout_hash AS latest_layout_hash,
+               (SELECT arg_max(p.manual_downtime_hash, p.revision_no)
+                FROM equipment_ops.equipment_schedule_revision p
+                WHERE p.equipment_scenario_id = c.equipment_scenario_id
+                  AND p.manual_downtime_hash IS NOT NULL) AS latest_manual_hash,
+               COALESCE((
+                   SELECT arg_max(b.schedule_revision_id, b.revision_no)
+                   FROM equipment_ops.equipment_schedule_revision b
+                   WHERE b.equipment_scenario_id = c.equipment_scenario_id
+                     AND b.origin <> 'manual'
+               ), l.schedule_revision_id) AS latest_content_revision_id,
                (SELECT COUNT(*) FROM equipment_ops.equipment_schedule_revision t
                 WHERE t.equipment_scenario_id = c.equipment_scenario_id
                   AND t.layout_hash IS NULL
@@ -251,6 +317,12 @@ def scenario_rows(connection: duckdb.DuckDBPyConnection) -> list[dict[str, objec
         ORDER BY c.list_order NULLS LAST, c.scenario_name, c.equipment_scenario_id
         """,
         [EMPTY_LAYOUT_DIGEST],
+    )
+    return _with_manual_hash(
+        connection,
+        found,
+        id_column="latest_schedule_revision_id",
+        hash_column="latest_manual_hash",
     )
 
 
@@ -273,6 +345,20 @@ def latest_release_row(connection: duckdb.DuckDBPyConnection) -> dict[str, objec
         FROM equipment_ops.equipment_official_release o
         ORDER BY o.release_no DESC LIMIT 1
         """,
+    )
+    return found[0] if found else None
+
+
+def release_row(connection: duckdb.DuckDBPyConnection, release_no: int) -> dict[str, object] | None:
+    """공식 발행 한 줄(번호로). 없으면 None."""
+    found = _rows(
+        connection,
+        f"""
+        SELECT {_RELEASE_PROJECTION}
+        FROM equipment_ops.equipment_official_release o
+        WHERE o.release_no = ?
+        """,
+        [release_no],
     )
     return found[0] if found else None
 
@@ -395,13 +481,16 @@ def insert_schedule_revision(
     schedule_hash: str,
     downtime_hash: str,
     layout: LayoutOverlay,
+    manual: tuple[ManualRow, ...],
     revision_name: str | None = None,
 ) -> str:
-    """일정 리비전 하나(머리 + 키별 일곱 칸 + 비가동 + 배치 차이)를 넣고 id 를 돌려준다.
+    """일정 리비전 하나(머리 + 키별 일곱 칸 + 비가동 + 배치 차이 + 입력 비가동)를 넣고 id 를
+    돌려준다.
 
     번호는 그 시나리오의 `MAX(revision_no) + 1` 이다(E6 — 시나리오마다 r1 부터). `schedule` 은
     키 + 일곱 칸(`SCHEDULE_FRAME_COLUMNS`), `downtime` 은 키 + 다섯 칸이고 검증을 마친 값이다.
-    `layout` 은 정규화한 배치 차이다(빈 것도 — 지문 `layout_hash` 는 늘 적는다, 설비 0031).
+    `layout` 은 정규화한 배치 차이다(빈 것도 — 지문 `layout_hash` 는 늘 적는다, 설비 0031). `manual`
+    은 입력 비가동 칸이다(빈 것도 — 지문 `manual_downtime_hash` 는 늘 적는다, 설비 0039).
     리비전명(이름표, E7)은 넣을 때 함께 적는다 — 같은 트랜잭션에서 넣은 행을 다시 고치지 않는다.
     """
     schedule_revision_id = uuid4().hex
@@ -409,9 +498,10 @@ def insert_schedule_revision(
         """
         INSERT INTO equipment_ops.equipment_schedule_revision (
             schedule_revision_id, equipment_scenario_id, revision_no, revision_name, note,
-            saved_by, origin, common_revision_id, schedule_hash, downtime_hash, layout_hash
+            saved_by, origin, common_revision_id, schedule_hash, downtime_hash, layout_hash,
+            manual_downtime_hash
         )
-        SELECT ?, ?, COALESCE(MAX(revision_no), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ?
+        SELECT ?, ?, COALESCE(MAX(revision_no), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ?, ?
         FROM equipment_ops.equipment_schedule_revision
         WHERE equipment_scenario_id = ?
         """,
@@ -426,10 +516,12 @@ def insert_schedule_revision(
             schedule_hash,
             downtime_hash,
             layout.digest(),
+            manual_downtime_hash(manual),
             equipment_scenario_id,
         ],
     )
     _insert_layout(connection, schedule_revision_id, layout)
+    insert_schedule_manual(connection, schedule_revision_id, manual)
     if not schedule.empty:
         rows = schedule.loc[:, list(SCHEDULE_FRAME_COLUMNS)].rename(
             columns={

@@ -213,6 +213,9 @@ class GridDraft:
     # grid-16 서랍 카드). 걸음 꼴(eg.Step)은 지금 앱과 함께 쓰는 꼴이라 곁에 둔다 — 되돌리기 ·
     # 다시 실행은 같은 걸음 객체를 옮기므로 이름이 따라간다.
     kinds: dict[int, str] = field(default_factory=dict)
+    # 이 편집본을 쥔 탭이 최신으로 보던 마지막 원본 id(빈 글 = 최신을 본 적이 없음). 입력 비가동만
+    # 쓴다 — 적던 중에 남의 저장으로 뒤처진 탭과 옛 리비전을 골라 연 탭을 가른다.
+    newest_id: str = ""
 
 
 class GridDraftBook:

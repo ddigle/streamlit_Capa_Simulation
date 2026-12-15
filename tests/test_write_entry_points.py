@@ -372,9 +372,11 @@ LEDGER: dict[tuple[str, str, str], str] = {
         VERSION_CHECK
     ),
     (_api("auto_update_view"), "run_route", "run_auto_official_update"): RUN_CLAIM,
-    # 가용설비 — Cut-off 는 본 version, 수동 비가동은 표 초안 차례 · 본 version 대조.
+    # 가용설비 — Cut-off 는 본 지문, 입력 비가동은 표 초안 차례 · 본 값 지문 대조.
     (_api("available_equipment_view"), "save_cutoff", "save_process_cutoff"): VERSION_CHECK,
-    (_api("available_equipment_view"), "save_manual", "save_manual_downtime"): VERSION_CHECK,
+    (_api("available_equipment_view"), "save_manual", "save_schedule_manual_downtime"): (
+        VERSION_CHECK
+    ),
     (_api("calc_entry"), "_ensure_bootstrapped", "ensure_initial_scenario"): BOOTSTRAP,
     (_api("equipment_scenario_tools"), "rename_scenario", "rename_equipment_scenario"): SAME_KEY,
     (_api("equipment_scenario_tools"), "rename_revision", "rename_schedule_revision"): SAME_KEY,
@@ -986,7 +988,7 @@ TAB_SLOTS: dict[tuple[str, str, str], str] = {
     (_api("admin_area"), "toggle_extra_process", "turn_off_extra_process"): OTHERS,
     (_api("auto_update_view"), "settings_route", "replace_auto_official_update_settings"): OTHERS,
     (_api("available_equipment_view"), "save_cutoff", "save_process_cutoff"): OTHERS,
-    (_api("available_equipment_view"), "save_manual", "save_manual_downtime"): OTHERS,
+    (_api("available_equipment_view"), "save_manual", "save_schedule_manual_downtime"): OTHERS,
     (_api("equipment_scenario_tools"), "rename_scenario", "rename_equipment_scenario"): OTHERS,
     (_api("equipment_scenario_tools"), "rename_revision", "rename_schedule_revision"): OTHERS,
     (_api("equipment_scenario_tools"), "clone", "clone_equipment_scenario"): OTHERS,

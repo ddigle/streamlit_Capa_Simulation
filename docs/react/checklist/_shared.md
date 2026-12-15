@@ -718,7 +718,7 @@ st.stop()
   - 손으로 봄(위 문장으로)
 - [ ] HOME 설정 「주요 Case」 의 슬롯 1 공식버전 줄은 사람 글 막음(`literal_markdown` 역빗금)을 걷어 뜬다 — 공식안 이름에 구두점(「26.11」 · 「(DEMO-SIM-2644)」)이 있어도 새 서버 꾸밈 없는 글과 같다. — `tests/test_fp_screen_capture.py::test_the_latest_official_line_is_read_without_the_markdown_escapes`
   - 손으로 봄(위 문장으로)
-- [ ] 입력 비가동 저장 이력 표(`in_expander`)는 「저장 이력 n건」 펼침 안 표다 — 빈 이력은 표 대신 캡션이라 본문 표 수가 줄어도 자리 어긋남(화면째 멈춤)이 아니라 덩이 없음이다. 머리 캡션 덩이(`outside_expander`)는 그 펼침 안 캡션을 섞지 않는다. — `tests/test_fp_screen_capture.py::test_the_manual_downtime_history_is_found_in_its_expander`
+- [ ] 입력 비가동 저장 이력 표(`in_expander`)는 「저장 이력 n건」 펼침 안 표다 — 빈 이력은 표 대신 캡션이라 본문 표 수가 줄어도 자리 어긋남(화면째 멈춤)이 아니라 덩이 없음이다. 머리 캡션 덩이(`outside_expander`)는 그 펼침 안 캡션을 섞지 않는다. 두 덩이는 새 앱과 짝이 없어(입력 비가동이 설비 시나리오마다 따로) 등록표에 없고, 이 시험이 두 찾는 법을 붙든다. — `tests/test_fp_screen_capture.py::test_the_manual_downtime_history_is_found_in_its_expander`
   - 같음 「버전」 차례 — columns
 - [ ] `pending` 덩이(호기 없는 Space 「연결 대기」 — 12차 e02)는 지금 `render_pending_source` 가 그리는 제목 마크다운(「:material/pending:」) 글 · 그 풍선 · 바로 뒤 점선 자리 html 의 글 마디다. 자리가 없으면 덩이 없음. — `tests/test_fp_screen_capture.py::test_the_pending_source_reads_the_heading_its_help_and_the_slot`
   - 같음 「Space 현황 · 들어올 값 · 설비 운영 DB 연결 대기」 차례 — values

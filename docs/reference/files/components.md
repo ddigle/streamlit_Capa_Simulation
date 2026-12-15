@@ -1632,8 +1632,8 @@
   `ShorteningFilterProfile` 과 정규화·심기·`merge_filter_processes` 규칙. Streamlit·DB 를 모르고 값은 원본 공정명이다.
   `effective_filter_months`·`filter_month_window` 는 필요 단축 일정 시작·끝 월 칸의 심기를 **읽기만** 해 같은 달을 낸다(Space
   필요 단축 보기 — 세션 값은 인자로 받는다).
-- `src/capa_simulation/services/manual_downtime.py` — 입력 비가동대수(설비 DB `0032`, 2026-10-27 결정) 모델 `ManualDowntime`
-  (0 아닌 칸만의 (공정, 생산월, 환산 대수) 튜플 — 캐시에 실린다)·저장 이력 `ManualDowntimeSave` 와 규칙. 저장 입구
+- `src/capa_simulation/services/manual_downtime.py` — 입력 비가동대수(설비 DB `0039`, 2026-10-27 결정) 모델 `ManualDowntime`
+  (0 아닌 칸만의 (공정, 생산월, 환산 대수) 튜플)·이력 두 모델·값 지문 `manual_downtime_hash` 와 규칙. 저장 입구
   `prepare_manual_downtime`(빈칸 = 0, 0 이상 소수, 상한 9999, `YYYYMM`), 보이는 범위만 갈아 쓰기 `merge_visible_cells`, 계산 키
   `manual_downtime_key`(계산할 달로 좁힌 칸 자체), 가용 빼기 `apply_manual_downtime`(그 달 가용에서 0 에서 멈춤 — `clamp_manual_units`
   를 공정 Capa 상세 ③ 비가동대수(전월 대비 표)도 쓴다)과 출처 띠 글(`manual_effect_band`), 대수 글 `manual_units_text`·뺀 몫 글
@@ -2344,8 +2344,8 @@
     2026-10-25 E2E) 읽기만 하는 `월` 만 붙박아 넓은 창의 남는 폭은 두 입력 칸이 나눈다(입력 칸을 붙박으면 값이 흐린
     글자라 잠긴 칸처럼 보인다). 호기별 표 `메모` 칸에는 메모 한 가지가 다 보이는 폭을 준다.
 - `src/capa_simulation/components/manual_downtime_tab.py` — 가용설비 현황 탭 ③ 「Preference」 본문 — 공정 × 생산월 입력
-  비가동대수 편집표(폼 밖 `st.data_editor` — 첫 칸 공정 표시명 잠금, 달마다 `NumberColumn` 0 이상 `%.2f`, 빈칸 = 0, 폼이 두르던
-  테두리는 `st.container(border=True)` 로 그대로)·「되돌리기」·저장자·변경 메모(두 칸은 라벨 줄을 걷고 placeholder 가 이름 —
+  비가동대수 편집표(**공식 값만** 읽고 쓴다. 폼 밖 `st.data_editor` — 첫 칸 공정 표시명 잠금, 달마다 `NumberColumn` 0 이상 `%.2f`, 빈칸 = 0,
+  테두리는 `st.container(border=True)`)·「되돌리기」·저장자·변경 메모(두 칸은 라벨 줄을 걷고 placeholder 가 이름 —
   2026-11-09 상단 띠 재고, `persist_state="session"`)·「입력 비가동 저장」(버전 대조 — HOME 확보율 보정 편집표와 같은 `write_guard` 길: 본 version·제 저장 짝·거부 뒤 둘째 누름)·
   저장 이력 펼침.
   - **적은 칸은 세션 초안이다**(`MANUAL_DRAFT` — `SessionSlot`, (공정, 달) → 값, 저장본과 다른 칸만 — 2026-11-19 사용자 요청

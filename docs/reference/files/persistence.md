@@ -77,11 +77,10 @@
   견줘 **바뀐 층만** 고친다(다시 켠 층 DELETE · 사유만 바꾼 층 키 아닌 칸 UPDATE · 새로 끈 층 INSERT — 같은 키를 지웠다 넣지
   않는다). 읽기는 30개 층 밖 행을 버리고 머리 없는 층 행은 version 0 으로 싣고 빈 사유는 `UNUSED` 로 읽는다(DB 행은
   고치지 않는다 — 같은 내용 저장은 쓰지 않는다).
-- `src/capa_simulation/persistence/manual_downtime_store.py` — 입력 비가동대수(설비 DB `0032` — 머리
-  `manual_downtime_profile`, 칸 `manual_downtime` 행 = 0 아닌 (공정, 달)·PK (공정, 달), 이력 `manual_downtime_save`)의 읽기·쓰기 SQL.
-  쓰기는 층 사용과 같은 꼴로 **바뀐 칸만** 고치고(비운 칸 DELETE · 값만 바꾼 칸 UPDATE · 새 칸 INSERT) 머리를 다음 version 으로 쓴 뒤
-  이력 한 행(바뀐 칸 수·채운 칸 수·대수 합·저장자·메모)을 더한다. 버전 대조·같은 내용이면 쓰지 않기는 저장소
-  (`save_manual_downtime`)가 쓰기 잠금 안에서 한다.
+- `src/capa_simulation/persistence/manual_downtime_store.py` — 입력 비가동대수의 읽기·쓰기 SQL. 일정 리비전이 든 칸(설비 `0039`)은
+  넣기만 하고, 지문이 NULL 인 리비전(앞 판이 쓴 것)은 앞 리비전 → 복제 출처 → 공용 표의 값을 잇는다(`manual_source_revision`).
+  시나리오마다의 이력(`read_manual_changes`)은 지문이 바뀐 리비전들이다. 공용 표(`0032`)는 공식 값의 거울이라 바뀐 칸만 고친다.
+  대조·같은 값이면 쓰지 않기는 저장소(`save_schedule_manual_downtime` · 공식만 다루는 옛 길 `save_manual_downtime`) 몫이다.
 - `src/capa_simulation/persistence/equipment_scenario_store.py` — 설비 DB `0027` 의 새 표 여섯(설비 시나리오·일정 리비전·일정
   스냅샷·일정 비가동 스냅샷·공식 발행·이관 경계)의 SQL. 열린 연결만 받고 트랜잭션·신호는 저장소 몫이다. 시나리오 칸 DB 매핑
   `SCENARIO_SCHEDULE_DB_COLUMNS`, 이관 시나리오 id `OPERATIONS_SCENARIO_ID`(`'operations'`), 「시나리오의 최신」 은 칸이 아니라
@@ -89,7 +88,7 @@
   트랜잭션의 행은 시각이 같다). 옛 배포 흔적 수(`legacy_trace_count`)는 「마지막 경계 행의 `through_revision_no` 뒤 계약 v3
   이하 공통 리비전」 이다.
   - 배치 차이 세 표(설비 `0031`)도 여기다 — 일정 리비전을 넣을 때(`insert_schedule_revision(layout=)` — 기본값 없음) 지문
-    `layout_hash` 와 함께 넣고(빈 차이도), `layout_overlay` 가 읽는다. 리비전 투영은 지문과 원시 행 수 셋, 시나리오 목록은 최신의
+    `layout_hash` 와 함께 넣고(빈 차이도, 입력 비가동 `manual=` 도 같다), `layout_overlay` 가 읽는다. 리비전 투영은 지문과 원시 행 수 셋, 시나리오 목록은 최신의
     원시 호기 차이 행 수·지문·**옛 코드 흔적 수**(차이가 있는 리비전보다 번호가 큰데 지문이 NULL 인 리비전 — 0031 을 모르는
     코드가 저장해 배치안이 빠졌다)를 낸다. `layout_marks_outside` 는 캔버스를 줄일 때 가정 요소를 센다. 일정 리비전 내용 표
     (일정·비가동·배치 차이 셋)에는 **UPDATE·DELETE 가 없다**(I1 — 시험이 소스를 훑는다). 그 소유 표 목록은
@@ -149,8 +148,8 @@
     `load_source_blank_cs_rows`), 캐시는 요약 칸 하나다(5장 39 — 2026-11-11 검토 보드 F6 (나)).
   - 「지금 저장된 값」 읽기(`latest_equipment_revision_id`·`load_process_cutoff`·`load_standard_target_availability`·
     `load_floor_states`·`load_manual_downtime`·`load_manual_downtime_saves`)는 (DB 경로, DB·WAL stat, 쓰기 세대) 키에 TTL 15초다.
-    입력 비가동(`0032`, 세대 `"manual_downtime"`)은 가용설비 현황 Preference 저장이 `clear_manual_downtime_cache()` 로 비운다 — 계산
-    캐시는 프로필이 아니라 칸 자체를 키에 싣는다(5장 34). 층 사용 상태(`0029`, 세대 `"floor_state"`)는
+    이 입력 비가동은 공식 값이고, 리비전이 든 값은 리비전 id 키 `load_schedule_manual_downtime` 이다 — 저장 뒤
+    `clear_manual_downtime_cache()` 로 시나리오 목록까지 비운다(5장 34). 층 사용 상태(`0029`, 세대 `"floor_state"`)는
     다른 PC·동기화로 받은 DB 의 변경도 회차 안에 보여야 하는 공용 설정이라 이 꼴이고, 도면 캐시와 묶지 않는다 — 저장 길(Space
     층 목록 저장 콜백)이 `clear_floor_state_cache()` 를 부르고 `clear_equipment_repository()` 도 부른다. 새 쓰기 길도 같은 비우기를 부른다.
   - 공용 스냅샷 칸의 리비전 읽음 · 다시 읽음 수(`snapshot_read_counts` — Admin 진단 줄)는 빗나갈 때만 도는 본문이 센다.

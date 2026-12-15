@@ -10,8 +10,9 @@
   열지 않고, 사이드바 설비 시나리오 줄도 페이지가 이 함수 뒤에 그린다(같은 회차 목록으로 맞다).
 - **판정 셋**(검토 2-4 — 「공식」 하나로 셋을 가르지 않는다): 공식 시나리오(설정 팝업 Cut-off
   편집·미확인은 자기 일정·Space 공식 배치 편집), 공식 발행 쌍(기준선 저장), 가정 시나리오(공식
-  시나리오가 아님 — Space 는 그 시나리오의 배치 차이를 고친다). 따로 **낡음**(세션 리비전 ≠ 그
-  시나리오 최신 — 일정 칸·행 추가 잠금).
+  시나리오가 아님 — Space 는 그 시나리오의 배치 차이를 고친다). 따로 **낡음** 둘 — 세션 리비전 뒤에
+  일정이 바뀜(`stale` — 일정 칸·행 추가 잠금)과 입력 비가동이 바뀜(`manual_stale`). Preference 표는
+  최신이 아니면(`behind`) 잠근다. 적던 중에는 한쪽 저장이 다른 쪽 편집을 잠그지 않는다.
 - **Space 편집 권한은 `space_edit_mode` 한 곳**(설비 시나리오 2단계 S3 — 설계 8-4)이다. Space 는
   세션 설비 시나리오의 배치를 그리고(LY3), 공식 배치는 공식 시나리오에서만·가정 배치는 그
   시나리오에서만 고친다(LY4). FAB 전체·층 캔버스·층 사용(0029)은 공식 시나리오에서만이다
@@ -44,6 +45,7 @@ from capa_simulation.persistence.equipment_repository import (
     EquipmentScenarioCatalog,
     EquipmentScenarioIncompatible,
     EquipmentScenarioSummary,
+    EquipmentScheduleRevisionSummary,
     EquipmentSnapshot,
 )
 from capa_simulation.services.korean_particle import (
@@ -149,11 +151,44 @@ class EquipmentSession:
         return self.scenario is not None and not self.is_official_scenario
 
     @property
-    def stale(self) -> bool:
-        """세션 리비전이 그 시나리오 최신이 아님 — 일정 칸·행 추가를 잠근다."""
+    def behind(self) -> bool:
+        """세션 리비전 뒤에 그 시나리오의 더 새 리비전이 있다(무엇이 바뀌었든)."""
         if self.scenario is None or self.scenario.latest_schedule_revision_id is None:
             return False
         return self.schedule_revision_id != self.scenario.latest_schedule_revision_id
+
+    def _held_schedule(self) -> EquipmentScheduleRevisionSummary | None:
+        """세션이 든 일정 리비전 줄 — 합친 스냅샷이 그 리비전의 것일 때만."""
+        schedule = self.snapshot.schedule if self.snapshot is not None else None
+        if schedule is None or schedule.schedule_revision_id != self.schedule_revision_id:
+            return None
+        return schedule
+
+    @property
+    def stale(self) -> bool:
+        """세션 리비전 뒤에 그 시나리오의 **일정**이 바뀌었음 — 일정 칸·행 추가를 잠근다. 그 사이
+        남이 입력 비가동만 저장했으면 낡은 것이 아니다(편집본이 그대로 최신 위의 고침이다 — 저장소의
+        대조와 같은 규칙)."""
+        if not self.behind:
+            return False
+        schedule = self._held_schedule()
+        assert self.scenario is not None
+        return schedule is None or schedule.content_id != self.scenario.latest_content_id
+
+    @property
+    def manual_stale(self) -> bool:
+        """세션 리비전 뒤에 그 시나리오의 **입력 비가동**이 바뀌었음 — 적던 칸도 저장하지 못한다.
+        남이 일정만 저장했으면 아니다(`stale` 의 짝)."""
+        if not self.behind:
+            return False
+        schedule = self._held_schedule()
+        assert self.scenario is not None
+        return schedule is None or schedule.manual_hash != self.scenario.latest_manual_hash
+
+    @property
+    def newer(self) -> bool:
+        """그 시나리오에 이 리비전과 값이 다른 더 새 리비전이 있다 — 배지 「최신 rM 있음」."""
+        return self.stale or self.manual_stale
 
     @property
     def legacy_trace_count(self) -> int:
@@ -235,7 +270,7 @@ class EquipmentSession:
             "release_no": self.release_no,
             "official_scenario": self.is_official_scenario,
             "official_pair": self.is_official_pair,
-            "stale": self.stale,
+            "stale": self.newer,
             "unmerged": self.unmerged,
             "layout_differs": self.layout_differs,
         }
@@ -545,7 +580,7 @@ def _settled_selection(catalog: EquipmentScenarioCatalog) -> tuple[str, str | No
     """이번 회차의 선택 — 세션 칸이 목록에 맞으면 그대로, 아니면 공식으로.
 
     - 자기 저장이 이 시나리오에 새 일정 리비전을 만들었으면 그 리비전으로 옮긴다(공통만 쓴 저장은
-      그대로).
+      그대로). 입력 비가동 저장이 낸 공식 발행은 `_official_after_manual` 이 따라간다.
     - 고른 시나리오에 리비전이 없던 선택(None)은 그 사이 생긴 최신을 받는다 — 고정할 것이 없었다.
     """
     saved = pop_saved_schedule()
@@ -604,6 +639,10 @@ def resolve_equipment_session(database_path: str) -> EquipmentSession:
                 notice = unmerged_trace_notice(last)
                 unmerged = True
     assert scenario is not None
+    followed = _official_after_manual(catalog, scenario, snapshot) if not unmerged else None
+    if followed is not None and common_id is not None:
+        schedule_id = followed
+        snapshot = load_merged_equipment_snapshot(database_path, common_id, schedule_id)
     if not unmerged:
         _write_selection(scenario.equipment_scenario_id, schedule_id)
     session = EquipmentSession(
@@ -617,6 +656,31 @@ def resolve_equipment_session(database_path: str) -> EquipmentSession:
     )
     st.session_state[LABEL_KEY] = session.label()
     return session
+
+
+def _official_after_manual(
+    catalog: EquipmentScenarioCatalog,
+    scenario: EquipmentScenarioSummary,
+    snapshot: EquipmentSnapshot | None,
+) -> str | None:
+    """세션이 든 리비전 뒤의 공식 발행이 **입력 비가동만** 바꾼 것이면 그 발행 리비전 id. 아니면
+    None.
+
+    지금 앱은 입력 비가동을 늘 공식 값으로 셈하므로 두 리비전의 수가 같다. 옮기지 않으면 공식을 보던
+    세션이 입력 비가동 저장 한 번에 「공식 발행 쌍이 아님」 이 되어 기준선 저장이 막힌다. 일정 쪽
+    내용이 같아 편집본은 그대로 산다(쌍 토큰이 같다)."""
+    release = catalog.latest_release
+    schedule = snapshot.schedule if snapshot is not None else None
+    if (
+        release is None
+        or schedule is None
+        or release.equipment_scenario_id != scenario.equipment_scenario_id
+        or release.schedule_revision_id == schedule.schedule_revision_id
+        or release.content_id != schedule.content_id
+        or (release.revision_no or 0) < schedule.revision_no
+    ):
+        return None
+    return release.schedule_revision_id
 
 
 def unmerged_trace_notice(error: EquipmentScenarioIncompatible) -> str:

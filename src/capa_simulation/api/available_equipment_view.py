@@ -7,23 +7,25 @@
   일은 사이드바 「설비 시나리오」 줄 웨이브 몫이다(가정 — screens-equip 9-6).
 - **덩이**(지문 등록표 id): 탭마다 알림(`<화면>[@탭]/alerts` — 지금 화면이 그 탭을 그린 회차에 내는
   상태 알림 차례 그대로), Summary › Main 의 주차 추이(제목 · 값 줄 · 자료 · 그림 — 가용대수 밖 볼
-  내용 넷은 따로 창구 `equipment_main_view`), Preference 의
-  입력 비가동 표 · 버전 줄 · 저장 이력. 화면은 보는 탭 몫만 묻는다(질의 `tab` — 지금 화면처럼 설비
-  마스터 회차에는 Summary 셈이 없다, `view_blocks`). 알림 글은 지금 함수의 글을 그대로 쓰고
-  (`alerts.state_note`), 표 · 버전 줄도 지금 화면 함수(`manual_editor_frame` · `_history_frame` ·
-  `profile_version_caption`)로 짓는다 — 화면 파일(`app_pages/`)은 부르지 않는다.
+  내용 넷은 따로 창구 `equipment_main_view`), Preference 의 입력 비가동 표 · 버전 줄 · 저장
+  이력(**고른 설비 시나리오 리비전의 값** — 설비 0039). 화면은 보는 탭 몫만 묻는다(질의 `tab` — 지금
+  화면처럼 설비 마스터 회차에는 Summary 셈이 없다, `view_blocks`). 알림 글은 지금 함수의 글을 그대로
+  쓰고 (`alerts.state_note`), 입력 비가동 표도 지금 화면 함수(`manual_editor_frame`)로 짓는다 — 화면
+  파일(`app_pages/`)은 부르지 않는다.
 - **주차 그림**은 지금 화면과 같은 Altair 막대(쌓기 · 가용 / 비가동)를 짓고 그 Vega-Lite
   명세 · 자료 · 테마 설정을 내린다(`vega_charts.altair_payload` — 2026-12-02 끝 검토 R7 (가),
   화면은 vega-embed). 지문은 명세 덩이(`weekly.figure` — 지금 앱 그림 칸의 명세 · 자료와
   맞댐)와 자료(`weekly.table`)로 견준다.
-- **쓰기 둘**(공용 설정 — 리비전 없음): Cut-off(`PUT /equipment/cutoff` — 지문 대조 ·
-  `save_process_cutoff`)와 입력 비가동(`PUT /equipment/manual-downtime` — 버전 대조 ·
-  `save_manual_downtime`). 저장소 감사 표지가 등급 벽을 세우고, 창구는 그 앞에서 같은 등급을 한 번
-  보고 거절 글을 낸다. 저장 뒤 캐시를 비운다(지금 화면과 같은 `clear_*`).
+- **쓰기 둘**: Cut-off(`PUT /equipment/cutoff` — 리비전 없는 공용 설정, 지문 대조 ·
+  `save_process_cutoff`)와 입력 비가동(`PUT /equipment/manual-downtime` — 고른 설비 시나리오의 새
+  일정 리비전, 값 지문 대조 · `save_schedule_manual_downtime`, 저장한 탭은 새 리비전으로 옮김).
+  저장소 감사 표지가 등급 벽을 세우고, 창구는 그 앞에서 같은 등급을 한 번 보고 거절 글을 낸다. 저장
+  뒤 캐시를 비운다(지금 화면과 같은 `clear_*`).
 - **입력 비가동 초안은 서버 편집본**이다(결정 7) — 편집 표 바닥(`grid_drafts.BOOK`)에 양식(공정 ×
   달)을 얹어 번호를 주고, 칸 고침 · 되돌리기 · 버리기는 바닥 창구(`/grid-drafts/{id}/…`) 그대로다.
-  남이 저장해 버전이 바뀌면 다음에 열 때 옛 초안을 버리고 버린 칸 수를 알린다(`_settle_draft` 와
-  같은 규칙 — 회차 대신 열 때 판정).
+  초안의 열쇠는 (설비 시나리오, 값 지문, 조회기간)이라 일정만 저장해 리비전이 올라도 남고, 다른 값을
+  든 리비전으로 옮기면 다음에 열 때 버리고 버린 칸 수를 알린다. 다른 시나리오로 바꾸는 불러오기는
+  설비 편집처럼 먼저 묻는다(`manual_draft_source`).
 
 처리기는 동기 함수를 스레드 풀 일꾼 하나에서 처음부터 끝까지 돌린다(`app.py` 머리말). 무거운 모듈은
 Space 창구와 **같은 잠금**(`space_editor._IMPORT_LOCK`) 안에서 한 번 들인다 — 갓 띄운 서버의 첫
@@ -51,8 +53,11 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from capa_simulation.api.calc_entry import CalcSource
+    from capa_simulation.api.grid_drafts import GridDraft
     from capa_simulation.components.process_labels import ProcessLabels
     from capa_simulation.equipment_scenario_activation import EquipmentSession
+    from capa_simulation.persistence.equipment_repository import ManualDowntimeSaveResult
+    from capa_simulation.services.manual_downtime import ManualDowntimeChange
 
 VIEW: Final = "available_equipment_status"
 TITLE: Final = "가용설비 현황"
@@ -1168,62 +1173,176 @@ def need_blocks(
 
 
 # --------------------------------------------------------------------------- Preference
+# 입력 비가동은 설비 시나리오마다 따로다(설비 0039 — 일정 리비전이 든다). 지금 앱 글은 공용 값을
+# 말해 시나리오를 말하는 자리만 새 글로 둔다.
+MANUAL_COLUMNS_HELP: Final = (
+    "열은 사이드바 조회기간의 생산월 — 공정별 Cut-off 의 W/D 월(공정 Capa 상세와 같은 달)입니다. "
+    "빈칸은 0 이고, 조회기간 밖에 저장된 칸은 그대로 둡니다. 값은 설비 시나리오마다 따로이고, "
+    "시나리오를 복제하면 따라갑니다."
+)
+MANUAL_SAVE_HELP: Final = (
+    "적은 칸을 {place}의 새 리비전으로 저장합니다{official}. 다른 설비 시나리오의 값은 "
+    "그대로입니다. 저장 전에는 이 탭에만 남습니다."
+)
+MANUAL_EMPTY_CAPTION: Final = "아직 넣은 입력 비가동이 없습니다"
+MANUAL_LOCK_REASON: Final = (
+    "{place} 최신 r{latest}의 입력 비가동이 지금 보는 리비전과 달라 표를 잠갔습니다 — 사이드바 "
+    "「설비 시나리오」 에서 최신을 불러온 뒤 고치세요."
+)
+MANUAL_BEHIND_REASON: Final = (
+    "지금 보는 리비전이 {place} 최신 r{latest}{particle} 아니라 표를 잠갔습니다 — 사이드바 「설비 "
+    "시나리오」 에서 최신을 불러온 뒤 고치세요."
+)
+MANUAL_SAVED_TEXT: Final = "{place} 새 리비전 r{no}{particle} 저장했습니다{official}."
+MANUAL_WITHHELD_TEXT: Final = (
+    " 공식으로 지정하지 않은 더 새 리비전이 있어 공식 지정은 하지 않았습니다 — 시나리오 관리 › "
+    "설비 시나리오에서 하세요."
+)
+MANUAL_SCHEDULE_MOVED_TEXT: Final = " 일정도 그 사이 저장된 최신 r{no}의 것으로 바뀌었습니다."
+MANUAL_STAYED_TEXT: Final = (
+    " 저장하지 않은 설비 편집이 있어 이 탭은 r{no}에 그대로 있습니다 — 최신을 불러오면 저장한 값이 "
+    "보입니다."
+)
+MANUAL_UNCHANGED_TEXT: Final = (
+    "바뀐 것이 없습니다 — 보이는 칸의 값이 지금 입력 비가동 그대로라 새 리비전을 만들지 않았습니다."
+)
+MANUAL_DROPPED_TEXT: Final = (
+    "{place}의 입력 비가동이 고치던 값과 달라져 저장하지 않은 칸 {count}개{particle} 버렸습니다 — "
+    "저장본을 다시 그렸습니다."
+)
+MANUAL_DROPPED_SCENARIO_TEXT: Final = (
+    "설비 시나리오가 {place}{direction} 바뀌어 저장하지 않은 입력 비가동 칸 {count}개{particle} "
+    "버렸습니다."
+)
+MANUAL_HISTORY_LIMIT: Final = 20
+
+
+def _scenario_place(session: EquipmentSession) -> str:
+    """글에 끼우는 설비 시나리오 이름 — 새 화면 글은 평문이라 막지 않는다."""
+    return f"「{session.scenario_name}」" if session.scenario_name else "이 설비 시나리오"
+
+
+def manual_changes(opened: Opened) -> tuple[ManualDowntimeChange, ...]:
+    """이 설비 시나리오에서 입력 비가동이 바뀐 자리(최근 것부터)."""
+    from capa_simulation.persistence.equipment_cache import load_manual_downtime_changes
+
+    scenario_id = opened.session.scenario_id
+    if scenario_id is None:
+        return ()
+    return load_manual_downtime_changes(opened.equipment_db, scenario_id)
+
+
+def manual_caption(
+    session: EquipmentSession, changes: Sequence[ManualDowntimeChange], *, outside: int
+) -> str:
+    """버전 줄 — 지금 보는 값을 저장한 자리: 「「셋업 가속안」 r4 · 조회기간 밖 저장 2칸 · 저장자 ·
+    메모 · 시각」. 이관한 값이면 그 공용 version 을 저장한 사람 · 시각이다."""
+    place = _scenario_place(session)
+    shown = session.revision_no
+    held = next(
+        (
+            change
+            for change in changes
+            if change.revision_no is None or shown is None or change.revision_no <= shown
+        ),
+        None,
+    )
+    if held is None:
+        return f"{place} · {MANUAL_EMPTY_CAPTION}"
+    if held.revision_no is not None:
+        head = f"{place} r{held.revision_no}"
+    else:
+        head = f"{place} · 공용 v{held.shared_version}에서 옮긴 값"
+        held = next((item for item in changes if item.shared_version and not item.migrated), held)
+    parts = [head]
+    if outside:
+        parts.append(f"조회기간 밖 저장 {outside}칸")
+    parts.extend(part for part in (held.saved_by.strip(), held.note.strip()) if part)
+    parts.append(f"{held.saved_at:%Y-%m-%d %H:%M}")
+    return " · ".join(parts)
+
+
+def manual_history_frame(changes: Sequence[ManualDowntimeChange]) -> pd.DataFrame:
+    """저장 이력 표 — 이 설비 시나리오에서 값을 바꾼 리비전들, 이관 줄, 이관 앞의 공용 저장."""
+    import pandas as pd
+
+    from capa_simulation.services.manual_downtime import manual_units_text
+
+    def where(change: ManualDowntimeChange) -> str:
+        if change.revision_no is not None:
+            return f"r{change.revision_no}"
+        return "이관" if change.migrated else f"공용 v{change.shared_version}"
+
+    return pd.DataFrame(
+        {
+            "리비전": [where(change) for change in changes],
+            "저장 시각": [f"{change.saved_at:%Y-%m-%d %H:%M}" for change in changes],
+            "저장자": [change.saved_by for change in changes],
+            "메모": [
+                f"공용 v{change.shared_version}에서 복사" if change.migrated else change.note
+                for change in changes
+            ],
+            "바뀐 칸": pd.Series(
+                [None if change.migrated else change.changed_cells for change in changes],
+                dtype="Int64",
+            ),
+            "채운 칸": [change.filled_cells for change in changes],
+            "대수 합": [manual_units_text(change.total_units) for change in changes],
+        }
+    )
+
+
 def manual_blocks(opened: Opened) -> dict[str, Any]:
-    """입력 비가동 표(저장본) · 버전 줄 · 저장 이력 — `render_manual_downtime_tab` 의 저장본 쪽."""
-    from capa_simulation.api.admin_area import caption_text
+    """입력 비가동 표(저장본) · 버전 줄 · 저장 이력 — 고른 설비 시나리오 리비전이 든 값."""
+    from capa_simulation.api.manual_values import manual_downtime_of
     from capa_simulation.components.manual_downtime_tab import (
-        MANUAL_COLUMNS_HELP,
         MANUAL_INTRO_HELP,
         MANUAL_NO_CELLS_HELP,
         MANUAL_REVERT_HELP,
-        MANUAL_SAVE_HELP,
-        _history_frame,
         manual_editor_frame,
         manual_tab_processes,
     )
-    from capa_simulation.components.profile_caption import profile_version_caption
-    from capa_simulation.persistence.equipment_cache import (
-        load_manual_downtime,
-        load_manual_downtime_saves,
-    )
-    from capa_simulation.services.manual_downtime import period_months
+    from capa_simulation.services.manual_downtime import manual_downtime_hash, period_months
     from capa_simulation.services.month_columns import month_label
 
-    profile = load_manual_downtime(opened.equipment_db)
+    session = opened.session
+    profile = manual_downtime_of(opened.equipment_db, session)
+    changes = manual_changes(opened)
     months = period_months(*opened.selected)
     snapshot_processes = manual_snapshot_processes(opened)
     processes, absent = manual_tab_processes(snapshot_processes, profile)
     frame = manual_editor_frame(profile, processes, months, opened.labels, absent=absent)
     outside = sum(1 for _, month, _ in profile.rows if month not in set(months))
-    caption = profile_version_caption(
-        profile,
-        empty="아직 넣은 입력 비가동이 없습니다",
-        detail=f"조회기간 밖 저장 {outside}칸" if outside else None,
-    )
     period = f"{month_label(months[0])}–{month_label(months[-1])}" if months else "없음"
-    saves = load_manual_downtime_saves(opened.equipment_db, limit=20)
-    history = _history_frame(saves)
+    history = manual_history_frame(changes[:MANUAL_HISTORY_LIMIT])
     table = frame_table(
         frame.reset_index(drop=True),
         labels={str(month): month_label(month) for month in months},
         texts={str(month): _two_digits for month in months},
         numeric=[str(month) for month in months],
     )
+    official = session.is_official_scenario
     return {
         f"{PREFERENCE}/downtime.heading": {
             "items": ["#### :material/event_busy: 월별 비가동대수(입력)"]
         },
-        # 지금 캡션은 마크다운이라 출처(저장자 · 메모)를 막아 둔다 — 새 화면은 평문으로 그린다.
-        f"{PREFERENCE}/downtime.caption": {"items": [caption_text(caption)]},
+        f"{PREFERENCE}/downtime.caption": {
+            "items": [manual_caption(session, changes, outside=outside)]
+        },
         f"{PREFERENCE}/downtime.table": table,
         f"{PREFERENCE}/downtime.meta": {
-            "version": profile.version,
+            # 화면이 보는 값(시나리오 · 값 지문)과 역할 — 저장이 역할을 되싣는다.
+            "value": f"{session.scenario_id}/{manual_downtime_hash(profile.rows)}",
+            "official": official,
             "processes": list(processes),
             "months": list(months),
             "help": f"{MANUAL_INTRO_HELP}\n\n지금 열: 생산월 {period}. {MANUAL_COLUMNS_HELP}",
-            "save_help": MANUAL_SAVE_HELP,
+            "save_help": MANUAL_SAVE_HELP.format(
+                place=_scenario_place(session),
+                official="(공식 설비 시나리오라 바로 공식이 됩니다)" if official else "",
+            ),
             "revert_help": MANUAL_REVERT_HELP,
-            "locked": _manual_lock(opened),
+            "locked": _manual_lock(session),
             # 넣을 칸이 없는 화면(공정 없는 설비 시나리오 · 달 없음) — 표 · 저장 줄 · 이력
             # 없이 평문 한 줄과 풍선(지금 `render_manual_downtime_tab` 의 그 갈래).
             "no_cells": (
@@ -1233,7 +1352,14 @@ def manual_blocks(opened: Opened) -> dict[str, Any]:
             ),
         },
         f"{PREFERENCE}/history.label": {
-            "items": [f"저장 이력 {len(saves)}건" + ("(최근 20건)" if len(saves) >= 20 else "")]
+            "items": [
+                f"저장 이력 {min(len(changes), MANUAL_HISTORY_LIMIT)}건"
+                + (
+                    f"(최근 {MANUAL_HISTORY_LIMIT}건)"
+                    if len(changes) >= MANUAL_HISTORY_LIMIT
+                    else ""
+                )
+            ]
         },
         f"{PREFERENCE}/history.table": frame_table(history),
     }
@@ -1242,11 +1368,43 @@ def manual_blocks(opened: Opened) -> dict[str, Any]:
 MANUAL_NO_CELLS_TEXT: Final = "넣을 칸이 없습니다."
 
 
-def _manual_lock(opened: Opened) -> str | None:
-    """가정 설비 시나리오면 잠금 까닭(공용 값 — 지금 화면 `MANUAL_DOWNTIME_LOCK_MESSAGE`)."""
-    from capa_simulation.components.equipment_scenario_status import MANUAL_DOWNTIME_LOCK_MESSAGE
+def _manual_lock(session: EquipmentSession) -> str | None:
+    """표를 잠근 까닭 — 지금 보는 리비전이 이 설비 시나리오의 최신이 아닐 때다(일정 칸과 같은 규칙).
+    옛 리비전에서 저장하면 탭이 최신 일정으로 옮겨 가 화면의 수가 일정 몫까지 바뀐다.
 
-    return MANUAL_DOWNTIME_LOCK_MESSAGE if opened.session.is_assumption else None
+    최신에서 **적던 중에** 남이 일정만 저장한 탭은 잠그지 않는다 — 값이 같아 그대로 저장할 수 있고,
+    일정도 바뀐다는 것은 저장 알림이 말한다. 최신을 보는 동안의 부름마다 초안에 그 리비전을 적어
+    두므로(`newest_id`), 적은 칸을 든 채 옛 리비전을 불러온 탭은 잠긴다."""
+    from capa_simulation.services.edit_grid import change_counts
+    from capa_simulation.services.korean_particle import subject_particle
+
+    item = _held_manual_draft(session)
+    if not session.behind:
+        if item is not None:
+            item.newest_id = session.schedule_revision_id or ""
+        return None
+    place, latest = _scenario_place(session), session.latest_revision_no
+    if session.manual_stale:
+        return MANUAL_LOCK_REASON.format(place=place, latest=latest)
+    if item is not None and item.newest_id == session.schedule_revision_id:
+        with item.lock:
+            if change_counts(item.draft)[0]:
+                return None
+    return MANUAL_BEHIND_REASON.format(
+        place=place, latest=latest, particle=subject_particle(f"r{latest}")
+    )
+
+
+def _held_manual_draft(session: EquipmentSession) -> GridDraft | None:
+    """이 탭이 쥔 입력 비가동 초안 — 지금 보는 설비 시나리오 · 값 위의 것일 때만."""
+    from capa_simulation.api import grid_drafts
+
+    item = grid_drafts.BOOK.held(*grid_drafts._who(), MANUAL_TABLE)
+    schedule = session.snapshot.schedule if session.snapshot is not None else None
+    if item is None or schedule is None:
+        return None
+    same = (session.scenario_id, schedule.manual_hash)
+    return item if (_draft_scenario(item), item.content_token) == same else None
 
 
 def _two_digits(value: Any) -> str:
@@ -1515,18 +1673,20 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
 
     from capa_simulation.api import grid_drafts
     from capa_simulation.api.drafts import DraftKey
+    from capa_simulation.api.manual_values import manual_downtime_of, manual_schedule_id
     from capa_simulation.components.manual_downtime_tab import (
-        MANUAL_DROPPED_MESSAGE,
         manual_editor_frame,
         manual_tab_processes,
     )
-    from capa_simulation.persistence.equipment_cache import load_manual_downtime
     from capa_simulation.services import edit_grid as eg
-    from capa_simulation.services.manual_downtime import period_months
+    from capa_simulation.services.korean_particle import direction_particle
+    from capa_simulation.services.manual_downtime import manual_downtime_hash, period_months
     from capa_simulation.services.month_columns import month_label
 
     opened = open_view(query)
-    profile = load_manual_downtime(opened.equipment_db)
+    session = opened.session
+    profile = manual_downtime_of(opened.equipment_db, session)
+    value_hash = manual_downtime_hash(profile.rows)
     months = period_months(*opened.selected)
     processes, absent = manual_tab_processes(manual_snapshot_processes(opened), profile)
     frame = manual_editor_frame(profile, processes, months, opened.labels, absent=absent)
@@ -1544,20 +1704,27 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
     for column in month_columns:
         template[column] = pd.to_numeric(template[column], errors="coerce").astype("float64")
     user, tab = grid_drafts._who()
-    target = f"manual/{profile.version}/{months[0] if months else 0}-{months[-1] if months else 0}"
+    # 열쇠는 (설비 시나리오, 값 지문, 조회기간)이다 — 리비전 번호로 두면 남이나 내가 일정만 저장해
+    # 번호가 올라도 적은 칸이 버려진다.
+    target = (
+        f"manual/{session.scenario_id}/{value_hash}/"
+        f"{months[0] if months else 0}-{months[-1] if months else 0}"
+    )
     key = DraftKey(user=user, tab=tab, family="manual_downtime", target=target)
     slot = (user, tab, MANUAL_TABLE)
     previous_id = grid_drafts.BOOK._slots.get(slot)
-    dropped = 0
+    dropped, dropped_text = 0, MANUAL_DROPPED_TEXT
     if previous_id is not None:
         try:
             previous = grid_drafts.BOOK.get(previous_id, user)
         except grid_drafts.GridDraftError:
             previous = None
-        if previous is not None and previous.handle.key.target != target:
-            previous_version = previous.handle.key.target.split("/")[1]
-            if previous_version != str(profile.version):
-                dropped = eg.change_counts(previous.draft)[0]
+        # 다른 시나리오의 초안은 값이 같아도 버려진다(이관 · 복제 바로 뒤에는 값이 늘 같다).
+        moved = previous is not None and _draft_scenario(previous) != str(session.scenario_id)
+        if moved:
+            dropped_text = MANUAL_DROPPED_SCENARIO_TEXT
+        if previous is not None and (moved or previous.content_token != value_hash):
+            dropped = eg.change_counts(previous.draft)[0]
     source = grid_drafts.TableSource(MANUAL_TABLE, "입력 비가동", None, spec.fmt, "Preference")
 
     def build(handle: Any) -> Any:
@@ -1567,16 +1734,18 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
             spec=spec,
             template=template,
             index=eg.build_index(template, spec),
-            revision_id=f"manual:{profile.version}",
+            revision_id=manual_schedule_id(session) or "-",
             period=opened.selected,
-            content_token=str(profile.version),
+            content_token=value_hash,
         )
 
     item, made = grid_drafts.BOOK.open(key, MANUAL_TABLE, build, time.time())
+    if not session.behind:
+        item.newest_id = session.schedule_revision_id or ""
     with item.lock:
         payload = grid_drafts.state_payload(item, with_shell=True)
     payload["created"] = made
-    payload["version"] = profile.version
+    payload["value"] = f"{session.scenario_id}/{value_hash}"
     payload["processes"] = list(processes)
     payload["shell"]["keyCols"] = [{"name": "공정", "width": 180}]
     payload["shell"]["valueLabels"] = [month_label(month) for month in months]
@@ -1584,40 +1753,92 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
         **payload["shell"]["texts"],
         "changesLabel": "저장 전 변경",
     }
+    place = _scenario_place(session)
     payload["dropped"] = (
-        MANUAL_DROPPED_MESSAGE.format(count=dropped, hidden="", particle=_particle(dropped))
+        dropped_text.format(
+            place=place,
+            direction=direction_particle(place),
+            count=dropped,
+            particle=_object(f"{dropped}개"),
+        )
         if dropped
         else None
     )
     return payload
 
 
-def _particle(count: int) -> str:
+def _draft_scenario(item: GridDraft) -> str:
+    """초안이 선 설비 시나리오 — 열쇠 글의 둘째 마디(`_open_manual_draft`)."""
+    return item.handle.key.target.split("/")[1]
+
+
+def _object(word: str) -> str:
     from capa_simulation.services.korean_particle import object_particle
 
-    return object_particle(f"{count}개")
+    return object_particle(word)
+
+
+def manual_draft_source(user: str, tab: str) -> tuple[str, str] | None:
+    """그 탭이 저장하지 않은 입력 비가동(고친 칸)을 들었으면 그 초안이 선 (설비 시나리오, 일정
+    리비전). 초안이 없거나 열기만 한 것이면 None — 시나리오를 바꾸는 불러오기의 거절과 이어 쓸 쌍이
+    읽는다."""
+    from capa_simulation.api import grid_drafts
+    from capa_simulation.services.edit_grid import change_counts
+
+    item = grid_drafts.BOOK.held(user, tab, MANUAL_TABLE)
+    if item is None:
+        return None
+    with item.lock:
+        if not change_counts(item.draft)[0]:
+            return None
+        return _draft_scenario(item), item.revision_id
+
+
+def manual_cells_lost(session: EquipmentSession, value_hash: str | None) -> bool:
+    """이 탭이 같은 시나리오의 그 값(지문)을 든 리비전으로 옮기면 저장하지 않은 입력 비가동이
+    버려지는가 — 적은 칸을 들었고 값이 적기 시작할 때 본 것과 다르면 그렇다. 값이 같으면 초안이
+    따라간다."""
+    from capa_simulation.services.edit_grid import change_counts
+
+    item = _held_manual_draft(session)
+    if item is None or item.content_token == value_hash:
+        return False
+    with item.lock:
+        return change_counts(item.draft)[0] > 0
+
+
+def drop_manual_draft(user: str, tab: str) -> bool:
+    """그 탭의 입력 비가동 초안을 버린다(확인한 불러오기가 설비 시나리오를 바꾸기 전에)."""
+    from capa_simulation.api import grid_drafts
+
+    item = grid_drafts.BOOK.held(user, tab, MANUAL_TABLE)
+    return item is not None and grid_drafts.BOOK.close(item.handle.draft_id, user)
 
 
 def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, Any]:
-    """입력 비가동 저장 — 편집본(서버 초안)의 보이는 칸을 버전 대조로 갈아 쓴다."""
+    """입력 비가동 저장 — 편집본(서버 초안)의 보이는 칸을 고른 설비 시나리오의 새 리비전으로 쓴다.
+
+    대조는 값으로 한다 — 편집을 시작할 때 본 지문이 그 시나리오 최신의 것과 같으면 그 사이 남이
+    일정을 저장했어도 받는다. 화면이 본 역할(`official` — 공식 시나리오인가)이 바뀌었으면 쓰지
+    않는다. 저장한 탭은 새 리비전으로 옮긴다(`follow`)."""
     from capa_simulation.api import grid_drafts
     from capa_simulation.auth import grades
-    from capa_simulation.components.manual_downtime_tab import (
-        MANUAL_REFUSED_DROPPED_TAIL,
-        MANUAL_SAVED_MESSAGE,
-        MANUAL_UNCHANGED_MESSAGE,
-    )
     from capa_simulation.page_bootstrap import bootstrap_error_message
-    from capa_simulation.persistence._sql_helpers import ProfileVersionConflict
     from capa_simulation.persistence.equipment_cache import (
         clear_manual_downtime_cache,
         get_equipment_repository,
     )
+    from capa_simulation.persistence.equipment_repository import (
+        ManualDowntimeConflict,
+        ManualDowntimeRoleChanged,
+    )
     from capa_simulation.services import edit_grid as eg
 
     opened = open_view(query)
-    if opened.session.is_assumption:
-        raise ViewError(409, "locked", str(_manual_lock(opened)))
+    session = opened.session
+    locked = _manual_lock(session)
+    if locked is not None:
+        raise ViewError(409, "locked", locked)
     try:
         grades.require("equipment.manual_downtime")
     except grades.REFUSALS as error:
@@ -1633,7 +1854,7 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
     with item.lock:
         if body.get("expected_rev") != item.rev:
             raise ViewError(409, "stale", grid_drafts.STALE_NOTICE)
-        changed, _rows, errors = eg.change_counts(item.draft)
+        _changed, _rows, errors = eg.change_counts(item.draft)
         if errors:
             raise ViewError(409, "bad_cells", grid_drafts.ERRORS_NOTICE.format(n=errors))
         merged = (
@@ -1648,35 +1869,71 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
             for month in months:
                 value = merged.iloc[position][str(month)]
                 cells[(process, month)] = None if _blank(value) else float(value)
-        expected = int(item.content_token)
+        scenario_id = _draft_scenario(item)
+        expected = item.content_token
+    if scenario_id != session.scenario_id:
+        raise ViewError(409, "stale", grid_drafts.STALE_NOTICE)
+    official = body.get("official")
     repository = get_equipment_repository(opened.equipment_db)
     try:
-        version = repository.save_manual_downtime(
+        saved = repository.save_schedule_manual_downtime(
+            scenario_id,
             cells,
             processes=processes,
             months=months,
-            expected_version=expected,
+            expected_hash=expected,
+            expected_official=official if isinstance(official, bool) else None,
             saved_by=str(body.get("saved_by") or ""),
             note=str(body.get("note") or ""),
         )
-    except ProfileVersionConflict as error:
+    except (ManualDowntimeConflict, ManualDowntimeRoleChanged) as error:
         clear_manual_downtime_cache()
-        message = bootstrap_error_message(error)
-        if changed:
-            message += MANUAL_REFUSED_DROPPED_TAIL.format(
-                count=changed, hidden="", particle=_particle(changed)
-            )
-        grid_drafts.BOOK.close(draft_id, user)
-        raise ViewError(409, "conflict", message) from error
+        raise ViewError(409, "conflict", bootstrap_error_message(error)) from error
     except grades.REFUSALS as error:
         raise ViewError(403, *refusal_parts(error)) from error
     except ValueError as error:
         raise ViewError(422, "invalid", bootstrap_error_message(error)) from error
-    if version is None:
-        return {"saved": False, "message": MANUAL_UNCHANGED_MESSAGE}
+    if saved is None:
+        return {"saved": False, "message": MANUAL_UNCHANGED_TEXT}
     clear_manual_downtime_cache()
     grid_drafts.BOOK.close(draft_id, user)
-    return {"saved": True, "message": MANUAL_SAVED_MESSAGE, "version": version}
+    return _manual_saved(session, saved)
+
+
+def _manual_saved(session: EquipmentSession, saved: ManualDowntimeSaveResult) -> dict[str, Any]:
+    """저장 답 — 알림 글과 이 탭이 옮길 쌍. 새 리비전이 그 사이 남이 바꾼 일정 위에 섰으면(일정 쪽
+    내용이 이 탭이 보던 것과 다름) 일정도 바뀐다고 말한다. 그때 이 탭이 저장하지 않은 설비 편집을
+    들었으면 옮기지 않는다 — 옮기면 그 편집을 버려야 한다."""
+    from capa_simulation.api import space_draft
+    from capa_simulation.api.equipment_scenarios import requested_pair
+    from capa_simulation.services.korean_particle import direction_particle
+
+    number = saved.schedule.revision_no
+    message = MANUAL_SAVED_TEXT.format(
+        place=_scenario_place(session),
+        no=number,
+        particle=direction_particle(f"r{number}"),
+        official=f" — 공식 v{saved.release_no}" if saved.release_no is not None else "",
+    )
+    if saved.release_withheld:
+        message += MANUAL_WITHHELD_TEXT
+    new_pair = (saved.schedule.equipment_scenario_id, saved.schedule.schedule_revision_id)
+    pair = requested_pair()
+    seen = session.snapshot.schedule if session.snapshot is not None else None
+    moved = seen is None or seen.content_id != saved.schedule.content_id
+    follow: dict[str, str] | None = {
+        "scenario_id": new_pair[0],
+        "schedule_revision_id": new_pair[1],
+    }
+    if pair == new_pair or (pair is None and saved.release_no is not None):
+        # 쌍을 싣지 않은 탭(새 세션 기본값)은 늘 최신 공식 발행을 읽는다 — 옮길 것이 없다.
+        follow = None
+    elif moved and space_draft.unsaved_state(*space_draft.who())[0] > 0:
+        stays = MANUAL_STAYED_TEXT.format(no=session.revision_no)
+        return {"saved": True, "message": message + stays, "revision_no": number, "follow": None}
+    if moved:
+        message += MANUAL_SCHEDULE_MOVED_TEXT.format(no=number - 1)
+    return {"saved": True, "message": message, "revision_no": number, "follow": follow}
 
 
 # --------------------------------------------------------------------------- 화면 값 묶음

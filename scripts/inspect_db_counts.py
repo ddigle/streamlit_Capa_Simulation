@@ -86,6 +86,10 @@ from capa_simulation.services.load_calculator import (  # noqa: E402
     split_editable_yield_rows,
     yield_to_edit_table,
 )
+from capa_simulation.services.manual_downtime import (  # noqa: E402
+    ManualRow,
+    manual_downtime_hash,
+)
 from capa_simulation.services.month_filter import (  # noqa: E402
     available_month_range,
     filter_month_range,
@@ -383,6 +387,34 @@ def count_line(simulation: duckdb.DuckDBPyConnection, equipment: duckdb.DuckDBPy
             _first(equipment, f"SELECT count(*) FROM {table} WHERE item_kind = 'raised'"),
         ]
 
+    def schedule_manual() -> list[object]:
+        # 설비 0039 — 일정 리비전이 든 입력 비가동: 칸 수 · 이관한 리비전 수 · 어긋난 리비전
+        # 수(칸에서 다시 잰 지문이 머리의 지문과 다름 — 칸이 뒤에 상했으면 0 이 아니다). 이관이 칸을
+        # 다 옮겼는지는 칸 수로 본다(이관 바로 뒤 칸 수 = 이관한 리비전 수 × 공용 칸 수). 표가
+        # 없으면 셋 다 None.
+        table = "equipment_schedule_manual_downtime"
+        if not _has_table(equipment, "equipment_ops", table):
+            return [None, None, None]
+        held: dict[str, list[ManualRow]] = {}
+        for revision, process, month, units in equipment.execute(
+            "SELECT schedule_revision_id, process_name, production_month, units "
+            f"FROM equipment_ops.{table}"
+        ).fetchall():
+            held.setdefault(str(revision), []).append((str(process), int(month), float(units)))
+        heads = equipment.execute(
+            "SELECT schedule_revision_id, manual_downtime_hash, manual_downtime_shared_version "
+            "FROM equipment_ops.equipment_schedule_revision WHERE manual_downtime_hash IS NOT NULL"
+        ).fetchall()
+        return [
+            eq(table),
+            sum(1 for _, _, shared in heads if shared is not None),
+            sum(
+                1
+                for revision, stored, _ in heads
+                if manual_downtime_hash(held.get(str(revision), [])) != stored
+            ),
+        ]
+
     parts: list[object] = [
         "migration",
         _first(simulation, "SELECT max(version) FROM app_meta.schema_migration"),
@@ -437,6 +469,8 @@ def count_line(simulation: duckdb.DuckDBPyConnection, equipment: duckdb.DuckDBPy
         [eq_if(table) for table in _PROGRESS_LOG_TABLES],
         "progress_snapshot",
         [eq_if(table) for table in _PROGRESS_SNAPSHOT_TABLES],
+        "schedule_manual",
+        schedule_manual(),
     ]
     return " ".join(str(part) for part in parts)
 

@@ -84,7 +84,7 @@ def _piled(tmp_path: Path, total: int = PILED) -> DuckDBEquipmentRepository:
             SELECT 'piled-' || CAST(g.i AS VARCHAR), s.equipment_scenario_id, 4 + g.i, NULL,
                    'DEMO 메모 ' || CAST(g.i AS VARCHAR), s.saved_by, 'save', s.common_revision_id,
                    NULL, s.schedule_hash, s.downtime_hash, s.created_at + INTERVAL (g.i) MINUTE,
-                   s.layout_hash
+                   s.layout_hash, s.manual_downtime_hash, s.manual_downtime_shared_version
             FROM equipment_ops.equipment_schedule_revision s, range(1, ? + 1) g(i)
             WHERE s.schedule_revision_id = ?
             """,

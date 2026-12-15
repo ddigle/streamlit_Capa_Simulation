@@ -8,7 +8,8 @@
   (`load_layout_publish_preview`)은 불변 리비전 id 셋에 층 현행값 쓰기 세대를 더한다. 가정
   설비 시나리오의 배치 차이(설비 0031)도 일정 리비전 내용이라 불변이다 — 호기 차이는 합친 본문에
   이미 얹혀 있고, 도면 요소·Main 설비명 위치 차이는 일정 id 하나를 키로 한 칸
-  (`load_schedule_layout_overlay`)이 든다. 실제 그림은 「공식 층 현행값(쓰기 세대) ⊕ 그 차이」 를
+  (`load_schedule_layout_overlay`)이 든다. 입력 비가동(설비 0039)도 같은 꼴의 한 칸이다
+  (`load_schedule_manual_downtime`). 실제 그림은 「공식 층 현행값(쓰기 세대) ⊕ 그 차이」 를
   회차마다 합친다(이 모듈 밖 — 쓰기 세대 종류는 늘지 않는다).
 - **바뀔 수 있는 것**(시나리오 이름·일정 리비전의 리비전명·공식 발행·각 시나리오 최신·옛 배포 흔적,
   공통 최신 id, 현행값 — Cut-off·주차별 가용대수·층 사용 상태 등)은 DB·WAL stat·쓰기 세대·TTL 을
@@ -56,7 +57,12 @@ from capa_simulation.services.floor_layout_profile import (
 from capa_simulation.services.floor_layout_stack import FloorStack
 from capa_simulation.services.floor_state import FloorStates
 from capa_simulation.services.layout_overlay import LayoutOverlay, Place
-from capa_simulation.services.manual_downtime import ManualDowntime, ManualDowntimeSave
+from capa_simulation.services.manual_downtime import (
+    ManualDowntime,
+    ManualDowntimeChange,
+    ManualDowntimeSave,
+    ManualRow,
+)
 from capa_simulation.services.shortening_baseline import (
     BaselineProvenance,
     ShorteningBaseline,
@@ -614,10 +620,13 @@ def clear_equipment_scenario_cache() -> None:
     이름·리비전명·발행·복제·되돌리기·이어 쓰기 뒤에는 이것만 부르면 된다(리비전 본문은 불변이고
     리비전명은 본문에 싣지 않는다 — 목록만 이름을 싣는다). 설비 마스터 저장은
     `clear_equipment_snapshot_cache` 가 이것까지 부른다 — 저장마다 일정 리비전·발행이 생길 수 있다.
+    공식 발행이 바뀌면 공식 입력 비가동도 바뀌므로 그 칸도 비운다.
     """
+    _drop_official_manual()
     _bump_write_generation("equipment_scenario")
     _load_scenario_catalog_payload.clear()
     _load_schedule_revisions_payload.clear()
+    _load_manual_changes_payload.clear()
     _load_legacy_trace_review_payload.clear()
     _load_layout_overlay_floor_counts_payload.clear()
     _load_layout_overlay_extent_payload.clear()
@@ -997,6 +1006,66 @@ def clear_floor_state_cache() -> None:
     _load_floor_states_payload.clear()
 
 
+# 리비전이 든 입력 비가동의 칸 수 — 세션 하나가 보는 리비전은 고른 쌍과 공식 둘이라 합친
+# 본문(16칸)과 같은 크기면 넉넉하다.
+SCHEDULE_MANUAL_CACHE_ENTRIES = 16
+
+
+@st.cache_data(show_spinner=False, max_entries=SCHEDULE_MANUAL_CACHE_ENTRIES)
+def _load_schedule_manual_rows(
+    database_path: str, schedule_revision_id: str
+) -> tuple[ManualRow, ...]:
+    """일정 리비전 하나가 든 입력 비가동 칸 — 리비전 내용은 불변이라 쓰기 세대가 없다."""
+    return get_equipment_repository(database_path).load_schedule_manual_downtime(
+        schedule_revision_id
+    )
+
+
+def load_schedule_manual_downtime(
+    database_path: str, schedule_revision_id: str | None
+) -> ManualDowntime:
+    """한 일정 리비전이 든 입력 비가동(설비 `0039`) — 새 서버의 계산과 Preference 가 읽는다.
+
+    설비 시나리오마다 값이 따로라 **그 계산에 넣는 일정 리비전의 id** 로 읽는다. 계산 캐시는 이 값이
+    아니라 계산할 달로 좁힌 칸(`manual_downtime_key`)을 키에 싣는다. 리비전 id 가 None 이면(일정
+    리비전이 하나도 없는 DB) 공용 표의 값이다. 저장자·시각은 리비전 목록에 있어 싣지 않는다."""
+    if schedule_revision_id is None:
+        return ManualDowntime(rows=load_manual_downtime(database_path).rows)
+    return ManualDowntime(rows=_load_schedule_manual_rows(database_path, schedule_revision_id))
+
+
+@st.cache_data(show_spinner=False, max_entries=8, ttl=CURRENT_READ_TTL_SECONDS)
+def _load_manual_changes_payload(
+    database_path: str,
+    equipment_scenario_id: str,
+    stamp: DatabaseStamp,
+    generation: WriteGeneration,
+) -> tuple[dict[str, Any], ...]:
+    del stamp, generation
+    return tuple(
+        _payload(change, ManualDowntimeChange)
+        for change in get_equipment_repository(database_path).list_manual_downtime_changes(
+            equipment_scenario_id
+        )
+    )
+
+
+def load_manual_downtime_changes(
+    database_path: str, equipment_scenario_id: str
+) -> tuple[ManualDowntimeChange, ...]:
+    """한 설비 시나리오에서 입력 비가동이 바뀐 자리(최근 것부터) — 새 화면 Preference 의 버전 줄과
+    저장 이력. 리비전이 늘 때 바뀌므로 설비 시나리오 목록과 같은 세대·stat·TTL 로 지킨다."""
+    return tuple(
+        ManualDowntimeChange(**payload)
+        for payload in _load_manual_changes_payload(
+            database_path,
+            equipment_scenario_id,
+            database_stamp(database_path),
+            _write_generation("equipment_scenario"),
+        )
+    )
+
+
 @st.cache_data(show_spinner=False, max_entries=4, ttl=CURRENT_READ_TTL_SECONDS)
 def _load_manual_downtime_payload(
     database_path: str, stamp: DatabaseStamp, generation: WriteGeneration
@@ -1006,11 +1075,13 @@ def _load_manual_downtime_payload(
 
 
 def load_manual_downtime(database_path: str) -> ManualDowntime:
-    """입력 비가동 대수(`0032`, 리비전 없는 공용 현행값).
+    """**공식** 입력 비가동(최신 공식 발행의 값 — `load_manual_downtime` 저장소 설명).
 
-    설비 일정 기준 가용을 내는 모든 화면(공정 Capa 상세·필요 단축 일정·제약 시뮬레이션·Space 필요
-    단축 보기·가용설비 현황 Static 대비 일정)과 가용설비 현황 Preference 탭이 회차마다 읽는다. 층
-    사용 상태와 같은 방식이다 — 이 앱의 저장(Preference 탭 「저장」)이 성공한 직후
+    지금 앱(Streamlit)이 어느 설비 시나리오를 고르든 이 값으로 셈한다 — 설비 일정 기준 가용을 내는
+    모든 화면(공정 Capa 상세·필요 단축 일정·제약 시뮬레이션·Space 필요 단축 보기·가용설비 현황
+    Static 대비 일정)과 Preference 탭이 회차마다 읽는다. 새 서버는 고른 리비전의 값을 읽으므로
+    부르지 않는다 (`load_schedule_manual_downtime` — `tests/test_web_manual_downtime_sources.py` 가
+    막는다). 층 사용 상태와 같은 방식이다 — 이 앱의 저장(Preference 탭 「저장」)이 성공한 직후
     `clear_manual_downtime_cache` 로 비우고 쓰기 세대를 올리며, DB·WAL stat 과 TTL 이 프로세스 밖의
     쓰기를 맡는다. 계산 캐시는 이 값이 아니라 계산할 달로 좁힌 칸(`manual_downtime_key`)을 키에
     싣는다.
@@ -1048,10 +1119,17 @@ def load_manual_downtime_saves(
     )
 
 
-def clear_manual_downtime_cache() -> None:
+def _drop_official_manual() -> None:
     _bump_write_generation("manual_downtime")
     _load_manual_downtime_payload.clear()
     _load_manual_downtime_saves_payload.clear()
+
+
+def clear_manual_downtime_cache() -> None:
+    """입력 비가동을 저장한 뒤 부른다. 저장이 새 일정 리비전과 공식 발행을 만들므로 설비 시나리오
+    목록도 함께 비운다."""
+    _drop_official_manual()
+    clear_equipment_scenario_cache()
 
 
 @st.cache_data(show_spinner=False, max_entries=4, ttl=CURRENT_READ_TTL_SECONDS)
@@ -1241,6 +1319,7 @@ def clear_equipment_snapshot_cache() -> None:
     _latest_revision_id.clear()
     _load_merged_payload.clear()
     _load_schedule_layout_payload.clear()
+    _load_schedule_manual_rows.clear()
     _load_revision_summaries_payload.clear()
     load_equipment_csv_payloads.clear()
     _load_schedule_restore_preview_payload.clear()

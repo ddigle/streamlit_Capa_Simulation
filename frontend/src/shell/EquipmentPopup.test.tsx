@@ -141,6 +141,9 @@ describe('설비 시나리오 팝업 — Space 층 사용 초안', () => {
     stop()
     expect(pairAtDrop).toEqual([before])
     await waitFor(() => expect(appStore.getState().equipment).toEqual({ scenario: SETUP, revision: `${SETUP}-r1` }))
+    // 버리기 요청은 옮길 시나리오를 싣는다 — 서버가 그 시나리오의 것이 아닌 입력 비가동 초안을 함께 버린다.
+    const discards = calls.filter((url) => url.includes('/equipment-scenarios/edits/discard'))
+    expect(discards.map((url) => new URL(url, 'http://x').searchParams.get('scenario'))).toEqual([SETUP])
   })
 
   it('초안이 없으면 가정 시나리오도 묻지 않는다', async () => {

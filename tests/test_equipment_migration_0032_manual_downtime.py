@@ -19,7 +19,8 @@ from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepo
 
 MIGRATION_VERSION = 32
 NEW_TABLES = ("manual_downtime_profile", "manual_downtime", "manual_downtime_save")
-# 뒤 번호(설비 0034 — Space 겹친 순서 · 0036 누적 진척 · 0037 넣기 스냅숏)가 함께 만드는 빈 표.
+# 뒤 번호(설비 0034 — Space 겹친 순서 · 0036 누적 진척 · 0037 넣기 스냅숏 · 0039 리비전이 든 입력
+# 비가동)가 함께 만드는 빈 표.
 LATER_TABLES = (
     "floor_layout_stack",
     "shortening_progress_log",
@@ -27,6 +28,7 @@ LATER_TABLES = (
     "shortening_progress_snapshot",
     "shortening_progress_snapshot_process",
     "shortening_progress_snapshot_unit",
+    "equipment_schedule_manual_downtime",
 )
 
 
@@ -96,7 +98,15 @@ def test_a_database_at_0031_keeps_every_other_row_and_gets_empty_tables(tmp_path
     before = _table_counts(path)
     assert not set(NEW_TABLES) & set(before)
 
-    assert DuckDBEquipmentRepository(path).initialize() == (MIGRATION_VERSION, 33, 34, 35, 36, 37)
+    assert DuckDBEquipmentRepository(path).initialize() == (
+        MIGRATION_VERSION,
+        33,
+        34,
+        35,
+        36,
+        37,
+        39,
+    )
 
     after = _table_counts(path)
     assert {table: after[table] for table in NEW_TABLES} == dict.fromkeys(NEW_TABLES, 0)

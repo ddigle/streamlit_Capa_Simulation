@@ -208,7 +208,9 @@ export async function send<T>(method: string, path: string, body?: unknown, quer
   return payload.data
 }
 
-export type SaveAnswer = { saved: boolean; message: string; version?: number }
+export type SaveAnswer = { saved: boolean; message: string }
+/** 입력 비가동 저장 답 — 새 일정 리비전을 썼으면 이 탭이 옮길 쌍(follow, 옮길 것이 없으면 null). */
+export type ManualSaveAnswer = SaveAnswer & { follow?: { scenario_id: string; schedule_revision_id: string } | null }
 
 export function saveCutoff(rows: CutoffRow[], fingerprint: string): Promise<SaveAnswer> {
   return send<SaveAnswer>('PUT', '/equipment/cutoff', { rows, fingerprint })
@@ -225,8 +227,9 @@ export function periodQuery(source: Source): string {
   return text ? `?${text}` : ''
 }
 
-export function saveManual(source: Source, body: { draft_id: string; expected_rev: number; saved_by: string; note: string }) {
-  return send<SaveAnswer>('PUT', '/equipment/manual-downtime', body, periodQuery(source))
+/** `official` 은 누른 화면이 본 역할(공식 설비 시나리오인가)이다 — 그 사이 바뀌었으면 서버가 쓰지 않는다. */
+export function saveManual(source: Source, body: { draft_id: string; expected_rev: number; saved_by: string; note: string; official: boolean }) {
+  return send<ManualSaveAnswer>('PUT', '/equipment/manual-downtime', body, periodQuery(source))
 }
 
 export function block<T>(data: ViewData | undefined, name: string): T | undefined {

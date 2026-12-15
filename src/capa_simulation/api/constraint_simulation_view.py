@@ -548,6 +548,7 @@ def compute(
     import pandas as pd
 
     from capa_simulation import settings
+    from capa_simulation.api.manual_values import manual_downtime_of
     from capa_simulation.api.space_editor import open_session
     from capa_simulation.api.static_capa_view import process_labels as load_process_labels
     from capa_simulation.components.constraint_equipment_plan import EquipmentPlanSource
@@ -558,7 +559,6 @@ def compute(
     )
     from capa_simulation.persistence.equipment_cache import (
         get_equipment_repository,
-        load_manual_downtime,
         load_process_cutoff,
     )
     from capa_simulation.persistence.equipment_repository import legacy_trace_message
@@ -628,7 +628,7 @@ def compute(
         session = open_session(equipment_path)
         snapshot = session.snapshot
         cutoff = load_process_cutoff(equipment_path)
-        manual_downtime = load_manual_downtime(equipment_path)
+        manual_downtime = manual_downtime_of(equipment_path, session)
         get_equipment_repository(equipment_path)
     except BOOTSTRAP_ERRORS as exc:
         session = None
