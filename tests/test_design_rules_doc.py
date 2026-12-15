@@ -4057,14 +4057,15 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
     """v1.51 — 12-01 요청 「Space 레이아웃만 인쇄」 첫 판(결정 보드 권장안을 임시 기본값으로 —
     사용자 답 대기)이 UI-ACC-04 에 인쇄 예외를 더했다: 종이에는 숨기지 않고 최소 pt 이상으로 꼴을
     바꾸며 빠진 이름은 알림창. 규칙 글에 「답 대기」 를 두지 않고(답은 결정 기록 몫), 그물에 인쇄 셈
-    시험이 선다. 같은 판에서 답(결정 보드 B2 · 인쇄 물음 보드 P1 · P4)을 받아 예외(줄인 배율의 모듈
-    묶음은 한 객체 · 빠진 이름은 알림창 · 제목 칸)와 지금 값(A4 6 · A3 7pt)을 고쳐 썼다."""
+    시험이 선다. 같은 판에서 답(결정 보드 B2 · 인쇄 물음 보드 P1 · P4)을 받아 예외(모듈 묶음은 한
+    객체 · 빠진 이름은 알림창 · 제목 칸)와 지금 값(A4 6 · A3 7pt)을 고쳐 썼다. 한 객체는 2026-12-15
+    요청으로 배율과 상관없다(v1.62 손댐)."""
     document = _text()
     rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
     exception = rule.fields["예외"][0]
     assert "레이아웃 인쇄(2026-12-01 첫 판)" in exception
     assert "숨기지 않고" in exception and "알림창 · 제목 칸" in exception
-    assert "줄인 배율의 모듈 묶음은 한 객체" in exception
+    assert "모듈로 나뉜 설비는 한 객체" in exception and "줄인 배율" not in exception
     assert "tests/test_space_print_fit_js.py" in rule.fields["그물"][0]
     # 최소 글자는 보드 답 B2(A4 6pt · A3 7pt)를 받아 「검수 전」 을 걷었고, 예외 근거는 사용자
     # 원문(12-01 요청)이다.
@@ -4085,12 +4086,12 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
 
 
 def test_the_heaviest_bundle_look_is_a_ui_acc_04_print_rule_in_v1_52() -> None:
-    """v1.52 — 12-02 배포 점검 보드 D2 (다): 줄인 배율 한 객체 묶음의 상자 꼴은 모듈 가운데 가장
+    """v1.52 — 12-02 배포 점검 보드 D2 (다): 한 객체로 그리는 모듈 설비의 상자 꼴은 모듈 가운데 가장
     무거운 상태(차례는 `print_fit.js` 표 한 곳). 크기 상한을 올리지 않고 같은 규칙의 인쇄 글을
     다듬어 넣었다 — 판 기록이 다듬은 곳과 규칙 수를 적는다(판 머리는 v1.53 시험으로 옮김)."""
     document = _text()
     rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
-    assert "줄인 배율의 모듈 묶음은 한 객체(가장 무거운 상태)" in rule.fields["예외"][0]
+    assert "모듈로 나뉜 설비는 한 객체(가장 무거운 상태)" in rule.fields["예외"][0]
     code = (
         PROJECT_ROOT / "src/capa_simulation/components/space_layout_editor_assets/print_fit.js"
     ).read_text(encoding="utf-8")
