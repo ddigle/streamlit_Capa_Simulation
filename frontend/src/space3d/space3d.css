@@ -113,7 +113,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 38px;
+  min-height: var(--st-min-element-height);
   padding: 4px 12px;
   box-sizing: border-box;
   border: 1px solid var(--st-border-color);

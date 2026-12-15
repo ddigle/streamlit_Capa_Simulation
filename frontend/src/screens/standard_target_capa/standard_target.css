@@ -188,7 +188,7 @@
 }
 .stc-select select {
   width: 100%;
-  min-height: var(--capa-control-h-lg);
+  min-height: var(--st-min-element-height);
   padding: 0 36px 0 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -230,7 +230,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: var(--capa-control-h-lg);
+  min-height: var(--st-min-element-height);
   padding: 4px 4px 4px 6px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -286,7 +286,7 @@
 .stc-multi-open {
   flex: 1;
   min-width: 24px;
-  min-height: 28px;
+  min-height: calc(var(--st-min-element-height) - 2 * 4px - 2 * var(--capa-bar-outline-width));
   padding: 0 4px;
   border: 0;
   background: transparent;

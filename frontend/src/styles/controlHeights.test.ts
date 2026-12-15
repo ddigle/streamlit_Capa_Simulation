@@ -23,8 +23,6 @@ const NOT_CONTROLS: Record<string, string> = {
   '.smg-upload-icon': '시나리오 DB 등록 올림 그림(누르지 않음)',
   '.smg-edit-input': '시나리오 목록 표 안 칸 고침(표 줄 높이 몫 — UI-CON-07 예외)',
   '.cs-multi-input': '제약 시뮬레이션 여럿 고르기 상자 안 글 칸(바깥 상자가 보통 높이)',
-  '.stc-multi-open': '표준 목표 여럿 고르기 상자 안 여는 칸(바깥 상자가 높이)',
-  '.hs-chip-add': 'HOME 설정 여럿 고르기 상자 안 글 칸(바깥 상자가 큰 높이)',
   '.eql-search input': '가용설비 불러오기 찾기 칸 안 글 칸(바깥 찾기 칸 42 가 높이)',
   '.eql-option': '가용설비 불러오기 찾기 목록 항목 줄(메뉴 항목)',
   '.calc-download-item': '산출 결과 「내려받기 ▾」 메뉴 항목 줄',
@@ -81,6 +79,36 @@ describe('화면 고유 단추 · 칸 높이(UI-CON-07)', () => {
     expect(search).toBe('42px')
     expect(declarations(loader, '.eql-tools > .stl-popover > .stl-button')['height']).toBe('var(--st-min-element-height)')
     expect(declarations(loader, '.eql-tools')['top']).toBe(`calc((${search} - var(--st-min-element-height)) / 2)`)
+  })
+
+  it('산출 결과 · 표준 목표 사이드바 고르기 상자 · 여럿 고르기와 HOME 설정 여럿 고르기는 보통 이름 — 같은 사이드바 조건 칸(공정 Capa 상세 · 기준 정보)과 한 높이', () => {
+    const calc = fs.readFileSync(`${src}/screens/calculation_result/calc.css`, 'utf8')
+    const target = fs.readFileSync(`${src}/screens/standard_target_capa/standard_target.css`, 'utf8')
+    const settings = fs.readFileSync(`${src}/screens/home_settings/settings.css`, 'utf8')
+    const normal = 'var(--st-min-element-height)'
+    expect(declarations(calc, '.calc-select select')['min-height']).toBe(normal)
+    expect(declarations(calc, '.calc-multi-head')['min-height']).toBe(normal)
+    expect(declarations(target, '.stc-select select')['min-height']).toBe(normal)
+    expect(declarations(target, '.stc-multi')['min-height']).toBe(normal)
+    expect(declarations(settings, '.hs-chips')['min-height']).toBe(normal)
+    expect(declarations(fs.readFileSync(`${src}/screens/process_capa_detail/process_capa_detail.css`, 'utf8'), '.pcd-select')['min-height']).toBe(normal)
+    expect(declarations(fs.readFileSync(`${src}/screens/reference_data/reference.css`, 'utf8'), '.capa-select')['min-height']).toBe(normal)
+    // 산출 결과 두 상자의 위아래 안 여백은 4 — 6 이면 글 줄 · 칩이 iX 보통 32 를 밀어 고르기 상자 33 · 여럿 고르기 35 로 선다.
+    expect(declarations(calc, '.calc-select select')['padding']).toBe('4px 32px 4px 12px')
+    expect(declarations(calc, '.calc-multi-head')['padding']).toBe('4px 56px 4px 8px')
+    // 여럿 고르기 상자 안 여는 칸은 바깥 상자 안 높이(보통 − 위아래 안 여백 4 · 테두리)를 채운다 — 한 줄일 때 바깥 상자가 보통보다 높아지지 않는다.
+    expect(declarations(target, '.stc-multi')['padding']).toBe('4px 4px 4px 6px')
+    expect(declarations(target, '.stc-multi-open')['min-height']).toBe(`calc(${normal} - 2 * 4px - 2 * var(--capa-bar-outline-width))`)
+    expect(declarations(settings, '.hs-chips')['padding']).toBe('4px 8px')
+    expect(declarations(settings, '.hs-chips')['border']).toBe('1px solid var(--st-border-color)')
+    expect(declarations(settings, '.hs-chip-add')['min-height']).toBe(`calc(${normal} - 2 * 4px - 2 * 1px)`)
+  })
+
+  it('가용설비 Summary 탐색 줄 고르기 줄은 보통 — 곁 「볼 내용」 고르기 상자(보통)와 한 높이, 다른 고르기 줄(조회 결과 줄 · 설비 마스터 머리)은 작은 그대로', () => {
+    const equipment = fs.readFileSync(`${src}/screens/available_equipment_status/equipment.css`, 'utf8')
+    expect(declarations(equipment, ".eq-row[data-key='equipment_explorer_row'] .eq-segment")['min-height']).toBe('var(--st-min-element-height)')
+    expect(declarations(equipment, '.eq-select')['min-height']).toBe('var(--st-min-element-height)')
+    expect(declarations(equipment, '.eq-segment')['min-height']).toBe('var(--capa-control-h-sm)')
   })
 
   it('단계 이름의 틀 값은 보통 2.5rem · 작은 28px · 큰 40px 이다 — iX 테마 층이 32 · 24 · 40 으로 잇는다', () => {
