@@ -8,6 +8,8 @@
 - **셈**은 `services/equipment_scenario_compare` 다 — 두 리비전을 모두 지금 공통 대장에 얹고, 같은
   둘을 거듭 보면 담아 둔 값이다(`simulation_cache.get_equipment_scenario_comparison`). 입력 비가동은
   리비전마다 제 것을 읽는다. 달은 화면의 조회기간이다.
+- **공정 차례**(가용 차이 표 · CSV · 엑셀)는 필요 단축 일정 · 공정 고르기와 같은 공용 표시순서다.
+  표시순서는 리비전 내용이 아니라 담아 둔 값에 싣지 않고 꺼낸 뒤 건다.
 - **글은 서버가 짓는다** — 화면 표의 공정은 표시명, 엑셀은 원본 공정명이다(설계 규칙 UI-DAT-10).
   이름이 바뀐 호기는 지금 이름 칸에 그 리비전을 저장할 때의 이름을 잇는다(호기 이름 대장).
 - 지금 대장과 합쳐지지 않는 리비전이면 표 대신 까닭 한 줄이다. 표 CSV · 엑셀은 설비 화면 내려받기
@@ -18,7 +20,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import quote
 
@@ -41,6 +43,7 @@ from capa_simulation.api.equipment_scenarios import (
 if TYPE_CHECKING:
     import pandas as pd
 
+    from capa_simulation.api.calc_entry import CalcSource
     from capa_simulation.persistence.equipment_repository import (
         EquipmentRelease,
         EquipmentScenarioCatalog,
@@ -156,21 +159,38 @@ def _other_side(
     return next(iter([*official, *elsewhere, *others]), None)
 
 
-def _period(database: str, query: Mapping[str, str]) -> tuple[int, int]:
-    """화면의 조회기간 — 설비 화면들과 같은 길(요청 값, 없으면 불러온 리비전의 것 · 앱 기본)."""
+def _source(database: str, query: Mapping[str, str]) -> CalcSource | None:
+    """화면이 불러온 Capa 리비전 — 조회기간과 공용 표시순서를 여기서 읽는다. 등록한 시나리오가
+    없으면 None."""
     from capa_simulation.api import calc_entry
 
     try:
-        source = calc_entry.open_source(database, calc_entry.parse_source(query.get("source")))
+        return calc_entry.open_source(database, calc_entry.parse_source(query.get("source")))
     except calc_entry.NoRevision:
-        return calc_entry.default_period(query.get("from"), query.get("to"))
-    return calc_entry.selected_period(source, query.get("from"), query.get("to"))
+        return None
+
+
+def _months(source: CalcSource | None, query: Mapping[str, str]) -> tuple[int, ...]:
+    """화면 조회기간의 달 — 설비 화면들과 같은 길(요청 값, 없으면 불러온 리비전의 것 · 앱 기본)."""
+    from capa_simulation.api import calc_entry
+    from capa_simulation.services.manual_downtime import period_months
+
+    asked = (query.get("from"), query.get("to"))
+    period = (
+        calc_entry.default_period(*asked)
+        if source is None
+        else calc_entry.selected_period(source, *asked)
+    )
+    start, end = sorted(period)
+    return period_months(start, end)
 
 
 # ── 셈 ──────────────────────────────────────────────────────────────────────────────
 
 
-def _compared(database: str, base: Side, other: Side, months: tuple[int, ...]) -> Compared:
+def _compared(
+    database: str, base: Side, other: Side, source: CalcSource | None, months: tuple[int, ...]
+) -> Compared:
     from capa_simulation.persistence.equipment_cache import (
         latest_equipment_revision_id,
         load_merged_equipment_snapshot,
@@ -205,12 +225,24 @@ def _compared(database: str, base: Side, other: Side, months: tuple[int, ...]) -
     former, gone = _past_names(database, before, (before, after))
     processes = {*before.equipment["공정소분류"].dropna(), *before.baseline["공정"].dropna()}
     return Compared(
-        comparison,
+        replace(comparison, availability=_in_screen_order(comparison.availability, source)),
         before.revision.revision_no,
         months,
         former,
         gone,
         tuple(sorted(str(name).strip() for name in processes)),
+    )
+
+
+def _in_screen_order(rows: pd.DataFrame, source: CalcSource | None) -> pd.DataFrame:
+    """공정을 공용 표시순서(산출 결과 › 확보율 범위)로, 공정 안에서는 달 차례 그대로 — 규칙 밖
+    공정은 이름 차례로 뒤이고, 규칙이 없거나 깨졌으면 모두 이름 차례다."""
+    from capa_simulation.api.admin_area import group_processes
+
+    ordered = group_processes(source, sorted(set(rows["공정"])))
+    place = {name: index for index, name in enumerate(ordered)}
+    return rows.sort_values("공정", key=lambda names: names.map(place), kind="stable").reset_index(
+        drop=True
     )
 
 
@@ -443,13 +475,6 @@ def _opened(query: Mapping[str, str]) -> tuple[str, str, EquipmentScenarioCatalo
     return app.database(), database, catalog, _base_side(database, catalog, query.get("a"))
 
 
-def _months(database: str, query: Mapping[str, str]) -> tuple[int, ...]:
-    from capa_simulation.services.manual_downtime import period_months
-
-    start, end = sorted(_period(database, query))
-    return period_months(start, end)
-
-
 def compare_view(query: Mapping[str, str]) -> dict[str, Any]:
     """「견주기」 칸의 값 — 고르기 상자 둘 · 요약 한 줄 · 표지 · 표 셋."""
     from capa_simulation.api import static_capa_view
@@ -495,8 +520,9 @@ def compare_view(query: Mapping[str, str]) -> dict[str, Any]:
         if side.scenario.equipment_scenario_id == picked
     ]
     data["picked"] = {"scenario": picked, "revision": other.revision.schedule_revision_id}
+    source = _source(sim, query)
     try:
-        done = _compared(database, base, other, _months(sim, query))
+        done = _compared(database, base, other, source, _months(source, query))
     except EquipmentScenarioIncompatible as error:
         return {**data, "error": f"견줄 수 없습니다: {bootstrap_error_message(error)}"}
     # 표시명이 다른 공정과 겹치면 「표시명 (원본)」 으로 가른다 — 줄이 공정 이름으로만 갈린다.
@@ -551,8 +577,9 @@ def compare_file(query: Mapping[str, str]) -> tuple[str, bytes]:
     other = _other_side(catalog, base, _others(database, catalog, base), query.get("b"))
     if other is None:
         raise Refused(409, "no_other", "견줄 다른 리비전이 없습니다.")
+    source = _source(sim, query)
     try:
-        done = _compared(database, base, other, _months(sim, query))
+        done = _compared(database, base, other, source, _months(source, query))
     except EquipmentScenarioIncompatible as error:
         raise Refused(409, "incompatible", bootstrap_error_message(error)) from error
     release = catalog.latest_release

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import quote, urlencode
 
@@ -42,6 +43,7 @@ from capa_simulation.persistence.equipment_repository import (
     DuckDBEquipmentRepository,
     EquipmentScenarioIncompatible,
 )
+from capa_simulation.services.display_order import DISPLAY_ORDER_RULE_COLUMNS
 
 PROCESS = "Process-A"
 PERIOD = {"from": "202608", "to": "202610"}
@@ -200,8 +202,6 @@ def test_a_missing_base_is_refused(world: World) -> None:
 
 
 def test_a_lone_revision_has_nothing_to_be_compared_with(tmp_path: Path) -> None:
-    from types import SimpleNamespace
-
     side = SimpleNamespace(scenario=SimpleNamespace(equipment_scenario_id="one"), revision=None)
     catalog = SimpleNamespace(latest_release=None)
     assert equipment_scenario_compare._other_side(catalog, side, [], None) is None  # type: ignore[arg-type]
@@ -434,6 +434,68 @@ def test_a_display_name_that_clashes_with_another_process_is_told_apart(
     assert _rows(data, "changes")[0][1] == "Process-B (Process-A)"
     assert _rows(data, "one_sided")[0][1] == "Process-B"
     assert data["marks"][0]["help"] == r"Process\-B"
+
+
+def _display_order(*values: str, modes: tuple[str, ...] = ("사용자지정",)) -> pd.DataFrame:
+    """공용 표시순서 — 산출 결과 › 확보율 범위의 공정 차례(`modes` 가 둘이면 서로 부딪치는 규칙)."""
+    rows = [
+        ("산출 결과", "확보율", 1, "공정", mode, value, place, "Y")
+        for mode in modes
+        for place, value in enumerate(values, start=1)
+    ]
+    columns = ["페이지 구분", "탭 구분", *DISPLAY_ORDER_RULE_COLUMNS]
+    return pd.DataFrame(rows, columns=columns)
+
+
+def test_the_available_gaps_stand_in_the_shared_process_order(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """공정은 공용 표시순서, 공정 안에서는 달 차례다 — 화면과 엑셀이 같다. 규칙이 깨졌거나 등록한
+    시나리오가 없으면 이름 차례다."""
+    late = "2026-09-03"
+    session = _session(world.repository)
+    rows = session.equipment
+    for x, process in ((50, "Process-B"), (70, "Process-C")):
+        rows = _with_unit(rows, f"EQ-{process[-1]}", x, 공정소분류=process, Qual일정="2026-08-21")
+    world.repository.save_equipment(
+        _request(session, equipment=rows.assign(Qual일정=pd.to_datetime(rows["Qual일정"])))
+    )
+    world.repository.save_process_cutoff(
+        pd.DataFrame(
+            {
+                "공정": [PROCESS, "Process-B", "Process-C"],
+                "Cutoff일수": [5.0] * 3,
+                "비고": ["DEMO"] * 3,
+            }
+        )
+    )
+    for name in ("EQ-02", "EQ-B", "EQ-C"):
+        world.edit(world.plan, name, "Qual일정", late)
+    query = {"a": world.pair(OPERATIONS)}
+
+    def shown(order: pd.DataFrame | None) -> list[list[str]]:
+        def opened(*_: object) -> Any:
+            if order is None:
+                raise calc_entry.NoRevision
+            return SimpleNamespace(reference_tables={"RQ_DISPLAY_ORDER": order})
+
+        monkeypatch.setattr(calc_entry, "open_source", opened)
+        monkeypatch.setattr(calc_entry, "selected_period", lambda *_: (202608, 202610))
+        rows = [row[:2] for row in _rows(world.view(**query), "availability")]
+        sheet = read_workbook(world.call("/equipment-scenarios/compare.xlsx", **query).body)
+        cells = [sheet["공정×월 가용 차이"].row(index)[:2] for index in range(40)]
+        assert [cell for cell in cells if cell and str(cell[0]).startswith("Process-")] == rows
+        return rows
+
+    def expected(*processes: str) -> list[list[str]]:
+        return [[process, month] for process in processes for month in ("2026-08", "2026-09")]
+
+    by_name = expected(PROCESS, "Process-B", "Process-C")
+    assert shown(None) == by_name
+    # 규칙에 없는 공정(Process-B)은 뒤다.
+    ordered = shown(_display_order("Process-C", PROCESS))
+    assert ordered == expected("Process-C", PROCESS, "Process-B")
+    assert shown(_display_order("Process-C", PROCESS, modes=("사용자지정", "오름차순"))) == by_name
 
 
 # ── 파일 ────────────────────────────────────────────────────────────────────────────

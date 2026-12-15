@@ -784,7 +784,8 @@ def source_quality_blocks(database: str, source: calc_entry.CalcSource | None) -
 
 # --------------------------------------------------------------------------- 라인 그룹
 def group_processes(source: calc_entry.CalcSource | None, available: Sequence[str]) -> list[str]:
-    """「라인 그룹」 줄 차례 — 공용 표시순서(산출 결과 › 확보율 범위), 규칙 밖은 이름 차례 뒤."""
+    """「라인 그룹」 줄 · 설비 시나리오 견주기의 공정 차례 — 공용 표시순서(산출 결과 › 확보율 범위),
+    규칙 밖은 받은 차례(이름 차례)로 뒤, 규칙이 깨졌으면 받은 차례 그대로."""
     if source is None or not available:
         return list(available)
     import pandas as pd
