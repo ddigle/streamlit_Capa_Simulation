@@ -7,6 +7,8 @@ const folder = here.slice(0, here.lastIndexOf('/'))
 const src = here.slice(0, here.lastIndexOf('/screens/'))
 const home = fs.readFileSync(`${folder}/home.css`, 'utf8')
 const overlay = fs.readFileSync(`${folder}/overlay.css`, 'utf8')
+const shell = fs.readFileSync(`${src}/styles/shell.css`, 'utf8')
+const skin = fs.readFileSync(`${src}/styles/skin-ix.css`, 'utf8')
 const kit = JSON.parse(fs.readFileSync(`${src}/tokens/kit/ix.json`, 'utf8')) as { density: Record<'work' | 'view', Record<string, string>> }
 
 /** 서버 덩이 home/layout(api/home_view.layout) 값 — 글줄 DASHBOARD_TITLE_LINE_PX · 손잡이 SCROLLBAR_HEIGHT_PX · 상자 gap DASHBOARD_PANEL_TITLE_GAP_PX. */
@@ -22,6 +24,18 @@ function px(body: string, name: string): number {
   const found = new RegExp(`(?:^|[\\s;{])${name}:\\s*([0-9.]+)px;`).exec(body)
   expect(found).not.toBeNull()
   return Number(found?.[1])
+}
+
+/** 단추 높이 — 낱값이면 그 값 하나, 작은 단추 높이 이름이면 틀 값(shell.css)과 iX 값(skin-ix.css 가 잇는 이 화면 밀도의 --t-control-h-sm) 둘(보드 NB-IX-HEIGHT 가). */
+function heights(body: string): number[] {
+  const value = /(?:^|[\s;{])height:\s*([^;]+);/.exec(body)?.[1]?.trim() ?? ''
+  if (/^[0-9.]+px$/.test(value)) return [Number.parseFloat(value)]
+  expect(value).toBe('var(--capa-control-h-sm)')
+  expect(skin).toContain('--capa-control-h-sm: var(--t-control-h-sm);')
+  const frame = px(rule(shell, ':root'), '--capa-control-h-sm')
+  const ix = Number.parseFloat(kit.density.view['--t-control-h-sm'] ?? 'NaN')
+  expect(ix).toBeGreaterThan(0)
+  return [frame, ix]
 }
 
 describe('HOME 「Capa LOB 현황」 제목 줄 → 손잡이 줄 틈', () => {
@@ -40,14 +54,16 @@ describe('HOME 「Capa LOB 현황」 제목 줄 → 손잡이 줄 틈', () => {
     const step = rule(overlay, '.capa-home-month-step')
     expect(step).toContain('top: 50%;')
     expect(step).toContain('transform: translateY(-50%);')
-    const button = px(rule(home, '.capa-home-sheet'), 'height')
+    const buttons = heights(rule(home, '.capa-home-sheet'))
     const keys = px(step, 'height')
-    const buttonBottom = SERVER.title_line / 2 + button / 2
     const barTop = SERVER.title_line + gap + SERVER.panel_gap
     const keysTop = barTop + SERVER.scrollbar / 2 - keys / 2
-    // 지금 값: 단추 아래 26 · 달 넘기기 위 28 · 손잡이 위 32 — 둘 다 단추 아래 테두리보다 아래.
-    expect(keysTop - buttonBottom).toBeGreaterThan(0)
-    expect(barTop - buttonBottom).toBeGreaterThan(0)
+    // 지금 값: 단추 아래 틀 26 · iX 24 · 달 넘기기 위 28 · 손잡이 위 32 — 두 테마 모두 단추 아래 테두리보다 아래.
+    for (const button of buttons) {
+      const buttonBottom = SERVER.title_line / 2 + button / 2
+      expect(keysTop - buttonBottom).toBeGreaterThan(0)
+      expect(barTop - buttonBottom).toBeGreaterThan(0)
+    }
   })
 
   it('틈은 제목 줄 하나에만 — 라벨 칸 안 구획 제목 띠(위에 손잡이 없음)는 높이 · 여백 그대로', () => {

@@ -48,7 +48,7 @@
   border: 0;
 }
 .stc-segment {
-  min-height: 28px;
+  min-height: var(--capa-control-h-sm);
   padding: 0 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   background: var(--capa-segment-background);
@@ -127,10 +127,10 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
-/* 줄 단추 — 곁 전환 단추(28px)와 같은 높이(UI-CON-01). */
+/* 줄 단추 — 곁 전환 단추와 같은 작은 단추 높이(UI-CON-01 · UI-CON-07). */
 .stc-button-row {
-  min-height: 28px;
-  height: 28px;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   padding-block: 0;
 }
 .stc-button-stretch {
@@ -188,7 +188,7 @@
 }
 .stc-select select {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--st-min-element-height);
   padding: 0 36px 0 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -220,8 +220,8 @@
   width: 180px;
 }
 .stc-page-select select {
-  min-height: 28px;
-  height: 28px;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   background: var(--st-secondary-background-color);
 }
 
@@ -230,7 +230,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 40px;
+  min-height: var(--st-min-element-height);
   padding: 4px 4px 4px 6px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -286,7 +286,7 @@
 .stc-multi-open {
   flex: 1;
   min-width: 24px;
-  min-height: 28px;
+  min-height: calc(var(--st-min-element-height) - 2 * 4px - 2 * var(--capa-bar-outline-width));
   padding: 0 4px;
   border: 0;
   background: transparent;

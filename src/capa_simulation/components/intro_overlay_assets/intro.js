@@ -1007,7 +1007,7 @@ function scene(port, gridOf) {
   }
 
   // 꼴마다 바탕 전체를 가라앉히는 몫. 펠트 · 픽셀은 커버 판(영상이 글자 자리를 비워 두고 둘레를 그린 판) 위에서만 걸려
-  // 덮지 않는다 — 펠트의 밝은 미리보기 칸에는 먹색 글자, 픽셀의 어두운 왼쪽에는 밝은 글자가 선다. 극장 자막은 조금 더.
+  // 덮지 않는다 — 펠트의 밝은 미리보기 칸에는 먹색 글자, 픽셀의 어두운 왼쪽에는 밝은 글자가 선다. 저녁 바다는 조금 더.
   const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0 };
   function lookDim() {
     return W > 760 && Object.prototype.hasOwnProperty.call(LOOK_DIM, filmLook) ? LOOK_DIM[filmLook] : 0.2;
@@ -1072,24 +1072,18 @@ function scene(port, gridOf) {
     g.fillRect(0, 0, W, 132);
   }
 
-  // 위아래 띠 높이 — CSS 의 `--bar`(`clamp(40px, 7vh, 84px)`)와 같다.
-  function duskBar() {
-    return Math.min(84, Math.max(40, H * 0.07));
-  }
-
-  // 저녁 바다(극장 자막) — 하늘 위쪽과 타이틀 뒤(밝은 하늘에서도 흰 타이틀이 읽히게), 지평선 아래 단계 · 단추 자리, 위아래
-  // 검은 띠.
+  // 저녁 바다(가운데 타이틀) — 하늘 위쪽과 타이틀 뒤(밝은 하늘에서도 흰 심볼 · 단추 줄 · 타이틀이 읽히게), 지평선 아래
+  // 단계 · 단추 자리. 영상은 화면 위끝부터 아래끝까지 보인다.
   function duskVeil() {
-    const bar = duskBar();
-    // 하늘 — 위 띠에서 타이틀 아래까지 위가 짙게(해 질 녘 하늘처럼), 타이틀 뒤에 옅은 타원 한 겹.
+    // 하늘 — 위끝에서 타이틀 아래까지 위가 짙게(해 질 녘 하늘처럼), 타이틀 뒤에 옅은 타원 한 겹.
     const tb = titleBox && titleBox.w > 0 && titleBox.h > 0 ? titleBox : null;
     const reach = tb ? Math.min(H * 0.62, tb.y + tb.h + H * 0.12) : H * 0.45;
-    const sky = g.createLinearGradient(0, bar, 0, reach);
+    const sky = g.createLinearGradient(0, 0, 0, reach);
     sky.addColorStop(0, rgba(surface, 0.6));
     sky.addColorStop(0.55, rgba(surface, 0.42));
     sky.addColorStop(1, rgba(surface, 0));
     g.fillStyle = sky;
-    g.fillRect(0, bar, W, reach - bar);
+    g.fillRect(0, 0, W, reach);
     if (tb) {
       const rx = tb.w * 0.95;
       const ry = tb.h * 1.5;
@@ -1103,15 +1097,12 @@ function scene(port, gridOf) {
       g.fillRect(-rx, -rx, rx * 2, rx * 2);
       g.restore();
     }
-    const foot = g.createLinearGradient(0, H - bar, 0, H * 0.5);
+    const foot = g.createLinearGradient(0, H, 0, H * 0.5);
     foot.addColorStop(0, rgba(surface, 0.8));
     foot.addColorStop(0.45, rgba(surface, 0.5));
     foot.addColorStop(1, rgba(surface, 0));
     g.fillStyle = foot;
-    g.fillRect(0, H * 0.5, W, H * 0.5 - bar);
-    g.fillStyle = "#000";
-    g.fillRect(0, 0, W, bar);
-    g.fillRect(0, H - bar, W, bar);
+    g.fillRect(0, H * 0.5, W, H * 0.5);
   }
 
   // 밤 능선(땅에 선 줄) — 글자 줄이 서는 아래쪽 땅을 짙게, 오른쪽 위 단추 줄 자리를 조금.

@@ -129,6 +129,11 @@ function unit(value: unknown): number {
   return Math.max(-1, Math.min(1, finite(value, 0)))
 }
 
+/** 글자를 받는 칸인가 — 글 칸 · 고르기 상자(글자로 고름). 라디오 · 켜기 · 단추는 아니다. */
+function takesLetters(target: EventTarget): boolean {
+  return target instanceof HTMLElement && target.matches("input:not([type='radio'], [type='checkbox'], [type='button'], [type='range']), textarea, select, [contenteditable='true']")
+}
+
 export type Space3DViewProps = {
   data: EditorData
   floors: readonly FloorRef[]
@@ -217,7 +222,6 @@ export default function Space3DView(props: Space3DViewProps) {
   const pointerPickRef = useRef(false)
   // 발치를 누른 것이 손가락이 아니다.
   const footMouseRef = useRef(false)
-  const mapButtonRef = useRef<HTMLButtonElement>(null)
   const findInputRef = useRef<HTMLInputElement>(null)
   // 큰 지도가 서면 찾기 칸에 초점을 둔다(F 로 연 때 한 번).
   const findAskRef = useRef(false)
@@ -1086,16 +1090,22 @@ export default function Space3DView(props: Space3DViewProps) {
     }
     // 칸 안에서 연 창(날짜 판)의 키는 그 창이 맡는다.
     if (target.closest('dialog')) return
-    // 큰 지도는 칸 안 어디에 초점이 있든 Esc 로 먼저 닫는다(고정한 풍선의 Esc 는 풍선이 먼저 받아 멈춘다).
-    if (event.key === 'Escape' && mapOpenRef.current) {
+    // Esc 는 칸 안 어디에 초점이 있든 큰 지도 → 둘러보기 데이터 창 차례로 하나씩 닫는다(고정한 풍선의 Esc 는 풍선이, 친 글이 있는 찾기 칸의 Esc 는
+    // 그 칸이 먼저 받아 멈춘다). 닫히며 사라지는 데이터 창 안 단추(「n줄 더 보기」)에 있던 초점은 칸으로 돌려 다음 키를 이어 받는다(머리 조각 ·
+    // 발치의 초점은 그대로).
+    if (event.key === 'Escape') {
+      if (mapOpenRef.current) {
+        event.stopPropagation()
+        showMap(false)
+      } else if (modeRef.current === 'orbit' && picked !== null) setPicked(null)
+      else return
       event.preventDefault()
-      event.stopPropagation()
-      showMap(false)
+      if (!headRef.current?.contains(target) && !footRef.current?.contains(target)) boxRef.current?.focus({ preventScroll: true })
       return
     }
-    const own = target === event.currentTarget
-    // 글자 키는 칸 · 「지도」 단추 · 발치 단추에 초점이 있을 때 받는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과 상관없음).
-    const near = own || target === mapButtonRef.current || Boolean(footRef.current?.contains(target))
+    // 글자 키는 칸 안(머리 조각의 보는 법 · 「지도」 · ⓘ, 발치 단추 포함) 어디에 초점이 있든 받는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과
+    // 상관없음). 글을 치거나 글자로 고르는 칸(설비 찾기 · 화면이 머리에 끼운 조각)에서는 받지 않는다.
+    const near = !takesLetters(target)
     // M — 큰 지도를 열고 닫는다.
     if (event.code === 'KeyM' && near) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -1138,14 +1148,8 @@ export default function Space3DView(props: Space3DViewProps) {
       if (!event.repeat) fitView()
       return
     }
-    if (!own) return
-    if (event.key === 'Escape') {
-      if (modeRef.current === 'orbit' && picked !== null) {
-        event.preventDefault()
-        setPicked(null)
-      }
-      return
-    }
+    // 걷기 키는 칸 자체에 초점이 있을 때만 받는다.
+    if (target !== event.currentTarget) return
     if (mapOpenRef.current || modeRef.current !== 'walk' || travelRef.current) return
     if (event.ctrlKey || event.metaKey || event.altKey || !MOVE_CODES.has(event.code)) return
     event.preventDefault()
@@ -1317,7 +1321,6 @@ export default function Space3DView(props: Space3DViewProps) {
           name="space3d-mode"
         />
         <button
-          ref={mapButtonRef}
           type="button"
           className="capa-space3d-mapbtn"
           data-testid="capa-space3d-map-toggle"

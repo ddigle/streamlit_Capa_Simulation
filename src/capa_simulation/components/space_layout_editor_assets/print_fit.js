@@ -2,9 +2,9 @@
 //
 // 등록 때 `editor.js` 앞에 이어 붙어 한 ES 모듈이 된다(`space_layout_editor._EDITOR`) — 맨 위 이름은 모두 `print` · `PRINT_` 로
 // 시작하고 `import` · `export` 를 쓰지 않는다. 도면 재료를 받아 「1칸이 종이에서 몇 mm 인가 · 설비명을 어떤 꼴(한 줄 · 두 줄 · 공통
-// 앞글자 뗌)로 몇 pt 에 쓰나 · 몇 장으로 나누나 · 모듈 묶음을 나눠 그리나 메인 설비 한 객체로 그리나 · Main 설비명 알약 · 영역
-// 꼬리표 · 기둥 이름을 어디로 비키나 · 제목 칸을 어떻게 놓나(빠진 설비명 칸 포함)」 를 평범한 자료로 돌려준다. 「고른 곳」 범위는
-// 편집기 「고른 곳 보기」 와 한 셈이다(`printFocusView`).
+// 앞글자 뗌)로 몇 pt 에 쓰나 · 몇 장으로 나누나 · 모듈로 나뉜 설비를 어떤 한 상자로 그리나 · 영역 꼬리표 · 기둥 이름을 어디로
+// 비키나 · 제목 칸을 어떻게 놓나(빠진 설비명 칸 포함)」 를 평범한 자료로 돌려준다. 「고른 곳」 범위는 편집기 「고른 곳 보기」 와 한
+// 셈이다(`printFocusView`).
 // 글자 폭은 `em(text, weight)`(글자 크기 1 일 때의 폭)로 받는다 — 인쇄 때 브라우저가 실제 글꼴로 재어 넘기고, node 시험은 어림을
 // 넘긴다. 좌표는 도면 단위(칸)이고 위가 0 이다(`svgTop` 뒤 — y 아래로). 종이 쪽 값은 mm · pt 다.
 // `tests/test_space_print_fit_js.py` 가 이 파일 전체를 node 로 돌린다. React 로 옮길 때 이 몫은 그대로 들고 간다.
@@ -12,15 +12,19 @@
 // 기본값 · 고를 값(2026-12-01 요청 — 결정 보드 답 B1 ~ B8 · 인쇄 물음 보드 답의 값). 값을 바꾸면 이 표 한 곳을 고친다. 용지는
 // 세로 기준 mm 이고 방향은 도면 모양에 맞춰 저절로 고른다(`printOrient`). 최소 글자 기본은 용지마다다(용지 칸 `minPt` — A4 6pt ·
 // A3 7pt, 칸이 없는 더 큰 용지는 `minPt`). 용지를 고르면 최소 글자가 그 용지 값으로 돌아가고, 그 뒤 고른 최소 글자는 기억한다.
+// `foot` 은 쪽 아래에 늘 비우는 자리(mm)다 — 프린터가 출력한 사람 정보를 찍는 자리라 도면 · 제목 칸을 두지 않는다. A3 는 A4 와 같은
+// 비율(√2 배)이고, 칸이 없는 더 큰 용지는 `foot` 이다.
 const PRINT_SETTINGS = Object.freeze({
   papers: Object.freeze([
-    Object.freeze({ id: 'A4', w: 210, h: 297, minPt: 6 }),
-    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7 }),
+    Object.freeze({ id: 'A4', w: 210, h: 297, minPt: 6, foot: 10 }),
+    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, foot: 14 }),
   ]),
   paper: 'A4',
   minPts: Object.freeze([6, 7, 8]),
   minPt: 7,
-  // 0 은 「여백 없음」(테두리 없는 인쇄가 되는 프린터 · 플로터). 기본 5mm 는 프린터가 못 찍는 가장자리 몫이다.
+  foot: 14,
+  // 위 · 왼쪽 · 오른쪽 여백(아래는 위 `foot` 과 이 값 가운데 큰 쪽 — `printFoot`). 0 은 「아래만」(테두리 없는 인쇄가 되는 프린터 ·
+  // 플로터), 기본 5mm 는 프린터가 못 찍는 가장자리 몫이다.
   margins: Object.freeze([5, 0]),
   margin: 5,
   // 층 전체 · 지금 고른 호기 범위(「고른 곳 보기」 와 같은 둘레 `pickPad`).
@@ -30,9 +34,8 @@ const PRINT_SETTINGS = Object.freeze({
   maxSheets: 9,
   // 여러 장을 이어 붙일 겹침(mm).
   sheetOverlap: 10,
-  // 글자(pt) — 설비명 상한 · Main 설비명 · 기둥 · 영역 · 그 밖 요소 이름표 · 제목 칸 · 제목.
+  // 글자(pt) — 설비명(모듈로 나뉜 설비의 Main 설비명도) 상한 · 기둥 · 영역 · 그 밖 요소 이름표 · 제목 칸 · 제목.
   unitMaxPt: 9,
-  groupPt: 8,
   columnPt: 7,
   zonePt: 8,
   markPt: 8,
@@ -57,6 +60,8 @@ const PRINT_SETTINGS = Object.freeze({
   badgeMm: 1.1,
   // 「고른 곳」 둘레(칸).
   pickPad: 3,
+  // 덩어리로 나뉜 모듈 설비에서 맞붙은 것으로 볼 틈(칸) — 이 안이면 이름을 한 번만 쓴다(`printObjects`).
+  pieceGap: 1,
   // 제목 칸 「이름 빠짐」 칸에 적을 설비명 수 상한 — 더 빠지면 「외 n」(띠에 안 들면 더 적게, 적어도 하나).
   missingMax: 3,
 })
@@ -91,21 +96,36 @@ function printPaperMinPt(id) {
   return PRINT_SETTINGS.minPts.includes(own) ? own : PRINT_SETTINGS.minPt
 }
 
-// 한 장에 범위(view {w, h})를 넣을 때 1칸 = mm — 용지 w × h, 여백 margin, 아래 제목 칸 band.
-function printFitMpu(view, w, h, margin, band) {
-  const roomW = w - 2 * margin
-  const roomH = h - 2 * margin - band
+// 쪽 아래 여백(mm) — 용지 칸 `foot`(칸이 없으면 `PRINT_SETTINGS.foot`)과 고른 여백 margin 가운데 큰 쪽. 더하지 않는다.
+function printFoot(paper, margin) {
+  return Math.max(margin, paper.foot ?? PRINT_SETTINGS.foot)
+}
+
+// 용지를 세로 · 가로로 놓은 쪽 [{w, h, landscape, id, foot}] — foot 은 그 쪽을 보는 방향의 아래 여백이다(가로로 눕혀도 아래 변).
+function printSheets(paper, margin) {
+  const foot = printFoot(paper, margin)
+  return [
+    { w: paper.w, h: paper.h, landscape: false, id: paper.id, foot },
+    { w: paper.h, h: paper.w, landscape: true, id: paper.id, foot },
+  ]
+}
+
+// 한 장에 범위(view {w, h})를 넣을 때 1칸 = mm — 쪽 sheet {w, h, foot}, 여백 margin, 아래 제목 칸 band.
+function printFitMpu(view, sheet, margin, band) {
+  const roomW = sheet.w - 2 * margin
+  const roomH = sheet.h - margin - sheet.foot - band
   if (!(view.w > 0) || !(view.h > 0) || roomW <= 0 || roomH <= 0) return 0
   return Math.min(roomW / view.w, roomH / view.h)
 }
 
 // 방향 고르기 — 가로 · 세로 가운데 1칸이 더 큰 쪽(같으면 범위가 넓적하면 가로). 제목 칸 높이는 방향마다 다를 수 있다(세로
-// band, 가로로 눕힌 용지 wideBand — 폭이 달라 줄 수가 다르다). {w, h, landscape}.
+// band, 가로로 눕힌 용지 wideBand — 폭이 달라 줄 수가 다르다). 고른 쪽(`printSheets` 의 것).
 function printOrient(view, paper, margin, band, wideBand = band) {
-  const portrait = printFitMpu(view, paper.w, paper.h, margin, band)
-  const landscape = printFitMpu(view, paper.h, paper.w, margin, wideBand)
-  const wide = landscape > portrait + 1e-9 || (Math.abs(landscape - portrait) <= 1e-9 && view.w >= view.h)
-  return wide ? { w: paper.h, h: paper.w, landscape: true } : { w: paper.w, h: paper.h, landscape: false }
+  const [portrait, landscape] = printSheets(paper, margin)
+  const tallMpu = printFitMpu(view, portrait, margin, band)
+  const wideMpu = printFitMpu(view, landscape, margin, wideBand)
+  const wide = wideMpu > tallMpu + 1e-9 || (Math.abs(wideMpu - tallMpu) <= 1e-9 && view.w >= view.h)
+  return wide ? landscape : portrait
 }
 
 // 두 줄로 끊기 — 구분자 뒤 자리 가운데 두 줄 중 긴 줄이 가장 짧은 곳. 구분자가 없으면 가운데 글자. 한 글자면 null.
@@ -146,34 +166,8 @@ function printCommonPrefix(names) {
   return prefix
 }
 
-// 모듈 묶음 칸에 쓸 끝 글자 — 묶음 모듈 이름의 공통 앞부분을 뗀 나머지(구분자는 걷음). 앞부분이 숫자 가운데서 끊기면 그 숫자
-// 처음으로 물린다(`M-10` · `M-11` → `10` · `11`). 나머지가 비면 이름 그대로. {이름: 끝 글자}.
-function printModuleTails(names) {
-  const list = names.map((name) => [...String(name)])
-  const out = {}
-  if (!list.length) return out
-  let cut = Math.min(...list.map((chars) => chars.length))
-  for (const chars of list) {
-    let k = 0
-    while (k < cut && chars[k] === list[0][k]) k += 1
-    cut = k
-  }
-  const digit = (ch) => ch >= '0' && ch <= '9'
-  if (list.length > 1) {
-    while (cut > 0 && digit(list[0][cut - 1]) && list.some((chars) => cut < chars.length && digit(chars[cut]))) cut -= 1
-  }
-  names.forEach((name, i) => {
-    let tail = list[i].slice(cut).join('')
-    while (tail && PRINT_CUTS.includes(tail[0])) tail = tail.slice(1)
-    out[String(name)] = tail || String(name)
-  })
-  return out
-}
-
-// 설비명이 시도할 꼴 — 한 줄 → 두 줄 → (공통 앞글자를 가졌으면) 뗀 한 줄 → 뗀 두 줄. 모듈 칸은 끝 글자 한 줄만(끝 글자가 이름
-// 그대로면 — 묶음 이름이 서로 앞부분을 나누지 않으면 — 보통 차례).
-function printLabelTries(name, prefix, tail, em) {
-  if (tail && tail !== name) return [{ kind: 'module', lines: [tail] }]
+// 설비명이 시도할 꼴 — 한 줄 → 두 줄 → (공통 앞글자를 가졌으면) 뗀 한 줄 → 뗀 두 줄.
+function printLabelTries(name, prefix, em) {
   const tries = [{ kind: 'one', lines: [name] }]
   const two = printSplitTwo(name, em)
   if (two) tries.push({ kind: 'two', lines: two })
@@ -216,7 +210,7 @@ function printBadge(unit, mpu) {
   }
 }
 
-// 메인 설비 한 객체로 그리는 묶음의 상자 꼴 차례 — 가장 무거운 상태(2026-12-02 배포 점검 보드 답 D2 (다) — 반출 · 정지 > 반입 전 >
+// 모듈로 나뉜 설비 한 객체의 상자 꼴 차례 — 가장 무거운 상태(2026-12-02 배포 점검 보드 답 D2 (다) — 반출 · 정지 > 반입 전 >
 // 보통). 칸마다 보기 화면 호기의 상태 class(`paintUnit` — 반출/이설 예정 노란 테 · 정지 중 빗금 · 반입 전 점선 테)이고, 앞 칸부터
 // 모듈 하나라도 그 칸의 꼴을 가지면 그 칸 꼴만 단다. 한 칸 안 꼴(노란 테 · 빗금)은 한 모듈 상자처럼 겹친다. 차례는 이 표 한 곳이다.
 const PRINT_BUNDLE_LOOKS = Object.freeze([
@@ -224,7 +218,7 @@ const PRINT_BUNDLE_LOOKS = Object.freeze([
   Object.freeze(['is-pre']),
 ])
 
-// 한 객체 묶음 상자의 꼴(`PRINT_BUNDLE_LOOKS` class 목록) — mods 는 묶음 모듈 [{looks}](그 모듈 상자의 상태 class). 어느 칸에도
+// 한 객체 상자의 꼴(`PRINT_BUNDLE_LOOKS` class 목록) — mods 는 그 설비의 모듈 [{looks}](그 모듈 상자의 상태 class). 어느 칸에도
 // 없으면 [](보통).
 function printBundleLook(mods) {
   for (const tier of PRINT_BUNDLE_LOOKS) {
@@ -241,11 +235,102 @@ function printOverlap(a, b) {
   return w > 0 && h > 0 ? w * h : 0
 }
 
+// 모듈 상자 mods 를 감싼 네모로 모은 덩어리들 — 모듈이 아닌 설비 · 다른 설비의 모듈(others)을 덮지 않는 한 하나다. 빠진 모듈 자리나
+// 떨어진 모듈 사이에 다른 설비가 서 있으면 그 설비를 덮지 않는 네모끼리만 모은다(넓어지는 빈 몫이 적은 짝부터). 자료에서 이미 겹쳐 선
+// 몫은 덮는 것으로 치지 않는다. [{x, top, w, h, mods}].
+function printPieces(mods, others) {
+  const rect = (box) => ({ x: box.x, y: box.top, w: box.w, h: box.h })
+  const hull = (list) => {
+    const x = Math.min(...list.map((box) => box.x))
+    const top = Math.min(...list.map((box) => box.top))
+    return {
+      x,
+      top,
+      w: Math.max(...list.map((box) => box.x + box.w)) - x,
+      h: Math.max(...list.map((box) => box.top + box.h)) - top,
+      mods: list.flatMap((box) => box.mods),
+    }
+  }
+  // 네모 whole 이 거기 모인 상자 parts 보다 다른 설비를 더 덮지 않는가.
+  const clear = (whole, parts) => others.every((other) => {
+    const held = parts.reduce((sum, part) => sum + printOverlap(rect(part), rect(other)), 0)
+    return printOverlap(rect(whole), rect(other)) <= held + 1e-9
+  })
+  let pieces = mods.map((unit) => ({ x: unit.x, top: unit.top, w: unit.w, h: unit.h, mods: [unit] }))
+  const all = hull(pieces)
+  if (clear(all, pieces)) return [all]
+  for (;;) {
+    let best = null
+    for (let a = 0; a < pieces.length; a += 1) {
+      for (let b = a + 1; b < pieces.length; b += 1) {
+        const pair = [pieces[a], pieces[b]]
+        const whole = hull(pair)
+        const waste = whole.w * whole.h - pair[0].w * pair[0].h - pair[1].w * pair[1].h
+        if (best && waste >= best.waste - 1e-9) continue
+        if (!clear(whole, pair)) continue
+        if (pieces.some((piece) => !pair.includes(piece) && printOverlap(rect(whole), rect(piece)) > 1e-9)) continue
+        best = { whole, pair, waste }
+      }
+    }
+    if (!best) return pieces
+    pieces = pieces.flatMap((piece) => (piece === best.pair[0] ? [best.whole] : piece === best.pair[1] ? [] : [piece]))
+  }
+}
+
+// 종이에 그릴 설비 — 모듈로 나뉜 설비는 모듈로 나누지 않고 Main 설비 하나로 그린다. units 의 group(Main 설비 — 모듈이 아니면 빈 값)이
+// 같은 것을 첫 모듈 자리에 하나로 모은다: 이름은 Main 설비명, 상자는 모듈을 모두 감싼 범위, 「!」 · 운영 비가동은 하나라도 있으면,
+// 꼴(look)은 가장 무거운 상태(`printBundleLook`). 이름 꼴 · 글자 크기 · 쪽 수는 그 뒤 보통 설비와 같은 셈을 탄다. 감싼 범위가 다른
+// 설비를 덮으면 덩어리로 나누고(split — `printPieces`), 이름은 맞붙은(틈 `pieceGap` 칸 안) 덩어리끼리 가장 넓은 것에 한 번 쓴다 —
+// 나머지는 이름 없는 상자(bare)다. 나뉜 덩어리는 쪽 수를 정하지 않는다(좁은 모듈 하나가 층 전체를 여러 장으로 늘리지 않게). id 는 덩어리의 첫 모듈 것이고(상자의 면 · 글자 색을 그 모듈에서 쓴다) ids 는 모인 모듈 전부다. 보통 설비와,
+// 그 층에 모듈이 하나만 선 설비(이름만 Main 설비명)는 ids 가 없다.
+function printObjects(units) {
+  const groups = new Map()
+  for (const unit of units) {
+    if (!unit.group) continue
+    if (!groups.has(unit.group)) groups.set(unit.group, [])
+    groups.get(unit.group).push(unit)
+  }
+  const gap = PRINT_SETTINGS.pieceGap
+  const beside = (a, b) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.top < b.top + b.h + gap && b.top < a.top + a.h + gap
+  return units.flatMap((unit) => {
+    if (!unit.group) return [unit]
+    const mods = groups.get(unit.group)
+    if (mods[0] !== unit) return []
+    const name = String(unit.group)
+    if (mods.length === 1) return [{ ...unit, name }]
+    const look = printBundleLook(mods)
+    const pieces = printPieces(mods, units.filter((other) => other.group !== unit.group))
+    // 맞붙은 덩어리 무리마다 가장 넓은 것 하나에 이름.
+    const left = new Set(pieces)
+    const named = new Set()
+    for (const piece of pieces) {
+      if (!left.delete(piece)) continue
+      const cluster = [piece]
+      for (const at of cluster) for (const other of [...left]) if (beside(at, other)) { left.delete(other); cluster.push(other) }
+      named.add(cluster.reduce((wide, other) => (other.w * other.h > wide.w * wide.h + 1e-9 ? other : wide)))
+    }
+    return pieces.map((piece) => ({
+      id: piece.mods[0].id,
+      name,
+      split: pieces.length > 1,
+      bare: !named.has(piece),
+      x: piece.x,
+      top: piece.top,
+      w: piece.w,
+      h: piece.h,
+      flag: piece.mods.some((mod) => mod.flag),
+      offline: piece.mods.some((mod) => mod.offline),
+      look,
+      ids: piece.mods.map((mod) => mod.id),
+    }))
+  })
+}
+
 // 여러 장 나누기 — cols × rows ≤ maxSheets 가운데 1칸이 need 이상이 되는 가장 적은 쪽 수(같으면 1칸이 큰 쪽). 아무 나눔도
 // need 에 못 미치면 1칸이 가장 큰 나눔. 쪽마다 겹침 overlap mm. {cols, rows, mpu}.
 function printSplit(view, need, sheet, margin, band) {
   const tileW = sheet.w - 2 * margin
-  const tileH = sheet.h - 2 * margin - band
+  const tileH = sheet.h - margin - sheet.foot - band
   const overlap = PRINT_SETTINGS.sheetOverlap
   let best = null
   let biggest = null
@@ -266,7 +351,7 @@ function printSplit(view, need, sheet, margin, band) {
 function printWindows(view, split, sheet, margin, band) {
   const { cols, rows, mpu } = split
   const roomW = sheet.w - 2 * margin
-  const roomH = sheet.h - 2 * margin - band
+  const roomH = sheet.h - margin - sheet.foot - band
   const winW = cols === 1 ? view.w : Math.min(view.w, roomW / mpu)
   const winH = rows === 1 ? view.h : Math.min(view.h, roomH / mpu)
   const stepX = cols > 1 ? (view.w - winW) / (cols - 1) : 0
@@ -339,35 +424,6 @@ function printCaptionInside(caption, w, h, bounds) {
   return { x: caption.x + (cx - (left + w / 2)), y: printInside(caption.y, bounds.top, bounds.h, h) }
 }
 
-// 세로 빈 자리 — 가로 [x0, x1] 에 걸친 막는 상자 blockers [{x, y, w, h, up?, down?}] 를 틈 clear 를 두고 피해, 높이 h 인 상자의 가운데가
-// [lo, hi] 안에서 설 수 있는 곳 가운데 want 에 가장 가까운 곳(없으면 null). soft 면 막는 상자가 제 틈(up — 위로, down — 아래로)만큼
-// 비킬 수 있는 것으로 본다(`printGroupSpot` 의 설비명 비키기).
-function printFreeY(x0, x1, h, lo, hi, want, blockers, clear, soft) {
-  if (hi < lo - 1e-9) return null
-  const banned = []
-  for (const b of blockers) {
-    if (!(b.x < x1 + clear && x0 - clear < b.x + b.w)) continue
-    const down = soft ? b.down || 0 : 0
-    const up = soft ? b.up || 0 : 0
-    banned.push([b.y + down - h / 2 - clear, b.y + b.h - up + h / 2 + clear])
-  }
-  banned.sort((a, b) => a[0] - b[0])
-  let best = null
-  const consider = (a, b) => {
-    if (b < a - 1e-9) return
-    const y = Math.min(Math.max(want, a), b)
-    if (best === null || Math.abs(y - want) < Math.abs(best - want) - 1e-12) best = y
-  }
-  let at = lo
-  for (const [start, end] of banned) {
-    if (start > at) consider(at, Math.min(start, hi))
-    at = Math.max(at, end)
-    if (at > hi) return best
-  }
-  consider(at, hi)
-  return best
-}
-
 // 상자 rect 가 상자들 list 와 겹친 넓이 합.
 function printOverlapSum(rect, list) {
   let sum = 0
@@ -375,94 +431,7 @@ function printOverlapSum(rect, list) {
   return sum
 }
 
-// Main 설비명 알약 자리 — 묶음 범위 group {x, top, w, h}(칸, 위가 0) 둘레에서 이름과 겹치지 않는 곳. pill {w, h} 는 알약 크기, gap 은 테와
-// 띄울 틈, clear 는 이름과 둘 틈. labels 는 비킬 수 있는 설비명 상자 [{x, y, w, h, up, down}](up · down — 제 상자 안에서 위 · 아래로
-// 비킬 수 있는 틈), fixed 는 비키지 않는 것(앞서 놓은 알약 · 표지) [{x, y, w, h}]. 갈래 차례:
-//   1) 묶음 위 — 바깥 위(화면 자리)에서 테에 걸쳐 안쪽 위 띠까지, 가로는 가운데부터 묶음 · 알약 폭 안에서 비켜 가장 가까운 빈 곳
-//   2) 묶음 아래 — 같은 꼴, 3) 테 밖 왼쪽 · 오른쪽 — 세로는 묶음 가운데부터
-// 갈래마다 빈 곳이 없으면 설비명을 제 상자 안 틈만큼 비켜 빈 곳을 만들어 본 뒤 다음 갈래로 간다 — 비킨 설비명은 moves [{index,
-// dy}](labels 차례 · 칸)이고, fixed 에 닿는 비키기는 쓰지 않는다. 어느 갈래도 안 되면 가장 덜 겹치는 후보. 모든 자리는 찍을 범위
-// bounds {x, top, w, h} 안으로 민다.
-// {x, y, overlap, moves}.
-function printGroupSpot(group, pill, gap, labels, fixed, bounds, clear) {
-  const half = { w: pill.w / 2, h: pill.h / 2 }
-  const cx = group.x + group.w / 2
-  const span = Math.max(pill.w, group.w)
-  const shifts = [0]
-  for (let k = 1; k * span / 8 <= span / 2 + 1e-9; k += 1) shifts.push((k * span) / 8, (-k * span) / 8)
-  const bottom = group.top + group.h
-  const middle = group.top + group.h / 2
-  const sides = [
-    { xs: shifts.map((d) => cx + d), lo: group.top - gap - pill.h, hi: group.top + gap + half.h, want: group.top - gap - half.h },
-    { xs: shifts.map((d) => cx + d), lo: bottom - gap - half.h, hi: bottom + gap + pill.h, want: bottom + gap + half.h },
-    { xs: [group.x - gap - half.w], lo: group.top, hi: bottom, want: middle },
-    { xs: [group.x + group.w + gap + half.w], lo: group.top, hi: bottom, want: middle },
-  ]
-  // 범위 안으로 — 가로는 밀고, 세로는 범위 안 몫으로 좁힌다(위 끝 묶음의 위 갈래는 안쪽 위 띠가 된다).
-  const yLo = bounds.top + half.h
-  const yHi = bounds.top + bounds.h - half.h
-  const toSpot = (side) => ({
-    want: side.want,
-    lo: Math.max(side.lo, yLo),
-    hi: Math.min(side.hi, yHi),
-    xs: side.xs.map((x) => printInside(x, bounds.x, bounds.w, pill.w)),
-  })
-  const spots = sides.map(toSpot)
-  const all = [...labels, ...fixed]
-  const rectAt = (x, y) => ({ x: x - half.w, y: y - half.h, w: pill.w, h: pill.h })
-  // 갈래마다 비키지 않고 → 비켜 본 뒤 다음 갈래.
-  const tries = spots.flatMap((side) => [false, true].map((soft) => [side, soft]))
-  for (const [side, soft] of tries) {
-    let best = null
-    for (const x of side.xs) {
-      const y = printFreeY(x - half.w, x + half.w, pill.h, side.lo, side.hi, side.want, all, clear, soft)
-      if (y === null) continue
-      const cost = Math.abs(y - side.want) + Math.abs(x - side.xs[0])
-      if (!best || cost < best.cost - 1e-9) best = { x, y, cost }
-    }
-    if (!best) continue
-    const moves = []
-    if (soft) {
-      // 알약과 (틈까지) 겹치는 설비명을 가까운 쪽으로 제 틈 안에서 비킨다.
-      const top = best.y - half.h - clear
-      const end = best.y + half.h + clear
-      labels.forEach((label, index) => {
-        if (!(label.x < best.x + half.w + clear && best.x - half.w - clear < label.x + label.w)) return
-        if (!(label.y < end && top < label.y + label.h)) return
-        const dy = label.y + label.h / 2 < best.y ? -Math.min(label.y + label.h - top, label.up || 0) : Math.min(end - label.y, label.down || 0)
-        if (dy) moves.push({ index, dy })
-      })
-    }
-    const moved = labels.map((label, index) => {
-      const move = moves.find((m) => m.index === index)
-      return move ? { ...label, y: label.y + move.dy } : label
-    })
-    const overlap = printOverlapSum(rectAt(best.x, best.y), [...moved, ...fixed])
-    // 비킨 설비명이 앞서 놓은 알약 · 표지에 닿거나 비키고도 알약과 겹치면 이 갈래는 쓰지 않는다(앞선 알약의 겹침 0 을 지킨다).
-    if (soft && (overlap > 1e-9 || moves.some((move) => printOverlapSum(moved[move.index], fixed) > 1e-9))) continue
-    return { x: best.x, y: best.y, overlap, moves }
-  }
-  // 빈 곳이 없다 — 갈래마다 몇 자리를 재 가장 덜 겹치는 곳(같으면 앞 차례).
-  let least = null
-  for (const side of spots) {
-    if (side.hi < side.lo - 1e-9) continue
-    for (const x of side.xs) {
-      for (let k = 0; k <= 8; k += 1) {
-        const y = side.lo + ((side.hi - side.lo) * k) / 8
-        const overlap = printOverlapSum(rectAt(x, y), all)
-        if (!least || overlap < least.overlap - 1e-9) least = { x, y, overlap }
-      }
-    }
-  }
-  if (!least) {
-    const x = printInside(cx, bounds.x, bounds.w, pill.w)
-    const y = printInside(sides[0].want, bounds.top, bounds.h, pill.h)
-    least = { x, y, overlap: printOverlapSum(rectAt(x, y), all) }
-  }
-  return { ...least, moves: [] }
-}
-
-// 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 알약 · 표지 · 앞서 놓은 꼬리표)과
+// 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 표지 · 앞서 놓은 꼬리표)과
 // 덜 겹치는 곳, 같으면 기둥 자리(columns — 기둥 몸통과 기둥 이름이 먼저 설 가운데 자리)와, 그것도 같으면 설비 상자(boxes)와 덜 겹치는
 // 곳, 다 같으면 차례. 차례: 고른 정렬의 위 변 안쪽(`top` — 화면 자리) → 그 정렬의 위 변 바로 바깥(`above` — 화면이 덮인 꼬리표를 올리는
 // 자리) → 다른 정렬의 위 변 안쪽(`top-left` · `top-center` · `top-right`) · 바깥(`above-…`) → 아래 모서리 안쪽(`bottom-left` ·
@@ -499,7 +468,7 @@ function printZoneSpot(zone, tag, blockers, boxes, bounds, columns = []) {
   return { x: best.x, y: best.y, spot: best.spot, overlap: best.overlap }
 }
 
-// 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · Main 설비명 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
+// 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
 // 오른쪽 · 아래 · 왼쪽) 가운데 덜 겹치는 곳으로 비킨다(같으면 그 차례, 가운데가 가장 덜 겹치면 그대로). 자리마다 찍을 범위 bounds
 // {x, top, w, h} 안으로 밀어 넣는다 — 종이 끝에서 잘려 안 보이는 이름이 없게(캔버스 가장자리 기둥은 가운데여도 안쪽으로 든다). columns 는
 // [{id, label, x, top, w, h}], blockers 는 [{x, y, w, h}](칸), size(label) 는 이름표 {w, h}(칸). [{id, label, x, y, w, h, spot,
@@ -687,9 +656,8 @@ function printRecolor(value, map) {
 // 인쇄 짜기 — 도면 재료 · 고른 값 · 글자 폭에서 쪽 · 1칸 · 이름표 자리를 낸다.
 // input = {
 //   view: {x, top, w, h}                       찍을 범위(칸)
-//   units: [{id, name, x, top, w, h, group, flag, offline, looks}]   그 날 보이는 호기(group = 모듈 묶음 열쇠, 묶음이 아니면 null ·
+//   units: [{id, name, x, top, w, h, group, flag, offline, looks}]   그 날 보이는 호기(group = Main 설비명, 모듈이 아니면 null ·
 //                                              looks = 상자의 상태 class 가운데 `PRINT_BUNDLE_LOOKS` 것, 없으면 [])
-//   groups: [{key, name, x, top, w, h, names}] 보이는 모듈 묶음(범위 · 끝 글자를 낼 묶음 모듈 이름 전부 — 숨은 모듈 포함)
 //   columns: [{id, label, x, top, w, h}]       이름 있는 기둥
 //   zones: [{id, label, x, top, w, h, align}]  영역(이름표 글)
 //   settings: printChoice(…)
@@ -699,14 +667,13 @@ function printRecolor(value, map) {
 //   band: [{text, pt, weight, swatch?, row}]   (title 이 없을 때) 잴 제목 칸 칸 그대로
 //   em(text, weight)
 // }
-// 돌려줌: {sheet {w, h, landscape, id}, view, margin, minPt(이 짜기가 지킨 최소 글자 — 요소 이름표 · 알림도 이 값), mpu, cols, rows,
+// 돌려줌: {sheet {w, h, landscape, id, foot(쪽 아래 여백 mm)}, view, margin, minPt(이 짜기가 지킨 최소 글자 — 요소 이름표 · 알림도 이 값), mpu, cols, rows,
 // pages [{index, col, row, window, map}], band {height, top, text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units
 // [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림), missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
 // cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
-// 캔버스 끝에 걸린 호기도 hidden), prefix, groups [{key, name, pt, x, y, w, h, overlap}](나눠 그린 묶음의 Main 설비명 알약),
-// merged [{key, name, lead, ids, look, x, top, w, h}](메인 설비 한 객체로 그린 묶음 — 설비명 · 표지는 lead 이름으로 units · badges ·
-// hidden 에, look 은 상자 꼴 `printBundleLook`), zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot,
-// overlap, outside}], badges {id: printBadge}}.
+// 캔버스 끝에 걸린 호기도 hidden), prefix, merged [{name, lead, ids, look, x, top, w, h}](Main 설비 한 객체로 그리는 모듈 — 설비명 ·
+// 표지는 lead 이름으로 units · badges · hidden 에, look 은 상자 꼴 `printBundleLook`), zones [{id, label, pt, x, y, w, h, spot,
+// overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges {id: printBadge}}.
 //
 // 빠진 설비명이 있으면 제목 칸에 「이름 빠짐 n — 이름 …」 칸을 단다(2026-12-02 인쇄 물음 보드 답 P4 (다) — 쪽 수는 그대로). 먼저 짠
 // 띠 높이 안에 드는 가장 많은 이름(`missingMax` 까지, 적어도 하나)을 적고, 하나도 안 들면 그 칸을 넣어 띠를 다시 재 한 번 더 짠다.
@@ -740,14 +707,8 @@ function printPlan(input) {
 // 한 번 짜기(`printPlan` 의 몸) — missing 은 띠 높이를 잴 때 넣을 「이름 빠짐」 칸(없으면 null). 돌려줌은 `printPlan` 의 것에 띠를
 // 잰 공통 앞글자(bandPrefix)와 빠진 설비명 이름(hiddenNames — hidden 차례)을 더한 것.
 //
-// 모듈 묶음(2026-12-02 인쇄 물음 보드 답 P1 — 「스케일을 축소한 경우엔 모듈로 나누지말고 메인설비 기준으로 한 객체로」)은 쪽 수 ·
-// 1칸을 메인 설비 한 객체(묶음 범위 상자 · 메인 설비명 · 모듈 「!」 · 운영 비가동을 합침 — 이름 꼴은 설비명과 같은 차례)로 정한다 —
-// 모듈 칸이 쪽 수를 늘리지 않는다. 1칸이 정해진 뒤 묶음마다, 메인 설비명이 한 줄로 최소 글자에 묶음 범위 안에 들고 모듈 칸 글자도
-// 최소 글자에 각 칸 안에 드는 배율이면 모듈을 나눠 그리고(칸마다 끝 글자 + Main 설비명 알약 — 크게 뽑는 「고른 곳」), 아니면 한
-// 객체로 그린다(층 전체 A4 · A3 — 알약이 없어 알약 자리 때문에 설비명을 미는 일이 없다). 문턱은 최소 글자 기준이다 — 나눠 그리는
-// 알약은 Main 설비명 글자(`groupPt`, 굵게 + 좌우 여백)라 문턱 바로 위 배율(시험 어림 글자 폭 · 12자 이름으로 문턱의 최소 글자 6pt
-// 1.44 배 · 7pt 1.24 배 · 8pt 1.08 배까지)에서는 알약이 묶음 폭보다 조금 넓을 수 있다 — 그 알약도 설비명 · 표지 · 앞선 알약을
-// 피해 놓는다(`printGroupSpot`).
+// 모듈로 나뉜 설비는 맨 앞에서 Main 설비 한 객체로 모은다(`printObjects`) — 그 뒤 쪽 수 · 1칸 · 이름 꼴 · 글자 크기는 배율 · 범위와
+// 상관없이 보통 설비와 같은 셈이다.
 function printLayout(input, missing) {
   const set = printChoice(input.settings)
   const em = input.em
@@ -759,43 +720,11 @@ function printLayout(input, missing) {
   // 범위 안에 온전히 든 상자(「고른 곳」 범위 끝에 걸린 곁 호기가 아닌 것).
   const whole = (box) => box.x >= view.x - 1e-9 && box.x + box.w <= view.x + view.w + 1e-9
     && box.top >= view.top - 1e-9 && box.top + box.h <= view.top + view.h + 1e-9
-  const units = (input.units || []).filter(inView)
-  // 공통 앞글자는 모듈 칸이 아닌 설비명에서 찾는다. 모듈 칸 끝 글자는 묶음마다 — 범위 · 기준일과 상관없이 묶음 모듈 이름 전부로
-  // 낸다(「고른 곳」 에 모듈 하나만 걸려도 끝 글자가 이름 전체가 되지 않게). 묶음 이름 목록이 없으면 범위 안 모듈로.
-  const byGroup = new Map()
-  for (const group of input.groups || []) {
-    if (Array.isArray(group.names) && group.names.length) byGroup.set(group.key, group.names.map(String))
-  }
-  for (const unit of units) {
-    if (unit.group && !byGroup.has(unit.group)) {
-      byGroup.set(unit.group, units.filter((other) => other.group === unit.group).map((other) => other.name))
-    }
-  }
-  const tails = {}
-  for (const names of byGroup.values()) Object.assign(tails, printModuleTails(names))
-  const prefix = printCommonPrefix(units.filter((unit) => !unit.group).map((unit) => unit.name))
-  const tries = new Map(units.map((unit) => [unit.id, printLabelTries(unit.name, prefix, unit.group ? tails[unit.name] : '', em)]))
-  // 메인 설비 한 객체 — 범위에 모듈이 걸린 묶음마다. 이름 · 표지 자리는 첫 모듈(lead) 이름으로 싣는다(그 상자의 면 · 글자 색을 쓴다).
-  // 상자 꼴은 범위 안 모듈 가운데 가장 무거운 상태다(`printBundleLook`).
-  const bundles = []
-  for (const group of input.groups || []) {
-    if (!inView(group)) continue
-    const mods = units.filter((unit) => unit.group === group.key)
-    if (!mods.length) continue
-    const name = String(group.name)
-    bundles.push({
-      key: group.key,
-      mods,
-      box: {
-        id: mods[0].id, name, x: group.x, top: group.top, w: group.w, h: group.h,
-        flag: mods.some((unit) => unit.flag), offline: mods.some((unit) => unit.offline),
-      },
-      look: printBundleLook(mods),
-      tries: printLabelTries(name, prefix, '', em),
-    })
-  }
-  const bundleOf = new Map()
-  for (const bundle of bundles) for (const unit of bundle.mods) bundleOf.set(unit.id, bundle)
+  const units = printObjects(input.units || []).filter(inView)
+  // 이름을 쓸 것 — 덩어리로 나뉜 모듈 설비의 이름 없는 상자(`printObjects` 의 bare)는 뺀다.
+  const named = units.filter((unit) => !unit.bare)
+  const prefix = printCommonPrefix(named.map((unit) => unit.name))
+  const tries = new Map(named.map((unit) => [unit.id, printLabelTries(unit.name, prefix, em)]))
   // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭).
   const title = input.title
   const bandCells = title
@@ -803,8 +732,7 @@ function printLayout(input, missing) {
       ...(title.values || {}), mm: PRINT_WIDEST.mm, page: PRINT_SETTINGS.maxSheets, pages: PRINT_SETTINGS.maxSheets, prefix, missing,
     }, title.entries)
     : input.band || []
-  const portrait = { w: paper.w, h: paper.h, landscape: false, id: paper.id }
-  const wide = { w: paper.h, h: paper.w, landscape: true, id: paper.id }
+  const [portrait, wide] = printSheets(paper, margin)
   const roomOf = (sheetOf, many) => printBandRoom(bandCells, sheetOf.w, margin, view, many, em)
   const single = [roomOf(portrait, false), roomOf(wide, false)]
   let sheet = printOrient(view, paper, margin, single[0].height, single[1].height).landscape ? wide : portrait
@@ -815,8 +743,8 @@ function printLayout(input, missing) {
   const reserveMm = (unit) => (unit.flag || unit.offline ? PRINT_SETTINGS.badgeMm : 0)
   // 한 장 → 모자라면 여러 장. 쪽 수 상한으로도 닿지 못하는 호기(가장 작은 상자 하나)는 쪽 수를 정하지 않는다 — 그 호기만 숨김
   // 수로 알리고 나머지가 서는 가장 적은 쪽을 고른다(상자 하나 때문에 층 전체가 상한 쪽 수가 되지 않게). 범위 끝에 걸린 곁 호기도
-  // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다). 모듈 묶음은 메인 설비 한 객체로 센다(모듈 칸은 세지 않는다).
-  const fit = printFitMpu(view, sheet.w, sheet.h, margin, bandRoom.height)
+  // 쪽 수를 정하지 않는다(범위 안 몫에 들면 쓴다). 덩어리로 나뉜 모듈 설비도 그렇다(`printObjects` 의 split).
+  const fit = printFitMpu(view, sheet, margin, bandRoom.height)
   const reach = Math.max(...tiled.map((option) => printSplit(view, Infinity, option.sheet, margin, option.band.height).mpu))
   // 범위 안 몫(칸) — 범위 끝에 걸린 호기는 그 몫에 이름을 쓴다.
   const insideOf = (box) => {
@@ -825,15 +753,10 @@ function printLayout(input, missing) {
     const w = Math.max(Math.min(box.x + box.w, view.x + view.w) - x0, 0)
     return { x: x0, top: t0, w, h: Math.max(Math.min(box.top + box.h, view.top + view.h) - t0, 0) }
   }
-  const needOf = (box, options) => Math.min(...options.map((option) => printNeedMpu(box, reserveMm(box), option.lines, minPt, em)))
-  const sizing = [
-    ...units.filter((unit) => !bundleOf.has(unit.id)).map((unit) => [unit, tries.get(unit.id)]),
-    ...bundles.map((bundle) => [bundle.box, bundle.tries]),
-  ]
   let need = 0
-  for (const [box, options] of sizing) {
-    if (!whole(box)) continue
-    const own = needOf(box, options)
+  for (const unit of named) {
+    if (unit.split || !whole(unit)) continue
+    const own = Math.min(...tries.get(unit.id).map((option) => printNeedMpu(unit, reserveMm(unit), option.lines, minPt, em)))
     if (own <= reach + 1e-9) need = Math.max(need, own)
   }
   let split = { cols: 1, rows: 1, mpu: fit }
@@ -853,40 +776,26 @@ function printLayout(input, missing) {
     split = best.cut
     if (split.cols * split.rows === 1) {
       bandRoom = roomOf(sheet, false)
-      split = { cols: 1, rows: 1, mpu: printFitMpu(view, sheet.w, sheet.h, margin, bandRoom.height) }
+      split = { cols: 1, rows: 1, mpu: printFitMpu(view, sheet, margin, bandRoom.height) }
     }
   }
   const band = bandRoom.height
   const mpu = split.mpu
   const pages = printWindows(view, split, sheet, margin, band)
   const unitPt = (pt) => (pt * PRINT_PT_MM) / mpu
-  // 묶음을 나눠 그릴 배율인가 — 메인 설비명 한 줄이 묶음 범위에, 모듈 칸 글자가 각 칸에 최소 글자로 드는가(범위가 자른 것과
-  // 상관없이 상자 전체로 — 배율만 본다).
-  const merged = new Set()
-  for (const bundle of bundles) {
-    const own = Math.max(
-      printNeedMpu(bundle.box, 0, [bundle.box.name], minPt, em),
-      ...bundle.mods.map((unit) => needOf(unit, tries.get(unit.id))),
-    )
-    if (mpu < own - 1e-9) merged.add(bundle.key)
-  }
-  // 이름을 쓸 것 — 호기 차례대로, 한 객체로 그리는 묶음은 첫 모듈 자리에 그 객체 하나.
-  const named = []
-  for (const unit of units) {
-    const bundle = bundleOf.get(unit.id)
-    if (!bundle || !merged.has(bundle.key)) named.push([unit, tries.get(unit.id)])
-    else if (bundle.mods[0] === unit) named.push([bundle.box, bundle.tries])
-  }
   // 설비명.
   const placed = []
   const hidden = []
   const hiddenNames = []
   const cut = []
   const badges = {}
+  // 덩어리로 나뉜 모듈 설비 — 이름이 들지 않은 덩어리. 다른 덩어리에 이름이 섰으면 빠진 것이 아니다.
+  const missed = new Map()
   let prefixUsed = false
-  for (const [unit, options] of named) {
+  for (const unit of units) {
     const badge = printBadge(unit, mpu)
     if (badge) badges[unit.id] = badge
+    if (unit.bare) continue
     const reserve = badge ? badge.reserve : 0
     // 이름 자리 — 상자 안 표지 몫 아래. 범위 끝에 걸린 곁 호기는 그 가운데 범위 안 몫이다(범위 밖은 자른다 — 이름이 잘리지 않게).
     let spot = { x: unit.x, top: unit.top + reserve, w: unit.w, h: Math.max(unit.h - reserve, 0) }
@@ -894,13 +803,14 @@ function printLayout(input, missing) {
     if (cutBy) spot = insideOf(spot)
     const room = { w: spot.w, h: spot.h }
     let chosen = null
-    for (const option of options) {
+    for (const option of tries.get(unit.id)) {
       const pt = printLabelPt(room, option.lines, mpu, em, PRINT_SETTINGS.unitMaxPt)
       if (pt >= minPt - 1e-9) { chosen = { ...option, pt }; break }
     }
     // 층 전체 범위는 캔버스 그대로라 거기 걸린 호기(받은 좌표가 캔버스 밖까지)는 고른 범위가 자른 것이 아니다 — 빠진 설비명으로 알린다.
     if (!chosen) {
-      if (cutBy && set.scope === 'pick') cut.push(unit.id)
+      if (unit.split && !(cutBy && set.scope === 'pick')) { if (!missed.has(unit.name)) missed.set(unit.name, unit.id) }
+      else if (cutBy && set.scope === 'pick') cut.push(unit.id)
       else { hidden.push(unit.id); hiddenNames.push(String(unit.name)) }
       continue
     }
@@ -911,38 +821,17 @@ function printLayout(input, missing) {
     const cx = spot.x + spot.w / 2
     const cy = spot.top + spot.h / 2
     placed.push({
-      id: unit.id, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall }, room: spot,
+      id: unit.id, name: unit.name, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall },
     })
   }
-  // Main 설비명 — 나눠 그린 묶음마다 흰 알약 한 번. 설비명 위에 그리므로 설비명과 겹치지 않는 묶음 둘레 자리에 둔다(`printGroupSpot`
-  // — 묶음 위 → 아래 → 테 밖 옆, 모자라면 설비명을 제 상자 안 틈만큼 비킴). 앞서 놓은 알약 · 「!」 · 운영 비가동 표지(상자 위 변에
-  // 반쯤 걸쳐 줄 사이 틈으로 나온다 — 알약이 덮으면 표지가 사라진다)도 피한다(영역 테 밖으로 나가더라도 — 보드 답 P2 (가)). 이름과
-  // 둘 틈(알약 글자의 0.2 배)은 설비명 자리 높이(줄 간격)보다 브라우저 글꼴 칸이 위아래로 더 큰 몫(글자의 0.13 배 남짓)을 덮는다 —
-  // 알약 테가 글자에 닿지 않게.
+  const written = new Set(placed.map((label) => label.name))
+  for (const [name, id] of missed) if (!written.has(name)) { hidden.push(id); hiddenNames.push(name) }
+  // 영역 꼬리표가 덮지 않을 「!」 · 운영 비가동 표지(상자 위 변에 반쯤 걸쳐 줄 사이 틈으로 나온다).
   const badgeBoxes = []
   for (const badge of Object.values(badges)) {
     for (const mark of [badge.flag, badge.offline]) {
       if (mark) badgeBoxes.push({ x: mark.cx - badge.r, y: mark.cy - badge.r, w: badge.r * 2, h: badge.r * 2 })
     }
-  }
-  const groupPt = Math.min(Math.max(PRINT_SETTINGS.groupPt, minPt), PRINT_SETTINGS.unitMaxPt)
-  const groups = []
-  for (const group of input.groups || []) {
-    if (!inView(group) || merged.has(group.key)) continue
-    const size = unitPt(groupPt)
-    const w = em(group.name, 800) * size + size * 0.9
-    const h = size * 1.5
-    const labels = placed.map((label) => ({
-      ...label.box, up: label.box.y - label.room.top, down: label.room.top + label.room.h - (label.box.y + label.box.h),
-    }))
-    const fixed = [...badgeBoxes, ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))]
-    const spot = printGroupSpot(group, { w, h }, size * 0.25, labels, fixed, view, size * 0.2)
-    for (const move of spot.moves) {
-      const label = placed[move.index]
-      label.y += move.dy
-      label.box = { ...label.box, y: label.box.y + move.dy }
-    }
-    groups.push({ key: group.key, name: group.name, pt: groupPt, x: spot.x, y: spot.y, w, h, overlap: spot.overlap })
   }
   // 기둥 이름 글자 · 이름표 크기 — 아래 영역 꼬리표가 피할 기둥 자리와 기둥 이름 놓기가 함께 쓴다.
   const columnPt = Math.max(PRINT_SETTINGS.columnPt, minPt)
@@ -959,10 +848,9 @@ function printLayout(input, missing) {
     return [body, { x: column.x + (column.w - box.w) / 2, y: column.top + (column.h - box.h) / 2, w: box.w, h: box.h }]
   })
   // 영역 이름표(꼬리표) — 글자는 늘 표의 영역 글자 `zonePt`(보드 답 P3 (나) — 최소 글자 · 설비명 크기와 상관없이). 자리는 설비명 ·
-  // 알약 · 표지를 덮지 않는 곳, 그다음 기둥 몸통 · 기둥 이름 자리를 덮지 않는 곳(`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변
-  // 바로 바깥 → 다른 모서리).
+  // 표지를 덮지 않는 곳, 그다음 기둥 몸통 · 기둥 이름 자리를 덮지 않는 곳(`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로
+  // 바깥 → 다른 모서리).
   const zonePt = PRINT_SETTINGS.zonePt
-  const pillBoxes = groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))
   const unitBoxes = units.map((unit) => ({ x: unit.x, y: unit.top, w: unit.w, h: unit.h }))
   const zones = []
   for (const zone of input.zones || []) {
@@ -970,14 +858,13 @@ function printLayout(input, missing) {
     const size = unitPt(zonePt)
     const w = em(zone.label, 700) * size + size * 0.9
     const h = size * 1.6
-    const taken = [...placed.map((label) => label.box), ...pillBoxes, ...badgeBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
+    const taken = [...placed.map((label) => label.box), ...badgeBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
     const spot = printZoneSpot(zone, { w, h }, taken, unitBoxes, view, columnSpots)
     zones.push({ id: zone.id, label: zone.label, pt: zonePt, x: spot.x, y: spot.y, w, h, spot: spot.spot, overlap: spot.overlap })
   }
   // 기둥 이름 — 위 이름표들을 피해 놓는다.
   const blockers = [
     ...placed.map((label) => label.box),
-    ...groups.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h })),
     ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h })),
   ]
   const columns = printColumnSpots(columnsIn.filter((column) => column.label), blockers, columnSize, view)
@@ -997,14 +884,12 @@ function printLayout(input, missing) {
       text: bandRoom.text,
       mini: pages.length > 1 ? bandRoom.mini : null,
     },
-    units: placed.map(({ box, room, ...rest }) => rest),
+    units: placed.map(({ box, name, ...rest }) => rest),
     hidden,
     cut,
     prefix: prefixUsed ? prefix : '',
-    groups,
-    merged: bundles.filter((bundle) => merged.has(bundle.key)).map((bundle) => ({
-      key: bundle.key, name: bundle.box.name, lead: bundle.box.id, ids: bundle.mods.map((unit) => unit.id), look: bundle.look,
-      x: bundle.box.x, top: bundle.box.top, w: bundle.box.w, h: bundle.box.h,
+    merged: units.filter((unit) => unit.ids).map((unit) => ({
+      name: unit.name, lead: unit.id, ids: unit.ids, look: unit.look, x: unit.x, top: unit.top, w: unit.w, h: unit.h,
     })),
     zones,
     columns,

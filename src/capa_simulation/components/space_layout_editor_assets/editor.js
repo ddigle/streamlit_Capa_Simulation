@@ -2981,12 +2981,21 @@ export default function (component) {
     }
     return out
   }
-  // 창의 칸·줄 → CSV 글(BOM 없음 — 내려받을 때 붙인다). 값은 창이 받은 그대로(날짜 「YYYY-MM-DD」 글, 수는 수 글, 빈 값은 빈칸)이고
-  // 쉼표·큰따옴표·줄바꿈이 든 칸은 큰따옴표로 싸고 안의 큰따옴표는 둘로 적는다(파이썬 `csv` 의 QUOTE_MINIMAL 과 같다). 줄 끝은
-  // LF 이고 마지막 줄 뒤에도 붙는다(pandas `to_csv` 와 같은 꼴).
+  // 내려받는 CSV 글 칸의 Excel 지킴 — 수식 꼴 글(`=` · `+` · `@` 나 수가 아닌 `-` 로 시작, 앞에 `'` 가 이어져도)만 앞에 `'` 하나를
+  // 붙인다. 「모든 칸」 을 짓는 파이썬 `services/excel_csv.guard_formula_text` 와 같은 규칙이다(사례 `tests/fixtures/excel_csv_cases.json`
+  // 을 함께 읽는다). 수인 `-`(-5 · -1,234 · -3.2%)와 `-` 만으로 된 글은 Excel 이 수식으로 읽지 않아 그대로 둔다.
+  function sheetGuardText(text) {
+    const body = text.replace(/^'+/, '')
+    const plain = /^-(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?$/
+    const formula = /^[=+@]/.test(body) || (body.startsWith('-') && !plain.test(body) && !/^-+$/.test(body))
+    return formula ? `'${text}` : text
+  }
+  // 창의 칸·줄 → CSV 글(BOM 없음 — 내려받을 때 붙인다). 값은 창이 받은 그대로(날짜 「YYYY-MM-DD」 글, 수는 수 글, 빈 값은 빈칸)이고 글 값과
+  // 머리만 Excel 지킴을 거친다. 쉼표·큰따옴표·줄바꿈이 든 칸은 큰따옴표로 싸고 안의 큰따옴표는 둘로 적는다(파이썬 `csv` 의
+  // QUOTE_MINIMAL 과 같다). 줄 끝은 LF 이고 마지막 줄 뒤에도 붙는다(pandas `to_csv` 와 같은 꼴).
   function sheetCsv(columns, rows) {
     const cell = (value) => {
-      const text = value === null || value === undefined ? '' : typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : String(value)
+      const text = value === null || value === undefined ? '' : typeof value === 'number' ? (Number.isFinite(value) ? String(value) : '') : sheetGuardText(String(value))
       return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
     }
     const lines = [columns.map((column) => cell(column.name)).join(',')]
@@ -8973,12 +8982,12 @@ export default function (component) {
   // ---------------------------------------------------------------- 레이아웃 인쇄(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청)
   // 단추를 누르면 작은 설정 판(용지 · 최소 글자 · 여백 · 범위 — 설명 글 없이 풍선만)이 뜨고, 「인쇄」 를 누르면 이 층 도면만 종이
   // 크기로 다시 그린 인쇄 전용 문서(숨은 iframe — 그 문서만의 `@page` 용지 · 여백 0, 앱 전역 인쇄 여백과 부딪히지 않는다)를 브라우저
-  // 인쇄 창으로 보낸다. 화면을 찍지 않는다 — 이름(설비명 · Main 설비명 · 기둥 · 영역 · 요소 이름표)은 도면 재료(`S.items`)에서 다시
-  // 쓰고, 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 · 요소 모양은 지금 화면 SVG 를 떠서
-  // 쓰되(그리기를 두 벌 두지 않는다) 화면 전용 꾸밈과 글자를 걷고, 색은 파이썬이 실은 밝은 팔레트(`data.print`)로 바꾼다 — 어두운
-  // 테마여도 늘 밝다. 서식은 편집기 서식(그림자 뿌리의 것)을 그대로 옮긴다. 판 열림은 보기 상태라 보내지 않고, 고른 값은 이
-  // 브라우저에만 기억한다(`PRINT_STORE_KEY`). 빠진 설비명 · 인쇄 실패는 `printNote` 를 한 번 보내 파이썬이 알림창으로 말한다(보낼
-  // 것이 있을 때만 — 보내면 앱이 한 번 돈다).
+  // 인쇄 창으로 보낸다. 화면을 찍지 않는다 — 이름(설비명 · 기둥 · 영역 · 요소 이름표)은 도면 재료(`S.items`)에서 다시 쓰고, 모듈로
+  // 나뉜 설비는 Main 설비 하나로 모으며, 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 ·
+  // 요소 모양은 지금 화면 SVG 를 떠서 쓰되(그리기를 두 벌 두지 않는다) 화면 전용 꾸밈과 글자를 걷고, 색은 파이썬이 실은 밝은
+  // 팔레트(`data.print`)로 바꾼다 — 어두운 테마여도 늘 밝다. 서식은 편집기 서식(그림자 뿌리의 것)을 그대로 옮긴다. 판 열림은 보기
+  // 상태라 보내지 않고, 고른 값은 이 브라우저에만 기억한다(`PRINT_STORE_KEY`). 빠진 설비명 · 인쇄 실패는 `printNote` 를 한 번 보내
+  // 파이썬이 알림창으로 말한다(보낼 것이 있을 때만 — 보내면 앱이 한 번 돈다).
   const PRINT_STORE_KEY = 'capa.space.print.v1'
   const PRINT = VIEW && !FAB && data.print && typeof data.print === 'object' ? data.print : null
   const printToggle = q('.sle-print-toggle')
@@ -9029,15 +9038,14 @@ export default function (component) {
     if (scope !== 'pick') return { x: 0, top: 0, w: W(), h: H() }
     return printPickView(expanded(selectedItems()), { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM)
   }
-  // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible`), 보이는 모듈 묶음 범위, 이름 있는 기둥, 영역.
+  // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible` — 모듈은 Main 설비명 `group` 을 싣고 한 객체로
+  // 모으는 것은 순수 셈 `printObjects` 다), 이름 있는 기둥, 영역.
   function printMaterial() {
-    const bundles = moduleGroups()
     const units = []
     for (const item of S.items.values()) {
       if (!isUnit(item) || !onCanvas(item) || item.ghost) continue
       const group = S.groups.get(item.id)
       if (!group || group.__visible === false) continue
-      const key = item.group ? groupKeyOf(item) : null
       units.push({
         id: item.id,
         name: String(item.label || item.id),
@@ -9045,22 +9053,11 @@ export default function (component) {
         top: svgTop(item),
         w: item.w,
         h: item.h,
-        group: key && bundles.has(key) ? key : null,
+        group: item.group ? String(item.group) : null,
         flag: group.classList.contains('has-flag'),
         offline: group.classList.contains('is-offline'),
         looks: PRINT_BUNDLE_LOOKS.flat().filter((look) => group.classList.contains(look)),
       })
-    }
-    const groups = []
-    for (const [key, lead] of bundles) {
-      const mods = moduleMembers(lead)
-      const range = mods ? shownRange(mods.filter(seenModule)) : null
-      if (range) {
-        groups.push({
-          key, name: String(lead.group), x: range.x, top: H() - (range.y + range.h), w: range.w, h: range.h,
-          names: mods.map((m) => String(m.label || m.id)),
-        })
-      }
     }
     const columns = []
     const zones = []
@@ -9070,7 +9067,7 @@ export default function (component) {
       if (item.kind === 'column' && item.label) columns.push({ ...box, label: String(item.label) })
       if (item.kind === 'zone') zones.push({ ...box, label: (item.label || '영역') + (item.keepOut ? ' · 설비 금지' : ''), align: item.labelAlign })
     }
-    return { units, groups, columns, zones }
+    return { units, columns, zones }
   }
   // 제목 칸 재료 — 낱말(`print.words`) · 범례 칸(화면 범례 `data.legend` 와 같은 글) · 값(기준일 · 인쇄일 · 가정 배치). 칸은 순수 셈
   // `printTitleCells` 가 짓는다(여기서는 값만 모은다).
@@ -9188,7 +9185,7 @@ export default function (component) {
   // `printBandPage`(짜기가 잡은 띠 높이 · 글 폭 그대로)이고 여기서는 그리기만 한다.
   function printBandSvg(plan, page, cells, em, pal, recolor) {
     const width = plan.sheet.w - 2 * plan.margin
-    const height = Math.max(plan.sheet.h - plan.margin - plan.band.top, 1)
+    const height = Math.max(plan.sheet.h - plan.sheet.foot - plan.band.top, 1)
     const layout = printBandPage(plan, cells, page, em)
     const node = el('svg', { class: 'lp-band', viewBox: `0 0 ${width} ${height}` })
     node.setAttribute('style', printPlace(plan.sheet, { left: plan.margin, top: plan.band.top, w: width, h: height }))
@@ -9224,8 +9221,8 @@ export default function (component) {
       group.classList.remove('is-selected', 'is-filter-hit', 'is-filter-out', 'is-hover', 'is-overlap')
     }
     for (const group of base.querySelectorAll('.sle-mark')) group.classList.remove('is-selected', 'is-grouped', 'is-violated', 'is-overlap-live')
-    // 메인 설비 한 객체로 그리는 묶음(줄인 배율 — `printPlan` 의 merged) — 첫 모듈 상자를 묶음 범위로 넓히고(면 · 글자 색은 그
-    // 모듈 것) 나머지 모듈 상자는 걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태)대로
+    // 모듈로 나뉜 설비(`printPlan` 의 merged) — 첫 모듈 상자를 모듈을 모두 감싼 범위로 넓히고(면 · 글자 색은 그 모듈 것) 나머지
+    // 모듈 상자는 걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태)대로
     // `PRINT_BUNDLE_LOOKS` class 를 모두 다시 단다(꼴에 없는 것은 걷는다 — 첫 모듈의 반입 전 점선이 반출 노란 테에 섞이지 않게).
     // 「!」 · 운영 비가동은 모듈 가운데 하나라도 있으면 단다(자리는 아래 표지 다시 놓기).
     for (const bundle of plan.merged || []) {
@@ -9278,7 +9275,7 @@ export default function (component) {
       }
     }
     const labels = el('g', { class: 'lp-labels' })
-    // 설비명 — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
+    // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
     for (const label of plan.units || []) {
       const live = S.groups.get(label.id)?.querySelector('.sle-label')
       const size = units(label.pt)
@@ -9292,16 +9289,6 @@ export default function (component) {
         text.append(span)
       })
       labels.append(text)
-    }
-    // Main 설비명 — 나눠 그린 묶음마다 화면과 같은 알약(한 객체로 그린 묶음은 위 설비명 자리에 쓴다).
-    for (const group of plan.groups || []) {
-      const size = units(group.pt)
-      const tag = el('g', { class: 'sle-group-name-tag' })
-      tag.append(el('rect', { class: 'sle-group-name-pill', x: group.x - group.w / 2, y: group.y - group.h / 2, width: group.w, height: group.h, rx: group.h / 2 }))
-      const text = el('text', { class: 'sle-group-name-text', x: group.x, y: group.y, 'font-size': size })
-      text.textContent = group.name
-      tag.append(text)
-      labels.append(tag)
     }
     // 영역 이름표 — 위 변 안쪽 꼬리표.
     for (const zone of plan.zones || []) {
@@ -9424,7 +9411,7 @@ export default function (component) {
   const printValueWord = (field, value, pages) => {
     if (field === 'paper') return pages ? `${value} · ${pages}장` : String(value)
     if (field === 'minPt') return `${value}pt`
-    if (field === 'margin') return value ? `${value}mm` : '여백 없음'
+    if (field === 'margin') return value ? `${value}mm` : '아래만'
     return value === 'pick' ? '고른 곳' : '층 전체'
   }
   function syncPrint() {

@@ -371,6 +371,8 @@ def conversion_csv_route(request: Request) -> Response:
 
 def excluded_csv_route(request: Request) -> Response:
     """GET /views/load-conversion/excluded-plans.csv — 제외한 계획 전체."""
+    from capa_simulation.services.excel_csv import excel_csv_bytes
+
     query = request.query_params
     try:
         target = _target(_text(query.get("source")))
@@ -380,7 +382,7 @@ def excluded_csv_route(request: Request) -> Response:
         )
     except Exception as error:  # noqa: BLE001
         return _guarded(error)
-    return _csv(done.excluded_name, done.excluded.to_csv(index=False).encode("utf-8-sig"))
+    return _csv(done.excluded_name, excel_csv_bytes(done.excluded))
 
 
 def locked_csv_route(request: Request) -> Response:

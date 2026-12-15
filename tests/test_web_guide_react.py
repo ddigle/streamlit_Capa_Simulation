@@ -47,6 +47,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
     assert SCREENS == [
         "admin_area",
         "calculation_result",
+        "home",
         "reference_data",
         "space_status",
         "standard_target_capa",
@@ -215,6 +216,34 @@ def test_mb_reset_1_card_guides_say_clear_the_filter() -> None:
         assert "표 조건 카드의 **필터 지우기** 는" in shown and "필터 초기화" not in shown, screen
         assert "표 조건 카드의 **필터 초기화** 는" in _source(screen), screen
     assert "「필터 초기화」 는 사람" in react_guide("admin_area", _source("admin_area"))
+
+
+def test_only_the_new_screen_guide_tells_of_the_ratio_revival_alert() -> None:
+    """측정률을 0 이하에서 고쳐 살린 경로의 빈 칸 알림은 새 화면 창구만 낸다 — 새 화면 판 Guide 는
+    알림창이 고칠 칸을 알린다고 쓰고, 지금 앱 원문은 두 앱에 다 맞는 「적용은 되지만 계산이
+    멈춥니다」 까지만 쓴다."""
+    source = _source("reference_data")
+    shown = react_guide("reference_data", source)
+    assert "비어 있으면 적용은 되지만 계산이 멈춥니다." in source
+    flat = " ".join(shown.split())
+    assert (
+        "적용은 되지만 계산이 멈추므로, 알림창이 어느 표의 어느 달·공정을 고칠지 알려 줍니다."
+        in flat
+    )
+    assert "어느 달·공정을 고칠지" not in " ".join(source.split())
+
+
+def test_only_the_new_screen_guide_names_the_gap_view_of_the_lob_chart() -> None:
+    """생산계획 LOB 의 「과부족」 보기는 새 화면에만 있는 고르기다 — 새 화면 판 HOME Guide 만 그
+    이름을 대고, 지금 앱이 함께 읽는 원문에는 없다."""
+    from capa_simulation.api.home_view import LOB_CHART_GAP, LOB_CHARTS
+
+    name = dict(LOB_CHARTS)[LOB_CHART_GAP]
+    source = _source("home")
+    assert name not in source
+    assert "막대 위 확보율 · 판정 색은 **그 달 B/N Capa ÷ 선행 반영 계획**" in source
+    shown = react_guide("home", source)
+    assert f"판정 색 · `{name}` 보기는 **그 달 B/N Capa ÷ 선행 반영 계획**" in shown
 
 
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:

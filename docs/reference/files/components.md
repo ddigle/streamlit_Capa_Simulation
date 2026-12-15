@@ -2,6 +2,9 @@
 
 ### 화면 공통 계층
 
+공용 도우미 목록(`tests/test_documentation_inventory.py` 의 `SHARED_HELPERS`)은 영역(화면 묶음)을 넘어 부르는 함수만 둔다.
+글 상수와 한 영역 안 도우미는 파일 서술 그 파일 항목에 이름만 적는다.
+
 - `src/capa_simulation/navigation.py` — 사이드바 페이지 목록·그룹 상자·구역 제목을 선언하고 `st.Page` 묶음을
   만드는 단일 선언 지점이다. 페이지 추가·제목 변경·새 그룹은 여기서만 한다.
   - `PageSpec`·`SIDEBAR_GROUPS`·`SIDEBAR_SECTIONS`(`section.key` 가 컨테이너 key·CSS 선택자의 근거)·`ADMIN_AREA`·
@@ -998,20 +1001,20 @@
   지움(`EMPTY_FORM_SLOT_SELECTOR` · `EMPTY_SLOT_SELECTOR`), 풍선 지연(`tip_delay` — 맨 앞 값 · 애니메이션, 화면 덩어리 끝 규칙),
   인쇄 규칙)을 보낸다.
   - 두 줄은 `stHeader` 가상요소의 글자다. 회차마다 DB 를 보지 않고 세션에 떠 둔 `active_scenario_label`·
-    `intro_summary.latest_official_revision`·`scenario_activation.newer_active_revision_no`(「최신 rN 있음」) 만 읽는다
+    `intro_summary.latest_official_revision`·`scenario_activation.newer_active_revision_no`(「최신 rN 있음」 — 글 상수
+    `STATUS_NEWER` 는 두 시나리오 상태 배지도 쓴다) 만 읽는다
     (`tests/test_app_navigation.py`). 사용자 글은 `css_string` 으로
     이스케이프한다. 설비 시나리오를 읽는 화면은 아랫줄 끝에 「설비 시나리오 · 운영 일정 · r12 · 공식 v3」(상태 차례는 사이드바
     배지와 같다 — 「가정 배치」 포함)을 단다 — 꼬리는 페이지가 정해 `refresh_equipment_header` 로 그 회차에 한 번 더 보낸다(9장).
   - 같은 띠 CSS 가 **늘** 두 변수를 정한다 — 테마 단추 몫 `EQUIPMENT_RETURN_VARIABLE`(`--capa-equipment-return`)은 세션 설비
     시나리오가 최신 공식 발행 쌍이 아니면(공식 시나리오의 다른 리비전 포함) 「「셋업 B」 r8」(퍼센트 인코딩 글,
     `equipment_return_mark` 의 `label`), 새로고침 몫 `EQUIPMENT_RELOAD_RETURN_VARIABLE`(`--capa-equipment-return-reload`)은
-    그 가운데 가정 설비 시나리오일 때만 같은 글(`assumed`), 아니면 `none` 이다(가름 「테마 단추는 정확히, F5 는 직전이 가정이었을
-    때만」). 그리는 쪽(잠근 꼴은 공식)이
+    그 가운데 가정 설비 시나리오일 때만 같은 글(`assumed`), 아니면 `none` 이다. 그리는 쪽(잠근 꼴은 공식)이
     아니라 세션 라벨(`equipment_scenario_activation.remembered_equipment_label`)로 정하고, `app.py` 와 사이드바 설비 시나리오 줄
     (같은 회차에 띠를 다시 보낸다)이 함께 넘긴다. 테마 단추·새로고침은 새 세션이라 공식으로 돌아가는데(E5), 탭 줄 JS 가 문서를
     떠날 때(`pagehide`) 이 값을 탭의 `sessionStorage` 에 적고 새로 읽은 문서가 알림 칸(알림창 · Alarm)에 한 번 알린다
     (`page_tabs.js` `<tabs-return>` — 테마 단추면 `theme_toggle.THEME_SWITCH_STORAGE_KEY` 표지로 테마 몫과 테마 글). 서버에 아무것도 남기지
-    않고, 앞 세션이 공식 발행 쌍이었으면(새로고침은 가정이 아니었으면) 알리지 않는다 — 새 세션마다 알리지 않는다(개선 거리 I1).
+    않고, 앞 세션이 공식 발행 쌍이었으면(새로고침은 가정이 아니었으면) 알리지 않는다 — 새 세션마다 알리지 않는다.
   - `app.py` 가 입장 화면 요약 뒤에 한 번 부르고, 껍데기 스타일(`render_shell_style()`)은 부트스트랩 앞에서
     보낸다(그보다 앞서 멈추는 통합인증 멈춤 화면은 `sso_identity._render_stop_chrome` 이 따로 보낸다). 인쇄 규칙은 그 안 `@media print` 한 덩어리다(탭 줄도 뺀다). 화면 덩어리(`@media screen`)의 규칙은 여섯이다 — 화면
     탭 줄을 머리 띠 밑에 붙이는 sticky(`PAGE_TABS_SELECTOR`, z-index 100 — 펼침 목록·팝업 아래. `top` 은 머리 띠 높이
@@ -1994,8 +1997,7 @@
     `render_equipment_period` 는 숨은 `owner_tab` 이면 조회를 건너뛴다.
 - `src/capa_simulation/components/equipment_data_workspace.py` — 가용설비 현황 ① 「설비 마스터」 탭의 편집본 경계·작은 편집표
   둘(`render_small_editor`)·저장 이력(`_render_history`)·현재 데이터 내려받기 단추·붙여넣기 미리보기 재료(`build_import_review`·
-  `ImportReview`)·저장(세 표 리비전 저장 `save_equipment_buffer`). 옛 폼(입력·직접 편집·저장 이력 — 설비 마스터 편집표·안쪽 탭·
-  폼 제출 단추·칸 설정 도움말)은 개편 B1 로 화면에서 빠졌고 개편 D 에서 걷었다 — 파일은 쪼개지 않았다(사양 D16). 탭 본문은
+  `ImportReview`)·저장(세 표 리비전 저장 `save_equipment_buffer`). 탭 본문은
   `equipment_master_tab.py`, 엑셀·CSV 팝업은 `equipment_import_dialog.py`.
   - Space 편집기와 함께 쓰는 편집본 경계다 — 버퍼는 `replace_equipment_buffer` 또는 설비 마스터 표 전용
     `apply_master_grid_result`(같은 세대 규칙 — 내용이 그대로면 세대를 올리지 않는다)로만 갈고 `BUFFER_GENERATION_KEY` 세대를
@@ -2008,13 +2010,13 @@
     지문을 넘기지 않는 화면과 같다. 꼴 표지(행 수 · 칸 이름)가 다르면 다시 낸다. 출처는 `calculation_digest`(계산 사본 — 저장본 쌍
     토큰마다) · `snapshot_digest`(불변 스냅샷 표)가 정하고, 가용설비 현황 · Space · `equipment_explorer` · `availability_gap_panel` 이
     `equipment_digest` · `confirmation_digest` · `units_digest` 인자로 캐시 래퍼에 넘긴다. 거른 표 · 그 회차에 고쳐 만든 표에는 쓰지 않는다.
-  - **설비 마스터 표의 세션 칸**(개편 B1): 칸 초안 `GRID_OVERLAY_KEY`(못 읽은 글 — 편집본 밖)·되돌리기 `GRID_UNDO_KEY`(기본형 —
+  - **설비 마스터 표의 세션 칸**: 칸 초안 `GRID_OVERLAY_KEY`(못 읽은 글 — 편집본 밖)·되돌리기 `GRID_UNDO_KEY`(기본형 —
     `equipment_grid.undo_to_state`)·결과 알림 칸 `GRID_RESULT_KEY`·오른쪽 칸 자리 거부 칸 `GRID_TOAST_KEY`(번호
     `GRID_TOAST_SEQ_KEY` 는 비우지 않는다)·회차 메모
     `GRID_MEMO_KEY`(새 메모 칸은 창구 `GRID_MEMO` — `SessionSlot`, 저장본 사본 쌍 토큰 읽기는 `DRAFT_REVISION` 창구) 는 편집본을 다시 세움(`ensure_equipment_drafts`)·저장·모두 버리기(`reset_equipment_drafts`) 때 함께 비우고,
-    불러온 목록 `GRID_LOADED_KEY`·상세 id `GRID_DETAIL_KEY` 는 남긴다. 남의 저장으로 다시 세울 때 그 저장이 이름을 바꾼 저장본
+    불러온 목록 `GRID_LOADED_KEY`(읽기 `grid_loaded_ids` — 탭 · 엑셀 팝업)·상세 id `GRID_DETAIL_KEY` 는 남긴다. 남의 저장으로 다시 세울 때 그 저장이 이름을 바꾼 저장본
     호기는 옛·새 저장본의 호기 키로 이어 두 칸의 id 를 `s:새` 로 옮긴다(`equipment_grid.renamed_saved_ids` — 행 id 가 저장본
-    설비명이라 옮기지 않으면 살아 있는 호기가 말없이 빠졌다, E2E eq-flows). 자기 저장 뒤는 설비 마스터 탭 저장 길이 `save_id_map`
+    설비명이라 옮기지 않으면 살아 있는 호기가 말없이 빠졌다). 자기 저장 뒤는 설비 마스터 탭 저장 길이 `save_id_map`
     으로 옮긴다. 남의 저장으로 다시 세운 알림은 `render_reopen_notices` 한 곳이다(가용설비 현황·Space 현황·필요 단축 일정의
     머리 알림 칸 안) — 버린 편집이 있으면 경고(`DISCARDED_NOTICE_KEY`)를 「알림 닫기」 까지 남기고(한 회차만 서면 늦게 본 사람이
     까닭을 모른다 — `flash` 를 지나지 않는 수명이라 `tests/test_flash_messages.py` 허용 목록에 있다), 없으면 `flash` 안내 한
@@ -2034,8 +2036,8 @@
     쓰기 뒤 · 뒷정리 전에 끊긴 제 저장(fastReruns)은 다음 회차 `ensure_equipment_drafts` 첫머리 `_settle_own_save` 가 잇는다 —
     편집본 출발점이 제 저장 짝의 본 값이고 `held_notice` 창 안일 때 `_after_equipment_save` · 목록 · 상세 id 옮김 · 성공 알림
     (`REOPENED_NOTICE_KEY`)을 낸다. 새 일정 리비전이면 `_REVISION_KEY` 를 남기지 않고 HEAD_STALE 로 한 번 더 돈다(작은 결정 a5).
-  - 작은 편집표(`render_small_editor` — 기존 보유대수·비가동 일정, 개편 명세 4-7)는 **폼 밖**이고(명세의 「작은 폼」 에서 바꿈 —
-    폼 안 편집은 제출 전까지 서버에 오지 않아 탭 점·떠나기 확인이 볼 수 없었다, 리뷰 rs-b1y) 보기 설정·고르기 칸·일괄 삭제·
+  - 작은 편집표(`render_small_editor` — 기존 보유대수·비가동 일정)는 **폼 밖**이고(폼 안 편집은 제출 전까지
+    서버에 오지 않아 탭 점·떠나기 확인이 볼 수 없었다) 보기 설정·고르기 칸·일괄 삭제·
     「편집본에 적용」(`_remember_edits`)이고 단추는 보통 단추다(`_selection_buttons`·`_render_bulk_delete_status`). 작업 줄은
     「편집본에 적용」 · 「모두 선택」 · 「선택 ▾」 메뉴(「선택 해제」 · 「선택 행 삭제」 — 2026-11-10 사용자 답 Q-14. 「선택 행
     삭제」 는 세대 `selection_menu_generation_key` 를 올려 메뉴를 닫아 그 아래 「삭제 확정」 줄을 덮지 않고, 「선택 해제」 는 메뉴를
@@ -2067,7 +2069,7 @@
     `EQUIPMENT_DRAFT_KEY` 와 견준다)를 지나고, 걸리면 `ValueError` 로 거부한다. 배치 편집기가 적용한 묶음의 모양은
     `EDITOR_MODULE_LAYOUTS_KEY`(편집본과 함께 버려짐)에 두어 통과시킨다. 같은 판정을 설비 마스터 탭 「저장 전 변경」 고칠 것 한
     줄(`equipment_master_tab._table_errors`)이 저장 전에 보이고 「리비전 저장」 을 막는다. 표의 모듈 묶음(모듈 둘 이상) 좌표·크기
-    칸은 잠기고 그 까닭(`equipment_grid.MODULE_LOCK_REASON`)이 「Space 배치 편집기에서」 를 말한다(사양 D9) — 그런 편집은 붙여넣기
+    칸은 잠기고 그 까닭(`equipment_grid.MODULE_LOCK_REASON`)이 「Space 배치 편집기에서」 를 말한다 — 그런 편집은 붙여넣기
     같은 표 밖 길로만 든다.
   - `ImportReview` 는 「편집본에 넣기」 때 입력·등록할 표·편집본이 달라졌으면 넣지 않고 미리보기를 다시 만든다(마스터 입력
     `read_equipment_update`, `equipment_csv.py`). 일괄 삭제의 `선택` 칸은 편집기 밖으로 나가지 않는다.

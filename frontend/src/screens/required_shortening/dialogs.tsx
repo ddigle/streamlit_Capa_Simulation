@@ -72,7 +72,8 @@ export function Modal(props: {
   const width = props.widthCss
     ? props.widthCss
     : props.width === 'small'
-      ? 'min(420px, calc(100vw - 32px))'
+      ? // 손 팝업 small 꼴 — 공용 이름(틀 500 · iX 겉 sm 480 — 4장 「팝업 폭」), 좁은 창 양옆 16px(다른 손 팝업 small 과 같은 값).
+        'min(var(--capa-dialog-w-form), calc(100vw - 32px))'
       : props.width === 'medium'
         ? // st.dialog width="medium" — 단계 이름(지금 750px) · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
           'min(var(--capa-dialog-w-medium), calc(100vw - 28px))'

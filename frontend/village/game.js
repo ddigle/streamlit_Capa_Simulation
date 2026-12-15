@@ -1347,7 +1347,7 @@ UI.init = () => {
   $('#bTurn').onclick = () => { if (S.deco.hold) S.deco.hold.r ^= 1; };
   const inp = $('#sayIn');
   inp.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') { inp.blur(); cv.focus(); return; }
+    if (ev.key === 'Escape') { ev.preventDefault(); inp.blur(); cv.focus(); return; }
     if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendSay();
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
@@ -1362,6 +1362,10 @@ function sendSay() {
 
 // ---- 게임 흐름: 저장 · 장면 옮기기 · 조작 · 농사 · 꾸미기 · 돌림 --------------------------
 // 저장은 이 브라우저에 사람별 열쇠로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
+// 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 늘리고(nextGen), 다른 창에서 들어와 밀린 창(표지 moved)은 쓰지 않는다.
+// 쓰기 전에 저장된 gen 이 내가 마지막으로 읽거나 쓴 것보다 크면 그사이 다른 창이 쓴 것이다 — 덮지 않고 그 판을 불러온다(잠든 옛 창이 깨어나도).
+// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없으면 0 으로 쳐서 그 판은 불러오지 않는다. 0 을 쥔 창은 다음 쓰기에서 gen 을 시계에서
+// 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다
 const SAVE_PREFIX = 'tbm.save.v1:';
 const SAVE_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const store = {
@@ -1369,13 +1373,22 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { store.ok = false; /* 저장 못 해도 판은 돈다 */ } },
 };
-S.talk = []; S.peopleDirty = true; S.peopleSig = '';
+S.talk = []; S.peopleDirty = true; S.peopleSig = ''; S.saveGen = 0;
+const genOf = (r) => (r && typeof r === 'object' && r.v === 1 && Number.isSafeInteger(r.gen) && r.gen >= 0 ? r.gen : 0);
+// 다음에 쓸 gen — 쥔 gen 이 있으면 하나 늘린다. 0(처음 · 옛 판 탭이 지운 판을 읽음)이면 시계 ms 에서 다시 센다 — 0 부터 세면 앞 gen 을 쥔
+// 낡은 창이 더 새 판을 덮는다. 같은 브라우저의 창끼리는 시계가 같고, 2초 저장으로 하나씩 느는 수는 시계보다 한참 느리다
+const nextGen = (gen, now) => (gen > 0 ? gen + 1 : Number.isFinite(now) ? Math.max(1, Math.floor(now)) : 1);
 function loadSave() {
   let raw = null;
   if (S.saveKey) { try { raw = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); } catch { raw = null; } }
-  S.save = fixSave(raw);
+  S.save = fixSave(raw); S.saveGen = genOf(raw);
   return !raw;
 }
+// 지금 저장소에 든 판 — 없거나 못 읽거나 v1 이 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
+function storedSave() {
+  try { const r = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); return r && typeof r === 'object' && r.v === 1 ? r : null; } catch { return null; }
+}
+const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
 // 들고 있는 가구는 저장할 때 제자리(또는 창고)에 있는 것으로 친다 — 화면을 닫아도 잃지 않게
 function saveView() {
   const h = S.deco.hold; if (!h) return S.save;
@@ -1383,7 +1396,38 @@ function saveView() {
   if (h.from === 'room') c.house.items.push(h.orig); else c.inv[h.t] = (c.inv[h.t] || 0) + 1;
   return c;
 }
-function writeSave() { S.dirty = false; if (S.saveKey && store.ok) store.set(SAVE_PREFIX + S.saveKey, JSON.stringify(saveView())); }
+// 2초 저장 · 숨음 · pagehide 가 모두 여기로 온다. 밀린 창은 쓰지 않고 손댄 표시를 남긴다(다시 들어오면 그때 쓴다 — 그사이 다른 창이 썼으면
+// gen 비교가 막는다)
+function writeSave() {
+  if (!S.saveKey || !store.ok) { S.dirty = false; return; }
+  if (movedAway()) return;
+  const cur = storedSave();
+  if (genOf(cur) > S.saveGen) { takeSave(cur, true); return; }
+  const gen = nextGen(S.saveGen, Date.now());
+  store.set(SAVE_PREFIX + S.saveKey, JSON.stringify(Object.assign({}, saveView(), { gen })));
+  if (store.ok) S.saveGen = gen;
+  S.dirty = false;
+}
+// 다른 창이 쓴 판으로 바꾼다. 들고 있던 가구는 손만 놓는다 — 불러온 판이 그 가구를 제자리 · 창고에 이미 셌다(cancelHold 는 한 번 더 넣는다).
+// 열린 창은 닫는다(창이 쥔 옛 값으로 다시 쓰지 않게). 표시 · 부호 · 부딪힘만 다시 짓고 손댄 표시는 남기지 않는다 — 두 창이 다시 읽고 쓰기를 주고받지 않게
+function takeSave(raw, note) {
+  S.save = fixSave(raw); S.saveGen = genOf(raw); S.dirty = false; S.deco.hold = null;
+  S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
+  if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); }
+  if (UI.modalOpen()) UI.close();
+  UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true;
+  if (note) UI.toast('다른 창에서 바뀐 것을 불러왔어요');
+}
+// 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 손대지 않은 동안만, 밀린 창은 손댄 채여도(어차피 쓰지 않고, 날 넘김이
+// 날마다 손댄다 — 막으면 낡은 판을 쥔 채 다시 들어와 이웃에게 먼저 보낸다). 밀린 창에서는 알림 없이
+function pullSave() {
+  if (!S.saveKey || !store.ok) return;
+  const moved = movedAway(), cur = storedSave();
+  if ((!S.dirty || moved) && genOf(cur) > S.saveGen) takeSave(cur, !moved);
+}
+function watchSave() {
+  addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
+}
 function markDirty() { S.dirty = true; }
 function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
 function houseChanged() { S.houseEnc = encHouse(S.save.house); if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); } markDirty(); }
@@ -1692,7 +1736,8 @@ function bindInput() {
     else if (/^Digit[1-6]$/.test(k)) setTool(+k.slice(5) - 1);
     else if (k === 'KeyR' && S.deco.hold) S.deco.hold.r ^= 1;
     else if ((k === 'Delete' || k === 'Backspace') && S.deco.hold) { ev.preventDefault(); stow(); }
-    else if (k === 'Escape') { if (S.deco.hold) { cancelHold(); UI.deco(); } else if (S.deco.on) setDeco(false); }
+    // 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
+    else if (k === 'Escape') { if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } }
   });
   addEventListener('keyup', (ev) => keys.delete(ev.code));
   addEventListener('blur', () => keys.clear());
@@ -1730,7 +1775,7 @@ function slowTick() {
   }
   if (S.dirty && now - (S.savedAt || 0) > 2000) { S.savedAt = now; writeSave(); }
 }
-// 화면이 숨으면(다른 탭 · 다른 화면) 그리기 · 타이머를 멈추고 저장한다. 다시 보이면 잇는다
+// 화면이 숨으면(다른 탭 · 다른 화면) 그리기 · 타이머를 멈추고 저장한다. 다시 보이면 숨은 동안 다른 창이 쓴 판을 먼저 불러오고(사건을 못 들었어도) 잇는다
 function startLoops() {
   if (!S.slowT) { S.slowT = setInterval(slowTick, 500); slowTick(); }
   if (!S.raf) S.raf = requestAnimationFrame((t) => { lastT = t; frame(t); });
@@ -1742,7 +1787,7 @@ function stopLoops() {
 function onHidden(h) {
   h = !!h; if (h === S.hidden) return; S.hidden = h;
   if (h) { if (UI.modalOpen()) UI.close(); keys.clear(); S.me.path = null; S.me.pending = null; if (S.dirty) writeSave(); stopLoops(); }
-  else startLoops();
+  else { pullSave(); startLoops(); }
 }
 // 부모(커뮤니티 화면) 없이 열면 게임을 세우지 않는다
 function showOutside() {
@@ -1765,6 +1810,7 @@ function boot() {
   checkDay();
   startLoops();
   netInit();
+  watchSave();
   if (!store.ok) UI.sys('이 브라우저에서는 저장이 안 돼요 — 화면을 닫으면 처음부터 다시 시작해요.');
   if (fresh) {
     UI.sys('마을 광장에 왔어요.');

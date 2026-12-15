@@ -1,8 +1,10 @@
 // Purpose: Admin 「운영 탐침」 몸(보드 답 MB-ADMIN ①) — 지금 ops_probe_panel 펼침과 같은 차례(관측 줄 · 이미지 줄 · 상태 검사 표 · 서버가 본
 // 기다림 표 · 브라우저 재기)를 창구 /admin/ops-probe 값으로 그린다. 「복사」 는 면 제목 줄 오른쪽(index.tsx 의 면 머리)에 선다.
 // 브라우저 재기(끊김 재기 · 머리 보기 · CI/CD 지켜보기 · 멈춤 · 한 줄 복사)는 다시 짓지 않고 지금 펼침의 등록 js 를 같은 출처 모듈로 받아
-// 그 펼침 HTML 그대로에 얹는다(입장 화면 섬과 같은 길 — 판정 · 재기 글이 두 앱에서 하나). 한 번이 끝나면 면 값을 다시 읽는다(지금 트리거
-// 회차). 재기 결과는 이 탭에만(지금처럼 세션 저장소) 있고, 전달 묶음은 모듈의 낱말 내보내기(handoffTokens)로 그 낱말 넷만 보낸다.
+// 그 펼침 HTML 에 얹는다(입장 화면 섬과 같은 길 — 판정 · 재기 글이 두 앱에서 하나). 바꾸는 것은 맨 아래 「한 줄」 칸 하나 — 한 줄 입력
+// 칸을 여러 줄 칸으로 바꿔 「배포 확인」 한 줄 칸처럼 꺾어 끝까지 보인다(보드 NB-ADM-1 가 — 지금 앱 펼침은 한 줄 그대로). 한 번이 끝나면
+// 면 값을 다시 읽는다(지금 트리거 회차). 재기 결과는 이 탭에만(지금처럼 세션 저장소) 있고, 전달 묶음은 모듈의 낱말 내보내기(handoffTokens)로
+// 그 낱말 넷만 보낸다.
 import { useEffect, useRef } from 'react'
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { API_PREFIX, getJson } from '../../api/client.ts'
@@ -87,6 +89,23 @@ export async function probeTokens(section: OpsProbe | undefined): Promise<ProbeT
   }
 }
 
+/** 「한 줄」 칸 — 지금 펼침의 한 줄 입력 칸(class 이름이 모듈이 찾는 이름). */
+const PROBE_LINE_SELECTOR = 'input.capa-ops-probe-text'
+
+/** 펼침의 한 줄 입력 칸을 같은 이름 · 같은 읽기 이름의 읽기 전용 여러 줄 칸(두 줄 — 「배포 확인」 한 줄 칸과 같은 rows)으로 바꾼다.
+ *  모듈은 그 칸의 value 를 쓰고 · 고르고 · 복사하므로 「한 줄 복사」 로 가져가는 글은 지금과 같은 한 줄이다(칸은 보이기만 꺾는다). */
+function wrapProbeLine(root: ParentNode): void {
+  const field = root.querySelector<HTMLInputElement>(PROBE_LINE_SELECTOR)
+  if (!field) return
+  const area = field.ownerDocument.createElement('textarea')
+  area.className = field.className
+  area.setAttribute('rows', '2')
+  area.readOnly = true
+  const label = field.getAttribute('aria-label')
+  if (label !== null) area.setAttribute('aria-label', label)
+  field.replaceWith(area)
+}
+
 /** 브라우저 재기 — 펼침 HTML 을 한 번 얹고 모듈 기본 내보내기를 부른다(data 가 바뀌면 다시 불러 한 줄 「검사」 칸을 고친다). */
 function Runner(props: { runner: ProbeRunner }) {
   const host = useRef<HTMLDivElement>(null)
@@ -96,8 +115,10 @@ function Runner(props: { runner: ProbeRunner }) {
   useEffect(() => {
     const node = host.current
     if (node && node.dataset['html'] !== html) {
-      // 앱이 지은 고정 펼침 HTML(사람 값 없음) — React 는 이 칸 안을 그리지 않는다(모듈이 단추 · 줄을 고친다).
+      // 앱이 지은 고정 펼침 HTML(사람 값 없음) — React 는 이 칸 안을 그리지 않는다(모듈이 단추 · 줄을 고친다). 「한 줄」 칸만 모듈을
+      // 부르기 전에 여러 줄 칸으로 바꾼다(다음 효과가 이 칸에 모듈을 부른다).
       node.innerHTML = html
+      wrapProbeLine(node)
       node.dataset['html'] = html
     }
   }, [html])

@@ -259,26 +259,26 @@ def test_an_empty_route_table_names_its_screen_table_and_the_source_fix(
     table: str, name: str
 ) -> None:
     """경로 표가 빈 리비전(계획 행만 있는 원천)을 연 계산 화면은 조회기간을 정하다 「RQ_REQB에
-    선택할 생산계획년월 데이터가 없습니다」 로만 멈췄다 — 화면의 표 이름과 원천을 고쳐 다시
+    선택할 생산계획년월 데이터가 없습니다」 로만 멈췄다 — 화면의 표 이름과 원천을 고쳐 새 코드로
     등록하라는 말로 바꾼다(검수 보드 st-month-text). 같은 리비전이 HOME 에서는 가용대수으로
     멈춘다."""
     message = bootstrap_error_message(
         ValueError(f"{table}에 선택할 생산계획년월 데이터가 없습니다.")
     )
 
-    assert message == f"{name} 표가 비어 계산이 멈춥니다 — 원천을 고쳐 다시 등록하세요."
+    assert message == f"{name} 표가 비어 계산이 멈춥니다 — 원천을 고쳐 새 코드로 등록하세요."
     assert "RQ_" not in message
 
 
 def test_an_empty_plan_table_says_the_same_as_an_empty_route_table() -> None:
     """경로 행만 있는 원천으로 만든 리비전은 HOME · 생산 계획 · 표준 목표가 조회기간을 정하다
     「RQ_PKG_PLAN에 선택할 생산계획년월 데이터가 없습니다」 로만 멈췄다 — 빈 경로 표와 같은 꼴로
-    생산 계획 화면의 표 이름과 원천을 고쳐 다시 등록하라는 말로 바꾼다(2차 보드 Q2-27)."""
+    생산 계획 화면의 표 이름과 원천을 고쳐 새 코드로 등록하라는 말로 바꾼다(2차 보드 Q2-27)."""
     message = bootstrap_error_message(
         ValueError("RQ_PKG_PLAN에 선택할 생산계획년월 데이터가 없습니다.")
     )
 
-    assert message == "「PKG PLAN」 표가 비어 계산이 멈춥니다 — 원천을 고쳐 다시 등록하세요."
+    assert message == "「PKG PLAN」 표가 비어 계산이 멈춥니다 — 원천을 고쳐 새 코드로 등록하세요."
     assert "RQ_" not in message
 
 
@@ -727,19 +727,20 @@ def test_a_module_count_stop_says_the_app_cannot_fix_it(
     monkeypatch: pytest.MonkeyPatch, error: str, cell: str
 ) -> None:
     """모듈수는 기준 정보에 표가 없어 앱에서 고칠 수 없다 — 「그 화면으로」 를 달지 않고(멈춘 화면
-    그대로) 원천을 다시 등록하라고 말한다. 건수 · 예시 행은 전문에 남고 표 이름은 쓰지 않는다."""
+    그대로) 원천에서 새 코드로 등록하라고 말한다. 건수 · 예시 행은 전문에 남고 표 이름은 쓰지
+    않는다."""
     _on_page(monkeypatch)
     stop = calculation_stop_notice(ValueError(error))
 
     assert stop is not None
     assert stop.text == (
-        f"대당 Capa 계산 멈춤 — 모듈수 {cell} · 앱에서 고칠 수 없음 — 원천을 다시 등록"
+        f"대당 Capa 계산 멈춤 — 모듈수 {cell} · 앱에서 못 고침 — 원천에서 새 코드로 등록"
     )
     assert len(stop.text) <= alerts.SHORT_LIMIT
     assert stop.goto is None
     assert stop.message.startswith(
         "HOME — 대당 Capa 계산이 멈췄습니다. 모듈수는 앱에서 고칠 수 없어 새 리비전으로는 풀리지 "
-        "않습니다 — 원천의 모듈수를 고쳐 다시 등록하세요.\n\n"
+        "않습니다 — 원천의 모듈수를 고쳐 새 코드로 등록하세요.\n\n"
     )
     assert (
         f"모듈수 표의 {cell.removesuffix(' 1건')}: 1건, 예시 {literal_markdown('DEMO-P1')}"
@@ -787,7 +788,7 @@ def test_the_outside_period_message_of_a_module_count_stop_points_at_the_source(
     assert "밖의 달에 기준정보 오류가 있어 계산을 멈췄습니다" in message
     assert (
         "어느 달이든 고쳐야 풀립니다 — 모듈수는 앱에서 고칠 수 없어 새 리비전으로는 풀리지 "
-        "않습니다 — 원천의 모듈수를 고쳐 다시 등록하세요. 오류: RQ_MODULE"
+        "않습니다 — 원천의 모듈수를 고쳐 새 코드로 등록하세요. 오류: RQ_MODULE"
     ) in message
     assert "기준 정보" not in message and "생산 계획" not in message
 

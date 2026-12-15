@@ -487,6 +487,7 @@ def error_place(message: str) -> dict[str, Any]:
 
 
 def locked_yield_csv(locked: pd.DataFrame) -> bytes:
+    from capa_simulation.services.excel_csv import excel_csv_bytes
     from capa_simulation.services.load_calculator import (
         YIELD_KEYS,
         YIELD_LOCK_REASON_COLUMN,
@@ -494,7 +495,7 @@ def locked_yield_csv(locked: pd.DataFrame) -> bytes:
     )
 
     columns = [*YIELD_KEYS, *YIELD_VALUE_COLUMNS, YIELD_LOCK_REASON_COLUMN]
-    return locked[columns].to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(locked[columns])
 
 
 # --------------------------------------------------------------------------- 환산
@@ -562,6 +563,7 @@ def conversion(
     from capa_simulation.components.grouped_monthly_table import build_grouped_monthly_export
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
     from capa_simulation.scenario_state import scenario_month_table, scenario_table
+    from capa_simulation.services.excel_csv import excel_csv_bytes
     from capa_simulation.services.load_calculator import (
         CLASSIFICATION_COLUMNS,
         MONTHLY_AGGREGATION_HOME,
@@ -605,7 +607,7 @@ def conversion(
     export = build_grouped_monthly_export(
         monthly, classification_columns=classification, column_labels=COLUMN_LABELS
     )
-    csv = export.to_csv(index=False, float_format=f"%.{decimals}f").encode("utf-8-sig")
+    csv = excel_csv_bytes(export, float_format=f"%.{decimals}f")
     csv_name = with_unsaved_tail(f"Capa_Conversion_{choice.basis}{tail}_{start}_{end}.csv", unsaved)
     return Conversion(
         start,

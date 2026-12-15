@@ -1416,12 +1416,14 @@ def input_check_wide_route(request: Request) -> Response:
 @_handled
 def input_check_csv_route(request: Request) -> Response:
     """묶음 CSV — 원본 값(UI-DAT-10), 파일 이름은 지금 화면과 같다."""
+    from capa_simulation.services.excel_csv import excel_csv_bytes
+
     group, table, number = _group_table(request)
     raw = request.query_params.get("table") or "0"
     index = int(raw) if raw.isdigit() else 0
     name = f"Capa_Input_Check_{group.key}_{index + 1}_{number}.csv"
     return Response(
-        table.frame.to_csv(index=False).encode("utf-8-sig"),
+        excel_csv_bytes(table.frame),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )

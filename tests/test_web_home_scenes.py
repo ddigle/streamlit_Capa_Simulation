@@ -722,8 +722,8 @@ def test_more_than_four_line_class_buttons_ask_for_a_three_column_grid(
 def test_the_advance_leaves_the_bottleneck_capa_alone_without_line_groups(scene: Scene) -> None:
     """test_home_page::test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone 의 새 서버
     몫 — 라인 그룹을 하나도 저장하지 않아 어느 공정 확보율에도 변동률이 걸리지 않는 극단에서 선행
-    B/O 를 켜면 Density 만 넣은 만큼 늘고 B/N Capa 막대는 그대로다(선행은 B/N 순위만 바꿀 수 있고
-    Capa 는 바꾸지 않는다)."""
+    B/O 를 켜면 Density 만 넣은 만큼 늘고 B/N Capa 막대는 그대로다(선행은 B/N 과 확보율을 바꿀
+    수 있고 Capa 는 바꾸지 않는다)."""
 
     def traces(blocks: dict[str, Any]) -> dict[str, Any]:
         return {trace.get("name"): trace for trace in blocks["home/lob.months"]["data"]}
@@ -746,6 +746,21 @@ def test_the_advance_leaves_the_bottleneck_capa_alone_without_line_groups(scene:
     after = traces(_blocks(scene.app, advance=1))
     assert after["Density"]["y"][0] == pytest.approx(before["Density"]["y"][0] + 2.5)
     assert after["B/N 공정"]["y"] == pytest.approx(before["B/N 공정"]["y"])
+
+    # 막대 글(확보율 — 풍선 · 판정 색 · 과부족 보기가 같은 값)은 늘어난 계획을 따른다 — 그 달 B/N
+    # Capa ÷ 선행 반영 Density(2026-12-15 보드 NA-RULE 메모 답). 막대 높이는 그대로라 같은 높이에
+    # 더 낮은 확보율이 적힌다.
+    def rate_at(trace: dict[str, Any]) -> float:
+        row = next(row for row in trace["customdata"] if str(row[0]) == label)
+        return float(row[1])
+
+    plan_before, plan_after = before["Density"]["y"][0], after["Density"]["y"][0]
+    assert rate_at(after["B/N 공정"]) == pytest.approx(
+        rate_at(before["B/N 공정"]) * plan_before / plan_after
+    )
+    gap = traces(_blocks(scene.app, advance=1, lob_chart="gap"))["B/N 공정"]
+    at = next(i for i, row in enumerate(gap["customdata"]) if str(row[0]) == label)
+    assert gap["y"][at] == pytest.approx((rate_at(after["B/N 공정"]) - 1) * 100)
 
 
 # --------------------------------------------------------------------------- 그림 · 기준

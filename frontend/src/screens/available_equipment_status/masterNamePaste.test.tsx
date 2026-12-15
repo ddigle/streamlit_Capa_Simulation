@@ -378,7 +378,9 @@ describe('설비명 칸 붙여넣기 — 지금 grid.js onPaste 설비명 갈래
     const CUR_CHANGES_CSS = fs.readFileSync(`${repoRoot}/src/capa_simulation/components/grid_shared_assets/changes.css`, 'utf8')
     const close = rule(CUR_CHANGES_CSS, '.emg-icon')
     const mineClose = rule(MASTER_CSS, '.eqm-grid-note > .eqm-icon')
-    for (const name of ['width', 'height', 'padding', 'flex']) expect([name, mineClose[name]]).toEqual([name, close[name]])
+    // 닫기 단추 네모는 작은 단추 높이 이름(틀 28 = 지금 .emg-icon · iX 24 — 보드 NB-IX-HEIGHT 가).
+    for (const name of ['width', 'height']) expect([name, close[name], mineClose[name]]).toEqual([name, '28px', 'var(--capa-control-h-sm)'])
+    for (const name of ['padding', 'flex']) expect([name, mineClose[name]]).toEqual([name, close[name]])
   })
 })
 

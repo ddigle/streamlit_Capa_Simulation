@@ -1645,7 +1645,7 @@ def test_each_film_brings_its_own_cover_look() -> None:
     개별적으로 필요해보임. 버튼 구성과 타이틀만 유지한상태에서 위치, 형태 등등 자유롭게 변형해도
     좋으니 배경 영상과 어울리게」).
 
-    - 꼴은 `INTRO_VIDEOS` 셋째 칸이다 — 저녁 바다 `dusk`(위아래 띠의 극장 자막) · 밤 능선
+    - 꼴은 `INTRO_VIDEOS` 셋째 칸이다 — 저녁 바다 `dusk`(화면 가득한 영상 가운데) · 밤 능선
       `night`(지평선 아래 땅에 선 줄) · 펠트 `felt` 와 픽셀 `pixel`(커버 판이 비워 둔 자리 —
       `test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area`). JS 는 아는 꼴만
       받고 모르는 값은 꼴 없이(기본 배치) 선다.
@@ -1654,8 +1654,9 @@ def test_each_film_brings_its_own_cover_look() -> None:
       같다.
     - 판(`.plate` — 밤 능선의 눈금 선)은 `.main` 의 첫 아이라 글자와 함께 떠오르고 Summary 로 갈 때
       옅어진다.
-    - 장면은 꼴을 받아(`film` 메시지의 `look`) 넓은 화면의 그늘을 꼴마다 그린다. 저녁 바다의 위아래
-      띠 높이는 CSS `--bar` 와 같다.
+    - 장면은 꼴을 받아(`film` 메시지의 `look`) 넓은 화면의 그늘을 꼴마다 그린다. 저녁 바다도 밤
+      능선처럼 영상이 화면 위끝부터 아래끝까지 보인다 — 위아래 검은 띠를 그리지 않고, 영상 단추
+      줄은 오른쪽 위 심볼 줄에 선다(2026-12-15 사용자 「위아래가 짤려서 로고위치와 맞지 않음」).
     - 커버가 보이는 동안 꼴이 바뀌면 커버가 옅어진 뒤 편과 꼴을 함께 바꾸고 다시 선다 — 그동안
       누름을 받지 않는다. 다른 때(틀 · Summary · 떠나는 중 · 동작 줄이기 · 같은 꼴)는 바로 바꾼다.
     """
@@ -1689,7 +1690,12 @@ def test_each_film_brings_its_own_cover_look() -> None:
     # `.actions` 밖이다.
     assert '.stage.film-on[data-look="felt"]:not(.summary) .head .logo {' in wide
     assert '.stage.film-on[data-look="pixel"] .actions .btn .bg {' in wide
-    assert "--bar: clamp(40px, 7vh, 84px);" in wide
+    assert "--bar" not in css
+    # 영상 단추 줄 — 저녁 바다와 밤 능선은 심볼과 같은 줄(`.entry` 위 여백과 같은 값)이다.
+    assert "padding: clamp(18px, 3vw, 36px) var(--side)" in css
+    for look in ("dusk", "night"):
+        film = _between(wide, f'.stage.film-on[data-look="{look}"] .film {{', "}")
+        assert "top: clamp(18px, 3vw, 36px);" in film and "bottom: auto;" in film
 
     set_look = _between(js, "function setLook(look) {", "// 점(지금 몇째 편)")
     assert "stage.dataset.look = look;" in set_look
@@ -1737,7 +1743,11 @@ def test_each_film_brings_its_own_cover_look() -> None:
     assert 'else if (filmLook === "felt" || filmLook === "pixel") {' in veil
     assert "else sideVeil();" in veil
     assert "const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0 };" in js
-    assert "return Math.min(84, Math.max(40, H * 0.07));" in js
+    # 저녁 바다 그늘은 화면 위끝에서 시작해 아래끝에서 끝난다 — 불투명한 띠를 그리지 않는다.
+    dusk = _between(js, "function duskVeil() {", "function nightVeil() {")
+    assert "g.createLinearGradient(0, 0, 0, reach)" in dusk
+    assert "g.createLinearGradient(0, H, 0, H * 0.5)" in dusk
+    assert "#000" not in dusk and "duskBar" not in js
     assert '"resize", "film", "clear"].includes(key)' in js
 
 

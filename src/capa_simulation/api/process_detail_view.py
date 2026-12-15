@@ -1025,6 +1025,7 @@ def _dynamic(done: Done, snapshot: Any, cutoff: pd.DataFrame, dynamic_view: Any)
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
     from capa_simulation.services.equipment_units import format_unit_count
+    from capa_simulation.services.excel_csv import excel_csv_bytes
     from capa_simulation.services.manual_downtime import manual_effect_band
     from capa_simulation.services.process_equipment_timeline import (
         keep_released_units,
@@ -1176,7 +1177,7 @@ def _dynamic(done: Done, snapshot: Any, cutoff: pd.DataFrame, dynamic_view: Any)
     if token and done.assumption is not None:
         export.insert(0, "UPEH 가정", assumption_label(done.assumption))
     done.units_export = export
-    done.units_csv = export.to_csv(index=False).encode("utf-8-sig")
+    done.units_csv = excel_csv_bytes(export)
 
 
 def _badges(done: Done, cutoff: pd.DataFrame) -> None:

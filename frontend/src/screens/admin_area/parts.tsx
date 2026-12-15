@@ -1,11 +1,13 @@
 // Purpose: Admin Area 의 작은 부품 — 지금 Streamlit 단추 · 팝오버 · 팝업 · 알림 상자 · 풍선 · 알림창(flash) 꼴.
 // 이 화면 안에만 둔다(공용 부품으로 올리는 일은 통합 단계 몫). 꼴은 admin.css 의 토큰 변수만 쓴다.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { inline } from '../../ui/markdown.ts'
 import { usePopoverDismiss } from '../../ui/modal.ts'
+import { usePanelPlace } from '../../ui/popoverPlace.ts'
 import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
@@ -85,21 +87,6 @@ export function Help(props: { text: string | null | undefined }) {
   return <TipHelp text={props.text} buttonClassName="adm-help" />
 }
 
-/** 팝오버 몸이 창 가장자리에서 멈추는 틈(지금 st.popover 잰 값 — 390 창에서 몸 오른쪽 끝 382). */
-const POPOVER_EDGE_PX = 8
-
-/** 팝오버 몸 자리 — 지금 st.popover 처럼 단추 왼쪽 끝에 맞추고, 창 오른쪽을 넘으면 넘친 만큼 왼쪽으로 밀되 창 왼쪽 가장자리에서 멈춘다.
- *  창 크기가 바뀌면 다시 잰다. 몸은 단추를 감싼 칸에 붙은 absolute 칸이라 굴림은 따라간다. */
-export function placePopoverBody(panel: HTMLElement, viewWidth: number): number {
-  panel.style.left = '0px'
-  const rect = panel.getBoundingClientRect()
-  const room = viewWidth - POPOVER_EDGE_PX
-  let shift = rect.right > room ? room - rect.right : 0
-  if (rect.left + shift < POPOVER_EDGE_PX) shift = POPOVER_EDGE_PX - rect.left
-  panel.style.left = `${shift}px`
-  return shift
-}
-
 /** 표 위 작은 표 도구 단추(지금 table_toolbar 의 CSV 내려받기 아이콘 단추). */
 export function Popover(props: {
   label: string
@@ -120,16 +107,7 @@ export function Popover(props: {
   const close = useCallback(() => setOpen(false), [])
   // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
   usePopoverDismiss(open, close, box, toggle)
-  // 몸 자리 — 단추 왼쪽 맞춤 · 창 안으로 밀기(좁은 창에서 몸이 창 왼쪽 밖으로 나가지 않게).
-  useLayoutEffect(() => {
-    if (!open) return
-    const place = () => {
-      if (panel.current) placePopoverBody(panel.current, document.documentElement.clientWidth || window.innerWidth)
-    }
-    place()
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
-  }, [open])
+  usePanelPlace(open, panel, toggle)
   return (
     <span className="adm-popover" ref={box} data-key={props.name}>
       <button
@@ -314,19 +292,21 @@ export function Notice(props: { kind: 'info' | 'warning' | 'error' | 'success'; 
   )
 }
 
-/** 서버가 지금 st.error 마크다운 글 그대로 보낸 저장 거부 한 줄 — 「`값`」 은 줄 안 코드로, 막은 구두점(`\(` 등)은 글자로 그린다
- *  (지금 Proc Rename · 표시순서 관리 · 라인 그룹 저장 거부 `save_status.error(refused)` 의 겹친 값 「`Top` · `TOP`」). */
+/** 서버가 마크다운 글 그대로 보낸 한 줄 — 「**라벨**」 은 굵게, 「`값`」 은 줄 안 코드로, 막은 구두점(`\(` 등)은 글자로 그린다(Proc Rename ·
+ *  표시순서 관리 · 라인 그룹 저장 거부 `save_status.error(refused)` 의 겹친 값 「`Top` · `TOP`」, 「DB 동기화」 값 줄 「**세대** · 2」). 풀기는 공용
+ *  ui/markdown. */
 export function InlineMarkdown(props: { text: string }) {
-  const parts = props.text.split(/(`[^`]+`)/)
   return (
     <>
-      {parts.map((part, index) =>
-        part.length > 1 && part.startsWith('`') && part.endsWith('`') ? (
+      {inline(props.text).map((part, index) =>
+        part.kind === 'code' ? (
           <code key={index} className="adm-inline-code">
-            {part.slice(1, -1)}
+            {part.text}
           </code>
+        ) : part.kind === 'strong' ? (
+          <strong key={index}>{part.text}</strong>
         ) : (
-          <span key={index}>{part.replace(/\\([!-/:-@[-`{-~])/g, '$1')}</span>
+          <span key={index}>{part.text}</span>
         ),
       )}
     </>

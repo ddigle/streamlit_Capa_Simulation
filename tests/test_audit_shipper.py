@@ -345,6 +345,38 @@ def test_steady_uploads_on_a_busy_hour_raise_no_overdue_alarm(box: Box) -> None:
     assert "올리기 밀림" not in shipper.keeping_problems(managed=True, now=monotonic.now)
 
 
+def test_lines_left_unshipped_past_half_an_hour_raise_the_overdue_alarm(
+    box: Box, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """올리기가 거듭 실패하면 첫 줄이 남은 때부터 재어 30분을 넘으면 서고, 다시 올라가면 걷힌다."""
+    monotonic = Monotonic()
+    bucket = BusyBucket()
+    put_new = bucket.put_new
+
+    def refuse(key: str, body: bytes) -> bool:
+        raise OSError("합성 실패")
+
+    monkeypatch.setattr(bucket, "put_new", refuse)
+    tasks = shipper.AuditTasks(
+        bucket, clock=monotonic, today=lambda: TODAY, wall=box.clock, base=box.base
+    )
+    box.record(1)
+    start = monotonic.now
+    while monotonic.now - start < 1_800:
+        tasks.drain(monotonic.now)
+        if tasks.ship_due(monotonic.now):
+            tasks.run_ship(monotonic.now)
+        monotonic.now += 10
+
+    assert shipper.health().failures > 1
+    assert "올리기 밀림" not in shipper.keeping_problems(managed=True, now=start + 1_800)
+    assert "올리기 밀림" in shipper.keeping_problems(managed=True, now=start + 1_801)
+
+    monkeypatch.setattr(bucket, "put_new", put_new)
+    tasks.run_ship(start + 1_801)
+    assert "올리기 밀림" not in shipper.keeping_problems(managed=True, now=start + 1_801)
+
+
 def _yesterday(box: Box, count: int, *, inst: str = INST) -> None:
     box.clock.moment = datetime(2026, 11, 12, 10, 0, tzinfo=timezone.utc)
     if inst != recorder.instance_id():

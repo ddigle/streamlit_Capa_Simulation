@@ -96,7 +96,7 @@
   까닭은 표가 빈 `제품정보` 를 「그 밖」 이 아닌 한 묶음 행으로 두기 때문이다(제품 선택지도 빈 이름을 뺀다). 「신규 설비는 개조 없이」 의 신규 호기는 달이
   아니라 호기 단위라 어댑터가 싣지 않고 `simulate_constraint(new_units=)` 로 따로 받는다(`NewUnit` — 기여 시작 · 환산 대수 ·
   반출). 채우는 차례는 상수 `FILL_ORDER` 하나다(지금 신규 → 보유 — 계산·화면 구성 글·계산표 두 행이 모두 따른다). 식은
-  6장 「제약 시뮬레이션」.
+  6장 「제약 시뮬레이션」. 검사 한 벌 `require_non_negative` · `require_positive` · `require_visible_month`.
   - 기준 판정은 `secure()` → `capacity_status` 한 길(사사오입 정수 % — 8장 「판정 기준」), 제약 충족은 `allocated >= need` 정수
     비교다 — 이 모듈에
     기준·제약 확보율을 비율과 직접 견주는 식이 없는지 `tests/test_constraint_simulation.py` 가 AST 로 본다.
@@ -125,10 +125,10 @@
     바뀔 수 있는 날마다 그날 일정·비가동 경계가 걸린 설비키 묶음만 쌓아 한 번 부른다(날마다 전 호기를 다시 판정하지
     않는다). 판정 줄을 고치면 두 길이 같은지 `tests/test_equipment_lifecycle_stacked.py` 가 본다.
 - `src/capa_simulation/services/equipment_csv.py` — 설비 세 표의 CSV 양식·내보내기·붙여넣기 검증과 자연키 병합을 맡는다.
-  - 내보낸 파일을 그대로 되붙여도 통과해야 한다(읽는 쪽 `*_COLUMNS` 와 같은 이름·차례, `reference_csv.guard_excel_text`).
+  - 내보낸 파일을 그대로 되붙여도 통과해야 한다(읽는 쪽 `*_COLUMNS` 와 같은 이름·차례, `excel_csv` 지킴).
   - 일부 열 붙여넣기(`read_equipment_update`)는 붙여넣은 열만 바꾸고(빈 칸 = 지움) 겹친 머리글을 막는다. 모르는
     머리글은 39열이 다 있거나 옛 36열·옛 38열(`시나리오 메모` 만 없음) 꼴일 때만 알림과 함께 넘기고 그 밖에는 막는다.
-  - 편집본에 없는 설비명(새 호기)은 새 호기에 필요한 열(선택 컬럼 밖)이 붙여넣은 표에 다 있어야 한다. 하나라도 없으면 검증 앞에서 거절한다 — 반만 채운 호기를 받지 않는다.
+  - 편집본에 없는 설비명(새 호기)은 필요한 열(선택 컬럼 밖)이 붙여넣은 표에 하나라도 없으면 검증 앞에서 거절한다 — 반만 채운 호기를 받지 않는다.
 - `src/capa_simulation/services/dashboard.py` — HOME 월별 집계와 B/N 월별 순위(Top 1·Top 5·상세)·Wafer Capa 를 낸다.
   - HOME 의 Wafer 정의는 `home_aggregation_wafer_load` 하나다 — Dummy 계열(`product_type.DUMMY_SERIES_DIVISIONS_BY_PRODUCT_TYPE`)을
     뺀 원천 집계 기준이고, 월 합과 제품별 비중 분모가 같은 거른 프레임에서 묶인다(6장 「HOME 얹기」).
@@ -138,12 +138,11 @@
     `product_parts.apply_part_display_order` 로 건다(세부수량 · 비교 맞춤 `align_detail_with_comparison` · 과거 합치기
     `past_data.merge_past_plan_detail` 세 곳).
   - 월 축은 양산 Density 가 있는 달이다 — 양산 없이 ER 만 있는 달은 Wafer 계획·Wafer Capa·B/N·Top5·연간 Total 에서
-    빠진다. 그대로 둔다(2026-10-22 결정 A — 사내 런북 8-9 가 잰 그런 달이 리뷰마다 0 이라 닫고 그 블록은 걷었다). 넓힐 때는 이 파일의 조인 넷과
+    빠진다. 그대로 둔다(2026-10-22 결정 A). 넓힐 때는 이 파일의 조인 넷과
     `home.py` 축·`home_lob_figures` 위치 조회를 함께 바꾼다 — 조인만 바꾸면 B/N 그림이 `KeyError` 로 멈춘다.
 - `src/capa_simulation/services/product_parts.py` — 합쳐 보는 화면(HOME 도넛 · 제품별 비중 · HOME 계획 세부수량 · 공정
   Capa 상세 제품별 나눔 · 제약 시뮬레이션)이 한 제품의 부품(`CUSTOM`)을 가를지 판정하고 이름표 · 차례 · 접기를 내는 한
-  벌이다(8장 「합쳐 보는 화면의 부품 이름표」). 화면 모듈은 사본을 두지 않는다(`tests/test_documentation_inventory.py` 의
-  `SHARED_HELPERS`).
+  벌이다(8장 「합쳐 보는 화면의 부품 이름표」). 화면 모듈은 사본을 두지 않는다(`SHARED_HELPERS`).
   - 판정 `multi_part_products` 는 받은 계획(활성 리비전 계획 전체를 넘긴다)에서 CUSTOM 이 둘 이상인 제품정보이고, 이름표가
     다른 제품의 부품 이름표와 글자가 같은 제품도 든다(조각 · 줄이 합쳐지지 않게). `split_product_parts` 는 나머지 제품의
     CUSTOM 을 `PART_NOT_SPLIT`(빈 글자)으로 접고, CUSTOM 칸이 없는 표(Past Data)는 칸을 채운다(가르는 제품은 표지 `-`).
@@ -170,13 +169,14 @@
     건다(`tests/test_reference_data_page.py` 가 표시순서 교체를 본다).
   - UPEH 편집 차원(`PERFORMANCE_EDITOR_DIMENSIONS`)과 측정률 화면 차원(`app_pages/reference_data.py` `RATIO_DIMENSIONS`)은
     Stack 뒤에 `CUSTOM` 을 싣는다. 붙여넣기 · CSV 양식이 차원을 따라가므로 CUSTOM 칸이 없는 옛 양식은 막힌다.
+- `src/capa_simulation/services/excel_csv.py` — 내려받는 CSV 의 Excel 지킴·벗기기(`restore_csv_frame`)다(7장).
 - `src/capa_simulation/services/clipboard_table.py`, `reference_csv.py` — Excel 복사 TSV 파싱과 RQ Wide 표 검증이다.
   - 빈 열은 `drop_empty_unnamed_columns` 가 빼고, 못 읽는 값·범위 밖 값(`assert_edit_value_range`)은 막고 빈 칸은 센다.
 - `src/capa_simulation/services/reference_consistency.py` — 기준정보 편집이 다른 표의 행을 빠뜨렸는지 저장 전에 가린다
   (`validate_upeh_edit`·`validate_required_edit`). 줄이는 규칙은 `unit_capacity._join_reference` 와 같아야 한다.
   「경로가 쓰는 칸」 은 제외(Main UPEH 0 이하 · 효율 0 이하 · 측정률 0 이하) 뒤에도 남는 경로의 칸이다(`_live_upeh` — 계산과 같은
   자리에서 멈추게). 그래서 두 검증은 `RQ_UPEH` 와 효율·측정률이 든 시나리오 표 묶음을 받는다. 빠지던 경로를 살리는 편집
-  (UPEH·효율 0 이하 → 0 보다 큼)은 새 경로로 센다(`revived_route_rows` — 7장 「검사는 계산이 멈추는 조건과 같게」).
+  (UPEH·효율 0 이하 → 0 보다 큼, 측정률 0 이하 → 양수·빈칸)은 새 경로다(`revived_route_rows`, 측정률은 알림만).
   거절 글(`describe_missing_path_rows`)이 괄호에 인용하는 멈춤 글은 계산이 실제로 낼 글이다 — 결손 줄마다 행 없음 ·
   값이 빈 행 · 숫자 아님을 갈라(`_missing_required_for`, `unit_capacity._raise_on_unusable_values` 와 같은 갈래) 「… 연결값이
   없는 …」 · 「…의 {값 칸} 값이 빈 …」 · 「… 숫자가 아닌 값이 있습니다」 를 고른다(BigDataQuery 원천의 빈 값 행).
@@ -235,7 +235,7 @@
 - `src/capa_simulation/services/extra_process_editor.py` — 「앱에서 작성」 의 순수 몸통(판 ↔ 모형 · 월 축 · `fold` · `canonical` ·
   `same_body` · `locate` · 입력 돕기(`line_form` 등) — 규칙은 6장 「부대공정」, 화면 계약은 모듈 머리). 시험 `tests/test_extra_process_editor*.py`.
 - `src/capa_simulation/services/object_storage_manifest.py` — 세대 포인터의 키 계약과 받기 · 올리기 · 정리 판정을 담는 순수 계층이다.
-  - 가변 포인터(`current.json`) 없이 불변 키 시퀀스로 둔다. 두 DB 는 한 쌍이고 포인터 하나가 두 멤버를 가리키며 키에 멤버 세대를 싣는다(정리가 GET 없이 참조를 안다). 차례는 `object_sync_engine.py` 이고 `scripts/sync_object_storage.py` 는 인자를 읽고 찍기만 한다 — 꺾쇠 · 공백 · 따옴표가 든 주소 · 버킷 · 프로필은 `aws` 앞에서 값이 온 자리 이름만 대고 거절하고(`boot-pull` 밖 — C-DEP 표 값), 하위 명령 끝에 값 없는 「전송용 요약」 한 줄(갈래 낱말 · 세대 번호 · 크기 · 초 · 종료 코드)을 찍는다(`profile` · `boot-pull` 밖 — 셸에 붙여 넣는 블록 · 시작 스크립트가 읽는 JSON 끝줄). 그 위 출력도 주소 · 버킷 · 프로필 · 작성자를 가린다(`profile` 밖) — `doctor` 값 줄은 버킷 앞뒤 두 글자 · 글자 수와 있음/없음, 받아 찍는 진단 글 안의 값은 이름표(`masked`)이고 원값을 보는 옵션은 없다. 표준 오류도 같다 — 명령이 도는 동안 뿌리 로거에 가리는 처리기(`_masked_logging` — 감사 조각 · 사이드카 · 엔진 어느 로거든)를 달고, 잡지 못한 예외의 트레이스백도 `_masked_excepthook` 을 지난다. `page_bootstrap` 을 불러오는 동안만 WARNING 이하 로그를 모두 꺼(그 경고만 거르지 않는다 — 지금 그 사이 찍히는 것이 그 경고뿐이다) Streamlit 캐시 래퍼의 「No runtime found」 경고(수십 줄)를 결과 줄 앞에 찍지 않고, 불러온 뒤 앞 단계로 되돌린다(`inspect_revision_calculations.py` 와 같은 꼴 — 명령이 도는 동안의 로거 글 · 오류는 그대로, 2026-11-25 되돌림 연습. 되돌림은 시험이 새 프로세스에서 본다). 감사 조각을 못 올린 경고(`audit/tool.py`)는 트레이스백 없이 갈래 낱말만 싣는다(E2E D-16). 내 PC 경로가 찍히는 자리(실패한 `aws` 명령 줄의 `--body` · 받을 경로, `fetch-copy` 의 받은 폴더, `init` 의 「로컬 DB 가 없습니다」, `pull` 의 백업 경로, `probe --write` 의 기록 파일)는 홈 폴더(`USERPROFILE` 값과 `X:\Users\<계정>` 꼴 — 짧은 8.3 이름 · `/` 구분자 포함)를 `%USERPROFILE%` 로 찍는다(`mask_home` — 설정을 못 읽은 실행에서도, 출력만이고 여닫는 경로 값은 그대로). 진단 글을 값째 만드는 `io/object_storage.py` 의 `explain_failure` 는 그대로다(시작 스크립트 · 일꾼 쪽은 갈래 낱말만 싣는다).
+  - 가변 포인터(`current.json`) 없이 불변 키 시퀀스로 둔다. 두 DB 는 한 쌍이고 포인터 하나가 두 멤버를 가리키며 키에 멤버 세대를 싣는다(정리가 GET 없이 참조를 안다). 차례는 `object_sync_engine.py` 이고 `scripts/sync_object_storage.py` 는 인자를 읽고 찍기만 한다 — 꺾쇠 · 공백 · 따옴표가 든 주소 · 버킷 · 프로필은 `aws` 앞에서 값이 온 자리 이름만 대고 거절하고(`boot-pull` 밖 — C-DEP 표 값), 하위 명령 끝에 값 없는 「전송용 요약」 한 줄(갈래 낱말 · 세대 번호 · 크기 · 초 · 종료 코드)을 찍는다(`profile` · `boot-pull` 밖 — 셸에 붙여 넣는 블록 · 시작 스크립트가 읽는 JSON 끝줄). 그 위 출력도 주소 · 버킷 · 프로필 · 작성자를 가린다(`profile` 밖) — `doctor` 값 줄은 버킷 앞뒤 두 글자 · 글자 수와 있음/없음, 받아 찍는 진단 글 안의 값은 이름표(`masked`)이고 원값을 보는 옵션은 없다. 표준 오류도 같다 — 명령이 도는 동안 뿌리 로거에 가리는 처리기(`_masked_logging` — 감사 조각 · 사이드카 · 엔진 어느 로거든)를 달고, 잡지 못한 예외의 트레이스백도 `_masked_excepthook` 을 지난다. `page_bootstrap` 을 불러오는 동안만 WARNING 이하 로그를 모두 꺼(그 경고만 거르지 않는다 — 지금 그 사이 찍히는 것이 그 경고뿐이다) Streamlit 캐시 래퍼의 「No runtime found」 경고(수십 줄)를 결과 줄 앞에 찍지 않고, 불러온 뒤 앞 단계로 되돌린다(`inspect_revision_calculations.py` 와 같은 꼴 — 명령이 도는 동안의 로거 글 · 오류는 그대로, 2026-11-25 되돌림 연습. 되돌림은 시험이 새 프로세스에서 본다). 감사 조각을 못 올린 경고(`audit/tool.py`)는 트레이스백 없이 갈래 낱말만 싣는다. 내 PC 경로가 찍히는 자리(실패한 `aws` 명령 줄의 `--body` · 받을 경로, `fetch-copy` 의 받은 폴더, `init` 의 「로컬 DB 가 없습니다」, `pull` 의 백업 경로, `probe --write` 의 기록 파일)는 홈 폴더(`USERPROFILE` 값과 `X:\Users\<계정>` 꼴 — 짧은 8.3 이름 · `/` 구분자 포함)를 `%USERPROFILE%` 로 찍는다(`mask_home` — 설정을 못 읽은 실행에서도, 출력만이고 여닫는 경로 값은 그대로). 진단 글을 값째 만드는 `io/object_storage.py` 의 `explain_failure` 는 그대로다(시작 스크립트 · 일꾼 쪽은 갈래 낱말만 싣는다).
   - 도구(`scripts/sync_object_storage.py`)와 엔진(`object_sync_engine.py`)에는 동기화 모드(`local` · `managed`)로 명령을 막는 가드를 두지 않는다. 사람이 부르는 명령이라 `local` 에서도 사이드카를 등록하고(`sync_state.enable`) 그대로 돈다(`boot-pull` 만은 시작 스크립트가 부른다). 모드로 가르는 것은 부르는 쪽이다 — 시작 스크립트는 `managed` 일 때만 `boot-pull` 을 부르고(`container_start.plan_sync`), 일꾼은 `managed` + 부트 기록일 때만 선다(`object_sync_worker.start_object_sync` — 16장 `object_sync_worker.py` 줄).
   - 정리는 낱개를 지우기 전마다 원격을 다시 보고 HEAD 가 판정 때와 다르거나 원격이 갈라졌으면 그 자리에서 멈춘다(`PrunePlan.head_key` · `PruneOutcome.interrupted` — 다음 정리가 새 HEAD 로 다시 판정하고, 대가는 낱개마다 목록 한 번이다). `resolve --keep remote` 는 변경 표시도 내리고, 앱이 떠 있으면 거절하며 `--dry-run` 이면 버리지 않는다.
   - **세대 지킴 표지**(`KEEP_PREFIX` — `generations/keep/<seq 12자리>__<기한 YYYYMMDD>__<꼬리 8자리>.json`, 2026-11-24 정식판 마감 2번 B)는 포인터 밖 객체라 HEAD 고르기 · 갈라짐 판정 · 받기가 보지 않고, 포인터 꼴 · 스키마 · origin 은 그대로라 지킴을 모르는 코드도 같은 버킷을 읽는다. `prune_generations(pins=)` 는 기한이 HEAD LastModified 의 UTC 날짜 이상인(`pin_holds`) 표지의 seq 포인터를 남김에 더하고(그 두 멤버는 지금 규칙으로 남음) 표지는 지우지 않는다 — 표지가 없으면 판정이 그대로다.
@@ -471,7 +471,7 @@
     이력·메모·「전체 39칸」 = 엑셀 양식 차례)·상세 묶음 `DETAIL_GROUPS`(39칸이 한 번씩)·잠금 갈래 `LOCK_SETS`(모듈 묶음 좌표·크기 /
     배치 편집이 잠긴 회차의 있던 호기 배치 일곱 칸 `layout` · 새 호기 자리 넷 `place`(동·층·X좌표·Y좌표) / 낡은 세션의 시나리오 일곱
     칸, 지운 표시 줄은 모든 칸)와 칸 머리 도움말 `scenario_column_help`(공통·상태·배치 `LAYOUT_COLUMN_HELP`·시나리오)가 한
-    곳이다. 칸 저장 갈래 `scope` 는 공통·배치(`layout` — 배치 일곱 칸, 설비 시나리오 2단계 S3)·시나리오·
+    곳이다. 칸 저장 갈래 `scope` 는 공통·배치(`layout` — 배치 일곱 칸)·시나리오·
     상태 넷이고 표 머리·상세 묶음(「위치」 는 배치)·값 넣기 칸·변경 줄·범례(공식이면 「공식 배치에 저장」, 가정이면 「그 시나리오에만
     저장(공식과 다른 것만)」)가 같은 꼬리표다.
   - **배치 편집이 잠긴 회차**(`GridContext.layout_lock` — 설비 시나리오 2단계 S3, 화면 쪽이 `space_edit_mode(...).layout ==
@@ -528,7 +528,7 @@
     앞뒤로 옮겨 간 때도. 보던 줄이 고친 줄 자신이면 그 줄을 따라간다. 늘어난 높이를 먼저 세운다). 이름 바꿈을
     되돌리면 `renamed`·`moved` 를 거꾸로 알린다. 이름을 바꾸면 행 조각을 든 단계와 그 앞 단계를 버린다(`after_row_steps`). 통째
     단계는 하나다. 세션에는 `undo_to_state` 의 기본형으로 둔다.
-  - **새 호기**(개편 단계 C — 오른쪽 「새 호기」 칸): `new_unit_check(초안 39칸 글, frames, saved_master, renames, context)` 한
+  - **새 호기**(오른쪽 「새 호기」 칸): `new_unit_check(초안 39칸 글, frames, saved_master, renames, context)` 한
     판정이 체크 상자 셋(「에러 없이 추가하려면」 설비명·공정소분류 + 필수 Y/N 셋 — 빈 초안 `blank_draft` 가 보관 N·기존설비 N·
     레이아웃표시 Y 로 채운다 — 과 **다른 칸 값 때문에 막는 칸**: Qual일정이 있는 신규 호기의 Qual상태(찼어도 그 줄에 남음)와 비어서
     막는 오류가 걸린 칸(좌표가 있는데 빈 크기 등, 잠긴 칸 빼고). 막대가 다 찼는데 「호기 추가」 가 막히지 않게 — 사용자 요구 「에러
@@ -659,17 +659,17 @@
   (`prepare_fab_layout_marks`)을 둔다. 요소 행이 없으면 `default_fab_layout()` 기본 배치를 그린다. FAB 요소 종류는 영역·글자·
   동선·발자국·도형·층 블록(`FAB_MARK_KINDS`)이고 도형·발자국·모양 값은 층 요소와 같은 규칙이다.
 - `src/capa_simulation/services/space_layout_edit.py` — Space 배치 편집기의 순수 계산(입력, 적용값 검증, 반영, 미저장
-  차이)이다. 적용값은 하나라도 어긋나면 전체 거부한다(`parse_editor_apply`).
+  차이)이다. 적용값은 하나라도 어긋나면 전체 거부한다(`parse_editor_apply`). 좌표 · 크기 읽기는 `finite_or_none`.
   - 이름 겹침은 바꾼 뒤 상태를 설비 마스터 전체에서 `scalar_match_key` 로 본다(저장 검증보다 엄하다). 지운 채 저장 안 한
     이름은 못 쓴다(`reserved_names`). 가림·겹침은 경고만 한다.
   - 새 호기 이름 규칙은 `_require_new_unit_name` 한 곳이다 — Space 편집기 새 호기(`_parse_created`)와 설비 마스터 「새 호기」
-    칸(`check_new_unit_name(name, *, master, reserved)` — 걸리면 까닭, 받으면 None, 개편 단계 C)이 같은 글로 막는다.
-  - **이름 바꾸기 공용 넷**(G4·R2 — 이름 바꾸기는 같은 호기, 설비 시나리오 2단계 S1). 이름 바꾸는 자리(Space 편집기·개편
+    칸(`check_new_unit_name(name, *, master, reserved)` — 걸리면 까닭, 받으면 None)이 같은 글로 막는다.
+  - **이름 바꾸기 공용 넷**(이름 바꾸기는 같은 호기). 이름 바꾸는 자리(Space 편집기·개편
     뒤 설비 마스터 호기 상세)는 모두 이것을 쓴다 — 새 자리가 규칙을 따로 짜지 않는다.
     `check_unit_rename(old, new, *, master, reserved, renaming, group_renaming, created)` 는 한 바꿈을 보고 거부 까닭(Space
     적용 거부 문구 그대로 — `_require_name`·`_require_distinct_names(only=…)` 를 지난다) 또는 None 을 낸다(`renaming` 은
     같은 제출의 다른 설비명 바꿈 — 맞바꿈·사슬은 받고 같은 새 이름은 막는다, `group_renaming`·`created` 는 같은 제출의 Main
-    설비 바꿈·새 호기). `master` 는 바꾸기 **전** 편집본이든 제출 **뒤** 마스터(이 바꿈이 이미 든 — 설계 11-2 4단계)든 받는다
+    설비 바꿈·새 호기). `master` 는 바꾸기 **전** 편집본이든 제출 **뒤** 마스터(이 바꿈이 이미 든)든 받는다
     (`_names_before` — 옛 이름이 모두 있으면 전, 아니고 새 이름이 모두 있으면 뒤로 읽어 새 이름 행 하나를 옛 이름으로 돌린다).
     Space 적용(`parse_editor_apply` → `_require_distinct_renames`)도 설비명 바꿈마다 이 함수를 부른다(이름 모음만 아는 자리라
     두 칸짜리 판정용 표 `_names_master` 를 넘긴다) — 규칙을 더하면 Space 도 따라간다. `compose_unit_renames` 는 저장 안 한 이름 지도

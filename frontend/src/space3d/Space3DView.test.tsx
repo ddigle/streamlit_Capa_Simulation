@@ -153,6 +153,21 @@ function mount(overrides: Partial<Space3DViewProps> = {}) {
   return { view, box, send, travels, notices, offs, props }
 }
 
+/** 상태 줄이 접기 수를 넘는 설비 하나를 둔 합성 층. */
+function manyFacts() {
+  // 합성 층에서 줄이 가장 많고 비가동 구간이 없는 설비에 비가동 구간을 하나 실어 줄을 하나 늘린다(단계 줄은 칩과 겹쳐 걸러짐).
+  const data = demoFloor1FData()
+  const base = [...SCENE_1F.units].filter((item) => !item.facts.some((fact) => fact.name === '비가동')).sort((a, b) => panelFacts(b).length - panelFacts(a).length)[0]
+  const item = (data['items'] as Record<string, unknown>[]).find((row) => row['id'] === base?.id)
+  if (!item) throw new Error('늘릴 설비가 없다')
+  item['offline'] = [['2026-12-05', null]]
+  const scene = buildScene({ data, floors: DEMO_FLOORS })
+  const many = scene.units.find((unit) => unit.id === item['id'])
+  const manyRows = many ? panelFacts(many).length : 0
+  if (!many || manyRows <= PANEL_ROWS) throw new Error(`합성 층에 상태 줄이 ${PANEL_ROWS}줄 넘는 설비가 없다`)
+  return { data, scene, many, manyRows }
+}
+
 /** 통로 앞 · 안쪽으로 d m 들어온 자리에서 통로를 바라봄. */
 function facing(portalCenter: { x: number; y: number }, normal: { x: number; y: number }, d: number): Pose {
   return { x: portalCenter.x + normal.x * d, y: portalCenter.y + normal.y * d, yaw: Math.atan2(-normal.y, -normal.x), pitch: 0 }
@@ -273,16 +288,7 @@ describe('3D 보기 화면', () => {
   })
 
   it('상태 줄이 10줄을 넘으면 10줄까지 보이고 나머지는 「n줄 더 보기」 로 편다', async () => {
-    // 합성 층에서 줄이 가장 많고 비가동 구간이 없는 설비에 비가동 구간을 하나 실어 줄을 하나 늘린다(단계 줄은 칩과 겹쳐 걸러짐).
-    const data = demoFloor1FData()
-    const base = [...SCENE_1F.units].filter((item) => !item.facts.some((fact) => fact.name === '비가동')).sort((a, b) => panelFacts(b).length - panelFacts(a).length)[0]
-    const item = (data['items'] as Record<string, unknown>[]).find((row) => row['id'] === base?.id)
-    if (!item) throw new Error('늘릴 설비가 없다')
-    item['offline'] = [['2026-12-05', null]]
-    const scene = buildScene({ data, floors: DEMO_FLOORS })
-    const many = scene.units.find((unit) => unit.id === item['id'])
-    const manyRows = many ? panelFacts(many).length : 0
-    if (!many || manyRows <= PANEL_ROWS) throw new Error(`합성 층에 상태 줄이 ${PANEL_ROWS}줄 넘는 설비가 없다`)
+    const { data, scene, many, manyRows } = manyFacts()
     const { view, box, send } = mount({ data })
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
     const target = lookingAt({ ...scene, units: [many] })
@@ -726,6 +732,81 @@ describe('3D 보기 화면', () => {
     expect(view.queryByTestId('capa-space3d-map')).toBeNull()
     fireEvent.keyDown(document.body, { code: 'KeyM', key: 'm' })
     expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+  })
+
+  it('Esc 는 초점이 머리 조각 · 데이터 창 단추에 있어도 큰 지도 → 데이터 창 차례로 닫는다 — 사라진 칸에 있던 초점은 3D 칸으로 돌아온다', async () => {
+    const { data, many, manyRows } = manyFacts()
+    const { view, box, send } = mount({ data })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const target = SCENE_1F.units[0]?.id ?? ''
+    send({ act: 'pick', id: target })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(target))
+    const toggle = view.getByTestId('capa-space3d-map-toggle')
+    act(() => toggle.focus())
+    fireEvent.click(toggle)
+    fireEvent.keyDown(toggle, { key: 'Escape', code: 'Escape' })
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(target)
+    expect(document.activeElement).toBe(toggle)
+    fireEvent.keyDown(toggle, { key: 'Escape', code: 'Escape' })
+    await waitFor(() => expect(view.queryByTestId('capa-space3d-panel')).toBeNull())
+
+    send({ act: 'pick', id: many.id })
+    const more = await view.findByText(SPACE3D_TEXT.more(manyRows - PANEL_ROWS))
+    act(() => more.focus())
+    fireEvent.keyDown(more, { key: 'Escape', code: 'Escape' })
+    await waitFor(() => expect(view.queryByTestId('capa-space3d-panel')).toBeNull())
+    expect(document.activeElement).toBe(box())
+  })
+
+  it('M 은 초점이 머리 조각(보는 법)에 있어도 큰 지도를 열고 닫는다 — 머리에 끼운 글 칸에 친 m 은 글자로 둔다', async () => {
+    const { view, box } = mount({ lead: <input aria-label="DEMO 글 칸" /> })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const radio = view.getByLabelText(SPACE3D_TEXT.orbit)
+    act(() => radio.focus())
+    fireEvent.keyDown(radio, { code: 'KeyM', key: 'm' })
+    expect(view.getByTestId('capa-space3d-map')).toBeTruthy()
+    fireEvent.keyDown(radio, { code: 'KeyM', key: 'm' })
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+    fireEvent.keyDown(view.getByLabelText('DEMO 글 칸'), { code: 'KeyM', key: 'm' })
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+  })
+
+  it('F · [ · ] · 0 도 M 과 같이 초점이 머리 조각(보는 법)에 있어도 듣고, 머리에 끼운 글 칸에 친 글자는 글자로 둔다', async () => {
+    const days: string[] = []
+    const data = { ...demoFloor1FData(), asOf: '2026-12-15', today: '2026-12-15', asOfMin: '2025-12-15', asOfMax: '2027-12-15' }
+    const { view, box } = mount({ data, onAsOf: (day) => void days.push(day), lead: <input aria-label="DEMO 글 칸" /> })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const field = view.getByLabelText('DEMO 글 칸')
+    for (const [code, key] of [['KeyF', 'f'], ['BracketRight', ']'], ['Digit0', '0']] as const) expect(fireEvent.keyDown(field, { code, key })).toBe(true)
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+    expect(box().dataset['asof']).toBe('2026-12-15')
+
+    const radio = view.getByLabelText(SPACE3D_TEXT.orbit)
+    act(() => radio.focus())
+    fireEvent.click(radio)
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(fireEvent.keyDown(radio, { code: 'Digit0', key: '0' })).toBe(false)
+    expect(fireEvent.keyDown(radio, { code: 'BracketRight', key: ']' })).toBe(false)
+    expect(box().dataset['asof']).toBe('2026-12-16')
+    expect(fireEvent.keyDown(radio, { code: 'KeyF', key: 'f' })).toBe(false)
+    expect(view.getByTestId('capa-space3d-map')).toBeTruthy()
+    expect(document.activeElement).toBe(view.getByLabelText(SPACE3D_TEXT.find))
+  })
+
+  it('발치 단추에 초점이 있을 때 Esc 로 큰 지도를 닫아도 초점은 그 단추에 남는다', async () => {
+    const data = { ...demoFloor1FData(), asOf: '2026-12-15', today: '2026-12-15', asOfMin: '2025-12-15', asOfMax: '2027-12-15' }
+    const { view, box } = mount({ data, onAsOf: () => undefined })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const next = view.getByTestId('capa-space3d-day-next')
+    const button = next.matches('button') ? next : next.querySelector('button')
+    if (!button) throw new Error('다음 날 단추가 없다')
+    act(() => button.focus())
+    fireEvent.keyDown(button, { code: 'KeyM', key: 'm' })
+    expect(view.getByTestId('capa-space3d-map')).toBeTruthy()
+    fireEvent.keyDown(button, { code: 'Escape', key: 'Escape' })
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+    expect(document.activeElement).toBe(button)
   })
 
   it('걷기 큰 지도에서 설비를 누르면 그 앞에 서서 시선 데이터 창이 뜨고, 지도를 닫고 칸에 초점을 돌린다(보는 곳은 옮겨 가지 않는다)', async () => {
