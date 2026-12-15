@@ -394,3 +394,20 @@ export const LOOK_X = Object.freeze({
   straw: Object.freeze([PAL.brown32, PAL.tan08, PAL.tan11, PAL.yellow09, PAL.cream10]),
   frame: Object.freeze([PAL.brown06, PAL.brown32]),
 });
+
+// 동물 털 — 탈과 동물이 함께 쓰는 재료로 RAMP 처럼 다섯 단, 0 이 가장 어둡다.
+export const FUR = Object.freeze({
+  cream: ['#a3835a', '#cfb487', '#ecd9b4', '#f9edd3', '#fffaf0'],
+  ochre: ['#85501f', '#b67838', '#d9a05b', '#edc287', '#fbe2b8'],
+  brown: ['#572e16', '#824c27', '#a9693a', '#c98c58', '#e8b88c'],
+  ash: ['#555a66', '#787e8a', '#9aa0a9', '#bdc3ca', '#e2e6ea'],
+  coal: ['#1a181f', '#29272f', '#3a3841', '#565460', '#7d7b88'],
+  snow: ['#a59d92', '#d2cbbf', '#ebe5da', '#f8f4ec', PAL.white],
+  orange: ['#8a4513', '#bd6724', '#e28b3d', '#f5b16a', '#ffd9a8'],
+  chick: ['#b07a12', '#dfa621', '#f9cd45', PAL.yellow08, '#fff4bb'],
+  beak: ['#8f5210', '#c97a18', '#f2a32c', '#ffc95a', PAL.nameTag],
+  rosy: ['#a8566a', '#d07f90', '#eda6b0', '#f9c8cd', '#ffe6e6'],
+  wool: ['#a8997f', '#d6c8ac', '#eee3cd', '#faf4e6', PAL.white],
+  skin: ['#8a5a44', '#c08a6c', '#e3b094', '#f4ccb2', '#ffe6d6'],
+});
+for (const steps of Object.values(FUR)) Object.freeze(steps);

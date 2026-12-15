@@ -3,8 +3,9 @@ import { PAL, LOOK_X } from '../palette.js';
 import { shade } from '../base.js';
 import { ART } from '../state.js';
 import { mk, outline, mirror, pen } from './kit.js';
-import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, SIT, FIT, LX, readLx, writeLx, hairUnder } from '../rules/look.js';
+import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, SIT, FIT, LX, BASE_LOOK, readLx, seenAs, hairUnder } from '../rules/look.js';
 import { eyesOn, hairOn, hatOn, hatRest, itemOn, lensOn, dressOn } from './wear.js';
+import { maskOn } from './suits.js';
 
 // ---- 사람 --------------------------------------------------------------
 // 뒤에서 앞으로 네 겹 — 뒷머리 · 몸(다리 · 몸통 · 팔) · 얼굴 · 머리카락(또는 모자). 겹마다 함수 하나이고 몸통은 FIT 의 몸 상자에 놓는다(머리 · 목 상자는 얹는 것이 쓸 자리).
@@ -33,12 +34,13 @@ function tonesOf(lk, lx, flip) {
 function charCanvas(lk, dir, fr, po, flip, lx) {
   const dy = po ? SIT[po].drop : 0, torso = penBox(FIT[po][dir].body), k = { ...tonesOf(lk, lx, flip), ty: torso[1] };
   // 모자 · 더 고른 머리는 둘레 여백까지 나가므로 사람 칸 통째로, 나머지는 18×29 안에 그린다(올림 머리 뭉치의 위 테두리가 잘린 모양까지 그대로)
-  const full = k.hat || k.more, [c, x] = full ? mk(PERSON.w, PERSON.h) : mk(IN_W, IN_H), { P } = pen(x);
+  const full = k.hat || k.more || k.head, [c, x] = full ? mk(PERSON.w, PERSON.h) : mk(IN_W, IN_H), { P } = pen(x);
   const B = full ? (X, Y, W, h, col) => P(X + IN_X, Y + IN_Y, W, h, col) : P;
   const H = dy ? (X, Y, W, h, col) => B(X, Y + dy, W, h, col) : B, U = k.rest ? under(H, k) : H;
   backHair(U, dir, k);
   if (po) sitBody(B, po, dir, k, torso); else standBody(B, dir, fr, k, torso);
   face(U, dir, k);
+  if (k.head) { maskOn(H, dir, k); return outline(c); }
   (k.more ? hairOn : k.hs === 3 ? cap : hair)(U, dir, k);
   if (k.hat) hatOn(H, dir, k);
   if (k.item) itemOn(H, dir, k, fr);
@@ -176,8 +178,9 @@ const poOf = (po) => (po === 1 || po === 2 ? po : 0);
 const sitDir = (po, dir) => (SIT[po].dirs.includes(dir) ? dir : 0);
 const keyOf = (who, dir, fr, po) => (po ? who + dir + 's' + po : who + dir + fr);
 
-// 차림 글자를 그림이 아는 꼴로 — 이웃이 보낸 글의 모르는 글자는 떨어져 나가 열쇠가 늘지 않고, 아무것도 안 걸쳤으면 빈 글이라 열쇠도 그림도 다섯 자리 모습 그대로다
-const tidy = (lx) => (lx ? writeLx(readLx(lx)) : '');
+// 모습 · 차림 글자를 보이는 것만 남긴다 — 이웃이 보낸 글의 모르는 글자와 탈이 덮은 것은 떨어져 나가 열쇠가 늘지 않고, 아무것도 안 걸쳤으면 빈 글이라 열쇠도 그림도
+// 다섯 자리 모습 그대로다
+const shown = (lk, lx) => (lx ? seenAs(lk, lx) : [lk, '']);
 // 그림 캐시 — 오래 안 쓴 것부터 지우는 2,000칸(모습을 자꾸 바꾸는 이웃이 있어도). 꺼낸 그림은 맨 뒤로 옮긴다
 const CH_MAX = 2000;
 function recall(key) { const s = ART.ch.get(key); if (s) { ART.ch.delete(key); ART.ch.set(key, s); } return s; }
@@ -189,8 +192,8 @@ function bake(who, lk, dir, fr, po, lx) {
 // 굽기 몫과 상관없이 꺼내거나 굽는다(모습 고르기 창)
 export function charSprite(lk, dir, fr, po, lx) {
   po = poOf(po); if (po) { dir = sitDir(po, dir); fr = 0; }
-  const w = tidy(lx), who = lk + w;
-  return recall(keyOf(who, dir, fr, po)) || bake(who, lk, dir, fr, po, w);
+  const [look, w] = shown(lk, lx), who = look + w;
+  return recall(keyOf(who, dir, fr, po)) || bake(who, look, dir, fr, po, w);
 }
 
 // 한 프레임에 새로 굽는 것은 6장까지 — 처음 들어간 광장에 사람이 몰려도 한 프레임이 길어지지 않게
@@ -199,7 +202,7 @@ let left = BAKE_MAX;
 export function bakeTurn() { left = BAKE_MAX; }
 // 기본 모습(받는 쪽이 틀린 모습을 바꾸는 글과 같음) 한 벌 — 선 그림 12장과 앉은 그림(자세마다 그림이 있는 방향). 지우지 않고 몫도 쓰지 않는다.
 // 그림을 세울 때 한 번 굽는다
-const BASE_LOOK = '00000', BASE = [], BASE_SIT = { 1: [], 2: [] };
+const BASE = [], BASE_SIT = { 1: [], 2: [] };
 export function buildPeople() {
   for (let d = 0; d < 4; d++) for (let f = 0; f < 3; f++) BASE[d * 3 + f] = paint(BASE_LOOK, d, f, 0, '');
   for (const po of [1, 2]) { const b = BASE_SIT[po]; for (const d of SIT[po].dirs) b[d] = paint(BASE_LOOK, d, 0, po, ''); }
@@ -217,9 +220,9 @@ function heldSit(who, dir, po) {
 // 그리기 돌림이 쓴다
 export function personSprite(lk, dir, fr, po, lx) {
   po = poOf(po); if (po) { dir = sitDir(po, dir); fr = 0; }
-  const w = tidy(lx), who = lk + w;
+  const [look, w] = shown(lk, lx), who = look + w;
   const s = recall(keyOf(who, dir, fr, po)); if (s) return s;
-  if (left > 0) { left--; return bake(who, lk, dir, fr, po, w); }
+  if (left > 0) { left--; return bake(who, look, dir, fr, po, w); }
   if (po) return heldSit(who, dir, po) || BASE_SIT[po][dir];
   return heldOf(who, dir, fr) || BASE[dir * 3 + fr];
 }

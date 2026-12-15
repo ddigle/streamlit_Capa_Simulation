@@ -4,14 +4,14 @@ import { PAL, RAMP, LOOK_X } from '../palette.js';
 // 그리는 자리 — 사람 그림의 펜 좌표(머리 x 3~12 · y 1~11, 몸통 x 4~11 · y 12~18, 신발 바닥 y 25). 머리에 얹는 것은 앉으면 내려가는 머리 펜(H), 옷은 몸 펜(B)으로 받는다.
 // 글자판 — 한 글자가 한 점, '.' 은 빈칸. 숫자 · 소문자 · 대문자는 저마다 다른 재료의 단(0 · a · A 가 가장 어둡다)이다. 뒤집어 쓸(오른쪽 보는) 그림이면 같은 재료가
 // 이어진 토막 안에서 밝기 차례를 맞바꾼다 — 모양은 그대로 뒤집히고 빛은 왼쪽에 남는다
-const relit = (row) => row.replace(/[0-9]+|[a-z]+|[A-Z]+/g, (run) => [...run].reverse().join(''));
-function dots(H, X, Y, rows, leg, flip) {
+const relit = (row) => row.replace(/[0-9]+|[a-z]+|[A-Z]+|[*^@]+/g, (run) => [...run].reverse().join(''));
+export function dots(H, X, Y, rows, leg, flip) {
   rows.forEach((row, j) => { const t = flip ? relit(row) : row; for (let i = 0; i < t.length; i++) if (t[i] !== '.') H(X + i, Y + j, 1, 1, leg[t[i]]); });
 }
 // 재료 사다리 셋까지 → 범례(첫째 0 1 2 …, 둘째 a b c …, 셋째 A B C …)
-const legOf = (...sets) => Object.fromEntries(sets.flatMap((set, i) => set.map((col, j) => [String.fromCharCode([48, 97, 65][i] + j), col])));
+export const legOf = (...sets) => Object.fromEntries(sets.flatMap((set, i) => set.map((col, j) => [String.fromCharCode([48, 97, 65][i] + j), col])));
 // 방향(앞 0 · 뒤 1 · 옆 2 · 3) → 글자판 번호
-const face3 = (dir) => Math.min(dir, 2);
+export const face3 = (dir) => Math.min(dir, 2);
 
 // ---- 눈 ----------------------------------------------------------------------
 // 앞은 두 눈, 옆은 보는 쪽 하나(WEAR.eye 의 줄 차례) — [왼쪽 끝 x, 위 y, 앞 글자판, 옆 글자판]
