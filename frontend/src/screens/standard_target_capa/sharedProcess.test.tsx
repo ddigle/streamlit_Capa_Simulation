@@ -152,6 +152,15 @@ describe('표준 목표 — 공용 공정은 주차 표 · CSV 만 좁힌다', (
     expect(targetKey(SOURCE, EMPTY_CONDITIONS, shared)).not.toEqual(targetKey(SOURCE, EMPTY_CONDITIONS))
   })
 
+  it('화면의 「CSV 내려받기」 는 지금 걸린 공용 공정을 싣는다 — 화면 표만 좁고 파일은 전체인 일이 없다', async () => {
+    act(() => sharedProcessStore.getState().set(['Mold'], 'HOME'))
+    const shown = await mount()
+    const link = () => params(shown.getByTestId('stc-weekly-csv').getAttribute('href') ?? '')
+    expect([link().getAll('process'), link().has('processes')]).toEqual([['Mold'], false])
+    act(() => sharedProcessStore.getState().clear())
+    await waitFor(() => expect(link().getAll('process')).toEqual([]))
+  })
+
   it('조회 조건 줄 끝에 「공정」 줄을 알리고 바깥 틀 표지가 읽는 선택지를 적는다', async () => {
     act(() => sharedProcessStore.getState().set(['Mold', 'PMC'], '산출 결과'))
     await mount()
@@ -185,6 +194,20 @@ describe('표준 목표 — 공용 공정은 주차 표 · CSV 만 좁힌다', (
     expect(sharedProcessStore.getState()).toMatchObject({ values: ['DA', 'PMC'], origin: '표준 목표' })
     await waitFor(() => expect(params(asked.at(-1) ?? '').getAll('process')).toEqual(['DA', 'PMC']))
     expect(params(asked.at(-1) ?? '').has('processes')).toBe(false)
+  })
+})
+
+describe('판 「전체」', () => {
+  it('모든 화면의 공정 거름을 지우고 닫는다 — 카드 값은 그대로다', async () => {
+    pickCard('DA', 'Mold')
+    act(() => sharedProcessStore.getState().set(['Mold', 'PMC'], 'HOME'))
+    const shown = await mount()
+    act(() => pressField())
+    fireEvent.click(shown.getByRole('button', { name: /전체/ }))
+    expect(sharedProcessStore.getState()).toMatchObject({ values: [], origin: '' })
+    expect(shown.container.querySelector('dialog.calc-picker')).toBeNull()
+    await waitFor(() => expect(params(asked.at(-1) ?? '').has('process')).toBe(false))
+    expect(params(asked.at(-1) ?? '').get('processes')).toBe('["DA","Mold"]')
   })
 })
 
