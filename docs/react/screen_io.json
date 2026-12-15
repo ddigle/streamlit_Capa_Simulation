@@ -26453,6 +26453,18 @@
     },
     {
      "layer": "서비스",
+     "module": "services.object_storage_manifest",
+     "function": "unpublished_copy_key",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.object_storage_manifest",
+     "function": "unpublished_copy_to_json",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
      "module": "services.required_equipment",
      "function": "required_exclusion_counts",
      "sites": 1
@@ -26635,7 +26647,7 @@
      "layer": "입출력",
      "module": "io.object_storage",
      "function": "classify_failure",
-     "sites": 5
+     "sites": 7
     },
     {
      "layer": "입출력",
