@@ -639,29 +639,27 @@ export default function Space3DView(props: Space3DViewProps) {
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     pointerPickRef.current = false
-    // 큰 지도는 칸 안 어디에 초점이 있든 Esc 로 먼저 닫는다(고정한 풍선의 Esc 는 풍선이 먼저 받아 멈춘다).
-    if (event.key === 'Escape' && mapOpenRef.current) {
+    // Esc 는 칸 안 어디에 초점이 있든 큰 지도 → 둘러보기 데이터 창 차례로 하나씩 닫는다(고정한 풍선의 Esc 는 풍선이 먼저 받아 멈춘다). 닫히며
+    // 사라지는 데이터 창 안 단추(「n줄 더 보기」)에 있던 초점은 칸으로 돌려 다음 키를 이어 받는다(머리 조각의 초점은 그대로).
+    if (event.key === 'Escape') {
+      if (mapOpenRef.current) {
+        event.stopPropagation()
+        showMap(false)
+      } else if (modeRef.current === 'orbit' && picked !== null) setPicked(null)
+      else return
       event.preventDefault()
-      event.stopPropagation()
-      showMap(false)
+      if (!headRef.current?.contains(event.target as Node)) boxRef.current?.focus({ preventScroll: true })
       return
     }
-    const own = event.target === event.currentTarget
     // M — 칸 · 「지도」 단추에 초점이 있을 때 큰 지도를 열고 닫는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과 상관없음).
-    if (event.code === 'KeyM' && (own || event.target === mapButtonRef.current)) {
+    if (event.code === 'KeyM' && (event.target === event.currentTarget || event.target === mapButtonRef.current)) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
       if (!event.repeat) showMap(!mapOpenRef.current)
       return
     }
-    if (!own) return
-    if (event.key === 'Escape') {
-      if (modeRef.current === 'orbit' && picked !== null) {
-        event.preventDefault()
-        setPicked(null)
-      }
-      return
-    }
+    // 걷기 키는 칸 자체에 초점이 있을 때만 받는다.
+    if (event.target !== event.currentTarget) return
     if (mapOpenRef.current || modeRef.current !== 'walk' || travelRef.current) return
     if (event.ctrlKey || event.metaKey || event.altKey || !MOVE_CODES.has(event.code)) return
     event.preventDefault()
