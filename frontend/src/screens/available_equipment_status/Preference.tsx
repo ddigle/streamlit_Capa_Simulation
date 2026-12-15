@@ -3,8 +3,8 @@
 // rN · 저장자 · 메모 · 시각」) → (잠김이면 자물쇠 표지) → 테두리 상자[저장 줄(「입력 비가동 저장」 · 「되돌리기」 · 저장자 · 변경 메모 — 라벨 없이
 // 칸 안 자리 글) → 알림 칸 → 편집 표] → 저장 이력(테두리 펼침).
 // 칸 고침은 편집 표 바닥(EditGrid)이 서버 편집본(결정 7 — 번호 뒤 초안)으로 보내고, 저장은 그 편집본의 보이는 칸을 그 시나리오의 새
-// 리비전으로 쓴다(공식이면 바로 공식). 저장한 탭은 새 리비전으로 옮긴다(follow). 그 시나리오 최신이 지금 보는 리비전과 다른 입력 비가동을
-// 들었을 때만 잠근다(상자는 남고 단추 · 칸이 잠김). 「되돌리기」 는 고친 칸이 없어도 늘 선다(지금 앱처럼 —
+// 리비전으로 쓴다(공식이면 바로 공식). 저장한 탭은 새 리비전으로 옮긴다(follow). 지금 보는 리비전이 그 시나리오 최신이
+// 아니면 잠근다(상자는 남고 단추 · 칸이 잠김 — 적던 중에 남이 일정만 저장한 것은 빼고). 「되돌리기」 는 고친 칸이 없어도 늘 선다(지금 앱처럼 —
 // preference-like-now (가), 칸 없음 갈래만 남은 초안이 있을 때). 표에 올리면 표 위 막대(칸 보이기 · 숨기기 · CSV · 찾기 · 전체 화면 —
 // 지금 st.data_editor 막대, 열람 등급은 CSV 없음 — 지금 toolbar_scope)가 선다.
 import { useQueryClient } from '@tanstack/react-query'
@@ -130,8 +130,9 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
     } catch (error) {
       const text = error instanceof ApiError ? (error.detail ?? TEXT.failed) : TEXT.failed
       setFlash({ kind: 'warning', text })
-      if (error instanceof ApiError && error.code === 'conflict') {
-        // 남이 먼저 이 시나리오의 입력 비가동을 저장했다(또는 공식이 바뀌었다) — 잠금 · 배지가 지금 목록으로 서게 다시 받는다.
+      if (error instanceof ApiError && (error.code === 'conflict' || error.code === 'locked')) {
+        // 남이 먼저 이 시나리오의 입력 비가동을 저장했거나(또는 공식이 바뀜) 보는 리비전이 최신이 아니게 됐다 — 잠금 · 배지가 지금
+        // 목록으로 서게 다시 받는다.
         void queryClient.invalidateQueries({ queryKey: ['shell'] })
         await queryClient.invalidateQueries({ queryKey: [SCREEN] })
         setOpening((count) => count + 1)

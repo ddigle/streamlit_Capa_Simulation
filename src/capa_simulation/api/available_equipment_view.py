@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from capa_simulation.api.calc_entry import CalcSource
+    from capa_simulation.api.grid_drafts import GridDraft
     from capa_simulation.components.process_labels import ProcessLabels
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.persistence.equipment_repository import ManualDowntimeSaveResult
@@ -1188,11 +1189,16 @@ MANUAL_LOCK_REASON: Final = (
     "{place} 최신 r{latest}의 입력 비가동이 지금 보는 리비전과 달라 표를 잠갔습니다 — 사이드바 "
     "「설비 시나리오」 에서 최신을 불러온 뒤 고치세요."
 )
+MANUAL_BEHIND_REASON: Final = (
+    "지금 보는 리비전이 {place} 최신 r{latest}{particle} 아니라 표를 잠갔습니다 — 사이드바 「설비 "
+    "시나리오」 에서 최신을 불러온 뒤 고치세요."
+)
 MANUAL_SAVED_TEXT: Final = "{place} 새 리비전 r{no}{particle} 저장했습니다{official}."
 MANUAL_WITHHELD_TEXT: Final = (
     " 공식으로 지정하지 않은 더 새 리비전이 있어 공식 지정은 하지 않았습니다 — 시나리오 관리 › "
     "설비 시나리오에서 하세요."
 )
+MANUAL_SCHEDULE_MOVED_TEXT: Final = " 일정도 그 사이 저장된 최신 r{no}의 것으로 바뀌었습니다."
 MANUAL_STAYED_TEXT: Final = (
     " 저장하지 않은 설비 편집이 있어 이 탭은 r{no}에 그대로 있습니다 — 최신을 불러오면 저장한 값이 "
     "보입니다."
@@ -1359,14 +1365,42 @@ MANUAL_NO_CELLS_TEXT: Final = "넣을 칸이 없습니다."
 
 
 def _manual_lock(session: EquipmentSession) -> str | None:
-    """표를 잠근 까닭 — 이 설비 시나리오의 최신이 지금 보는 리비전과 **다른 입력 비가동**을 들었을
-    때만 이다(일정 칸이 일정이 바뀐 때만 잠기는 것과 짝인 규칙 — 남이 일정만 저장했으면 잠그지
-    않는다)."""
-    if not session.manual_stale:
+    """표를 잠근 까닭 — 지금 보는 리비전이 이 설비 시나리오의 최신이 아닐 때다(일정 칸과 같은 규칙).
+    옛 리비전에서 저장하면 탭이 최신 일정으로 옮겨 가 화면의 수가 일정 몫까지 바뀐다.
+
+    최신에서 **적던 중에** 남이 일정만 저장한 탭은 잠그지 않는다 — 값이 같아 그대로 저장할 수 있고,
+    일정도 바뀐다는 것은 저장 알림이 말한다. 최신을 보는 동안의 부름마다 초안에 그 리비전을 적어
+    두므로(`newest_id`), 적은 칸을 든 채 옛 리비전을 불러온 탭은 잠긴다."""
+    from capa_simulation.services.edit_grid import change_counts
+    from capa_simulation.services.korean_particle import subject_particle
+
+    item = _held_manual_draft(session)
+    if not session.behind:
+        if item is not None:
+            item.newest_id = session.schedule_revision_id or ""
         return None
-    return MANUAL_LOCK_REASON.format(
-        place=_scenario_place(session), latest=session.latest_revision_no
+    place, latest = _scenario_place(session), session.latest_revision_no
+    if session.manual_stale:
+        return MANUAL_LOCK_REASON.format(place=place, latest=latest)
+    if item is not None and item.newest_id == session.schedule_revision_id:
+        with item.lock:
+            if change_counts(item.draft)[0]:
+                return None
+    return MANUAL_BEHIND_REASON.format(
+        place=place, latest=latest, particle=subject_particle(f"r{latest}")
     )
+
+
+def _held_manual_draft(session: EquipmentSession) -> GridDraft | None:
+    """이 탭이 쥔 입력 비가동 초안 — 지금 보는 설비 시나리오 · 값 위의 것일 때만."""
+    from capa_simulation.api import grid_drafts
+
+    item = grid_drafts.BOOK.held(*grid_drafts._who(), MANUAL_TABLE)
+    schedule = session.snapshot.schedule if session.snapshot is not None else None
+    if item is None or schedule is None:
+        return None
+    same = (session.scenario_id, schedule.manual_hash)
+    return item if (item.handle.key.target.split("/")[1], item.content_token) == same else None
 
 
 def _two_digits(value: Any) -> str:
@@ -1697,6 +1731,8 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
         )
 
     item, made = grid_drafts.BOOK.open(key, MANUAL_TABLE, build, time.time())
+    if not session.behind:
+        item.newest_id = session.schedule_revision_id or ""
     with item.lock:
         payload = grid_drafts.state_payload(item, with_shell=True)
     payload["created"] = made
@@ -1834,8 +1870,9 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
 
 
 def _manual_saved(session: EquipmentSession, saved: ManualDowntimeSaveResult) -> dict[str, Any]:
-    """저장 답 — 알림 글과 이 탭이 옮길 쌍. 새 리비전이 그 사이 남이 바꾼 일정 위에 섰고(`stale`) 이
-    탭이 저장하지 않은 설비 편집을 들었으면 옮기지 않는다 — 옮기면 그 편집을 버려야 한다."""
+    """저장 답 — 알림 글과 이 탭이 옮길 쌍. 새 리비전이 그 사이 남이 바꾼 일정 위에 섰으면(일정 쪽
+    내용이 이 탭이 보던 것과 다름) 일정도 바뀐다고 말한다. 그때 이 탭이 저장하지 않은 설비 편집을
+    들었으면 옮기지 않는다 — 옮기면 그 편집을 버려야 한다."""
     from capa_simulation.api import space_draft
     from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.services.korean_particle import direction_particle
@@ -1851,6 +1888,8 @@ def _manual_saved(session: EquipmentSession, saved: ManualDowntimeSaveResult) ->
         message += MANUAL_WITHHELD_TEXT
     new_pair = (saved.schedule.equipment_scenario_id, saved.schedule.schedule_revision_id)
     pair = requested_pair()
+    seen = session.snapshot.schedule if session.snapshot is not None else None
+    moved = seen is None or seen.content_id != saved.schedule.content_id
     follow: dict[str, str] | None = {
         "scenario_id": new_pair[0],
         "schedule_revision_id": new_pair[1],
@@ -1858,9 +1897,11 @@ def _manual_saved(session: EquipmentSession, saved: ManualDowntimeSaveResult) ->
     if pair == new_pair or (pair is None and saved.release_no is not None):
         # 쌍을 싣지 않은 탭(새 세션 기본값)은 늘 최신 공식 발행을 읽는다 — 옮길 것이 없다.
         follow = None
-    elif session.stale and space_draft.unsaved_state(*space_draft.who())[0] > 0:
-        follow = None
-        message += MANUAL_STAYED_TEXT.format(no=session.revision_no)
+    elif moved and space_draft.unsaved_state(*space_draft.who())[0] > 0:
+        stays = MANUAL_STAYED_TEXT.format(no=session.revision_no)
+        return {"saved": True, "message": message + stays, "revision_no": number, "follow": None}
+    if moved:
+        message += MANUAL_SCHEDULE_MOVED_TEXT.format(no=number - 1)
     return {"saved": True, "message": message, "revision_no": number, "follow": follow}
 
 

@@ -11,8 +11,8 @@
 - **판정 셋**(검토 2-4 — 「공식」 하나로 셋을 가르지 않는다): 공식 시나리오(설정 팝업 Cut-off
   편집·미확인은 자기 일정·Space 공식 배치 편집), 공식 발행 쌍(기준선 저장), 가정 시나리오(공식
   시나리오가 아님 — Space 는 그 시나리오의 배치 차이를 고친다). 따로 **낡음** 둘 — 세션 리비전 뒤에
-  일정이 바뀜(`stale` — 일정 칸·행 추가 잠금)과 입력 비가동이 바뀜(`manual_stale` — Preference 표
-  잠금). 한쪽 저장이 다른 쪽 편집을 잠그지 않는다.
+  일정이 바뀜(`stale` — 일정 칸·행 추가 잠금)과 입력 비가동이 바뀜(`manual_stale`). Preference 표는
+  최신이 아니면(`behind`) 잠근다. 적던 중에는 한쪽 저장이 다른 쪽 편집을 잠그지 않는다.
 - **Space 편집 권한은 `space_edit_mode` 한 곳**(설비 시나리오 2단계 S3 — 설계 8-4)이다. Space 는
   세션 설비 시나리오의 배치를 그리고(LY3), 공식 배치는 공식 시나리오에서만·가정 배치는 그
   시나리오에서만 고친다(LY4). FAB 전체·층 캔버스·층 사용(0029)은 공식 시나리오에서만이다
@@ -150,7 +150,8 @@ class EquipmentSession:
         """가정 시나리오 — 공식 시나리오가 아님(설정 팝업 Cut-off 읽기 전용, 미확인은 공식 기준)."""
         return self.scenario is not None and not self.is_official_scenario
 
-    def _behind(self) -> bool:
+    @property
+    def behind(self) -> bool:
         """세션 리비전 뒤에 그 시나리오의 더 새 리비전이 있다(무엇이 바뀌었든)."""
         if self.scenario is None or self.scenario.latest_schedule_revision_id is None:
             return False
@@ -168,7 +169,7 @@ class EquipmentSession:
         """세션 리비전 뒤에 그 시나리오의 **일정**이 바뀌었음 — 일정 칸·행 추가를 잠근다. 그 사이
         남이 입력 비가동만 저장했으면 낡은 것이 아니다(편집본이 그대로 최신 위의 고침이다 — 저장소의
         대조와 같은 규칙)."""
-        if not self._behind():
+        if not self.behind:
             return False
         schedule = self._held_schedule()
         assert self.scenario is not None
@@ -176,9 +177,9 @@ class EquipmentSession:
 
     @property
     def manual_stale(self) -> bool:
-        """세션 리비전 뒤에 그 시나리오의 **입력 비가동**이 바뀌었음 — Preference 표를 잠근다. 남이
-        일정만 저장했으면 아니다(`stale` 의 짝)."""
-        if not self._behind():
+        """세션 리비전 뒤에 그 시나리오의 **입력 비가동**이 바뀌었음 — 적던 칸도 저장하지 못한다.
+        남이 일정만 저장했으면 아니다(`stale` 의 짝)."""
+        if not self.behind:
             return False
         schedule = self._held_schedule()
         assert self.scenario is not None

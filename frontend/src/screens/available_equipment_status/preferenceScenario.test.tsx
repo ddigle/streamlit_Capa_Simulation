@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GridShell } from '../../grid/model/store.ts'
+import { ApiError } from '../../api/client.ts'
 import { appStore } from '../../state/app.ts'
 import type { ViewData } from './api.ts'
 import { Preference } from './Preference.tsx'
@@ -81,6 +82,17 @@ async function settle(): Promise<void> {
 
 const saveButton = () => screen.getByTestId('equipment_manual_downtime_save') as HTMLButtonElement
 
+// 풍선이 있는 잠긴 단추는 aria-disabled 로 잠긴다(stlike StButton) — 편집본이 열려 풀릴 때까지 기다린다.
+const ready = () => waitFor(() => expect(saveButton().getAttribute('aria-disabled')).toBeNull())
+
+async function pressSave(): Promise<void> {
+  await act(async () => {
+    fireEvent.click(saveButton())
+  })
+  await waitFor(() => expect(saveMock).toHaveBeenCalled())
+  await settle()
+}
+
 beforeEach(() => {
   sendMock.mockReset()
   saveMock.mockReset()
@@ -97,12 +109,9 @@ describe('Preference — 설비 시나리오마다 따로', () => {
     sendMock.mockImplementation(async () => opened('assumed/a'))
     saveMock.mockImplementation(async () => ({ saved: true, message: SAVED, follow: MOVED }))
     const view = render(tree(new QueryClient(), 'assumed/a'))
-    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    await ready()
 
-    await act(async () => {
-      fireEvent.click(saveButton())
-    })
-    await settle()
+    await pressSave()
 
     expect(saveMock.mock.calls[0]?.[1]).toMatchObject({ draft_id: 'md-assumed/a', expected_rev: 0, official: false })
     expect(appStore.getState().equipment).toEqual({ scenario: 'assumed', revision: 'rev-4' })
@@ -122,12 +131,9 @@ describe('Preference — 설비 시나리오마다 따로', () => {
     sendMock.mockImplementation(async () => opened('operations/a'))
     saveMock.mockImplementation(async () => ({ saved: true, message: SAVED, follow: null }))
     render(tree(new QueryClient(), 'operations/a', true))
-    await waitFor(() => expect(saveButton().disabled).toBe(false))
+    await ready()
 
-    await act(async () => {
-      fireEvent.click(saveButton())
-    })
-    await settle()
+    await pressSave()
 
     expect(saveMock.mock.calls[0]?.[1]).toMatchObject({ official: true })
     expect(appStore.getState().equipment).toBeNull()
@@ -153,5 +159,26 @@ describe('Preference — 설비 시나리오마다 따로', () => {
     view.rerender(tree(client, 'operations/b', true))
     await settle()
     expect(sendMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('저장이 잠김 · 겹침으로 거절되면 까닭을 저장 줄 아래에 적고 화면 값을 다시 받아 잠금이 선다', async () => {
+    for (const code of ['locked', 'conflict']) {
+      cleanup()
+      sendMock.mockImplementation(async () => opened('assumed/a'))
+      saveMock.mockImplementation(async () => {
+        throw new ApiError(409, 'http', code, '최신이 아닙니다.')
+      })
+      const client = new QueryClient()
+      const again = vi.spyOn(client, 'invalidateQueries')
+      const view = render(tree(client, 'assumed/a'))
+      await ready()
+      again.mockClear()
+      saveMock.mockClear()
+
+      await pressSave()
+
+      expect(view.container.querySelector('.eq-flash')?.textContent).toBe('최신이 아닙니다.')
+      expect(again.mock.calls.map(([filter]) => filter?.queryKey)).toEqual([['shell'], ['available_equipment_status']])
+    }
   })
 })

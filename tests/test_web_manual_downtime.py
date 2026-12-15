@@ -4,7 +4,8 @@
 """가용설비 현황 › Preference 창구 — 입력 비가동이 설비 시나리오마다 따로다(설비 `0039`).
 
 - 저장은 고른 시나리오의 새 리비전이고(공식이면 바로 공식 발행) 그 탭이 새 리비전으로 옮긴다.
-- 잠금은 그 시나리오 최신이 지금 보는 리비전과 다른 입력 비가동을 들었을 때만이다.
+- 잠금은 지금 보는 리비전이 그 시나리오 최신이 아닐 때다(일정 칸과 같은 규칙). 최신에서 적던 중에
+  남이 일정만 저장한 탭은 잠그지 않고, 저장 알림이 일정도 바뀌었다고 말한다.
 - 저장하지 않은 칸은 일정만 바뀐 리비전을 지나도 남고, 다른 시나리오로 바꾸는 불러오기는 먼저
   묻는다.
 """
@@ -197,19 +198,23 @@ def test_a_role_changed_behind_the_screen_refuses_the_save(world: Any) -> None:
 # ── 잠금 ─────────────────────────────────────────────────────────────────────────────
 
 
-def test_the_table_locks_only_when_the_newest_value_differs(world: Any) -> None:
+def test_the_table_locks_when_the_shown_revision_is_not_the_newest(world: Any) -> None:
+    """남이 일정만 저장했어도 옛 리비전에서는 고치지 않는다 — 저장하면 탭이 남의 일정으로 말없이
+    옮겨 간다."""
     app, repository, _clock = world
     scenario_id, eq = _assumption(repository)
+    assert _meta(app, eq)["locked"] is None
 
     _schedule_elsewhere(repository, scenario_id)
-    assert _meta(app, eq)["locked"] is None
+    locked = _meta(app, eq)["locked"]
+    assert locked is not None and "「셋업 가속안」 최신 r2가 아니라" in locked
+    status, body = _save(app, _typed(app, 4.0, eq), eq, official=False)
+    assert (status, body["error"], body["message"]) == (409, "locked", locked), body
+    assert _latest(repository, scenario_id)[1] == 2
 
     _elsewhere(repository, scenario_id, 5.0)
     locked = _meta(app, eq)["locked"]
-    assert locked is not None and "「셋업 가속안」 최신 r3" in locked
-    draft = _ok(app, "POST", f"/equipment/manual-downtime/draft{PERIOD}", eq=eq)
-    status, body = _save(app, draft, eq, official=False)
-    assert (status, body["error"]) == (409, "locked"), body
+    assert locked is not None and "「셋업 가속안」 최신 r3의 입력 비가동이" in locked
     newest = f"{scenario_id}:{_latest(repository, scenario_id)[0]}"
     assert _meta(app, newest)["locked"] is None
 
@@ -223,13 +228,76 @@ def test_a_schedule_saved_by_someone_else_does_not_take_the_typed_cells(world: A
 
     again = _ok(app, "POST", f"/equipment/manual-downtime/draft{PERIOD}", eq=eq)
     assert again["draft_id"] == draft["draft_id"] and again["dropped"] is None
+    assert _meta(app, eq)["locked"] is None
     status, body = _save(app, draft, eq, official=False)
 
     assert status == 200, body
     revision, number = _latest(repository, scenario_id)
     assert (number, body["data"]["follow"]["schedule_revision_id"]) == (3, revision)
+    assert body["data"]["message"] == (
+        "「셋업 가속안」 새 리비전 r3으로 저장했습니다. 일정도 그 사이 저장된 최신 r2의 것으로 "
+        "바뀌었습니다."
+    )
     saved = _session(repository, scenario_id).equipment.set_index("설비명")
     assert str(saved.loc["EQ-01", "Qual일정"])[:10] == "2026-08-20"
+
+
+def test_typed_cells_do_not_open_an_older_revision(world: Any) -> None:
+    """최신에서 적은 칸을 든 채 같은 시나리오의 옛 리비전을 불러오면 값이 같아 초안은 남지만 표는
+    잠긴다 — 적던 중에 뒤처진 것이 아니라 옛 리비전을 고른 것이다. 최신으로 돌아오면 이어 적는다."""
+    app, repository, _clock = world
+    scenario_id, older = _assumption(repository)
+    _schedule_elsewhere(repository, scenario_id)
+    newest = f"{scenario_id}:{_latest(repository, scenario_id)[0]}"
+    draft = _typed(app, 4.0, newest)
+
+    assert "최신 r2가 아니라" in _meta(app, older)["locked"]
+    status, body = _save(app, draft, older, official=False)
+    assert (status, body["error"]) == (409, "locked"), body
+
+    assert _meta(app, newest)["locked"] is None
+    status, body = _save(app, draft, newest, official=False)
+    assert status == 200 and "일정도" not in body["data"]["message"], body
+
+
+def test_typed_cells_stay_open_after_the_tab_moved_to_its_own_schedule(world: Any) -> None:
+    """적던 탭이 제 일정 저장으로 새 리비전에 옮긴 뒤 남이 일정을 저장해도 적던 중이다."""
+    app, repository, _clock = world
+    scenario_id, eq = _assumption(repository)
+    draft = _typed(app, 4.0, eq)
+    _schedule_elsewhere(repository, scenario_id)
+    moved = f"{scenario_id}:{_latest(repository, scenario_id)[0]}"
+    assert _meta(app, moved)["locked"] is None
+
+    _schedule_elsewhere(repository, scenario_id, "2026-09-15")
+
+    assert _meta(app, moved)["locked"] is None
+    status, body = _save(app, draft, moved, official=False)
+    assert status == 200 and "최신 r3의 것으로" in body["data"]["message"], body
+
+
+def test_an_unpublished_newer_official_revision_locks_the_default_tab(world: Any) -> None:
+    """공식 시나리오에 공식이 아닌 더 새 리비전이 있으면 공식을 보는 탭은 최신이 아니다. 최신을
+    불러와 저장하면 새 리비전만 남고 공식 지정은 미룬다."""
+    app, repository, _clock = world
+    session = _session(repository)
+    repository.save_equipment(
+        _request(
+            session,
+            equipment=_set(session.equipment, "EQ-01", "Qual일정", "2026-08-20"),
+            publish_official=False,
+        )
+    )
+    clear_equipment_repository()
+    assert "「운영 일정」 최신 r3이 아니라" in _meta(app)["locked"]
+
+    newest = f"{OPERATIONS}:{_latest(repository, OPERATIONS)[0]}"
+    status, body = _save(app, _typed(app, 2.0, newest), newest, official=True)
+
+    assert status == 200, body
+    assert "공식 지정은 하지 않았습니다" in body["data"]["message"]
+    release = repository.latest_equipment_release()
+    assert release is not None and release.release_no == 2
 
 
 def test_unsaved_equipment_edits_keep_the_tab_where_it_is(world: Any) -> None:
@@ -244,11 +312,13 @@ def test_unsaved_equipment_edits_keep_the_tab_where_it_is(world: Any) -> None:
     again = _ok(app, "POST", "/equipment/drafts", eq=moved)
     assert (again["draft_id"], again["summary"]["cells"]) == (opened["draft_id"], 1)
 
+    draft = _typed(app, 6.0, moved)
     _schedule_elsewhere(repository, scenario_id)
-    status, body = _save(app, _typed(app, 6.0, moved), moved, official=False)
+    status, body = _save(app, draft, moved, official=False)
 
     assert status == 200 and body["data"]["follow"] is None, body
     assert "이 탭은 r2에 그대로 있습니다" in body["data"]["message"]
+    assert "일정도" not in body["data"]["message"]
 
 
 # ── 시나리오 바꾸기 ──────────────────────────────────────────────────────────────────
