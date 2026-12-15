@@ -1,4 +1,4 @@
-// Purpose: 시험 — 시나리오 관리 「설비 시나리오」 탭 쓰기(「이 리비전으로 되돌리기」)의 답이 끊긴 뒤 같은 내용으로 다시 누르면 같은 겹침 막는 열쇠로 보내 첫 쓰기의 답(새 리비전 · 옮길 쌍)을 받는다 — 끊긴 뒤 팝오버 · 확인 체크 · 칸은 그대로 선다. 내용을 바꾸거나 서버가 답한 뒤에는 새 열쇠다.
+// Purpose: 시험 — 시나리오 관리 「설비 시나리오」 탭 쓰기(「이 리비전으로 되돌리기」)의 답이 끊긴 뒤 같은 내용으로 다시 누르면 같은 겹침 막는 열쇠로 보내 첫 쓰기의 답(새 리비전 · 옮길 쌍)을 받는다 — 끊긴 뒤 팝오버 · 확인 체크 · 칸은 그대로 선다. 내용을 바꾸거나 서버가 답한 뒤에는 새 열쇠다. 옮길 쌍이 없는 답이면 가용설비 현황 값을 낡혀 옛 리비전에 남은 탭의 잠금이 서는지도 본다.
 // 가짜 서버는 설비 시나리오 쓰기 창구의 같은 요청 거름(api/write_gate.BOOK — 쓴 답만 열쇠에 남기고 거절은 남기지 않음)과 확인 글 값(token —
 // 되돌린 뒤 최신이 바뀌어 같은 확인 글로는 거절)을 흉내 낸다. 「끊김」 은 서버가 쓴 뒤 답만 브라우저에 오지 않은 것이다(LostAnswerError).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -65,12 +65,14 @@ function tools(token: string) {
   }
 }
 
-/** 설비 시나리오 최신 하나 · 열쇠 → 쓴 답 장부. `cut` 이면 서버는 처리하고 답만 끊긴다. `refuseNext` 면 다음 쓰기를 거절한다. */
+/** 설비 시나리오 최신 하나 · 열쇠 → 쓴 답 장부. `cut` 이면 서버는 처리하고 답만 끊긴다. `refuseNext` 면 다음 쓰기를 거절한다.
+ *  `stay` 면 저장 안 한 편집이 있는 탭의 답 — 옮길 쌍이 없다. */
 class FakeServer {
   token = 'tok-r2'
   revisions = 0
   cut = false
   refuseNext = false
+  stay = false
   keys: string[] = []
   bodies: Record<string, unknown>[] = []
   written = new Map<string, unknown>()
@@ -89,7 +91,7 @@ class FakeServer {
     this.token = `tok-r${2 + this.revisions}`
     const done = {
       notices: [{ kind: 'success', text: `「DEMO 운영 일정」 r1의 일정으로 되돌려 r${2 + this.revisions}을 저장했습니다.` }],
-      follow: { scenario_id: PAIR.scenario, schedule_revision_id: NEXT },
+      follow: this.stay ? null : { scenario_id: PAIR.scenario, schedule_revision_id: NEXT },
       pick_revision: NEXT,
     }
     this.written.set(key, done)
@@ -130,8 +132,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function show() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function show(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <EquipmentTab active />
@@ -192,6 +193,17 @@ describe('설비 시나리오 탭 쓰기 — 답이 끊긴 뒤 다시 누름', (
     expect(server.revisions).toBe(1)
     expect(appStore.getState().equipment).toEqual(PAIR)
     await waitFor(() => expect(document.body.textContent).toContain(MOVED))
+  })
+
+  it('옮길 쌍이 없는 답이면 탭은 그대로이고 가용설비 현황 값을 낡힌다 — 옛 리비전에 남은 표가 바로 잠긴다', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(['available_equipment_status', 'view'], { held: true })
+    show(client)
+    server.stay = true
+    await pressRestore(1)
+    await waitFor(() => expect(panel()).toBeNull())
+    expect(appStore.getState().equipment).toEqual(PAIR)
+    expect(client.getQueryState(['available_equipment_status', 'view'])?.isInvalidated).toBe(true)
   })
 
   it('서버가 답한 거절 뒤에는 같은 내용이어도 새 열쇠다', async () => {

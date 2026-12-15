@@ -119,9 +119,11 @@ export function EquipmentTab(props: { active: boolean }) {
       appStore.getState().setEquipment({ scenario: reply.follow.scenario_id, revision: reply.follow.schedule_revision_id })
       void queryClient.invalidateQueries({ predicate: (query) => !STABLE_KEYS.has(String(query.queryKey[0])) })
     } else {
-      // 설비 시나리오 목록 · 공식 발행이 바뀌었다 — 그 목록을 읽는 다른 화면 값도 다시 받게(머리 띠 · 설비 시나리오 줄).
+      // 설비 시나리오 목록 · 공식 발행이 바뀌었다 — 그 목록을 읽는 다른 화면 값도 다시 받게(머리 띠 · 설비 시나리오 줄 · 저장 안 한 편집
+      // 때문에 옛 리비전에 남은 탭의 잠금).
       void queryClient.invalidateQueries({ queryKey: ['shell'] })
       void queryClient.invalidateQueries({ queryKey: ['equipment'] })
+      void queryClient.invalidateQueries({ queryKey: ['available_equipment_status'] })
     }
     close()
     setVersion((before) => before + 1)
