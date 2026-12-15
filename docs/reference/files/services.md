@@ -375,7 +375,7 @@
     아무것도다. 새 비가동(`new_downtime_rows`)은 같은 (키, 유형)
     묶음에 저장본에 없던 시작일이 생겼고 그 묶음에서 사라진 행이 없을 때만이다 — 같은 (키, 시작일) 행이 다른 유형으로
     사라졌어도 고침으로 본다(시작일·유형만 고친 비가동은 퍼지지 않는다). 쓸 일정 행은 「저장본에 일정 행이 있던 호기 ∪
-    일곱 칸에 값이 있는 호기 ∪ 비가동이 있는 호기 ∪ 새 호기」 다(`select_schedule_rows`).
+    일곱 칸에 값이 있는 호기 ∪ 비가동이 있는 호기 ∪ 새 호기 ∪ 넣으라고 한 호기」 다(`select_schedule_rows`).
 - `src/capa_simulation/services/equipment_units.py` — 모듈 행을 설비 한 대로 묶는 `설비키`·`설비지분`과 소수 대수 표기,
   모듈 묶음 판정(`module_group_rows` · `parent_equipment` — `space_layout_edit` 가 같은 이름으로 다시 내보낸다)과 묶음 같이 쓰기
   계획(`plan_group_writes` → `GroupPlan` — 형제는 넘긴 표 전체, 한 번에 같은 묶음 · 칸에 다른 값이 오면 같이 바꾸지 않고
@@ -465,8 +465,8 @@
     견줌(`same_column`)은 같은 dtype 의 글자 · 실수 · 날짜만 비트 그대로 견주고 그 밖은 늘 「바뀜」 이다. `reads` 가 None 인 규칙은
     늘 다시 본다 — **새 규칙은 `reads` 를 적는다**(칸 그물 `tests/test_equipment_master_issues_since.py` 가 규칙마다 적은 칸만 남겨도
     같은 결과인지 · 적은 칸 하나를 빼면 걸리는지 본다 — 7장).
-- `src/capa_simulation/services/equipment_grid.py` — 가용설비 현황 「설비 마스터」 탭 표(개편 B1 — 표 컴포넌트는 아래
-  화면 공통 계층)의 streamlit 을 모르는 부분. 탭 본문은 `components/equipment_master_tab.py` 다(B1-c).
+- `src/capa_simulation/services/equipment_grid.py` — 가용설비 현황 「설비 마스터」 탭 표(표 컴포넌트는 화면
+  공통 계층)의 streamlit 을 모르는 부분. 탭 본문은 `components/equipment_master_tab.py` 다.
   - 칸 정의 `GRID_COLUMNS`(계약 39칸 차례 — 브라우저로 가는 자리 번호는 모두 이 차례)·칸 묶음 `COLUMN_SETS`(기본·일정·위치·
     이력·메모·「전체 39칸」 = 엑셀 양식 차례)·상세 묶음 `DETAIL_GROUPS`(39칸이 한 번씩)·잠금 갈래 `LOCK_SETS`(모듈 묶음 좌표·크기 /
     배치 편집이 잠긴 회차의 있던 호기 배치 일곱 칸 `layout` · 새 호기 자리 넷 `place`(동·층·X좌표·Y좌표) / 낡은 세션의 시나리오 일곱
@@ -491,15 +491,15 @@
     다르면 통째로 만들고 앞 행렬의 줄 목록은 고치지 않는다 — 통째로 만든 것과 같다).
   - `build_grid_view` 한 번에서 세 마운트 data(`grid_data`·`loader_data`·`detail_data`·`changes_data`)가 나온다 — 같은 입력이면
     같은 dict. `detail_data` 는 모듈 묶음(둘 이상) 줄에 `unit.group`(Main 설비 · 줄 수)을, 늘 `sharedCols`(같이 바뀌는 14칸 자리)를
-    실어 브라우저가 그 칸 이름 곁에 「묶음」 글 표지 + 풍선을 단다(2026-11-12 답 3-5). 칸 초안이 있는 칸에는 편집본 옛 값의 규칙 결과를 싣지 않는다(초안 오류 하나). 출납을 보내는 마운트(표·오른쪽 칸 둘)
+    실어 브라우저가 그 칸 이름 곁에 「묶음」 표지를 단다. 칸 초안이 있는 칸에는 편집본 옛 값의 규칙 결과를 싣지 않는다(초안 오류 하나). 출납을 보내는 마운트(표·오른쪽 칸 둘)
     는 저마다 제 `ack` 를 싣는다. 출납 결과 글(`GridApplied.toast`)은 띠가 아니라 알림창 · Alarm 으로만 가고(`queue_grid_result`,
-    설계 규칙 UI-NTF-03 — 2026-11-07 답 undo-strip), 마운트에 싣는 `toast` 는 오른쪽 칸 자리 거부 한 줄(막힌 「호기 추가」 · 가져오기
+    UI-NTF-03), 마운트에 싣는 `toast` 는 오른쪽 칸 자리 거부 한 줄(막힌 「호기 추가」 · 가져오기
     「찾지 못했습니다」 — `queue_grid_toast`, `toast_payload`)뿐이다. 「호기 추가」 가 넣은 회차는 그 호기를 「호기 상세」 로 연다
     (`GridApplied.added`).
     `grid_data(open_id=)` 는 상세에 연 줄의 띠다. 표 마운트 data 는 껍데기(칸 정의 · 잠금 · 불러온 줄 · 지문 `shell` —
     `shell_token`)와 feed(`GRID_FEED_FIELDS` — ack · 수 · 옮김 · 끼운 줄 · 연 줄 · 깨끗함 — 와 껍데기 뒤 바뀐 줄)로 가른다
     (`split_grid_data` — 앞 껍데기의 줄 밖 칸 · 줄 id 차례가 같고 바뀐 줄이 `GRID_PATCH_LIMIT` 이하면 그 껍데기를 그대로, 아니면 새로
-    짓는다. `join_grid_data` 가 거꾸로 이은 것은 원래 data 와 같다 — 브라우저 `joinGridData` 와 같은 꼴). 불러오기 data 의 조건 칸(옛 표 보기 거르기 13칸, 사용자 R1)은 칸마다 값 번호를
+    짓는다. `join_grid_data` 가 거꾸로 이은 것은 원래 data 와 같다 — 브라우저 `joinGridData` 와 같은 꼴). 불러오기 data 의 조건 칸(13칸)은 칸마다 값 번호를
     64자 고정 폭 글자로 잇는다(`encode_codes` ↔ JS `decodeCodes` — 브라우저는 고른 값을 번호가 아니라 글로 기억한다).
   - 출납: `pending_ops` 가 두 마운트의 상태 값 `outbox` 에서 반영 안 된 op 만 `(at, mount, seq)` 로 고르고, `apply_ops` 가 차례로
     얹는다 — `base` 가 다르면 버림, 잠긴 칸·지운 줄·낡은 세션의 저장본 호기 지우기는 파이썬도 막음, 칸 값은
@@ -509,8 +509,8 @@
     까닭을 알림창에, 한 번에 다른 값이면 받은 칸만, 못 다듬은 글은 그 줄 초안만, 고친 줄이 그대로여도 형제가 바뀌면 바뀐 것(같은 값
     다시 넣기로 갈린 묶음이 풀린다). 막지 않는 레이아웃표시(`_QUIET_SHARED`)만은 고친 줄 값이 실제로 바뀔 때만 퍼뜨린다(일부러 끈
     모듈이 같은 값 다시 넣기로 켜지지 않게). 불러오지 않은 형제는 고친 줄 바로 아래에 끼운다(`GridApplied.inserted` — 고친 줄이 목록에
-    없으면 끼우지 않는다, 2026-11-12 답 3-4). 설비명 칸
-    확정은 이름 바꿈(`check_unit_rename`·`apply_name_changes`·`compose_unit_renames` — Space 와 같은 넷, 사용자 R2·G4)이다.
+    없으면 끼우지 않는다). 설비명 칸
+    확정은 이름 바꿈(`check_unit_rename`·`apply_name_changes`·`compose_unit_renames` — Space 와 같은 넷)이다.
     지우기는 비가동을 함께 빼고, 되살리기는 **저장본 값**을 **저장본 차례** 자리에 넣는다(차례만 다른 공통 리비전을 만들지 않음).
     칸·호기 되돌리기(`revert`)는 저장본 쪽으로 가는 길이라 낡은 세션의 시나리오 칸·가정 배치 칸 잠금을 보지 않는다(낡기 전에 고친
     일정을 되돌려야 저장이 거부되지 않는다) — 모듈 묶음 좌표·크기만 그대로 두고 알림창으로 알린다. 같이 바뀌는 칸은 지금 묶음
@@ -518,8 +518,10 @@
     되돌리기가 Main 설비도 돌려 묶음을 떠나면 같이 돌리지 않는다). `base` 가 달라 버린 op 는 부르는 쪽이 가린
     까닭의 결과 글(`apply_ops(dropped_toast=)` — 남의 저장 `FOREIGN_DROPPED_TOAST`, 그 밖 `DROPPED_TOAST`)로 알림창에 센다(제 저장
     직후 op 는 버리지 않고 화면 쪽이 저장본 위로 옮겨 얹는다 — `moved_op`).
+  - **일정 없음 호기 넣기**(`include` — 새 화면만, 재료는 `GridContext.unscheduled` · `include_*`): 공식 일정 · 비가동을 빈 칸에만
+    복사한다. 공식에도 없으면 바뀌는 칸이 없어 넣은 목록(`GridState.included`)이 고침이다 — 변경 수 · 되돌리기 · 저장이 함께 읽는다.
   - 되돌리기 `UndoStep` 은 역 patch(조작 뒤 자리)라 나중 것부터만 맞는다 — 표의 조작만 쌓고 다른 길이 편집본을 바꾸면
-    목록을 비운다(B1-c). 되돌리기는 「저장 전 변경」 칸의 「한 단계 되돌리기」 하나다(2026-11-07 답 undo-strip). 불러온 목록은 화면 조작으로도 바뀌므로 사진으로 되돌리지 않고
+    목록을 비운다. 되돌리기는 「저장 전 변경」 칸의 「한 단계 되돌리기」 하나다. 불러온 목록은 화면 조작으로도 바뀌므로 사진으로 되돌리지 않고
     옮긴 id(`moved` — 새 호기 이름 바꿈, 칸 초안 열쇠 옮김도 역 patch)·뺀 자리(`unloaded`)로 되돌린다(통째 단계만 사진). 출납 ·
     「한 단계 되돌리기」 결과의 `moved` · `inserted` 는 다음 표 그리기에 한 번 싣고(`equipment_master_tab.VIEW_CARRY_KEY` →
     `grid_data(moved=, inserted=)`), 브라우저는 목록 지문이 그것으로만 바뀐 회차에 고름·기준 줄·스크롤을 지킨다(`keptView` —
@@ -532,7 +534,7 @@
     판정이 체크 상자 셋(「에러 없이 추가하려면」 설비명·공정소분류 + 필수 Y/N 셋 — 빈 초안 `blank_draft` 가 보관 N·기존설비 N·
     레이아웃표시 Y 로 채운다 — 과 **다른 칸 값 때문에 막는 칸**: Qual일정이 있는 신규 호기의 Qual상태(찼어도 그 줄에 남음)와 비어서
     막는 오류가 걸린 칸(좌표가 있는데 빈 크기 등, 잠긴 칸 빼고). 막대가 다 찼는데 「호기 추가」 가 막히지 않게 — 사용자 요구 「에러
-    없이 추가하는 최소 칸」 / 「가용대수에 세려면」 반입·Qual 일정·사용기준 HBM·EDP(`counts_for_capacity` — D13) / 「도면에
+    없이 추가하는 최소 칸」/ 「가용대수에 세려면」 반입·Qual 일정·사용기준 HBM·EDP(`counts_for_capacity` — D13) / 「도면에
     놓으려면」 동·층, 레이아웃표시 N 이면 없음)·칸 오류·잠금·「호기 추가」 막힘을 낸다. 칸 data 의 `required` 는 늘 필수인 칸(설비명·
     공정소분류·Y/N 셋)만이다(브라우저가 「호기 추가」 를 켜고 누를 때 만진 표지를 줌). 칸 오류는 칸
     다듬기(`coerce_master_cell`) + 설비명 규칙 `space_layout_edit.check_new_unit_name`(Space 새 호기와 같은 규칙 — 대소문자만 다른
@@ -540,12 +542,12 @@
     `GridContext.floor_canvases`·`today`)를 편집본의 관련 행(설비명·Main 설비가 초안의 설비명·Main 설비와 같은 행 —
     `_related_rows`)과 초안 한 줄에 돌린 결과 가운데 초안 줄의 것이다(설비명이 비거나 걸리면 자리 이름으로 돌린다 — 빈 이름 줄은 저장
     정규화가 조용히 뺀다). 잠금은 낡은 세션 통째(`new_rows_locked`), 배치 잠금 회차의 자리 넷(묶음에 드는 모듈은 그 묶음 동·층),
-    있는 모듈 묶음에 드는 초안의 좌표·크기 넷(D9)이다. 「호기 추가」 는 출납 op `add`(`{"draftSeq", "draft", "propagate"}`) — 그
-    `draftSeq` 가 세션 초안 번호(`GridState.draft_seq` — 넣으면 그 번호 + 1 로 오른다)보다 작으면 **말없이 버린다**(개편 명세 6-4 —
-    두 번 누른 둘째 op 가 이름 겹침으로 거부되어 첫 op 의 성공 알림을 덮지 않게, 가져오기 뒤 옛 초안이 들지 않게). 받은
+    있는 모듈 묶음에 드는 초안의 좌표·크기 넷이다. 「호기 추가」 는 출납 op `add`(`{"draftSeq", "draft", "propagate"}`) — 그
+    `draftSeq` 가 세션 초안 번호(`GridState.draft_seq` — 넣으면 그 번호 + 1 로 오른다)보다 작으면 **말없이 버린다**(두 번 누른
+    둘째 op 의 이름 겹침 거부가 첫 op 의 성공 알림을 덮지 않게). 받은
     초안을 다시 보고 막히면 넣지 않고 그 까닭을 「새 호기」 칸 자리 거부 한 줄로, 아니면 편집본 설비 마스터 **끝**(행 차례는 공통 대장 내용)에 한 줄을 잇고
-    불러온 목록 맨 위에 두며 되돌리기 한 단계, `GridApplied.added` 에 (행 id, 설비명, 함께 넣기)를 싣는다. 가정 편집 회차면 결과 알림에
-    「공식 배치에는 자리 없이」(설계 Q1). 가져오기는 `copied_draft`(호기 정보 묶음 — 설비명·Main 설비 뺌 — 와 동·층·레이아웃표시,
+    불러온 목록 맨 위에 두며 되돌리기 한 단계, `GridApplied.added` 에 (행 id, 설비명)을 싣는다. 가정 편집 회차면 결과 알림에
+    「공식 배치에는 자리 없이」. 가져오기는 `copied_draft`(호기 정보 묶음 — 설비명·Main 설비 뺌 — 와 동·층·레이아웃표시,
     기존설비여부 N, 투자구분 기존 → 신규)·`copy_source`(같은 이름 → 앞부분 첫 줄)이고, 추가 뒤 초안은 `kept_draft`(공정소분류·동·층).
     칸 data 는 `new_unit_data`(칸 자리 번호의 오류·경고·잠금·체크 줄·초안 번호 `seq`·`checked`).
 - `src/capa_simulation/services/edit_grid.py` — 범용 편집 그리드(Components v2 — 화면 공통 계층의 같은 이름 컴포넌트)의 streamlit 을
