@@ -15,7 +15,8 @@
   읽으면 앞 세션이 그대로 산다. 같은 사람의 `open` 은 자물쇠로 줄을 세운다.
 - `save(person, body)` — 동기이고 자물쇠를 타지 않는다(`open` 이 마지막 저장을 기다리는 동안에도
   받는다). 차례표가 지금 것이고 판 번호(`rev`)가 머리보다 클 때만 받는다. 같거나 작은 번호는 다시
-  보냄 · 늦게 닿음이라 버리고 지금 값을 답한다. 판 안은 보지 않는다.
+  보냄 · 늦게 닿음이라 버리고 지금 값을 답한다. 판 안은 보지 않는다. 마지막 저장(`last`)은 그 창이
+  그 뒤로 아무것도 하지 않는 동안만 「떠났다」 이다 — 늦게 닿은 것이면 다음 저장 · 들어옴이 푼다.
 - `may_join(person, turn)` — 마을에 들어올 때의 차례표 확인. 차례표 없는 손님(12-14 탭)은 저장 중인
   창을 밀어내지 못한다.
 
@@ -37,7 +38,8 @@
 고쳐 올린다(그사이 남이 가졌으면 표를 둔다). 차례표 없는 세션은 표를 보기만 한다.
 
 **비우기.** 세션이 없고 다 올라간 뒤 `KEEP` 초가 지난 상자는 걷는다. 못 올린 상자와 전체가 쉬는
-동안의 상자는 걷지 않는다.
+동안의 상자는 걷지 않는다. 하루치만 못 올린 상자는 `DAY_TRIES` 번까지 쥔다 — 그 사람의 본 판은 이미
+S3 에 있다.
 
 **서버 시각**(`server_now`). 받은 답마다 서버 벽시계(UTC 밀리초)를 새로 찍어 싣는다 — PC 시계를 믿지
 않는 놀이가 쓴다. 거절 답 · 파일 · 로그에는 싣지 않는다.
@@ -76,6 +78,8 @@ WRITERS: Final = 2
 STEP_GAP: Final = 1.0
 PUT_GAP: Final = 15.0
 KEEP: Final = 60.0
+# 거절된 하루치 하나에 상자를 붙들어 두는 횟수(`PUT_GAP` 마다 한 번 — 5분).
+DAY_TRIES: Final = 20
 BACKOFF: Final = (5.0, 10.0, 20.0, 40.0, 60.0)
 # `save` 본문 상한 — 게임이 허락하는 가장 큰 판(UTF-16 글자 32,768)이 UTF-8 로 가장 커질 때보다
 # 크다(`frontend/village/rules/save.js` 의 `SAVE_MAX` 와 시험이 맞댄다).
@@ -204,10 +208,12 @@ class _Box(_Cargo):
     made: str | None = None
     save: bytes | None = None
     nick: str | None = None
-    # S3 에 닿은 파일 바이트와 그것을 적은 날(KST) — 하루치의 바탕. 못 올린 하루치는 (열쇠, 바이트).
+    # S3 에 닿은 파일 바이트와 그것을 적은 날(KST) — 하루치의 바탕. 못 올린 하루치는 (열쇠, 바이트),
+    # `day_tries` 는 그것이 거절된 수.
     stored: bytes | None = None
     stored_day: date | None = None
     daily: tuple[str, bytes] | None = None
+    day_tries: int = 0
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     # 지금 차례표를 쥔 창이 마지막 저장을 보냈나.
     released: asyncio.Event = field(default_factory=asyncio.Event)
@@ -489,6 +495,8 @@ class Shelf:
         if last:
             box.released.set()
             box.urgent = box.urgent or box.dirty
+        else:
+            box.released.clear()
         box.touched = self._clock()
         self._ensure_stepper()
         return Saved(box.rev, self._pause_step > 0 or box.rest_step > 0)
@@ -514,6 +522,7 @@ class Shelf:
         box = self._boxes.get(person)
         if box is None or turn != box.turn:
             return
+        box.released.clear()
         box.touched = self._clock()
         if box.nick != nick:
             box.nick = nick
@@ -680,6 +689,7 @@ class Shelf:
         day = box.stored_day
         if box.stored is not None and day is not None and day != village_saves.day_of(moment):
             box.daily = (village_saves.day_key(box.name, day.weekday()), box.stored)
+            box.day_tries = 0
 
     async def _put_day(self, box: _Box) -> None:
         """하루치를 올린다 — 그 객체만의 실패면 쥔 채 두고 본 판으로 간다."""
@@ -693,6 +703,7 @@ class Shelf:
             if isinstance(error, S3Failure) and village_saves.store_down(error):
                 raise
             self.tally.failed += 1
+            box.day_tries += 1
             _LOGGER.warning("텃밭마을 하루치 하나를 못 올렸습니다 — %s", _cause(error))
             return
         if box.daily is daily:
@@ -706,12 +717,13 @@ class Shelf:
             cargo.urgent = False
 
     def _sweep(self, now: float) -> None:
-        """비울 상자를 걷는다. `touched` 는 세션이 있거나 못 올렸거나 쉬는 동안 따라 흘러, 그 뒤
-        `KEEP` 초를 잰다."""
+        """비울 상자를 걷는다(모듈 설명 비우기). `touched` 는 걷지 못할 까닭이 있는 동안 따라 흘러,
+        그 뒤 `KEEP` 초를 잰다."""
         for person, box in list(self._boxes.items()):
             busy = (
                 self._pause_step > 0
                 or box.dirty
+                or (box.daily is not None and box.day_tries < DAY_TRIES)
                 or box.putting
                 or box.reading is not None
                 or box.lock.locked()

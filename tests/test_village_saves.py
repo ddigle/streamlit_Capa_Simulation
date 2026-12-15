@@ -176,6 +176,7 @@ def test_a_save_file_round_trips_with_the_same_save_bytes() -> None:
         _file(made=""),
         _file(made=None),
         _file(made="x" * 65),
+        _file().replace(b"ticket-a", b"\\ud800"),
         _file(save=None),
         _file(save=[]),
         _file(save={"v": 1}),
@@ -196,6 +197,7 @@ def test_an_out_of_shape_file_is_broken_and_its_error_keeps_no_text(body: bytes)
 def test_a_hand_restored_file_reads_and_a_bad_nick_only_loses_the_nick() -> None:
     restored = V.read_save(b"\xef\xbb\xbf" + _file(made="restore-202612151130"))
     assert restored.made == "restore-202612151130" and restored.name == "감자"
+    assert V.read_save(_file(made="되살림-1")).made == "되살림-1"
     for nick in (None, 3, "", ["감자"]):
         read = V.read_save(_file(name=nick))
         assert read.name is None and json.loads(read.save) == SAVE
