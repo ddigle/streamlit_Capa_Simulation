@@ -15,8 +15,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
-import '../calculation_result/calc.css'
-import { ProcessPicker, type PickerTexts } from '../calculation_result/ProcessPicker.tsx'
+import { SharedProcessPicker } from '../../shell/processField.tsx'
 import {
   block,
   bundleTab,
@@ -80,7 +79,6 @@ export default function AvailableEquipmentStatus() {
   const shared = useSharedProcess((state) => state.values)
   const sharedOrigin = useSharedProcess((state) => state.origin)
   const asked = useMemo<ExploreQuery>(() => ({ ...explore, processes: shared, origin: sharedOrigin }), [explore, shared, sharedOrigin])
-  const [picking, setPicking] = useState(false)
   // 첫 데이터 안내 단추 — 설비 마스터 탭으로 가 「엑셀·CSV로 한꺼번에」 팝업을 연다(지금 _open_master_import).
   const [, setImportAsk] = useScreenValue(SCREEN, IMPORT_ASK, false)
   const [seen, setSeen] = useState<ReadonlySet<TabId>>(() => new Set([tab]))
@@ -148,7 +146,6 @@ export default function AvailableEquipmentStatus() {
     summaryData,
     `${SCREEN}@Summary/process`,
   )
-  const picker = block<PickerTexts>(summaryData, `${SCREEN}@Summary/picker`)
   const firstData = block<FirstDataBlock>(summaryData, `${SCREEN}@Summary/first_data`)
   const appRevision = revision
   const appPeriod = period
@@ -166,20 +163,6 @@ export default function AvailableEquipmentStatus() {
     if (mainVisible && processRow?.options.length) sharedProcessStore.getState().noteDrawn(processRow.screen, 'multi', processRow.options)
   }, [mainVisible, processRow])
   useEffect(() => () => appStore.getState().forgetConditions(SCREEN), [])
-  // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 판을 띄운다 — Main 을 볼 때만(숨은 화면은 <Activity> 가
-  // effect 를 걷는다).
-  useEffect(() => {
-    if (!mainVisible) return
-    const onClick = (event: MouseEvent) => {
-      const target = (event.target as Element | null)?.closest?.('[data-key="sidebar_process_field"]')
-      if (!target) return
-      event.preventDefault()
-      setPicking(true)
-    }
-    document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
-  }, [mainVisible])
-
   const markDirty = useCallback(
     (which: TabId) => (value: boolean) => setDirty((current) => (current[which] === value ? current : { ...current, [which]: value })),
     [],
@@ -213,25 +196,7 @@ export default function AvailableEquipmentStatus() {
       {gap ? <GapConditions data={gapView.data} explore={explore} setExplore={setExplore} picks={gapPicks} setPicks={setGapPicks} /> : null}
       {gap ? <GapProcessPicker row={gapRow} picks={gapPicks} setPicks={setGapPicks} /> : null}
       <CutoffDialog open={dialog} onClose={() => setDialog(false)} />
-      {picking && mainVisible && picker && processRow && !processRow.disabled ? (
-        <ProcessPicker
-          texts={picker}
-          options={processRow.options}
-          labels={processRow.texts}
-          selected={processRow.selected}
-          onApply={(chosen) =>
-            sharedProcessStore
-              .getState()
-              .applyFromScreen(
-                chosen,
-                processRow.options,
-                processRow.screen,
-                Object.fromEntries(processRow.options.map((option, index) => [option, processRow.texts[index] ?? option])),
-              )
-          }
-          onClose={() => setPicking(false)}
-        />
-      ) : null}
+      {mainVisible && processRow ? <SharedProcessPicker row={processRow} screen={processRow.screen} /> : null}
       {failed ? (
         <div className="capa-data-error" role="alert">
           {(failed instanceof ApiError ? failed.detail : null) ?? TEXT.failed}

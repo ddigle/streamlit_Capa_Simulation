@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StartCheckBody, type StartCheck } from '../../screens/admin_area/StartCheck.tsx'
-import { ProcessPicker } from '../../screens/calculation_result/ProcessPicker.tsx'
 import { LevelDialog } from '../../screens/required_shortening/dialogs.tsx'
+import { ProcessPicker } from './ProcessPicker.tsx'
 
 afterEach(() => {
   cleanup()
@@ -57,8 +57,7 @@ describe('칸 하나짜리 팝업의 Enter', () => {
 describe('공용 공정 판의 Esc', () => {
   it('찾기 글이 있으면 첫 Esc 는 글만 지우고(키를 막음) 다음 Esc 가 닫기 요청으로 간다', () => {
     const onClose = vi.fn<() => void>()
-    const texts = { title: '공정', icon: 'filter_alt', search: '찾기', search_label: '공정 찾기', all: '전체', apply: '적용', none: '없음', count: '선택 {n} / {total}' }
-    render(<ProcessPicker texts={texts} options={['DEMO_P01', 'DEMO_P02']} labels={['DEMO_P01', 'DEMO_P02']} selected={[]} onApply={() => undefined} onClose={onClose} />)
+    render(<ProcessPicker options={['DEMO_P01', 'DEMO_P02'].map((value) => ({ value, label: value }))} selected={[]} onApply={() => undefined} onClose={onClose} />)
     const search = screen.getByLabelText('공정 찾기') as HTMLInputElement
     search.focus()
     fireEvent.change(search, { target: { value: 'P02' } })

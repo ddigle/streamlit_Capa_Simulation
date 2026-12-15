@@ -163,7 +163,6 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/available_equipment_status/MasterGrid.tsx',
       'screens/available_equipment_status/NewUnit.tsx',
       'screens/available_equipment_status/UnitDetail.tsx',
-      'screens/calculation_result/ProcessPicker.tsx',
       'screens/constraint_simulation/widgets.tsx',
       'screens/home/BottleneckKeys.tsx',
       'screens/process_capa_detail/ConditionCard.tsx',
@@ -198,7 +197,6 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/available_equipment_status/MasterGrid.tsx',
       'screens/available_equipment_status/UnitDetail.tsx',
       'screens/available_equipment_status/controls.tsx',
-      'screens/calculation_result/ProcessPicker.tsx',
       'screens/calculation_result/controls.tsx',
       'screens/community/frameInput.ts',
       'screens/constraint_simulation/widgets.tsx',
@@ -235,7 +233,6 @@ export const APP_KEYS: readonly AppKeyRow[] = [
     where: [
       ...GRID_FILES,
       'screens/available_equipment_status/Loader.tsx',
-      'screens/calculation_result/ProcessPicker.tsx',
       'screens/home/BottleneckKeys.tsx',
       'screens/scenario_management/ListGrid.tsx',
       'screens/space_status/widgets.tsx',

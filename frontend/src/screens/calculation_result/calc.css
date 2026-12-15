@@ -138,16 +138,6 @@
 .calc-button-wide {
   width: 100%;
 }
-.calc-button-primary {
-  border-color: var(--capa-accent);
-  background: var(--capa-accent);
-  color: var(--capa-accent-text);
-}
-.calc-button-primary:hover,
-.calc-button-primary:focus-visible {
-  color: var(--capa-accent-text);
-  filter: brightness(1.05);
-}
 .calc-download {
   position: relative;
 }
@@ -482,9 +472,6 @@
 .calc-expander-body {
   padding: 4px 12px 12px;
 }
-
-/* ---------------------------------------------------------------- 공용 공정 판(process_field 팝업) */
-
 
 @media (max-width: 767.98px) {
   .calc-heading-title {

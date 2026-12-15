@@ -93,7 +93,6 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'screens/available_equipment_status/CutoffDialog.tsx CutoffDialog': 'eq 없음',
   'screens/available_equipment_status/ImportDialog.tsx ImportDialog': 'stl 붙여넣기',
   'screens/available_equipment_status/SaveHistory.tsx SaveHistory': 'stl lg',
-  'screens/calculation_result/ProcessPicker.tsx ProcessPicker': 'calc 없음',
   'screens/home/HomeDialogs.tsx KeyProcessDialog': 'home sm',
   'screens/home_settings/index.tsx HomeSettingsDialog': 'hs 없음',
   'screens/load_conversion/dialogs.tsx PasteDialog': 'st 붙여넣기',
@@ -118,7 +117,6 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
 /** 옛 겉과 함께만 여는 탈출구를 쓰는 자리(속성 이름까지). */
 const LEGACY_HATCHES = [
   'screens/available_equipment_status/CutoffDialog.tsx closeLabel',
-  'screens/calculation_result/ProcessPicker.tsx onKeyDown',
   'screens/load_conversion/dialogs.tsx closeLabel',
   'screens/reference_data/pickers.tsx onKeyDown',
   'screens/required_shortening/qual.tsx width',

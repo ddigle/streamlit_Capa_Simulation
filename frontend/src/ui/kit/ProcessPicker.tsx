@@ -28,6 +28,11 @@ export type ProcessOption = {
   tips?: { on: string; off: string } | undefined
 }
 
+/** 원본 공정명과 보이는 글자 두 목록(서버가 같은 차례로 싣는다) → 선택지. 글자가 없으면 원본. */
+export function processOptions(values: readonly string[], labels: readonly string[] | undefined): ProcessOption[] {
+  return values.map((value, index) => ({ value, label: labels?.[index] ?? value }))
+}
+
 /** 「전체」 자리 — outer: 바깥 거름을 지우고 닫는다(지울 것이 없으면 잠김), draft: 판의 고름만 비운다(이름을 따로 준다 — 「적용」 이 보낸다). */
 export type ProcessClear = { kind: 'outer'; ready: boolean; run: () => void } | { kind: 'draft'; label: string }
 

@@ -16,7 +16,6 @@ const TEXTS = {
   placeholder: '선택',
   select_all: '전체 선택',
   heatmap: '히트맵',
-  picker: { title: '공정', icon: 'filter_alt', search: '찾기', search_label: '공정 찾기', all: '전체', apply: '적용', none: '없음', count: '선택 {n} / {total}' },
 }
 
 const LIST = { title: 'DEMO 제외 목록', file: 'demo_list.csv', index: 0, columns: [{ name: '공정', label: '공정' }], rows: [['DEMO-공정 A']], height: 'content' }

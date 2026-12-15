@@ -38,9 +38,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { noteFloorDraftPending } from '../../state/spaceFloorDraft.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
-import { ProcessPicker } from '../calculation_result/ProcessPicker.tsx'
-// 공용 공정 판 꼴(calc- 접두 규칙만 — 다른 화면에 닿지 않는다).
-import '../calculation_result/calc.css'
+import { SharedProcessPicker } from '../../shell/processField.tsx'
 import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
 import { LevelDialog } from '../required_shortening/dialogs.tsx'
 import { FIRST_ASK, type Ask as ShorteningAsk } from '../required_shortening/api.ts'
@@ -252,7 +250,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   // 공용 공정 값(B7) — 이 화면 선택지에 있는 것만 서버가 도면에 건다(지금 render_process_filter · _space_rows).
   const processes = useSharedProcess((state) => state.values)
   const processOrigin = useSharedProcess((state) => state.origin)
-  const [picking, setPicking] = useState(false)
   // 주소 낱말 `?floor=` 를 연 층에 맞춘다 — 탭을 옮겼다 돌아오면(<Activity> 가 효과를 다시 돌린다) 껍데기가 화면 path 만
   // 적은 주소에 연 층을 다시 단다(새로고침 · 즐겨찾기로 그 층이 열린다 — 지금 화면 FLOOR_PARAM).
   useEffect(() => {
@@ -424,17 +421,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)
   }, [readsCommon, resting])
-  // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 공용 공정 판을 띄운다 — 보일 때만 귀 기울인다.
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      const found = (event.target as Element | null)?.closest?.('[data-key="sidebar_process_field"]')
-      if (!found) return
-      event.preventDefault()
-      setPicking(true)
-    }
-    document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
-  }, [])
   const summary = useDraftSummary(canEdit && Boolean(meta))
   // 도면 답이 편집본을 다시 세웠거나(남의 저장 — 번호 · 세대가 바뀜) 층 배치 편집 잠김이 바뀌었으면 저장 안 한 배치 상자 재료도
   // 다시 받는다(「배치 저장 잠김」 · 한 단계 불러오기 · 다시 얹은 건수). 표지마다 한 번만 — 상자 답이 표지를 바꾸지 않아 되돌지
@@ -1122,19 +1108,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           {conditions}
         </div>
       )}
-      {picking && processRow && !processRow.disabled ? (
-        <ProcessPicker
-          texts={processRow.picker}
-          options={processRow.options}
-          labels={processRow.texts}
-          selected={processRow.selected}
-          onApply={(chosen) => {
-            sharedProcessStore.getState().applyFromScreen(chosen, processRow.options, processRow.screen)
-            setPicking(false)
-          }}
-          onClose={() => setPicking(false)}
-        />
-      ) : null}
+      {processRow ? <SharedProcessPicker row={processRow} screen={processRow.screen} /> : null}
       {screen?.pending ? (
         // 호기 없는 화면의 본문 머리 — 제목(아이콘 · 풍선) + 점선 「설비 운영 DB 연결 대기」(지금 render_pending_source).
         <div className="capa-space-pending" data-testid="capa-space-pending">

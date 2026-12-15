@@ -109,7 +109,7 @@ describe('고르기 판 — 맨 앞 「전체 합계」 타일', () => {
     fireEvent.click(field())
     const tiles = screen.getAllByRole('option').map((tile) => tile.textContent)
     expect(tiles.map((text) => text?.replace(/^(check|remove)/, ''))).toEqual(['전체 합계', 'Saw 공정', 'DA 공정', 'Mold 공정'])
-    expect(document.querySelector('.calc-picker-count')?.textContent).toBe('3개 공정')
+    expect(document.querySelector('.kit-proc-count')?.textContent).toBe('3개 공정')
     fireEvent.click(screen.getByRole('option', { name: /DA 공정/ }))
     expect(field().textContent).toBe('DA')
     fireEvent.click(field())

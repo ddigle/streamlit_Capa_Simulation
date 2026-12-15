@@ -200,7 +200,6 @@ export type ProcessRow = ConditionRow & {
   texts: string[]
   selected: string[]
   missing: string[]
-  picker: { title: string; icon: string; search: string; search_label: string; all: string; apply: string; none: string; count: string }
 }
 
 export type ScreenView = {
