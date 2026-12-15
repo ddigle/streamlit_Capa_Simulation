@@ -215,8 +215,9 @@ describe('「Capa 요약」 링크 — 상세 B/N 접힌 순위(NB-HOME-LINK 나
     return <div className="capa-home-bn-fold" data-side="labels" data-open={open ? 'yes' : 'no'} />
   }
 
-  /** 접힌 판은 이미 굴림 끝(scrollTop 1244) — 본문 그릇 위 84 · 높이 816, 접기 그릇 위 483, 상세 B/N 짝 빈 칸 위 450. */
-  function deepScreen(item: SummaryLinkSpan, fold: FoldBlock | undefined) {
+  /** 접힌 판은 이미 굴림 끝(scrollTop 1244) — 본문 그릇 위 84 · 높이 816, 접기 그릇 위 483, 상세 B/N 짝 빈 칸 위 450. 구획 제목 띠는
+   *  붙는 꼴(sticky) · 높이 40 이 기본이고, band 가 null 이면 붙지 않는 띠(굴려 지나감)다. */
+  function deepScreen(item: SummaryLinkSpan, fold: FoldBlock | undefined, band: number | null = 40) {
     const view = render(
       <div className="capa-screen">
         <div className="capa-rail-frame">
@@ -246,6 +247,9 @@ describe('「Capa 요약」 링크 — 상세 B/N 접힌 순위(NB-HOME-LINK 나
     box.getBoundingClientRect = () => ({ top: 84 }) as DOMRect
     frame.getBoundingClientRect = () => ({ top: 483 }) as DOMRect
     spacer.getBoundingClientRect = () => ({ top: 450 }) as DOMRect
+    const head = view.container.querySelector('[data-key=bottleneck_title_row]') as HTMLElement
+    head.getBoundingClientRect = () => ({ top: 410, height: band ?? 40 }) as DOMRect
+    if (band !== null) head.style.position = 'sticky'
     const press = () => {
       vi.mocked(landing).mockReturnValueOnce(60)
       fireEvent.click(view.container.querySelector('.capa-summary-link') as HTMLButtonElement)
@@ -254,8 +258,9 @@ describe('「Capa 요약」 링크 — 상세 B/N 접힌 순위(NB-HOME-LINK 나
   }
 
   const unfolded = () => readScreenValue(SCREEN, BN_UNFOLD, false)
-  // 15위 줄 가운데 483 + 40 + 14.5 × 29 = 943.5 → 붙는 띠(60) 밑 보이는 몫 가운데 84 + 60 + (816 − 60) / 2 = 522 에.
-  const CENTER_15 = 1244 + 943.5 - 522
+  // 15위 줄 가운데 483 + 40 + 14.5 × 29 = 943.5 → 붙는 자리(60)에 붙은 구획 제목 띠(40) 밑 보이는 몫 가운데
+  // 84 + 60 + 40 + (816 − 60 − 40) / 2 = 542 에.
+  const CENTER_15 = 1244 + 943.5 - 542
 
   beforeEach(() => screenValues.setState({ values: {} }))
 
@@ -276,6 +281,13 @@ describe('「Capa 요약」 링크 — 상세 B/N 접힌 순위(NB-HOME-LINK 나
     press()
     expect(unfolded()).toBe(true)
     expect(calls.box).toEqual([{ top: CENTER_15, behavior: 'smooth', open: 'yes' }])
+  })
+
+  it('구획 제목 띠가 붙지 않는 꼴이면 띠 높이를 빼지 않는다 — 붙는 자리(landing) 밑 보이는 몫 가운데로', () => {
+    const { calls, press } = deepScreen(DEEP, FOLD, null)
+    press()
+    // 84 + 60 + (816 − 60) / 2 = 522.
+    expect(calls.box).toEqual([{ top: 1244 + 943.5 - 522, behavior: 'smooth', open: 'yes' }])
   })
 
   it('1 – 10위 칸 · 순위 없는 옛 응답 · 접기 덩이 없음은 지금과 같다 — 구획 짝 빈 칸을 landing 자리로, 펼치지 않음', () => {

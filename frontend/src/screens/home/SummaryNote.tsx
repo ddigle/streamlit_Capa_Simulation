@@ -56,9 +56,17 @@ export function summaryTipText(item: SummaryLinkSpan): string {
   return head + parts.map((part) => part.text).join(' · ')
 }
 
+/** 구획 제목 띠가 붙는 자리(landing) 밑으로 덮는 높이 — 띠가 붙는 꼴(sticky)일 때만 띠 높이, 아니면 0(띠가 굴려 지나간다). */
+function bandCover(head: Element | null): number {
+  if (!head || getComputedStyle(head).position !== 'sticky') return 0
+  const height = head.getBoundingClientRect().height
+  return Number.isFinite(height) ? Math.max(0, height) : 0
+}
+
 /** 접힌 순위 칸이면 펼치고 그 순위 줄 가운데를 붙는 띠 밑 보이는 몫 가운데로 — 했으면 true, 1 – 10위 · 접기가 없는 판 · 옛 응답이면
  *  false(구획 머리로). 펼침은 그려 둔 뒤에 잰다 — 접힌 판은 이미 굴림 끝이라 그리기 전에 굴리면 옛 끝에 걸린다. 줄 자리는 서버 접는
- *  자리(머리 · 줄 높이)로 센다 — 받은 그림 줄 차례 그대로다. */
+ *  자리(머리 · 줄 높이)로 센다 — 받은 그림 줄 차례 그대로다. 보이는 몫은 붙은 구획 제목 띠의 아래끝(붙는 자리 + 띠 높이)부터 본문
+ *  그릇 아래끝까지다. */
 function unfoldTo(from: HTMLElement, box: HTMLElement, head: Element | null, item: SummaryLinkSpan, fold: FoldBlock | undefined, behavior: ScrollBehavior): boolean {
   const rank = item.rank
   if (item.section !== 'bottleneck' || !fold || rank == null || rank <= fold.fold_rank || fold.ranks <= fold.fold_rank) return false
@@ -66,8 +74,8 @@ function unfoldTo(from: HTMLElement, box: HTMLElement, head: Element | null, ite
   const frame = from.closest('.capa-home')?.querySelector<HTMLElement>('.capa-home-bn-fold[data-side=labels]')
   if (!frame) return false
   const center = frame.getBoundingClientRect().top + fold.head + (rank - 0.5) * fold.row
-  const land = landing(box, head)
-  const shown = box.getBoundingClientRect().top + land + (box.clientHeight - land) / 2
+  const cover = landing(box, head) + bandCover(head)
+  const shown = box.getBoundingClientRect().top + cover + (box.clientHeight - cover) / 2
   box.scrollTo({ top: Math.max(0, box.scrollTop + center - shown), behavior })
   return true
 }
