@@ -390,6 +390,24 @@ def _both_themes(app: Starlette, config: dict[str, Any]) -> dict[str, Any]:
     return bodies
 
 
+def test_heatmap_month_ticks_keep_the_current_size_in_both_themes(seeded: Starlette) -> None:
+    """확보율 히트맵의 달 눈금은 그림 칸 폭을 재어 눕거나 선다(`autotickangles`) — 어둠에서 글자가
+    커지면 좁은 창(1280)에서 세로로 서고 격자가 낮아진다. 그래서 달 눈금만 지금 크기이고, 그 밖의
+    글자(세로축 · 풍선)는 어둠 크기 그대로다."""
+    for mode in figures.MODES:
+        status, body, _raw = _get(seeded, f"{figures_path()}?theme={mode}")
+        assert status == 200, body
+        layout = body["data"]["blocks"][figures.HEATMAP_BLOCK]["layout"]
+        assert layout["xaxis"]["autotickangles"] == [0, -90]
+        # 그림이 제 크기를 적지 않으므로 견본 값이 그대로 그려진다.
+        assert "tickfont" not in layout["xaxis"]
+        baked = layout["template"]["layout"]
+        assert baked["xaxis"]["tickfont"]["size"] == figure_look.streamlit_look(mode).tick_size
+        look = figure_look.figure_look(mode)
+        assert baked["yaxis"]["tickfont"]["size"] == look.tick_size
+        assert baked["hoverlabel"]["font"]["size"] == look.tick_size
+
+
 def test_heatmap_route_narrows_to_the_shared_process(seeded: Starlette) -> None:
     _status, whole, _raw = _get(seeded, figures_path())
     processes = whole["data"]["meta"]["processes"]
@@ -635,9 +653,11 @@ def test_heatmap_equals_the_current_app_in_both_themes(
             left, right = fp_core.figure_block(expected), fp_core.figure_block(payload)
             assert (left["data"], left["style"]) == (right["data"], right["style"]), mode
             assert _outside_template(payload) == _outside_template(expected), mode
-            assert payload["layout"]["template"] == figures.streamlit_template(
+            template = figures.streamlit_template(
                 expected["layout"]["template"], mode, font_color_set=True
             )
+            figure_look.keep_tick_size(template, mode, "xaxis")
+            assert payload["layout"]["template"] == template
             if out is not None:
                 (out / f"heatmap-{mode}.json").write_text(
                     json.dumps(payload, ensure_ascii=False), encoding="utf-8"

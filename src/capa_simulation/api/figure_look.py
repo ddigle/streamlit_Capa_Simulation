@@ -124,6 +124,13 @@ def figure_look(mode: Mode) -> FigureLook:
     )
 
 
+def keep_tick_size(template: dict[str, Any], mode: Mode, axis: str) -> None:
+    """구운 견본에서 그 축의 눈금 글자만 지금 앱 크기로 둔다 — 글자 폭과 칸 폭을 재어 눈금을
+    눕히거나 세우는 축(`autotickangles`)은 글자가 커지면 같은 창에서 눈금이 서고 그림 칸이
+    낮아진다."""
+    template["layout"][axis]["tickfont"]["size"] = streamlit_look(mode).tick_size
+
+
 @cache
 def series_colors(mode: Mode) -> Mapping[str, str]:
     """그림에 바로 적힌 계열 색(소문자) → 이 테마 색 차례의 색. 밝음은 빈 표(그대로 둔다)."""

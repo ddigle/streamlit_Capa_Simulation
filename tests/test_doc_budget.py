@@ -30,7 +30,7 @@ BUDGETS: dict[str, int] = {
     "docs/react/kit/k01-dialog.md": 1_767,
     "docs/react/kit/k02-edit-grid.md": 868,
     "docs/react/kit/k03-data-table.md": 416,
-    "docs/react/kit/k04-figure-frame.md": 1_035,
+    "docs/react/kit/k04-figure-frame.md": 1_103,
     "docs/react/kit/k05-button.md": 1_428,
     "docs/react/kit/k06-fields.md": 432,
     "docs/react/kit/k07-tabs.md": 281,

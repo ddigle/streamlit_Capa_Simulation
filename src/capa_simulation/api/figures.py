@@ -53,6 +53,7 @@ from capa_simulation.api.figure_look import (
     FigureLook,
     StreamlitTheme,
     figure_look,
+    keep_tick_size,
     plotly_layout,
     recolor_traces,
 )
@@ -413,6 +414,8 @@ def securement_heatmap(
     if figure is None:
         return HeatmapResult(start, end, None, shown)
     payload = figure_payload(figure, mode=mode, config=hover_chart_config())
+    # 달 눈금은 칸 폭을 재어 눕거나 선다 — 어둠 글자 크기로는 좁은 창(1280)에서 세로로 선다.
+    keep_tick_size(payload["layout"]["template"], mode, "xaxis")
     return HeatmapResult(start, end, payload, shown)
 
 
