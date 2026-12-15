@@ -153,6 +153,11 @@ export function floorParam(label: string): string {
   return label.trim().replace(/\s+/, '-')
 }
 
+/** 그려 둔 도면의 층(주소 낱말) — 층을 옮기는 동안은 떠나온 층의 도면이 서 있어 연 층과 다르다. 층 도면이 아니면 null. */
+function drawnFloorOf(data: Readonly<Record<string, unknown>> | undefined): string | null {
+  return data?.['scope'] === 'floor' && typeof data['floor'] === 'string' ? floorParam(data['floor']) : null
+}
+
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
@@ -450,6 +455,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     }
   }, [floorLayerMeta, target, drawing.isPlaceholderData, chips, setChips, picked, setPicked, screenLayer])
 
+  // 누른 호기는 필요 단축 칸만 쓴다 — 그 보기가 쉬는 동안(다른 색 기준 · 배치 편집)에는 풀어 둔다(지금 앱과 같다). 섬은 그 동안 누름을 보내지 않으므로
+  // 남겨 두면 다시 켤 때 낡은 호기가 도면의 고르기를 덮는다. 다시 켜면 섬이 지금 고른 호기를 한 번 보낸다.
+  const picksRest = !readsCommon || editing
+  useEffect(() => {
+    if (picksRest && picked) setPicked(null)
+  }, [picksRest, picked, setPicked])
+
   // 조회 조건 패널의 목표 확보율 값 칸 — 누르면 이 화면 팝업(보기가 쉬는 배치 편집 중에는 열지 않는다).
   const resting = screenLayer?.resting ?? false
   useEffect(() => {
@@ -703,10 +715,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       }
       const value = record(event.value)
       if (event.name === 'pick') {
-        // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`).
-        if (!value || value['epoch'] !== epoch || target.scope !== 'floor') return
+        // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`). 연 층이 아니라 그린 층의
+        // 것으로 쥔다 — 층을 옮기는 동안 떠나온 층의 도면에서 누른 호기가 새 층 물음에 섞이지 않는다.
+        const floor = drawnFloorOf(call?.data)
+        if (!value || value['epoch'] !== epoch || floor === null) return
         const id = typeof value['id'] === 'string' && value['id'].trim() ? value['id'].trim() : null
-        setPicked({ floor: target.floor, unit: id, now: id !== null })
+        setPicked({ floor, unit: id, now: id !== null })
       } else if (event.name === 'navigate') {
         if (!value || value['epoch'] !== epoch || typeof value['target'] !== 'string') return
         const param = floorParam(value['target'])
@@ -1279,7 +1293,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           panel={floorLayerMeta.panel}
           onChip={(value) => setChips({ ...chips, [target.floor]: { value, level: value ? (screenLayer?.level.value ?? null) : null } })}
           onPick={(unit) => {
-            setPicked({ floor: target.floor, unit, now: true })
+            setPicked({ floor: drawnFloorOf(call?.data) ?? target.floor, unit, now: true })
             if (show3d) leave3d()
           }}
           onOpenBoard={openBoard}

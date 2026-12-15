@@ -1,6 +1,6 @@
 // Purpose: 시험 — Space 현황 화면.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { watchFetch } from '../../api/writeWatch.ts'
 import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
@@ -1502,17 +1502,27 @@ describe('색 기준 「필요 단축」 — 도면에서 누른 호기', () => 
   /** 필요 단축을 고른 층 보기에 선 섬(흉내) — 누름은 실제 섬과 같이 사건(setTriggerValue)으로만 온다. */
   async function shortFloor() {
     screenValues.setState({ values: { 'space_status::basis': SHORT } })
-    // 서버는 실어 보낸 누른 호기를 그대로 답한다(그 층에 있는 호기라 풀지 않는다).
+    // 서버는 그린 층을 도면 data 에 싣고, 실어 보낸 누른 호기를 그대로 답한다(그 층에 있는 호기라 풀지 않는다). `hold` 한 층의 답은 붙든다.
     const answer = vi.mocked(fetch).getMockImplementation()
     if (!answer) throw new Error('흉내 답이 없다')
+    const late = new Map<string, Promise<void>>()
     vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const floor = /\/space\/floors\/([^/?]+)\/view/.exec(String(input))?.[1]
       const response = await answer(input, init)
+      if (!floor) return response
+      await late.get(floor)
       const picked = new URL(String(input), 'http://x').searchParams.get('picked')
-      if (!picked || !String(input).includes('/space/floors/')) return response
-      const body = (await response.json()) as { data: { meta: { layer: Record<string, unknown> } } }
-      body.data.meta.layer['picked'] = picked
+      const body = (await response.json()) as { data: { editor: { data: Record<string, unknown> }; meta: { layer?: Record<string, unknown> } } }
+      Object.assign(body.data.editor.data, { scope: 'floor', floor: floor.replace('-', ' ') })
+      if (picked && body.data.meta.layer) body.data.meta.layer['picked'] = picked
       return envelope(body.data)
     })
+    /** 그 층의 답을 붙든다 — 돌려준 함수를 부르면 온다. */
+    const hold = (floor: string) => {
+      let open: () => void = () => undefined
+      late.set(floor, new Promise<void>((resolve) => (open = resolve)))
+      return open
+    }
     const made = setup('C1-2F')
     await waitFor(() => expect(made.view.getByTestId('capa-space-layer-panel')).toBeTruthy())
     await waitFor(() => expect(made.calls.at(-1)?.data['epoch']).toBe('viewer|C1-2F|1'))
@@ -1523,7 +1533,12 @@ describe('색 기준 「필요 단축」 — 도면에서 누른 호기', () => 
       })
     const asked = () => requested.filter((line) => line.includes('/space/floors/C1-2F/view') && line.includes('picked='))
     const held = () => screenValues.getState().values['space_status::layer.picked'] ?? null
-    return { ...made, press, asked, held }
+    /** 층 고르기 칸으로 그 층을 연다(답은 기다리지 않는다). */
+    const jump = async (label: string) => {
+      fireEvent.mouseDown(made.view.getByTestId('capa-space-floor'))
+      fireEvent.mouseDown(await waitFor(() => made.view.getByRole('button', { name: label })))
+    }
+    return { ...made, press, asked, held, hold, jump }
   }
 
   it('도면의 호기를 누르면 그 호기를 이번 누름으로 싣고, 빈 곳을 누르면 푼다', async () => {
@@ -1543,5 +1558,49 @@ describe('색 기준 「필요 단축」 — 도면에서 누른 호기', () => 
     await new Promise((resolve) => setTimeout(resolve, 30))
     expect(asked()).toEqual([])
     expect(held()).toBeNull()
+  })
+
+  it('다른 색 기준이나 배치 편집으로 보기가 쉬면 누른 호기를 푼다 — 다시 켠 물음에 옛 호기가 실리지 않는다', async () => {
+    const { view, calls, press, asked, held } = await shortFloor()
+    const pressed = async () => {
+      await press({ epoch: 'viewer|C1-2F|1', id: 'DEMO-PBD-035' })
+      await waitFor(() => expect(held()).toEqual({ floor: 'C1-2F', unit: 'DEMO-PBD-035', now: false }))
+    }
+    // 색 기준 왕복.
+    await pressed()
+    let before = asked().length
+    fireEvent.click(view.getByLabelText('공정구분'))
+    await waitFor(() => expect(held()).toBeNull())
+    fireEvent.click(view.getByLabelText(SHORT))
+    await waitFor(() => expect(view.getByTestId('capa-space-layer-panel')).toBeTruthy())
+    expect(asked()).toHaveLength(before)
+    expect(held()).toBeNull()
+    // 배치 편집 왕복.
+    await pressed()
+    before = asked().length
+    for (const mode of ['edit', 'view']) {
+      fireEvent.click(view.getByTestId('capa-space-edit'))
+      await waitFor(() => expect(calls.at(-1)?.data['mode']).toBe(mode))
+      expect(held()).toBeNull()
+    }
+    await waitFor(() => expect(view.getByTestId('capa-space-layer-panel')).toBeTruthy())
+    expect(asked()).toHaveLength(before)
+  })
+
+  it('층을 옮기는 동안 떠나온 층의 도면 · 목록에서 누른 호기는 그 층의 것으로 쥔다 — 새 층 물음에 섞이지 않는다', async () => {
+    const { view, calls, press, held, hold, jump } = await shortFloor()
+    const asked = () => requested.filter((line) => line.includes('/space/floors/C1-1F/view'))
+    const open = hold('C1-1F')
+    await jump('C1 1F')
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    expect(calls.at(-1)?.data['floor']).toBe('C1 2F')
+    await press({ epoch: 'viewer|C1-2F|1', id: 'DEMO-PBD-047' })
+    expect(held()).toMatchObject({ floor: 'C1-2F', unit: 'DEMO-PBD-047' })
+    fireEvent.click(within(view.getByTestId('capa-space-layer-rows')).getByText('DEMO-PBD-035'))
+    expect(held()).toMatchObject({ floor: 'C1-2F', unit: 'DEMO-PBD-035' })
+    act(() => open())
+    await waitFor(() => expect(calls.at(-1)?.data['floor']).toBe('C1 1F'))
+    expect(asked()).toHaveLength(1)
+    expect(asked()[0]).not.toContain('picked=')
   })
 })
