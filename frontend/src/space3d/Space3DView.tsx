@@ -914,15 +914,16 @@ export default function Space3DView(props: Space3DViewProps) {
 
   // 「보던 설비」 — 3D 를 끄는 화면이 묻는다. 데이터 창이 말하는 설비(걷기는 바라본 것 · 둘러보기는 고른 것)이고, 도면에서 데려온 자리에서 아직 움직이지
   // 않았으면 데려온 설비다(설 곳이 없었거나 그 앞에서 다른 설비가 먼저 눈에 든 때에도). 그림이 서기 전에는 본 것이 없어 데려온 설비만 있다.
-  // 장면에서 빠진 설비는 돌려주지 않는다.
+  // 장면에서 빠진 설비는 돌려주지 않는다 — 데려온 설비가 새 답(날 넘김 등)에서 빠졌으면 선 자리 그대로여도 데이터 창이 말하는 설비다.
   const { lookedRef } = props
   useLayoutEffect(() => {
     if (!lookedRef) return
     const looked = (): string | null => {
       const drawn = viewerRef.current !== null
       const still = !drawn || bringRef.current !== null || (modeRef.current === 'walk' && poseRef.current === restRef.current)
-      const id = still && soughtRef.current !== null ? soughtRef.current : drawn ? shownRef.current : null
-      return sceneRef.current.units.some((item) => item.id === id) ? id : null
+      const here = (id: string | null) => id !== null && sceneRef.current.units.some((item) => item.id === id)
+      if (still && here(soughtRef.current)) return soughtRef.current
+      return drawn && here(shownRef.current) ? shownRef.current : null
     }
     lookedRef.current = looked
     return () => {

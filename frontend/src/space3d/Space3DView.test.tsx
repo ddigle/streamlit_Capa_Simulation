@@ -4034,4 +4034,30 @@ describe('도면과 잇기 — 고른 설비로 서고, 보던 설비를 돌려�
     join({ seek: FIRST, lookedRef, onUnavailable: () => held.push(lookedRef.current?.() ?? null) })
     await waitFor(() => expect(held).toEqual([FIRST]))
   })
+
+  it('선 자리 그대로인데 데려온 설비가 새 답에서 빠지면 데이터 창에 뜬 설비를 돌려준다 — 뜬 것이 없으면 없음이다', async () => {
+    const { view, box, up, looked, props } = join({ seek: FIRST })
+    await up()
+    const stood = box().dataset['pose']
+    const items = demoFloor1FData()['items'] as Record<string, unknown>[]
+    const gone = items.find((item) => item['id'] === FIRST)
+    const left = items.filter((item) => item['id'] !== FIRST)
+    const answer = (next: Record<string, unknown>[], epoch: string) => view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), items: next, epoch }} />)
+    // 그 자리에 다른 설비가 들어온 날.
+    answer(
+      left.map((item) => (item['id'] === OTHER ? { ...item, x: gone?.['x'], y: gone?.['y'], w: gone?.['w'], h: gone?.['h'] } : item)),
+      'demo-c1-1f|2',
+    )
+    expect(box().dataset['pose']).toBe(stood)
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(OTHER)
+    expect(looked()).toBe(OTHER)
+    // 시선에 아무 설비도 없는 날.
+    answer(
+      left.filter((item) => item['id'] === OTHER),
+      'demo-c1-1f|3',
+    )
+    expect(box().dataset['pose']).toBe(stood)
+    expect(box().dataset['gaze']).toBe('')
+    expect(looked()).toBeNull()
+  })
 })
