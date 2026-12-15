@@ -130,6 +130,7 @@
     머리글은 39열이 다 있거나 옛 36열·옛 38열(`시나리오 메모` 만 없음) 꼴일 때만 알림과 함께 넘기고 그 밖에는 막는다.
   - 편집본에 없는 설비명(새 호기)은 새 호기에 필요한 열(선택 컬럼 밖)이 붙여넣은 표에 다 있어야 한다. 하나라도 없으면 검증 앞에서 거절한다 — 반만 채운 호기를 받지 않는다.
 - `src/capa_simulation/services/dashboard.py` — HOME 월별 집계와 B/N 월별 순위(Top 1·Top 5·상세)·Wafer Capa 를 낸다.
+  - 월 LOB 확보율은 그 달 B/N Capa ÷ 선행 반영 계획(`lob_bottleneck_rates` — 순위 · Top 5 · 상세는 공정 확보율).
   - HOME 의 Wafer 정의는 `home_aggregation_wafer_load` 하나다 — Dummy 계열(`product_type.DUMMY_SERIES_DIVISIONS_BY_PRODUCT_TYPE`)을
     뺀 원천 집계 기준이고, 월 합과 제품별 비중 분모가 같은 거른 프레임에서 묶인다(6장 「HOME 얹기」).
   - 계획 세부수량 차원은 제품정보 → `CUSTOM` → Stack(→ Customer)이다. 부품은 칸으로 그리지 않고 그림이 제품 칸 글에 녹인다

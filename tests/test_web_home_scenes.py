@@ -747,6 +747,21 @@ def test_the_advance_leaves_the_bottleneck_capa_alone_without_line_groups(scene:
     assert after["Density"]["y"][0] == pytest.approx(before["Density"]["y"][0] + 2.5)
     assert after["B/N 공정"]["y"] == pytest.approx(before["B/N 공정"]["y"])
 
+    # 막대 글(확보율 — 풍선 · 판정 색 · 과부족 보기가 같은 값)은 늘어난 계획을 따른다 — 그 달 B/N
+    # Capa ÷ 선행 반영 Density(2026-12-15 보드 NA-RULE 메모 답). 막대 높이는 그대로라 같은 높이에
+    # 더 낮은 확보율이 적힌다.
+    def rate_at(trace: dict[str, Any]) -> float:
+        row = next(row for row in trace["customdata"] if str(row[0]) == label)
+        return float(row[1])
+
+    plan_before, plan_after = before["Density"]["y"][0], after["Density"]["y"][0]
+    assert rate_at(after["B/N 공정"]) == pytest.approx(
+        rate_at(before["B/N 공정"]) * plan_before / plan_after
+    )
+    gap = traces(_blocks(scene.app, advance=1, lob_chart="gap"))["B/N 공정"]
+    at = next(i for i, row in enumerate(gap["customdata"]) if str(row[0]) == label)
+    assert gap["y"][at] == pytest.approx((rate_at(after["B/N 공정"]) - 1) * 100)
+
 
 # --------------------------------------------------------------------------- 그림 · 기준
 def test_the_lob_panel_border_closes_on_the_bottom_edge(scene: Scene) -> None:

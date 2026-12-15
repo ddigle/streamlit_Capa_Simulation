@@ -31,6 +31,11 @@ S.PKG 라인의 FRONT 공정은 B/O(Bond Out — CoW Bonder 스택인 Pre B/D·P
 (= 기존 계획 × 선행 전 확보율, `dashboard` 의 Capa 셈)이다. **선행은 B/N 순위만 바꿀 수 있고
 Capa 는 바꾸지 않는다.**
 
+**월 LOB 확보율은 그 달 B/N Capa ÷ 선행 반영 계획이다**(2026-12-15 보드 NA-RULE 메모 답 —
+`dashboard.lob_bottleneck_rates`). 막대 높이(Capa)는 그대로이고 막대 글 · 판정 색 · 과부족 보기 ·
+입장 Summary 가 늘어난 계획을 따른다 — FRONT 밖 공정이 B/N 인 달은 `확보율 × Capa 변동률` 이다.
+B/N 을 고르는 확보율(위 FRONT 만 곱한 값)은 그대로다.
+
 변동률은 **화면이 지금 쓰고 있는 계획**을 기준으로 잰다. EDP 를 뺀 화면이면 뺀 계획이
 기준이다. 그래야 어느 상태에서든 Capa 가 그대로이고, Density 의 증감이 입력한
 선행 B/O 와 정확히 같아진다 — 사용자가 넣은 숫자를 화면에서 그대로 확인할 수 있어야 한다.
@@ -190,12 +195,8 @@ def apply_advance_to_wafer(
     return result
 
 
-def _month_factor_and_targets(
-    frame: pd.DataFrame,
-    ratio: pd.DataFrame,
-    processes: Collection[str],
-) -> tuple[pd.Series, pd.Series]:
-    """행마다 (그 달 변동률, FRONT 공정(`processes` — 열쇠) 행인가).
+def _month_scale(frame: pd.DataFrame, ratio: pd.DataFrame) -> pd.Series:
+    """행마다 그 달 변동률.
 
     **변동률 표에 없는 달은 1 로 둔다.** 변동률은 월별 부하량에서 만드는데 확보율은 거기 없는 달을
     가질 수 있다 — 과거 구간을 공정별 확보율에만 넣고 월별 실적에는 넣지 않은 경우가 그렇다. 없는
@@ -203,21 +204,20 @@ def _month_factor_and_targets(
     """
     factor = ratio.set_index("생산계획년월")["변동률"]
     months = pd.to_numeric(frame["생산계획년월"], errors="coerce").astype("int64")
-    scale = months.map(factor).astype("float64").fillna(1.0)
+    return months.map(factor).astype("float64").fillna(1.0)
+
+
+def _month_factor_and_targets(
+    frame: pd.DataFrame,
+    ratio: pd.DataFrame,
+    processes: Collection[str],
+) -> tuple[pd.Series, pd.Series]:
+    """행마다 (그 달 변동률(`_month_scale`), FRONT 공정(`processes` — 열쇠) 행인가)."""
+    scale = _month_scale(frame, ratio)
     keys = set(processes)
     names = frame["공정"]
     targeted = [value for value in names.dropna().unique() if process_group_key(value) in keys]
     return scale, pd.Series(names.isin(targeted).to_numpy(dtype=bool), index=frame.index)
-
-
-def _advance_scale(
-    frame: pd.DataFrame,
-    ratio: pd.DataFrame,
-    processes: Collection[str],
-) -> pd.Series:
-    """행마다 곱할 변동률 — FRONT 공정 행만 그 달 변동률이고 나머지는 1 이다."""
-    scale, targeted = _month_factor_and_targets(frame, ratio, processes)
-    return scale.where(targeted, 1.0)
 
 
 def apply_advance_to_securement(
@@ -248,17 +248,18 @@ def apply_advance_to_securement(
 def apply_advance_to_required(
     securement_rate: pd.DataFrame,
     ratio: pd.DataFrame,
-    *,
-    processes: Collection[str],
 ) -> pd.DataFrame:
-    """선행 반영 소요대수 — FRONT 공정의 `소요대수` 를 그 달 변동률로 나눈다(`확보율 × 변동률` 과
-    짝이라 `가용 ÷ 소요` 가 선행 반영 확보율이다). 가용대수는 그대로다.
+    """선행 반영 소요대수 — **모든 공정**의 `소요대수` 를 그 달 변동률로 나눈다. 가용대수는 그대로라
+    `가용 ÷ 소요` 가 그 공정이 B/N 일 때의 월 LOB 확보율(`dashboard.lob_bottleneck_rates` — Capa ÷
+    선행 반영 계획)이다: FRONT 공정은 선행 반영 확보율, FRONT 밖 공정은 선행 전 확보율 × 변동률.
+    변동률 표에 없는 달은 그대로다.
 
     입장 화면 Summary 만 쓴다 — 선행을 켠 B/N 의 부족 대수를 막대 판정과 같은 소요로 센다. HOME 은
-    대수를 바꾸지 않는다.
+    대수를 바꾸지 않는다. B/N 순위는 확보율로 매기므로 이 칸이 순위를 바꾸지 않는다.
     """
     require_columns(securement_rate, ["생산계획년월", "공정", "소요대수"], "확보율")
     result = securement_rate.copy()
-    scale = _advance_scale(result, ratio, processes)
-    result["소요대수"] = pd.to_numeric(result["소요대수"], errors="coerce") / scale
+    result["소요대수"] = pd.to_numeric(result["소요대수"], errors="coerce") / _month_scale(
+        result, ratio
+    )
     return result
