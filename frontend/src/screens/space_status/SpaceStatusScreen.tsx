@@ -26,6 +26,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, use
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
 import { islandEdits, type IslandCommand, type IslandEdits, type IslandEvent, type ModuleLoader } from '../../space/bridge.ts'
+import { isLiveBasis } from '../../space/live.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { SPACE3D_CODES, SPACE3D_TEXT } from '../../space3d/texts.ts'
@@ -45,9 +46,11 @@ import { LevelDialog } from '../required_shortening/dialogs.tsx'
 import { FIRST_ASK, type Ask as ShorteningAsk } from '../required_shortening/api.ts'
 import '../required_shortening/shortening.css'
 import { FabLayerSummary, FloorLayerPanel, LayerCard, LayerStopMark, RestNote } from './LayerParts.tsx'
+import { LiveCard } from './LiveCard.tsx'
 import { SessionLineView } from './SessionLine.tsx'
 import {
   applyPath,
+  BASIS_HIDDEN,
   fetchSessionStamp,
   sheetCheckPath,
   refusalText,
@@ -108,6 +111,8 @@ const PAGE_TITLE = 'Space 현황'
 const SHORTENING_BASIS = '필요 단축'
 // 조회 조건 패널의 목표 확보율 줄(지금 target_level_field slug space_target).
 const LEVEL_SLUG = 'space_target'
+// 새 색 기준의 시드 수 — 「다시 만들기」 는 0 ~ 9999 를 하나씩 돈다.
+const SEED_COUNT = 10_000
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 // 설비 시나리오를 옮긴 뒤 다시 받지 않는 질의(세션 줄 「최신 rM 불러오기」 와 같다).
 const STABLE_QUERY_KEYS = new Set(['me', 'guide'])
@@ -224,6 +229,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [readsCommon, level, shorteningAsk.basis, shorteningAsk.start, shorteningAsk.end, shorteningAsk.due, dim],
   )
   const [off, setOff] = useScreenValue<readonly string[]>(SCREEN, `off.${basis ?? ''}`, [])
+  // 새 색 기준의 가상 값 시드 — 두 기준이 하나를 나눈다(새로고침하면 0).
+  const [seed, setSeed] = useScreenValue(SCREEN, 'live.seed', 0)
   const [compare, setCompare] = useScreenValue(SCREEN, 'compare', false)
   const [arrival, setArrival] = useScreenValue(SCREEN, 'arrival', false)
   const [view3d, setView3d] = useScreenValue(SCREEN, 'view3d', false)
@@ -284,8 +291,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       // 배치 편집 중에는 필요 단축 보기가 쉰다 — 편집기 요청에 그 값을 싣지 않는다(바꿔도 편집기를 다시 묻지 않게).
       layer: editing ? null : layer,
       floorLayer: editing ? null : floorLayer,
+      seed: editing ? 0 : seed,
     }),
-    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin, revision, period, layer, floorLayer],
+    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin, revision, period, layer, floorLayer, seed],
   )
   const focusQuery = focus && target.scope === 'floor' && focus.floor === target.floor && !editing ? focus : null
   const assets = useEditorAssets()
@@ -356,7 +364,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const screenRef = useRef<HTMLDivElement>(null)
   const toggleFocus = useRef(false)
   const view = useScreenView(
-    { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin, revision, period, layer, editing },
+    { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin, revision, period, layer, seed, editing },
     true,
   )
   const screen = view.data?.screen
@@ -366,6 +374,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   useEffect(() => {
     if (noFleet && basis === SHORTENING_BASIS) setBasis(null)
   }, [noFleet, basis, setBasis])
+  // 막힌 새 색 기준 — 서버가 거절했거나(등급이 내려감 · 「이 등급으로 보기」) 카드에 더는 서지 않으면 기본 색 기준으로 되돌린다. 끝난 물음의
+  // 거절만 읽는다: 막혔던 열쇠에는 옛 거절이 남아 있어, 풀린 뒤 다시 고른 첫 누름을 다시 묻는 동안의 그 거절로 튕기지 않게 한다.
+  const basisRefused = [drawing, view].some((asked) => asked.fetchStatus === 'idle' && asked.error instanceof ApiError && asked.error.code === BASIS_HIDDEN)
+  const basisGone = isLiveBasis(basis) && Boolean(screen) && !view.isPlaceholderData && !screen?.card.live
+  useEffect(() => {
+    if (isLiveBasis(basis) && (basisRefused || basisGone)) setBasis(null)
+  }, [basis, basisRefused, basisGone, setBasis])
   const screenLayer = readsCommon ? (screen?.layer ?? null) : null
   const floorLayerMeta = target.scope === 'floor' && !editing ? (meta?.layer ?? null) : null
 
@@ -1014,9 +1029,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     <div className="capa-space-stack">
       <StRadio
         label={card.label}
-        options={card.options}
+        options={[...card.options, ...(card.live?.options ?? [])]}
         value={basis ?? card.value}
-        help={card.help}
+        help={card.live ? `${card.help}\n\n${card.live.help}` : card.help}
         disabledOptions={card.locked}
         onChange={(value) => setBasis(value === card.options[0] ? null : value)}
         testId="capa-space-basis"
@@ -1029,6 +1044,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           onDim={setDim}
         />
       ) : null}
+      {isLiveBasis(basis) && card.live?.picked ? <LiveCard view={card.live.picked} onRemake={() => setSeed((seed + 1) % SEED_COUNT)} /> : null}
       <div className="capa-space-row capa-space-groups">
         {card.groups.map((group) => (
           <StCheckbox
@@ -1162,7 +1178,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       {target.scope === 'floor' && meta?.inactive ? (
         <StCaption icon="block" text={`${meta.inactive.mark} · ${meta.inactive.reason}`} help={meta.inactive.help} testId="capa-space-inactive" />
       ) : null}
-      {drawing.isError ? (
+      {drawing.isError && !(drawing.error instanceof ApiError && drawing.error.code === BASIS_HIDDEN) ? (
         <div className="capa-space-island-error" role="alert">
           {refusalText(drawing.error)}
         </div>
