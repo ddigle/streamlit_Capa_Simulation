@@ -98,21 +98,22 @@ def test_the_tables_refuse_rows_outside_their_rules(tmp_path: Path, statement: s
 def test_a_database_before_0036_keeps_every_other_row_and_gets_two_empty_tables(
     tmp_path: Path,
 ) -> None:
-    """0035 까지 모두 건 DB 위에 0036 이 서고, 그 뒤 번호(설비 0037 넣기 스냅숏 빈 표 셋)가 함께
-    걸린다."""
+    """0035 까지 모두 건 DB 위에 0036 이 서고, 그 뒤 번호(설비 0037 넣기 스냅숏 빈 표 셋 · 0039
+    리비전이 든 입력 비가동)가 함께 걸린다."""
     path = tmp_path / "legacy.duckdb"
     build_legacy_database(path)
     _apply_through(path, MIGRATION_VERSION - 1)
     before = _table_counts(path)
     assert LOG_TABLE not in before and GOAL_TABLE not in before
 
-    assert DuckDBEquipmentRepository(path).initialize() == (MIGRATION_VERSION, 37)
+    assert DuckDBEquipmentRepository(path).initialize() == (MIGRATION_VERSION, 37, 39)
 
     after = _table_counts(path)
     assert (after[LOG_TABLE], after[GOAL_TABLE]) == (0, 0)
     assert {
         table: count
         for table, count in after.items()
-        if table not in (LOG_TABLE, GOAL_TABLE) and not table.startswith(SNAPSHOT_PREFIX)
+        if table not in (LOG_TABLE, GOAL_TABLE, "equipment_schedule_manual_downtime")
+        and not table.startswith(SNAPSHOT_PREFIX)
     } == before
     assert DuckDBEquipmentRepository(path).initialize() == ()

@@ -39,6 +39,7 @@ __all__ = [
     "MANUAL_DOWNTIME_BAND",
     "MANUAL_DOWNTIME_EFFECT_COLUMNS",
     "MANUAL_DOWNTIME_MAX_UNITS",
+    "EMPTY_MANUAL_HASH",
     "ManualDowntime",
     "ManualDowntimeKey",
     "ManualDowntimeSave",
@@ -49,6 +50,7 @@ __all__ = [
     "empty_manual_downtime_effect",
     "manual_cell_value",
     "manual_downtime_digest",
+    "manual_downtime_hash",
     "manual_downtime_key",
     "manual_effect_band",
     "manual_removed_text",
@@ -408,3 +410,25 @@ def manual_downtime_digest(rows: Iterable[ManualRow]) -> str:
     입력의 겹친 둘째 누름을 첫 결과로 알린다)이 쓴다."""
     payload = repr(sorted((str(p), int(m), round(float(u), _STORED_DECIMALS)) for p, m, u in rows))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+# 지문 글의 칸 · 줄 가름 글자(US · RS — 공정 이름에 들 수 없는 글자라 이름에 무엇이 있어도 갈린다).
+_HASH_FIELD: Final = "\x1f"
+_HASH_ROW: Final = "\x1e"
+
+
+def manual_downtime_hash(rows: Iterable[ManualRow]) -> str:
+    """일정 리비전이 든 입력 비가동의 지문(설비 `0039` `manual_downtime_hash`).
+
+    이관 SQL 과 **같은 식**이다 — (공정, 달) 차례로 「공정 US 달 US 대수 × 10^6 정수」 를 RS 로 이은
+    글의 md5(저장 값이 소수 여섯째 자리까지라 정수로 떨어진다). 식을 바꾸면 이관한 리비전과 새로 쓴
+    리비전의 같은 값이 다른 지문이 된다."""
+    text = _HASH_ROW.join(
+        _HASH_FIELD.join((str(process), str(int(month)), str(round(float(units) * 10**6))))
+        for process, month, units in sorted(rows)
+    )
+    return hashlib.md5(text.encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
+# 칸이 하나도 없는 벌의 지문.
+EMPTY_MANUAL_HASH: Final = manual_downtime_hash(())

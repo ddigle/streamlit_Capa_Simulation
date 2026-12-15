@@ -275,6 +275,7 @@ def migrated(tmp_path: Path) -> tuple[Path, dict[str, list[tuple[object, ...]]]]
         35,
         36,
         37,
+        39,
     )
     return path, before
 

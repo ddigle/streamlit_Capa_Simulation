@@ -78,14 +78,15 @@ SCHEDULE_DOWNTIME_DB_COLUMNS: Mapping[str, str] = MappingProxyType(
 )
 
 # 일정 리비전 하나가 소유하는 내용 표(소유 칸 `schedule_revision_id`) — 일정·비가동(0027)과 배치
-# 차이 셋(0031). 영구 삭제(2단계 E8)가 자식 먼저 지울 목록이고, 시험이 `information_schema` 로
-# 소유 칸을 가진 표를 모두 찾아 이 목록과 견준다.
+# 차이 셋(0031), 입력 비가동(0039). 영구 삭제(2단계 E8)가 자식 먼저 지울 목록이고, 시험이
+# `information_schema` 로 소유 칸을 가진 표를 모두 찾아 이 목록과 견준다.
 SCHEDULE_REVISION_OWNED_TABLES = (
     "equipment_schedule_snapshot",
     "equipment_schedule_downtime_snapshot",
     "equipment_schedule_layout_unit",
     "equipment_schedule_layout_mark",
     "equipment_schedule_layout_label",
+    "equipment_schedule_manual_downtime",
 )
 
 # 이관(0027)이 넣는 「운영 일정」 시나리오의 결정적 id. 동기화로 받은 DB 를 다른 PC 가 다시 이관해도

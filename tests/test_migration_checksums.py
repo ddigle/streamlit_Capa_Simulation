@@ -107,6 +107,7 @@ _EQUIPMENT_CHECKSUMS: dict[int, str] = {
     35: "56666cbd4b8a8212aa7a309986c7bb5218565ea24c5e74442d62d48f6f2af7cf",
     36: "d619739c8b508dc7992de119d4fe8101c30bac726d679a752785e52f4ddddfdb",
     37: "8a2a2d580105209991c3b21f5957634fe5f734827cea1f107243e91f9053112b",
+    39: "d42d7b8de06f512a2c292a726e9145ca516981955d7b2a8e16b2d4e460cca268",
 }
 
 Loader = Callable[[], tuple[Migration, ...]]
