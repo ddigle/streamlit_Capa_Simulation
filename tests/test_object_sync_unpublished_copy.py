@@ -292,7 +292,7 @@ def test_a_boot_on_the_same_disk_puts_the_copy_the_worker_could_not(
     rig: SimpleNamespace,  # noqa: F811
     forked: bool,
 ) -> None:
-    """일꾼이 사본을 못 올린 채 컨테이너만 다시 섰다 — 게시 상태에는 pending 이 아니라 미게시가 있다."""
+    """일꾼이 사본을 못 올린 채 컨테이너만 다시 섰다 — 게시 상태에 pending 없이 미게시만 있다."""
     rig.store.failures.append(Failure("put-object", PREFIX, times=3))
     parked = _park_on_a_fork(rig) if forked else _park_on_a_moved_head(rig)
     assert parked.unpublished_copy is not None and not parked.unpublished_copy.stored

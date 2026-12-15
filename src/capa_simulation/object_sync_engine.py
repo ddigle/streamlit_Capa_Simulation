@@ -1088,7 +1088,7 @@ def _boot_once(
         if settle is _Settle.UNCONFIRMED:
             return None
     if read.readable:
-        # 앞 시도 · 앞 일꾼이 올리지 못한 사본도 여기서 다시 본다 — 「원격과 어긋남」 에 머무는 동안은
+        # 앞 시도 · 앞 일꾼이 올리지 못한 사본도 여기서 다시 본다 — 앱이 뜨지 않고 머무는 동안은
         # 대신 올려 줄 일꾼이 없다.
         _keep_unpublished_copy(client, state, scratch_dir=scratch)
     decision = manifest.decide_boot(
