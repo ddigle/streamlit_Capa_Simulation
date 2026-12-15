@@ -1,12 +1,12 @@
 // Purpose: 텃밭마을 장면 — 광장 · 농장 · 집 안을 짓고(앉는 자리 표 포함) 땅을 굽고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
-import { PAL } from './palette.js';
+import { PAL, RAMP } from './palette.js';
 import { $, clamp, mulberry32 } from './base.js';
 import { ART, NET, S, SC, UI } from './state.js';
 import { snapCamera } from './draw.js';
 import { netTick, nameOf } from './net.js';
 import { toggleSide } from './ui.js';
 import { safeSpot, unstick, faceTo } from './input.js';
-import { mk, R } from './art/kit.js';
+import { chk, kit, mk, R } from './art/kit.js';
 import { SIZE } from './art/objects.js';
 import { pFloor, pWall } from './art/furniture.js';
 import { cancelHold } from './feats/deco.js';
@@ -18,63 +18,149 @@ import { VILLAGE, FARM_STAGES, FARM_WAYS, HOUSE_STAGES } from './rules/stages.js
 
 // ---- 땅 칸 ----------------------------------------------------------------
 const G = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, FIELD: 4, FLOOR: 5, WALL: 6, SIDE: 7, VOID: 8, MAT: 9 };
-const GRASS = [PAL.grass, PAL.grassDark, PAL.grassLight];
+const TURF = RAMP.grass, DIRT = RAMP.dirt, PAVE = RAMP.pave, POND = RAMP.water;
 const r16 = (r) => (r() * 16) | 0;
-function pGrass(x, px, py, r, field) {
-  R(x, px, py, 16, 16, field ? PAL.field : GRASS[0]);
-  for (let i = 0; i < 7; i++) R(x, px + r16(r), py + r16(r), 1, 1, GRASS[1]);
-  for (let i = 0; i < 4; i++) R(x, px + r16(r), py + r16(r), 1, 1, GRASS[2]);
-  if (field) for (let i = 0; i < 3; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.brown42);
-  if (r() < 0.35) {
-    const tx = px + 2 + ((r() * 11) | 0), ty = py + 4 + ((r() * 9) | 0);
-    R(x, tx, ty, 1, 2, GRASS[1]); R(x, tx + 1, ty - 1, 1, 3, GRASS[2]); R(x, tx + 2, ty + 1, 1, 1, GRASS[1]);
+// 한 칸(16×16)을 점마다 정한 색으로 — 같은 색이 이어지면 한 번에 칠한다. at(가로, 세로) 가 빈 값이면 그대로 둔다
+function cell(x, px, py, at) {
+  for (let j = 0; j < 16; j++) for (let i = 0, n = 1; i < 16; i += n, n = 1) {
+    const col = at(i, j); if (!col) continue;
+    while (i + n < 16 && at(i + n, j) === col) n++;
+    R(x, px + i, py + j, n, 1, col);
   }
 }
+// 풀밭 바탕 — 장면 전체를 한 색으로 칠하고, 조금 밝거나 어두운 얼룩을 가장자리 바둑 섞기로 얹는다. 길 · 광장 · 물은 그 위에 칸마다 덮는다
+function pMeadow(x, sc) {
+  R(x, 0, 0, sc.w * 16, sc.h * 16, TURF[2]);
+  const r = mulberry32(sc.w * 613 + 29);
+  for (let n = Math.round((sc.w * sc.h) / 13); n > 0; n--) {
+    const cx = (r() * sc.w * 16) | 0, cy = (r() * sc.h * 16) | 0, ry = 3 + ((r() * 6) | 0), rx = ry + 5 + ((r() * 9) | 0), col = r() < 0.6 ? PAL.grassSun : PAL.grassShade;
+    for (let dy = -ry; dy <= ry; dy++) {
+      const h = Math.floor(rx * Math.sqrt(1 - (dy / (ry + 0.5)) ** 2)), Y = cy + dy;
+      R(x, cx - h + 3, Y, Math.max(0, h * 2 - 5), 1, col);
+      for (const X of [cx - h, cx - h + 1, cx - h + 2, cx + h - 2, cx + h - 1, cx + h]) if (chk(X, Y)) R(x, X, Y, 1, 1, col);
+    }
+  }
+}
+// 풀 포기 — a 잎끝(밝음) · b 잎 · c 밑동
+const TUFTS = [['.a...a.', '.ba.ab.', '..bcb..'], ['a.a', 'bcb'], ['..a..', 'a.b.a', '.bcb.']];
+const TUFT_LEG = { a: 'grass.3', b: 'grass.1', c: 'grass.0' };
+function pGrass(x, px, py, r, field) {
+  if (field) { R(x, px, py, 16, 16, PAL.field); for (let i = 0; i < 3; i++) R(x, px + r16(r), py + r16(r), 1 + (i & 1), 1, PAL.brown42); }
+  for (let i = 0; i < 4; i++) R(x, px + r16(r), py + r16(r), 1, 1, TURF[1]);
+  for (let i = 0; i < 2; i++) R(x, px + r16(r), py + r16(r), 1, 1, TURF[3]);
+  const tuft = TUFTS[(r() * 4) | 0]; // 넷째는 빈칸 — 네 칸에 셋 안팎만 풀 포기를 둔다
+  if (tuft) kit(x).dots(px + ((r() * (16 - tuft[0].length)) | 0), py + 2 + ((r() * 10) | 0), tuft, TUFT_LEG);
+}
+const PETALS = [RAMP.cloth, RAMP.coin, RAMP.blossom, RAMP.berry];
 function pFlowers(x, px, py, r) {
-  const cols = [PAL.cream18, PAL.yellow05, PAL.pink05, PAL.blue22];
   const n = 1 + ((r() * 3) | 0);
   for (let i = 0; i < n; i++) {
-    const fx = px + 3 + ((r() * 10) | 0), fy = py + 3 + ((r() * 9) | 0), c = cols[(r() * 4) | 0];
-    R(x, fx, fy + 1, 1, 3, PAL.green04); R(x, fx - 1, fy, 3, 1, c); R(x, fx, fy - 1, 1, 3, c); R(x, fx, fy, 1, 1, PAL.yellow04);
+    const fx = px + 3 + ((r() * 10) | 0), fy = py + 3 + ((r() * 8) | 0), c = PETALS[(r() * 4) | 0], hi = c === RAMP.berry ? 4 : 3;
+    R(x, fx, fy + 2, 1, 3, RAMP.leaf[1]); R(x, fx + 1, fy + 3, 1, 1, RAMP.leaf[3]); R(x, fx - 1, fy + 4, 3, 1, TURF[0]);
+    R(x, fx, fy - 1, 1, 1, c[hi]); R(x, fx - 1, fy, 1, 1, c[hi]); R(x, fx + 1, fy, 1, 1, c[2]); R(x, fx, fy + 1, 1, 1, c[2]);
+    R(x, fx, fy, 1, 1, c === RAMP.coin ? RAMP.citrus[1] : PAL.yellow04);
   }
 }
+// 흙길 — 풀이 들쭉날쭉 넘어오고, 위 · 왼쪽 풀 아래에는 그늘, 아래 · 오른쪽 끝에는 빛
 function pPath(x, px, py, r, nb) {
-  R(x, px, py, 16, 16, PAL.tan17);
-  for (let i = 0; i < 6; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.tan08);
-  for (let i = 0; i < 3; i++) R(x, px + r16(r), py + r16(r), 2, 1, PAL.tan26);
-  if (r() < 0.4) { const a = px + 3 + ((r() * 9) | 0), b = py + 3 + ((r() * 9) | 0); R(x, a, b, 2, 2, PAL.tan13); R(x, a, b, 1, 1, PAL.tan30); }
+  R(x, px, py, 16, 16, DIRT[2]);
+  for (let i = 0; i < 6; i++) R(x, px + r16(r), py + r16(r), 1, 1, DIRT[1]);
+  for (let i = 0; i < 3; i++) R(x, px + ((r() * 14) | 0), py + r16(r), 2 + (i & 1), 1, DIRT[3]);
+  const more = r(), a = px + 3 + ((r() * 8) | 0), b = py + 4 + ((r() * 8) | 0);
+  if (more < 0.22) { R(x, a, b, 3, 2, RAMP.rock[2]); R(x, a, b, 2, 1, RAMP.rock[4]); R(x, a + 1, b + 2, 3, 1, DIRT[0]); }
+  else if (more < 0.4) { R(x, a, b, 1, 1, RAMP.rock[3]); R(x, a + 3, b + 1, 2, 1, RAMP.rock[3]); R(x, a + 3, b + 2, 2, 1, DIRT[0]); }
+  else if (more < 0.6) { R(x, a - 1, b, 5, 1, DIRT[1]); R(x, a, b + 1, 5, 1, DIRT[3]); }
   const soft = (t) => t === G.PATH || t === G.STONE || t === G.VOID;
-  const jag = (vertical, X, Y) => { for (let i = 0; i < 16; i += 3) { if (vertical) R(x, X, Y + i, 1, 1, GRASS[0]); else R(x, X + i, Y, 1, 1, GRASS[0]); } };
-  if (!soft(nb(0, -1))) { R(x, px, py, 16, 2, GRASS[0]); jag(false, px + 1, py + 2); }
-  if (!soft(nb(0, 1))) { R(x, px, py + 14, 16, 2, GRASS[0]); jag(false, px, py + 13); }
-  if (!soft(nb(-1, 0))) { R(x, px, py, 2, 16, GRASS[0]); jag(true, px + 2, py + 1); }
-  if (!soft(nb(1, 0))) { R(x, px + 14, py, 2, 16, GRASS[0]); jag(true, px + 13, py); }
-}
-function pStone(x, px, py, r, nb) {
-  R(x, px, py, 16, 16, PAL.tan28);
-  const gr = PAL.tan14;
-  R(x, px, py + 7, 16, 1, gr); R(x, px, py + 15, 16, 1, gr);
-  R(x, px + 7, py, 1, 7, gr); R(x, px + 3, py + 8, 1, 7, gr); R(x, px + 11, py + 8, 1, 7, gr);
-  for (let i = 0; i < 4; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.cream07);
-  for (let i = 0; i < 2; i++) R(x, px + r16(r), py + r16(r), 1, 1, PAL.tan19);
-  const st = (t) => t === G.STONE;
-  if (!st(nb(0, -1))) R(x, px, py, 16, 1, PAL.tan03);
-  if (!st(nb(0, 1))) R(x, px, py + 15, 16, 1, PAL.gray05);
-  if (!st(nb(-1, 0))) R(x, px, py, 1, 16, PAL.tan03);
-  if (!st(nb(1, 0))) R(x, px + 15, py, 1, 16, PAL.gray05);
-}
-function pWater(x, px, py, r, nb, f) {
-  R(x, px, py, 16, 16, PAL.blue09); R(x, px, py + 9, 16, 7, PAL.blue07);
-  const s = (r() * 16) | 0;
-  for (let k = 0; k < 2; k++) {
-    const lx = (s + k * 7 + f * 3) % 13, ly = ((s * 3 + k * 6) % 12) + 2;
-    R(x, px + lx, py + ly, 3, 1, PAL.blue21);
+  const N = !soft(nb(0, -1)), S2 = !soft(nb(0, 1)), W = !soft(nb(-1, 0)), E = !soft(nb(1, 0));
+  // 한 변 — 깊이 1~3 을 조금씩 바꿔 가며 풀을 칠한다. put(자리, 깊이 시작, 깊이 길이, 색)
+  const edge = (put, dark) => {
+    let d = 2;
+    for (let i = 0; i < 16; i += 2) {
+      d = clamp(d + ((r() * 3) | 0) - 1, 1, 3);
+      put(i, 0, d, TURF[2]); put(i, d, 1, dark ? DIRT[0] : DIRT[3]);
+      if (r() < 0.4) put(i, d - 1, 1, TURF[dark ? 1 : 3]);
+      if (dark && r() < 0.5) put(i, d + 1, 1, DIRT[1]);
+    }
+  };
+  if (S2) edge((i, d, n, col) => R(x, px + i, py + 16 - d - n, 2, n, col), false);
+  if (E) edge((i, d, n, col) => R(x, px + 16 - d - n, py + i, n, 2, col), false);
+  if (N) edge((i, d, n, col) => R(x, px + i, py + d, 2, n, col), true);
+  if (W) edge((i, d, n, col) => R(x, px + d, py + i, n, 2, col), true);
+  // 바깥 모서리는 둥글게, 안쪽 모서리에는 풀 한 줌
+  const corner = (on, sx, sy) => { if (on) for (let j = 0; j < 5; j++) { const w = 5 - j, X = sx ? px + 16 - w : px, Y = sy ? py + 15 - j : py + j; R(x, X, Y, w, 1, TURF[2]); } };
+  corner(N && W, 0, 0); corner(N && E, 1, 0); corner(S2 && W, 0, 1); corner(S2 && E, 1, 1);
+  for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (soft(nb(dx, 0)) && soft(nb(0, dy)) && !soft(nb(dx, dy))) {
+    R(x, dx < 0 ? px : px + 13, dy < 0 ? py : py + 14, 3, 2, TURF[2]); R(x, dx < 0 ? px : px + 14, dy < 0 ? py + 2 : py + 13, 2, 1, TURF[2]);
   }
-  const land = (t) => t !== G.WATER;
-  if (land(nb(0, -1))) { R(x, px, py, 16, 2, PAL.tan27); R(x, px, py + 2, 16, 1, PAL.blue26); }
-  if (land(nb(0, 1))) { R(x, px, py + 14, 16, 2, PAL.tan27); R(x, px, py + 13, 16, 1, PAL.blue26); }
-  if (land(nb(-1, 0))) { R(x, px, py, 2, 16, PAL.tan27); R(x, px + 2, py, 1, 16, PAL.blue26); }
-  if (land(nb(1, 0))) { R(x, px + 14, py, 2, 16, PAL.tan27); R(x, px + 13, py, 1, 16, PAL.blue26); }
+}
+// 돌바닥 — 어긋나게 깐 판석(16×8). 판마다 밝기가 조금씩 다르고, 광장 둘레에는 갓돌을 두른다
+function pStone(x, px, py, r, nb, tx, ty) {
+  const slab = (X, Y, W, id, left, right) => {
+    const h = mulberry32(id * 7349 + 11)(), base = h < 0.2 ? 2 : h < 0.86 ? 3 : 4, top = Math.min(4, base + 1);
+    R(x, X, Y, W, 7, PAVE[base]); R(x, X, Y, W, 1, PAVE[top]); R(x, X, Y + 6, W, 1, PAVE[base - 1]);
+    if (left) R(x, X, Y, 1, 6, PAVE[top]); if (right) R(x, X + W - 1, Y + 1, 1, 6, PAVE[base - 1]);
+  };
+  R(x, px, py, 16, 16, PAVE[0]);
+  slab(px, py, 7, ty * 2 * 97 + tx, false, true); slab(px + 8, py, 8, ty * 2 * 97 + tx + 1, true, false);
+  slab(px, py + 8, 15, (ty * 2 + 1) * 97 + tx, true, true);
+  for (let i = 0; i < 3; i++) R(x, px + 1 + ((r() * 13) | 0), py + 2 + ((r() * 3) | 0) + (i & 1) * 8, 1 + (i & 1), 1, PAVE[i ? 2 : 4]);
+  const more = r(), a = px + 2 + ((r() * 8) | 0); // 실금 · 이음에 난 풀
+  if (more < 0.04) { R(x, a, py + 9, 1, 2, PAVE[0]); R(x, a + 1, py + 11, 1, 2, PAVE[0]); R(x, a + 2, py + 12, 2, 1, PAVE[0]); }
+  else if (more < 0.2) { R(x, a, py + 7, 3, 1, TURF[1]); R(x, a + 1, py + 6, 1, 1, TURF[2]); }
+  const st = (t) => t === G.STONE;
+  const top = !st(nb(0, -1)), low = !st(nb(0, 1));
+  if (top) { R(x, px, py, 16, 5, PAVE[0]); R(x, px, py + 1, 16, 3, PAVE[3]); R(x, px, py + 1, 16, 1, PAVE[4]); for (const i of [7, 15]) R(x, px + i, py + 1, 1, 3, PAVE[1]); }
+  if (low) { // 아래쪽은 턱 앞면까지 보인다
+    R(x, px, py + 10, 16, 1, PAVE[0]); R(x, px, py + 11, 16, 3, PAVE[3]); R(x, px, py + 11, 16, 1, PAVE[4]); for (const i of [7, 15]) R(x, px + i, py + 11, 1, 3, PAVE[1]);
+    R(x, px, py + 14, 16, 1, RAMP.stone[1]); R(x, px, py + 15, 16, 1, RAMP.stone[0]);
+  }
+  // 옆 갓돌 — 바깥 줄 · 세 점 폭 돌 · 안쪽 이음(위 · 아래 갓돌과 만나는 데는 비운다)
+  const y0 = py + (top ? 1 : 0), y1 = py + (low ? 14 : 16), in0 = py + (top ? 4 : 0), in1 = py + (low ? 11 : 16);
+  const side = (edge, face, hi, seam, tone) => { R(x, edge, y0, 1, y1 - y0, PAVE[0]); R(x, face, y0, 3, y1 - y0, PAVE[3]); R(x, hi, y0, 1, y1 - y0, PAVE[tone]); R(x, seam, in0, 1, in1 - in0, PAVE[0]); R(x, face, py + 9, 3, 1, PAVE[1]); };
+  if (!st(nb(-1, 0))) side(px, px + 1, px + 1, px + 4, 4);
+  if (!st(nb(1, 0))) side(px + 15, px + 12, px + 14, px + 11, 1);
+}
+// 연잎 — a 밝음 · b 가운데 · c 그늘 · d 꽃
+const LILY = ['.abbb.d.', 'aabbbddd', 'abbb.cdc', 'bbbbccc.', '.bcccc..'];
+const LILY_LEG = { a: 'greens.3', b: 'leaf.3', c: 'leaf.1', d: 'blossom.3' };
+// 물가가 네 점마다 조금 들쭉날쭉하게 드나드는 몫
+const WOBBLE = [0, 0.6, -0.3, 0.3, 0.8, -0.4, 0.2, 0.5];
+// 물 — 가장자리에서 잰 거리(e)로 풀 · 둑 · 물거품을 두르고 모서리를 둥글린다. 물결(f 0 ~ 2)만 장마다 다르다
+function pWater(x, px, py, r, nb, f) {
+  const land = (dx, dy) => nb(dx, dy) !== G.WATER;
+  const N = land(0, -1), S2 = land(0, 1), W = land(-1, 0), E = land(1, 0);
+  // 둘레 여덟 칸이 모두 물이면 깊은 칸 — 깊고 얕은 사이는 칸 가운데끼리 이은 값으로 둥글게 바둑 섞기 한다
+  const deepAt = (dx, dy) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (land(dx + i, dy + j)) return 0; return 1; };
+  const D = [-1, 0, 1].map((dy) => [-1, 0, 1].map((dx) => deepAt(dx, dy))), deep = D[1][1], sum = D.flat().reduce((a, b) => a + b, 0);
+  R(x, px, py, 16, 16, POND[sum === 9 ? 1 : 2]);
+  if (sum && sum < 9) cell(x, px, py, (i, j) => {
+    const u = (i + 8.5) / 16, v = (j + 8.5) / 16, a = u | 0, b = v | 0, fu = u - a, fv = v - b;
+    const k = (D[b][a] * (1 - fu) + D[b][Math.min(2, a + 1)] * fu) * (1 - fv) + (D[Math.min(2, b + 1)][a] * (1 - fu) + D[Math.min(2, b + 1)][Math.min(2, a + 1)] * fu) * fv;
+    return k > 0.6 || (k > 0.42 && chk(px + i, py + j)) ? POND[1] : null;
+  });
+  if (deep) for (let i = 0; i < 3; i++) R(x, px + 2 + ((r() * 9) | 0), py + 2 + ((r() * 12) | 0), 4, 1, POND[2]);
+  // 잔물결 — 밝은 줄 아래 짙은 줄
+  const s = r16(r);
+  for (let k = 0; k < 2; k++) { const lx = (s + k * 7 + f * 3) % 12, ly = ((s * 3 + k * 6) % 12) + 2; R(x, px + lx, py + ly, 4, 1, POND[3]); R(x, px + lx + 1, py + ly, 2, 1, POND[4]); R(x, px + lx + 1, py + ly + 1, 3, 1, POND[deep ? 0 : 1]); }
+  if (deep) { if (r() < 0.3) kit(x).dots(px + 1 + ((r() * 6) | 0), py + 4 + ((r() * 5) | 0), LILY, LILY_LEG); return; }
+  const bay = [[-1, -1], [1, -1], [-1, 1], [1, 1]].filter(([dx, dy]) => !land(dx, 0) && !land(0, dy) && land(dx, dy));
+  if (!N && !S2 && !W && !E && !bay.length) return;
+  cell(x, px, py, (i, j) => {
+    let e = 99, far = false; // far: 위쪽 둑(앞면이 보여 짙다)
+    const take = (d, up) => { if (d < e) { e = d; far = up; } };
+    if (N) take(j, true); if (S2) take(15 - j, false); if (W) take(i, j < 8 && N); if (E) take(15 - i, j < 8 && N);
+    const u = i < 8 ? i : 15 - i, v = j < 8 ? j : 15 - j;
+    if ((i < 8 ? W : E) && (j < 8 ? N : S2) && u < 8 && v < 8) { e = 13 - Math.hypot(12.5 - u, 12.5 - v); far = j < 8; }
+    for (const [dx, dy] of bay) take(Math.hypot(dx < 0 ? i + 0.5 : 15.5 - i, dy < 0 ? j + 0.5 : 15.5 - j) - 0.5, dy < 0);
+    e += WOBBLE[(((px + i) >> 2) * 3 + ((py + j) >> 2) * 5) & 7];
+    if (e >= 5) return null;
+    return e < 0.9 ? TURF[far ? 0 : 1] : e < 2.9 ? DIRT[far ? (e < 1.9 ? 1 : 0) : e < 1.9 ? 2 : 3] : e < 3.9 ? ((i + j + f * 2) % 5 < 3 ? POND[4] : POND[3]) : far ? POND[0] : null;
+  });
+  // 둥근 모서리 바깥은 풀
+  if ((N || S2) && (W || E)) cell(x, px, py, (i, j) => {
+    const u = i < 8 ? i : 15 - i, v = j < 8 ? j : 15 - j;
+    return (i < 8 ? W : E) && (j < 8 ? N : S2) && Math.hypot(12.5 - u, 12.5 - v) > 13.2 ? TURF[2] : null;
+  });
 }
 
 // ---- 장면: 마을 광장 · 농장 · 집 안 -----------------------------------------------
@@ -180,19 +266,21 @@ export function buildHouse() {
   return sc;
 }
 
-// 땅 그림은 장면마다 미리 한 장으로 굽고(물결 세 장) 그릴 때는 통째로 붙인다.
+// 땅 그림은 장면마다 미리 한 장으로 굽고(물결 세 장) 그릴 때는 통째로 붙인다. 물결 둘째 · 셋째 장은 첫 장을 옮겨 물 칸만 다시 칠한다
 export function bakeGround(sc, f, style) {
   const key = f + ':' + (style ? style.join('') : '');
   let cv = sc.grounds.get(key); if (cv) return cv;
   const [c, x] = mk(sc.w * 16, sc.h * 16);
+  if (f) x.drawImage(bakeGround(sc, 0, style), 0, 0); else if (!sc.indoor) pMeadow(x, sc);
   for (let ty = 0; ty < sc.h; ty++) for (let tx = 0; tx < sc.w; tx++) {
     const t = sc.g[ty * sc.w + tx], px = tx * 16, py = ty * 16;
+    if (f && t !== G.WATER) continue;
     const r = mulberry32(tx * 7919 + ty * 104729 + sc.w);
     const nb = (dx, dy) => gAt(sc, tx + dx, ty + dy);
     if (t === G.GRASS) { pGrass(x, px, py, r, false); if (sc.deco[ty * sc.w + tx]) pFlowers(x, px, py, r); }
     else if (t === G.FIELD) pGrass(x, px, py, r, true);
     else if (t === G.PATH) pPath(x, px, py, r, nb);
-    else if (t === G.STONE) pStone(x, px, py, r, nb);
+    else if (t === G.STONE) pStone(x, px, py, r, nb, tx, ty);
     else if (t === G.WATER) pWater(x, px, py, r, nb, f);
     else if (t === G.FLOOR) pFloor(x, px, py, tx, ty, style[1]);
     else if (t === G.WALL) pWall(x, px, py, tx, ty, style[0]);
