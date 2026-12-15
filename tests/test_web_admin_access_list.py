@@ -40,7 +40,7 @@ from capa_simulation import settings
 from capa_simulation.api import admin_access, admin_area, calc_entry, identity_gate
 from capa_simulation.api.host import create_host
 from capa_simulation.auth import access_store, grade_store, grades, request_context, runtime
-from capa_simulation.auth.access import AccessSource, ListDocument
+from capa_simulation.auth.access import AccessSource, GradeSource, ListDocument
 from capa_simulation.auth.identity import Identity
 from capa_simulation.components import access_list_admin as screen
 from capa_simulation.components import access_list_grid as grid
@@ -530,14 +530,16 @@ def test_the_restore_does_not_write_the_grade_file_back(
     assert grade_store.object_key(cfg) not in bucket.objects
     assert grade_store.read_problem(cfg) is not None, "등급 파일 알림은 남는다"
     assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.EDITOR, "기억한 등급으로 잇는다"
+    developer = _identity(DEMO_DEVELOPER)
+    with pytest.raises(access_store.StoreConflictError):
+        grade_store.change_grades(cfg, developer, {DEMO_VIEWER: grades.EDITOR})
 
     runtime.publish_access_source(AccessSource(access=cfg.access))
-    runtime.publish_grade_source(grade_store.GradeSource())
+    runtime.publish_grade_source(GradeSource())
     access_store.read_at_start(cfg)
     grade_store.read_at_start(cfg)
     assert runtime.current_access(cfg).allows(DEMO_EDITOR), "명단은 되살아났다"
     assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.VIEWER
-    developer = _identity(DEMO_DEVELOPER)
     with pytest.raises(grade_store.GradeUnreadError):
         grade_store.change_grades(cfg, developer, {DEMO_EDITOR: grades.EDITOR})
 
