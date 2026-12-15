@@ -26341,7 +26341,7 @@
      "layer": "서비스",
      "module": "services.object_storage_manifest",
      "function": "compare_migration_version",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "서비스",
@@ -26833,7 +26833,7 @@
      "layer": "저장소",
      "module": "persistence.snapshot_export",
      "function": "code_migration_version",
-     "sites": 3
+     "sites": 4
     },
     {
      "layer": "저장소",

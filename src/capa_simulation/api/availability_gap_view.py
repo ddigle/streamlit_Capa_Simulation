@@ -1397,6 +1397,7 @@ def sheet_csv(sheet: Sheet) -> bytes:
     import pandas as pd
 
     from capa_simulation.services.availability_sheet import ROW_GROUPS, ROW_ITEMS, SHEET_ROWS
+    from capa_simulation.services.excel_csv import excel_csv_bytes
 
     rows = []
     for row in SHEET_ROWS:
@@ -1408,12 +1409,13 @@ def sheet_csv(sheet: Sheet) -> bytes:
         for month in sheet.view.months:
             record[str(month)] = sheet.view.value(row, month)
         rows.append(record)
-    return pd.DataFrame(rows).to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(pd.DataFrame(rows))
 
 
 def gap_file(query: Mapping[str, str], name: str) -> tuple[str, bytes, str]:
     """시트 · 호기 목록 내려받기 — 내려받기 등급만(지금 메뉴를 그리지 않는 등급 밖은 403)."""
     from capa_simulation.api.write_gate import screen_refusal
+    from capa_simulation.services.excel_csv import excel_csv_bytes
 
     if name not in FILE_NAMES:
         raise ViewError(404, "not_found", "없는 파일입니다.")
@@ -1459,7 +1461,7 @@ def gap_file(query: Mapping[str, str], name: str) -> tuple[str, bytes, str]:
     if name == "units.csv":
         return (
             f"일정기준_가용대수_호기목록_{units.stamp}.csv",
-            units.table.to_csv(index=False).encode("utf-8-sig"),
+            excel_csv_bytes(units.table),
             csv,
         )
     from capa_simulation.components.availability_gap_panel import _UNIT_DIGITS

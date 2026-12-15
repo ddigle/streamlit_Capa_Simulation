@@ -785,7 +785,7 @@
   재공 현황 주차별 가용대수 → 표준 목표, 필요 단축 일정 · Space 「필요 단축」 Cut-off → 가용설비 현황, `ShorteningStop.goto`) — 자리에 링크 · 글을 두지 않고 `goto` 로
   Alarm 줄의 「그 화면으로」 가 그 화면을 연다. 계산 멈춤은 `page_bootstrap.calculation_stop_notice` 가 가른다 — 기준 정보 편집표 한 칸(빈 칸 · 숫자 아닌 칸 · 0 이하 칸 · UPEH 표
   Main · MI 행 값)을 고치면 풀리는 멈춤이면 짧은 글 · 전문 · `goto`(기준 정보 › 그 표) (HOME `HM-01` · 계산 화면 `ST-20`), 모듈수는 `goto` 없이
-  「앱에서 고칠 수 없음 — 원천을 다시 등록」(조회기간 밖 글 `simulation_cache.outside_period_error` 가 모듈수 오류면 `OUTSIDE_PERIOD_MODULE_FIX`(원천 재등록)를 싣고, 계산 멈춤
+  「앱에서 못 고침 — 원천에서 새 코드로 등록」(조회기간 밖 글 `simulation_cache.outside_period_error` 가 모듈수 오류면 `OUTSIDE_PERIOD_MODULE_FIX` 를 싣고, 계산 멈춤
   전문은 첫머리와 같은 그 대목을 뺀다 — 작은 결정 a10. 표 이름은 화면 이름
   `calculation_stop_tables` 이고 사본 진단 `scripts/benchmark_home.py` 가 그 이름으로 계약 표 이름을 되찾는다), DB 잠금 · 읽기 실패 · 표 자체가
   깨진 꼴(컬럼 · 월 형식 · 연결 키)과 편집표 밖의 표는 None 이라 예전 꼴이다. 전문의 예시 행은 서비스 글의 dict 꼴 대신 「YY.MM 공정
@@ -793,7 +793,7 @@
   넘기고, 입력 점검 풍선은 첫머리를 화면 이름 대신 그 리비전 「rN」 으로 둔다(`place=` — 2026-11-11 입력 점검 검토 보드 F7 (나),
   `components/stop_examples.py`). 경로 표가 빈 리비전(계획 행만 있는 원천)이 조회기간을
   정하다 멈춘 글(「RQ_REQB에 선택할 생산계획년월 데이터가 없습니다」 꼴)은 모든 화면이 지나는 `bootstrap_error_message` 가
-  「「STEP 구성」 표가 비어 계산이 멈춥니다 — 원천을 고쳐 다시 등록하세요.」 로 바꾼다(`empty_source_table_stop` — 경로 표 셋, 이름은 등록 점검과 한
+  「「STEP 구성」 표가 비어 계산이 멈춥니다 — 원천을 고쳐 새 코드로 등록하세요.」 로 바꾼다(`empty_source_table_stop` — 경로 표 셋, 이름은 등록 점검과 한
   사전 `scenario_registration.ROUTE_TABLES`, 사본 진단은 그 글 꼴로 표를 되찾는다 — 검수 보드 st-month-text). 계획 표가 빈 리비전(경로 행만 있는 원천 —
   HOME · 생산 계획 · 표준 목표가 멈춘다)도 같은 꼴 「「PKG PLAN」 표가 비어 계산이 멈춥니다 — …」 다(`scenario_registration.PLAN_TABLES`, 두 사전을
   합친 `EMPTY_SOURCE_TABLES` — 2차 보드 Q2-27). 측정률 표의 빈 표 글은 그대로다(비어도 계산이 선다). 화면을 그리는 자리의 상태 알림도 고칠 입력이 다른 화면이면 같은 원칙이다(2026-11-05 전후 그림 보드 답 — 재공 현황

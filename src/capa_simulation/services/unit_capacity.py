@@ -782,7 +782,8 @@ def _duplicate_keys(
     """`prepared` 에서 키가 겹친 행을 센다. `raw` 는 `prepared` 와 행 차례가 같은 원래 글자 키다.
 
     등록(`reference_conflicts.validated_distinct`)은 원래 글자로 접으므로 `P1`·`P1 ` 은 두 행으로
-    저장되고, 계산이 공백을 떼면 한 키가 된다. 그 꼴은 원천을 고쳐 다시 등록해야 풀리므로 따로 센다.
+    저장되고, 계산이 공백을 떼면 한 키가 된다. 그 꼴은 원천을 고쳐 새 코드로 등록해야 풀리므로
+    따로 센다.
     """
     duplicated = prepared.duplicated(keys, keep=False)
     if not bool(duplicated.any()):

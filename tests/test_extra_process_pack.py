@@ -428,19 +428,19 @@ def test_the_info_text_cells_carry_the_excel_guard_and_read_back_plain(memo: str
     assert pack_to_zip(again.pack) == written
 
 
-def test_a_guard_looking_info_memo_reaches_a_fixed_point_in_one_rewrite() -> None:
-    """S3 꼴 — 이미 가드처럼 생긴 메모(`="=X"`)는 따옴표가 있어 가드가 서지 않고, 읽으면 벗겨진 `=X`
-    가 다음 쓰기에서 가드를 받는다 — 한 번 더 쓰면 같은 바이트다."""
+def test_a_guard_looking_info_memo_round_trips_as_written() -> None:
+    """S3 꼴 — 이미 가드처럼 생긴 메모(`="=X"`)는 따옴표가 있어 `="…"` 로 감싸지 못하고, 수식
+    꼴이라 앞에 `'` 를 받는다(`excel_csv.guard_excel_text`) — 읽으면 적은 글 그대로이고 다시 쓰면
+    같은 바이트다."""
     reading = read_pack_files(template_files())
     assert reading.pack is not None
     pack = replace(reading.pack, info=replace(reading.pack.info, memo='="=DEMO"'))
 
-    first = read_pack_zip(pack_to_zip(pack))
-    assert first.pack is not None and first.pack.info.memo == "=DEMO"
-    second = pack_to_zip(first.pack)
-    assert _info_cells(second)["메모"] == '="=DEMO"'
-    third = read_pack_zip(second)
-    assert third.pack is not None and pack_to_zip(third.pack) == second
+    written = pack_to_zip(pack)
+    assert _info_cells(written)["메모"] == '\'="=DEMO"'
+    first = read_pack_zip(written)
+    assert first.pack is not None and first.pack.info.memo == '="=DEMO"'
+    assert pack_to_zip(first.pack) == written
 
 
 def test_judge_pack_tells_unchanged_resume_apply_and_backward() -> None:

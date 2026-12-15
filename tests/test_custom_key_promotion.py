@@ -44,6 +44,7 @@ from capa_simulation.services.core_data_derivation import (
 )
 from capa_simulation.services.display_order import apply_display_order
 from capa_simulation.services.display_order_scopes import PAGE_CALCULATION, TAB_REQUIRED
+from capa_simulation.services.excel_csv import strip_excel_text_guard
 from capa_simulation.services.load_calculator import (
     build_monthly_volume,
     calculate_chip_and_wafer_loads,
@@ -53,7 +54,6 @@ from capa_simulation.services.load_calculator import (
 from capa_simulation.services.reference_csv import (
     parse_reference_edit_clipboard,
     reference_edit_csv_bytes,
-    strip_excel_text_guard,
 )
 from capa_simulation.services.required_equipment import (
     REQUIRED_EQUIPMENT_EXCLUSIONS_ATTR,

@@ -77,6 +77,12 @@ describe('설비명 칸 붙여넣기 — 없는 이름은 새 줄(views-18)', ()
     expect(note()).not.toContain('찾지 못해')
   })
 
+  it('내려받은 CSV 를 Excel 로 열어 복사한 글은 수식 막기 표지를 한 겹 벗겨 붙인다', () => {
+    const { onOps } = mount()
+    pasteOnName('DEMO-AVI-007', "DEMO-AVI-007\tAVI\tMain\t'-MDL 예비\n")
+    expect(onOps.mock.calls[0]?.[0]?.[0]).toMatchObject({ op: 'paste', ids: ['s:DEMO-AVI-007'], rows: [['AVI', 'Main', '-MDL 예비']] })
+  })
+
   it('붙인 이름이 모두 새 이름이면 새 줄 op 만', () => {
     const { onOps } = mount()
     pasteOnName('DEMO-AVI-003', 'DEMO-AVI-098\tAVI\tMain\nDEMO-AVI-099\tAVI\tSub\n')

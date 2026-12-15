@@ -16,6 +16,7 @@ from capa_simulation.services.display_order_editor import (
     DISPLAY_ORDER_COLUMNS,
     validate_display_order,
 )
+from capa_simulation.services.excel_csv import excel_csv_bytes, restore_csv_frame
 from capa_simulation.services.frame_contracts import require_exact_columns
 
 
@@ -29,7 +30,7 @@ def display_order_to_csv(
     올라간다.
     """
     validated = validate_display_order(display_order, allow_value_clashes=allow_value_clashes)
-    return validated.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(validated)
 
 
 def display_order_from_csv(content: bytes, *, allow_value_clashes: bool = False) -> pd.DataFrame:
@@ -51,8 +52,10 @@ def display_order_from_csv(content: bytes, *, allow_value_clashes: bool = False)
         break
     if parsed is None:
         raise ValueError("표시순서 CSV는 UTF-8 또는 CP949 인코딩이어야 합니다.")
-
-    return validate_display_order_import(parsed, allow_value_clashes=allow_value_clashes)
+    # 내려받기가 씌운 Excel 지킴을 붙여넣기 입구(`parse_clipboard_table`)처럼 한 겹 벗긴다.
+    return validate_display_order_import(
+        restore_csv_frame(parsed), allow_value_clashes=allow_value_clashes
+    )
 
 
 def display_order_from_clipboard(content: str) -> pd.DataFrame:
