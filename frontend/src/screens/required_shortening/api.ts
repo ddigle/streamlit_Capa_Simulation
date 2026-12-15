@@ -206,6 +206,9 @@ export type UpehField = {
   help: string
   percent: number
   options: [number, string][]
+  /** 적용 구간 값 칸의 이름 · 100% 라 잠긴 까닭. */
+  monthsLabel: string
+  lockedHelp: string
   start: number | null
   end: number | null
   none: string | null

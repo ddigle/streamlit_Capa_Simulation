@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
 import type { CardBlock } from './api.ts'
 import { Caption, Help, TertiaryButton } from './Controls.tsx'
 import { clampPercent, SCREEN, type Upeh } from './state.ts'
@@ -72,7 +73,7 @@ function ProductFilter(props: { block: NonNullable<CardBlock['products']>; chose
   )
 }
 
-function UpehControls(props: { block: CardBlock; upeh: Upeh; setUpeh: (next: Upeh) => void }) {
+function UpehControls(props: { block: CardBlock; upeh: Upeh; setUpeh: (next: Upeh) => void; today: string | null | undefined }) {
   const upehBlock = props.block.upeh
   const group = props.block.group
   // 고치는 동안만 글을 쥔다 — 끝나면(밖으로 · Enter) 값으로 다지고 놓는다(쥐지 않으면 앱 값 그대로 보인다).
@@ -112,34 +113,18 @@ function UpehControls(props: { block: CardBlock; upeh: Upeh; setUpeh: (next: Upe
       </div>
       {upehBlock.none ? <Caption text={upehBlock.none} /> : null}
       {options.length ? (
-        <div className="pcd-columns">
-          {(
-            [
-              ['UPEH 적용 시작', start, 'upeh_assumption_start_month', 'start'],
-              ['UPEH 적용 끝', end, 'upeh_assumption_end_month', 'end'],
-            ] as const
-          ).map(([label, value, key, slot]) => (
-            <div className="pcd-field" key={key}>
-              <div className="pcd-field-label">
-                <label htmlFor={`pcd-${key}`}>{label}</label>
-              </div>
-              <select
-                id={`pcd-${key}`}
-                className="pcd-select"
-                data-key={key}
-                disabled={off}
-                value={value ?? ''}
-                onChange={(event) => props.setUpeh({ ...props.upeh, [slot]: Number(event.target.value) })}
-              >
-                {options.map(([month, text]) => (
-                  <option key={month} value={month}>
-                    {text}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ))}
-        </div>
+        // 필요 단축 일정과 나눠 쓰는 앱 값 — 시작 · 끝을 한 번에 적는다.
+        <MonthRangeField
+          label={upehBlock.monthsLabel}
+          start={start}
+          end={end}
+          options={options.map(([month]) => month)}
+          today={props.today}
+          disabled={off}
+          lockedHelp={upehBlock.lockedHelp}
+          onApply={(first, last) => props.setUpeh({ ...props.upeh, start: first, end: last })}
+          name="upeh_assumption_months"
+        />
       ) : null}
       {upehBlock.swapped ? <Caption text={upehBlock.swapped} /> : null}
       {!off ? (
@@ -174,12 +159,14 @@ export function ConditionCard(props: {
   setProducts: (next: string[]) => void
   upeh: Upeh
   setUpeh: (next: Upeh) => void
+  /** 서버 업무 오늘(meta.today) — 달 판의 「이번 달부터」. */
+  today: string | null | undefined
 }) {
   const { block } = props
   return (
     <SidebarCard screen={SCREEN} name="process_capa_detail" label={block.label} icon={block.icon}>
       {block.products ? <ProductFilter block={block.products} chosen={props.products} onChange={props.setProducts} /> : <Caption text={block.items[1] ?? ''} />}
-      <UpehControls block={block} upeh={props.upeh} setUpeh={props.setUpeh} />
+      <UpehControls block={block} upeh={props.upeh} setUpeh={props.setUpeh} today={props.today} />
     </SidebarCard>
   )
 }

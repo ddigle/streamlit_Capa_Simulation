@@ -2195,6 +2195,11 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
 UPEH_NONE_LINE: Final = "조회기간에 이번 달 이후의 달이 없어 UPEH 가정을 걸 구간이 없습니다."
 UPEH_SWAPPED_LINE: Final = "UPEH 적용 시작이 끝보다 늦어 바꿔 읽었습니다."
 UPEH_RESET_LABEL: Final = "100% 로"
+# 적용 구간 값 칸(시작 · 끝 달 한 벌 — 새 화면만). 공정 Capa 상세 카드와 같은 글이다.
+UPEH_MONTHS: Final[Mapping[str, str]] = {
+    "monthsLabel": "UPEH 적용 기간",
+    "lockedHelp": ("UPEH 가정이 100%(꺼짐)라 걸 구간을 고르지 않습니다 — % 를 바꾸면 고릅니다."),
+}
 
 
 def upeh_field(opened: Opened) -> dict[str, Any]:
@@ -2222,6 +2227,7 @@ def upeh_field(opened: Opened) -> dict[str, Any]:
         "options": [[month, month_label(month)] for month in opened.upeh_options],
         "start": None if raw is None else raw[0],
         "end": None if raw is None else raw[1],
+        **UPEH_MONTHS,
         "none": None if opened.upeh_options else UPEH_NONE_LINE,
         "swapped": UPEH_SWAPPED_LINE if swapped else None,
         "notApplied": (

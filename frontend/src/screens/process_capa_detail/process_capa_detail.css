@@ -625,7 +625,6 @@
   font-size: var(--st-font-sizes-sm);
 }
 .pcd-input,
-.pcd-select,
 .pcd-multiselect-box {
   width: 100%;
   min-height: var(--st-min-element-height);
@@ -638,20 +637,13 @@
   font-size: 14px;
 }
 .pcd-input:focus-visible,
-.pcd-select:focus-visible,
 .pcd-multiselect-box:focus-visible {
   border-color: var(--st-primary-color);
   outline: none;
 }
-.pcd-select:disabled,
 .pcd-multiselect-box:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-.pcd-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 .pcd-multiselect {
   position: relative;

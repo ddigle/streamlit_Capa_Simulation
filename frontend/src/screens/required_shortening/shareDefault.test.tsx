@@ -17,6 +17,8 @@ const UPEH: UpehField = {
   help: '',
   percent: 100,
   options: [[202701, '27.01']],
+  monthsLabel: 'UPEH 적용 기간',
+  lockedHelp: '100% 입니다.',
   start: null,
   end: null,
   none: null,

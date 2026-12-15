@@ -92,7 +92,7 @@ describe('화면 고유 단추 · 칸 높이(UI-CON-07)', () => {
     // 「공정 필터」 는 필요 단축 일정 카드와 같은 한 줄 값 칸(팝오버 여는 단추)이다.
     expect(declarations(fs.readFileSync(`${src}/screens/required_shortening/shortening.css`, 'utf8'), '.shk-popover > .capa-button')['min-height']).toBe(normal)
     expect(declarations(settings, '.hs-chips')['min-height']).toBe(normal)
-    expect(declarations(fs.readFileSync(`${src}/screens/process_capa_detail/process_capa_detail.css`, 'utf8'), '.pcd-select')['min-height']).toBe(normal)
+    expect(declarations(fs.readFileSync(`${src}/screens/process_capa_detail/process_capa_detail.css`, 'utf8'), '.pcd-input')['min-height']).toBe(normal)
     expect(declarations(fs.readFileSync(`${src}/screens/reference_data/reference.css`, 'utf8'), '.capa-select')['min-height']).toBe(normal)
     // 산출 결과 두 상자의 위아래 안 여백은 4 — 6 이면 글 줄 · 칩이 iX 보통 32 를 밀어 고르기 상자 33 · 여럿 고르기 35 로 선다.
     expect(declarations(calc, '.calc-select select')['padding']).toBe('4px 32px 4px 12px')

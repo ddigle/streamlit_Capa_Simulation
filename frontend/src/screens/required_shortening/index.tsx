@@ -641,7 +641,7 @@ export function ConditionsBody(props: {
         </p>
       ) : null}
       {card.canShare && props.onShare ? <ShareDefault label={card.shareLabel} onShare={props.onShare} locked={props.shareLocked ?? false} /> : null}
-      <UpehControls field={card.upeh} upeh={props.upeh} setUpeh={props.setUpeh} />
+      <UpehControls field={card.upeh} upeh={props.upeh} setUpeh={props.setUpeh} today={props.today} />
     </div>
   )
 }
