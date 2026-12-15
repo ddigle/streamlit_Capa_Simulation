@@ -14,6 +14,8 @@ node 에서 ES 모듈로 들여 벡터(`tests/fixtures/community/village_wide.js
 - **앞 판 왕복**: 나눈 판을 얼린 두 사본으로 열고(`openSave`) 손대고 쓴 뒤(`saveText`) 다시 붙여
   밭 · 벽지 · 가구 · 창고가 맞는지 — 그대로 · 벽지 바꿈 · 가구 놓기 · 물 주기 · 여드레 · 그 뒤
   이레 · 시계 뒤로. 나누지 않고 그대로 늘리면 잃는다는 것도 함께 못박는다.
+- **깨진 저장**: 나누지 않고 적힌 밭 · 단계 값이 깨진 밭은 칸 수가 말하는 단계로 열려 심은 것이
+  남고, 자리가 깨진 가구는 창고로 간다.
 - **이웃 칸**: 보낸 `fa` · `ho` 를 얼린 앞 판의 풀이가 읽고(보이는 가구는 부분집합), `readFarm` ·
   `readHouse` 는 틀린 새 칸만 없던 것으로 친다.
 
@@ -238,9 +240,31 @@ async function main() {
   });
 
   out.fix_wide = input.fix_wide.map((c) => {
-    const back = [], got = W.fixWide(c.raw, c.z, c.today, (id) => back.push(id));
+    const back = [];
+    let got;
+    try { got = W.fixWide(c.raw, c.z, c.today, (id) => back.push(id)); } catch (e) {
+      return { got: String(e), back, again: false };
+    }
     const again = got && W.fixWide(got, c.z, c.today, none);
     return { got, back, again: same(again, got) };
+  });
+  // 저장 글이 나눈 꼴이 아니거나 단계 · 가구 자리가 깨진 판 — 이 판의 fixSave 로 열어 붙인다
+  out.saved = input.saved.map((raw) => {
+    clock(V.day);
+    const before = JSON.stringify(raw);
+    let fixed;
+    try { fixed = now.save.fixSave(raw); } catch (e) { return { threw: String(e) }; }
+    const s = W.joinSave(fixed, V.day), again = now.save.fixSave(copy(fixed));
+    const tidy = (o) => JSON.stringify({ ...o, inv: Object.entries(o.inv).sort() });
+    return {
+      n: fixed.farm.t.length, farm: s.farm, wide: s.wide, house: plain(s.house), inv: s.inv,
+      again: tidy(again) === tidy(fixed), kept: JSON.stringify(raw) === before,
+    };
+  });
+  out.cut = input.cut.map((game) => {
+    const before = JSON.stringify(game), s = W.splitSave(game);
+    const kept = JSON.stringify(game) === before;
+    return { n: s.farm.t.length, farm: W.joinSave(s, V.day).farm, kept };
   });
   out.raw_wide = input.raw_wide.map((wide) => {
     const s = W.joinSave({ ...W.splitSave(copy(one)), wide }, V.day);
@@ -321,6 +345,11 @@ def _parts(z: int) -> tuple[list[int], list[int]]:
         [i for i in numbers if inside[i]],
         [i for i in numbers if not inside[i]],
     )
+
+
+def _split(tiles: list[int], z: int) -> tuple[list[int], list[int]]:
+    first, second = _parts(z)
+    return [tiles[i] for i in first], [tiles[i] for i in second]
 
 
 def _joined(old: list[int], rest: list[int], z: int) -> list[int]:
@@ -440,6 +469,58 @@ READ_FARM: list[dict[str, Any]] = [
     {"fa": "Aw" * 83, "fz": 1, "fx": "A1" * 28},
     {"fz": 1, "fx": "A1" * 28},
 ]
+# 저장에 닿은 밭 [까닭, 판, 열었을 때의 (단계, 한 밭)] — 앞의 UNSPLIT 줄은 나누지 않은 판이다
+Saved = list[tuple[str, dict[str, Any], tuple[int, list[int]]]]
+
+
+def _widened(tiles: list[int], a: int, b: int) -> list[int]:
+    """단계 a 의 밭을 단계 b 로 — 심은 것이 제 칸에."""
+    small, big = (STAGES["FARM_STAGES"][z]["field"] for z in (a, b))
+    out = [0] * (big["w"] * big["h"])
+    for i, value in enumerate(tiles):
+        out[i // small["w"] * big["w"] + i % small["w"]] = value
+    return out
+
+
+def _land_saves() -> Saved:
+    """밭만 넓힌 판에 밭 칸(과 나머지 칸)을 갈아 끼운 이틀 전 저장 글."""
+    base = GAMES["밭만 넓힘"]
+    whole = [_field(z, 3) for z in range(3)]
+    none = object()
+
+    def save(z: Any, tiles: Any, rest: list[int] | None = None) -> dict[str, Any]:
+        farm = {"day": DAY - 2, "t": tiles, "deco": {}} | ({} if z is none else {"z": z})
+        wide = {} if rest is None else {"wide": {"farm": {"day": DAY - 2, "t": rest}, "zz": 1}}
+        return base | {"farm": farm} | wide
+
+    out: Saved = [
+        ("나누지 않은 1단계 밭", save(1, whole[1]), (1, whole[1])),
+        ("나누지 않은 2단계 밭", save(2, whole[2]), (2, whole[2])),
+        ("단계만 올리고 안 넓힌 밭", save(2, whole[1]), (2, _widened(whole[1], 1, 2))),
+        ("넓히고 단계를 안 올린 밭", save(1, whole[2]), (2, whole[2])),
+        ("첫 단계로 적힌 넓힌 밭", save(0, whole[1]), (1, whole[1])),
+        ("낡은 나머지가 곁에 남은 밭", save(2, whole[2], [0] * 60), (2, whole[2])),
+    ]
+    for z in (3, -1, "2", 1.5, None, none):
+        label = "없음" if z is none else repr(z)
+        out += [
+            (f"단계가 깨짐 {label} · 나머지 {len(_split(whole[s], s)[1])}칸",
+             save(z, *_split(whole[s], s)), (s, whole[s]))
+            for s in (1, 2)
+        ]  # fmt: skip
+        out.append((f"단계가 깨짐 {label} · 나누지 않음", save(z, whole[2]), (2, whole[2])))
+    first = whole[0]
+    out += [
+        ("단계가 깨지고 나머지 칸 수도 어느 단계도 아님", save(3, first, [1] * 40), (0, first)),
+        ("단계가 깨지고 나머지가 없음", save(3, first), (0, first)),
+        ("맞는 단계 0 은 나머지가 있어도 0", save(0, first, [1] * 28), (0, first)),
+        ("맞는 단계는 칸 수가 다른 나머지만 버림", save(1, first, [1] * 60),
+         (1, _joined(first, [0] * 28, 1))),
+    ]  # fmt: skip
+    return out
+
+
+UNSPLIT = 6
 RAW_WIDE: list[Any] = [5, None, [1], {"farm": 5, "house": "x"}, {"zz": 1, "house": {"w": 2}}]
 
 
@@ -468,6 +549,35 @@ def _join_house() -> list[dict[str, Any]]:
 
 
 JOIN_HOUSE = _join_house()
+SAVED = _land_saves()
+# 밭 칸이 통째로 깨지고 나머지만 남은 글
+NO_FARM = [
+    GAMES["밭만 넓힘"] | {"farm": bad, "wide": {"farm": {"day": DAY, "t": [1] * 60}}}
+    for bad in (None, 5, {"t": "x"})
+]
+_OK_ITEM = {"t": "table", "x": 4, "y": 5, "r": 0}
+# 자리 · 방향이 깨진 가구가 놓인 집 [까닭, 판, 창고] — 옛 자리와 나머지 자리
+BROKEN_ITEMS: list[tuple[str, dict[str, Any], dict[str, int]]] = [
+    (
+        why,
+        GAMES["처음 크기"]
+        | {"inv": {"chair": 1}}
+        | ({"house": {"z": 0, "w": 0, "f": 0, "items": [_OK_ITEM, *items]}}
+           if at == "house"
+           else {"house": {"z": 0, "w": 0, "f": 0, "items": [_OK_ITEM]},
+                 "wide": {"house": {"w": 0, "f": 0, "items": items}}}),
+        {"chair": 1} | Counter(back),
+    )
+    for why, items, back in [
+        ("x 가 없음", [{"t": "fireplace", "y": 2, "r": 0}], ["fireplace"]),
+        ("y 가 글", [{"t": "sofa", "x": 1, "y": "2", "r": 0}], ["sofa"]),
+        ("방향 2", [{"t": "bed", "x": 1, "y": 2, "r": 2}] * 2, ["bed", "bed"]),
+        ("모르는 가구의 깨진 자리", [{"t": "piano", "x": None}], ["piano"]),
+        ("이름이 글이 아님", [{"t": {"toString": 2, "valueOf": 2}, "x": 1, "y": 2, "r": 0},
+                          {"t": ["bed"], "x": 1, "y": 2, "r": 0}], []),
+    ]
+    for at in ("house", "wide")
+]  # fmt: skip
 
 
 def _unpack(folder: Path, name: str) -> dict[str, str]:
@@ -511,6 +621,8 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
         },
         "fix_wide": _expand_cases(WIDE["fix_wide"]),
         "raw_wide": RAW_WIDE,
+        "saved": [raw for _, raw, _ in SAVED] + [raw for _, raw, _ in BROKEN_ITEMS] + NO_FARM,
+        "cut": [raw for _, raw, _ in SAVED[:UNSPLIT]],
         "join_house": JOIN_HOUSE,
         "full": [_full_game(z) for z in range(3)],
         "read_farm": READ_FARM,
@@ -546,11 +658,6 @@ def test_the_frozen_copies_are_the_earlier_games(ran: dict[str, Any]) -> None:
         for opened in ran["games"][name]["whole"]:
             assert opened["farm"]["t"] != _split(game["farm"]["t"], game["farm"]["z"])[0]
             assert sorted(opened["house"]["items"]) == sorted(front)
-
-
-def _split(tiles: list[int], z: int) -> tuple[list[int], list[int]]:
-    first, second = _parts(z)
-    return [tiles[i] for i in first], [tiles[i] for i in second]
 
 
 def test_stage_zero_is_the_earlier_game_cell_by_cell(ran: dict[str, Any]) -> None:
@@ -759,12 +866,50 @@ def test_the_two_halves_catch_up_to_one_day(ran: dict[str, Any]) -> None:
 
 
 def test_fix_wide_mends_one_thing_at_a_time(ran: dict[str, Any]) -> None:
-    """저장된 wide — 틀린 것은 그것만 되돌리고 모르는 안쪽 칸은 지킨다. 두 번 맞춰도 같다."""
+    """저장된 wide — 틀린 것은 그것만 되돌리고 wide 바로 아래의 모르는 칸은 지킨다(farm · house
+    안의 모르는 칸은 남지 않는다). 두 번 맞춰도 같다."""
     bad = []
     for case, got in zip(_expand_cases(WIDE["fix_wide"]), ran["fix_wide"], strict=True):
         if got["got"] != case["want"] or got["back"] != case["back"] or not got["again"]:
             bad.append(f"{case['why']}: 기대 {case['want']!r} · 실제 {got!r}")
     assert not bad, "\n".join(bad)
+
+
+def test_a_field_saved_whole_or_with_a_broken_stage_is_kept(ran: dict[str, Any]) -> None:
+    """나누지 않고 적힌 넓힌 밭도 심은 것이 모두 남고, 단계 값만 깨졌으면 칸 수가 말하는 단계로
+    연다. 맞는 단계는 칸 수가 달라도 그 단계다. 다시 맞춘 글의 밭은 늘 84칸이다."""
+    bad = []
+    for (why, raw, (z, tiles)), got in zip(SAVED, ran["saved"], strict=False):
+        if (got["farm"]["z"], got["farm"]["t"], got["farm"]["day"]) != (z, tiles, DAY - 2):
+            bad.append(f"{why}: 단계 {got['farm']['z']} · 칸 {len(got['farm']['t'])}")
+        assert got.get("wide") == ({"zz": 1} if "wide" in raw else None), why
+        assert got["n"] == OLD_W * OLD_H and got["again"] and got["kept"], why
+    assert not bad, "\n".join(bad)
+
+
+def test_a_lost_old_field_keeps_the_rest(ran: dict[str, Any]) -> None:
+    """밭 칸이 통째로 깨지면 옛 84칸만 첫 밭이고, 넓힌 단계와 나머지 칸은 남는다."""
+    first = _read("village_save.json")["fix_save"][6]["want"]["farm"]["t"]
+    rows = ran["saved"][-len(NO_FARM) :]
+    assert [got["farm"]["t"] for got in rows] == [_joined(first, [1] * 60, 2)] * len(NO_FARM)
+    assert [got["farm"]["z"] for got in rows] == [2] * len(NO_FARM)
+
+
+def test_a_save_never_carries_a_wide_field_in_the_old_place(ran: dict[str, Any]) -> None:
+    """쓸 때도 — 단계와 칸 수가 어긋난 밭이라도 옛 자리에는 84칸만 적고 심은 것이 남는다."""
+    for (why, _, (z, tiles)), got in zip(SAVED[:UNSPLIT], ran["cut"], strict=True):
+        assert got["n"] == OLD_W * OLD_H and got["kept"], why
+        assert (got["farm"]["z"], got["farm"]["t"]) == (z, tiles), why
+
+
+def test_furniture_with_a_broken_place_goes_back(ran: dict[str, Any]) -> None:
+    """자리나 방향이 깨진 가구는 사라지지 않고 창고로 간다 — 옛 자리도 나머지 자리도. 이름이 글이
+    아닌 것은 버리고, 그것 때문에 저장이 안 열리지는 않는다."""
+    rows = ran["saved"][len(SAVED) : len(SAVED) + len(BROKEN_ITEMS)]
+    for (why, _, inv), got in zip(BROKEN_ITEMS, rows, strict=True):
+        assert "threw" not in got and got["inv"] == inv, (why, got)
+        assert got["house"]["items"] == [["table", 4, 5, 0]], why
+        assert got["again"] and got["kept"], why
 
 
 def test_a_broken_wide_still_opens(ran: dict[str, Any]) -> None:

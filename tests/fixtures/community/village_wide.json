@@ -61,6 +61,11 @@
       "farm_z": 2, "house_z": 2, "w": 6, "f": 7, "inv": {"chair": 3, "string_lights": 1, "bunk": 1},
       "items": [["cabinet", 9, 3, 0], ["bed", 16, 7, 0], ["candles", 1, 2, 1], ["sofa", 5, 4, 0], ["round_rug", 17, 8, 0], ["string_lights", 17, 1, 1], ["clock", 4, 1, 0], ["dining_chair", 6, 7, 0]],
       "front": [3, 6], "rest": [0, 1, 2, 4, 5, 7]
+    },
+    "처음 크기에 새 바닥만": {
+      "farm_z": 0, "house_z": 0, "w": 1, "f": 5, "inv": {"chair": 1},
+      "items": [["table", 4, 5, 0], ["bed", 8, 4, 0]],
+      "front": [0, 1], "rest": []
     }
   },
   "rounds": [
@@ -99,10 +104,12 @@
     {"why": "새 벽지 · 새 바닥은 가구가 없어도 남음", "z": 0, "today": 10, "raw": {"house": {"w": 7, "f": 1, "items": []}}, "want": {"house": {"w": 7, "f": 1, "items": []}}, "back": []},
     {"why": "새 바닥만", "z": 0, "today": 10, "raw": {"house": {"w": 8, "f": 4}}, "want": {"house": {"w": 0, "f": 4, "items": []}}, "back": []},
     {"why": "표 밖 벽지 · 바닥은 그 칸만 0 — 가구는 그대로", "z": 0, "today": 10, "raw": {"house": {"w": 64, "f": -1, "items": [{"t": "chair", "x": 5, "y": 7, "r": 0}]}}, "want": {"house": {"w": 0, "f": 0, "items": [{"t": "chair", "x": 5, "y": 7, "r": 0}]}}, "back": []},
-    {"why": "모르는 가구는 돌려주고, 꼴이 틀린 가구는 그것만 뺌 — 자리는 여기서 안 봄", "z": 0, "today": 10, "raw": {"house": {"w": 0, "f": 0, "items": [{"t": "piano", "x": 3, "y": 3, "r": 0}, {"t": "chair", "x": 62, "y": 7, "r": 1}, {"t": "constructor", "x": 1, "y": 1, "r": 0}, {"t": "chair", "x": 1.5, "y": 7, "r": 0}, {"t": "chair", "x": 1, "y": 7, "r": 2}, null, 7, {"t": "piano"}, {"t": "fern", "x": 1, "y": 2, "r": 0}]}}, "want": {"house": {"w": 0, "f": 0, "items": [{"t": "chair", "x": 62, "y": 7, "r": 1}]}}, "back": ["piano", "piano", "fern"]},
+    {"why": "모르는 가구와 자리 · 방향이 틀린 아는 가구는 돌려주고, 가구가 아닌 것은 뺌 — 방 안인지는 여기서 안 봄", "z": 0, "today": 10, "raw": {"house": {"w": 0, "f": 0, "items": [{"t": "piano", "x": 3, "y": 3, "r": 0}, {"t": "chair", "x": 62, "y": 7, "r": 1}, {"t": "constructor", "x": 1, "y": 1, "r": 0}, {"t": "chair", "x": 1.5, "y": 7, "r": 0}, {"t": "chair", "x": 1, "y": 7, "r": 2}, null, 7, {"t": "piano"}, {"t": "fern", "x": 1, "y": 2, "r": 0}]}}, "want": {"house": {"w": 0, "f": 0, "items": [{"t": "chair", "x": 62, "y": 7, "r": 1}]}}, "back": ["piano", "chair", "chair", "piano", "fern"]},
+    {"why": "자리가 깨진 벽난로 셋(x 없음 · 방향 2 · 방향 없음)도 돌려주고, 이름이 글이 아닌 것은 뺌", "z": 0, "today": 10, "raw": {"house": {"w": 5, "f": 0, "items": [{"t": "fireplace", "x": null, "y": 4, "r": 0}, {"t": "fireplace", "x": 12, "y": 4, "r": 2}, {"t": "fireplace", "x": 12, "y": 4}, {"t": {"toString": 2, "valueOf": 2}, "x": 1, "y": 2, "r": 0}, {"t": ["chair"], "x": 1, "y": 2, "r": 0}]}}, "want": {"house": {"w": 5, "f": 0, "items": []}}, "back": ["fireplace", "fireplace", "fireplace"]},
     {"why": "옛 벽지 · 옛 바닥에 남는 가구도 없으면 집 몫이 없음", "z": 0, "today": 10, "raw": {"house": {"w": 2, "f": 3, "items": []}}, "want": null, "back": []},
     {"why": "가구 칸이 목록이 아니면 빈 목록", "z": 1, "today": 10, "raw": {"farm": 5, "house": {"w": 2, "f": 3, "items": {"0": 1}}}, "want": null, "back": []},
-    {"why": "모르는 안쪽 칸은 그대로(__proto__ 는 뺌)", "z": 0, "today": 10, "raw": {"zz": {"a": [1, "둘"]}, "__proto__": {"farm": 1}, "farm": null}, "want": {"zz": {"a": [1, "둘"]}}, "back": []},
+    {"why": "wide 바로 아래의 모르는 칸은 그대로(__proto__ 는 뺌)", "z": 0, "today": 10, "raw": {"zz": {"a": [1, "둘"]}, "__proto__": {"farm": 1}, "farm": null}, "want": {"zz": {"a": [1, "둘"]}}, "back": []},
+    {"why": "farm · house 안의 모르는 칸은 남지 않음 — 뒤 판은 wide 의 새 칸으로 둔다", "z": 1, "today": 10, "raw": {"farm": {"day": 4, "t": {"n": 28, "v": 53}, "zz": 1}, "house": {"w": 5, "f": 0, "items": [], "zz": 2}, "zz": 3}, "want": {"farm": {"day": 4, "t": {"n": 28, "v": 53}}, "house": {"w": 5, "f": 0, "items": []}, "zz": 3}, "back": []},
     {"why": "물건이 아님", "z": 1, "today": 10, "raw": [1], "want": null, "back": []},
     {"why": "없음", "z": 1, "today": 10, "raw": null, "want": null, "back": []}
   ],

@@ -6,7 +6,8 @@ import { WALLS, FLOORS, FURN, WALLS_ALL, FLOORS_ALL, FURN_ALL, FURN_BY, encHouse
 
 // 앞 판은 밭 84칸 · 옛 벽지 · 옛 가구 · 단계 0 방만 알고, 모르는 꼴이면 첫 밭 · 첫 집으로 되돌린다. 그래서 옛 자리(farm · house / fa · ho)에는 앞 판이 아는
 // 몫만 두고 나머지는 따로 둔다 — 저장은 wide = { farm: { day, t: 나머지 칸 }, house: { w, f, items: 나머지 가구 } }. 앞 판은 wide 를 모르는 칸으로 그대로 나른다.
-// 게임 안에서는 한 밭 · 한 집이다 — 열 때 joinSave(fixSave(…)), 쓸 때 splitSave(…)
+// 게임 안에서는 한 밭 · 한 집이다 — 열 때 joinSave(fixSave(…)), 쓸 때 splitSave(…). wide 바로 아래의 모르는 칸은 지키지만 farm · house 는 붙이고 나눌 때마다
+// 새로 지으므로 그 안의 모르는 칸은 남지 않는다 — 칸을 더할 때는 wide 바로 아래에 새 칸으로 둔다
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 const stageIn = (z, list) => (Number.isInteger(z) && z > 0 && z < list.length ? z : 0);
 
@@ -32,6 +33,15 @@ export function widenField(t, from, to) {
   for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) out[y * b.w + x] = t[y * a.w + x];
   return out;
 }
+// 칸 수 n 이 말하는 넓힌 단계(size 는 한 밭인가 나머지인가) — 어느 단계의 것도 아니면 0
+const stageBy = (size, n) => Math.max(0, PARTS.findIndex((P, z) => z > 0 && size(P) === n));
+// 아직 안 나눈 넓힌 밭 → { z, old 옛 84칸, rest 나머지 }. 이미 나눈 84칸이거나 틀린 칸 수면 null. 적힌 단계와 칸 수가 어긋나면(한쪽만 넓힘) 큰 단계로 맞춰
+// 심은 것이 제 칸에 남는다
+function cutField(t, z) {
+  const from = stageBy((P) => P.n, t.length); if (!from) return null;
+  const to = Math.max(from, z), [old, rest] = splitField(from < to ? widenField(t, from, to) : t, to);
+  return { z: to, old, rest };
+}
 
 // ---- 집 -------------------------------------------------------------------
 // 붙인 집 → [앞 판이 아는 집(가까운 옛 벽지 · 바닥 번호 + 단계 0 방에 차례대로 서는 옛 가구), 나머지 { 진짜 벽지 · 바닥, 남은 가구 }]. 나머지가 없으면 null
@@ -53,11 +63,32 @@ export function joinHouse(old, rest, z, drop) {
 const num = (n, len) => (Number.isInteger(n) && n >= 0 && n < len ? n : 0);
 // 뒤 판이 wide 에 더한 칸 — 그대로 나른다(__proto__ 는 물건 뿌리를 바꾸므로 뺀다)
 const others = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'farm' && k !== 'house' && k !== '__proto__'));
-// 모르는 가구 id — 창고가 지키는 꼴(rules/save.js)과 같다
-const laterFurn = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(t) && !(t in FURN_BY);
+// 모르는 가구 id — 가구를 늘린 뒤 판 탭에서 산 것이라 버리지 않고 창고에 지킨다. 물건 뿌리의 이름(__proto__ · constructor 등)은 뺀다
+export const laterFurn = (t) => typeof t === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(t) && !(t in FURN_BY);
+// 저장된 가구 목록을 하나씩 — 아는 가구이고 자리 · 방향의 꼴이 맞는 것만 남긴다(방 안인지 · 겹치는지는 안 봄). 모르는 가구와 자리나 방향이 깨진 가구는
+// back(id) 로 돌려준다
+export function readItems(list, back) {
+  const out = [];
+  for (const it of list) {
+    if (!isObj(it) || typeof it.t !== 'string') continue;
+    const known = Object.prototype.hasOwnProperty.call(FURN_BY, it.t);
+    if (known && Number.isInteger(it.x) && Number.isInteger(it.y) && (it.r === 0 || it.r === 1)) out.push({ t: it.t, x: it.x, y: it.y, r: it.r });
+    else if (back && (known || laterFurn(it.t))) back(it.t);
+  }
+  return out;
+}
 const fixTile = (v) => (Number.isInteger(v) && v >= 0 && v < 128 && decFarm(encFarm([v]), 1) ? v : 0);
+// 저장된 판(v2)을 다시 맞추기 앞에 밭을 나눈 꼴로 놓는다 — 나누지 않고 적힌 넓힌 밭은 나누고, 단계 값이 깨졌으면 나머지 칸 수가 말하는 단계로 고친다(맞는 단계는
+// 나머지 칸 수가 달라도 그대로). 고칠 것이 없으면 받은 물건 그대로다. 집은 옛 자리의 글로만 읽으므로(rules/save.js) 여기서 안 본다
+export function mendField(save) {
+  const f = isObj(save.farm) ? save.farm : {}, w = isObj(save.wide) ? save.wide : {}, ok = Number.isInteger(f.z) && f.z >= 0 && f.z < PARTS.length;
+  const z = ok ? f.z : stageBy((P) => P.rest.length, isObj(w.farm) && Array.isArray(w.farm.t) ? w.farm.t.length : 0);
+  const cut = Array.isArray(f.t) ? cutField(f.t, z) : null;
+  if (cut) return { ...save, farm: { ...f, z: cut.z, t: cut.old }, wide: { ...w, farm: { day: f.day, t: cut.rest } } };
+  return ok || !z ? save : { ...save, farm: { ...f, z } };
+}
 // 저장된 wide 를 하나씩 다시 맞춘다(z 는 밭 단계) — 나머지 칸 수가 단계와 다르면 밭 몫을 버리고, 틀린 칸은 그 칸만 빈 땅, 앞날이면 오늘, 표 밖 벽지 · 바닥은 0,
-// 모르는 가구는 back(id) 로 돌려준다. 가구의 자리 · 겹침은 붙일 때(joinHouse) 본다. 남는 것이 없으면 null
+// 모르는 가구와 자리가 깨진 가구는 back(id) 로 돌려준다(readItems). 방 안인지 · 겹치는지는 붙일 때(joinHouse) 본다. 남는 것이 없으면 null
 export function fixWide(o, z, today, back) {
   if (!isObj(o)) return null;
   const out = others(o), f = o.farm, h = o.house;
@@ -65,11 +96,7 @@ export function fixWide(o, z, today, back) {
     out.farm = { day: Number.isFinite(f.day) && f.day >= 0 ? Math.min(Math.floor(f.day), today) : today, t: Array.from(f.t, fixTile) };
   }
   if (isObj(h)) {
-    const w = num(h.w, WALLS_ALL.length), fl = num(h.f, FLOORS_ALL.length), items = [];
-    for (const it of Array.isArray(h.items) ? h.items : []) {
-      if (!isObj(it)) continue;
-      if (laterFurn(it.t)) { if (back) back(it.t); } else if (Object.prototype.hasOwnProperty.call(FURN_BY, it.t) && Number.isInteger(it.x) && Number.isInteger(it.y) && (it.r === 0 || it.r === 1)) items.push({ t: it.t, x: it.x, y: it.y, r: it.r });
-    }
+    const w = num(h.w, WALLS_ALL.length), fl = num(h.f, FLOORS_ALL.length), items = readItems(Array.isArray(h.items) ? h.items : [], back);
     if (items.length || w >= WALLS.length || fl >= FLOORS.length) out.house = { w, f: fl, items };
   }
   return Object.keys(out).length ? out : null;
@@ -98,15 +125,13 @@ export function joinSave(save, today) {
   if (Object.keys(left).length) out.wide = left; else delete out.wide;
   return out;
 }
-// 게임의 판 → 저장할 판. 나눌 것이 없으면(단계 0 · 옛 벽지 · 옛 가구) 받은 물건 그대로라 저장 글이 한 글자도 안 바뀐다. 이미 나눈 판도
-// 더 나눌 것이 없어 그대로다(밭 칸 수가 단계와 다르면 붙이지 않은 밭)
+// 게임의 판 → 저장할 판. 나눌 것이 없으면(단계 0 · 옛 벽지 · 옛 가구) 받은 물건 그대로라 저장 글이 한 글자도 안 바뀐다. 이미 나눈 판도 더 나눌 것이 없어
+// 그대로다. 옛 자리 farm.t 에 84칸보다 넓은 밭은 적지 않는다
 export function splitSave(save) {
   if (!isObj(save) || !isObj(save.farm) || !isObj(save.house)) return save;
   const { farm, house } = save, wide = {}, out = Object.assign({}, save);
-  if (farm.z > 0 && farm.t.length === PARTS[farm.z].n) {
-    const [old, rest] = splitField(farm.t, farm.z);
-    out.farm = Object.assign({}, farm, { t: old }); wide.farm = { day: farm.day, t: rest };
-  }
+  const cut = cutField(farm.t, farm.z);
+  if (cut) { out.farm = Object.assign({}, farm, { z: cut.z, t: cut.old }); wide.farm = { day: farm.day, t: cut.rest }; }
   const [old, rest] = splitHouse(house);
   if (rest) { out.house = Object.assign({}, house, old); wide.house = rest; }
   if (!wide.farm && !wide.house) return save;
