@@ -8,7 +8,9 @@
   그대로다.
 - 사이드바 「공정」 줄의 선택지는 카드가 고른 공정이다. 카드 밖 공용 공정은 걸리지 않고 「이 화면에
   없음」 이다.
-- 공정 선택지 앞에서 멈춘 회차의 줄은 잠긴다.
+- 계산이 멈춘 회차의 줄은 잠긴다 — 공정 선택지 앞에서 멈추든 주차 계산에서 멈추든 같다.
+- 고르지 않은 공정의 오류는 공용 공정으로 좁힌 표 · CSV 를 막지 않는다(카드로 그 공정만 고른 때와
+  같다).
 """
 
 from __future__ import annotations
@@ -135,6 +137,90 @@ def test_a_stop_before_the_choices_locks_the_row(
     row = shown["view"]["process"]["row"]
     line = shown["blocks"]["standard_target_capa/error"]["line"]
     assert line and (row["value"], row["disabled"]) == (line, True)
+
+
+@pytest.fixture
+def broken_first(host: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """주차 표 첫 공정 소요대수가 음수인 회차 — 그 공정이 든 주차 계산만 멈춘다. 내는 값은 첫 ·
+    둘째 공정이다."""
+    from capa_simulation.services import simulation_cache as cache
+
+    kept = (
+        cache.get_weekly_standard_target_capacity,
+        cache.get_all_process_standard_target,
+    )
+    first, second = _processes(_csv(host))[:2]
+    split = cache.get_standard_target_split
+
+    def negative(*args: Any, **kwargs: Any) -> Any:
+        prepared, rows = split(*args, **kwargs)
+        prepared = prepared.copy()
+        row = prepared.index[prepared["공정"].eq(first)][0]
+        prepared.loc[row, "소요대수"] = -1.0
+        return prepared, rows
+
+    monkeypatch.setattr(cache, "get_standard_target_split", negative)
+    for kind in kept:
+        kind.clear()
+    yield first, second
+    for kind in kept:
+        kind.clear()
+
+
+def test_a_stop_in_the_weekly_calculation_locks_the_row(host: Any, broken_first: Any) -> None:
+    first, _second = broken_first
+    for shared in ((), (f"process={quote(first)}", "origin=HOME")):
+        shown = _open(host, *shared)
+        assert shown["view"]["body"] == {"kind": "error"}
+        row = shown["view"]["process"]["row"]
+        assert (row["value"], row["disabled"], row["options"]) == ("계산 멈춤", True, [])
+        assert (row["accent"], row["status"], row["missing"]) == (False, None, [])
+        # 카드 「공정 필터」 는 그대로 고를 수 있다 — 멈춘 공정을 빼고 다시 셀 길이다.
+        assert shown["view"]["filter"]["options"]
+
+
+def test_an_error_of_another_process_leaves_the_narrowed_table(
+    host: Any, broken_first: Any
+) -> None:
+    first, second = broken_first
+    shared = (f"process={quote(second)}", "origin=HOME")
+    shown = _open(host, *shared)
+    assert shown["view"]["body"]["kind"] == "weekly"
+    assert shown["view"]["process"]["row"]["status"] == {"text": "HOME 에서"}
+    assert _csv(host, *shared) == _csv(host, _card([second]))
+    # 걸린 공정 가운데 멈춘 공정이 있으면 지금처럼 멈춘다.
+    stopped = http(host, "GET", f"{BASE}/weekly.csv?{METRIC}&process={quote(first)}")
+    assert stopped.status == 409
+
+
+@pytest.fixture
+def missing(monkeypatch: pytest.MonkeyPatch) -> list[set[str]]:
+    """창구가 센 빈칸(ST-17) 공정 — 요청마다 하나."""
+    seen: list[set[str]] = []
+    weekly_result = view.weekly_result
+
+    def noted(opened: view.Opened) -> view.WeeklyResult:
+        done = weekly_result(opened)
+        seen.append(set(done.missing["공정"]))
+        return done
+
+    monkeypatch.setattr(view, "weekly_result", noted)
+    return seen
+
+
+def test_the_missing_list_counts_the_card_processes(host: Any, missing: list[set[str]]) -> None:
+    drawn = _processes(_csv(host))
+    _open(host, _card(drawn[:2]), f"process={quote(drawn[0])}")
+    assert missing[-1] == set(drawn[:2])
+
+
+def test_the_missing_list_of_a_stopped_card_counts_the_shown_processes(
+    host: Any, broken_first: Any, missing: list[set[str]]
+) -> None:
+    """카드가 고른 공정 가운데 멈춘 공정이 있으면 빈칸을 셀 수 없다 — 표에 선 공정만 센다."""
+    first, second = broken_first
+    _open(host, _card([first, second]), f"process={quote(second)}")
+    assert missing[-1] == {second}
 
 
 def test_the_query_reads_the_shared_process_apart_from_the_card() -> None:
