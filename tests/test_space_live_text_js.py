@@ -31,9 +31,12 @@ _BOX: dict[str, Any] = {
     "name": 0,
     "flag": False,
     "offline": False,
+    "corner": 0,
     "rim": 0,
     "cap": 14,
 }
+# 그 상자가 다른 호기와 겹쳤을 때 오른쪽 위 삼각의 변(높이의 0.4).
+_CORNER = 10.4
 
 
 def _spots(*changes: dict[str, Any]) -> list[dict[str, float] | None]:
@@ -67,6 +70,21 @@ def test_the_word_steps_aside_for_the_corner_badges() -> None:
     assert both["x"] == 19.5 and both["y"] == pytest.approx(20.75)
 
 
+def test_the_word_clears_the_overlap_corner_and_the_flag_it_pushes_in() -> None:
+    """다른 호기와 겹치면 오른쪽 위에 삼각이 서고 「!」 가 그만큼 안으로 들어온다 — 글자는 「!」
+    아래 띠로 내려간다. 「!」 가 없으면 삼각에 닿지 않는 동안 가운데 그대로다."""
+    flag, alone, tight = _spots(
+        {"flag": True, "corner": _CORNER},
+        {"corner": _CORNER},
+        {"w": 30, "corner": _CORNER},
+    )
+    assert flag is not None and alone is not None and tight is not None
+    assert flag["x"] == 19.5 and flag["y"] == pytest.approx(20.75)
+    assert flag["px"] == pytest.approx(9.03, abs=0.01)
+    assert (alone["x"], alone["y"]) == (19.5, 13)
+    assert tight["x"] < 15 or tight["y"] > 13, "가운데 글자가 삼각에 닿는 폭이면 비킨다"
+
+
 def test_the_word_goes_under_a_shown_name_and_hides_when_too_small() -> None:
     """이름은 옮기지도 줄이지도 않는다 — 글자가 이름 아래 띠로 간다. 화면 7px 아래면 통째로
     숨긴다(자르거나 줄임표를 달지 않는다)."""
@@ -79,8 +97,8 @@ def test_the_word_goes_under_a_shown_name_and_hides_when_too_small() -> None:
 
 
 def test_the_word_never_touches_the_box_edge_the_name_or_a_badge() -> None:
-    """상자 크기 · 이름 · 표식 · 테를 바꿔 가며 — 글자 칸이 상자 안이고 이름 · 표식과 겹치지
-    않는다."""
+    """상자 크기 · 이름 · 표식 · 겹침 삼각 · 테를 바꿔 가며 — 글자 칸이 상자 안이고 이름 · 표식과
+    겹치지 않는다."""
     cases = [
         {
             "w": w,
@@ -89,6 +107,7 @@ def test_the_word_never_touches_the_box_edge_the_name_or_a_badge() -> None:
             "name": name,
             "flag": flag,
             "offline": offline,
+            "corner": min(11, w * 0.4, h * 0.4) if lapped else 0,
             "rim": rim,
         }
         for w in (20, 31, 39, 61, 90)
@@ -97,6 +116,7 @@ def test_the_word_never_touches_the_box_edge_the_name_or_a_badge() -> None:
         for name in (0, 7, 10)
         for flag in (False, True)
         for offline in (False, True)
+        for lapped in (False, True)
         for rim in (0, 2.5)
     ]
     shown = 0
@@ -109,6 +129,8 @@ def test_the_word_never_touches_the_box_edge_the_name_or_a_badge() -> None:
         top, bottom = spot["y"] - half_h, spot["y"] + half_h
         assert left >= case["rim"] and right <= case["w"] - case["rim"], (case, spot)
         assert top >= 0 and bottom <= case["h"] + 0.01, (case, spot)
+        # 삼각의 빗변은 (폭 − 변, 0) 에서 (폭, 변) 이다.
+        assert not case["corner"] or right - (case["w"] - case["corner"]) < top, (case, spot)
         if case["name"]:
             assert top >= case["h"] / 2 + case["name"] * 0.39 - 0.01, (case, spot)
             continue
@@ -116,7 +138,8 @@ def test_the_word_never_touches_the_box_edge_the_name_or_a_badge() -> None:
         if badge < 3:
             continue
         under = top >= badge * 2
-        assert not case["flag"] or under or right <= case["w"] - badge * 2 - 1.5, (case, spot)
+        pushed = badge * 2 + 1.5 + case["corner"]
+        assert not case["flag"] or under or right <= case["w"] - pushed, (case, spot)
         assert not case["offline"] or under or left >= badge * 2 + 1.5, (case, spot)
     assert shown > len(cases) // 4
 
@@ -147,7 +170,10 @@ function node(tag, attrs) {
   const vars = {}
   const classes = new Set()
   const out = {
-    tag, kept, vars, classes, parent: null, textContent: '',
+    tag, kept, vars, classes, parent: null, textContent: '', children: [],
+    get parentNode() { return out.parent },
+    get childElementCount() { return out.children.length },
+    append: (...made) => { for (const one of made) { one.parent = out; out.children.push(one) } },
     style: { setProperty: (k, v) => { vars[k] = v }, removeProperty: (k) => { delete vars[k] } },
     setAttribute: (k, v) => { kept[k] = v }, getAttribute: (k) => kept[k],
     classList: {
@@ -155,7 +181,10 @@ function node(tag, attrs) {
       toggle: (k, on) => { if (on) classes.add(k); else classes.delete(k) },
     },
     before: (one) => { one.parent = out.parent }, after: (one) => { one.parent = out.parent },
-    remove: () => { out.parent = null },
+    remove: () => {
+      if (out.parent) out.parent.children = out.parent.children.filter((one) => one !== out)
+      out.parent = null
+    },
   }
   return out
 }
@@ -163,14 +192,20 @@ const setBox = (one, x, y, w, h) => { Object.assign(one.kept, { x, y, width: w, 
 const svgTop = (item) => item.y
 const labelEm = () => 2
 const textScale = () => 1
-const [HALO_GAP_PX, FILTER_GAP_PX, WATCH_PX, LIVE_HATCH_STEP] = [3, 5, [2, 4], 1.2]
+const [HALO_GAP_PX, FOCUS_GAP_PX, FILTER_GAP_PX, WATCH_PX, LIVE_HATCH_STEP] = [3, 5, 5, [2, 4], 1.2]
+const CORNER_PX = 11
+// 호기 겹(`.sle-items`) 바로 위에 서는 겹 하나 — `layer.after` 가 세우고 `remove` 가 걷는다.
+const sheet = node('svg')
+const layer = { after: (one) => sheet.append(one) }
+const svg = { querySelector: () => sheet.children[0] || null }
 %s
 %s
 const group = node('g')
-const ring = node('rect')
+const [filterRing, focusRing] = [node('rect'), node('rect')]
 const label = node('text', { 'font-size': 0.1 })
 label.style.display = 'none'
-group.querySelector = (name) => (name === '.sle-label' ? label : ring)
+const inside = { '.sle-label': label, '.sle-focus-ring': focusRing, '.sle-filter-ring': filterRing }
+group.querySelector = (name) => inside[name]
 group.__parts = {}
 for (const name of ['halo', 'hatch', 'ringOut', 'ring', 'arrival']) {
   const part = node(name)
@@ -179,12 +214,23 @@ for (const name of ['halo', 'hatch', 'ringOut', 'ring', 'arrival']) {
 }
 let measured = 0
 const seen = input.turns.map((live) => {
-  if (live && live.watch) group.classList.toggle('is-watch', true)
-  else group.classList.toggle('is-watch', false)
+  group.classList.toggle('is-watch', Boolean(live && live.watch))
+  for (const name of ['is-exitplan', 'is-filter-out', 'is-overlap', 'has-flag']) {
+    group.classList.toggle(name, Boolean(live && live[name]))
+  }
   const item = { x: 0, y: 0, w: 6, h: 4, fill: '#FFFFFF', ink: '#111111', live }
   syncLive(group, item, () => { measured += 1; return 0.1 })
-  const { liveHatch, liveText, halo } = group.__parts
+  const { liveHatch, liveText, halo, ring } = group.__parts
+  const raised = sheet.children[0] ? sheet.children[0].children : []
+  const at = liveText && liveText.style.display === '' ? [liveText.kept.x, liveText.kept.y] : null
   return {
+    at, ring: ring.kept.x, focus: focusRing.kept.x, filter: filterRing.kept.x,
+    layers: sheet.children.length,
+    raised: raised.map((one) => ({
+      w: one.vars['--watch-w'], out: one.classes.has('is-filter-out'),
+      names: one.children.map((each) => each.kept.class),
+      x: one.children.map((each) => each.kept.x),
+    })),
     made, measured, hatch: Boolean(liveHatch && liveHatch.parent),
     text: liveText && liveText.parent && liveText.style.display === '' ? liveText.textContent : '',
     parts: Object.keys(group.__parts).length, classes: [...group.classes],
@@ -198,7 +244,7 @@ process.stdout.write(JSON.stringify({ seen }))
 def _turns(*lives: dict[str, Any] | None) -> list[dict[str, Any]]:
     source = _SYNC % (
         _TEXT,
-        between("  function syncLive(group, item, measure) {", "  // ---"),
+        between("  function raiseWatch(group, on, ring, around) {", "  // ---"),
     )
     return list(_node(source, {"turns": list(lives)})["seen"])
 
@@ -220,9 +266,10 @@ def test_parts_are_made_only_for_marked_units_and_removed_when_the_mark_goes() -
     )
     for quiet in (plain, off):
         assert (quiet["made"], quiet["measured"], quiet["parts"]) == (0, 0, 5)
-    assert watch["made"] == 2 and watch["text"] == "−8%" and watch["parts"] == 7
+    # 글 · 빗금 길 둘과 위 겹(겹 · 테 묶음 · 테 둘) 넷.
+    assert watch["made"] == 6 and watch["text"] == "−8%" and watch["parts"] == 7
     assert watch["vars"] == ["--watch-w"] and watch["halo"] < -0.3
-    assert hatched["hatch"] and hatched["text"] == "?" and hatched["made"] == 2
+    assert hatched["hatch"] and hatched["text"] == "?" and hatched["made"] == 6
     assert hatched["classes"] == ["is-hatched"] and hatched["vars"] == ["--live-fill"]
     assert hatched["halo"] == pytest.approx(-0.3)
     for empty in (gone, again):
@@ -231,3 +278,36 @@ def test_parts_are_made_only_for_marked_units_and_removed_when_the_mark_goes() -
         assert empty["halo"] == pytest.approx(-0.3)
     # 배율은 부품을 맞출 때만 잰다 — 걷은 다음 회차에는 재지 않는다.
     assert again["measured"] == gone["measured"] == 3
+
+
+def test_the_watch_ring_stands_outside_the_box_and_over_the_neighbours() -> None:
+    """들여다볼 테는 상자 바깥을 감싸고(이름을 덮지 않는다), 같은 테가 호기 겹 위에 한 벌 더 서서
+    붙어 선 이웃이 덮지 못한다. 후광 · 초점 테 · 필터 테는 그 굵기만큼 더 밖이다. 걷히면 위 겹까지
+    사라진다. 반출 예정 노랑과 겹친 테는 가장자리에 걸쳐 안쪽 절반이 늘 보이므로 올리지 않는다."""
+    low = _live(code="low2", text="−8%", watch="low")
+    watch, faded, leaving, gone = _turns(
+        low, {**low, "is-filter-out": True}, {**low, "is-exitplan": True}, _live()
+    )
+    # 배율 0.1(화면 1px = 0.1칸) · 상자 60 × 40px → 테 4px, 가운데 선은 2px 밖.
+    assert watch["ring"] == pytest.approx(-0.2)
+    (rings,) = watch["raised"]
+    assert rings["names"] == ["sle-watch-out", "sle-watch-in"] and rings["w"] == "4.00px"
+    assert rings["x"] == pytest.approx([-0.2, -0.2]) and not rings["out"]
+    assert watch["halo"] == pytest.approx(-0.7)
+    assert watch["focus"] == watch["filter"] == pytest.approx(-0.9)
+    assert faded["raised"][0]["out"] and faded["made"] == watch["made"]
+    assert leaving["raised"] == [] and leaving["layers"] == 0 and leaving["ring"] == 0
+    assert leaving["halo"] == pytest.approx(-0.725), "노랑을 감싼 굵은 테(바깥 4.25px) 밖이다"
+    assert gone["layers"] == 0 and gone["ring"] == 0 and gone["focus"] == pytest.approx(-0.5)
+
+
+def test_an_overlapped_unit_moves_its_word_away_from_the_pushed_flag() -> None:
+    """겹침 삼각이 선 호기는 그 변(11px)까지 넘겨 자리를 잡는다 — 「!」 가 삼각 옆으로 들어와
+    있다."""
+    down = _live(code="down", text="고장")
+    flag, lapped = _turns(
+        {**down, "has-flag": True}, {**down, "has-flag": True, "is-overlap": True}
+    )
+    # 상자 60px 에서 「!」 15.5px 을 뺀 가운데, 삼각까지 빼면 5.5px 더 왼쪽.
+    assert flag["at"] == pytest.approx([2.225, 2.0])
+    assert lapped["at"] == pytest.approx([1.675, 2.0])

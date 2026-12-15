@@ -127,14 +127,18 @@
 .sle.is-view .sle-unit.is-exitplan .sle-ring { display: inline; stroke: var(--sle-ring-exit); stroke-width: 3; }
 .sle.is-view .sle-unit.is-stopped .sle-hatch { display: inline; }
 /* 색 기준 「설비 상태」 · 「효율 차이」(보기만 — 부품은 판정이 온 호기에만 JS 가 만든다): 빗금은 값을 다 믿을 수 없는 상자(글자색 선),
-   들여다볼 설비는 굵은 테(면과의 사이에 바탕색 한 겹)다. 반출/이설 예정과 겹치면 노랑을 굵은 테가 감싼다. */
+   들여다볼 설비는 굵은 테(면과의 사이에 바탕색 한 겹)다. 반출/이설 예정과 겹치면 노랑을 굵은 테가 감싼다. `sle-watch` 는 붙어 선 이웃
+   상자가 덮지 못하게 호기 겹 위에 한 벌 더 둔 테다(JS `raiseWatch`). */
 .sle-live-hatch, .sle-live-text { pointer-events: none; }
 .sle-live-hatch { fill: none; stroke-width: 0.17; stroke-opacity: 0.55; }
 .sle-live-text { text-anchor: middle; dominant-baseline: central; font-weight: 700; }
 .sle-unit.is-hatched .sle-label, .sle-unit.is-hatched .sle-live-text { paint-order: stroke; stroke: var(--live-fill); stroke-width: 0.35em; stroke-linejoin: round; }
 .sle.is-view .sle-unit.is-watch .sle-rect { stroke: none; }
-.sle.is-view .sle-unit.is-watch .sle-ring-out { display: inline; stroke: var(--sle-surface); stroke-width: calc(var(--watch-w) + 2.5px); }
-.sle.is-view .sle-unit.is-watch .sle-ring { display: inline; stroke: var(--sle-short-imminent); stroke-width: var(--watch-w); }
+.sle-watches { pointer-events: none; }
+.sle-watch-out, .sle-watch-in { fill: none; vector-effect: non-scaling-stroke; }
+.sle-watch.is-filter-out { display: none; }
+.sle-watch-out, .sle.is-view .sle-unit.is-watch .sle-ring-out { display: inline; stroke: var(--sle-surface); stroke-width: calc(var(--watch-w) + 2.5px); }
+.sle-watch-in, .sle.is-view .sle-unit.is-watch .sle-ring { display: inline; stroke: var(--sle-short-imminent); stroke-width: var(--watch-w); }
 .sle.is-view .sle-unit.is-watch.is-exitplan .sle-ring-out { stroke: var(--sle-short-imminent); stroke-width: calc(var(--watch-w) + 4.5px); }
 .sle.is-view .sle-unit.is-watch.is-exitplan .sle-ring { stroke: var(--sle-ring-exit); stroke-width: 3; }
 .sle-unit-hatch-line { stroke: var(--sle-hatch); stroke-opacity: 0.75; stroke-width: 0.16; }

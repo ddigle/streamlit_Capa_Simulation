@@ -2581,24 +2581,29 @@ export default function (component) {
   // <live-text>
   // 상태 · 차이 글자의 자리(화면 px — 상자 왼쪽 위가 0). 이름표가 서 있으면(name > 0) 이름은 그 자리 그대로이고 글자는 이름 아래
   // 띠에, 이름이 숨은 배율에서는 상자 가운데다. 가운데 글자가 위 모서리 표식(「!」 오른쪽 · 비가동 왼쪽)에 닿으면 옆으로 비킨 자리와
-  // 표식 아래 띠 가운데 글자가 더 커지는 쪽을 쓴다. 7px 아래면 null(면 · 범례 · 풍선이 말한다).
+  // 표식 아래 띠 가운데 글자가 더 커지는 쪽을 쓴다. 겹친 호기는 오른쪽 위에 변 corner 의 삼각이 서고 「!」 가 그만큼 왼쪽으로 온다
+  // (`positionUnitMarks`) — 그때는 삼각의 빗변에도 닿지 않는 자리만 쓴다. 7px 아래면 null(면 · 범례 · 풍선이 말한다).
   const LIVE_MIN_PX = 7
   const LIVE_MAX_PX = 12
-  function liveSpot({ w, h, em, name, flag, offline, rim, cap }) {
+  function liveSpot({ w, h, em, name, flag, offline, corner, rim, cap }) {
     const r = Math.min(7, w * 0.3, h * 0.3)
     const mark = r < 3 ? 0 : r * 2 + 1.5
     const left = offline ? mark : 0
-    const right = flag ? mark : 0
+    const right = flag ? mark + corner : 0
     const fit = (x0, x1, y0, y1) => ({
       px: Math.min((x1 - x0 - 3) / Math.max(em, 0.5), (y1 - y0) * 0.86, h * 0.46, cap, LIVE_MAX_PX), x: (x0 + x1) / 2, y: (y0 + y1) / 2,
     })
+    // 글자의 오른쪽 위 끝이 삼각 밖인가(빗변은 왼쪽 위 → 오른쪽 아래, 1 은 삼각의 테).
+    const clear = (s) => !corner || s.x + (s.px * em) / 2 + 1 - (w - corner) <= s.y - s.px * 0.39
     const spots = name > 0
       ? [fit(rim, w - rim, h / 2 + name * 0.6, h - rim)]
-      : left || right
-        ? [fit(rim + left, w - rim - right, rim, h - rim), fit(rim, w - rim, Math.max(mark, rim), h - rim)]
-        : [fit(rim, w - rim, rim, h - rim)]
-    const best = spots.reduce((a, b) => (b.px > a.px + 0.25 ? b : a))
-    return best.px >= LIVE_MIN_PX ? best : null
+      : [
+        fit(rim + left, w - rim - right, rim, h - rim),
+        ...(corner && !flag ? [fit(rim + left, w - rim - corner, rim, h - rim)] : []),
+        ...(left || right || corner ? [fit(rim, w - rim, Math.max(left || flag ? mark : 0, corner, rim), h - rim)] : []),
+      ]
+    const best = spots.filter(clear).reduce((a, b) => (!a || b.px > a.px + 0.25 ? b : a), null)
+    return best && best.px >= LIVE_MIN_PX ? best : null
   }
   // 값을 다 믿을 수 없는 상자(상태 모름 · 판정 안 함 · 모델 섞어 견줌)의 빗금 길 — 상자 안에서 자른 선들의 `d`(칸 단위). 정지 중
   // 빗금(`#sle-unit-hatch`)과 반대로 왼쪽 위에서 오른쪽 아래로 기운다. 가운데 선은 비워 글자(「?」)가 선 위에 서지 않는다.
@@ -2631,6 +2636,34 @@ export default function (component) {
       root.querySelector('defs').append(pattern)
     }
     return `url(#${id})`
+  }
+  // 들여다볼 테의 위 겹 — 붙어 선 이웃은 나중에 그린 상자가 바깥 테를 덮어 두 변만 남는다. 테만 호기 겹 바로 위에 한 벌 더 두어
+  // 네 변이 다 선다(호기의 차례는 Tab · 겹친 호기의 누름이 기대어 있어 옮기지 않는다). 겹도 테도 있을 때만 DOM 에 있다. 필터로
+  // 흐린 호기는 위 겹의 테를 숨기고 제 상자의 흐린 테만 남긴다(CSS).
+  function raiseWatch(group, on, ring, around) {
+    const held = group.__watchRing
+    if (!on) {
+      if (!held) return
+      const box = held.parentNode
+      held.remove()
+      group.__watchRing = null
+      if (box && !box.childElementCount) box.remove()
+      return
+    }
+    const rings = held || el('g', { class: 'sle-watch' })
+    if (!held) {
+      group.__watchRing = rings
+      rings.append(el('rect', { class: 'sle-watch-out', rx: 0.4 }), el('rect', { class: 'sle-watch-in', rx: 0.4 }))
+      let box = svg.querySelector('.sle-watches')
+      if (!box) {
+        box = el('g', { class: 'sle-watches', 'aria-hidden': 'true' })
+        layer.after(box)
+      }
+      box.append(rings)
+    }
+    rings.style.setProperty('--watch-w', `${ring.toFixed(2)}px`)
+    rings.classList.toggle('is-filter-out', group.classList.contains('is-filter-out'))
+    for (const node of rings.children) around(node)
   }
   // 판정(`item.live`)의 글자 · 빗금 · 들여다볼 테 굵기를 이 상자에 맞춘다. 부품은 빗금 · 글 · 들여다볼 테가 있는 호기에만 그때 만들고
   // 그 판정이 걷히면 부품째 걷는다 — 다른 색 기준의 도면은 DOM 이 그대로다. 글자 · 빗금 색은 면의 글자색이고, 빗금 위 글자는 면 색
@@ -2665,10 +2698,14 @@ export default function (component) {
     const grow = watch && !exit ? (ring / 2) * upp : 0
     const around = (node, gap) => setBox(node, item.x - gap, top - gap, item.w + gap * 2, item.h + gap * 2)
     for (const node of [parts.ringOut, parts.ring]) around(node, grow)
-    // 고른 호기 후광 · 필터 테는 굵은 테 밖으로 그만큼 더 띄운다.
-    around(parts.halo, HALO_GAP_PX * upp + grow * 2)
+    raiseWatch(group, watch && !exit && group.__visible !== false, ring, (node) => around(node, grow))
+    // 고른 호기 후광 · 초점 테 · 필터 테는 굵은 테 밖으로 그만큼 더 띄운다(노랑 테를 감싼 꼴은 가장자리 밖이 그 굵기의 절반이다).
+    group.__watchOut = watch ? (exit ? ring / 2 + 2.25 : ring) * upp : 0
+    around(parts.halo, HALO_GAP_PX * upp + group.__watchOut)
+    const focusRing = group.querySelector('.sle-focus-ring')
+    if (focusRing) around(focusRing, FOCUS_GAP_PX * upp + group.__watchOut)
     const filterRing = group.querySelector('.sle-filter-ring')
-    if (filterRing) around(filterRing, FILTER_GAP_PX * upp + grow * 2)
+    if (filterRing) around(filterRing, FILTER_GAP_PX * upp + group.__watchOut)
     if (!marked) {
       // 빗금 · 글 · 테가 모두 걷힌 호기 — 테 · 후광 틈을 되돌린 뒤 부품을 치운다.
       parts.liveHatch.remove()
@@ -2683,6 +2720,7 @@ export default function (component) {
       w: item.w / upp, h: item.h / upp, em: labelEm(live.text) * 1.06,
       name: label.style.display === 'none' ? 0 : Number(label.getAttribute('font-size')) / upp,
       flag: group.classList.contains('has-flag'), offline: group.classList.contains('is-offline'),
+      corner: group.classList.contains('is-overlap') ? Math.min(CORNER_PX, (item.w / upp) * 0.4, (item.h / upp) * 0.4) : 0,
       rim: exit ? (watch ? ring / 2 + 2.25 : 2.5) : watch ? 1.25 : 0, cap: 14 * textScale(1 / upp),
     }) : null
     parts.liveText.style.display = spot ? '' : 'none'
@@ -4436,7 +4474,7 @@ export default function (component) {
   function positionHandles(group, item, top) {
     const ring = group.querySelector('.sle-focus-ring')
     if (ring) {
-      const gap = FOCUS_GAP_PX * unitsPerPx()
+      const gap = FOCUS_GAP_PX * unitsPerPx() + (group.__watchOut || 0)
       setBox(ring, item.x - gap, top - gap, item.w + gap * 2, item.h + gap * 2)
     }
     // 손잡이는 화면 px 로 크기를 정해 작은 호기에서도 잡힌다. 모서리·변의 가운데에 걸친다.
@@ -5145,6 +5183,7 @@ export default function (component) {
     zonesLayer.replaceChildren()
     marksLayer.replaceChildren()
     zoneTagsLayer.replaceChildren()
+    svg.querySelector('.sle-watches')?.remove()
     trayList.replaceChildren()
     leavingList.replaceChildren()
     S.groups = new Map()
@@ -5627,15 +5666,19 @@ export default function (component) {
         for (const id of flipped) for (const other of pairs.get(id) || []) near.add(other)
         targets = near
       }
+      let upp = 0
+      const measure = () => upp || (upp = unitsPerPx())
       for (const id of targets) {
         const group = S.groups.get(id)
         if (!group) continue
         const hit = shown(id) && (pairs.get(id) || []).some(shown)
         if (group.classList.contains('is-overlap') === hit) continue
         group.classList.toggle('is-overlap', hit)
-        // 「!」는 겹침 삼각 옆으로 비킨다.
+        // 「!」는 겹침 삼각 옆으로 비킨다. 판정 글은 그 「!」 를 다시 비키고, 되돌아온 테 · 후광은 다시 바깥으로 민다.
         const item = S.items.get(id)
-        if (item && isUnit(item)) positionUnitMarks(group, item, svgTop(item))
+        if (!item || !isUnit(item)) continue
+        positionUnitMarks(group, item, svgTop(item))
+        syncLive(group, item, measure)
       }
       S.overlapPairs = 0
       S.blocked = 0
@@ -9400,7 +9443,7 @@ export default function (component) {
     base.setAttribute('class', 'sle-canvas lp-map')
     const shown = new Set(printMaterial().units.map((unit) => unit.id))
     const drop = ['.sle-grid > *', '.sle-compare > *', '.sle-overlay > *', '.sle-guides > *', '.sle-short-badges > *',
-      '.sle-group-names > *', '.sle-zone-tags > *', '.sle-handle', '.sle-focus-ring', '.sle-halo', '.sle-filter-ring', '.sle-corner',
+      '.sle-group-names > *', '.sle-zone-tags > *', '.sle-watches', '.sle-handle', '.sle-focus-ring', '.sle-halo', '.sle-filter-ring', '.sle-corner',
       '.sle-arrival', '.sle-zone-select', '.sle-zone-tag', '.sle-adjusts', 'text', 'title']
     for (const selector of drop) for (const node of base.querySelectorAll(selector)) node.remove()
     for (const group of base.querySelectorAll('.sle-unit')) {
@@ -9494,6 +9537,19 @@ export default function (component) {
       lines.setAttribute('d', liveHatch(box.x, box.top, box.w, box.h, LIVE_HATCH_STEP))
       if (inkOf(item)) lines.style.stroke = inkOf(item)
     }
+    // 들여다볼 테는 종이에서도 호기 겹 위다(`raiseWatch` 와 같은 까닭) — 떠 낸 사본이라 제 상자의 테를 그대로 옮긴다.
+    const raised = el('g', { class: 'sle-watches' })
+    for (const group of base.querySelectorAll('.sle-unit.is-watch:not(.is-exitplan)')) {
+      const rings = el('g', { class: 'sle-watch' })
+      rings.style.setProperty('--watch-w', `${PRINT_WATCH_PX}px`)
+      for (const [from, name] of [['.sle-ring-out', 'sle-watch-out'], ['.sle-ring', 'sle-watch-in']]) {
+        const node = group.querySelector(from)
+        node.setAttribute('class', name)
+        rings.append(node)
+      }
+      raised.append(rings)
+    }
+    if (raised.childElementCount) base.querySelector('.sle-items').after(raised)
     const labels = el('g', { class: 'lp-labels' })
     // 반출/이설 예정 테가 상자 안으로 들어온 만큼(칸) — 판정 글이 그 테에 걸치지 않게 아래에서 뺀다.
     const drawn = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node.classList]))
@@ -10008,6 +10064,7 @@ export default function (component) {
     group.__filter = state
     group.classList.toggle('is-filter-hit', state === 'hit')
     group.classList.toggle('is-filter-out', state === 'out')
+    if (group.__watchRing) group.__watchRing.classList.toggle('is-filter-out', state === 'out')
   }
   function paintChipFilter(chip) {
     const hits = S.filterHits

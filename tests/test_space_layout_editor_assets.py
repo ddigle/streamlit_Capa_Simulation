@@ -1848,3 +1848,61 @@ def test_the_fab_block_tip_marks_only_the_judgement_line_as_made_up() -> None:
     assert "part === stats.short && LIVE_MARK ? `${part}(${LIVE_MARK})` : part" in tip
     words = _js("const liveWords = (live) =>", "\n")
     assert "`${live.name}${LIVE_MARK ? `(${LIVE_MARK})` : ''}`" in words
+
+
+def test_the_legend_is_redrawn_when_only_the_sign_or_the_note_changes() -> None:
+    """범례는 같은 값이면 다시 그리지 않는다 — 그 견줌에 표지와 짧은 줄(「09:10 에 지은 값」)도
+    든다. 빠지면 대수가 같은 다음 5분 칸에 옛 시각이 남는다."""
+    legend = _js("function drawLegend() {", "// ---")
+    assert "JSON.stringify([legend, LIVE_MARK, LIVE_NOTES])" in legend
+    assert "if (S.legendKey === key) return" in legend
+
+
+def test_the_watch_ring_is_seen_and_stands_over_the_neighbours() -> None:
+    """들여다볼 설비(반입한 호기만)의 굵은 테 — 바탕색 한 겹 위에 짙은 테이고 굵기는 JS 가 준다.
+    호기 겹 위에 한 벌 더 선 테(`raiseWatch`)도 같은 꼴이며 누르기를 받지 않는다. 필터로 흐린
+    호기는 위 겹을 숨긴다. 겹은 들여다볼 설비가 있을 때만 있다."""
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    assert "classList.toggle('is-watch', st.real && Boolean(item.live && item.live.watch))" in paint
+    view = ".sle.is-view .sle-unit.is-watch "
+    for raised, own, ink, wide in (
+        ("sle-watch-out", "sle-ring-out", "--sle-surface", "calc(var(--watch-w) + 2.5px)"),
+        ("sle-watch-in", "sle-ring", "--sle-short-imminent", "var(--watch-w)"),
+    ):
+        rule = _rule(f".{raised}, {view}.{own}")
+        assert "display: inline" in rule, raised
+        assert f"stroke: var({ink})" in rule and f"stroke-width: {wide}" in rule, raised
+    assert "fill: none" in _rule(".sle-watch-out, .sle-watch-in")
+    assert "pointer-events: none" in _rule(".sle-watches")
+    assert "display: none" in _rule(".sle-watch.is-filter-out")
+    assert "sle-watch" not in HTML
+    assert "'.sle-watches')?.remove()" in _js("function renderItems() {", "S.groups = new Map()")
+    assert "group.__watchRing.classList.toggle('is-filter-out'" in _js(
+        "function paintFilter(", "function paintChipFilter("
+    )
+
+
+def test_a_new_overlap_puts_the_word_and_the_ring_back_in_their_places() -> None:
+    """겹침이 새로 선 호기는 「!」 자리를 다시 놓으며 테 · 후광도 가장자리로 되돌아온다 — 판정
+    부품을 바로 뒤에 다시 맞춘다. 배율은 그 회차에 한 번만 잰다."""
+    view = _js("function markOverlaps(flipped) {", "S.overlapPairs = 0")
+    assert "const measure = () => upp || (upp = unitsPerPx())" in view
+    moved = view.index("positionUnitMarks(group, item, svgTop(item))")
+    assert moved < view.index("syncLive(group, item, measure)")
+
+
+def test_the_words_of_a_judgement_keep_the_made_up_data_sign() -> None:
+    """풍선 첫 줄 · 선택 줄의 판정에 늘 표지가 붙는다 — 화면을 찍은 그림만 봐도 실제 값으로 읽히지
+    않게."""
+    words = _js("function unitWords(item) {", "const zoneColor")
+    assert "const words = item.live ? [liveWords(item.live)] : []" in words
+
+
+def test_the_printed_judgement_is_drawn_for_paper() -> None:
+    """종이의 정지 빗금은 밝은 면의 글자색이고(어두운 화면의 글자색은 흰 종이에 묻힌다), 들여다볼
+    테는 화면처럼 호기 겹 위로 올린다 — 화면의 위 겹은 걷고 제 상자의 테를 옮긴다."""
+    drawing = _js("function printDrawing(", "function printDocument(")
+    assert "stopHatch(inkOf(item) || item.ink, base)" in drawing
+    assert "'.sle-watches'" in drawing[: drawing.index("for (const selector of drop)")]
+    placed = drawing.index("group.querySelectorAll('.sle-ring-out, .sle-ring')")
+    assert placed < drawing.index("base.querySelector('.sle-items').after(raised)")
