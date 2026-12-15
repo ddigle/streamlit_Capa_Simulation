@@ -487,7 +487,8 @@ def test_a_unit_renamed_after_the_baseline_is_flagged_as_a_possible_rename(
 
 def test_a_unit_renamed_in_the_app_after_the_baseline_stays_one_row(tmp_path: Path) -> None:
     """기준선을 저장한 뒤 화면의 이름 바꾸기(이름 지도를 실은 저장 — 호기 키가 그대로)로 바꾼 호기는
-    지금 이름 한 줄이다. 줄 수와 일수는 바꾸기 전과 같고 이름 바꿈 의심 표지가 서지 않는다."""
+    지금 이름 한 줄이고 CSV 끝 칸과 「진척 보고」 가 그때 이름을 싣는다. 줄 수와 일수는 바꾸기 전과
+    같고 이름 바꿈 의심 표지가 서지 않는다."""
     database_path, _ = _saved_database(tmp_path)
     app = _run(database_path)
     _, units = _csv(app, "equipment_shortening_units_csv")
@@ -525,6 +526,14 @@ def test_a_unit_renamed_in_the_app_after_the_baseline_stays_one_row(tmp_path: Pa
         assert rows.at[new_name, column] == before.at[old_name, column], column
         assert sorted(rows[column]) == sorted(before[column]), column
     assert not any("이름 바꿈 의심" in str(item.value) for item in app.caption)
+    named = rows["기준선 호기"]
+    assert named[new_name] == old_name and set(named.drop(new_name)) == {""}
+    assert set(before["기준선 호기"]) == {""}
+    data = app.session_state["captured_downloads"][REPORT_XLSX_KEY]["data"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        strings = archive.read("xl/sharedStrings.xml").decode("utf-8")
+    texts = re.findall(r"<t[^>]*>([^<]*)</t>", strings)
+    assert "기준선 호기" in texts and old_name in texts and new_name in texts
     clear_equipment_repository()
 
 

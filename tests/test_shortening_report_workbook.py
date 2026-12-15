@@ -598,6 +598,22 @@ def test_the_progress_sheets_carry_the_received_day_and_conditions() -> None:
     assert first["과거 필요 시점"] == "2027-03-01"
     assert lines["EQ-05"]["상태"] == "필요 시점 지남" and lines["추가1"]["구분"] == KIND_NEW
     assert lines["추가1"]["현재 단축일수"] is None
+    # 끝 칸은 이름이 바뀐 호기만 채운다.
+    assert PROGRESS_TABLE_COLUMNS[-1] == "기준선 호기"
+    assert {line["기준선 호기"] for line in lines.values()} == {None}
+    part = _progress_part()
+    linked = part.rows.copy()
+    linked.loc[linked["호기"].eq("EQ-01"), "기준선 호기"] = "EQ-00"
+    (again,) = [
+        sheet
+        for sheet in report_sheets(_request(progress=replace(part, rows=linked)))
+        if sheet.name == PROGRESS_SHEET
+    ]
+    assert {line[1]: line[-1] for line in _table(again, "공정")[1:]} == {
+        "EQ-05": None,
+        "EQ-01": "EQ-00",
+        "추가1": None,
+    }
     rows = _table(delayed, "공정")
     assert rows[0] == list(DELAYED_TABLE_COLUMNS) == [*DELAYED_COLUMNS, "조치 상태", "메모"]
     line = dict(zip(DELAYED_TABLE_COLUMNS, rows[1], strict=True))

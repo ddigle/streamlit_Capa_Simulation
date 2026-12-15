@@ -141,13 +141,9 @@ PROGRESS_COLUMNS = (
 
 PROGRESS_EXPORT_COLUMNS = (
     LEVEL_COLUMN,
-    *(
-        column
-        for column in PROGRESS_COLUMNS
-        if column not in (BASELINE_UNIT_COLUMN, KNOWN_UNIT_COLUMN)
-    ),
+    *(column for column in PROGRESS_COLUMNS if column != KNOWN_UNIT_COLUMN),
 )
-"""「진척 비교 CSV」 의 칸. 시점은 `YYYY-MM-DD` 글자다."""
+"""「진척 비교 CSV」 의 칸(끝이 `기준선 호기`). 시점은 `YYYY-MM-DD` 글자다."""
 
 _DATE_COLUMNS = ("과거 필요 시점", "과거 확보 시점", "현재 필요 시점", "현재 확보 시점")
 _INTEGER_COLUMNS = (

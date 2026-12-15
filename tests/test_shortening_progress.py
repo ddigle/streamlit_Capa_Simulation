@@ -603,6 +603,41 @@ def test_a_renamed_unit_is_one_row_under_its_name_now() -> None:
     assert (after.resolved, after.new) == (0, 0)
 
 
+def test_the_csv_ends_with_the_baseline_name_of_a_renamed_unit_only() -> None:
+    """끝 칸 「기준선 호기」 는 이름이 바뀐 줄만 채운다 — 앞 칸과 그 차례는 그대로다."""
+    need, secure = date(2027, 3, 1), date(2027, 3, 11)
+    rows = compare_progress(
+        _frame([_real(LG, "D07", need, secure), _real(LG, "D08", need, secure)]),
+        _frame([_real(LG, "D31", need, secure), _real(LG, "D08", need, secure)]),
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"D07": "1", "D08": "2"}, {"D31": "1", "D08": "2"}),
+    )
+    frame = progress_export_frame(rows, level=1.1, processes=[LG])
+    assert list(frame.columns) == [
+        LEVEL_COLUMN,
+        "공정",
+        "호기",
+        "구분",
+        "상태",
+        "과거 필요 시점",
+        "과거 확보 시점",
+        "과거 단축일수",
+        "현재 필요 시점",
+        "현재 확보 시점",
+        "현재 단축일수",
+        "단축일수 증감",
+        "필요 시점 이동(일)",
+        "확보 시점 이동(일)",
+        "모듈 수",
+        "기준선 호기",
+    ]
+    assert dict(zip(frame["호기"], frame["기준선 호기"], strict=True)) == {
+        "D08": None,
+        "D31": "D07",
+    }
+
+
 def test_swapped_and_chained_names_follow_the_unit_not_the_name() -> None:
     """맞바꾼 A↔B 는 이름이 그대로 둘 있어도 호기를 따라가고, 「A→B 뒤 새 A」 의 새 A 는 신규다."""
     need = date(2027, 3, 1)

@@ -21,7 +21,9 @@
   글). 견준 앞 주 뒤의 손으로 적은 주는 「비교 없음(손으로 적음)」
   한 줄씩이다.
 - **진척 비교 · 이행 지연** — 화면에서 기준선을 골랐을 때만 선다. 기준선과 받은 날의 계획을 견준
-  값이라(얼린 진척 비교는 없다 — 0037 은 호기 표만 남긴다) 머리에 받은 날을 적는다. 이행 지연은
+  값이라(얼린 진척 비교는 없다 — 0037 은 호기 표만 남긴다) 머리에 받은 날을 적는다. 호기는 지금
+  이름이고, 기준선 뒤에 이름이 바뀐 호기는 끝 칸 「기준선 호기」 에 그때 이름을 적는다(풍선을 볼 수
+  없는 받은 사람이 기준선 때 이름으로 찾게). 이행 지연은
   화면 표 차례 끝에 빈 칸 조치 상태 · 메모를 더한다(받은 사람이 적는다).
 
 시트 맨 위는 제목 한 줄과 (이름, 값) 머리 줄이고 첫 줄이 「바탕」 — 그 시트의 숫자가 무엇인지(남긴
@@ -63,6 +65,7 @@ from capa_simulation.io.xlsx_small import (
 from capa_simulation.services.month_columns import month_label
 from capa_simulation.services.shortening_baseline import ShorteningBaselineSummary
 from capa_simulation.services.shortening_progress import (
+    BASELINE_UNIT_COLUMN,
     PROGRESS_IMPROVED,
     PROGRESS_NEW,
     PROGRESS_REBASED,
@@ -117,7 +120,7 @@ WEEK_SHEET: Final = "지난 주 대비"
 PROGRESS_SHEET: Final = "진척 비교"
 DELAYED_SHEET: Final = "이행 지연"
 # 시트 꼴 판 — 꼴(칸 · 차례 · 머리 줄 · 차트)을 바꾸면 올린다. 화면의 기억 키에 든다.
-REPORT_SCHEMA_VERSION: Final = 4
+REPORT_SCHEMA_VERSION: Final = 5
 FILE_STEM: Final = "required_shortening_report"
 # 기록 방식 칸 값 — 넣기 스냅숏이 그 기록 줄과 함께 남은 주 / 손으로만 적은 주.
 FILLED: Final = "넣기"
@@ -166,7 +169,8 @@ CHART_GAP_COLUMNS: Final = 1
 CHART_HEIGHT_ROWS: Final = 18
 CHART_BELOW_COLUMNS: Final = 6
 CHART_WIDTH_COLUMNS: Final = 8
-# 진척 비교 표 칸 — 「진척 비교 CSV」 와 같은 차례(목표 칸은 머리 줄로) · 끝에 담당자.
+# 진척 비교 표 칸 — 「진척 비교 CSV」 와 같은 차례(목표 칸은 머리 줄로) · 담당자 · 끝에 이름을 바꾼
+# 호기만 채우는 기준선 때 이름.
 PROGRESS_TABLE_COLUMNS: Final = (
     "공정",
     "호기",
@@ -183,6 +187,7 @@ PROGRESS_TABLE_COLUMNS: Final = (
     "확보 시점 이동(일)",
     "모듈 수",
     MANAGER_COLUMN,
+    BASELINE_UNIT_COLUMN,
 )
 # 이행 지연 표 칸 — 화면 표(`shortening_watch.DELAYED_COLUMNS`) 차례 끝에 받은 사람이 적을 빈 칸 둘.
 ACTION_COLUMN: Final = "조치 상태"
@@ -684,6 +689,8 @@ def _progress_sheet(request: ReportRequest, part: ProgressPart) -> Sheet:
                 line.append(_body_cell(_iso(record[column]), None))
             elif column in ("호기", "구분"):
                 line.append(_body_cell(str(record[column]), None))
+            elif column == BASELINE_UNIT_COLUMN:
+                line.append(_body_cell(_text(record[column]), None))
             else:
                 number_format = SIGNED_FORMAT if column in _SIGNED_COLUMNS else DAYS_FORMAT
                 line.append(_body_cell(_whole(record[column]), number_format))
