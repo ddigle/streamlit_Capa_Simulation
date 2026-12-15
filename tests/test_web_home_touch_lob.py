@@ -406,9 +406,9 @@ def test_gap_axis_leaves_out_the_past_actual_months(
 def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """보정 켬 — 증감 조각은 보정 전 → 후 차 자리(같은 customdata · 풍선, 색은 100% 아래에서 더
-    모자라진 달만 옅은 면 + 테 — 칠 규칙은 아래 단위 시험), 늘어난 달 테는 0 에서 보정 뒤 차까지.
-    역할 찾기가 확보 현황과 같은 수를 낸다."""
+    """보정 켬 — 증감 조각은 보정 전 → 후 차 자리(같은 customdata · 풍선, 색은 100% 에서 같은
+    쪽으로 더 멀어진 달만 테 없는 옅은 면 — 칠 규칙은 아래 단위 시험), 늘어난 달 테는 0 에서 보정
+    뒤 차까지. 역할 찾기가 확보 현황과 같은 수를 낸다."""
     query = _gap_query(seeded, "execution")
     ctx = _context(seeded.scene.app, query, monkeypatch)
     cover = home_specs(seeded.scene.app, seeded.scene.query("execution"))["lob.months"]
@@ -426,11 +426,17 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
     for key in ("x", "customdata", "hovertemplate", "width"):
         assert new[key] == old[key], key
     crossed = 0
-    worse: list[bool] = []
+    lights: list[str | None] = []
     for place, bottom, height in zip(new["x"], new["base"], new["y"], strict=True):
         row = frame.loc[labels[round(place)]]
         now, prior = (row["확보율"] - 1) * 100, (row["기준 확보율"] - 1) * 100
-        worse.append(now < prior <= 0)
+        lights.append(
+            tokens.GAP_AREA_SHORTFALL
+            if now < prior <= 0
+            else tokens.GAP_AREA_SURPLUS
+            if now > prior >= 0
+            else None
+        )
         if now * prior < 0:
             # 100% 를 넘나든 보정 — 조각은 0 선 건너편 보정 전 몫만(보정 뒤 막대 판정 색을
             # 덮지 않음).
@@ -441,15 +447,12 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
             assert height == pytest.approx(abs(now - prior))
     # 장면은 첫 계산 달 B/N 을 80% 로 내림 — 보정 전 넘침 → 뒤 모자람.
     assert crossed >= 1
-    # 칠 — 더 모자라진 달만 옅은 면(나머지 조각 색 · 테 굵기 0 은 확보 현황 그대로).
+    # 칠 — 100% 에서 더 멀어진 달만 옅은 면(나머지 조각 색 · 테 굵기 0 은 확보 현황 그대로).
     old_colors = old["marker"]["color"]
-    if any(worse):
-        assert new["marker"]["color"] == [
-            tokens.GAP_AREA_SHORTFALL if light else color
-            for light, color in zip(worse, old_colors, strict=True)
-        ]
-    else:
-        assert new["marker"] == old["marker"]
+    assert new["marker"]["line"] == old["marker"]["line"]
+    assert new["marker"]["color"] == [
+        color if light is None else light for light, color in zip(lights, old_colors, strict=True)
+    ]
     [ring] = (gap["data"][i] for i in after["lob_ring"])
     [old_ring] = (cover["data"][i] for i in before["lob_ring"])
     assert ring["x"] == old_ring["x"] and ring["marker"] == old_ring["marker"]
@@ -458,71 +461,89 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
         assert height == pytest.approx((frame.loc[labels[round(place)]]["확보율"] - 1) * 100)
 
 
-def test_only_months_that_got_shorter_below_100_paint_a_light_piece_with_a_ring() -> None:
-    """보드 「Capa 다음 판 물음」 NB-HOME-GAP 나 — 100% 아래에서 보정으로 더 모자라진 달(보정 전이
-    딱 100% 인 달 포함)만 조각이 옅은 면(`GAP_AREA_SHORTFALL`) + 줄어든 증감 색 테(LOB 막대 테
-    굵기)다 — 밑의 부족 색 막대(0 ~ 보정 뒤)가 비친다. 100% 를 넘나든 달 · 100% 쪽으로 돌아온 달 ·
-    넘침 쪽 달은 색 · 테 0 그대로, 자리(base · y)는 칠과 상관없이 같은 셈이다."""
-    from capa_simulation.components.home_dimensions import LOB_BAR_OUTLINE_WIDTH_PX
-
+def test_only_months_moved_further_from_100_paint_a_light_piece_without_a_ring() -> None:
+    """보정으로 100% 에서 같은 쪽으로 더 멀어진 달(보정 전이 딱 100% 인 달 포함)만 조각이 테 없는
+    옅은 면이다 — 더 모자라진 달은 `GAP_AREA_SHORTFALL`, 넘침이 더 커진 달은 `GAP_AREA_SURPLUS`.
+    밑의 판정 색 막대(0 ~ 보정 뒤)가 비친다. 조각 테는 확보 현황 그대로(굵기 0) — 막대 테가 조각
+    밑으로 보인다. 100% 를 넘나든 달 · 100% 쪽으로 돌아온 달은 색 그대로, 자리(base · y)는 칠과
+    상관없이 같은 셈이다."""
     dec, inc = tokens.DELTA_AREA_DECREASE, tokens.DELTA_AREA_INCREASE
-    labels = ["27.01", "27.02", "27.03", "27.04", "27.05"]
+    labels = ["27.01", "27.02", "27.03", "27.04", "27.05", "27.06", "27.07"]
     rates = {
         "27.01": (0.90, 0.98),  # 98% → 90% — 더 모자라짐
         "27.02": (1.02, 0.96),  # 96% → 102% — 넘나듦
-        "27.03": (0.95, 0.90),  # 90% → 95% — 100% 쪽으로 돌아옴
-        "27.04": (1.10, 1.05),  # 105% → 110% — 넘침 쪽
-        "27.05": (0.95, 1.00),  # 100% → 95% — 보정 전 딱 100%
+        "27.03": (0.95, 0.90),  # 90% → 95% — 아래에서 100% 쪽으로 돌아옴
+        "27.04": (1.10, 1.04),  # 104% → 110% — 넘침이 더 커짐
+        "27.05": (0.95, 1.00),  # 100% → 95% — 보정 전 딱 100%, 모자람 쪽
+        "27.06": (1.06, 1.00),  # 100% → 106% — 보정 전 딱 100%, 넘침 쪽
+        "27.07": (1.04, 1.10),  # 110% → 104% — 위에서 100% 쪽으로 돌아옴
     }
     trace = {
         "type": "bar",
-        "x": [0, 1, 2, 3, 4],
-        "y": [1, 1, 1, 1, 1],
-        "base": [0, 0, 0, 0, 0],
-        "marker": {"color": [dec, inc, inc, inc, dec], "line": {"width": 0}},
-        "customdata": [["a"], ["b"], ["c"], ["d"], ["e"]],
+        "x": [0, 1, 2, 3, 4, 5, 6],
+        "y": [1, 1, 1, 1, 1, 1, 1],
+        "base": [0, 0, 0, 0, 0, 0, 0],
+        "marker": {"color": [dec, inc, inc, inc, dec, inc, dec], "line": {"width": 0}},
+        "customdata": [["a"], ["b"], ["c"], ["d"], ["e"], ["f"], ["g"]],
     }
     piece = home_touch._gap_pieces(trace, labels, rates)
-    assert piece["base"] == pytest.approx([-10.0, -4.0, -10.0, 5.0, -5.0])
-    assert piece["y"] == pytest.approx([8.0, 4.0, 5.0, 5.0, 5.0])
-    light = tokens.GAP_AREA_SHORTFALL
-    assert piece["marker"]["color"] == [light, inc, inc, inc, light]
-    assert piece["marker"]["line"]["color"] == [dec, inc, inc, inc, dec]
-    ring = LOB_BAR_OUTLINE_WIDTH_PX
-    assert piece["marker"]["line"]["width"] == [ring, 0, 0, 0, ring]
+    assert piece["base"] == pytest.approx([-10.0, -4.0, -10.0, 4.0, -5.0, 0.0, 4.0])
+    assert piece["y"] == pytest.approx([8.0, 4.0, 5.0, 6.0, 5.0, 6.0, 6.0])
+    short, surplus = tokens.GAP_AREA_SHORTFALL, tokens.GAP_AREA_SURPLUS
+    assert piece["marker"]["color"] == [short, inc, inc, surplus, short, surplus, dec]
+    assert piece["marker"]["line"] == {"width": 0}
     assert piece["customdata"] == trace["customdata"]
-    # 더 모자라진 달이 없으면 칠은 바이트까지 그대로다.
-    calm = {**rates, "27.01": (0.98, 0.90), "27.05": (1.0, 1.0)}
+    # 더 멀어진 달이 없으면 칠은 바이트까지 그대로다.
+    calm = {
+        **rates,
+        "27.01": (0.98, 0.90),
+        "27.04": (1.04, 1.10),
+        "27.05": (1.0, 1.0),
+        "27.06": (1.0, 1.0),
+    }
     assert home_touch._gap_pieces(trace, labels, calm)["marker"] == trace["marker"]
 
 
-def test_the_served_gap_figure_paints_only_the_month_that_got_shorter(
-    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("pair", "light", "place"),
+    [
+        ((0.90, 0.98), "GAP_AREA_SHORTFALL", (-10.0, 8.0)),  # 98% → 90% — 더 모자라짐
+        ((1.10, 1.04), "GAP_AREA_SURPLUS", (4.0, 6.0)),  # 104% → 110% — 넘침이 더 커짐
+    ],
+    ids=["shorter", "surplus_grew"],
+)
+def test_the_served_gap_figure_paints_only_the_month_moved_further_from_100(
+    seeded: Seeded,
+    monkeypatch: pytest.MonkeyPatch,
+    pair: tuple[float, float],
+    light: str,
+    place: tuple[float, float],
 ) -> None:
-    """응답 길 — 시험 장면의 보정 달에는 100% 아래에서 더 모자라진 달이 없어, 첫 보정 달 확보율만
-    98% → 90% 로 바꾼(시험 손질) 판에서 응답 그림의 증감 조각이 그 달만 옅은 면 + 테이고 나머지
-    조각 칠 · customdata 는 확보 현황 그대로임을 본다."""
-    from capa_simulation.components.home_dimensions import LOB_BAR_OUTLINE_WIDTH_PX
-
+    """응답 길 — 첫 보정 달 확보율만 바꾼(시험 손질) 판에서 응답 그림의 증감 조각이 그 달만 테 없는
+    옅은 면(모자람 · 넘침 쪽 옅은 색)이고, 나머지 조각 칠은 손질 전 과부족 응답 그대로, 조각 테 ·
+    customdata 는 확보 현황 그대로임을 본다(합성 표본 · 시험 장면에 그런 달이 없거나 드묾)."""
     query = _gap_query(seeded, "execution")
     cover = home_specs(seeded.scene.app, seeded.scene.query("execution"))["lob.months"]
     [old] = (cover["data"][i] for i in _roles(cover)["lob_delta"])
+    plain = home_specs(seeded.scene.app, query)["lob.months"]
+    [unpatched] = (plain["data"][i] for i in _roles(plain)["lob_delta"])
     ctx = _context(seeded.scene.app, query, monkeypatch)
     target = list(ctx.done.month_labels)[round(old["x"][0])]
     real = home_touch._lob_rates
 
     def rates(context: TouchContext) -> dict[str, tuple[float | None, float | None]]:
-        return {**real(context), target: (0.90, 0.98)}
+        return {**real(context), target: pair}
 
     monkeypatch.setattr(home_touch, "_lob_rates", rates)
     gap = home_specs(seeded.scene.app, query)["lob.months"]
     [new] = (gap["data"][i] for i in _roles(gap)["lob_delta"])
-    rest = len(old["x"]) - 1
-    assert new["marker"]["color"] == [tokens.GAP_AREA_SHORTFALL, *old["marker"]["color"][1:]]
-    assert new["marker"]["line"]["color"][0] == tokens.DELTA_AREA_DECREASE
-    assert new["marker"]["line"]["width"] == [LOB_BAR_OUTLINE_WIDTH_PX, *[0] * rest]
+    assert new["marker"]["color"] == [
+        getattr(tokens, light),
+        *unpatched["marker"]["color"][1:],
+    ]
+    assert new["marker"]["line"] == old["marker"]["line"] == {"width": 0}
     assert new["customdata"] == old["customdata"] and new["x"] == old["x"]
-    assert (new["base"][0], new["y"][0]) == pytest.approx((-10.0, 8.0))
+    assert (new["base"][0], new["y"][0]) == pytest.approx(place)
 
 
 @pytest.mark.parametrize("shape", GAP_SHAPES)

@@ -1563,55 +1563,51 @@ def _gap_pieces(
     labels: Sequence[str],
     rates: Mapping[str, tuple[float | None, float | None]],
 ) -> Spec:
-    """보정 증감 조각 → 과부족 축의 보정 전 → 후 조각(같은 customdata · 풍선 — 자리, 더 모자라진
-    달만 칠).
+    """보정 증감 조각 → 과부족 축의 보정 전 → 후 조각(같은 customdata · 풍선 — 자리, 100% 에서
+    더 멀어진 달만 칠).
 
     보정 전 · 뒤가 100% 같은 쪽이면 둘 사이(지금 LOB 의 증감 조각과 같은 자리 뜻). 보정이 100% 를
     넘나들면(보정 전 넘침 → 뒤 모자람, 또는 반대) 둘 사이 조각이 보정 뒤 막대를 통째로 덮어 판정
     색이 사라지므로 0 선 건너편 보정 전 몫(0 ~ 보정 전)만 둔다.
 
-    보정으로 100% 아래에서 더 모자라진 달(보정 전 ≤ 100%, 보정 뒤 < 보정 전)은 조각이 보정 뒤
-    막대(0 ~ 보정 뒤)의 끝 몫에 겹친다 — 그 달 조각만 옅은 면(`GAP_AREA_SHORTFALL` — 줄어든 증감
-    색을 옅게 한 토큰) + 줄어든 증감 색 테(LOB 막대 테 굵기)로 칠해, 밑의 부족 색 막대가 보정 뒤
-    과부족 전체 길이로 비친다(보드 「Capa 다음 판 물음」 NB-HOME-GAP 나). 그 밖의 달(넘나듦 ·
-    100% 쪽으로 돌아옴 · 넘침 쪽)과 그런 달이 없는 그림은 칠이 그대로다."""
-    from capa_simulation.components.home_dimensions import LOB_BAR_OUTLINE_WIDTH_PX
+    보정으로 100% 에서 같은 쪽으로 더 멀어진 달 — 더 모자라진 달(보정 뒤 < 보정 전 ≤ 100%)과 넘침이
+    더 커진 달(100% ≤ 보정 전 < 보정 뒤), 보정 전이 딱 100% 인 달 포함 — 은 조각이 보정 뒤 막대(0 ~
+    보정 뒤)의 끝 몫에 겹친다. 그 달 조각만 옅은 면(`GAP_AREA_SHORTFALL` · `GAP_AREA_SURPLUS` —
+    줄어든 · 늘어난 증감 색을 옅게 한 토큰)으로 칠하고 테는 두지 않아(조각 테 굵기 0 그대로), 밑의
+    판정 색 막대가 보정 뒤 과부족 전체 길이로 비치고 막대 테(늘어난 달은 결과 테)가 조각 밑으로
+    보인다. 그 밖의 달(넘나듦 · 100% 쪽으로 돌아옴)과 그런 달이 없는 그림은 칠이 그대로다."""
     from capa_simulation.design import tokens
 
     bottoms: list[float] = []
     heights: list[float] = []
-    worse: list[bool] = []
+    lights: list[str | None] = []
     for place in home_marks._values(trace.get("x")):
         rate, base = _month_rate(place, labels, rates)
         now, before = _gap(rate), _gap(rate if base is None else base)
         if now is None or before is None:
             bottoms.append(0.0)
             heights.append(0.0)
-            worse.append(False)
+            lights.append(None)
             continue
         low, high = sorted((0.0, before) if now * before < 0 else (now, before))
         bottoms.append(low)
         heights.append(high - low)
-        worse.append(now < before <= 0)
+        if now < before <= 0:
+            lights.append(tokens.GAP_AREA_SHORTFALL)
+        elif now > before >= 0:
+            lights.append(tokens.GAP_AREA_SURPLUS)
+        else:
+            lights.append(None)
     out = {**trace, "base": bottoms, "y": heights}
     marker = trace.get("marker") or {}
     colors = marker.get("color")
-    if not any(worse) or not isinstance(colors, (list, tuple)) or len(colors) != len(worse):
+    if not any(lights) or not isinstance(colors, (list, tuple)) or len(colors) != len(lights):
         return out
     out["marker"] = {
         **marker,
         "color": [
-            tokens.GAP_AREA_SHORTFALL if light else color
-            for light, color in zip(worse, colors, strict=True)
+            color if light is None else light for light, color in zip(lights, colors, strict=True)
         ],
-        "line": {
-            **(marker.get("line") or {}),
-            "color": [
-                tokens.DELTA_AREA_DECREASE if light else color
-                for light, color in zip(worse, colors, strict=True)
-            ],
-            "width": [LOB_BAR_OUTLINE_WIDTH_PX if light else 0 for light in worse],
-        },
     }
     return out
 
@@ -1665,7 +1661,7 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
     이름 그대로라 겹층 재료 `marks` 가 이 막대에서 칸 자리 · 이동 정보를 읽는다).
 
     확보율 보정을 켰으면 보정 전 → 후 조각을 지금 LOB 와 같은 증감 색 · 같은 꼴로 둔다 — 100%
-    아래에서 더 모자라진 달만 옅은 면 + 테로 막대 위에 겹친다(`_gap_pieces`). 달마다
+    에서 같은 쪽으로 더 멀어진 달만 테 없는 옅은 면으로 막대 위에 겹친다(`_gap_pieces`). 달마다
     0 선 위에 보이지 않는 누름 점(같은 이동 정보 · 풍선)을 둔다(100% 에 가까운 달). y 축
     범위는 ±`lob_gap_span`, 달 칸 구간마다 0 선(흐린 글자색 1.5px)을 긋고 그 높이(그림 위 끝
     px)를 `ctx.notes["lob.zero_px"]` 에 남긴다. 범위 밖 막대는 LOB 칸 끝에서 잘린다(잘린 막대는
