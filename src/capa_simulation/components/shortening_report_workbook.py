@@ -93,7 +93,11 @@ from capa_simulation.services.shortening_progress_reasons import (
     snapshot_weeks,
     unit_changes,
 )
-from capa_simulation.services.shortening_watch import DELAYED_COLUMNS, MANAGER_COLUMN
+from capa_simulation.services.shortening_watch import (
+    DELAYED_COLUMNS,
+    MANAGER_COLUMN,
+    row_manager,
+)
 
 __all__ = [
     "CUMULATIVE_SHEET",
@@ -681,7 +685,7 @@ def _progress_sheet(request: ReportRequest, part: ProgressPart) -> Sheet:
             if column == "공정":
                 line.append(_body_cell(request.label(str(record["공정"])), None))
             elif column == MANAGER_COLUMN:
-                line.append(_body_cell(part.managers.get(str(record["호기"])), None))
+                line.append(_body_cell(row_manager(record, part.managers), None))
             elif column == "상태":
                 status = str(record["상태"])
                 line.append(_body_cell(status, None, color=_status_color(status)))

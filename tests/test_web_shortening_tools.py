@@ -34,6 +34,7 @@ from test_web_required_shortening import DAY, VIEW, _blocks, _get
 
 from capa_simulation import settings
 from capa_simulation.api import qual_deadline_tool, shortening_progress_view
+from capa_simulation.components.shortening_progress_panel import progress_view
 from capa_simulation.components.upeh_assumption_controls import NOT_APPLIED_HELP, NOT_APPLIED_MARK
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 from capa_simulation.persistence.equipment_repository import (
@@ -56,6 +57,11 @@ from capa_simulation.services.shortening_baseline import (
     normalize_baseline_units,
 )
 from capa_simulation.services.shortening_progress import compare_progress
+from capa_simulation.services.shortening_watch import (
+    UNIT_STATUS_COLUMNS,
+    delayed_rows,
+    unit_managers,
+)
 
 TOOL = "/api/v1/tools/qual-deadline"
 
@@ -535,3 +541,35 @@ def test_a_renamed_unit_that_is_newly_needed_has_the_mark_too() -> None:
     assert new["title"].startswith("EQ-31 · 기준선 때 이름 EQ-07 · 상태 신규 필요")
     assert (same["name"], same["renamed"]) == ("EQ-32", None)
     assert "기준선 때 이름" not in same["title"]
+
+
+def test_two_rows_of_one_name_keep_their_own_late_mark_and_manager() -> None:
+    """B 를 지우고 A 를 B 로 바꿨고 지금 B 는 Qual 을 마쳤다 — 카드에 「B」 줄이 둘이어도 지연
+    표지는 지운 옛 B 하나에만 서고(머리 1대), 담당자는 지금 B 에만 선다."""
+    secure, today = date(2027, 3, 20), date(2027, 3, 10)
+    rows = compare_progress(
+        _frame(
+            [_real(LG, "A", date(2027, 3, 1), secure), _real(LG, "B", date(2027, 2, 20), secure)]
+        ),
+        _frame([_real(LG, "B", date(2027, 3, 12), secure)]),
+        current_processes=[LG],
+        today=today,
+        lineage=_lineage({"A": "1", "B": "2"}, {"B": "1"}),
+    )
+    status = pd.DataFrame(
+        [{"호기": "B", "담당자": "DEMO 담당 A", "완료": True}], columns=list(UNIT_STATUS_COLUMNS)
+    )
+    view = progress_view(rows, ordered=[LG], scope=[LG], selected=False, months=[202702, 202703])
+    card = shortening_progress_view.card(
+        LG,
+        LG,
+        10,
+        view,
+        today=today,
+        delayed=delayed_rows(view.rows, status, today=today, processes=[LG]),
+        managers=unit_managers(status),
+    )
+    assert card["late"] == "지연 1대"
+    assert [
+        (row["name"], row["renamed"], row["late"], row["manager"]) for row in card["units"]["rows"]
+    ] == [("B", "이름 바꿈", None, "담당 DEMO 담당 A"), ("B", None, "지연", None)]

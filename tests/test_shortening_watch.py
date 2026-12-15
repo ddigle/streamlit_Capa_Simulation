@@ -13,6 +13,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 from test_required_shortening import _master, _unit
+from test_shortening_progress import _frame, _lineage, _real
 
 from capa_simulation.services.required_shortening import (
     KIND_NEW,
@@ -44,7 +45,9 @@ from capa_simulation.services.shortening_watch import (
     TREND_RESOLVED,
     TREND_UNCHANGED,
     TREND_WORSENED,
+    UNIT_STATUS_COLUMNS,
     board_order,
+    delayed_rows,
     delayed_units,
     detail_numbers,
     first_shortage_month,
@@ -52,6 +55,7 @@ from capa_simulation.services.shortening_watch import (
     process_board,
     process_counts,
     progress_trend,
+    row_manager,
     unit_managers,
     unit_qual_status,
 )
@@ -429,6 +433,54 @@ def test_delayed_units_are_past_baseline_targets_without_a_finished_qual() -> No
     assert by.at["DEMO-GONE", "Qual상태"] == MASTER_MISSING
     assert by.at["DEMO-D2", "담당자"] == "을"
     assert by.at["DEMO-D2", "Qual일정"] == date(2026, 4, 25)
+
+
+@pytest.mark.parametrize("finished", [False, True])
+def test_a_removed_unit_does_not_take_the_status_of_the_unit_that_got_its_name(
+    finished: bool,
+) -> None:
+    """B 를 지우고 A 를 B 로 바꿨다 — 과거 줄 둘이 모두 「B」 지만 지운 옛 B 는 마스터에 없는
+    호기다. 지금 B(옛 A)의 Qual 상태 · 담당자를 제 것으로 읽지 않고, 지금 B 가 Qual 을 마쳐도 이행
+    지연에 남는다."""
+    secure = date(2027, 3, 20)
+    today = date(2027, 3, 10)
+    rows = compare_progress(
+        _frame([_real(A, "A", date(2027, 3, 1), secure), _real(A, "B", date(2027, 2, 20), secure)]),
+        _frame([_real(A, "B", date(2027, 3, 12), secure)]),
+        current_processes=[A],
+        today=today,
+        lineage=_lineage({"A": "1", "B": "2"}, {"B": "1"}),
+    )
+    status = pd.DataFrame(
+        [
+            {
+                "호기": "B",
+                "공정": A,
+                "Qual일정": secure,
+                "Qual실적": date(2027, 3, 9) if finished else None,
+                "Qual상태": "완료" if finished else "진행",
+                "담당자": "DEMO 담당 A",
+                "완료": finished,
+            }
+        ],
+        columns=list(UNIT_STATUS_COLUMNS),
+    )
+
+    frame = delayed_units(rows, status, today=today, processes=[A])
+    found = [
+        (row["호기"], row["지난 일수"], row["Qual일정"], row["Qual상태"], row["담당자"])
+        for row in frame.to_dict("records")
+    ]
+    gone = ("B", 18, None, MASTER_MISSING, None)
+    assert found == ([gone] if finished else [gone, ("B", 9, secure, "진행", "DEMO 담당 A")])
+
+    late = delayed_rows(rows, status, today=today, processes=[A])
+    managers = unit_managers(status)
+    by_origin = {
+        row["기준선 호기"]: (bool(late.at[label]), row_manager(row, managers))
+        for label, row in zip(rows.index, rows.to_dict("records"), strict=True)
+    }
+    assert by_origin == {"A": (not finished, "DEMO 담당 A"), None: (True, None)}
 
 
 def test_managers_come_from_the_plan_first_then_the_unit_master() -> None:

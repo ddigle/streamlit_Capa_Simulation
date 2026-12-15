@@ -1697,10 +1697,10 @@
   `WeekChange.cutoffs` · 리비전)은 합 밖 덧말이다. Streamlit · DB 를 모른다.
 - `src/capa_simulation/services/shortening_watch.py` — 필요 단축 일정의 공정 진척 보드(`process_board`)·카드 차례
   (`board_order`)·기한 임박(`imminent_units`)·이행 지연(`delayed_units`)과 설비키마다 Qual 실적·상태·담당자
-  (`unit_qual_status` — 캐시 래퍼 `get_unit_qual_status`). Streamlit·DB 를 모르고 쓰지 않는다. 카드 상세 링크 숫자는
-  `detail_numbers` 가 두 표를 한 번씩 묶어 공정 전부를 낸다(`first_shortage_month` · `process_counts` 를 공정마다 부른 값과 같다).
+  (`unit_qual_status` — 캐시 래퍼 `get_unit_qual_status`). Streamlit·DB 를 모른다. 카드 상세 링크 숫자는
+  `detail_numbers` 가 두 표를 한 번씩 묶어 공정 전부를 낸다(`first_shortage_month` · `process_counts` 와 같은 값).
   - 이행 지연 = 기준선 목표 Qual(과거 필요 시점) < 오늘인데 마스터 Qual실적이 비었거나 Qual상태가 「완료」 아닌 당긴 호기
-    (모듈 하나라도 미완료면 미완료, 마스터에 없으면 지연). 가상 호기는 보지 않는다.
+    (모듈 하나라도 미완료면 미완료, 마스터에 없으면 지연 — `master_unit`). 가상 호기는 보지 않는다.
 - `src/capa_simulation/services/monthly_equipment_availability.py` — 호기 생애주기 구간을 W/D 구간에 일수로 안분해
   월별·공정별·분류별 기여 대수를 만든다. 어느 DB 도 열지 않는다.
   - 상태는 바뀐 다음 날부터 기여하고 정지·반출/이설로 가용을 잃는 날만 당일부터 빠진다. 가용 소계는 `기존보유`·`가용`

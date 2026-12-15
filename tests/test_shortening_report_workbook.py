@@ -46,7 +46,11 @@ from capa_simulation.design import tokens
 from capa_simulation.io.xlsx_small import Sheet, column_letter
 from capa_simulation.services.required_shortening import KIND_NEW, KIND_SHORTENED
 from capa_simulation.services.shortening_baseline import ShorteningBaselineSummary
-from capa_simulation.services.shortening_progress import compare_progress, summarize_progress
+from capa_simulation.services.shortening_progress import (
+    NAME_TAKEN_COLUMN,
+    compare_progress,
+    summarize_progress,
+)
 from capa_simulation.services.shortening_progress_log import (
     ProgressEntry,
     ProgressGoal,
@@ -613,6 +617,17 @@ def test_the_progress_sheets_carry_the_received_day_and_conditions() -> None:
         "EQ-05": None,
         "EQ-01": "EQ-00",
         "추가1": None,
+    }
+    # 지운 호기의 이름을 지금 다른 호기가 쓰면 그 담당자를 적지 않는다.
+    taken = part.rows.copy()
+    taken.loc[taken["호기"].eq("EQ-01"), NAME_TAKEN_COLUMN] = True
+    (gone,) = [
+        sheet
+        for sheet in report_sheets(_request(progress=replace(part, rows=taken)))
+        if sheet.name == PROGRESS_SHEET
+    ]
+    assert {line[PROGRESS_TABLE_COLUMNS.index("담당자")] for line in _table(gone, "공정")[1:]} == {
+        None
     }
     rows = _table(delayed, "공정")
     assert rows[0] == list(DELAYED_TABLE_COLUMNS) == [*DELAYED_COLUMNS, "조치 상태", "메모"]

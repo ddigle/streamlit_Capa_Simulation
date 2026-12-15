@@ -61,10 +61,11 @@ Qual 이 끝난다)이고, 단축일수 = 확보 − 필요다.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from itertools import zip_longest
+from typing import Any
 
 import pandas as pd
 
@@ -81,6 +82,7 @@ from capa_simulation.services.unit_lineage import NO_LINEAGE, UnitLineage
 __all__ = [
     "BASELINE_UNIT_COLUMN",
     "KNOWN_UNIT_COLUMN",
+    "NAME_TAKEN_COLUMN",
     "PROGRESS_COLUMNS",
     "PROGRESS_EXPORT_COLUMNS",
     "PROGRESS_IMPROVED",
@@ -95,6 +97,7 @@ __all__ = [
     "ProgressSummary",
     "ScopeDifference",
     "compare_progress",
+    "master_unit",
     "progress_export_frame",
     "progress_rows_in_order",
     "rename_suspects",
@@ -120,6 +123,13 @@ KNOWN_UNIT_COLUMN = "같은 호기 확인"
 """과거와 지금 공통 대장에 같은 호기가 있음을 호기 키로 안 행(참/거짓). 이름 바꿈 의심
 (`rename_suspects`)이 이런 행을 빼려고 읽는다 — 파일에는 싣지 않는다."""
 
+NAME_TAKEN_COLUMN = "이름 넘어간 호기"
+"""그때 이름을 지금은 그때의 다른 호기가 쓰는 과거 행(참/거짓 — `UnitLineage.displaced`). 같은
+이름의 지금 호기는 이 행의 호기가 아니므로 설비 마스터 값은 `master_unit` 으로만 찾는다 — 파일에는
+싣지 않는다."""
+
+_INTERNAL_COLUMNS = (KNOWN_UNIT_COLUMN, NAME_TAKEN_COLUMN)
+
 PROGRESS_COLUMNS = (
     "공정",
     "호기",
@@ -136,13 +146,13 @@ PROGRESS_COLUMNS = (
     "확보 시점 이동(일)",
     "모듈 수",
     BASELINE_UNIT_COLUMN,
-    KNOWN_UNIT_COLUMN,
+    *_INTERNAL_COLUMNS,
 )
 """짝지은 행. 시점은 `date`(없으면 None), 일수는 `Int64` 다. 이동은 현재 − 과거(양수가 늦춰짐)."""
 
 PROGRESS_EXPORT_COLUMNS = (
     LEVEL_COLUMN,
-    *(column for column in PROGRESS_COLUMNS if column != KNOWN_UNIT_COLUMN),
+    *(column for column in PROGRESS_COLUMNS if column not in _INTERNAL_COLUMNS),
 )
 """「진척 비교 CSV」 의 칸(끝이 `기준선 호기`). 시점은 `YYYY-MM-DD` 글자다."""
 
@@ -287,6 +297,14 @@ def summarize_progress(
         rebased=int(rebased.sum()),
         rebased_current_days=_total(rows.loc[rebased, "현재 단축일수"]),
     )
+
+
+def master_unit(row: Mapping[Hashable, Any]) -> str | None:
+    """짝지은 행의 호기를 설비 마스터에서 찾을 이름. 지운 호기의 이름을 지금 다른 호기가 쓰면
+    (`NAME_TAKEN_COLUMN`) 마스터에 없는 호기라 None 이다 — 남의 Qual 상태 · 담당자를 제 것으로 읽지
+    않게."""
+    taken = row.get(NAME_TAKEN_COLUMN)
+    return None if not blank_cell(taken) and bool(taken) else str(row["호기"])
 
 
 def rename_suspects(rows: pd.DataFrame, processes: Iterable[str] | None = None) -> tuple[str, ...]:
@@ -505,6 +523,7 @@ def _row(
         "모듈 수": _whole(either["모듈 수"]) or 1,
         BASELINE_UNIT_COLUMN: then if then is not None and then != name else None,
         KNOWN_UNIT_COLUMN: known,
+        NAME_TAKEN_COLUMN: then is not None and lineage.displaced(then),
     }
 
 
