@@ -295,7 +295,9 @@ def test_a_rollback_leaves_one_unverified_tool_piece(
     tool: tuple[ModuleType, MockStore], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     script, store = tool
-    monkeypatch.setattr(script.engine, "rollback", lambda *_a, **_k: SimpleNamespace(seq=7))
+    monkeypatch.setattr(
+        script.engine, "rollback", lambda *_a, **_k: SimpleNamespace(seq=7, members={})
+    )
 
     assert script.main(["rollback", "--to", "5", "--yes"]) == 0
 

@@ -364,6 +364,7 @@ def load(data_dir: str, version: int) -> pd.DataFrame:
 ```
 
 `modules/demo_memo/page.py` — 키는 모두 `ctx.key(…)`, 콜백은 `ctx.callback(…)`, 프래그먼트 본문은 `with ctx.guard():` 다. 색은 `api.palette()` 다.
+보기 방식 토글은 `persist_state="session"` 으로 화면을 오가도 남기고, 새 메모의 종류(입력 초안)는 `persist_state=None` 으로 일부러 뺀다(M22).
 
 ```python
 # Purpose: 데모 메모 모듈의 첫 화면 — 합성 메모를 적어 데이터 자리에 쌓고 종류별로 센다.
@@ -388,7 +389,7 @@ def _save() -> None:
 
 
 with st.expander("새 메모", expanded=True):
-    st.selectbox("종류", KINDS, key=ctx.key("kind"))
+    st.selectbox("종류", KINDS, key=ctx.key("kind"), persist_state=None)
     st.text_input("내용", key=ctx.key("text"))
     st.button(
         "저장",
@@ -407,7 +408,7 @@ else:
 @st.fragment
 def _counts() -> None:
     with ctx.guard():
-        if st.toggle("종류별로 세기", key=ctx.key("show_counts")):
+        if st.toggle("종류별로 세기", key=ctx.key("show_counts"), persist_state="session"):
             st.bar_chart(memos["종류"].value_counts(), color=api.palette()["accent"])
 
 
@@ -467,7 +468,7 @@ def test_saving_a_memo_adds_one_row(monkeypatch: pytest.MonkeyPatch, tmp_path: P
 4. `st.title(…)` 을 `api.page_header(ctx, …)` 로 바꾼다. 맨 위에 `ctx = api.context(__file__)` 를 둔다.
 5. `st.sidebar.*` 를 본문 위의 `st.columns(…)` · `st.expander("조건")` 로 옮긴다(사이드바는 코어가 쓴다 — M04). 옮긴 조건 위젯에는
    **`persist_state="session"` 을 단다.** 독립 앱의 사이드바 위젯은 화면을 옮겨도 남지만, 본문 위젯은 달지 않으면 다른 화면(코어
-   화면 포함)에 갔다 오는 순간 처음 값(「전체」 등)으로 말없이 돌아간다(4장).
+   화면 포함)에 갔다 오는 순간 처음 값(「전체」 등)으로 말없이 돌아간다(4장 · M22 경고).
 6. 모든 `key=` 를 `ctx.key("…")` 로 바꾼다. `st.session_state["x"]` 는 `st.session_state[ctx.key("x")]` 로 바꾼다.
    `st.session_state.clear()` 와 반복문 안의 `del st.session_state[…]` 는 지운다 — 코어의 칸까지 지운다(M08). 여러 화면이 함께 쓰던
    조건(독립 앱의 사이드바 위젯 하나)은 화면마다 **같은 `ctx.key("…")` 와 `persist_state="session"`** 으로 그린다 — 한 화면에서 고른
@@ -833,6 +834,8 @@ if asked:
   버린다 — 다른 화면(코어 화면 포함)에 갔다 오면 지역 · 기간 · 보기 방식 같은 조건이 「전체」 로 돌아가 있다. 화면을 오가도 남아야
   하는 조건 위젯에는 `persist_state="session"` 을 단다(코어 화면과 같은 꼴). 모듈의 여러 화면이 함께 쓰는 조건은 화면마다 같은
   `ctx.key("…")` 와 `persist_state="session"` 으로 그린다 — 한 화면에서 고른 값이 다른 화면에도 선다(3-9 「라우터 앱」).
+  고르기 · 보기 방식 · 기간 칸에 `persist_state` 가 없거나 `"page"`(화면을 옮기면 버림)이면 점검이 경고한다(M22).
+  남기지 않을 입력 초안 · 확인 칸은 `persist_state=None` 을 적어 일부러 뺀 것을 밝힌다(3-8 의 새 메모 종류).
 - **`ctx.key` 이름은 `_` 로 시작할 수 없다**(코어가 쓰는 자리다). 빈 이름도 안 된다.
 - 이름이 `_open_dialog` 로 끝나는 키는 화면을 떠나면 지워진다 — 「화면을 떠나면 닫히는 팝업 열림 칸」 으로 쓴다.
 - `st.cache_*` 는 서버 전체가 함께 쓴다(앱을 쓰는 사람끼리 나눈다). 함수를 고쳐도 옛 칸은 앱을 다시 띄울 때까지 남는다.
@@ -852,7 +855,7 @@ if asked:
 - 색은 `api.palette()` 의 역할 색(`surface` · `border` · `text` · `accent` · `secure` · `warning` · `shortage` 등 — 부록 A)을 차트 · 표에 쓴다.
   테마(라이트 · 다크)에 맞춰 값이 바뀐다.
 - 서체를 정해야 하면 `api.FONT_FAMILY` 를 쓴다.
-- 조건 위젯(지역 · 기간 · 보기 방식)에는 `persist_state="session"` 을 달아 화면을 오가도 남게 한다(4장). 달지 않으면 화면을 옮겼다
+- 조건 위젯(지역 · 기간 · 보기 방식)에는 `persist_state="session"` 을 달아 화면을 오가도 남게 한다(4장 · M22). 달지 않으면 화면을 옮겼다
   돌아올 때 처음 값으로 돌아간다 — 피할 수 없는 일이 아니다.
 - **모듈의 저장하지 않은 편집은 탭의 점 · 테마 단추 확인에 잡히지 않는다.** 코어만 센다. 그래서 저장 단추를 분명히 두고, 저장 전에
   화면을 옮기면 사라진다는 것은 저장 단추 풍선(`help=`)에 적는다.
@@ -1327,6 +1330,7 @@ Admin Area 안쪽 탭 줄 오른쪽 끝의 팝오버다. 앱 관리자(개발자
 | M20 | 닫을 수 없는 팝업 — `st.dialog(…)` 의 `dismissible=` 에 `True` 가 아닌 값(`False` · 변수). 처음 들어온 사람의 입장 화면 밑에 숨어 앱 화면을 묶는다(4장) | 경고 |
 | M21 | 자격 · 비밀 — 글자 전체가 `CAPA_BDQ_` · `CAPA_S3_` · `AWS_` · `JWT_SECRET` · `ADFS_` 로 시작하는 환경변수 이름(대소문자 무시라 같은 꼴의 데이터 열 이름 `aws_region` 도 걸린다, 앞뒤 `$` · `%` · `{}` 표지와 f-문자열의 앞 상수 포함), 경로 마디로 쓴 토큰 파일 자리 — `.credential` 마디 · `bigdataquery.token` 으로 시작하는 마디, 경로 마디로 쓴 BigDataQuery 자동 로그인 계정의 버킷 자리 — 뒤에 `/` 가 붙은 `secrets/` 마디 · `bdq_login` 으로 시작하는 마디(역슬래시 꼴 포함 — 열 이름 · 설명 글 안의 낱말 `db.credential_log` · `my_secrets/` · `bdq_login_count` 는 아니다). 시험 파일도 같다. 글자로 찾는 그물이라 이름을 이어 만든 꼴은 못 잡는다 — 계정 · 토큰 · 키는 코어가 쥐고 모듈은 도우미(3-10)를 쓴다 | 오류 |
 | M21 | 요청 정보 · 서버 내부 · 밖과 직접 통신 — 속성으로 쓴 `st.context.cookies` · `st.context.headers`(`st.context` 의 다른 칸은 아니다), `streamlit.runtime` — `import streamlit.runtime` · `from streamlit import runtime` · `from streamlit.runtime… import …` 와 속성 `st.runtime`, 통신 모듈 `socket` · `ssl` · `http.client` · `urllib.request` · `ftplib` · `smtplib` · `xmlrpc` · `requests` · `httpx` · `urllib3` · `aiohttp` 의 import(그 아래 이름 포함 — `urllib.parse` · 맨 `http` 는 아니다)와 `urllib.request` · `http.client` 속성(import 줄에서 걸린 이름은 속성 쓰임에 거듭 달지 않는다). 시험 파일도 같다. 자격 이름과 같이 시험을 막는다(M17) — 신원 · 권한은 코어가 보고 조회 · 올리기 · 받기는 도우미(3-10)를 쓴다. 다른 통신이 꼭 필요하면 「사외 요청」 거리다(0장 5) | 오류 |
+| M22 | 화면을 옮기면 풀리는 조건 — `persist_state=` 를 적지 않았거나 `persist_state="page"` 인 `selectbox` · `multiselect` · `radio` · `segmented_control` · `pills` · `toggle` · `select_slider` · `slider` · `date_input`(`st.` 과 열 칸의 `col.` 꼴 — `st.sidebar.*` 꼴은 M04). 다른 화면에 갔다 오면 처음 값으로 돌아간다(4장). `"session"` · `None` 을 적었으면 넘긴다 — 입력 초안 · 확인 칸은 `persist_state=None`. 글 · 수 입력 칸 · `checkbox` 는 보지 않는다. 시험 파일은 보지 않는다 | 경고 |
 
 점검 출력의 꼴(합성 예):
 

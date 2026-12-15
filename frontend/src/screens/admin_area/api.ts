@@ -135,6 +135,8 @@ export type AccessSection =
       grid_texts: Record<string, unknown>
       errors_text: string
       problems_lead: string
+      /** 「기억한 명단으로 파일 다시 만들기」(새 화면 몫) — 받아 둔 명단 파일이 저장소에서 사라졌다고 읽힌 동안만 이름 · 풍선, 아니면 null. */
+      restore: { label: string; help: string } | null
     } & AccessTexts)
 
 export function useAdminAccess(enabled: () => boolean) {

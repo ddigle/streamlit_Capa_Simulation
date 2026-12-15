@@ -28,12 +28,13 @@ describe('표 도구 줄 — 한 줄', () => {
     expect(cell['margin-left']).toBe('auto')
   })
 
-  it('칸 사이 10px · 넘친 줄 사이 8px · 고르기 · 칩 → ⓘ 4px · 고르기 단추 안 여백 10px', () => {
+  it('칸 사이 10px · 넘친 줄 사이 8px · 고르기 · 칩 → ⓘ 4px · 고르기 단추 안 여백 좌우 10px(위아래 0 — 높이는 알약과 같은 작은 단추 높이)', () => {
     expect(rule('.pcd-tools')['column-gap']).toBe('10px')
     expect(rule('.pcd-tools')['row-gap']).toBe('8px')
     expect(rule('.pcd-tools .pcd-cell > .pcd-help')['margin-left']).toBe('0')
     expect(rule('.pcd-tools .pcd-cell').gap).toBe('4px')
-    expect(rule('.pcd-tools .pcd-segment').padding).toBe('3.5px 10px')
+    expect(rule('.pcd-tools .pcd-segment').padding).toBe('0 10px')
+    expect(rule('.pcd-segment').height).toBe(rule('.pcd-pill').height)
     expect(rule('.pcd-tools .pcd-toggle').gap).toBe('7px')
   })
 

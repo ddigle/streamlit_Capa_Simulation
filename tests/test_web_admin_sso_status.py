@@ -8,7 +8,8 @@
 - 응답 어디에도 비밀값 · client id · 계정 원문 · 인증서 바이트가 없다(「복사」 글에는 포털
   등록값도 없다).
 - 틀 알림 표지(`shell_notes`)는 지금 `render_access_alerts` · `render_refresh_alert` 가 그리는
-  표지와 같은 값이다 — 개발자 회차에만 글이 서고, 다른 회차는 글 없는 해소 표지다.
+  표지와 같은 값이다 — 개발자 회차에만 글이 서고, 다른 회차는 글 없는 해소 표지다. 하나만 다르다 —
+  기억한 명단으로 파일을 다시 만들 수 있는 동안 `AD-08` 전문 끝이 새 화면에만 있는 그 단추를 잇는다.
 - 이 시험 빌드는 통합인증 켜짐 설정으로 뜨지 않으므로(`host._check_startable`) 꺼짐으로 띄운 뒤
   설정을 바꾸고 문지기가 넘길 신원 자리(`identity_gate.gate_identity`)를 바꿔 끼운다.
 """
@@ -331,10 +332,12 @@ def _strip(note: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _scene(monkeypatch: pytest.MonkeyPatch, scene: str) -> None:
-    """접속 명단 알림이 서는 장면 넷(가짜 버킷 · 합성 명단).
+    """접속 명단 알림이 서는 장면 여섯(가짜 버킷 · 합성 명단).
 
     - `held` — 한 번 읽은 뒤 명단 · 등급 파일 읽기 실패(`AD-08` 지난 명단 · `AD-25` 기억해 둔 등급)
+    - `gone` — 한 번 읽은 뒤 명단 파일이 사라짐(`AD-08` 지난 명단 — 파일을 다시 만들 수 있다)
     - `unread` — 기동 첫 읽기부터 명단 실패(`AD-08` 개발자만 들어옴)
+    - `lost` — 사라진 채 다시 뜬 서버(표지만 있음 · `AD-08` 개발자만 들어옴 — 기억한 명단이 없다)
     - `seeded` — 명단 파일 · 표지 없음(`AD-09` 환경변수 첫 버전)
     - `self` — 최근 30일 스스로 등록해 명단에 있는 사람(`AD-19`)
     """
@@ -350,6 +353,13 @@ def _scene(monkeypatch: pytest.MonkeyPatch, scene: str) -> None:
         access_store.read_at_start(cfg, now=int(time.time()))
         grade_store.read_at_start(cfg, now=int(time.time()))
         return
+    if scene == "gone":
+        cfg = operational_grades(monkeypatch)
+        world = current_world()
+        assert world is not None
+        del world.bucket.objects[cfg.access_object_key]
+        access_store.read_at_start(cfg, now=int(time.time()))
+        return
     bucket = install_fake_bucket(monkeypatch)
     cfg = use_config(
         {
@@ -361,6 +371,8 @@ def _scene(monkeypatch: pytest.MonkeyPatch, scene: str) -> None:
     runtime.mark_gate_installed()
     if scene == "unread":
         bucket.fail("get", cfg.access_object_key)
+    elif scene == "lost":
+        bucket.put(None, names.ACCESS_SEEDED_OBJECT, b'{"format": 1}')
     elif scene == "self":
         moment = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=2)
         stamp = moment.strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -379,7 +391,9 @@ def _scene(monkeypatch: pytest.MonkeyPatch, scene: str) -> None:
 
 SCENES = {
     "held": {"AD-08", "AD-25"},
+    "gone": {"AD-08"},
     "unread": {"AD-08"},
+    "lost": {"AD-08"},
     "seeded": {"AD-09"},
     "self": {"AD-19"},
 }
@@ -392,7 +406,7 @@ def test_the_access_list_notes_are_the_current_alerts(
 ) -> None:
     """S3 명단이 켜진 서버의 장면마다 지금 `render_access_alerts` 가 그릴 표지와 같다 — 개발자
     회차는 그 장면의 알림이 글과 함께 서고(헛통과 막음 — 선 코드를 단언), 그 밖은 글 없는 해소
-    표지다."""
+    표지다. 파일을 다시 만들 수 있는 장면(`gone`)만 `AD-08` 전문 끝에 새 화면의 단추가 더 붙는다."""
     _scene(monkeypatch, scene)
     request_context.install_api_judge()
     now = int(time.time())
@@ -401,7 +415,11 @@ def test_the_access_list_notes_are_the_current_alerts(
     current = _captured_access_states(monkeypatch, admin=admin)
 
     assert [note["code"] for note in mine] == ["AD-08", "AD-09", "AD-19", "AD-25"]
-    assert [_strip(note) for note in mine] == [_strip(note) for note in current]
+    expected = [_strip(note) for note in current]
+    if admin and scene == "gone":
+        assert f"「{admin_access.RESTORE_LABEL}」" in admin_access.RESTORE_ALERT_STEP
+        expected[0]["full"] += f" {admin_access.RESTORE_ALERT_STEP}"
+    assert [_strip(note) for note in mine] == expected
     assert all(note["page"] == "Admin Area" and note["href"] == "admin_area" for note in mine)
     active = {note["code"] for note in mine if note["active"]}
     if admin:

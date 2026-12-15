@@ -55,6 +55,26 @@ REMOVE_COLUMN: Final = "빼기"
 REMOVE_MARK: Final = "빼기"
 # 작업 줄 「고칠 칸 n개」 — 지금 `access_list_admin._render_actions` 의 빨간 글과 같은 글.
 ERRORS_TEXT: Final = "고칠 칸 {n}개"
+# 「기억한 명단으로 파일 다시 만들기」 — 새 화면 몫(지금 앱에는 없다). 받아 둔 명단 파일이
+# 저장소에서 사라졌다고 읽힌 동안만 작업 줄에 선다(`access_store.can_restore`). 이름 · 풍선 ·
+# 결과 글.
+RESTORE_LABEL: Final = "기억한 명단으로 파일 다시 만들기"
+RESTORE_HELP: Final = (
+    "S3 에서 사라진 명단 파일을 기억한 명단(사람 · 개발자 등급)으로 다시 씁니다 — "
+    "실무자 · 관리자 등급 파일은 쓰지 않습니다. "
+    "서버를 다시 띄우면 기억한 명단도 사라지니 그 전에 누릅니다"
+)
+# 「접속 명단을 S3 에서 읽지 못했습니다」(`AD-08`) 전문 끝에 잇는 할 일 — 그 단추가 선 동안만.
+RESTORE_ALERT_STEP: Final = (
+    f"파일이 지워진 것이면 서버를 다시 띄우기 전에 그 곁의 「{RESTORE_LABEL}」 를 누릅니다."
+)
+RESTORED_MESSAGE: Final = (
+    "기억한 명단으로 접속 명단 파일을 다시 만들었습니다 — 명단 {n} · 버전 {rev}"
+)
+RESTORE_PRESENT_MESSAGE: Final = (
+    "S3 에 접속 명단 파일이 있어 다시 만들지 않았습니다 — 「다시 읽기」 로 받으세요"
+)
+RESTORE_NOTHING_MESSAGE: Final = "서버가 파일에서 받아 둔 명단이 없어 다시 만들지 않았습니다"
 
 
 def _table(frame: pd.DataFrame, widths: dict[str, int] | None = None) -> dict[str, Any]:
@@ -211,7 +231,10 @@ def access_notes(*, admin: bool, now: int) -> list[AlertNote]:
     """접속 명단 알림 넷(`AD-08` · `AD-09` · `AD-19` · `AD-25`) — 지금
     `sso_status.render_access_alerts` 의 몸 그대로(시험이 지금 함수의 표지와 묶는다). S3 명단을 쓰는
     서버에서만 싣는다(아니면 빈 목록 — 지금은 Streamlit 호출이 하나도 없다). 해소 표지(개발자 아닌
-    회차)에는 짧은 글 · 전문을 싣지 않는다."""
+    회차)에는 짧은 글 · 전문을 싣지 않는다.
+
+    하나만 지금과 다르다 — 기억한 명단으로 파일을 다시 만들 수 있는 동안 `AD-08` 전문 끝에 그
+    단추(새 화면에만 있다)를 잇는다(`RESTORE_ALERT_STEP`)."""
     from capa_simulation import alerts
     from capa_simulation.auth import access_store, grade_store, runtime
     from capa_simulation.components import sso_status as screen
@@ -230,6 +253,8 @@ def access_notes(*, admin: bool, now: int) -> list[AlertNote]:
         if problem is not None and access_store.needs_admin_fix(problem)
         else screen.ACCESS_READ_RETRY_STEP
     )
+    if access_store.can_restore(cfg):
+        todo = f"{todo} {RESTORE_ALERT_STEP}"
     ad08 = alerts.state_note(
         "AD-08",
         scope=None,
@@ -529,6 +554,11 @@ def access_section(now: int | None = None) -> dict[str, Any]:
         "recent_table": None if recent.empty else _table(recent),
         "recent_empty": "없음" if recent.empty else None,
         "problems_lead": screen.PROBLEMS_LEAD,
+        "restore": (
+            {"label": RESTORE_LABEL, "help": RESTORE_HELP}
+            if access_store.can_restore(cfg)
+            else None
+        ),
         **_grid_parts(),
     }
 
@@ -707,6 +737,37 @@ def reread_access_list(body: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def restore_access_list(_body: dict[str, Any]) -> dict[str, Any]:
+    """「기억한 명단으로 파일 다시 만들기」 — 저장소에 명단 파일이 없을 때만 메모리의 명단을 그대로
+    다시 쓴다(`access_store.restore_file` — 쓰기 직전에 저장소를 다시 본다). 결과 글은 수만이다."""
+    from capa_simulation.api.admin_area import caption_text
+    from capa_simulation.auth import access_store, runtime
+    from capa_simulation.components import access_list_admin as screen
+    from capa_simulation.io.s3_small import S3Failure
+
+    cfg = runtime.config()
+    if not access_store.is_on(cfg):
+        raise AccessRefused(404, "access_list_off", "접속 명단을 쓰지 않는 서버입니다")
+    if _developer(cfg) is None:
+        raise AccessRefused(403, "not_admin", screen.NOT_ADMIN_MESSAGE)
+    try:
+        written = access_store.restore_file(cfg, _verified())
+    except access_store.NotAdminError as error:
+        raise AccessRefused(403, "not_admin", screen.NOT_ADMIN_MESSAGE) from error
+    except access_store.StoreUnreadError:
+        return {"saved": False, "level": "error", "message": RESTORE_NOTHING_MESSAGE}
+    except access_store.FilePresentError:
+        return {"saved": False, "level": "error", "message": RESTORE_PRESENT_MESSAGE}
+    except S3Failure as failure:
+        message = caption_text(screen.save_failure_message(failure))
+        return {"saved": False, "level": "error", "message": message}
+    return {
+        "saved": True,
+        "level": "success",
+        "message": RESTORED_MESSAGE.format(n=len(written.entries), rev=written.revision),
+    }
+
+
 def access_view(request: Request) -> JSONResponse:
     """GET /admin/access-list — 「접속 명단」 펼침 값(Admin Area 잠금 — 막힌 읽기는 감사 한 줄)."""
     from capa_simulation.api import admin_area
@@ -747,4 +808,5 @@ def routes() -> list[Route]:
         Route("/admin/access-list", access_view, methods=["GET"]),
         Route("/admin/access-list", _access_write(save_access_list), methods=["PUT"]),
         Route("/admin/access-list/reread", _access_write(reread_access_list), methods=["POST"]),
+        Route("/admin/access-list/restore", _access_write(restore_access_list), methods=["POST"]),
     ]

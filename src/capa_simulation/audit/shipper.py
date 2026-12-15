@@ -175,6 +175,13 @@ def note_tasks_missing() -> None:
     _note(tasks_missing=True)
 
 
+def shipping_overdue(state: AuditHealth, now: float) -> bool:
+    """올리지 못한 줄이 `OVERDUE_SECONDS`(30분) 넘게 남았는가 — `AD-12` 「올리기 밀림」 과 새 화면
+    「DB 동기화」 CI/CD 판정이 같은 셈을 쓴다. `now` 는 일꾼과 같은 단조 시계다."""
+    since = state.unshipped_since
+    return since is not None and now - since > OVERDUE_SECONDS
+
+
 def keeping_problems(*, managed: bool, now: float | None = None) -> tuple[str, ...]:
     """`AD-12` 의 까닭들 — 동기화 아님 · 올리기 없음 · 기록 못 한 줄 n · 올리기 30분 넘게 밀림 ·
     시계 차이.
@@ -193,7 +200,7 @@ def keeping_problems(*, managed: bool, now: float | None = None) -> tuple[str, .
     lost = recorder.dropped_total()
     if lost:
         reasons.append(f"기록 못 한 줄 {lost}")
-    if state.unshipped_since is not None and moment - state.unshipped_since > OVERDUE_SECONDS:
+    if shipping_overdue(state, moment):
         reasons.append("올리기 밀림")
     if state.skew_seconds is not None and abs(state.skew_seconds) > SKEW_LIMIT_SECONDS:
         reasons.append("시계 차이")

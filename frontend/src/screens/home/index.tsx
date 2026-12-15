@@ -48,6 +48,7 @@ import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { RailFrame } from '../../ui/SectionRail.tsx'
 import { homeRail } from './rail.ts'
 import { SummaryNote, type SummarySpans } from './SummaryNote.tsx'
+import type { FoldBlock } from './BottleneckFold.tsx'
 
 const TITLE = 'HOME'
 
@@ -307,7 +308,13 @@ export default function Home() {
       {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
       {!error && note ? (
         <Expander label={note.label} name="home_summary_notice" className="capa-home-summary">
-          <SummaryNote text={note.items[0] ?? ''} spans={noteSpans} rail={rail} monthWidth={layout?.month_width ?? 0} />
+          <SummaryNote
+            text={note.items[0] ?? ''}
+            spans={noteSpans}
+            rail={rail}
+            monthWidth={layout?.month_width ?? 0}
+            fold={block<FoldBlock>(data, 'bottleneck.fold')}
+          />
         </Expander>
       ) : null}
       {!error && layout && sections && axis ? (

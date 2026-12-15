@@ -165,7 +165,7 @@ def _main_upeh_blank(tables: Tables) -> Tables:
 
 
 def _vital_zero(tables: Tables) -> Tables:
-    """여유율 한 행을 0 으로 — 연결은 되고 값 검사(`0보다 커야`)에서 멈춘다(연결 꼴 없음)."""
+    """여유율 한 행을 0 으로 — 연결은 되고 값 검사(`0보다 커야`)에서 멈춘다(꼴 「0 이하」)."""
     vital = tables["RQ_VITAL"].copy()
     vital.loc[vital.index[0], "편중률"] = 0.0
     return {**tables, "RQ_VITAL": vital}
@@ -459,13 +459,31 @@ def test_an_upeh_table_stop_names_its_stage_and_keeps_its_route_count(tables: Ta
     assert stop.subtitle == outcome.error
 
 
-def test_a_stop_without_a_join_problem_does_not_name_a_stage(tables: Tables) -> None:
-    """결과가 어느 단계의 오류인지 말하지 않으면 단계를 지어 붙이지 않는다."""
+def test_a_nonpositive_reference_stop_names_its_stage(tables: Tables) -> None:
+    """편중률 0 이하 멈춤도 꼴 「0 이하」 와 수를 들어 제목이 「계산 멈춤 — 대당 Capa」 다."""
     edited = _vital_zero(tables)
     outcome = full_capacity_outcome(edited, edited, route_exceptions=NO_ROUTE_LOAD_EXCEPTIONS)
-    assert outcome.error is not None and outcome.problem is None
+    assert outcome.problem is not None
+    assert (outcome.problem.table, outcome.problem.label) == ("RQ_VITAL", "0 이하")
 
     check = _check(edited)
+
+    stop = check.group(GROUP_STOP)
+    assert check.stop is not None and check.stop.problem == outcome.problem
+    assert stop is not None and stop.title == "계산 멈춤 — 대당 Capa"
+    assert stop.subtitle == outcome.error
+
+
+def test_a_stop_without_a_join_problem_does_not_name_a_stage(tables: Tables) -> None:
+    """결과가 어느 단계의 오류인지 말하지 않으면(꼴 없이 글만 든 결과) 단계를 지어 붙이지 않는다."""
+    edited = _vital_zero(tables)
+    outcome = full_capacity_outcome(
+        edited, edited, route_exceptions=NO_ROUTE_LOAD_EXCEPTIONS
+    )._replace(problem=None)
+    assert outcome.error is not None
+
+    period = calculation_period(edited, INPUT_CHECK_PERIOD_TABLES)
+    check = build_input_check(outcome, None, None, period=period)
 
     stop = check.group(GROUP_STOP)
     assert check.stopped and stop is not None
