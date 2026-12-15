@@ -16,6 +16,12 @@
 그 리비전의 여섯 칸을 실어, 리비전 저장(사이드바 — 이 갈래 밖)이 프리셋 **전부**를 실을 수 있게
 한다(calc Q1 권장 가).
 
+**공용 공정(질의 `process` 여러 번 · `origin`).** 화면들이 같이 쓰는 공정은 **주차 표 · 주차 CSV
+만** 좁힌다 — 카드 「공정 필터」(`processes`)가 고른 공정 안에서 걸린 줄만 남긴다(`weekly_result`).
+카드 값 · 공용 기본값 배지 · 프리셋 · 양식 · 로직 분석 · 빈칸 알림(ST-17)에는 닿지 않는다. 카드가
+고르지 않은 공정은 걸리지 않고 「이 화면에 없음」 이다. 사이드바 「공정」 줄은 지금 앱에 짝이 없어
+지문 덩이가 아니라 `view.process` 에 싣는다.
+
 **쓰기.** 붙여넣기 적용 · 입력 초기화는 등급 `target.availability`(관리자부터)를 서버가 먼저 보고,
 저장소 벽(`@audited` 바닥 동작)이 한 번 더 본다. 두 번 누름 막이(지금 세대 칸)는 요청마다 멱등
 키로 바꿨다 — 같은 키 · 같은 글이면 쓰지 않고 든 결과를 다시 낸다. 겹친 저장 대조는 지금처럼
@@ -43,6 +49,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from capa_simulation.api import calc_entry, read_gate
+from capa_simulation.api.shared_process_row import applied
 from capa_simulation.api.write_gate import grade_refusal
 
 if TYPE_CHECKING:
@@ -155,6 +162,8 @@ class Params:
     pkg: bool = False
     page: int = 0
     logic: tuple[str | None, ...] = ()
+    shared: tuple[str, ...] = ()
+    origin: str | None = None
 
 
 def _day(text: str | None) -> date | None:
@@ -192,6 +201,8 @@ def parse_params(query: Mapping[str, str]) -> Params:
     if not page_text.isdigit():
         raise ViewError(422, "bad_page", "쪽 번호 꼴이 아닙니다.")
     logic = _texts(query.get("logic"), allow_null=True) or ()
+    several = getattr(query, "getlist", None)
+    shared = several("process") if several is not None else [query.get("process")]
     return Params(
         start=_day(query.get("start")),
         end=_day(query.get("end")),
@@ -202,6 +213,8 @@ def parse_params(query: Mapping[str, str]) -> Params:
         pkg=bool(_flag(query.get("pkg"))),
         page=int(page_text),
         logic=tuple(logic)[: len(LOGIC_FIELDS)],
+        shared=tuple(dict.fromkeys(value for value in shared if value)),
+        origin=query.get("origin") or None,
     )
 
 
@@ -639,6 +652,8 @@ class Opened:
     process_options: list[str] = field(default_factory=list)
     public_default: list[str] = field(default_factory=list)
     processes: list[str] = field(default_factory=list)
+    # 공용 공정 가운데 카드가 고른 공정 안에 있는 것 — 주차 표 · CSV 만 좁힌다(빈 목록 = 그대로).
+    narrowed: list[str] = field(default_factory=list)
     exception_rows: int = 0
     metric: str = "일 표준 가능량"
     show_detail: bool = False
@@ -814,7 +829,14 @@ def open_view(
     opened.public_default = [p for p in preset.standard_target_processes if p in allowed]
     asked = params.processes if params.processes is not None else opened.public_default
     opened.processes = [p for p in asked if p in allowed]
+    opened.narrowed = applied(params.shared, card_processes(opened))
     return opened
+
+
+def card_processes(opened: Opened) -> list[str]:
+    """카드 「공정 필터」 가 고른 공정(비면 전체) — 표시순서 차례. 공용 공정 줄의 선택지다."""
+    chosen = set(opened.processes)
+    return [p for p in opened.process_options if p in chosen] or list(opened.process_options)
 
 
 # --------------------------------------------------------------------------- 덩이 · 화면 값
@@ -903,6 +925,33 @@ def source_token(opened: Opened) -> str:
     return opened.source.content_token
 
 
+def shared_process_view(opened: Opened, params: Params) -> dict[str, Any]:
+    """사이드바 「공정」 줄(공용 공정 — 여러 개 따라감)과 그 판 글. 공정 선택지 앞에서 멈춘 회차는
+    잠긴 줄이다."""
+    from capa_simulation.api.shared_process_row import picker_texts, process_row
+
+    if opened.error is not None and not opened.process_options:
+        return stopped_process_view(opened.error)
+    choices = card_processes(opened)
+    row = process_row(
+        choices,
+        opened.labels.unique_format_func(choices) if choices else str,
+        screen=TITLE,
+        shared=params.shared,
+        origin=params.origin,
+    )
+    return {"row": row, "picker": picker_texts()}
+
+
+def stopped_process_view(message: str) -> dict[str, Any]:
+    """계산이 멈춘 회차의 잠긴 「공정」 줄 — 본문 빈 상태 줄과 같은 글 또는 「계산 멈춤」."""
+    from capa_simulation.api.shared_process_row import picker_texts, process_row
+    from capa_simulation.page_bootstrap import stopped_field_value
+
+    row = process_row((), screen=TITLE, stopped=stopped_field_value(message))
+    return {"row": row, "picker": picker_texts()}
+
+
 def compute_view(
     source: calc_entry.CalcSource, selected: tuple[int, int], params: Params
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -922,6 +971,7 @@ def compute_view(
         "preset": preset_values(source.preset),
         "card": {"label": CARD_LABEL, "icon": CARD_ICON},
         "texts": _texts_block(),
+        "process": shared_process_view(opened, params),
     }
     notes: list[dict[str, Any]] = []
     date_note = _date_note(opened)
@@ -1121,6 +1171,10 @@ def weekly_result(opened: Opened) -> WeeklyResult:
         title = "일 표준 가능량 (PKG Kea)"
         decimal_places = 2
         file_metric = "일_표준_가능량_PKG"
+    if opened.narrowed:
+        # 공용 공정은 다 셈한 주차 결과에서 줄만 남긴다 — 빈칸 알림(위 `missing`)과 계산 캐시는
+        # 카드가 고른 공정 그대로다.
+        weekly = weekly.loc[weekly["공정"].isin(opened.narrowed)].reset_index(drop=True)
     table = weekly_standard_target_to_wide(
         weekly, classification_columns, value_column=value_column
     )
@@ -1636,7 +1690,11 @@ def view_route(request: Request) -> JSONResponse:
             return envelope(
                 {
                     "blocks": blocks,
-                    "view": {"body": {"kind": "error"}, "texts": _texts_block()},
+                    "view": {
+                        "body": {"kind": "error"},
+                        "texts": _texts_block(),
+                        "process": stopped_process_view(message),
+                    },
                     "meta": _meta(request, None, chosen),
                 }
             )
