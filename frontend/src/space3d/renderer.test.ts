@@ -38,7 +38,6 @@ import {
 import {
   DECAL_LAYER,
   GHOST_OPACITY,
-  JUDGED_HATCH_INK,
   UNIT_HATCH_OPACITY,
   atlasCell,
   dimHex,
@@ -46,6 +45,7 @@ import {
   edgeColor,
   fitFontPx,
   gridTilePx,
+  hatchTone,
   labelAtlasPlan,
   luminance,
   mixHex,
@@ -94,14 +94,13 @@ import {
   topStrips,
   towerLamps,
   triggerReach,
-  unitHatches,
   unitSlots,
   walkFov,
 } from './renderer.ts'
 import { DEMO_FLOORS } from './fixtures.ts'
 import { buildScene } from './scene.ts'
 import type { Opening, Portal, Rect, UnitBox } from './types.ts'
-import { lampOf } from './unitPaint.ts'
+import { JUDGED_HATCH_OPACITY, lampOf, STOPPED_HATCH_OPACITY, unitHatches } from './unitPaint.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 
@@ -987,19 +986,19 @@ describe('설비 면의 빗금 · 흐림 · 강조', () => {
   it('새 기준에서는 정지 빗금이 그 상자 글자색이고, 공정구분에서는 도면의 정지 빗금 색이다', () => {
     const t = TOKENS.palettes.dark
     const unit = { fill: t.SPACE_SHORT_FILLS.m, ink: t.SPACE_SHORT_INKS.m, marks: ['stopped'] as const, live: null }
-    expect(unitHatches(unit, true, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: unit.ink }])
-    expect(unitHatches(unit, false, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: t.SPACE_HATCH }])
+    expect(unitHatches(unit, true, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: unit.ink, opacity: STOPPED_HATCH_OPACITY }])
+    expect(unitHatches(unit, false, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: t.SPACE_HATCH, opacity: STOPPED_HATCH_OPACITY }])
   })
 
-  it('판정 빗금은 재료 불투명도를 곱하면 글자색이 정한 몫만큼 얹힌 색이다', () => {
+  it('판정 빗금은 글자색이고 정지 빗금보다 옅다 — 한 재료로 그릴 때 면 색과 미리 섞어도 같은 색이 나온다', () => {
     const t = TOKENS.palettes.light
     const unit = { fill: t.SURFACE, ink: t.SPACE_SHORT_IMMINENT, marks: [], live: live(true) }
-    const [hatch] = unitHatches(unit, true, t.SPACE_HATCH)
-    const alike = (a: string, b: string) => {
-      const of = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16))
-      of(a).forEach((value, i) => expect(Math.abs(value - (of(b)[i] ?? 0))).toBeLessThanOrEqual(1))
-    }
-    alike(mixHex(unit.fill, hatch?.color ?? '', UNIT_HATCH_OPACITY), mixHex(unit.fill, unit.ink, JUDGED_HATCH_INK))
+    const hatch = { slant: '\\' as const, color: unit.ink, opacity: JUDGED_HATCH_OPACITY }
+    expect(unitHatches(unit, true, t.SPACE_HATCH)).toEqual([hatch])
+    expect(JUDGED_HATCH_OPACITY).toBeLessThan(STOPPED_HATCH_OPACITY)
+    const drawn = mixHex(unit.fill, hatchTone(unit.fill, hatch), UNIT_HATCH_OPACITY)
+    const wanted = mixHex(unit.fill, unit.ink, JUDGED_HATCH_OPACITY)
+    for (const at of [1, 3, 5]) expect(Math.abs(Number.parseInt(drawn.slice(at, at + 2), 16) - Number.parseInt(wanted.slice(at, at + 2), 16))).toBeLessThanOrEqual(1)
   })
 
   it('정지 빗금과 판정 빗금은 옆면 · 윗면 모두 기울기가 반대다', () => {

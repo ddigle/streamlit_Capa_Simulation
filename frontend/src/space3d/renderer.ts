@@ -59,14 +59,12 @@ import {
 } from './dims.ts'
 import {
   DECAL_LAYER,
-  JUDGED_HATCH_INK,
-  UNIT_HATCH_OPACITY,
   buildLabelAtlas,
   createMaterialKit,
   dimHex,
   edgeColor,
+  hatchTone,
   makeSignTexture,
-  mixHex,
   parseHex,
   shadeHex,
   type LabelAtlas,
@@ -98,7 +96,7 @@ import {
   type ViewMode,
 } from './types.ts'
 import { unitName } from './unitFind.ts'
-import { lampOf } from './unitPaint.ts'
+import { lampOf, unitHatches, type HatchSlant } from './unitPaint.ts'
 
 /** 프레임이 이 ms 를 넘는 것이 이 수만큼 이어지면 DPR 1 로 낮춘다. 이보다 긴 틈은 멈췄다 돌아온 것이라 세지 않는다. */
 export const SLOW_FRAME_MS = 34
@@ -501,21 +499,6 @@ export function topStrips(rect: Rect, ring: UnitRing | null): StatusStrip[] {
   if (ring !== 'exit') return []
   const { gap, width } = topRingBand(rect)
   return exitRing(rect, -gap - width, -gap, width / 6)
-}
-
-/** 빗금 줄이 기운 쪽 — `/` 정지 중, `\\` 판정(모름 · 이상). 옆면은 바깥에서 본 쪽, 윗면은 도면처럼 남쪽에서 내려다본 쪽이다. */
-export type HatchSlant = '/' | '\\'
-export type UnitHatch = { slant: HatchSlant; color: string }
-
-/**
- * 설비 하나의 빗금 — 판정 빗금 위에 정지 빗금(둘 다면 그물). 정지 빗금은 도면과 같은 색이고, 설비 상태 · 효율 차이를 켠 장면(liveScene)에서는
- * 그 상자 글자색이다(면마다 밝기가 달라 한 색이 묻힌다). 판정 빗금은 면 위에 글자색이 JUDGED_HATCH_INK 만큼 얹힌 색이 되게 재료 불투명도를 되나눈다.
- */
-export function unitHatches(unit: Pick<UnitBox, 'fill' | 'ink' | 'marks' | 'live'>, liveScene: boolean, stopped: string): UnitHatch[] {
-  const out: UnitHatch[] = []
-  if (unit.live?.hatch) out.push({ slant: '\\', color: mixHex(unit.fill, unit.ink, JUDGED_HATCH_INK / UNIT_HATCH_OPACITY) })
-  if (unit.marks.includes('stopped')) out.push({ slant: '/', color: liveScene ? unit.ink : stopped })
-  return out
 }
 
 /** 빗금을 칠하는 면 하나 — 점은 앞면 차례, UV 는 무늬 칸. */
@@ -1293,7 +1276,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
         tops.floor(rectCorners(strip.rect.x, strip.rect.y, strip.rect.x + strip.rect.w, strip.rect.y + strip.rect.h), h + 0.006, statusTone[strip.tone])
       }
       for (const hatch of unitHatches(u, scene.live === true, palette.hatch)) {
-        const tone = linear(shown(hatch.color))
+        const tone = linear(shown(hatchTone(u.fill, hatch)))
         for (const face of hatchFaces(r, h, ring, hatch.slant)) hatched.poly(face.points, face.normal, face.uvs, tone)
       }
       // 모서리 선 — 상자 12 줄(바닥 받침 위부터).

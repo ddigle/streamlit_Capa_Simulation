@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { FLOOR_MAJOR_M, FLOOR_MINOR_M } from './dims.ts'
 import type { ViewerTheme } from './types.ts'
+import { STOPPED_HATCH_OPACITY, type UnitHatch } from './unitPaint.ts'
 
 /** 바닥 격자 무늬의 그림 해상도 — 1 m 에 64 px. */
 export const FLOOR_PX_PER_M = 64
@@ -81,9 +82,13 @@ export type PatternPalette = {
 
 /** 반입 전 설비의 반투명 몸통 불투명도(임의 값). */
 export const GHOST_OPACITY = 0.35
-/** 설비 빗금의 불투명도 — 정지 빗금은 도면 빗금과 같고, 판정 빗금은 글자색의 JUDGED_HATCH_INK 만큼이 되게 꼭짓점 색을 미리 섞는다. */
-export const UNIT_HATCH_OPACITY = 0.75
-export const JUDGED_HATCH_INK = 0.55
+/** 설비 빗금 재료의 불투명도 — 정지 빗금과 같다. 더 옅은 판정 빗금은 면 색과 미리 섞은 꼭짓점 색으로 맞춘다. */
+export const UNIT_HATCH_OPACITY = STOPPED_HATCH_OPACITY
+
+/** 빗금 줄의 꼭짓점 색 — 재료 불투명도(UNIT_HATCH_OPACITY)로 면 위에 그리면 줄 색이 제 불투명도만큼 얹힌 색이 된다. */
+export function hatchTone(fill: string, hatch: Pick<UnitHatch, 'color' | 'opacity'>): string {
+  return mixHex(fill, hatch.color, hatch.opacity / UNIT_HATCH_OPACITY)
+}
 /** 흐린 설비의 이름판 바탕을 바닥색 쪽으로 섞는 몫 — 글자는 그대로 둔다. */
 export const FADED_PLATE = 0.6
 

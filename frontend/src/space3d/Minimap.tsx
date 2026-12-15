@@ -1,8 +1,8 @@
-// Purpose: 3D 보기 지도 두 벌 — 칸 오른쪽 아래 작은 지도와 「지도」 로 여는 큰 지도를 같은 캔버스 2D 그림(도면 바닥 · 설비와 그 테(반입 전 흐린 채움 · 점선, 반출/이설 예정 두 겹) · 기둥 · 통로 · 내 자리와 바라보는 쪽)으로 그리고, 누른 자리를 도면 m 로 알리며, 큰 지도 도면 위에 「설비 찾기」 줄 · 후보 테두리 · 순회 차례 번호를 세운다.
+// Purpose: 3D 보기 지도 두 벌 — 칸 오른쪽 아래 작은 지도와 「지도」 로 여는 큰 지도를 같은 캔버스 2D 그림(도면 바닥 · 설비와 그 테(반입 전 흐린 채움 · 점선, 반출/이설 예정 두 겹) · 빗금 · 흐림 · 기둥 · 통로 · 내 자리와 바라보는 쪽)으로 그리고, 누른 자리를 도면 m 로 알리며, 큰 지도 도면 위에 「설비 찾기」 줄 · 후보 테두리 · 순회 차례 번호를 세운다.
 // 움직이지 않는 것은 장면 · 테마 · 크기마다 한 번 숨은 캔버스에 그려 두고, 자세가 바뀔 때는 그것을 옮겨 찍은 위에 내 자리만 그린다(새로 서면
 // 곧바로 한 번 그림). 도면은 그림 버퍼를, 버퍼는 캔버스 내용 칸(테두리 안 — content-box 라 style 크기와 같음)을 꽉 채운다 — 누른 자리는
 // 잰 내용 칸에 대한 몫으로 m 를 셈하므로(mapToFloor) 그린 자리 · 짚는 자리가 늘 같다. 큰 지도는 화면에서 이름이 들 만큼 큰 설비에만 이름을, 통로마다 「→ 층」 을 적고(UI-ACC-04 — 덮을 바에는 숨김),
-// 마우스를 올린 설비 · 통로를 테두리로 짚어 이름 · 범례 · 단계 · 테 이름(순회 설비면 차례 번호도) · 갈 층을 풍선으로 보인다(지도에 처음 들 때만 앱 풍선 지연
+// 설비마다 표지 글(단축 일수 · 상태 · 효율 차이)과 덧표시 「!」 · 「II」 를 자리가 있을 때만 얹으며(글이 덧표시를 이긴다), 마우스를 올린 설비 · 통로를 테두리로 짚어 이름 · 범례 · 단계 · 테 이름(순회 설비면 차례 번호도) · 갈 층을 풍선으로 보인다(지도에 처음 들 때만 앱 풍선 지연
 // 뒤 — 그 안에서 옮기면 곧바로 따라감, UI-NAV-04). 순회 설비에는 왼쪽 위 모서리에 차례 번호 동그라미를 찍는다 — 지금 차례는 칠하고 나머지는 테두리이며,
 // 작게 그려졌거나 이름 · 통로 표와 겹치는 자리의 번호는 지금 차례만 남기고 풍선에 둔다. 누름은 두 지도 모두 같은 도우미(usePress)로 받는다 — 덜 움직이고
 // 뗄 때 뗀 자리로 고르고, 끌거나 취소된 누름은 고르지 않는다(손가락으로 쓸어도 자리가 옮겨지지 않음). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린
@@ -18,6 +18,7 @@ import { SPACE3D_TEXT } from './texts.ts'
 import { tourDots, tourSpot, type TextBox, type TourDot, type TourMark } from './tour.ts'
 import type { FloorScene, Portal, Pose, UnitBox, UnitRing, ViewerTheme } from './types.ts'
 import { unitName } from './unitFind.ts'
+import { unitHatches, type HatchSlant } from './unitPaint.ts'
 
 /** 작은 지도의 가장 큰 폭 · 높이(CSS px). */
 export const MINIMAP_MAX_W = 200
@@ -50,6 +51,19 @@ export const TAG_ROOM_PX = 64
 export const MAP_PRE_ALPHA = 0.3
 /** 설비 상자의 짧은 변이 이보다 작으면(px) 테를 그리지 않는다(덮을 바에는 숨김 — UI-ACC-04). */
 export const MAP_RING_MIN_PX = 4
+/** 이보다 짧은 변(px)의 상자에는 빗금을 치지 않는다 — 줄이 면을 다 덮는다. */
+export const MAP_HATCH_MIN_PX = 4
+/** 큰 지도의 덧표시 원 — 가장 큰 · 가장 작은 반지름과 상자 변에서 떨어진 틈 · 원 사이 틈(px). 도면과 같은 식이다. */
+const MAP_MARK_R_PX = 7
+const MAP_MARK_MIN_PX = 3
+const MAP_MARK_EDGE_PX = 1.5
+const MAP_MARK_GAP_PX = 1
+/** 큰 지도 표지 글이 드는 상자의 가장 낮은 높이(px). */
+const MAP_SIGN_MIN_H_PX = 13
+/** 표지 글 양옆에 남길 틈의 합(px) — 들여다볼 설비의 네 글자(「−14%」)가 큰 층의 작은 상자에도 들게 좁게 둔다. */
+const MAP_SIGN_PAD_PX = 2
+/** 이름 아래 줄과의 틈(px). */
+const MAP_SIGN_LINE_PX = 2
 /** 누름으로 칠 만큼 덜 움직인 끌기(px) — 두 지도와 둘러보기 칸이 함께 쓴다. */
 export const PRESS_SLOP_PX = 4
 /** 내 자리 부채꼴 — 반지름(m) · 반각(라디안). */
@@ -104,6 +118,19 @@ export function mapRingStyle(ring: UnitRing | null, big: boolean, sidePx: number
   }
 }
 
+/** 지도 상자 안 빗금 줄(px 토막 x0, y0, x1, y1) — 상자 밖으로 나간 끝은 그리는 쪽이 자른다. 작은 상자에는 없다. */
+export function hatchLines(box: TextBox, slant: HatchSlant, big: boolean): [number, number, number, number][] {
+  if (Math.min(box.w, box.h) < MAP_HATCH_MIN_PX) return []
+  const gap = big ? 5 : 3.5
+  const lines: [number, number, number, number][] = []
+  for (let at = gap / 2 - box.h; at < box.w; at += gap) {
+    const from = box.left + at
+    const [bottom, top] = [box.top + box.h, box.top]
+    lines.push(slant === '/' ? [from, bottom, from + box.h, top] : [from, top, from + box.h, bottom])
+  }
+  return lines
+}
+
 /**
  * 큰 지도 풍선 자리 — 덮개 안 마우스 자리(at, px)와 잰 칸(room — bottom 은 발치 몫). 왼 · 오른쪽 가운데 넓은 쪽에 서고(flip 이면 왼쪽), 마우스
  * 아래에 세 줄이 들지 않으면 위에 선다(up). 폭은 그쪽에 남은 만큼까지라 칸 밖으로 나가지 않는다. 칸을 못 쟀으면 오른쪽 아래 · 가장 큰 폭.
@@ -144,6 +171,11 @@ type Look = {
   ringPre: string
   ringExit: string
   ringExitOutline: string
+  hatch: string
+  flag: string
+  flagInk: string
+  /** 흐린 설비(필요 단축의 단축 없는 호기)에 남는 몫. */
+  dim: number
   font: string
 }
 
@@ -160,6 +192,10 @@ function readLook(node: Element): Look {
     ringPre: read('--capa-space-ring-pre-arrival'),
     ringExit: read('--capa-space-ring-exit'),
     ringExitOutline: read('--capa-space-ring-exit-outline'),
+    hatch: read('--capa-space-hatch'),
+    flag: read('--capa-space-flag-fill'),
+    flagInk: read('--capa-space-flag-ink'),
+    dim: Number(read('--capa-space-short-dim-opacity')) || 1,
     font: read('--capa-font-family'),
   }
 }
@@ -169,6 +205,33 @@ function context(canvas: HTMLCanvasElement | null): CanvasRenderingContext2D | n
     return canvas?.getContext('2d') ?? null
   } catch {
     return null
+  }
+}
+
+/** 새 색 기준의 빈 면(「상태 없음」 · 「효율 없음」) — 지도 바닥과 같은 색이라 테가 없으면 설비가 없는 자리로 보인다. */
+export function bareFace(scene: Pick<FloorScene, 'live'>, unit: Pick<UnitBox, 'live'>): boolean {
+  return scene.live === true && unit.live === null
+}
+
+/** 상자 안 빗금 — 판정은 `\\`, 정지 중은 `/`(3D 와 같은 색 · 같은 차례). fade 는 상자에 곱한 불투명도. */
+function paintHatch(ctx: CanvasRenderingContext2D, unit: UnitBox, box: TextBox, live: boolean, look: Look, big: boolean, fade: number): void {
+  for (const hatch of unitHatches(unit, live, look.hatch)) {
+    const lines = hatchLines(box, hatch.slant, big)
+    if (lines.length === 0) return
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(box.left, box.top, box.w, box.h)
+    ctx.clip()
+    ctx.globalAlpha = hatch.opacity * fade
+    ctx.strokeStyle = hatch.color
+    ctx.lineWidth = big ? 1.2 : 0.8
+    ctx.beginPath()
+    for (const [x0, y0, x1, y1] of lines) {
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x1, y1)
+    }
+    ctx.stroke()
+    ctx.restore()
   }
 }
 
@@ -183,10 +246,17 @@ function paintStatic(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: nu
     const boxW = Math.max(1, unit.rect.w * scale)
     const boxH = Math.max(1, unit.rect.h * scale)
     const style = mapRingStyle(unitRing(unit), big, Math.min(boxW, boxH))
-    ctx.globalAlpha = style.alpha
-    ctx.fillStyle = unit.fill || look.muted
+    const fade = unit.dim ? look.dim : 1
+    ctx.globalAlpha = style.alpha * fade
+    ctx.fillStyle = unit.fill
     ctx.fillRect(x, y, boxW, boxH)
-    ctx.globalAlpha = 1
+    paintHatch(ctx, unit, { left: x, top: y, w: boxW, h: boxH }, scene.live === true, look, big, style.alpha * fade)
+    ctx.globalAlpha = fade
+    if (bareFace(scene, unit) && style.strokes.length === 0) {
+      ctx.strokeStyle = look.line
+      ctx.lineWidth = big ? 1 : 0.75
+      ctx.strokeRect(x, y, boxW, boxH)
+    }
     for (const stroke of style.strokes) {
       ctx.strokeStyle = tones[stroke.tone]
       ctx.lineWidth = stroke.width
@@ -194,6 +264,7 @@ function paintStatic(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: nu
       ctx.strokeRect(x, y, boxW, boxH)
     }
     if (style.strokes.length > 0) ctx.setLineDash([])
+    ctx.globalAlpha = 1
   }
   ctx.fillStyle = look.muted
   for (const column of scene.columns) {
@@ -232,16 +303,104 @@ export function nameBoxes(scene: Pick<FloorScene, 'units'>, scale: number, measu
   return boxes
 }
 
-/** 큰 지도 설비 이름(설비 글자 색, 채움이 흐린 반입 전은 테마 글자색) — 움직이지 않는 층에 한 번 그리고, 그린 글자리를 돌려준다. */
+/** 큰 지도 설비 이름(설비 글자 색, 채움이 흐린 반입 전 · 단축 없는 호기는 테마 글자색) — 움직이지 않는 층에 한 번 그리고, 그린 글자리를 돌려준다. */
 function paintNames(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: number, look: Look): NameBox[] {
   ctx.font = `${MAP_LABEL_PX}px ${look.font || 'sans-serif'}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const boxes = nameBoxes(scene, scale, (name) => ctx.measureText(name).width)
   for (const { unit, name, x, y } of boxes) {
-    ctx.fillStyle = unit.pre ? look.text : unit.ink || look.text
+    ctx.fillStyle = unit.pre || unit.dim ? look.text : unit.ink
     ctx.fillText(name, x, y)
   }
+  return boxes
+}
+
+/** 큰 지도에 그려지는 표지 글 하나 — 글 가운데(x, y)와 글자리 사각(px). */
+export type SignBox = TextBox & { unit: UnitBox; text: string; x: number; y: number }
+
+/**
+ * 표지 글(단축 일수 · 상태 · 효율 차이)이 그려지는 설비와 그 글자리 — 상자 가운데에 들 때만, 이름이 그려지는 상자는 이름 아래 줄에 들 때만(덮을 바에는 숨김 —
+ * UI-ACC-04). measure 는 굵은 MAP_LABEL_PX 글의 폭(px).
+ */
+export function signBoxes(scene: Pick<FloorScene, 'units'>, scale: number, measure: (text: string) => number, names: readonly NameBox[]): SignBox[] {
+  const named = new Map(names.map((name) => [name.unit.id, name]))
+  const boxes: SignBox[] = []
+  for (const unit of scene.units) {
+    if (!unit.sign) continue
+    const w = measure(unit.sign.text)
+    const high = unit.rect.h * scale
+    if (w + MAP_SIGN_PAD_PX > unit.rect.w * scale || high < MAP_SIGN_MIN_H_PX) continue
+    const x = (unit.rect.x + unit.rect.w / 2) * scale
+    const name = named.get(unit.id)
+    const top = name ? name.top + name.h + MAP_SIGN_LINE_PX : (unit.rect.y + unit.rect.h / 2) * scale - MAP_LABEL_PX / 2
+    if (top + MAP_LABEL_PX + 1 > unit.rect.y * scale + high) continue
+    boxes.push({ unit, text: unit.sign.text, x, y: top + MAP_LABEL_PX / 2, left: x - w / 2, top, w, h: MAP_LABEL_PX })
+  }
+  return boxes
+}
+
+/** 큰 지도 덧표시 원 하나 — 가운데와 반지름(px). */
+export type MarkDot = { unit: UnitBox; kind: 'flag' | 'offline'; x: number; y: number; r: number }
+
+/**
+ * 큰 지도 덧표시 — 상자 오른쪽 위에서 왼쪽으로 미확인 「!」 · 운영 비가동 「II」(왼쪽 위는 순회 번호 자리). 작은 상자에는 없고, 글자리(texts)와 겹치는 것은 그리지
+ * 않는다 — 낱말은 풍선이 말한다.
+ */
+export function markDots(scene: Pick<FloorScene, 'units'>, scale: number, texts: readonly TextBox[]): MarkDot[] {
+  const dots: MarkDot[] = []
+  for (const unit of scene.units) {
+    const kinds = (['flag', 'offline'] as const).filter((kind) => unit.marks.includes(kind))
+    if (kinds.length === 0) continue
+    const { x, y, w, h } = unit.rect
+    const r = Math.min(MAP_MARK_R_PX, w * scale * 0.3, h * scale * 0.3)
+    if (r < MAP_MARK_MIN_PX) continue
+    let cx = (x + w) * scale - MAP_MARK_EDGE_PX - r
+    const cy = y * scale + MAP_MARK_EDGE_PX + r
+    for (const kind of kinds) {
+      const hidden = cx - r < x * scale || texts.some((box) => cx + r > box.left && cx - r < box.left + box.w && cy + r > box.top && cy - r < box.top + box.h)
+      if (!hidden) dots.push({ unit, kind, x: cx, y: cy, r })
+      cx -= r * 2 + MAP_MARK_GAP_PX
+    }
+  }
+  return dots
+}
+
+/** 큰 지도 표지 글 · 덧표시 — 움직이지 않는 층에 한 번 그리고, 그린 글자리를 돌려준다(순회 번호가 비킨다). */
+function paintSigns(ctx: CanvasRenderingContext2D, scene: FloorScene, scale: number, look: Look, names: readonly NameBox[]): SignBox[] {
+  const font = look.font || 'sans-serif'
+  ctx.font = `600 ${MAP_LABEL_PX}px ${font}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const boxes = signBoxes(scene, scale, (text) => ctx.measureText(text).width, names)
+  for (const { unit, text, x, y, left, top, w, h } of boxes) {
+    if (unit.pre) {
+      // 반입 전은 채움이 흐려 글자색이 서지 않는다 — 글 뒤에만 제 색을 깐다.
+      ctx.fillStyle = unit.fill
+      ctx.fillRect(left - 2, top - 1, w + 4, h + 2)
+    }
+    ctx.fillStyle = unit.ink
+    ctx.fillText(text, x, y)
+  }
+  for (const { kind, x, y, r } of markDots(scene, scale, [...names, ...boxes])) {
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fillStyle = kind === 'flag' ? look.flag : look.surface
+    ctx.fill()
+    if (kind === 'flag') {
+      ctx.fillStyle = look.flagInk
+      ctx.font = `700 ${r * 1.5}px ${font}`
+      ctx.fillText('!', x, y + r * 0.08)
+    } else {
+      ctx.strokeStyle = look.text
+      ctx.lineWidth = 1.2
+      ctx.stroke()
+      ctx.fillStyle = look.text
+      ctx.fillRect(x - 0.46 * r, y - 0.45 * r, 0.28 * r, 0.9 * r)
+      ctx.fillRect(x + 0.18 * r, y - 0.45 * r, 0.28 * r, 0.9 * r)
+    }
+  }
+  ctx.font = `${MAP_LABEL_PX}px ${font}`
   return boxes
 }
 
@@ -393,13 +552,14 @@ function useMapCanvas(
     still.width = canvas.width
     still.height = canvas.height
     const stillCtx = context(still)
-    let names: readonly NameBox[] = []
+    let texts: readonly TextBox[] = []
     let tags: readonly TagBox[] = []
     if (stillCtx) {
       stillCtx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
       paintStatic(stillCtx, scene, fit.scale, look, big)
       if (big) {
-        names = paintNames(stillCtx, scene, fit.scale, look)
+        const names = paintNames(stillCtx, scene, fit.scale, look)
+        texts = [...names, ...paintSigns(stillCtx, scene, fit.scale, look, names)]
         tags = tagBoxes(scene, fit.scale, (text) => stillCtx.measureText(text).width)
       }
     }
@@ -413,7 +573,7 @@ function useMapCanvas(
       if (marksRef) paintFind(ctx, scene, marksRef.current, fit.scale, look)
       paintMe(ctx, pose, fit.scale, look, big ? 6 : 3.5)
       const tour = marksRef?.current.tour
-      const drawn = tour?.length ? paintTour(ctx, scene, tour, names, tags, fit.scale, look).join(',') : undefined
+      const drawn = tour?.length ? paintTour(ctx, scene, tour, texts, tags, fit.scale, look).join(',') : undefined
       if (drawn === undefined) delete canvas.dataset['tourDots']
       else canvas.dataset['tourDots'] = drawn
       if (big) paintTags(ctx, tags, look)
