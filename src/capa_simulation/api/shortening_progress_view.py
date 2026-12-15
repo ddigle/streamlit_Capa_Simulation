@@ -38,6 +38,8 @@ if TYPE_CHECKING:
 
 PROGRESS_CSV: Final = "equipment_shortening_progress_csv"
 PROGRESS_CSV_LABEL: Final = "진척 비교 CSV"
+# 기준선 뒤에 이름이 바뀐 호기 줄의 표지 — 그때 이름은 줄 풍선이 말한다(설계 규칙 UI-TXT-01 · 04).
+RENAMED_BADGE: Final = "이름 바꿈"
 _MAX_AXIS_LABELS: Final = 12
 
 
@@ -251,7 +253,8 @@ def _lane_text(
 def _unit(
     row: Mapping[str, Any], axis: Any, today: date, *, late: bool, manager: str | None
 ) -> dict[str, Any]:
-    """`_unit_markup` 의 값 — 호기 하나의 두 줄."""
+    """`_unit_markup` 의 값 — 호기 하나의 두 줄. 기준선 뒤에 이름이 바뀐 호기는 표지 `renamed` 와
+    풍선 「기준선 때 이름 …」 이 더 선다(지금 화면 카드에는 없는 값)."""
     from capa_simulation.components.shortening_progress_panel import (
         _DELAYED,
         _badge,
@@ -261,8 +264,10 @@ def _unit(
         _whole,
     )
     from capa_simulation.design import tokens
+    from capa_simulation.services.frame_contracts import blank_cell
     from capa_simulation.services.required_shortening import KIND_NEW
     from capa_simulation.services.shortening_progress import (
+        BASELINE_UNIT_COLUMN,
         PROGRESS_NEW,
         PROGRESS_OUT_OF_SCOPE,
         PROGRESS_REBASED,
@@ -308,7 +313,9 @@ def _unit(
         else _lane_text(past_need, past_secure, past_days, virtual=virtual, today=today)
     )
     name = str(row["호기"])
-    details = [name, f"상태 {badge}"]
+    then = row[BASELINE_UNIT_COLUMN]
+    renamed = not blank_cell(then)
+    details = [name, *([f"기준선 때 이름 {then}"] if renamed else []), f"상태 {badge}"]
     for tag, need, secure, days in (
         ("과거", past_need, past_secure, past_days),
         ("현재", now_need, now_secure, now_days),
@@ -329,6 +336,7 @@ def _unit(
         "name": name,
         "title": " · ".join(details),
         "badge": {"text": badge, "tone": _tone(badge_color)},
+        "renamed": RENAMED_BADGE if renamed else None,
         "late": _DELAYED if late else None,
         "movement": movement or None,
         "manager": f"담당 {manager}" if manager else None,

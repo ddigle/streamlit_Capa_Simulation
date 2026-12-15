@@ -23,6 +23,7 @@ type ProgressRow = {
   name: string
   title: string
   badge: { text: string; tone: Tone }
+  renamed: string | null
   late: string | null
   movement: string | null
   manager: string | null
@@ -194,6 +195,11 @@ function ProgressUnitsView(props: { units: ProgressUnits }) {
                   <span className="shk-prog-badge" data-tone={row.badge.tone}>
                     {row.badge.text}
                   </span>
+                  {row.renamed ? (
+                    <span className="shk-prog-badge" data-tone="muted" data-key="shk-prog-renamed">
+                      {row.renamed}
+                    </span>
+                  ) : null}
                   {row.late ? (
                     <span className="shk-prog-badge" data-tone="increase">
                       {row.late}

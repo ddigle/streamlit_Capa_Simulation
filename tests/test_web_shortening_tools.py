@@ -25,13 +25,20 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import pandas as pd
 import pytest
 import test_web_required_shortening as base
 from asgi_driver import http
 from test_web_required_shortening import DAY, VIEW, _blocks, _get
 
+from capa_simulation import settings
 from capa_simulation.api import qual_deadline_tool
 from capa_simulation.components.upeh_assumption_controls import NOT_APPLIED_HELP, NOT_APPLIED_MARK
+from capa_simulation.persistence.equipment_cache import clear_equipment_repository
+from capa_simulation.persistence.equipment_repository import (
+    DuckDBEquipmentRepository,
+    EquipmentSaveRequest,
+)
 from capa_simulation.services.korean_particle import topic_particle
 from capa_simulation.services.qual_deadline import (
     EXAMPLE_MONTHS,
@@ -39,6 +46,13 @@ from capa_simulation.services.qual_deadline import (
     compute_qual_deadlines,
     example_input,
     unit_table_rows,
+)
+from capa_simulation.services.required_shortening import KIND_SHORTENED, LEVEL_COLUMN
+from capa_simulation.services.shortening_baseline import (
+    BASELINE_UNIT_COLUMNS,
+    BaselineProvenance,
+    ShorteningBaselineDraft,
+    normalize_baseline_units,
 )
 
 TOOL = "/api/v1/tools/qual-deadline"
@@ -330,6 +344,110 @@ def test_a_chosen_baseline_draws_the_progress_view_and_its_files(host: Any) -> N
     # 비교 안 함 질의에는 진척 비교 CSV 가 없다.
     response = http(host, "GET", f"{VIEW}/files/equipment_shortening_progress_csv?{DAY}")
     assert response.status == 409
+
+
+def _freeze_one_unit(path: Path, baseline_id: str) -> tuple[str, str]:
+    """맞댄 공정의 한 행 호기 하나가 110% 에서 14일 당길 호기였던 기준선을 새로 저장한다 — (기준선
+    id, 호기). 시드 표본은 모자란 달이 서지 않아 화면이 저장한 기준선에는 호기 줄이 없다."""
+    repository = DuckDBEquipmentRepository(path)
+    shown = repository.load_shortening_baseline(baseline_id)
+    session = repository.load_official_snapshot()
+    assert session is not None
+    master = session.equipment
+    single = master.loc[
+        master["공정소분류"].isin(list(shown.processes)) & master["Main 설비"].isna()
+    ].iloc[0]
+    unit = str(single["설비명"])
+    units = pd.DataFrame(
+        [
+            {
+                LEVEL_COLUMN: 110,
+                "공정": single["공정소분류"],
+                "호기": unit,
+                "구분": KIND_SHORTENED,
+                "설비명": unit,
+                "모듈 수": 1,
+                "환산비": 1.0,
+                "기존 Qual": date(2026, 4, 15),
+                "목표 Qual": date(2026, 4, 1),
+                "단축일수": 14,
+                "늘어난 환산대수": 1.0,
+                "대상 월": 202604,
+                "해소 기여 월": "",
+            }
+        ],
+        columns=list(BASELINE_UNIT_COLUMNS),
+    )
+    summary = shown.summary
+    saved = repository.save_shortening_baseline(
+        ShorteningBaselineDraft(
+            name="기준선 N",
+            plan_today=summary.plan_today,
+            start_month=summary.start_month,
+            end_month=summary.end_month,
+            processes=shown.processes,
+            cutoff_days=shown.cutoff_days,
+            units=normalize_baseline_units(units),
+            provenance=BaselineProvenance(equipment_revision_id=session.revision.revision_id),
+            schedule_basis=summary.schedule_basis,
+        )
+    )
+    return saved.baseline_id, unit
+
+
+def _rename_in_the_app(path: Path, old: str, new: str) -> None:
+    """화면의 이름 바꾸기와 같은 저장(이름 지도 — 호기 키 그대로)."""
+    repository = DuckDBEquipmentRepository(path)
+    session = repository.load_official_snapshot()
+    assert session is not None and session.schedule is not None
+    repository.save_equipment(
+        EquipmentSaveRequest(
+            baseline=session.baseline,
+            equipment=session.equipment.replace({"설비명": {old: new}}),
+            downtime=session.downtime.replace({"설비명": {old: new}}),
+            equipment_scenario_id=session.schedule.equipment_scenario_id,
+            base_common_revision_id=session.revision.revision_id,
+            base_schedule_revision_id=session.schedule.schedule_revision_id,
+            renames={new: old},
+        )
+    )
+
+
+def test_a_renamed_unit_keeps_one_row_with_a_mark_and_its_old_name_only_in_the_tip(
+    host: Any,
+) -> None:
+    """기준선 뒤에 화면에서 이름을 바꾼 호기 — 카드 줄은 지금 이름에 표지 「이름 바꿈」 이고 그때
+    이름은 풍선에만 있다(설계 규칙 UI-TXT-01 · 04). 바꾸기 전에는 표지도 풍선 글도 없다. CSV 끝 칸이
+    그때 이름이다."""
+    path = settings.EQUIPMENT_DUCKDB_PATH
+    baseline_id, old = _freeze_one_unit(path, _save_baseline(host, "기준선 P"))
+    clear_equipment_repository()
+
+    def rows() -> list[dict[str, Any]]:
+        blocks = _blocks(host, f"compare={baseline_id}")
+        cards = blocks["required_shortening/progress.cards"]
+        return [row for card in cards["items"] for row in card["units"]["rows"]]
+
+    (before,) = rows()
+    assert (before["name"], before["badge"]["text"], before["renamed"]) == (old, "해소", None)
+    assert "기준선 때 이름" not in before["title"]
+
+    _rename_in_the_app(path, old, f"{old}-NEW")
+    clear_equipment_repository()
+    (after,) = rows()
+    assert (after["name"], after["badge"]["text"]) == (f"{old}-NEW", "해소")
+    assert after["renamed"] == "이름 바꿈"
+    assert after["title"].startswith(f"{old}-NEW · 기준선 때 이름 {old} · 상태 해소")
+    assert (after["past"], after["now"], after["lanes"]) == (
+        before["past"],
+        before["now"],
+        before["lanes"],
+    )
+    response = http(
+        host, "GET", f"{VIEW}/files/equipment_shortening_progress_csv?{DAY}&compare={baseline_id}"
+    )
+    header, line = response.body.decode("utf-8-sig").splitlines()
+    assert header.endswith(",모듈 수,기준선 호기") and line.endswith(f",1,{old}")
 
 
 def test_a_target_the_baseline_did_not_freeze_says_so_instead_of_comparing(host: Any) -> None:
