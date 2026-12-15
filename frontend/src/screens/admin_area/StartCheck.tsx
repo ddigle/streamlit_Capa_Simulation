@@ -126,7 +126,14 @@ function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
       </p>
       {open && button ? (
         <Dialog look="adm" open title={button.title} onClose={close} onEnter={() => void submit()}>
-          <div className="adm-row">
+          {/* Enter 는 팝업 부품이 받아 이 폼의 제출로 가지 않는다(한 번만 넣는다) — 제출은 단추 몫. */}
+          <form
+            className="adm-row"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void submit()
+            }}
+          >
             <input
               className="adm-input"
               aria-label={button.input}
@@ -135,8 +142,8 @@ function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
               value={value}
               onChange={(event) => setValue(event.target.value)}
             />
-            <Button label={button.apply} icon="key" kind="primary" onClick={() => void submit()} />
-          </div>
+            <Button label={button.apply} icon="key" kind="primary" type="submit" />
+          </form>
           {refusal ? (
             <Notice kind="error" icon="block">
               {refusal}
