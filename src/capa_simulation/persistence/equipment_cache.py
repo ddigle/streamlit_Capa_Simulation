@@ -46,7 +46,7 @@ from capa_simulation.services.equipment_csv import (
     downtime_csv_bytes,
     equipment_csv_bytes,
 )
-from capa_simulation.services.equipment_scenario import ScheduleRestorePreview
+from capa_simulation.services.equipment_scenario import ScheduleRestorePreview, UnitLedger
 from capa_simulation.services.fab_layout import FabLayoutMark, FabLayoutProfile
 from capa_simulation.services.floor_layout_mark import FloorLayoutMark
 from capa_simulation.services.floor_layout_profile import (
@@ -184,6 +184,29 @@ def load_merged_equipment_snapshot(
         layout_orphans=payload["layout_orphans"],
         layout_regrouped=payload["layout_regrouped"],
     )
+
+
+# 호기 이름 대장 칸 수 — 기준선 · 누적 진척 넣기 스냅숏이 가리키는 공통 리비전마다 하나(주마다
+# 하나면 한 해 남짓).
+UNIT_LEDGER_CACHE_ENTRIES = 64
+
+
+@st.cache_resource(show_spinner=False, max_entries=UNIT_LEDGER_CACHE_ENTRIES)
+def _unit_ledger(database_path: str, common_revision_id: str) -> UnitLedger:
+    """공통 리비전 하나의 호기 이름 대장 — 리비전 내용은 불변이라 쓰기 세대가 없다. 값이 고칠 수
+    없는 글 튜플이라 한 벌을 나눠 쓴다(스냅숏 여러 주를 함께 읽는 회차마다 다시 풀지 않게)."""
+    return get_equipment_repository(database_path).load_unit_ledger(common_revision_id)
+
+
+def load_unit_ledger(database_path: str, common_revision_id: str | None) -> UnitLedger:
+    """공통 리비전 하나의 (설비명, Main 설비, 호기 키). 리비전을 모르거나(None — 저장본이 없던
+    때의 기준선 · 스냅숏) 이 DB 에 없으면 빈 대장이다 — 이름을 이을 근거가 없을 뿐 오류가 아니다."""
+    if common_revision_id is None:
+        return ()
+    try:
+        return _unit_ledger(database_path, common_revision_id)
+    except KeyError:
+        return ()
 
 
 # 요소·이름표 배치 차이 칸 수. 세션 하나는 그리는 쌍 하나의 일정 id 만 보고, 공식 쌍은 차이가 없어
@@ -1258,4 +1281,5 @@ def clear_equipment_repository() -> None:
     clear_floor_state_cache()
     clear_manual_downtime_cache()
     clear_shortening_progress_cache()
+    _unit_ledger.clear()
     get_equipment_repository.clear()

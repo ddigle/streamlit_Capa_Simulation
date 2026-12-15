@@ -23,8 +23,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
+from sys import intern
 from types import MappingProxyType
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 import duckdb
@@ -108,6 +109,7 @@ from capa_simulation.services.equipment_scenario import (
     SCHEDULE_FRAME_COLUMNS,
     UNIT_KEY_COLUMN,
     ScheduleRestorePreview,
+    UnitLedger,
     assign_unit_keys,
     downtime_identities,
     legacy_unit_key,
@@ -168,6 +170,7 @@ from capa_simulation.services.floor_layout_stack import (
     stack_keys,
 )
 from capa_simulation.services.floor_state import FloorStates, prepare_floor_states
+from capa_simulation.services.frame_contracts import blank_cell
 from capa_simulation.services.korean_particle import (
     object_particle,
     with_object_particle,
@@ -2159,6 +2162,11 @@ class DuckDBEquipmentRepository:
         with self._connect() as connection:
             return read_merged(connection, common_revision_id, schedule_revision_id)
 
+    def load_unit_ledger(self, common_revision_id: str) -> UnitLedger:
+        """공통 리비전 하나의 호기 이름 대장(`read_unit_ledger`). 리비전이 없으면 `KeyError`."""
+        with self._connect() as connection:
+            return read_unit_ledger(connection, common_revision_id)
+
     def load_layout_overlay(self, schedule_revision_id: str | None) -> LayoutOverlay:
         """일정 리비전 하나의 배치 차이(설비 0031 — 차이가 없으면 질의 없이 빈 값)."""
         with self._connect() as connection:
@@ -3149,6 +3157,40 @@ def read_common(connection: duckdb.DuckDBPyConnection, common_revision_id: str) 
     """
     summary, contract_version = _revision_row(connection, common_revision_id)
     return _common_frames(connection, common_revision_id, summary, contract_version, checked=True)
+
+
+def read_unit_ledger(connection: duckdb.DuckDBPyConnection, common_revision_id: str) -> UnitLedger:
+    """공통 리비전 하나의 (설비명, Main 설비, 호기 키)만 — 합친 본문을 읽지 않는 가벼운 읽기.
+
+    키가 빈 옛 행은 합친 읽기와 같은 `'n' || md5(설비명)` 이다. 마스터 표 밖에 든 계약 v2 이하는 옛
+    길로 읽은 설비명에 같은 키를 붙인다.
+    """
+    summary, contract_version = _revision_row(connection, common_revision_id)
+    if contract_version < 3:
+        legacy = _legacy_snapshot(connection, common_revision_id, summary, contract_version)
+        rows: Iterable[tuple[Any, ...]] = (
+            (name, parent, legacy_unit_key(str(name)))
+            for name, parent in zip(
+                legacy.equipment[EQUIPMENT_ID_COLUMN],
+                legacy.equipment[PARENT_EQUIPMENT_COLUMN],
+                strict=True,
+            )
+        )
+    else:
+        rows = connection.execute(
+            """
+            SELECT equipment_id, parent_equipment_id,
+                   COALESCE(unit_key, 'n' || md5(equipment_id))
+            FROM equipment_ops.equipment_master_snapshot
+            WHERE revision_id = ? ORDER BY source_row_no
+            """,
+            [common_revision_id],
+        ).fetchall()
+    # 리비전마다 거의 같은 글이라 한 벌만 둔다(`intern`) — 여러 리비전을 함께 들어도 늘지 않는다.
+    return tuple(
+        (intern(str(name)), "" if blank_cell(parent) else intern(str(parent)), intern(str(key)))
+        for name, parent, key in rows
+    )
 
 
 def _common_frames(

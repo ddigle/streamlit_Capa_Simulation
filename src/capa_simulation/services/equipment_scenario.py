@@ -52,6 +52,10 @@ SCHEDULE_DOWNTIME_COLUMNS = (UNIT_KEY_COLUMN, *DOWNTIME_VALUE_COLUMNS)
 
 _DOWNTIME_DATE_COLUMNS = ("시작일", "종료일")
 
+UnitLedger = tuple[tuple[str, str, str], ...]
+"""공통 대장 리비전 하나의 (설비명, Main 설비, 호기 키) — 행 차례. Main 설비가 없으면 빈 글이다. 두
+리비전 사이에 같은 호기를 맞대는 재료다(`unit_lineage`)."""
+
 
 def legacy_unit_key(name: str) -> str:
     """옛 리비전 호기의 키. SQL `'n' || md5(equipment_id)` 와 같은 값이어야 한다(UTF-8 바이트)."""
