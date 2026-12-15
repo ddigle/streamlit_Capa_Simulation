@@ -6,6 +6,7 @@ import { watchFetch } from '../api/writeWatch.ts'
 import { SESSION } from '../text/gen/session.ts'
 import {
   IslandBridge,
+  islandChosen,
   mountShell,
   sameOriginLoader,
   type ComponentArgs,
@@ -195,5 +196,24 @@ describe('IslandBridge', () => {
     release(cleanup)
     await running
     expect(cleanup).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('islandChosen', () => {
+  it('꼴이 맞으면 그린 epoch 와 고른 호기를 그대로 읽는다', () => {
+    expect(islandChosen({ epoch: 'view|C1-2F|1', id: 'DEMO-EQ-05', more: 1 })).toEqual({ epoch: 'view|C1-2F|1', id: 'DEMO-EQ-05' })
+  })
+
+  it('설비명이 비었거나 글이 아니면 고른 호기가 없는 것이다', () => {
+    for (const id of ['', null, undefined, 5]) expect(islandChosen({ epoch: 'e', id })).toEqual({ epoch: 'e', id: null })
+  })
+
+  it('epoch 가 없으면 읽지 않는다', () => {
+    expect(islandChosen({ id: 'DEMO-EQ-05' })).toBeNull()
+    expect(islandChosen({ epoch: 3, id: 'DEMO-EQ-05' })).toBeNull()
+  })
+
+  it('배열 · 글 · 빈 값은 읽지 않는다', () => {
+    for (const value of [['e', 'DEMO-EQ-05'], 'DEMO-EQ-05', null, undefined]) expect(islandChosen(value)).toBeNull()
   })
 })

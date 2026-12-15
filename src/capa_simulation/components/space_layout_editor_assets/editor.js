@@ -6191,6 +6191,7 @@ export default function (component) {
       // 레이아웃 인쇄 판이 열려 있으면 「고른 곳」 잠금 · 쪽 수를 고른 것에 맞춘다(판 구획이 실행마다 다시 건다).
       if (S.printSync) S.printSync()
       renderSheet()
+      reportChosen()
       return
     }
     const chosen = selectedItems()
@@ -6283,6 +6284,18 @@ export default function (component) {
     if (S.hostEditsSign === sign) return
     S.hostEditsSign = sign
     setStateValue('edits', edits)
+  }
+  // 저장 줄 깃발(층 보기) — 지금 고른 호기 하나(여럿이면 마지막에 누른 것 — 호기 정보 줄과 같다)를 상태 값 `chosen` 으로 화면에 알린다.
+  // 화면은 「3D 보기」 를 켤 때 그 설비로 데려간다(서버로 보내지 않는다 — 필요 단축 칸의 `pick` 과 따로다). 고른 호기가 없으면(도면 요소 ·
+  // 빈 곳 · Esc) id 는 null 이고, 그린 epoch 와 함께 바뀐 때만 보낸다.
+  function reportChosen() {
+    if (!SAVE_ROW || !VIEW || FAB) return
+    const item = S.selected && S.selection.has(S.selected) ? S.items.get(S.selected) : null
+    const chosen = { epoch: S.epoch, id: item && isUnit(item) ? item.id : null }
+    const sign = JSON.stringify(chosen)
+    if (S.hostChosenSign === sign) return
+    S.hostChosenSign = sign
+    setStateValue('chosen', chosen)
   }
 
   // 이름 칸(호기 `이름`·요소 `이름`)에 적던 글자는 그 칸에 들어갈 때 고른 대상의 것이다. 고르는 것이 바뀌기 전에 칸을

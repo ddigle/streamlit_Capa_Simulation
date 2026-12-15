@@ -666,3 +666,95 @@ def test_the_distance_alt_never_reaches_the_browser_menu_and_never_shows_while_d
     handler = JS[JS.index("  host.onkeydown = (event) => {") :]
     handler = handler[: handler.index("for (const input of fieldInputs) {")]
     assert "'Alt'" not in handler
+
+
+# 층 보기가 고른 호기를 알리는 함수(`reportChosen`)를 editor.js 글자 그대로 node 로 돌린다 — 깃발 ·
+# 화면 종류 · 고른 것만 세우고, 차례마다 부른 뒤 화면이 받은 상태 값을 모은다.
+_CHOSEN_RUNNER = """
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const out = input.cases.map((c) => {
+  const { SAVE_ROW, VIEW, FAB } = c
+  const sent = []
+  const setStateValue = (name, value) => sent.push([name, value])
+  const S = { items: new Map(input.items.map((item) => [item.id, item])) }
+  %s
+  for (const step of c.steps) {
+    Object.assign(S, { epoch: step.epoch, selected: step.last, selection: new Set(step.picked) })
+    reportChosen()
+  }
+  return sent
+})
+process.stdout.write(JSON.stringify({ sent: out }))
+"""
+
+
+def _chosen(cases: list[dict[str, Any]]) -> list[list[list[Any]]]:
+    source = _js_decl("const isUnit = ") + "\n" + _js_decl("function reportChosen() {")
+    items = [
+        {"id": "DEMO-EQ-01", "kind": "unit"},
+        {"id": "DEMO-EQ-02", "kind": "unit"},
+        {"id": "요소-1", "kind": "area"},
+    ]
+    sent: list[list[list[Any]]] = _node(_CHOSEN_RUNNER % source, {"cases": cases, "items": items})[
+        "sent"
+    ]
+    return sent
+
+
+def _step(last: str | None, *picked: str, epoch: str = "v|1") -> dict[str, Any]:
+    return {"epoch": epoch, "last": last, "picked": list(picked)}
+
+
+def test_only_the_floor_view_of_the_save_row_owner_reports_the_chosen_unit() -> None:
+    """고른 호기(`chosen`)는 저장 줄 깃발을 켠 층 보기만 알린다 — 지금 앱(깃발 없음) · 편집기 ·
+    FAB 전체는 고른 것이 바뀌어도 아무것도 보내지 않는다."""
+    body = _js_decl("function reportChosen() {").splitlines()
+    assert body[1].strip() == "if (!SAVE_ROW || !VIEW || FAB) return"
+    steps = [_step(None), _step("DEMO-EQ-01", "DEMO-EQ-01"), _step(None)]
+    kinds = [(True, True, False), (False, True, False), (True, False, False), (True, True, True)]
+    floor, plain, editor, fab = _chosen(
+        [{"SAVE_ROW": s, "VIEW": v, "FAB": f, "steps": steps} for s, v, f in kinds]
+    )
+    assert [value["id"] for _name, value in floor] == [None, "DEMO-EQ-01", None]
+    assert plain == editor == fab == []
+
+
+def test_the_chosen_unit_is_reported_from_the_view_branch_of_the_status_line_alone() -> None:
+    """부르는 자리는 `updateStatus` 의 보기 갈래 끝 하나다 — 누름 · 찾기 · Esc · 기준일 어느 길로
+    고른 것이 바뀌어도 이 줄을 지난다."""
+    assert JS.count("reportChosen()") == 2  # 선언 하나 · 부름 하나
+    status = _between("  function updateStatus() {", "\n  }\n")
+    view = status[status.index("    if (VIEW) {\n") :]
+    view = view[: view.index("\n    }\n")]
+    assert view.endswith("\n      renderSheet()\n      reportChosen()\n      return")
+
+
+def test_the_chosen_unit_is_the_last_pressed_one_and_the_same_answer_is_not_sent_twice() -> None:
+    """여럿을 고르면 마지막에 누른 호기이고, 도면 요소 · 풀린 고름은 null 이다. 같은 지문(그린
+    epoch · 설비명)이면 다시 보내지 않고, epoch 가 바뀌면 같은 호기라도 다시 보낸다."""
+    (sent,) = _chosen(
+        [
+            {
+                "SAVE_ROW": True,
+                "VIEW": True,
+                "FAB": False,
+                "steps": [
+                    _step("DEMO-EQ-01", "DEMO-EQ-01"),
+                    _step("DEMO-EQ-01", "DEMO-EQ-01"),
+                    _step("DEMO-EQ-02", "DEMO-EQ-01", "DEMO-EQ-02"),
+                    _step("DEMO-EQ-02"),
+                    _step("DEMO-EQ-02", "DEMO-EQ-02"),
+                    _step("요소-1", "요소-1"),
+                    _step("DEMO-EQ-02", "DEMO-EQ-02", epoch="v|2"),
+                ],
+            }
+        ]
+    )
+    assert sent == [
+        ["chosen", {"epoch": "v|1", "id": "DEMO-EQ-01"}],
+        ["chosen", {"epoch": "v|1", "id": "DEMO-EQ-02"}],
+        ["chosen", {"epoch": "v|1", "id": None}],
+        ["chosen", {"epoch": "v|1", "id": "DEMO-EQ-02"}],
+        ["chosen", {"epoch": "v|1", "id": None}],
+        ["chosen", {"epoch": "v|2", "id": "DEMO-EQ-02"}],
+    ]
