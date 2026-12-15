@@ -95,7 +95,6 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'screens/available_equipment_status/SaveHistory.tsx SaveHistory': 'stl lg',
   'screens/calculation_result/ProcessPicker.tsx ProcessPicker': 'calc 없음',
   'screens/home/HomeDialogs.tsx KeyProcessDialog': 'home sm',
-  'screens/home/HomeDialogs.tsx ProcessFilterDialog': 'home lg',
   'screens/home_settings/index.tsx HomeSettingsDialog': 'hs 없음',
   'screens/load_conversion/dialogs.tsx PasteDialog': 'st 붙여넣기',
   'screens/load_conversion/dialogs.tsx VirtualProductDialog': 'st md',

@@ -157,17 +157,17 @@ describe('공정 필터 팝업 그룹 단추 — 이번 기간에 보이지 않�
       ),
     )
     const front = (await screen.findByText('FRONT')) as HTMLButtonElement
-    expect(document.querySelector('.capa-home-picker-head')?.textContent).toContain('선택 4 / 4')
+    expect(document.querySelector('.kit-proc-count')?.textContent).toContain('선택 4 / 4')
     await act(async () => {
       fireEvent.click(front)
     })
-    expect(document.querySelector('.capa-home-picker-head')?.textContent).toContain('선택 1 / 4')
-    expect([...document.querySelectorAll('[data-key^=dashboard_bottleneck_process_group_]')].map((b) => b.textContent)).toEqual([
+    expect(document.querySelector('.kit-proc-count')?.textContent).toContain('선택 1 / 4')
+    expect([...document.querySelectorAll('[data-key^=home_process_filter_group_]')].map((b) => b.textContent)).toEqual([
       'FRONT',
       'PKG',
     ])
     await act(async () => {
-      fireEvent.click(document.querySelector('[data-key=dashboard_bottleneck_process_apply]') as HTMLElement)
+      fireEvent.click(document.querySelector('[data-key=home_process_filter_apply]') as HTMLElement)
     })
     await waitFor(() => expect(homeStore.getState().openDialog).toBeNull())
     expect(homeStore.getState().include).toEqual([O1, HIDDEN_ON])

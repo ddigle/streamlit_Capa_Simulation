@@ -51,12 +51,11 @@ describe('st.dialog 꼴 팝업 폭', () => {
     expect(/min\(420px/.test(body)).toBe(false)
   })
 
-  it('손 팝업 small 꼴 넷(지금 500 — HOME 공정 필터 · 표준 목표 small · 생산 계획 st.dialog 기본 · Admin 기본)은 한 이름을 읽어 테마 층이 sm 480 에 잇는다(검토 R5)', () => {
+  it('손 팝업 small 꼴 셋(틀 500 — HOME 주요공정 히트맵 · 생산 계획 st.dialog 기본 · Admin 기본)은 한 이름을 읽어 테마 층이 sm 480 에 잇는다(검토 R5)', () => {
     expect(value(read('styles/shell.css'), '--capa-dialog-w-form')).toBe('500px')
     expect(value(read('styles/skin-ix.css'), '--capa-dialog-w-form')).toBe('var(--t-dialog-w-sm)')
     const sites = [
       ['screens/home/home.css', ".capa-home-dialog[data-size='small']"],
-      ['screens/standard_target_capa/standard_target.css', ".stc-dialog[data-size='small']"],
       ['screens/load_conversion/load_conversion.css', '.capa-st-dialog'],
       ['screens/admin_area/admin.css', '.adm-dialog'],
     ] as const

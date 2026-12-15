@@ -267,7 +267,7 @@ export default function KitDevPage() {
               { key: 'shortfall', title: '확보 기준 미달', values: PROCESSES.slice(0, 3).map((item) => item.value) },
               { key: 'sufficient', title: '확보 기준 충족', values: PROCESSES.slice(3).map((item) => item.value) },
             ]}
-            notes={['공식버전 자동 갱신이 뺀 공정 1개']}
+            notes={() => ['공식버전 자동 갱신이 뺀 공정 1개']}
             resend
             onApply={shut}
           />

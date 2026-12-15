@@ -1,4 +1,4 @@
-// Purpose: HOME 팝업 둘 — 공정 필터(판정 대상 고르기 · 「선택 공정 적용」 을 눌러야 반영 · 닫으면 초안을 버림)와 주요공정 히트맵(프리셋을 고르면 곧바로 적용 · 닫힘).
+// Purpose: HOME 팝업 둘 — 공정 필터(판정 대상 고르기 — 공용 공정 고르기 판, 「적용」 을 눌러야 반영 · 닫으면 초안을 버림)와 주요공정 히트맵(프리셋을 고르면 곧바로 적용 · 닫힘).
 // 지금 앱 팝업 호스트처럼 한 번에 하나(homeStore.openDialog). 여는 것만으로 HOME 을 다시 계산하지 않는다(UI-PRF-01).
 // 공정 필터 재료는 여는 동안만 받는다(api/home_view.process_filter — 구역 · 최저 확보율 · 풍선 · 자동 갱신 · 계산 밖 · 그룹 단추).
 // 주요공정 히트맵 프리셋은 열 때마다 다시 받는다(지금 팝업은 열 때 공용 프리셋을 다시 읽는다 — 남이 바꾼 이름이 옛 이름으로 남지 않게).
@@ -9,160 +9,65 @@ import { useState } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
-import { Icon } from '../../ui/Icon.tsx'
-import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { ProcessPicker } from '../../ui/kit/ProcessPicker.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
-import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
+import { applyDialogSelection, SCREEN, type Presets, type ProcessFilter } from './types.ts'
 
 // 팝업은 공용 팝업 부품(옛 겉 home) — HOME 뿌리의 낡음 흐림(data-stale='parts')을 받지 않고(capa-stale-keep — 맏칸 팝업은 흐리지 않음 그대로),
 // 안의 제 표지 칸(다시 여는 프리셋 목록)만 제대로 흐린다.
 const close = () => homeStore.getState().close()
 
-function tileIcon(enabled: boolean, marked: boolean): string {
-  if (enabled) return 'check'
-  return marked ? 'auto_mode' : 'remove'
-}
-
-/** 공정 타일 하나 — 누르면 켬 · 끔. 풍선은 지금 process_picker 제 풍선 꼴(타일 폭 · 위 6px · 여러 줄)이고 시계는 공용 풍선 부품
- *  'tile' 갈래(마우스만 — 앱 전체 지연 뒤 · 떼면 곧바로 닫힘 · 초점 · Esc 와 무관, 다시 그려도 마우스가 남으면 그대로). 닫힌 동안
- *  풍선 글은 그리지 않는다(지금 :hover::after 와 같음). */
-function ProcessTile(props: { item: PickerItem; enabled: boolean; onToggle: () => void }) {
-  const { item, enabled } = props
-  const tip = useTip('start', { kind: 'tile' })
-  return (
-    <button
-      type="button"
-      className="capa-home-tile"
-      data-kind={enabled ? 'primary' : 'secondary'}
-      data-key={`home_bn_process_tile_${item.process}`}
-      aria-pressed={enabled}
-      onClick={props.onToggle}
-      onPointerEnter={tip.handlers.onPointerEnter}
-      onPointerLeave={tip.handlers.onPointerLeave}
-    >
-      <Icon name={tileIcon(enabled, item.mark !== null)} />
-      <span className="capa-home-tile-label">{item.label}</span>
-      {item.rate ? <span className="capa-home-tile-rate">{item.rate}</span> : null}
-      {tip.open ? <TipBubble tip={tip} text={enabled ? item.tip_on : item.tip_off} className="capa-home-tile-tip" /> : null}
-    </button>
-  )
-}
-
-function ProcessPicker(props: { data: ProcessFilter; onApplied: () => void }) {
-  const { data } = props
-  const [draft, setDraft] = useState<string[]>(() => [...data.included])
-  const options = new Set(data.options)
-  const selected = new Set(draft.filter((process) => options.has(process)))
-  const toggle = (process: string) =>
-    setDraft((before) => (before.includes(process) ? before.filter((item) => item !== process) : [...before, process]))
-  // 자동 갱신이 뺀 공정 가운데 지금 꺼져 있는 것(사람이 다시 켠 공정은 세지 않는다).
-  const marked = data.items.filter((item) => item.mark && !selected.has(item.process))
-  return (
-    <div className="capa-home-picker" data-key="home_process_filter_body">
-      {/* 지금 st.markdown(「**선택 n / m**」, help=…) — 글 뒤 물음표 ⓘ 에 Streamlit 풍선(공용 풍선 부품). */}
-      <p className="capa-home-picker-head">
-        <strong>
-          선택 {selected.size} / {data.options.length}
-        </strong>
-        <TipHelp text={data.help} buttonClassName="capa-home-tip-mark capa-home-help" />
-      </p>
-      <div className="capa-home-picker-actions">
-        {/* 지금 st.button(help=…) — 단추 풍선은 공용 풍선 부품. */}
-        <Tipped text={data.apply_help} className="capa-home-tipped">
-        <button
-          type="button"
-          className="capa-button capa-button-primary"
-          data-key="dashboard_bottleneck_process_apply"
-          onClick={() => {
-            const next = applyDialogSelection(selected, data.options, data.applied)
-            homeStore.getState().applyProcesses(next)
-            // 좁힌 공정을 다른 화면 공용 공정 칸으로 복사만 한다(지금 publish_from_home — HOME 은 보내기만, 모두 켰으면 지움).
-            sharedProcessStore.getState().publishFromHome(selected, data.options, data.labels)
-            props.onApplied()
-          }}
-        >
-          <Icon name="check" /> 선택 공정 적용
-        </button>
-        </Tipped>
-        <button type="button" className="capa-button" data-key="dashboard_bottleneck_process_all_on" onClick={() => setDraft([...data.options])}>
-          <Icon name="select_all" /> 전체 ON
-        </button>
-        <button type="button" className="capa-button" data-key="dashboard_bottleneck_process_all_off" onClick={() => setDraft([])}>
-          <Icon name="deselect" /> 전체 OFF
-        </button>
-        <button type="button" className="capa-button" data-key="dashboard_bottleneck_process_restore" onClick={() => setDraft([...data.applied])}>
-          <Icon name="undo" /> 적용값 복원
-        </button>
-      </div>
-      {data.group_buttons.length ? (
-        <div className="capa-home-picker-actions">
-          {data.group_buttons.map((group, index) => {
-            const button = (
-              <button
-                key={group.group}
-                type="button"
-                className="capa-button"
-                data-key={`dashboard_bottleneck_process_group_${index}`}
-                disabled={group.disabled}
-                onClick={() => setDraft([...group.members])}
-              >
-                {group.group}
-              </button>
-            )
-            // 잠긴 그룹 단추의 까닭(지금 st.button(disabled, help=…)) — 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받는다(UI-INP-07).
-            return group.help ? (
-              <Tipped key={group.group} text={group.help} className="capa-home-tipped" focusable={group.disabled}>
-                {button}
-              </Tipped>
-            ) : (
-              button
-            )
-          })}
-        </div>
-      ) : null}
-      {marked.length ? (
-        <p className="capa-caption">
-          공식버전 자동 갱신이 뺀 공정 {marked.length}개 · {marked.map((item) => `${item.label} ${item.mark ?? ''}`).join(' · ')}
-        </p>
-      ) : null}
-      {data.no_shortfall ? <p className="capa-caption">{data.no_shortfall}</p> : null}
-      {data.sections.map((section) => {
-        const members = data.items.filter((item) => item.group === section.group)
-        if (!members.length) return null
-        return (
-          <div key={section.group} className="capa-home-picker-group" data-group={section.group}>
-            <p className="capa-home-picker-title">
-              <strong>
-                {section.title} · {members.length}
-              </strong>
-            </p>
-            <div className="capa-home-tiles">
-              {members.map((item: PickerItem) => (
-                <ProcessTile key={item.process} item={item} enabled={selected.has(item.process)} onToggle={() => toggle(item.process)} />
-              ))}
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
+/** 공정 필터 — B/N · 확보율 판정에 넣을 공정. 공용 공정 고르기 판(ui/kit/ProcessPicker)의 HOME 변형: 구역(확보 기준 미달 · 충족 · 확보율 없음) ·
+ *  최저 확보율 · 타일 풍선 · 자동 갱신이 뺀 공정 표식 · 「전체 ON · OFF」 · 「적용값 복원」 · 라인 그룹 단추. */
 export function ProcessFilterDialog(props: { open: boolean; source: Source; view: HomeView }) {
   const query = useProcessFilter(props.source, props.view, props.open)
   const data = query.data?.blocks[`${SCREEN}/process_filter`] as ProcessFilter | undefined
+  const apply = (chosen: readonly string[]) => {
+    if (!data) return
+    const known = new Set(data.options)
+    const selected = new Set(chosen.filter((process) => known.has(process)))
+    homeStore.getState().applyProcesses(applyDialogSelection(selected, data.options, data.applied))
+    // 좁힌 공정을 다른 화면 공용 공정 칸으로 복사만 한다(지금 publish_from_home — HOME 은 보내기만, 모두 켰으면 지움).
+    sharedProcessStore.getState().publishFromHome(selected, data.options, data.labels)
+  }
   return (
-    <Dialog look="home" size="lg" open={props.open} title="공정 필터" icon="filter_alt" onClose={close} name="home_process_filter_dialog">
-      {data ? (
-        <ProcessPicker data={data} onApplied={close} />
-      ) : query.isError ? (
-        <p className="capa-caption">공정 목록을 받지 못했습니다.</p>
-      ) : (
-        <p className="capa-caption">불러오는 중…</p>
-      )}
-    </Dialog>
+    <ProcessPicker
+      open={props.open}
+      waiting={data ? null : query.isError ? '공정 목록을 받지 못했습니다.' : '불러오는 중…'}
+      options={(data?.items ?? []).map((item) => ({
+        value: item.process,
+        label: item.label,
+        note: item.rate,
+        marked: item.mark !== null,
+        tips: { on: item.tip_on, off: item.tip_off },
+      }))}
+      selected={data?.included ?? []}
+      // 「전체」 는 판정 대상을 모든 공정으로 되돌리고 닫는다 — 이미 모두면 잠긴다.
+      clear={{ kind: 'outer', ready: data?.options.some((process) => !data.applied.includes(process)) ?? false, run: () => apply(data?.options ?? []) }}
+      bulk={{ applied: data?.applied ?? [] }}
+      presets={data?.group_buttons.map((group, index) => ({ key: String(index), label: group.group, values: group.members, why: group.disabled ? (group.help ?? '') : null }))}
+      groups={data?.sections.map((section) => ({
+        key: section.group,
+        title: section.title,
+        values: data.items.filter((item) => item.group === section.group).map((item) => item.process),
+      }))}
+      notes={(draft) => {
+        // 자동 갱신이 뺀 공정 가운데 지금 꺼져 있는 것(사람이 다시 켠 공정은 세지 않는다).
+        const marked = data?.items.filter((item) => item.mark && !draft.includes(item.process)) ?? []
+        return [
+          ...(marked.length ? [`공식버전 자동 갱신이 뺀 공정 ${marked.length}개 · ${marked.map((item) => `${item.label} ${item.mark ?? ''}`).join(' · ')}`] : []),
+          ...(data?.no_shortfall ? [data.no_shortfall] : []),
+        ]
+      }}
+      help={data?.help}
+      applyHelp={data?.apply_help}
+      resend
+      onApply={apply}
+      onClose={close}
+      name="home_process_filter"
+    />
   )
 }
 

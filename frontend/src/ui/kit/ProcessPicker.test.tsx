@@ -189,7 +189,7 @@ describe('HOME 변형', () => {
       { key: 'FRONT', label: 'FRONT', values: ['DEMO_P01'], why: null },
       { key: 'TEST', label: 'TEST', values: [], why: '이번 선택지에 없습니다' },
     ],
-    notes: ['자동 갱신이 뺀 공정 1개'],
+    notes: (draft) => (draft.includes('DEMO_P01') ? [] : ['자동 갱신이 뺀 공정 1개']),
     help: '판정에 넣을 공정',
     resend: true,
   }
@@ -214,8 +214,11 @@ describe('HOME 변형', () => {
     expect(on()).toEqual([])
     fireEvent.click(homeKey('restore'))
     expect(on()).toEqual(['DEMO_P03'])
+    // 값 줄은 초안을 따른다 — 사람이 다시 켠 공정은 뺀 공정으로 세지 않는다.
+    expect(screen.getByText('자동 갱신이 뺀 공정 1개')).toBeTruthy()
     fireEvent.click(homeKey('group_FRONT'))
     expect(on()).toEqual(['DEMO_P01'])
+    expect(screen.queryByText('자동 갱신이 뺀 공정 1개')).toBeNull()
     expect(homeKey('group_TEST').getAttribute('aria-disabled')).toBe('true')
     expect(onApply).not.toHaveBeenCalled()
     fireEvent.click(homeKey('apply'))

@@ -48,8 +48,8 @@ export type ProcessBoardProps = {
   bulk?: { applied: readonly string[] } | undefined
   /** 초안을 그 공정들로 바꾸는 단추 줄(라인 그룹). */
   presets?: readonly { key: string; label: string; values: readonly string[]; why: string | null }[] | undefined
-  /** 판 위 값 줄. */
-  notes?: readonly string[] | undefined
+  /** 판 위 값 줄 — 지금 초안에 맞춰 짓는다(빈 줄 없음). */
+  notes?: ((draft: readonly string[]) => readonly string[]) | undefined
   /** 수 옆 ⓘ · 「적용」 풍선. */
   help?: string | undefined
   applyHelp?: string | undefined
@@ -339,7 +339,7 @@ export function ProcessBoard(
           ))}
         </div>
       ) : null}
-      {props.notes?.map((note) => (
+      {props.notes?.(draft).map((note) => (
         <p key={note} className="kit-proc-line">
           {note}
         </p>

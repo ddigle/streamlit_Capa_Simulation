@@ -127,6 +127,9 @@ describe('HOME 공정 타일 풍선(공용 부품 tile 갈래)', () => {
   }
   const view: HomeView = { toggles: { ...HOME_TOGGLE_DEFAULTS }, basis: null, preset: null, include: null, seen: null, comparison: null, theme: 'light' }
 
+  /** 타일 풍선 — 타일 바로 뒤 형제(타일 이름에 풍선 글이 섞이지 않게). */
+  const bubbleOf = (tile: HTMLElement) => (tile.nextElementSibling?.getAttribute('role') === 'tooltip' ? tile.nextElementSibling : null)
+
   async function drawTiles() {
     HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
       this.setAttribute('open', '')
@@ -141,26 +144,26 @@ describe('HOME 공정 타일 풍선(공용 부품 tile 갈래)', () => {
     await act(async () => {
       await vi.runAllTimersAsync()
     })
-    return [...document.querySelectorAll<HTMLButtonElement>('.capa-home-tile')]
+    return [...document.querySelectorAll<HTMLButtonElement>('.kit-proc-tile')]
   }
 
-  it('마우스만 — 앱 전체 지연 뒤 타일 안에 지금 꼴 상자(여러 줄 글)가 서고 떼면 곧바로 사라지며, 닫힌 동안 글이 없다', async () => {
+  it('마우스만 — 앱 전체 지연 뒤 타일 곁에 여러 줄 글 상자가 서고 떼면 곧바로 사라지며, 닫힌 동안 글이 없다', async () => {
     const [first] = await drawTiles()
     if (!first) throw new Error('타일 없음')
     expect(first.hasAttribute('data-tip')).toBe(false)
-    expect(first.querySelector('[role="tooltip"]')).toBeNull()
+    expect(bubbleOf(first)).toBeNull()
     fireEvent.pointerEnter(first, { pointerType: 'mouse' })
     advance(TIP_DELAY_FALLBACK_MS - 1)
-    expect(first.querySelector('[role="tooltip"]')).toBeNull()
+    expect(bubbleOf(first)).toBeNull()
     advance(1)
-    const bubble = first.querySelector('[role="tooltip"]') as HTMLElement
-    expect(bubble.className).toBe('capa-home-tile-tip')
+    const bubble = bubbleOf(first) as HTMLElement
+    expect(bubble.className).toBe('capa-tip')
     expect(bubble.textContent).toBe('DEMO_A\n확보율 91% · 켜짐')
     // 눌러 끄면 같은 자리 글이 바뀐다(마우스가 남은 동안 열린 채).
     fireEvent.click(first)
-    expect(first.querySelector('[role="tooltip"]')?.textContent).toBe('DEMO_A\n확보율 91% · 꺼짐')
+    expect(bubbleOf(first)?.textContent).toBe('DEMO_A\n확보율 91% · 꺼짐')
     fireEvent.pointerLeave(first, { pointerType: 'mouse' })
-    expect(first.querySelector('[role="tooltip"]')).toBeNull()
+    expect(bubbleOf(first)).toBeNull()
   })
 
   it('초점 · Esc 와 무관 — 키보드로 닿아도 뜨지 않고 이웃 타일은 늘 앱 전체 지연(이어 가기 밖)', async () => {
@@ -168,16 +171,16 @@ describe('HOME 공정 타일 풍선(공용 부품 tile 갈래)', () => {
     if (!first || !second) throw new Error('타일 없음')
     keyboardFocus(first)
     advance(2000)
-    expect(first.querySelector('[role="tooltip"]')).toBeNull()
+    expect(bubbleOf(first)).toBeNull()
     fireEvent.pointerEnter(first, { pointerType: 'mouse' })
     advance(TIP_DELAY_FALLBACK_MS)
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(first.querySelector('[role="tooltip"]')).not.toBeNull()
+    expect(bubbleOf(first)).not.toBeNull()
     fireEvent.pointerLeave(first, { pointerType: 'mouse' })
     fireEvent.pointerEnter(second, { pointerType: 'mouse' })
     advance(TIP_DELAY_FALLBACK_MS - 1)
-    expect(second.querySelector('[role="tooltip"]')).toBeNull()
+    expect(bubbleOf(second)).toBeNull()
     advance(1)
-    expect(second.querySelector('[role="tooltip"]')?.textContent).toBe('DEMO_B\n확보율 88% · 켜짐')
+    expect(bubbleOf(second)?.textContent).toBe('DEMO_B\n확보율 88% · 켜짐')
   })
 })
