@@ -133,6 +133,26 @@ export function fitColumnPx(basePx: readonly number[], boxWidth: number, at: num
   return basePx.map((px, index) => (index === at ? px - give : px))
 }
 
+/** 헛 막대로 보는 넘침 상한(px) — 이 이하 넘침은 막대만 서고 굴릴 것이 없어 표 폭 · 높이 상한을 맞춘다. */
+export const SQUEEZE_PX = 4
+
+/** 줄이는 칸을 준 표의 나머지 칸 기준 폭 바닥 — 머리 글이 잘리지 않게 머리 글 폭(`headPx` — 글 + 안 여백)까지 올린다. 올린 몫은 줄이는
+ *  칸(`at`)이 바닥 `floorPx` 까지 더 내준다. 거기서 모자라면 내줄 수 있는 만큼만 고르게 올려 없던 가로 굴림을 만들지 않고, 바닥까지 줄여도
+ *  이미 가로로 미는 표는 다 올린다. 남는 폭을 나눠 받으면 머리 글이 이미 다 드는 표 · 칸 안 폭을 아직 재지 못한 표(0) · 줄이는 칸이 없거나
+ *  숨긴 표는 기준 폭 그대로다. */
+export function headFloorPx(basePx: readonly number[], headPx: readonly number[], boxWidth: number, at: number, floorPx: number, lead = 0): number[] {
+  const fit = basePx[at] ?? 0
+  if (at < 0 || !fit || boxWidth <= 0) return [...basePx]
+  const total = basePx.reduce((sum, px) => sum + px, 0) + lead
+  const spare = Math.max(0, boxWidth - total) / basePx.filter((px) => px > 0).length
+  const lacks = basePx.map((px, index) => (index === at || !px ? 0 : Math.max(0, (headPx[index] ?? 0) - px)))
+  if (lacks.every((lack) => lack <= spare)) return [...basePx]
+  const want = lacks.reduce((sum, lack) => sum + lack, 0)
+  const room = boxWidth - total + Math.max(0, fit - floorPx)
+  const share = room < -SQUEEZE_PX ? 1 : Math.min(1, Math.max(0, room) / want)
+  return basePx.map((px, index) => px + (lacks[index] ?? 0) * share)
+}
+
 /** 자동 폭(glide — 칸 설정 없는 st.dataframe 칸): 머리 · 칸 글 폭 가운데 가장 넓은 것 + 칸 안 여백 0.5rem 둘,
  *  최소 3.125rem · 최대 31.25rem(뿌리 14px — 44 · 438px). */
 export const AUTO_PAD_PX = 14
