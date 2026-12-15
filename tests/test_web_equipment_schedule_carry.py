@@ -265,7 +265,8 @@ def test_the_first_save_press_after_their_save_is_refused_then_saves_the_carried
     first = _save(app, draft_id, pair)
     assert first["saved"] is False, first
     assert first["message"] == (
-        "다른 사용자가 먼저 저장해 일정 편집 1건을 다시 얹었습니다 — 확인 뒤 저장하세요"
+        "저장하지 않았습니다: 다른 사용자가 먼저 저장해 일정 편집 1건을 다시 얹었습니다 — 확인 뒤 "
+        "저장하세요"
     )
     assert first["draft"]["summary"]["total"] == 1 and first["draft"]["notice"]
     assert _scenario(repository, chosen).latest_revision_no == before
@@ -325,9 +326,16 @@ def test_the_cell_typed_right_after_their_save_is_kept_too(world: Any) -> None: 
     assert reopened["summary"]["total"] == 2, reopened["summary"]
     assert _day("EQ-02", "Qual일정") == "2026-09-02"
 
+    _their_save(repository, OPERATIONS, "담당자", "D 담당")
+    shift = {"op": "shift", "ids": ["s:EQ-01"], "days": 7}
+    shifted = _ops(app, str(reopened["draft_id"]), None, shift)[REOPENED_ANSWER]
+    assert shifted["result"]["text"].endswith("날짜 밀기 — 2칸 바뀜"), shifted["result"]
+    assert _day("EQ-01", "Qual일정") == "2026-09-08"
+    reopened = shifted
+
     _their_save(repository, OPERATIONS, "담당자", "C 담당")
     late = _ops(app, str(reopened["draft_id"]), None, _cell("EQ-02", "메모1", "공통 메모"))
-    assert late[REOPENED_ANSWER]["summary"]["total"] == 2
+    assert late[REOPENED_ANSWER]["summary"]["total"] == 3
     assert _day("EQ-02", "메모1") == ""
 
 
@@ -423,8 +431,8 @@ def test_downtime_spread_from_another_scenario_keeps_every_edit(world: Any) -> N
 
     again = _open(app, old)
     assert again["noticeShort"] == (
-        "다른 설비 시나리오의 「함께 넣기」 r2가 들어와 편집본을 새로 세웠습니다 — 일정 편집 2건은 "
-        "다시 얹었습니다"
+        "다른 시나리오의 「함께 넣기」 r2가 들어와 편집본을 새로 세웠습니다 — 일정 편집 2건은 다시 "
+        "얹었습니다"
     )
     assert "그대로 남았습니다" in again["notice"] and "버렸습니다" not in again["notice"]
     assert again["summary"]["cells"] == 2 and again["marks"]["stale"] is None
@@ -606,31 +614,33 @@ def test_layout_and_schedule_edits_are_laid_together(world: Any, spread: bool) -
     assert _stored(repository, OPERATIONS, "EQ-02", "X좌표") == cell_text(30.0)
 
 
-@pytest.mark.parametrize("path", ["/space/draft/save", "/equipment-scenarios/save"])
-def test_the_other_save_windows_refuse_once_then_save_the_carried_edits(
+@pytest.mark.parametrize(
+    "path", ["/space/draft/save", "/equipment-scenarios/save", "/equipment/drafts/{id}/save"]
+)
+def test_every_save_window_refuses_once_after_a_spread_then_saves_the_carried_edits(
     world: Any,  # noqa: F811
     path: str,
 ) -> None:
-    """Space 「배치 저장」 · 사이드바 팝업 「저장」 도 함께 넣기를 처음 알아챈 누름은 쓰지 않고,
-    다음 누름이 옮긴 쌍에 저장한다."""
+    """설비 마스터 「리비전 저장」 · Space 「배치 저장」 · 사이드바 팝업 「저장」 모두 함께 넣기를
+    처음 알아챈 누름은 쓰지 않고, 다음 누름이 옮긴 쌍에 저장한다."""
     app, repository = world
     chosen = _clone(repository, "셋업 실무")
     old = _pair(repository, chosen)
-    _ops(
-        app,
-        str(_open(app, old)["draft_id"]),
-        old,
-        _cell("EQ-01", "Qual일정", "2026-09-01"),
-    )
+    draft_id = str(_open(app, old)["draft_id"])
+    _ops(app, draft_id, old, _cell("EQ-01", "Qual일정", "2026-09-01"))
+    template, path = path, path.format(id=draft_id)
     _their_unit(repository, OPERATIONS, "EQ-03")
     new = _pair(repository, chosen)
     status, first, headers = _call(app, "POST", path, {"note": ""}, eq=old)
     assert headers["x-capa-eq-moved"] == new, first
     assert status == 200, first
     refused = first["data"].get("refused") or first["data"]
-    assert first["data"].get("saved") is not True and "저장하지 못했습니다" in refused["message"]
+    assert first["data"].get("saved") is not True
+    assert refused["message"].startswith(("저장하지 못했습니다: ", "저장하지 않았습니다: "))
     assert "일정 편집 1건을 다시 얹었습니다" in refused["message"], refused
     assert _pair(repository, chosen) == new
+    if "{id}" in template:
+        path = template.format(id=first["data"]["draft"]["draft_id"])
     status, second, _ = _call(app, "POST", path, {"note": ""}, eq=new)
     assert status == 200 and second["data"]["saved"] is True, second
     assert _stored(repository, chosen, "EQ-01", "Qual일정") == "2026-09-01"

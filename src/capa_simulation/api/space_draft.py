@@ -105,7 +105,7 @@ CARRIED_REFUSAL: Final = (
 # 새로 세운 까닭 — 공통 대장이 바뀌었으면 남의 저장, 그대로면 다른 시나리오 저장이 이 시나리오에
 # 함께 넣은 것(새 비가동).
 SAVED_CAUSE: Final = "다른 사용자가 {number} 저장해"
-SPREAD_CAUSE: Final = "다른 설비 시나리오의 「함께 넣기」 {number} 들어와"
+SPREAD_CAUSE: Final = "다른 시나리오의 「함께 넣기」 {number} 들어와"
 
 
 @dataclass
@@ -740,7 +740,7 @@ def _dropped_short(number: str) -> str:
 
 def _carried_cause(number: str, snapshot: EquipmentSnapshot, *, whole: bool) -> str:
     """편집본을 새로 세운 까닭 — 「다른 사용자가 공통 대장 r18을 저장해」 또는(공통 대장이 그대로)
-    「다른 설비 시나리오의 「함께 넣기」 r6이 들어와」."""
+    「다른 시나리오의 「함께 넣기」 r6이 들어와」."""
     from capa_simulation.services.korean_particle import object_particle, with_subject_particle
 
     if whole and snapshot.schedule is not None:

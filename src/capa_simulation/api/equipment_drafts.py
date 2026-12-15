@@ -1351,6 +1351,8 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
 
         words = _replaced_by_words(item.token, snapshot)
     message = space_draft.first_press_refusal(opened.draft, words)
+    if opened.draft is not None and space_draft.schedule_edits(opened.draft):
+        message = f"저장하지 않았습니다: {message}"
     # 불러온 목록은 남긴다(지금 앱은 다시 연 표도 고른 호기를 그대로 보인다 — 없어진 호기만 빠짐).
     reopened = _reopened(item, item.loaded)
     if moved:
@@ -1452,13 +1454,18 @@ def _with_late_edits(
         done = apply(again, [op for op in late if op is not None])
         if REOPENED_ANSWER in done:
             return done
+        # 그 누름의 결과 글(막힌 칸 · 붙여넣은 수)은 다시 연 안내 뒤에 잇는다.
+        result = reopened.get("result")
+        if done["toast"]:
+            text = f"{result['text']} · {done['toast']}" if result else str(done["toast"])
+            result = {"kind": done["toastKind"], "text": text}
         fresh = full_payload(
             again,
             notice=reopened.get("notice"),
             notice_short=reopened.get("noticeShort"),
             notice_id=reopened.get("noticeId"),
         )
-    return {**answer, REOPENED_ANSWER: {**fresh, "result": reopened.get("result")}}
+    return {**answer, REOPENED_ANSWER: {**fresh, "result": result}}
 
 
 def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:

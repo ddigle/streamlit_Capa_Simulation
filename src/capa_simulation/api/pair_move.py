@@ -56,22 +56,22 @@ DISCARDED_TAIL: Final = " 저장하지 않은 설비 편집은 버렸습니다."
 
 @dataclass(frozen=True)
 class Move:
-    """한 탭의 옮김 — 옛 쌍 → 옮긴 쌍과 그 알림 표지. 표지가 없으면 편집을 들고 앞당긴
+    """한 탭의 옮김 — 옛 쌍 → 옮긴 쌍과 그 알림 표지. 표지가 비었으면 편집을 들고 앞당긴
     것이다(`advance`)."""
 
     old: Pair
     new: Pair
-    note: dict[str, Any] | None
+    note: dict[str, Any]
 
     @property
     def carried(self) -> bool:
         """편집본을 버리지 않은 옮김인가."""
-        return self.note is None
+        return not self.note
 
     def header_values(self) -> list[tuple[bytes, bytes]]:
         pair = f"{self.new[0]}:{self.new[1] or ''}".encode("latin-1")
         values = [(MOVED_HEADER, pair)]
-        if self.note is not None:
+        if self.note:
             values.append((MOVED_NOTE_HEADER, _encoded(self.note)))
         return values
 
@@ -204,7 +204,7 @@ def advance(
         return None
     if target is not None:
         with _LOCK:
-            _MOVES[(user, tab)] = Move(pair, target, None)
+            _MOVES[(user, tab)] = Move(pair, target, {})
     equipment_scenarios._CURRENT_PAIR.set(chosen)
     return chosen, snapshot
 
