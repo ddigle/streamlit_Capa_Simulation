@@ -62,7 +62,7 @@
 
 - `src/capa_simulation/guides/<화면 id>.md` 는 두 앱이 함께 읽는 원문이다. 새 서버 창구(`api/app.py` `guide_view`)만 새 화면에서 동작 ·
   자리가 달라진 글을 갈아 끼워 낸다(`api/guide_react.py` — 짝 목록 `api/guide_react_edits/<화면 id>.md`, 화면마다 원문 조각 · 새 화면 글 짝). 지금 앱 원문 · Guide 는
-  그대로다. 원문 조각은 원문에 꼭 한 번 있어야 하고(`tests/test_web_guide_react.py`), 원문 그 자리를 고치면 짝도 같은 변경에서 고친다.
+  그대로다. 만드는 중인 기능의 글은 그 아래 `unfinished/` 폴더의 짝이고 「구현 중 화면」 이 열린 사람에게만 얹는다. 원문 조각은 원문에 꼭 한 번 있어야 하고(`tests/test_web_guide_react.py`), 원문 그 자리를 고치면 짝도 같은 변경에서 고친다.
   짝이 있는 화면은 `api/guide_react_edits/` 의 파일 목록이다 — 처음 짝은 Space 현황(저장 줄 · 「배치 편집」 켜기 자리 · 화면 고정 ·
   「버리기 ▾」 — 2026-12-13 보드 D6-BULK ④ 가)이고, 낱말 바꿈이 한 화면 한 자리 글만 바꿀 때도 그 화면 짝 목록에 둔다(보드 줄마다 표지
   밑 한 짝 — 줄 하나만 되돌린다).
