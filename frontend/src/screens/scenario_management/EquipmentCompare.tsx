@@ -67,7 +67,7 @@ function CompareBody(props: { base: RevisionPair; active: boolean; version: numb
       {data.error ? <Place kind="error">{data.error}</Place> : null}
       {current ? (
         <>
-          <p className="stl-caption smg-compare-summary" data-key="equipment_scenario_compare_summary">
+          <div className="stl-caption smg-compare-summary" data-key="equipment_scenario_compare_summary">
             <span>{data.summary}</span>
             {(data.marks ?? []).map((mark) => (
               <span key={mark.text} className="smg-compare-mark">
@@ -75,7 +75,7 @@ function CompareBody(props: { base: RevisionPair; active: boolean; version: numb
                 <Help text={mark.help} label={mark.text} />
               </span>
             ))}
-          </p>
+          </div>
           <Tabs label={LABEL} tabs={tables.map((item) => ({ key: item.key, label: item.label }))} value={current.key} onChange={setShown} />
           {current.table.rows.length ? (
             <div className="smg-compare-table">

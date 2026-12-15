@@ -269,16 +269,17 @@ def _named(names: Sequence[str]) -> str:
 
 
 def _marks(done: Compared, labels: Any) -> list[dict[str, str]]:
-    """셈에 들지 못한 것 — 해당이 있을 때만 선다(표지 + 이름 풍선)."""
+    """셈에 들지 못한 것 — 해당이 있을 때만 선다(표지 + 이름 풍선). 풍선은 마크다운이라 이름의
+    부호를 막는다."""
+    from capa_simulation.components.literal_markdown import literal_markdown
+
+    uncut = [labels.label(name) for name in done.comparison.uncut_processes]
     marks = []
     if done.gone:
-        marks.append(
-            {"text": f"지금 대장에 없는 호기 {len(done.gone):,}대", "help": _named(done.gone)}
-        )
-    uncut = [labels.label(name) for name in done.comparison.uncut_processes]
+        marks.append((f"지금 대장에 없는 호기 {len(done.gone):,}대", done.gone))
     if uncut:
-        marks.append({"text": f"Cut-off 없는 공정 {len(uncut):,}개", "help": _named(uncut)})
-    return marks
+        marks.append((f"Cut-off 없는 공정 {len(uncut):,}개", tuple(uncut)))
+    return [{"text": text, "help": literal_markdown(_named(names))} for text, names in marks]
 
 
 # ── 화면 표 ─────────────────────────────────────────────────────────────────────────

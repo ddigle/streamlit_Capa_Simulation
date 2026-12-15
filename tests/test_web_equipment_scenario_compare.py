@@ -301,8 +301,8 @@ def test_units_gone_from_the_ledger_and_uncut_processes_are_marked(world: World)
     data = world.view(a=world.pair(OPERATIONS), b=world.pair(OPERATIONS, old))
 
     assert data["marks"] == [
-        {"text": "지금 대장에 없는 호기 1대", "help": "EQ-02"},
-        {"text": "Cut-off 없는 공정 1개", "help": PROCESS},
+        {"text": "지금 대장에 없는 호기 1대", "help": r"EQ\-02"},
+        {"text": "Cut-off 없는 공정 1개", "help": r"Process\-A"},
     ]
 
 
