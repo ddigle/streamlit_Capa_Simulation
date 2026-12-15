@@ -217,6 +217,21 @@ def test_mb_reset_1_card_guides_say_clear_the_filter() -> None:
     assert "「필터 초기화」 는 사람" in react_guide("admin_area", _source("admin_area"))
 
 
+def test_only_the_new_screen_guide_tells_of_the_ratio_revival_alert() -> None:
+    """측정률을 0 이하에서 고쳐 살린 경로의 빈 칸 알림은 새 화면 창구만 낸다 — 새 화면 판 Guide 는
+    알림창이 고칠 칸을 알린다고 쓰고, 지금 앱 원문은 두 앱에 다 맞는 「적용은 되지만 계산이
+    멈춥니다」 까지만 쓴다."""
+    source = _source("reference_data")
+    shown = react_guide("reference_data", source)
+    assert "비어 있으면 적용은 되지만 계산이 멈춥니다." in source
+    flat = " ".join(shown.split())
+    assert (
+        "적용은 되지만 계산이 멈추므로, 알림창이 어느 표의 어느 달·공정을 고칠지 알려 줍니다."
+        in flat
+    )
+    assert "어느 달·공정을 고칠지" not in " ".join(source.split())
+
+
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:
     """새 화면에서 낱말 표대로 바꾼 단추 이름(`react_words.RENAMED` — 2026-12-13 보드 D0-WHEN
     W-WORDS 나, 낱말마다 한 덩이)은 새 화면 판 Guide 모두에서 옛 이름이 남지 않는다(UI-CON-02 —
