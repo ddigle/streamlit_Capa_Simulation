@@ -7,16 +7,16 @@
   — 색이 그림에 구워지므로 같은 그림도 테마마다 JSON 이 다르다.
 - **직렬화**: Streamlit 과 같은 `plotly.io.to_json(figure, validate=False)` 를 풀어 싣는다(Plotly 6
   의 `bdata` 꾸린 배열 그대로 — 지문 대조 `scripts/fp_core.figure_block` 가 푼다). 응답의 `data` ·
-  `layout`(견본 밖)은 지금 앱이 브라우저로 보내는 `proto.spec` 과 같다.
-- **견본(`layout.template`)만 서버가 고친다.** 지금 그림의 견본은 Streamlit 을 import 할 때 깔리는
+  `layout`(견본 밖)은 지금 앱이 브라우저로 보내는 `proto.spec` 과 같다 — 어둠만 막대 · 선 ·
+  꼬리표 글의 계열 색이 새 화면 색 차례다(`figure_look.recolor_traces` · `recolor_annotations`).
+- **견본(`layout.template`)은 서버가 고친다.** 지금 그림의 견본은 Streamlit 을 import 할 때 깔리는
   `"streamlit"` 견본이고, 그 안의 색은 자리표시(번호 1–40 을 여섯 자리로 적은 `#0000NN`)다. 지금
   앱에서는 Streamlit 프런트가 그리기 직전에 그 자리를 테마 색으로 바꾸고 견본 layout 에 축 · 여백 ·
   글꼴 기본값을 얹는다 (y 축 `automargin` 이 여기서 온다 — 없으면 공정 이름 눈금이 잘린다). 새
   화면에는 Streamlit 프런트가 없으므로 그 손질을 여기서 테마마다 굽는다(`streamlit_template`). 값은
-  Streamlit 1.63 프런트가 `.streamlit/config.toml` 두 테마로 푼 것을 지금 앱 화면에서 받아 적은
-  것이다(`STREAMLIT_THEMES` — 값은 색 토큰 모듈의 `STREAMLIT_CHART_THEMES`). 범주 색이 넷뿐이라
-  다섯째부터 `"undefined"` 가 들어가는 것까지 지금 앱과 같게 둔다(결정 9 — 모습 개선은 옮긴 뒤
-  따로). Streamlit 의 마지막 손질 하나(제목 굵게)는 견본 밖이라 브라우저 감싸개
+  그림 겉 한 원천(`figure_look` — 글꼴 · 글자 크기 · 여백 · 격자 · 범례 · 색 차례, Vega 그림도 같은
+  표)에서 읽는다. 밝음은 범주 색이 넷뿐이라 다섯째부터 `"undefined"` 가 들어가는 것까지 지금 앱과
+  같다. Streamlit 의 마지막 손질 하나(제목 굵게)는 견본 밖이라 브라우저 감싸개
   (`frontend/src/charts/prepare.ts`)가 한다.
 - **trace 종류**: 그림 바닥이 받는 종류(`REGISTERED_TRACES` — `frontend/src/charts/traces.ts` 와
   같은 목록, 시험이 묶는다) 밖이면 짓지 않고 거절한다. 엔진(plotly.js-dist-min)은 모든 trace 를
@@ -41,13 +41,24 @@ import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final
 
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
+from capa_simulation.api.figure_look import MODES as MODES
+from capa_simulation.api.figure_look import (
+    FigureLook,
+    StreamlitTheme,
+    figure_look,
+    keep_tick_size,
+    plotly_layout,
+    recolor_annotations,
+    recolor_traces,
+)
+from capa_simulation.api.figure_look import Mode as Mode
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -55,8 +66,6 @@ if TYPE_CHECKING:
 
     from capa_simulation.api.react_tokens import ChartRole
 
-Mode = Literal["light", "dark"]
-MODES: Final[tuple[Mode, ...]] = ("light", "dark")
 FIGURE_SCHEMA: Final = "capa-figure/1"
 # 그림 바닥이 받는 trace 종류(`frontend/src/charts/traces.ts` 의 `REGISTERED_TRACES`). 지금 앱 셈
 # (49e8ae8f): Scatter · Bar · Heatmap · Table · Pie · Waterfall(+ px.timeline 은 Bar).
@@ -74,66 +83,13 @@ class FigureError(ValueError):
     """그림을 브라우저 꼴로 실을 수 없다(등록 밖 trace · 견본 밖 자리표시 색)."""
 
 
-# --------------------------------------------------------------------------- Streamlit 차트 테마
-@dataclass(frozen=True)
-class StreamlitTheme:
-    """Streamlit 프런트가 테마 하나로 푼 차트 값 — 자리표시 색 바꿈과 견본 layout 기본값의 재료."""
-
-    categorical: tuple[str, ...]
-    sequential: tuple[str, ...]
-    diverging: tuple[str, ...]
-    increasing: str
-    decreasing: str
-    total: str
-    # 축 눈금 선 · 격자(자리표시 35) · 흐린 글자(자리표시 36, gray70) · 범례 글자(자리표시 37,
-    # gray90).
-    grid: str
-    faded: str
-    legend: str
-    background: str
-    faded_05: str
-    background_mix: str
-    border: str
-    heading: str
-    body: str
-
-
-# Streamlit 1.63 기본 글꼴(본문)과 config.toml `headingFont` 를 프런트가 이어 붙인 글 그대로.
-STREAMLIT_BODY_FONT: Final = '"Source Sans", sans-serif, "Source Sans", sans-serif'
-STREAMLIT_HEADING_FONT: Final = (
-    "Noto Sans KR, Malgun Gothic, 'Apple SD Gothic Neo', sans-serif, \"Source Sans\", sans-serif"
-)
-# rem → px(기본 글자 14px): twoSm 0.75 · sm 0.875 · md 1, 간격 twoXS 0.25 · sm 0.5 · xl 1.25 ·
-# twoXL 1.5.
-_TWO_SM: Final = 10.5
-_SM: Final = 12.25
-_MD: Final = 14
-
-
-class _StreamlitThemes(Mapping[Mode, StreamlitTheme]):
-    """테마 둘 — 값은 색 토큰 모듈(`design/tokens.STREAMLIT_CHART_THEMES` — 색은 그 모듈에만)에 두고
-    처음 쓸 때 읽는다. 그 모듈은 Streamlit 을 끌어오므로 기동 · 껍데기 경로가 들이지 않게 늦춘다."""
-
-    def __init__(self) -> None:
-        self._built: dict[Mode, StreamlitTheme] | None = None
-
-    def _themes(self) -> dict[Mode, StreamlitTheme]:
-        if self._built is None:
-            from capa_simulation.api.react_tokens import chart_roles
-            from capa_simulation.design import tokens
-
-            built: dict[Mode, StreamlitTheme] = {}
-            for mode in MODES:
-                # 범주 · 연속 · 발산 칸은 그림 색 역할 벌(`react_tokens.chart_roles`)에서 — 같은 값.
-                roles = chart_roles(mode)
-                values = dict(tokens.STREAMLIT_CHART_THEMES[mode])
-                values.update({role: roles[role] for role, _offset in _ROLE_SLOTS})
-                built[mode] = StreamlitTheme(**values)
-            self._built = built
-        return self._built
+# --------------------------------------------------------------------------- 그림 겉
+class _FigureThemes(Mapping[Mode, StreamlitTheme]):
+    """테마 둘의 그림 색 — 그림 겉 값 표(`figure_look.figure_look`)의 색 칸. 색 토큰 모듈이
+    Streamlit 을 끌어오므로 기동 · 껍데기 경로가 들이지 않게 처음 쓸 때 읽는다."""
 
     def __getitem__(self, mode: Mode) -> StreamlitTheme:
-        return self._themes()[mode]
+        return figure_look(mode).colors
 
     def __iter__(self) -> Iterator[Mode]:
         return iter(MODES)
@@ -142,7 +98,7 @@ class _StreamlitThemes(Mapping[Mode, StreamlitTheme]):
         return len(MODES)
 
 
-STREAMLIT_THEMES: Final[Mapping[Mode, StreamlitTheme]] = _StreamlitThemes()
+FIGURE_THEMES: Final[Mapping[Mode, StreamlitTheme]] = _FigureThemes()
 
 
 # 자리표시 색 번호 첫 칸 — 그림 색 역할 이름과 Streamlit 프런트의 자리표시 차례(범주 · 연속 · 발산
@@ -202,105 +158,6 @@ PLACEHOLDER: Final = re.compile(
 STREAMLIT_TEMPLATE_COLORWAY: Final = tuple(_placeholder(index) for index in range(1, 11))
 
 
-def template_layout(palette: StreamlitTheme) -> dict[str, Any]:
-    """Streamlit 프런트가 견본 layout 에 얹는 기본값(`applyStreamlitThemeTemplateLayout` 꼴)."""
-    axis_title = {"font": {"color": palette.faded, "size": _SM}}
-    tick_font = {"color": palette.faded, "size": _TWO_SM}
-    body_tick = {"family": STREAMLIT_BODY_FONT, "size": _TWO_SM}
-    return {
-        "font": {
-            "color": palette.faded,
-            "family": STREAMLIT_BODY_FONT,
-            "size": _TWO_SM,
-            "weight": 400,
-        },
-        "title": {
-            "color": palette.heading,
-            "subtitleColor": palette.body,
-            "font": {"family": STREAMLIT_HEADING_FONT, "size": _MD, "color": palette.heading},
-            "pad": {"l": 3.5},
-            "xanchor": "left",
-            "x": 0,
-        },
-        "legend": {
-            "title": {"font": {"size": _TWO_SM, "color": palette.faded}, "side": "top"},
-            "valign": "top",
-            "bordercolor": "transparent",
-            "borderwidth": 0,
-            "font": {"size": _TWO_SM, "color": palette.legend},
-        },
-        "paper_bgcolor": palette.background,
-        "plot_bgcolor": palette.background,
-        "yaxis": {
-            "ticklabelposition": "outside",
-            "zerolinecolor": palette.grid,
-            "title": {**copy.deepcopy(axis_title), "standoff": 21},
-            "tickcolor": palette.grid,
-            "tickfont": dict(tick_font),
-            "gridcolor": palette.grid,
-            "minor": {"gridcolor": palette.grid},
-            "automargin": True,
-        },
-        "xaxis": {
-            "zerolinecolor": palette.grid,
-            "gridcolor": palette.grid,
-            "showgrid": False,
-            "tickfont": dict(tick_font),
-            "tickcolor": palette.grid,
-            "title": {**copy.deepcopy(axis_title), "standoff": 17.5},
-            "minor": {"gridcolor": palette.grid},
-            "zeroline": False,
-            "automargin": True,
-            "rangeselector": {
-                "bgcolor": palette.background,
-                "bordercolor": palette.grid,
-                "borderwidth": 1,
-                "x": 0,
-            },
-        },
-        "margin": {"pad": 7, "r": 0, "l": 0},
-        "hoverlabel": {
-            "bgcolor": palette.background,
-            "bordercolor": palette.border,
-            "font": {"color": palette.faded, "family": STREAMLIT_BODY_FONT, "size": _TWO_SM},
-        },
-        "coloraxis": {
-            "colorbar": {
-                "thickness": 16,
-                "xpad": 21,
-                "ticklabelposition": "outside",
-                "outlinecolor": "transparent",
-                "outlinewidth": 8,
-                "len": 0.75,
-                "y": 0.5745,
-                "title": copy.deepcopy(axis_title),
-                "tickfont": dict(tick_font),
-            }
-        },
-        "ternary": {
-            "gridcolor": palette.faded,
-            "bgcolor": palette.background,
-            "title": {"font": {"family": STREAMLIT_BODY_FONT, "size": _SM}},
-            "color": palette.faded,
-            "aaxis": {
-                "gridcolor": palette.faded,
-                "linecolor": palette.faded,
-                "tickfont": dict(body_tick),
-            },
-            "baxis": {
-                "linecolor": palette.faded,
-                "gridcolor": palette.faded,
-                "tickfont": dict(body_tick),
-            },
-            "caxis": {
-                "linecolor": palette.faded,
-                "gridcolor": palette.faded,
-                "tickfont": dict(body_tick),
-            },
-        },
-    }
-
-
 def _merge(target: dict[str, Any], extra: Mapping[str, Any]) -> None:
     for key, value in extra.items():
         if isinstance(value, Mapping) and isinstance(target.get(key), dict):
@@ -317,21 +174,27 @@ def _replace_placeholders(value: Any, colors: Mapping[str, str]) -> Any:
 
 
 def streamlit_template(
-    template: Mapping[str, Any] | None, mode: Mode, *, font_color_set: bool
+    template: Mapping[str, Any] | None,
+    mode: Mode,
+    *,
+    font_color_set: bool,
+    look: FigureLook | None = None,
 ) -> dict[str, Any]:
-    """그림 견본 하나를 Streamlit 프런트가 그리기 전에 하던 대로 테마 `mode` 에 맞춰 손질한다.
+    """그림 견본 하나를 Streamlit 프런트가 그리기 전에 하던 대로 테마 `mode` 의 그림 겉(`look` —
+    비우면 새 화면 겉 `figure_look(mode)`)에 맞춰 손질한다.
 
     차례도 그 프런트와 같다 — 자리표시 색 바꿈 → 견본 layout 기본값 얹기 → 그림 layout 이 글자색을
     정했으면 견본 trace 기본 중 icicle(흰) · sankey(흐린 글자) 글자색 지우기.
 
 
     """
-    palette = STREAMLIT_THEMES[mode]
+    look = look or figure_look(mode)
+    palette = look.colors
     themed: dict[str, Any] = _replace_placeholders(
         dict(template or {}), placeholder_colors(palette)
     )
     layout = themed.setdefault("layout", {})
-    _merge(layout, template_layout(palette))
+    _merge(layout, plotly_layout(look))
     if font_color_set:
         wipe = {"icicle": "white", "sankey": palette.faded}
         for kind, defaults in (themed.get("data") or {}).items():
@@ -414,8 +277,10 @@ def figure_payload(
     font = layout.get("font")
     font_color_set = isinstance(font, Mapping) and font.get("color") is not None
     layout["template"] = streamlit_template(template, mode, font_color_set=font_color_set)
+    if layout.get("annotations"):
+        layout["annotations"] = recolor_annotations(layout["annotations"], mode)
     return {
-        "data": spec.get("data") or [],
+        "data": recolor_traces(spec.get("data") or [], mode),
         "layout": layout,
         "config": dict(config),
         "chart": {
@@ -552,6 +417,8 @@ def securement_heatmap(
     if figure is None:
         return HeatmapResult(start, end, None, shown)
     payload = figure_payload(figure, mode=mode, config=hover_chart_config())
+    # 달 눈금은 칸 폭을 재어 눕거나 선다 — 어둠 글자 크기로는 좁은 창(1280)에서 세로로 선다.
+    keep_tick_size(payload["layout"]["template"], mode, "xaxis")
     return HeatmapResult(start, end, payload, shown)
 
 

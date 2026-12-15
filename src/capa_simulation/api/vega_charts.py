@@ -13,8 +13,8 @@
 - **브라우저 쪽**(`ArrowVegaLiteChart`): 테마 설정(`applyStreamlitTheme`)을 명세 설정 밑에
   깔고, 폭을 그림 칸 폭으로, 아래 여백 20 을 넣은 뒤 vega-embed 로 그리고 자료를 넣는다.
 
-여기서는 파이썬 쪽을 같은 규칙으로 하고(`vega_lite_spec`), 브라우저 쪽 테마 설정은 지금 앱이 그
-테마에서 실제로 vega-embed 에 넘긴 값을 그대로 싣는다(`STREAMLIT_VEGA_CONFIG`). 화면
+여기서는 파이썬 쪽을 같은 규칙으로 하고(`vega_lite_spec`), 브라우저 쪽 테마 설정은 그림 겉 한
+원천(`figure_look`)에서 지어 싣는다(`FIGURE_VEGA_CONFIG`). 화면
 (`frontend/src/charts/VegaFigure.tsx`)은 Streamlit 브라우저 쪽 손질(폭 · 아래 여백 · 설정
 깔기)만 하고 같은 vega-embed 판 · 같은 부름 꼴(`EMBED_OPTIONS`)로 그린다.
 
@@ -35,6 +35,8 @@ from collections.abc import Mapping
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, Final
 
+from capa_simulation.api.figure_look import MODES, Mode, figure_look, recolor_vega, vega_config
+
 if TYPE_CHECKING:
     import altair as alt
     import pandas as pd
@@ -52,133 +54,13 @@ EMBED_OPTIONS: Final[Mapping[str, Any]] = {
 PADDING_BOTTOM_PX: Final = 20
 
 
-def _theme_config(
-    *,
-    background: str,
-    heading: str,
-    gray70: str,
-    gray30: str,
-    category: list[str],
-    ramp: list[str],
-    diverging: list[str],
-) -> dict[str, Any]:
-    """Streamlit 1.63 `applyStreamlitTheme` 의 결과 꼴. 크기는 이 앱 `baseFontSize = 14` 의
-    rem 값이다(twoSm 0.75rem = 10.5 · sm 0.875rem = 12.25 · md 1rem = 14, 간격 lg 1rem = 14 ·
-    sm 0.5rem = 7 · twoXS 0.25rem = 3.5, 그림 기본 높이 21.875rem = 306.25 · 폭 25rem = 350)."""
-    font = '"Source Sans", sans-serif, "Source Sans", sans-serif'
-    return {
-        "font": font,
-        "background": background,
-        "fieldTitle": "verbal",
-        "autosize": {"type": "fit", "contains": "padding"},
-        "title": {
-            "align": "left",
-            "anchor": "start",
-            "color": heading,
-            "titleFontStyle": "normal",
-            "fontWeight": 600,
-            "fontSize": 14,
-            "orient": "top",
-            "offset": 26,
-        },
-        "header": {
-            "titleFontWeight": 400,
-            "titleFontSize": 14,
-            "titleColor": gray70,
-            "titleFontStyle": "normal",
-            "labelFontSize": 10.5,
-            "labelFontWeight": 400,
-            "labelColor": gray70,
-            "labelFontStyle": "normal",
-        },
-        "axis": {
-            "labelFontSize": 10.5,
-            "labelFontWeight": 400,
-            "labelColor": gray70,
-            "labelFontStyle": "normal",
-            "titleFontWeight": 400,
-            "titleFontSize": 12.25,
-            "titleColor": gray70,
-            "titleFontStyle": "normal",
-            "ticks": False,
-            "gridColor": gray30,
-            "domain": False,
-            "domainWidth": 1,
-            "domainColor": gray30,
-            "labelFlush": True,
-            "labelFlushOffset": 1,
-            "labelBound": False,
-            "labelLimit": 100,
-            "titlePadding": 14,
-            "labelPadding": 14,
-            "labelSeparation": 3.5,
-            "labelOverlap": True,
-        },
-        "legend": {
-            "labelFontSize": 12.25,
-            "labelFontWeight": 400,
-            "labelColor": gray70,
-            "titleFontSize": 12.25,
-            "titleFontWeight": 400,
-            "titleFontStyle": "normal",
-            "titleColor": gray70,
-            "titlePadding": 3.5,
-            "labelPadding": 14,
-            "columnPadding": 7,
-            "rowPadding": 3.5,
-            "padding": 7,
-            "symbolStrokeWidth": 3.5,
-        },
-        "range": {
-            "category": list(category),
-            "diverging": list(diverging),
-            "ramp": list(ramp),
-            "heatmap": list(ramp),
-        },
-        "view": {
-            "columns": 1,
-            "strokeWidth": 0,
-            "stroke": "transparent",
-            "continuousHeight": 306.25,
-            "continuousWidth": 350,
-        },
-        "concat": {"columns": 1},
-        "facet": {"columns": 1},
-        "mark": {"tooltip": {"content": "encoding"}, "color": category[0]},
-        "bar": {"binSpacing": 3.5, "discreteBandSize": {"band": 0.85}},
-        "axisDiscrete": {"grid": False},
-        "axisXPoint": {"grid": False},
-        "axisTemporal": {"grid": False},
-        "axisXBand": {"grid": False},
-    }
-
-
-# 지금 앱(Streamlit 1.63 · `.streamlit/config.toml`)이 테마마다 vega-embed 에 넘긴 그림 설정 — 합성
-# 표본 사본을 머리 없는 Chrome 으로 띄워 ArrowVegaLiteChart 의 vega-embed 부름에서 뜬 값(2026-12-03,
-# 가용설비 Summary › Main 주차 막대). 색은 색 토큰 모듈(`design/tokens.STREAMLIT_CHART_THEMES` —
-# Plotly 견본과 같은 Streamlit 프런트 값, 색은 그 모듈에만)에서 읽는다: 바탕 · 제목 색 · 범주 색은
-# config.toml 의 backgroundColor · textColor · chartCategoricalColors(시험이 맞댄다), 회색
-# 둘(gray70 = faded · gray30 = grid)과 발산 · 연속 색은 Streamlit 기본값이다. 설정 잎 전부 · 아래
-# 여백 · 부름 꼴은 지금 앱 브라우저에서 받아 적은 고정 사본
+# 테마마다 vega-embed 에 넘기는 그림 설정 — 값은 그림 겉 한 원천(`figure_look` — Plotly 견본과
+# 같은 표)에서 읽는다. 지금 앱 겉(`streamlit_look`)으로 지은 설정 잎 전부 · 아래 여백 · 부름 꼴은
+# 지금 앱 브라우저(ArrowVegaLiteChart 의 vega-embed 부름)에서 받아 적은 고정 사본
 # (`tests/fixtures/web_figures/streamlit_vega_embed.json`)과 시험이 견준다 — Streamlit 판이나
 # config.toml 테마 표가 바뀌면 그 시험이 멈추고, 다시 떠서 맞춘다.
-def _streamlit_config(mode: str) -> dict[str, Any]:
-    from capa_simulation.design.tokens import STREAMLIT_CHART_THEMES
-
-    held = STREAMLIT_CHART_THEMES[mode]
-    return _theme_config(
-        background=str(held["background"]),
-        heading=str(held["heading"]),
-        gray70=str(held["faded"]),
-        gray30=str(held["grid"]),
-        category=list(held["categorical"]),
-        ramp=list(held["sequential"]),
-        diverging=list(held["diverging"]),
-    )
-
-
-STREAMLIT_VEGA_CONFIG: Final[Mapping[str, Mapping[str, Any]]] = {
-    mode: _streamlit_config(mode) for mode in ("light", "dark")
+FIGURE_VEGA_CONFIG: Final[Mapping[str, Mapping[str, Any]]] = {
+    mode: vega_config(figure_look(mode)) for mode in MODES
 }
 
 # Altair 의 견본 · 자료 변환기는 프로세스 전역이다 — 바꿨다 되돌리는 동안 다른 요청이 끼지 않게.
@@ -303,12 +185,12 @@ def vega_lite_spec(chart: alt.TopLevelMixin) -> tuple[dict[str, Any], dict[str, 
 def altair_payload(chart: alt.TopLevelMixin, *, mode: str) -> dict[str, Any]:
     """화면 그림 감싸개(`VegaFigure`)가 그대로 받는 꼴 — 명세 · 자료(이름 → 행) · 테마 설정 ·
     표지."""
-    picked = "dark" if mode == "dark" else "light"
+    picked: Mode = "dark" if mode == "dark" else "light"
     spec, frames = vega_lite_spec(chart)
     return {
-        "spec": spec,
+        "spec": recolor_vega(spec, picked),
         "datasets": {name: _records(frame) for name, frame in frames.items()},
-        "config": json.loads(json.dumps(STREAMLIT_VEGA_CONFIG[picked])),
+        "config": json.loads(json.dumps(FIGURE_VEGA_CONFIG[picked])),
         "chart": {
             "schema": SCHEMA,
             "theme": picked,

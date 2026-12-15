@@ -9,7 +9,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Alert, Button, SelectBox, TextArea, TextInput } from '../../ui/controls.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-import { Dialog } from '../../ui/stlike/stlike.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { postVoc, useVocView, writeKey, type VocFilter, type VocView } from './api.ts'
 import { NO_FILTER, notify, SCREEN, serverFailure, useOnce, type Beside } from './common.ts'
 import './voc.css'
@@ -100,7 +100,7 @@ function NewPost(props: { view: VocView; open: boolean; onClose: () => void }) {
     })
 
   return (
-    <Dialog title={texts.new_post ?? ''} icon="edit_note" width="medium" open={props.open} onClose={props.onClose} name="voc_new_post">
+    <Dialog look="stl" size="md" title={texts.new_post ?? ''} icon="edit_note" open={props.open} onClose={props.onClose} name="voc_new_post">
       <TextInput
         label={texts.author ?? ''}
         value={author}
@@ -159,9 +159,10 @@ export default function VocPostDialog(props: { open: boolean; onClose: () => voi
   if (view && !view.error) return <NewPost view={view} open={props.open} onClose={props.onClose} />
   return (
     <Dialog
+      look="stl"
+      size="md"
       title={SHELL_TEXT.vocTitle}
       icon="edit_note"
-      width="medium"
       open={props.open && !query.isFetching && (query.isError || Boolean(view?.error))}
       onClose={props.onClose}
       name="voc_new_post"

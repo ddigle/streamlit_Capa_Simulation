@@ -10,7 +10,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
-import { Checkbox, dialogWidth, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
+import { Checkbox, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
 import { isDraftMoved, reopenedRefusal, SCREEN } from './api.ts'
 import {
   applyImport,
@@ -173,7 +173,6 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
       open={open}
       onClose={close}
       name="equipment_import_dialog"
-      width={dialogWidth('large')}
       sizeKey={PASTE_SIZE_KEY}
     >
       <div className="eq-import">

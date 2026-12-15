@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sendJson, newIdempotencyKey } from '../api/write.ts'
 import { Alert, Button, Expander } from '../ui/controls.tsx'
+import { Button as KitButton } from '../ui/kit/Button.tsx'
 
 export type StopPanelText = {
   headline: string
@@ -43,7 +44,7 @@ export function failureOf(screen: string, error: unknown, componentStack: string
   return { screen, kind, message, frames }
 }
 
-function CopyButton(props: { text: string; label: string; title: string; copied: string; manual: string }) {
+export function CopyButton(props: { text: string; label: string; title: string; copied: string; manual: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle')
   const area = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -67,9 +68,7 @@ function CopyButton(props: { text: string; label: string; title: string; copied:
   }
   return (
     <div className="capa-diag-copy">
-      <button type="button" className="capa-diag-copy-button" title={props.title} onClick={copy}>
-        {props.label}
-      </button>
+      <KitButton look="copy" label={props.label} help={props.title} onClick={copy} />
       {state === 'idle' ? null : (
         <output className="capa-diag-copy-state">{state === 'copied' ? props.copied : props.manual}</output>
       )}

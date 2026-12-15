@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 
 /** 안쪽 탭 줄(st.tabs — 아이콘 + 글, 열린 탭은 강조색 밑줄). 화살표 키로 옮긴다. */
@@ -140,12 +141,7 @@ export function Toggle(props: { label: string; value: boolean; onChange: (value:
 
 /** st.button(width="stretch") — 카드 안 넓은 단추. */
 export function WideButton(props: { label: string; icon?: string; onClick: () => void; name: string; disabled?: boolean }) {
-  return (
-    <button type="button" className="calc-button calc-button-wide" data-key={props.name} onClick={props.onClick} disabled={props.disabled}>
-      <Icon name={props.icon} />
-      <span>{props.label}</span>
-    </button>
-  )
+  return <KitButton look="calc" {...props} stretch />
 }
 
 /** st.multiselect(placeholder 「전체」 · select_all) — 고른 값은 칩, 펼치면 체크 목록. */
@@ -254,13 +250,8 @@ export function DownloadMenu(props: { label: string; items: { label: string; hre
 
 /** CSV 단추 하나(render_csv_download — 메뉴 없이). */
 export function DownloadButton(props: { label: string; href: string; file: string; name: string; full?: boolean }) {
-  // full — 지금 render_csv_download(st.download_button secondary · 35px) 꼴. 아니면 표 머리 줄 내려받기 단추 꼴(28px).
-  return (
-    <a className={props.full ? 'calc-button' : 'calc-button calc-button-small'} href={props.href} download={props.file} data-key={props.name}>
-      <Icon name="download" />
-      <span>{props.label}</span>
-    </a>
-  )
+  // full — 지금 render_csv_download(st.download_button secondary) 꼴. 아니면 표 머리 줄 내려받기 단추 꼴(작은 단추).
+  return <KitButton look="calc" label={props.label} icon="download" href={props.href} download={props.file} name={props.name} size={props.full ? 'md' : 'sm'} />
 }
 
 /** 접는 상자(st.expander) — 편 상태는 부르는 쪽(화면 값 칸)이 든다. */

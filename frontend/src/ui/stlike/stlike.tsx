@@ -1,14 +1,14 @@
-// Purpose: 지금 앱(Streamlit 1.6x) 위젯과 같은 모습의 작은 부품 — 단추 셋(primary · secondary · tertiary) · 고르기 줄 (segmented_control) · 체크 · 글 칸 · 숫자 칸 · 고르기 상자 · 라디오 · 팝업(st.dialog small/medium/large) · 팝오버 · 펼침 상자 · 풍선(help=) · 배지 · 탭 줄(st.tabs).
+// Purpose: 지금 앱(Streamlit 1.6x) 위젯과 같은 모습의 작은 부품 — 단추 셋(primary · secondary · tertiary) · 고르기 줄 (segmented_control) · 체크 · 글 칸 · 숫자 칸 · 고르기 상자 · 라디오 · 팝오버 · 펼침 상자 · 풍선(help=) · 배지 · 탭 줄(st.tabs).
 // 색 · 둥글기 · 글꼴은 토큰 변수만 쓴다(결정 9 — 모습은 그대로).
 // 잠긴 단추의 까닭 풍선은 잠긴 동안만 단다(설계 규칙 UI-INP-07) — 단추를 감싼 칸이 마우스 · 키보드 초점을 받는다.
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
+import { Button as KitButton } from '../kit/Button.tsx'
 import { KpiCard } from '../KpiCard.tsx'
 import { usePopoverDismiss } from '../modal.ts'
 import { usePanelPlace } from '../popoverPlace.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
-import { Dialog as KitDialog } from '../kit/Dialog.tsx'
 import './stlike.css'
 
 export type ButtonKind = 'primary' | 'secondary' | 'tertiary'
@@ -32,39 +32,8 @@ export function StButton(props: {
   onClick?: (() => void) | undefined
   children: ReactNode
 }) {
-  const kind = props.kind ?? 'secondary'
-  const disabled = Boolean(props.disabled || props.busy)
-  const tip = useTip('center')
-  // 까닭 풍선이 있는 잠긴 단추는 초점을 받아야 풍선을 연다 — 진짜 disabled 대신 aria-disabled 로 잠그고 누름을 막는다.
-  const softLock = disabled && Boolean(props.help)
-  const button = (
-    <button
-      type="button"
-      className={`stl-button stl-button-${kind}`}
-      data-stretch={props.stretch || undefined}
-      data-danger={props.danger || undefined}
-      data-busy={props.busy || undefined}
-      data-testid={props.testId}
-      data-key={props.name}
-      disabled={disabled && !softLock}
-      aria-disabled={softLock || undefined}
-      aria-describedby={props.help ? tip.id : undefined}
-      onClick={() => {
-        if (!disabled) props.onClick?.()
-      }}
-    >
-      {props.busy ? <span className="stl-spinner" aria-hidden="true" /> : <Icon name={props.icon} />}
-      <span>{props.children}</span>
-    </button>
-  )
-  if (!props.help) return button
-  // 감싼 칸이 마우스 · 초점을 받아 풍선(공용 풍선 부품)을 연다 — 잠긴 단추도 까닭을 보인다(UI-INP-07).
-  return (
-    <span className="stl-tipwrap" data-stretch={props.stretch || undefined} {...tip.handlers}>
-      {button}
-      <TipBubble tip={tip} text={props.help} />
-    </span>
-  )
+  const { children, ...rest } = props
+  return <KitButton look="stl" {...rest} label="" face={children} />
 }
 
 export function Segmented<T extends string>(props: {
@@ -304,43 +273,6 @@ export function Radio(props: {
         ))}
       </div>
     </div>
-  )
-}
-
-/** st.dialog 폭(지금 잰 값) — small 437.5px(조회기간 팝업) · medium 750px(시나리오 팝업) · large 는 창이 넓어도 1120px(80rem — 뿌리
- *  14px)에서 멈춘다(1280 · 1440 · 1920 창 실측, 지금 앱 qual_deadline_calculator 주석과 같음). 좁은 창은 양옆 14px. 폭은 단계 이름
- *  (--capa-dialog-w-* — 틀 shell.css 에 이 값)으로 읽어 테마 층이 iX 단계(480 · 720 · 1120 — 보드 MA-NUM ④ 가)에 잇는다. */
-export const DIALOG_WIDTH = { small: 437.5, medium: 750, large: 1120 } as const
-
-export function dialogWidth(width: keyof typeof DIALOG_WIDTH): string {
-  return `min(var(--capa-dialog-w-${width}), calc(100vw - 28px))`
-}
-
-/** st.dialog — 바탕을 덮고 가운데 선다(브라우저 dialog 의 모달). Esc · 바깥 누름 · ✕ 로 닫는다. 한 번에 하나. 짜임 · 여닫기는 공용 팝업
- *  부품(ui/kit/Dialog — 옛 겉 stl, 꼴 바뀜 0). `footer` 는 아래 작업 줄(규격 K1 붙박이 — 몸이 길어 상자가 굴러도 창 아래 끝에 선다). */
-export function Dialog(props: {
-  title: string
-  icon?: string | null | undefined
-  width?: keyof typeof DIALOG_WIDTH | undefined
-  open: boolean
-  onClose: () => void
-  name?: string | undefined
-  footer?: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <KitDialog
-      look="stl"
-      title={props.title}
-      icon={props.icon}
-      open={props.open}
-      onClose={props.onClose}
-      name={props.name}
-      footer={props.footer}
-      width={dialogWidth(props.width ?? 'medium')}
-    >
-      {props.children}
-    </KitDialog>
   )
 }
 

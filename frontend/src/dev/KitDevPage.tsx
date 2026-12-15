@@ -1,9 +1,10 @@
 // Purpose: 개발용 경로 /_dev/kit — 공통 부품 규격 열세 갈래(docs/react/kit.md)를 고른 방향 겉(iX)으로 한 장에 그린다(「하나 더」 확인 그림 재료 · 화면 목록 밖).
-// 팝업 · 확인창 · 붙여넣기 창(손잡이 포함) · 단추는 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
+// 팝업 · 확인창 · 붙여넣기 창(손잡이 포함) · 단추 · 작업 줄 · 저장 줄은 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
 // 열린 채 선다. 아직 부품을 짓지 않은 갈래는 규격 견본 짜임(kitSpecimen.css)으로 그린다.
 // 질의: ?theme=dark · ?density=view(기본 work — 촘촘). 두 밀도는 「밀도」 띠에서 나란히 본다.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
+import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
 import { Button } from '../ui/kit/Button.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
@@ -204,23 +205,26 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K5" title="단추 · 작업 줄 · 저장 줄">
-          <div className="kx-bar">
+          <ActionRow tools={<Button label="전체 화면" icon="fullscreen" iconOnly kind="tertiary" />}>
             <Button label="변경사항 적용" icon="check" kind="primary" />
-            <Button label="Excel 붙여넣기" icon="content_paste" />
+            <Button label="Excel 붙여넣기" icon="content_paste" cut="Excel " />
             <Button label="내려받기" icon="download" trailing={<Icon name="expand_more" />} />
-            <Button label="열 숨김" icon="visibility_off" kind="tertiary" />
-            <span className="kx-fill" />
-            <Button label="전체 화면" icon="fullscreen" iconOnly kind="tertiary" />
-          </div>
-          <div className="kx-bar">
-            <Button label="저장" icon="save" kind="primary" disabled why="바뀐 값이 없습니다" />
-            <span className="kx-input kx-memo">
-              <span className="kx-input-val kx-placeholder">변경 메모</span>
-            </span>
+            <Button label="열 숨김" icon="visibility_off" kind="tertiary" count={2} expanded={false} />
+          </ActionRow>
+          <SaveRow
+            save={<Button label="저장" icon="save" kind="primary" disabled why="바뀐 값이 없습니다" />}
+            memo={
+              <span className="kx-input kx-memo">
+                <span className="kx-input-val kx-placeholder">변경 메모</span>
+              </span>
+            }
+          >
             <Button label="삭제" icon="delete" kind="danger" size="sm" />
             <Button label="작게" size="sm" />
+            <Button label="크게" size="lg" />
+            <Button label="지도" icon="map" pressed />
             <Button label="일하는 중" busy />
-          </div>
+          </SaveRow>
         </Section>
 
         <Section id="K6" title="고르기 · 입력 칸">

@@ -4,7 +4,7 @@
 // 「모두 고르기」 는 읽기 표 칸 판과 같은 줄(ui/DataTable PickRow). 첫 칸(늘 고정인 첫 열쇠 칸)은 켜진 채 잠기고 까닭 풍선(grid-23). 글은 서버 껍데기 글 표(grid_drafts HIDE_TEXTS — 결정 4).
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { FIRST_PINNED_LOCKED, PickRow, usePickMenu } from '../../ui/DataTable.tsx'
-import { Icon } from '../../ui/Icon.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { hiddenStoreKey, readHidden, writeHidden } from '../core/width.ts'
 import type { GridStore, GridTexts } from '../model/store.ts'
@@ -114,19 +114,17 @@ export function HideColumnsButton(props: { store: GridStore; texts: GridTexts | 
   const noneOn = count === store.colCount - 1
   return (
     <span className="capa-table-pick cg-hide-cols" ref={box}>
-      <button
-        ref={pickToggle}
-        type="button"
-        className="capa-button"
-        aria-expanded={picking}
-        title={title}
-        data-key={props.dataKey}
-        data-count={count}
+      <KitButton
+        look="pick"
+        buttonRef={pickToggle}
+        label={label}
+        icon="visibility_off"
+        help={title}
+        expanded={picking}
+        count={count}
+        name={props.dataKey}
         onClick={() => setPicking((on) => !on)}
-      >
-        <Icon name="visibility_off" />
-        {label}
-      </button>
+      />
       {picking ? (
         <fieldset ref={pickMenu} className="capa-table-pick-menu" tabIndex={-1} aria-label={title} data-key={`${props.dataKey}_menu`}>
           <div className="capa-table-pick-list">

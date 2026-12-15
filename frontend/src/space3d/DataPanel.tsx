@@ -3,6 +3,7 @@
 // 그림 자리(project)를 따라 transform 으로 옮긴다 — 카드는 다시 그리지 않는다. 높이 상한(maxH)도 부르는 쪽이 잰 칸에서 주고, 넘치면 카드 안에서
 // 굴린다.
 import { useState, type Ref } from 'react'
+import { Button } from '../ui/kit/Button.tsx'
 import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import type { Fact, ScreenPoint, UnitBox, UnitRing } from './types.ts'
@@ -164,17 +165,15 @@ export function DataPanel(props: {
         </dl>
       ) : null}
       {rest > 0 ? (
-        <button
-          type="button"
-          className="capa-space3d-more"
+        <Button
+          look="more3d"
+          label={open ? SPACE3D_TEXT.less : SPACE3D_TEXT.more(rest)}
+          expanded={open}
           onClick={() => {
             setOpen(!open)
             props.onMore?.()
           }}
-          aria-expanded={open}
-        >
-          {open ? SPACE3D_TEXT.less : SPACE3D_TEXT.more(rest)}
-        </button>
+        />
       ) : null}
     </div>
   )

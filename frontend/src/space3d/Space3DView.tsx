@@ -38,7 +38,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { EditorData } from '../space/bridge.ts'
-import { Icon } from '../ui/Icon.tsx'
+import { Button } from '../ui/kit/Button.tsx'
 import { Segmented, StButton } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
 import { DataPanel, distanceText, panelClear, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve } from './DataPanel.tsx'
@@ -1320,21 +1320,19 @@ export default function Space3DView(props: Space3DViewProps) {
           onChange={(label) => changeMode(label === SPACE3D_TEXT.walk ? 'walk' : 'orbit')}
           name="space3d-mode"
         />
-        <button
-          type="button"
-          className="capa-space3d-mapbtn"
-          data-testid="capa-space3d-map-toggle"
-          aria-pressed={mapOpen}
-          aria-keyshortcuts="M"
+        <Button
+          look="map3d"
+          label={SPACE3D_TEXT.map}
+          icon="map"
+          testId="capa-space3d-map-toggle"
+          pressed={mapOpen}
+          shortcut="M"
           onClick={() => {
             showMap(!mapOpenRef.current)
             // 마우스로 누른 것은 초점을 칸으로 돌려 곧바로 M · Esc · 걷기 키를 받는다(키로 누른 것은 단추에 둔다).
             if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
           }}
-        >
-          <Icon name="map" />
-          <span>{SPACE3D_TEXT.map}</span>
-        </button>
+        />
         <Help text={days && days.pinned === null ? `${SPACE3D_TEXT.help}\n\n${SPACE3D_TEXT.helpDay}` : SPACE3D_TEXT.help} />
       </div>
       {mapOpen ? (

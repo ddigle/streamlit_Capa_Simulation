@@ -14,6 +14,7 @@ import { shortcutLetter } from '../core/nav.ts'
 import { fitWidth, readWidths, widthNames, widthStoreKey, writeWidths, type Measure, type WidthStorage } from '../core/width.ts'
 import type { GridCard, GridStore, GridTexts } from '../model/store.ts'
 import { shortRowName } from './rowName.ts'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 
 // 지금 eg_toolbar.js 상수 그대로.
 export const FIT_LOW = 40
@@ -281,19 +282,17 @@ export function KeysButton(props: { texts: GridTexts | null }) {
   const panelId = useId()
   return (
     <span className="cg-tb-keys" ref={box}>
-      <button
-        ref={toggle}
-        type="button"
-        className="cg-tb-btn cg-tb-glyph"
-        aria-label={name}
-        title={name}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        data-key="cg-keys"
+      <KitButton
+        look="glyph"
+        buttonRef={toggle}
+        label={name}
+        glyph={GLYPH.keys}
+        iconOnly
+        expanded={open}
+        controls={open ? panelId : undefined}
+        name="cg-keys"
         onClick={() => setOpen((on) => !on)}
-      >
-        {GLYPH.keys}
-      </button>
+      />
       {open ? (
         <section className="cg-keys" id={panelId} aria-label={t('keysTitle', name)} tabIndex={-1} data-testid="cg-keys">
           <div className="cg-keys-title">{t('keysTitle', name)}</div>

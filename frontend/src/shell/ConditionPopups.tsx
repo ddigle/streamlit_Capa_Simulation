@@ -26,7 +26,8 @@ import { takeScenarioPopupPreselect } from '../state/scenarioPopup.ts'
 import { readStandardTargetPreset } from '../screens/standard_target_capa/conditions.ts'
 import { MonthRangePicker } from '../ui/stlike/MonthRangePicker.tsx'
 import { clampRange, fromNumber, toNumber } from '../ui/stlike/monthRange.ts'
-import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextArea, TextInput } from '../ui/stlike/stlike.tsx'
+import { Dialog } from '../ui/kit/Dialog.tsx'
+import { Badge, Caption, Checkbox, Notice, Radio, Segmented, Select, StButton, TextArea, TextInput } from '../ui/stlike/stlike.tsx'
 import { EquipmentPopup } from './EquipmentPopup.tsx'
 
 export type ConditionSlug = 'scenario' | 'period' | 'equipment'
@@ -222,9 +223,10 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
 
   return (
     <Dialog
+      look="stl"
+      size="md"
       title={data?.title ?? '시나리오·리비전'}
       icon="layers"
-      width="medium"
       open
       onClose={props.onClose}
       name="sidebar_scenario_dialog"
@@ -303,7 +305,7 @@ function PeriodPopup(props: { onClose: () => void }) {
   const bounds = usePeriodBounds({ revision, period: null }, true)
   const data = bounds.data
   return (
-    <Dialog title={data?.title ?? '조회기간'} icon="date_range" width="small" open onClose={props.onClose} name="sidebar_period_dialog">
+    <Dialog look="stl" size="sm" title={data?.title ?? '조회기간'} icon="date_range" open onClose={props.onClose} name="sidebar_period_dialog">
       {data && period ? (
         <MonthRangePicker
           applied={clampRange({ start: fromNumber(period[0]), end: fromNumber(period[1]) }, fromNumber(data.bounds[0]), fromNumber(data.bounds[1]))}

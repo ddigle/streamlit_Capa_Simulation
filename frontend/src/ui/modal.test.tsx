@@ -3,7 +3,8 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { Activity, useCallback, useRef, useState } from 'react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { useModal, usePopoverDismiss, MODAL_PROPS, type PopoverTab } from './modal.ts'
-import { Dialog, Popover } from './stlike/stlike.tsx'
+import { Dialog } from './kit/Dialog.tsx'
+import { Popover } from './stlike/stlike.tsx'
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
@@ -24,6 +25,8 @@ function Host(props: { onClose?: () => void }) {
         열기
       </button>
       <Dialog
+        look="stl"
+        size="md"
         title="팝업"
         open={open}
         onClose={() => {
@@ -192,7 +195,7 @@ describe('팝오버는 늘 하나만 — 판을 연 채 다른 판을 열면 첫
           <Popover label="더 보기">
             <button type="button">판 칸</button>
           </Popover>
-          <Dialog title="팝업" open={open} onClose={() => setOpen(false)}>
+          <Dialog look="stl" size="md" title="팝업" open={open} onClose={() => setOpen(false)}>
             <Popover label="보기">
               <button type="button">팝업 판 칸</button>
             </Popover>
@@ -223,7 +226,7 @@ const esc = (node: Element) => fireEvent.keyDown(node, { key: 'Escape' })
 describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는다(지금 st.popover defaultPrevented)', () => {
   it('팝업 안 판: 판 안 칸 · 연 단추 어디서 누른 Esc 든 판만 닫고 키를 막는다 — 몇 번을 거듭해도 같다', () => {
     const view = render(
-      <Dialog title="팝업" open onClose={() => {}}>
+      <Dialog look="stl" size="md" title="팝업" open onClose={() => {}}>
         <Popover label="보기">
           <button type="button">첫째</button>
         </Popover>
@@ -290,7 +293,7 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
 
   it('팝업 안 판: 초점이 판 밖(같은 팝업 안 다른 칸)이어도 판을 닫은 Esc 는 막는다 — 팝업은 남고 초점은 그 칸에 둔다', () => {
     const view = render(
-      <Dialog title="팝업" open onClose={() => {}}>
+      <Dialog look="stl" size="md" title="팝업" open onClose={() => {}}>
         <button type="button">팝업 칸</button>
         <Popover label="보기">
           <button type="button">첫째</button>
@@ -316,7 +319,7 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
           <Popover label="더 보기">
             <button type="button">판 칸</button>
           </Popover>
-          <Dialog title="팝업" open={open} onClose={() => setOpen(false)}>
+          <Dialog look="stl" size="md" title="팝업" open={open} onClose={() => setOpen(false)}>
             <button type="button">팝업 칸</button>
           </Dialog>
         </div>
@@ -346,7 +349,7 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
           <Popover label="더 보기">
             <button type="button">판 칸</button>
           </Popover>
-          <Dialog title="팝업" open={open} onClose={() => setOpen(false)}>
+          <Dialog look="stl" size="md" title="팝업" open={open} onClose={() => setOpen(false)}>
             <dialog data-testid="wrap">
               <button type="button">표 칸</button>
             </dialog>
@@ -364,7 +367,7 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
 
   it('눌러 둔 Esc — 판을 닫은 첫 Esc 뒤 되풀이(repeat) keydown 도 막아 팝업이 남는다(지금 st.dialog) · 되풀이 아닌 다음 Esc 는 막지 않는다', () => {
     const view = render(
-      <Dialog title="팝업" open onClose={() => {}}>
+      <Dialog look="stl" size="md" title="팝업" open onClose={() => {}}>
         <Popover label="보기">
           <button type="button">첫째</button>
         </Popover>
@@ -385,7 +388,7 @@ describe('팝오버 Esc — 키를 막아 둘레 팝업으로 번지지 않는�
 
   it('팝업 안에서 연 전체 화면 표(열린 제 <dialog>)의 되풀이 Esc 는 그 표 몫으로 두고, 닫힌 채 표를 싼 <dialog> 안이면 팝업이 막는다', () => {
     const view = render(
-      <Dialog title="팝업" open onClose={() => {}}>
+      <Dialog look="stl" size="md" title="팝업" open onClose={() => {}}>
         <dialog data-testid="full" open>
           <button type="button">전체 화면 칸</button>
         </dialog>
@@ -487,7 +490,7 @@ describe('팝오버 판 끝 Tab', () => {
   it('팝업 안 st.popover — 끝 칸 너머 Tab 은 팝업 첫 칸(닫기)으로 가고 판은 열린 채(지금 st.dialog 안 st.popover)', () => {
     for (const below of [true, false]) {
       const view = render(
-        <Dialog title="팝업" open onClose={() => {}}>
+        <Dialog look="stl" size="md" title="팝업" open onClose={() => {}}>
           <Popover label="보기">
             <button type="button">첫째</button>
             <button type="button">끝</button>

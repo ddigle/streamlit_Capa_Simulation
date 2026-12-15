@@ -2,12 +2,12 @@
 // 쓰기는 서버 창구로 보내고(결정 1 — 지금 저장소 함수), 결과 글 · 알림은 서버가 지은 것을 그린다(결정 4).
 // 겹친 저장 대조 값(그 주에서 본 일수 · 본 목표 version)은 팝업을 열 때 · 주차를 고를 때 · 쓴 뒤에만 잡는다 —
 // 뒤에서 다시 받은 값으로 바꾸지 않는다(남의 저장을 옛 값으로 덮지 않게 — 지금 `_seen_days` · `_seen_goal_version`).
-import { useState, type ReactNode } from 'react'
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import { ForeignAnswerError, LostAnswerError } from '../../api/lostAnswer.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
@@ -56,44 +56,6 @@ export function FlashLine(props: { flash: Flash }) {
   )
 }
 
-/** 큰 팝업(지금 st.dialog) — 열림은 부르는 쪽이 쥔다. Esc · 바깥 · × 로 닫힌다. 짜임 · 여닫기는 공용 팝업 부품(ui/kit/Dialog — 옛 겉 shk,
- *  꼴 바뀜 0). */
-export function Modal(props: {
-  open: boolean
-  title: string
-  icon?: string
-  name: string
-  width?: 'small' | 'medium' | 'large'
-  /** 폭을 따로 줄 팝업(Qual 마감 계산기 — 창 폭을 따라 넓힌다). */
-  widthCss?: string
-  onClose: () => void
-  children: ReactNode
-}) {
-  const width = props.widthCss
-    ? props.widthCss
-    : props.width === 'small'
-      ? // 손 팝업 small 꼴 — 공용 이름(틀 500 · iX 겉 sm 480 — 4장 「팝업 폭」), 좁은 창 양옆 16px(다른 손 팝업 small 과 같은 값).
-        'min(var(--capa-dialog-w-form), calc(100vw - 32px))'
-      : props.width === 'medium'
-        ? // st.dialog width="medium" — 단계 이름(지금 750px) · 좁은 창 양옆 14px(stlike Dialog 와 같은 값).
-          'min(var(--capa-dialog-w-medium), calc(100vw - 28px))'
-        : undefined
-  return (
-    <KitDialog
-      look="shk"
-      title={props.title}
-      icon={props.icon}
-      open={props.open}
-      onClose={props.onClose}
-      name={props.name}
-      width={width}
-      maxWidth={props.widthCss}
-    >
-      {props.children}
-    </KitDialog>
-  )
-}
-
 // ---------------------------------------------------------------- 목표 확보율
 export type LevelField = {
   label: string
@@ -107,15 +69,26 @@ export type LevelField = {
 
 export function LevelDialog(props: { open: boolean; field: LevelField | undefined; onPick: (level: number) => void; onClose: () => void }) {
   const field = props.field
+  // 칸 하나짜리 팝업 — Enter 는 공용 팝업 부품이 받아(한글 조합 · 덧쇠는 거름) 본문의 확정을 부른다.
+  const confirm = useRef<() => void>(null)
   return (
-    <Modal open={props.open} title={field?.label ?? '목표 확보율'} icon="flag" name="shortening_level_dialog" width="small" onClose={props.onClose}>
-      {field ? <LevelBody field={field} onPick={props.onPick} /> : null}
-    </Modal>
+    <Dialog
+      look="shk"
+      size="sm"
+      open={props.open}
+      title={field?.label ?? '목표 확보율'}
+      icon="flag"
+      name="shortening_level_dialog"
+      onClose={props.onClose}
+      onEnter={() => confirm.current?.()}
+    >
+      {field ? <LevelBody field={field} onPick={props.onPick} confirm={confirm} /> : null}
+    </Dialog>
   )
 }
 
 /** 팝업 본문 — 열 때마다 새로 서므로 직접 입력 칸은 늘 지금 목표에서 시작한다. */
-function LevelBody(props: { field: LevelField; onPick: (level: number) => void }) {
+function LevelBody(props: { field: LevelField; onPick: (level: number) => void; confirm: Ref<() => void> }) {
   const { field } = props
   const [typed, setTyped] = useState(String(field.entry))
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -129,6 +102,7 @@ function LevelBody(props: { field: LevelField; onPick: (level: number) => void }
     }
     props.onPick(answer.level)
   }
+  useImperativeHandle(props.confirm, () => () => void submit())
   return (
     <div className="shk-dialog-section">
       <div className="shk-radios" role="radiogroup" aria-label={field.label}>
@@ -153,9 +127,6 @@ function LevelBody(props: { field: LevelField; onPick: (level: number) => void }
           aria-label={`${field.label} 직접 입력`}
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') void submit()
-          }}
           onBlur={() => {
             if (typed !== String(field.entry)) void submit()
           }}
@@ -184,9 +155,9 @@ type CumulativeProps = {
 export function CumulativeDialog(props: CumulativeProps) {
   if (!props.data) return null
   return (
-    <Modal open={props.open} title={props.data.title} icon="timeline" name="shortening_cumulative_dialog" width="medium" onClose={props.onClose}>
+    <Dialog look="shk" size="md" open={props.open} title={props.data.title} icon="timeline" name="shortening_cumulative_dialog" onClose={props.onClose}>
       <CumulativeBody {...props} data={props.data} />
-    </Modal>
+    </Dialog>
   )
 }
 

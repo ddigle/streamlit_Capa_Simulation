@@ -1,7 +1,11 @@
-// Purpose: 공용 단추 부품(K5) — 종류 · 크기 표지, 까닭 있는 잠김은 aria-disabled(초점 · 풍선), 까닭 없는 잠김 · 일하는 중은 disabled, 고리 단추 · 그림만 단추의 이름을 본다.
+// Purpose: 공용 단추 부품(K5) — 종류 · 크기 표지, 까닭 있는 잠김은 aria-disabled(초점 · 풍선), 까닭 없는 잠김 · 일하는 중은 disabled, 고리 단추 · 그림만 · 글을 줄인 단추의 이름, 풍선(까닭이 먼저) · 여는 단추 · 켜고 끄는 단추 · 값 표지, 높이 세 단을 본다.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button.tsx'
+
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const CSS = fs.readFileSync(`${here.slice(0, here.lastIndexOf('/'))}/button.css`, 'utf8')
 
 afterEach(cleanup)
 
@@ -38,5 +42,42 @@ describe('공용 단추', () => {
     const link = screen.getByRole('link', { name: /CSV 양식 다운로드/ })
     expect([link.getAttribute('href'), link.hasAttribute('download')]).toEqual(['/demo.csv', true])
     expect(screen.getByRole('button', { name: '전체 화면' }).dataset.iconOnly).toBe('true')
+  })
+
+  it('풍선 글(help)은 늘, 잠긴 동안은 까닭(why)이 먼저다', () => {
+    const { rerender } = render(<Button label="다시 계산" help="저장하지 않고 다시 셉니다" why="바뀐 값이 없습니다" />)
+    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('저장하지 않고 다시 셉니다')
+    rerender(<Button label="다시 계산" disabled help="저장하지 않고 다시 셉니다" why="바뀐 값이 없습니다" />)
+    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('바뀐 값이 없습니다')
+  })
+
+  it('글을 줄인 단추(cut)는 원래 이름이 접근성 이름 · 풍선에 남는다', () => {
+    render(<Button label="CSV 다운로드" cut=" 다운로드" />)
+    const button = screen.getByRole('button', { name: 'CSV 다운로드' })
+    expect(button.querySelector('.kit-btn-cut')?.textContent).toBe(' 다운로드')
+    expect(document.querySelector('[role=tooltip]')?.textContent).toBe('CSV 다운로드')
+    expect(CSS).toMatch(/@media \(max-width: 480px\) \{\s*\.kit-btn-cut \{\s*display: none;/)
+  })
+
+  it('여는 단추 · 켜고 끄는 단추 · 값 표지를 표지로 단다', () => {
+    render(
+      <>
+        <Button label="칸 보이기" expanded controls="demo-panel" count={2} />
+        <Button label="지도" pressed={false} shortcut="M" />
+      </>,
+    )
+    const opener = screen.getByRole('button', { name: /칸 보이기/ })
+    expect([opener.getAttribute('aria-expanded'), opener.getAttribute('aria-controls'), opener.querySelector('.kit-btn-count')?.textContent]).toEqual(['true', 'demo-panel', '2'])
+    const toggle = screen.getByRole('button', { name: '지도' })
+    expect([toggle.getAttribute('aria-pressed'), toggle.getAttribute('aria-keyshortcuts')]).toEqual(['false', 'M'])
+  })
+
+  it('높이는 세 단 이름만 읽는다 — 작은 24 · 보통 32 · 큰 40', () => {
+    const heights = [...CSS.matchAll(/--c-btn-h: var\((--t-control-h[\w-]*)\)/g)].map((match) => match[1])
+    expect(heights).toEqual(['--t-control-h', '--t-control-h-sm', '--t-control-h-lg'])
+    const kit = JSON.parse(fs.readFileSync(`${here.slice(0, here.lastIndexOf('/ui/kit/'))}/tokens/kit/ix.json`, 'utf8')) as { density: { work: Record<string, string> } }
+    expect(['--t-control-h-sm', '--t-control-h', '--t-control-h-lg'].map((name) => kit.density.work[name])).toEqual(['24px', '32px', '40px'])
+    render(<Button label="적용" size="lg" />)
+    expect(screen.getByRole('button').dataset.size).toBe('lg')
   })
 })

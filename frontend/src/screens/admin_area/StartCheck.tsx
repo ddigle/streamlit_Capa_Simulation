@@ -7,7 +7,8 @@ import { getJson } from '../../api/client.ts'
 import type { Column, TableBlock } from '../../api/types.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { SCREEN, send, type RawTable } from './api.ts'
-import { Button, DiagnosticCopy, Dialog, flash, Notice } from './parts.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Button, DiagnosticCopy, flash, Notice } from './parts.tsx'
 
 /** 창구 값 칸 이름 — 서버 start_check_view.BLOCK. */
 export const START_CHECK_BLOCK = `${SCREEN}/start_check`
@@ -124,7 +125,8 @@ function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
         <Parts parts={props.line} />
       </p>
       {open && button ? (
-        <Dialog title={button.title} onClose={close}>
+        <Dialog look="adm" open title={button.title} onClose={close} onEnter={() => void submit()}>
+          {/* Enter 는 팝업 부품이 받아 이 폼의 제출로 가지 않는다(한 번만 넣는다) — 제출은 단추 몫. */}
           <form
             className="adm-row"
             onSubmit={(event) => {

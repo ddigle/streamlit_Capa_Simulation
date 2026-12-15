@@ -9,7 +9,8 @@ import type { TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { blockPointer, DataTable, ToolButton } from '../../ui/DataTable.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
-import { Caption, Dialog, Expander, Help, Notice, Select } from '../../ui/stlike/stlike.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Caption, Expander, Help, Notice, Select } from '../../ui/stlike/stlike.tsx'
 import { send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 
@@ -178,7 +179,15 @@ export function SaveHistory(props: { draftId: string }) {
           <span className="eqm-history-cell">{data.commonLabel}</span>
         </button>
       ) : null}
-      <Dialog title={`${data.caption ?? ''} · ${FULL_LABEL}`} icon="history" width="large" open={full} onClose={() => setFull(false)} name="equipment_history_full_dialog">
+      <Dialog
+        look="stl"
+        size="lg"
+        title={`${data.caption ?? ''} · ${FULL_LABEL}`}
+        icon="history"
+        open={full}
+        onClose={() => setFull(false)}
+        name="equipment_history_full_dialog"
+      >
         <div className="eqm-history-full-body">
           {revisions ? (
             <DataTable screen={SCREEN} name="history.revisions" table={revisions} csv={data.export ? { src: HISTORY_PATH, ptr: blockPointer(REVISIONS) } : null} />

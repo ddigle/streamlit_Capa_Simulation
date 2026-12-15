@@ -6,9 +6,9 @@
 // 공정을 보내고 닫힌다 · 지금 공정을 다시 누르면 보내지 않는다. 키: 찾기 칸 Enter · ↓ 는 보이는 첫 타일, 판 안 ←→↑↓ · Home · End,
 // Ctrl(⌘)+Enter 는 「적용」, 찾기 칸에 글이 있을 때 Esc 는 글만 지운다(팝업은 그대로). 판 Tab 자리는 타일 하나(나머지 -1). 열면 찾기 칸에
 // 초점. 글은 서버 덩이(texts.picker) 또는 부르는 쪽 글이다.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
-import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import './picker.css'
 
 export type PickerTexts = {
@@ -68,10 +68,6 @@ export function ProcessPicker(props: {
   const [draft, setDraft] = useState<string[]>(applied)
   const [query, setQuery] = useState('')
   const [focus, setFocus] = useState(() => Math.max(applied[0] ? options.indexOf(applied[0]) : 0, 0))
-  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
-  const dialog = useModal(true)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
   const search = useRef<HTMLInputElement>(null)
   const grid = useRef<HTMLDivElement>(null)
   // 연 첫 그림에서 찾기 칸에 초점(지금 판 — requestAnimationFrame 뒤 search.focus).
@@ -126,6 +122,13 @@ export function ProcessPicker(props: {
   }
   const onKey = (event: KeyboardEvent<HTMLDialogElement>) => {
     if (event.nativeEvent.isComposing) return
+    // 찾기 칸에 글이 있으면 Esc 는 글만 지운다(지금 clearSearchOnEscape) — 키를 막아 팝업 닫기 요청(cancel)을 세우지 않는다(cancel 을
+    // 막는 길은 Chrome 이 거듭 받지 않아 둘째나 셋째 Esc 에 팝업까지 닫힌다 — ui/kit/Dialog onKeyDown).
+    if (event.key === 'Escape' && query && event.target === search.current) {
+      event.preventDefault()
+      setQuery('')
+      return
+    }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
       apply()
@@ -148,103 +151,71 @@ export function ProcessPicker(props: {
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="capa-dialog calc-picker"
-      data-key="sidebar_process_open_dialog"
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        // 찾기 칸에 글이 있으면 Esc 는 글만 지운다(지금 clearSearchOnEscape).
-        if (query && document.activeElement === search.current) {
-          event.preventDefault()
-          setQuery('')
-          return
-        }
-        props.onClose()
-      }}
-      onClose={props.onClose}
-      {...MODAL_PROPS}
-      onKeyDown={(event) => {
-        onKey(event)
-        MODAL_PROPS.onKeyDown(event)
-      }}
-    >
-      <header className="capa-dialog-head calc-picker-title">
-        <h2 id={titleId}>
-          <Icon name={texts.icon} />
-          <span>{texts.title}</span>
-        </h2>
-        <button type="button" className="calc-picker-close" aria-label="닫기" onClick={props.onClose}>
-          <Icon name="close" />
-        </button>
-      </header>
-      {/* 글자 언어 ko — 지금 공정 판 부품 뿌리(process_field.html <div class="capa-proc-root" lang="ko">)와 같다(머리는 st.dialog — 문서 en). */}
-      <div className="calc-picker-body" lang="ko">
-        <div className="calc-picker-head">
-          <span className="calc-picker-count" aria-live="polite">
-            {single ? countText(texts.count, 0, options.length) : countText(texts.count, draft.length, options.length)}
-          </span>
-          <input
-            ref={search}
-            className="calc-picker-search"
-            type="search"
-            placeholder={texts.search}
-            aria-label={texts.search_label}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-          />
-        </div>
-        <div className="calc-picker-actions" hidden={single}>
-          <button
-            type="button"
-            className="calc-picker-all"
-            disabled={!clearable}
-            onClick={() => {
-              if (props.onClear) {
-                props.onClear()
-                props.onClose()
-              } else setDraft([])
-            }}
-          >
-            <Icon name="filter_alt_off" />
-            {texts.all}
-          </button>
-          <button type="button" className="calc-picker-apply calc-button-primary" disabled={status !== 'ready'} onClick={apply}>
-            <Icon name="check" />
-            {texts.apply}
-          </button>
-        </div>
-        {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 지금 판(process_field.js)의 타일 판 listbox — 방향키로 옮기는 단추 타일 */}
-        <div ref={grid} className="calc-picker-grid" role="listbox" aria-label={texts.title} aria-multiselectable={!single}>
-          {shown.map((item) => {
-            const on = draft.includes(item.option)
-            return (
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 지금 판 타일(button role=option · aria-selected)
-              <button role="option"
-                key={item.option}
-                type="button"
-                className="calc-picker-tile"
-                data-index={item.index}
-                aria-selected={on}
-                tabIndex={item.index === tabTile ? 0 : -1}
-                hidden={item.hidden}
-                title={item.label === item.option ? item.label : `${item.label}\n원본 공정: ${item.option}`}
-                onFocus={() => setFocus(item.index)}
-                onClick={() => {
-                  setFocus(item.index)
-                  press(item.option)
-                }}
-              >
-                <Icon name={on ? 'check' : 'remove'} className="calc-picker-mark" />
-                <span className="calc-picker-name">{item.label}</span>
-              </button>
-            )
-          })}
-        </div>
-        {visible.length === 0 ? <p className="calc-picker-empty">{texts.none}</p> : null}
+    <Dialog look="calc" open title={texts.title} icon={texts.icon} onClose={props.onClose} name="sidebar_process_open_dialog" onKeyDown={onKey}>
+      <div className="calc-picker-head">
+        <span className="calc-picker-count" aria-live="polite">
+          {single ? countText(texts.count, 0, options.length) : countText(texts.count, draft.length, options.length)}
+        </span>
+        <input
+          ref={search}
+          className="calc-picker-search"
+          type="search"
+          placeholder={texts.search}
+          aria-label={texts.search_label}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          autoComplete="off"
+          spellCheck={false}
+        />
       </div>
-    </dialog>
+      <div className="calc-picker-actions" hidden={single}>
+        <button
+          type="button"
+          className="calc-picker-all"
+          disabled={!clearable}
+          onClick={() => {
+            if (props.onClear) {
+              props.onClear()
+              props.onClose()
+            } else setDraft([])
+          }}
+        >
+          <Icon name="filter_alt_off" />
+          {texts.all}
+        </button>
+        <button type="button" className="calc-picker-apply calc-button-primary" disabled={status !== 'ready'} onClick={apply}>
+          <Icon name="check" />
+          {texts.apply}
+        </button>
+      </div>
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 지금 판(process_field.js)의 타일 판 listbox — 방향키로 옮기는 단추 타일 */}
+      <div ref={grid} className="calc-picker-grid" role="listbox" aria-label={texts.title} aria-multiselectable={!single}>
+        {shown.map((item) => {
+          const on = draft.includes(item.option)
+          return (
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 지금 판 타일(button role=option · aria-selected)
+            <button role="option"
+              key={item.option}
+              type="button"
+              className="calc-picker-tile"
+              data-index={item.index}
+              aria-selected={on}
+              tabIndex={item.index === tabTile ? 0 : -1}
+              hidden={item.hidden}
+              title={item.label === item.option ? item.label : `${item.label}\n원본 공정: ${item.option}`}
+              onFocus={() => setFocus(item.index)}
+              onClick={() => {
+                setFocus(item.index)
+                press(item.option)
+              }}
+            >
+              <Icon name={on ? 'check' : 'remove'} className="calc-picker-mark" />
+              <span className="calc-picker-name">{item.label}</span>
+            </button>
+          )
+        })}
+      </div>
+      {visible.length === 0 ? <p className="calc-picker-empty">{texts.none}</p> : null}
+    </Dialog>
   )
 }

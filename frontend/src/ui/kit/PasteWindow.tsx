@@ -101,8 +101,8 @@ type PasteBase = {
   name?: string | undefined
   testId?: string | undefined
 }
-/** 옮기는 동안만 — 옛 겉과 함께만 여는 탈출구(그 자리 지금 폭 · 옛 크기 표지 · 닫기 이름). */
-type PasteLegacy = { look: LegacyLook; width?: string | undefined; dataSize?: string | undefined; closeLabel?: string | undefined }
+/** 옮기는 동안만 — 옛 겉과 함께만 여는 탈출구(닫기 이름). 폭 · 크기 표지는 옛 겉 표가 쥔다. */
+type PasteLegacy = { look: LegacyLook; closeLabel?: string | undefined }
 type PasteKit = { look?: 'kit' | undefined } & { [K in Exclude<keyof PasteLegacy, 'look'>]?: never }
 export type PasteWindowProps = PasteBase & (PasteKit | PasteLegacy)
 
@@ -121,8 +121,6 @@ export function PasteWindow(props: PasteWindowProps) {
       actions={props.actions}
       name={props.name}
       testId={props.testId}
-      width={props.width}
-      dataSize={props.dataSize}
       closeLabel={props.closeLabel}
       dialogRef={dialog}
       tail={open ? <PasteHandles dialog={dialog} sizeKey={props.sizeKey ?? 'paste'} last={props.last} /> : null}

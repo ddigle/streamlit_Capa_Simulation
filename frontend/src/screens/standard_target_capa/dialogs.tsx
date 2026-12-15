@@ -3,9 +3,10 @@
 // 않는다(UI-NTF-09). 쓰기마다 멱등 키를 싣는다(같은 창의 두 번 누름 = 한 번 쓰기 — 지금 세대 칸의 짝).
 import { useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import type { Texts } from './api.ts'
-import { Checkbox, Dialog, WithReason } from './widgets.tsx'
+import { Checkbox, WithReason } from './widgets.tsx'
 
 export function PasteDialog(props: {
   open: boolean
@@ -27,7 +28,7 @@ export function PasteDialog(props: {
   }
   if (props.refused) {
     // 거절한 빈 틀에는 손잡이가 없다(지금 본문이 손잡이를 세우기 전에 돌아감).
-    return <Dialog title={props.texts.paste_title} size="large" open={props.open} onClose={close} testId="stc-paste-dialog" />
+    return <Dialog look="stc" size="lg" title={props.texts.paste_title} open={props.open} onClose={close} testId="stc-paste-dialog" />
   }
   // 공용 붙여넣기 창(ui/kit/PasteWindow — 옛 겉 stc): 제목 옆 작업 줄 왼쪽 「붙여넣기 적용」 · 그 오른쪽 「양식 다운로드」(보드 답 D2-POPUP P1),
   // 창 크기 손잡이 · 크기 기억은 다섯 붙여넣기 창 한 꼴.
@@ -38,7 +39,6 @@ export function PasteDialog(props: {
       open={props.open}
       onClose={close}
       testId="stc-paste-dialog"
-      dataSize="large"
       actions={
         <>
           <WithReason reason={empty ? props.texts.paste_empty_why : null}>
@@ -84,7 +84,7 @@ export function ClearDialog(props: {
     props.onClose()
   }
   return (
-    <Dialog title={props.texts.clear_title} size="small" open={props.open} onClose={close} testId="stc-clear-dialog">
+    <Dialog look="stc" size="sm" title={props.texts.clear_title} open={props.open} onClose={close} testId="stc-clear-dialog">
       <Checkbox label={props.texts.clear_confirm} checked={confirmed} onChange={setConfirmed} testId="stc-clear-confirm" />
       <div className="stc-dialog-foot">
         <WithReason reason={confirmed ? null : props.texts.clear_confirm_help}>
