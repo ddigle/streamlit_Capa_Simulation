@@ -1,4 +1,4 @@
-// Purpose: 시험 — 줄이는 칸을 준 읽기 표(Static Capa 두 표 — 보드 답 NB-FIT-STATIC 다)는 칸보다 넓으면 그 칸만 줄여 표 칸 폭에 맞추고, 바닥까지 줄여도 넘치면 옆으로 밀며, 주지 않은 표는 지금 그대로 민다. 마지막 칸 머리 글이 칸보다 길어도 머리 단추 안에서 잘려 표 칸 가로 넘침을 만들지 않는다.
+// Purpose: 시험 — 줄이는 칸을 준 읽기 표(Static Capa 두 표 — 보드 답 NB-FIT-STATIC 다)는 칸보다 넓으면 그 칸만 줄여 표 칸 폭에 맞추고, 바닥까지 줄여도 넘치면 옆으로 밀며, 주지 않은 표는 지금 그대로 민다. 마지막 칸 머리 글이 칸보다 길어도 머리 단추 안에서 잘려 표 칸 가로 넘침을 만들지 않고, 높이 상한 표는 세로 막대 몫으로만 선 가로 막대를 넘침에 세지 않아 늘린 상한에서 막대 없이 멈추며 진짜 넘침은 상한 그대로 굴린다.
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TableBlock } from '../api/types.ts'
@@ -157,6 +157,12 @@ describe('읽기 표 — 줄이는 칸 · 높이 상한 표(둘째 표 17줄 · 
   it('1230 차례 펼침(칸 725)도 공정 칸을 줄인 표 725 · 상한 561 에서 막대 없이 멈춘다', () => {
     const seen = settle(725, 'fit_h')
     expect(seen.at(-1)).toBe('561px 725px 725/725')
+    expect(new Set(seen.slice(-4)).size).toBe(1)
+  })
+
+  it('바닥(575)까지 줄여도 넘치는 칸 560 은 진짜 가로 넘침이라 상한을 늘리지 않고 560 그대로 두 막대로 굴린다', () => {
+    const seen = settle(560, 'fit_i')
+    expect(seen.at(-1)).toBe('560px 575px 545/575')
     expect(new Set(seen.slice(-4)).size).toBe(1)
   })
 })
