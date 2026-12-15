@@ -89,7 +89,6 @@ const OUTSIDE = [
 // 받기)를 쓰는 줄은 LEGACY_HATCHES 가 따로 센다.
 const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'screens/admin_area/StartCheck.tsx TokenRow': 'adm 없음',
-  'screens/admin_area/tabs.tsx NoticeTab': 'adm 없음',
   'screens/admin_area/tabs.tsx PasteDialog': 'adm 붙여넣기',
   'screens/available_equipment_status/CutoffDialog.tsx CutoffDialog': 'eq 없음',
   'screens/available_equipment_status/ImportDialog.tsx ImportDialog': 'stl 붙여넣기',
