@@ -2225,8 +2225,8 @@ OUTSIDE_PERIOD_SCREENS_FIX = (
     "리비전으로 저장하세요"
 )
 OUTSIDE_PERIOD_MODULE_FIX = (
-    "모듈수는 앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천의 모듈수를 고쳐 다시 "
-    "등록하세요"
+    "모듈수는 앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천의 모듈수를 고쳐 새 "
+    "코드로 등록하세요"
 )
 _MODULE_TABLE = "RQ_MODULE"
 
@@ -2236,7 +2236,7 @@ def outside_period_error(start_month: int, end_month: int, error: str) -> str:
 
     고칠 화면은 표마다 다르다 — 수율·PKG PLAN 은 생산 계획 화면이다. 「기준 정보 페이지에서」로
     못 박으면 수율 오류문이 가리키는 곳(생산 계획 → 수율 탭)과 어긋난다(2026-09-29 리뷰). 모듈수
-    표의 오류(글 머리가 `RQ_MODULE`)는 고칠 화면이 없어 원천을 다시 등록하라고 한다.
+    표의 오류(글 머리가 `RQ_MODULE`)는 고칠 화면이 없어 원천에서 새 코드로 등록하라고 한다.
     """
     fix = (
         OUTSIDE_PERIOD_MODULE_FIX if error.startswith(_MODULE_TABLE) else OUTSIDE_PERIOD_SCREENS_FIX

@@ -133,8 +133,8 @@ INTERRUPTED_REASON: Final = "앱이 이 회차를 끝내기 전에 꺼져 중단
 REGISTERED_NOT_PUBLISHED_NOTE: Final = (
     "등록한 시나리오 {name} 남겼습니다 — 같은 코드는 다시 받지 않으니 확인한 뒤 손으로 지정하세요."
 )
-# 등록 점검의 푸는 길이 원천 다시 등록인 회차의 끝 — 그 리비전은 계산이 서지 않아 손으로 지정할 것이
-# 아니므로 「…은 남겼습니다」 까지만 쓴다(검수 보드 sc-runner-word,
+# 등록 점검의 푸는 길이 원천에서 새 코드로 등록인 회차의 끝 — 그 리비전은 계산이 서지 않아
+# 손으로 지정할 것이 아니므로 「…은 남겼습니다」 까지만 쓴다(검수 보드 sc-runner-word,
 # `RegistrationCapacityCheck.fixed_at_source`).
 REGISTERED_KEPT_NOTE: Final = "등록한 시나리오 {name} 남겼습니다."
 # 「복제」가 만든 시나리오의 출처 종류. 부모 리비전이 없다.
@@ -343,8 +343,8 @@ class _RunLog:
         # 시나리오를 남겼다는 글 앞)에 한 번 붙인다 — 계획 행만 있는 원천은 계산이 0행으로 끝나
         # 「남는 공정이 없어」 갈래로 온다.
         self.fix_hint = ""
-        # 그 푸는 길이 원천 다시 등록인가(`RegistrationCapacityCheck.fixed_at_source`) — 그러면 끝
-        # 글은 「…은 남겼습니다」 까지만이다(`REGISTERED_KEPT_NOTE`).
+        # 그 푸는 길이 원천에서 새 코드로 등록인가(`RegistrationCapacityCheck.fixed_at_source`) —
+        # 그러면 끝 글은 「…은 남겼습니다」 까지만이다(`REGISTERED_KEPT_NOTE`).
         self.fixed_at_source = False
 
     def advance(self, stage: str, **values: object) -> None:

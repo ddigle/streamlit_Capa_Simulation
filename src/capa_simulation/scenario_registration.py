@@ -160,10 +160,10 @@ class RegistrationCapacityCheck:
 
     @property
     def fixed_at_source(self) -> bool:
-        """푸는 길이 원천 다시 등록인가 — 빈 경로 표 · 빈 계획 표 · 모듈수 · 표 자체가 깨진
-        꼴(`fix_hint` 가 「…다시 등록하세요」 로 끝나는 갈래). 그 리비전은 앱에서 고쳐 지정할 길이
-        없어 자동 갱신 사유 끝을 「…은 남겼습니다」 까지만 쓴다(검수 보드 sc-runner-word). 멈추지
-        않았으면 거짓이다."""
+        """푸는 길이 원천에서 새 코드로 등록인가 — 빈 경로 표 · 빈 계획 표 · 모듈수 · 표 자체가
+        깨진 꼴(`fix_hint` 가 「…새 코드로 등록하세요」 로 끝나는 갈래). 그 리비전은 앱에서 고쳐
+        지정할 길이 없어 자동 갱신 사유 끝을 「…은 남겼습니다」 까지만 쓴다(검수 보드
+        sc-runner-word). 멈추지 않았으면 거짓이다."""
         if not self.stopped:
             return False
         if self.empty or self.empty_plan or self.table == "RQ_MODULE":
@@ -177,19 +177,19 @@ class RegistrationCapacityCheck:
             return f"앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — {self._empty_fix()}"
         if self.empty_plan:
             return (
-                "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천에 계획 행을 넣어 다시 "
-                "등록하세요."
+                "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천에 계획 행을 넣어 새 "
+                "코드로 등록하세요."
             )
         table = self.table
         if table == "RQ_MODULE":
             return (
                 "모듈수(RQ_MODULE)는 앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천을 "
-                "고쳐 다시 등록하세요."
+                "고쳐 새 코드로 등록하세요."
             )
         if not self._cell_fixable():
             return (
                 "표 자체가 깨진 꼴(컬럼 · 월 형식 · 연결 키)이라 기준 정보 화면에서는 고칠 수 "
-                "없습니다 — 원천을 고쳐 다시 등록하세요."
+                "없습니다 — 원천을 고쳐 새 코드로 등록하세요."
             )
         tab = _EDIT_TABS.get(table or "")
         where = f"기준 정보 화면 {tab} 표" if tab else "기준 정보 화면"
@@ -202,10 +202,10 @@ class RegistrationCapacityCheck:
         """빈 경로 표를 원천에서 푸는 길. 셋이 함께 비지 않은 꼴은 파생에서 나오지 않아 까닭을
         단정하지 않는다."""
         if len(self.empty) < len(ROUTE_TABLES):
-            return "원천을 고쳐 다시 등록하세요."
+            return "원천을 고쳐 새 코드로 등록하세요."
         if self.blank_cs_routes:
-            return "원천 경로 행의 CS 를 채워 다시 등록하세요."
-        return "원천에 경로 행을 넣어 다시 등록하세요."
+            return "원천 경로 행의 CS 를 채워 새 코드로 등록하세요."
+        return "원천에 경로 행을 넣어 새 코드로 등록하세요."
 
     def _cell_fixable(self) -> bool:
         """기준 정보 편집표의 칸을 채우거나 고쳐 풀리는 꼴인가."""
