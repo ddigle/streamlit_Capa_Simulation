@@ -313,11 +313,13 @@ def select_schedule_rows(
     previously_scheduled: Collection[str],
     downtime_keys: Collection[str],
     new_keys: Collection[str],
+    included_keys: Collection[str] = (),
 ) -> pd.DataFrame:
     """일정 쪽 프레임에서 이번 리비전에 실제로 쓸 행을 고른다.
 
     「저장본에 일정 행이 있던 호기 ∪ 일정 일곱 칸에 값이 하나라도 있는 호기 ∪ 비가동이 있는 호기 ∪
-    새 호기」. 값 없는 일정 없음 호기는 행을 만들지 않는다 — 다음 읽기에서도 일정 없음이다.
+    새 호기 ∪ 넣으라고 한 호기(`included_keys` — 「이 시나리오에 넣기」)」. 값 없는 일정 없음 호기는
+    넣으라고 하지 않으면 행을 만들지 않는다 — 다음 읽기에서도 일정 없음이다.
     """
     frame = schedule.reset_index(drop=True)
     keys = frame[UNIT_KEY_COLUMN].astype("string")
@@ -327,6 +329,7 @@ def select_schedule_rows(
         | keys.isin(list(previously_scheduled))
         | keys.isin(list(downtime_keys))
         | keys.isin(list(new_keys))
+        | keys.isin(list(included_keys))
     )
     return frame.loc[wanted.fillna(False).to_numpy()].reset_index(drop=True)
 

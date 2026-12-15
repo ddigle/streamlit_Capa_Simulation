@@ -34,8 +34,9 @@
   `draftReopened` 로 싣는다(`reopen_after_others_save` — 지금 앱이 다음 조작에 다시 세우는 것과
   같은 때, 버림 알림 · 「다시 열었습니다」 한 번 · 작은 편집표 거절 글).
 - **op**(`POST /equipment/drafts/{id}/ops`): `apply_ops` 의 op 낱말(cell · paste · set · shift ·
-  delete · restore · revert · official · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄 payload ·
-  사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지 않는다).
+  delete · restore · revert · official · include · add · undo) 그대로 받고, 응답은 **바뀐 줄만**(줄
+  payload · 사라진 줄 · 옮김 지도 · 결과 글 · 수)이다(screens-equip 2-1 ⑨ — 칸마다 표 전체를 받지
+  않는다).
 - **저장**(`POST /equipment/drafts/{id}/save`): 지금 「리비전 저장」 콜백의 앞 판정(막는 수 · 고친
   것 없음)과 이 누름이 남의 저장을 처음 알아챘는지(다시 세우고 `common_conflict_reopened` 로 거절)
   뒤에 세 창구가 함께 쓰는 저장(`space_draft.save` — 지금 `save_equipment_buffer`: FAB 먼저 · 세 표
@@ -272,6 +273,7 @@ class EquipmentDraft:
             undo=tuple(held.undo),
             loaded=self.loaded,
             draft_seq=self.draft_seq,
+            included=held.included,
         )
 
     @state.setter
@@ -294,6 +296,7 @@ class EquipmentDraft:
             or held.pending_renames() != value.renames
             or dict(held.overlay) != dict(value.overlay)
             or not _same_steps(held.undo, value.undo)
+            or held.included != value.included
         )
         if any(new is not old for old, new in zip(held.frames, value.frames, strict=True)):
             # 표가 그대로인 쓰기(행 불러오기 등)는 표 묶음을 새로 짓지 않는다 — 편집본 수명 표지
@@ -302,6 +305,7 @@ class EquipmentDraft:
         held.renames = renames
         held.overlay = dict(value.overlay)
         held.undo = tuple(value.undo)
+        held.included = frozenset(value.included)
         self.loaded = tuple(value.loaded)
         if changed:
             held.bump()
@@ -384,6 +388,53 @@ def _who() -> tuple[str, str]:
 
 
 # --------------------------------------------------------------------------- 세우기
+def _include_fields(database: str, session: EquipmentSession) -> dict[str, Any]:
+    """표 조건 가운데 「일정 없음」 표지와 「이 시나리오에 넣기」 재료 — 이 시나리오에 일정 행이
+    없는 저장본 설비명과, 공식 설비 시나리오의 그 호기 일정 일곱 칸 · 비가동(호기 키로 맞댐). 일정
+    없이 연 세션은 모든 호기가 일정 없음이라 표지를 세우지 않는다. 공식 시나리오에서는 복사할 곳이
+    없어 빈 일정으로 넣는다."""
+    import pandas as pd
+
+    from capa_simulation.api.equipment_loader import confirmation_official
+    from capa_simulation.services.equipment_contract import (
+        EQUIPMENT_ID_COLUMN,
+        SCENARIO_SCHEDULE_COLUMNS,
+    )
+
+    snapshot = session.snapshot
+    names = frozenset() if snapshot is None or session.unmerged else snapshot.unscheduled_units
+    fields: dict[str, Any] = {"unscheduled": names, "include_cells": {}, "include_downtime": {}}
+    official = confirmation_official(database, session) if names else None
+    if snapshot is None or official is None:
+        return fields
+
+    def plain(value: Any) -> Any:
+        # 표 조건은 요청마다 같은지 견준다 — 결측(NA · NaT)은 견줄 수 있는 None 으로.
+        return None if value is None or bool(pd.isna(value)) else value
+
+    known = {key: name for name, key in official.unit_key_pairs}
+    here = {
+        known[key]: name
+        for name, key in snapshot.unit_key_pairs
+        if name in names and key in known and known[key] not in official.unscheduled_units
+    }
+    rows = official.equipment.loc[official.equipment[EQUIPMENT_ID_COLUMN].isin(list(here))]
+    for row in rows.to_dict(orient="records"):
+        fields["include_cells"][here[str(row[EQUIPMENT_ID_COLUMN])]] = tuple(
+            plain(row[column]) for column in SCENARIO_SCHEDULE_COLUMNS
+        )
+    events = official.downtime.loc[official.downtime[EQUIPMENT_ID_COLUMN].isin(list(here))]
+    for row in events.to_dict(orient="records"):
+        name = here[str(row[EQUIPMENT_ID_COLUMN])]
+        event = {
+            str(column): plain(value)
+            for column, value in row.items()
+            if column != EQUIPMENT_ID_COLUMN
+        }
+        fields["include_downtime"][name] = (*fields["include_downtime"].get(name, ()), event)
+    return fields
+
+
 def _session_fields(database: str, session: EquipmentSession, layout: Any) -> dict[str, Any]:
     """표 조건 가운데 세션 · 배치 판정(`layout` — `SpaceEditMode`)에서 나오는 칸 — 지금
     `equipment_master_tab.grid_context` 의 그 몫(잠금 글은 세션에서 — 낡음 · 일정 없이 엶 · 배치
@@ -416,6 +467,7 @@ def _session_fields(database: str, session: EquipmentSession, layout: Any) -> di
         "new_rows_locked": stale or session.unmerged,
         "official_places": _official_places_by_name(snapshot) if overlay else {},
         "official_cells": official_layout_cells(snapshot, official) if overlay else {},
+        **_include_fields(database, session),
     }
 
 
@@ -623,6 +675,7 @@ def build_view(
         alerts=confirmation_alerts(state.frames[1], official, state.renames.units, today),
         table_errors=table_errors,
         others=others,
+        included=state.included,
     )
     return build_grid_view(source, context)
 
@@ -662,10 +715,10 @@ def _snapshot_token(snapshot: Any) -> str | None:
 def follow_official(item: EquipmentDraft) -> bool:
     """가정 설비 시나리오 편집본이 볼 공식 스냅샷을 이 요청의 것으로 맞춘다 — 남이 공식 일정을
     저장해 공식 스냅샷이 바뀌었으면 일정 확인 재료(`official`)와 가정 배치 잠금 칸(`GridContext.
-    official_cells`)을 새 공식으로 바꾸고 참을 돌려준다(부르는 쪽이 표 모양을 다시 짓는다). 지금
-    앱은 회차마다 `official_snapshot_for` 를 다시 읽는다. 가정 쌍의 저장본 토큰은 그대로라 편집본
-    열쇠는 바꾸지 않는다(바꾸면 남의 저장으로 알아 저장 안 한 편집을 버린다). 부르는 쪽이 item.lock
-    을 든다."""
+    official_cells`) · 「이 시나리오에 넣기」 가 복사할 일정(`_include_fields`)을 새 공식으로 바꾸고
+    참을 돌려준다(부르는 쪽이 표 모양을 다시 짓는다). 지금 앱은 회차마다 `official_snapshot_for` 를
+    다시 읽는다. 가정 쌍의 저장본 토큰은 그대로라 편집본 열쇠는 바꾸지 않는다(바꾸면 남의 저장으로
+    알아 저장 안 한 편집을 버린다). 부르는 쪽이 item.lock 을 든다."""
     from dataclasses import replace
 
     if not item.session.is_assumption:
@@ -676,6 +729,8 @@ def follow_official(item: EquipmentDraft) -> bool:
     if _snapshot_token(official) == _snapshot_token(item.official):
         return False
     item.official = official
+    if item.context.unscheduled:
+        item.context = replace(item.context, **_include_fields(item.database, item.session))
     if item.context.official_cells:
         from capa_simulation.components.equipment_data_workspace import official_layout_cells
         from capa_simulation.persistence.equipment_cache import load_official_equipment_snapshot
@@ -1133,9 +1188,11 @@ def apply(item: EquipmentDraft, ops: Sequence[Mapping[str, Any]]) -> dict[str, A
                 if texts is not None:
                     kept = {"seq": item.draft_seq, "values": kept_draft(texts)}
         if result.changed:
-            if result.frames_changed[1] and not _layout_neutral(stamped):
+            # 「이 시나리오에 넣기」 는 일정 칸 · 비가동만 바꿔 배치 판정과 상관없다.
+            placing = [op for op in stamped if op.get("op") != "include"]
+            if result.frames_changed[1] and not _layout_neutral(placing):
                 # op 앞에 낸 그 요청의 판정으로 찍는다(지금 그 회차의 `layout`).
-                _stamp_if_layout_edited(item, stamped, item.layout)
+                _stamp_if_layout_edited(item, placing, item.layout)
             else:
                 # 배치에 닿지 않는 편집 — 배치 편집 판정 메모를 새 세대로 옮긴다(지금
                 # `carry_layout_memo` — 다음 판정이 편집본 전체를 다시 재지 않게, 개편 명세 8장).
@@ -1433,6 +1490,7 @@ def save(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
             }
         if (
             not overlay
+            and not state.included
             and buffer_matches_saved(state.saved, frames, state.renames)
             and not held.floor_values_pending()
             and held.fab is None

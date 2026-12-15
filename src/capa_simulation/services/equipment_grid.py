@@ -457,6 +457,10 @@ class GridContext:
       `official_places` 는 견줄 꼴(`CANVAS_DECIMALS` 반올림)이라 그대로 적으면 공식 좌표 10.25 가
       10.2 로 들어가 모듈 묶음 바둑판이 어긋난다. 「공식 자리로 되돌리기」 는 원래 값이 그 견줄 꼴과
       맞을 때 원래 값을 적고, 없거나 다르면(낡은 세션 등) 견줄 꼴을 적는다.
+    - `unscheduled` — 이 시나리오에 일정 행이 없는 저장본 설비명(새 화면만 채운다 — 비면 일정 없음
+      표지도 「이 시나리오에 넣기」 도 없다). `include_cells` 는 그 가운데 공식 일정이 있는 호기의
+      공식 일곱 칸, `include_downtime` 은 공식 비가동 줄(설비명 밖 다섯 칸)이다 — 「이 시나리오에
+      넣기」(`include` op)가 복사한다. 공식에도 일정이 없으면 열쇠가 없다.
     - `floor_canvases`·`today` — 저장 검증과 같은 인자(캔버스 밖·실적 > 오늘). 「새 호기」 칸의
       체크와 `add` op 가 규칙 표를 그 인자로 돌린다(개편 단계 C — 표의 칸 결과는 화면 쪽이 같은
       인자로 낸다).
@@ -473,6 +477,9 @@ class GridContext:
     floors_by_building: Mapping[str, tuple[str, ...]] | None = None
     official_places: Mapping[str, Place] = field(default_factory=dict)
     official_cells: Mapping[str, tuple[object, ...]] = field(default_factory=dict)
+    unscheduled: frozenset[str] = frozenset()
+    include_cells: Mapping[str, tuple[object, ...]] = field(default_factory=dict)
+    include_downtime: Mapping[str, tuple[Mapping[str, object], ...]] = field(default_factory=dict)
     floor_canvases: FloorCanvasMap = field(default_factory=dict)
     today: date | None = None
 
@@ -854,6 +861,8 @@ class GridSource:
     table_errors: Sequence[str] = ()
     others: str = ""
     texts: tuple[Sequence[Sequence[str]], Sequence[Sequence[str]]] | None = None
+    # 「이 시나리오에 넣기」 로 넣은 저장본 설비명(`GridState.included`).
+    included: frozenset[str] = frozenset()
     # 앞 회차 표 모양의 줄마다 「바뀐 칸」 재료(`GridView.changed_memo`) — 편집본 · 저장본 글 줄이
     # 같은 줄 객체면(`text_matrix_since` 는 안 바뀐 줄을 그대로 둔다) 견주지 않고 그 결과를 쓴다.
     changed_memo: ChangedMemo | None = None
@@ -883,6 +892,8 @@ class GridView:
     errors: tuple[tuple[str | None, str, str, str], ...]
     downtime: pd.DataFrame
     source: GridSource
+    # 일정 없음 줄의 표지 — 행 id → `SCHEDULE_NONE` · `SCHEDULE_INCLUDED`(`_schedule_marks`).
+    schedules: Mapping[str, str] = field(default_factory=dict)
     # 다음 회차 `GridSource.changed_memo` 로 넘길 이 회차의 줄마다 「바뀐 칸」 재료.
     changed_memo: ChangedMemo = field(default_factory=dict)
 
@@ -900,6 +911,37 @@ def _overlay_error(column: str, text: str, current_name: str, source: GridSource
         return message or "설비명을 다시 확인합니다"
     parsed = coerce_master_cell(column, text)
     return parsed.message if isinstance(parsed, CellParseError) else "값을 다시 확인합니다"
+
+
+# 일정 없음 줄의 표지 — 저장해도 이 시나리오에 들지 않는 줄, 넣기로 한 줄.
+SCHEDULE_NONE: Final = "none"
+SCHEDULE_INCLUDED: Final = "included"
+
+
+def _schedule_marks(
+    source: GridSource, context: GridContext, index: GridIndex, values: Mapping[str, Sequence[str]]
+) -> dict[str, str]:
+    """이 시나리오에 일정이 없는 살아 있는 줄의 표지. 일정 칸에 값을 적었거나 비가동이 있는 줄은
+    저장하면 스스로 들어가므로(`select_schedule_rows`) 표지가 없다 — 바뀐 칸이 이미 보인다."""
+    if not context.unscheduled:
+        return {}
+    downtime = source.frames[2]
+    held = (
+        {cell_text(name) for name in downtime[EQUIPMENT_ID_COLUMN].tolist()}
+        if EQUIPMENT_ID_COLUMN in downtime.columns
+        else set()
+    )
+    marks: dict[str, str] = {}
+    for row_id in index.live:
+        saved = index.saved_name(row_id)
+        if saved not in context.unscheduled:
+            continue
+        row = values[row_id]
+        if saved in source.included:
+            marks[row_id] = SCHEDULE_INCLUDED
+        elif row[NAME_INDEX] not in held and not any(row[spot] for spot in _SCENARIO_POSITIONS):
+            marks[row_id] = SCHEDULE_NONE
+    return marks
 
 
 def build_grid_view(source: GridSource, context: GridContext) -> GridView:
@@ -983,6 +1025,7 @@ def build_grid_view(source: GridSource, context: GridContext) -> GridView:
         errors=tuple(errors),
         downtime=source.frames[2],
         source=source,
+        schedules=_schedule_marks(source, context, index, values),
         changed_memo=memo,
     )
 
@@ -1122,6 +1165,9 @@ def _row_payload(view: GridView, row_id: str) -> dict[str, Any]:
     alert = view.alerts.get(row_id)
     if alert:
         row["alert"] = alert
+    schedule = view.schedules.get(row_id)
+    if schedule:
+        row["schedule"] = schedule
     return row
 
 
@@ -1444,6 +1490,37 @@ def _unit_group(view: GridView, row_id: str) -> dict[str, Any] | None:
     return {"name": name, "count": int(groups.eq(name).sum())}
 
 
+INCLUDE_TIP: Final = (
+    "공식 설비 시나리오의 이 호기 일정과 비가동을 복사해 넣습니다 — 이미 적은 칸은 그대로 두고, "
+    "리비전을 저장하면 이 시나리오에 듭니다"
+)
+INCLUDE_BLANK_TIP: Final = (
+    "공식 설비 시나리오에도 이 호기의 일정이 없어 빈 일정으로 넣습니다 — 리비전을 저장하면 이 "
+    "시나리오에 듭니다"
+)
+INCLUDE_OFFICIAL_TIP: Final = (
+    "이 호기를 빈 일정으로 이 시나리오에 넣습니다 — 리비전을 저장하면 이 시나리오에 듭니다"
+)
+
+
+def _include_detail(view: GridView, row_id: str, saved_name: str) -> dict[str, Any]:
+    """「호기 상세」 의 「이 시나리오에 넣기」 재료 — 이미 넣었나, 무엇이 들어가나(풍선), 잠긴
+    까닭(낡은 세션)."""
+    context = view.context
+    tip = (
+        INCLUDE_OFFICIAL_TIP
+        if context.official
+        else INCLUDE_TIP
+        if saved_name in context.include_cells
+        else INCLUDE_BLANK_TIP
+    )
+    return {
+        "done": view.schedules.get(row_id) == SCHEDULE_INCLUDED,
+        "tip": tip,
+        "lock": context.stale_lock,
+    }
+
+
 def detail_data(
     view: GridView,
     row_id: str | None,
@@ -1479,6 +1556,8 @@ def detail_data(
                 "text": official_place_words(place) if place is not None else "공식 자리",
                 "count": len(targets),
             }
+        if not deleted and saved_name in view.context.unscheduled:
+            unit["include"] = _include_detail(view, row_id, saved_name)
     return {
         "mode": "side",
         "panel": "detail",
@@ -1499,16 +1578,18 @@ def detail_data(
 
 @dataclass(frozen=True)
 class ChangeCounts:
-    """「저장 전 변경」 수 넷 — 고친 칸·새 호기·지울 호기·오류."""
+    """「저장 전 변경」 수 — 고친 칸·새 호기·지울 호기·오류와, 「이 시나리오에 넣기」 로 넣을
+    호기."""
 
     cells: int
     new: int
     deleted: int
     errors: int
+    included: int = 0
 
     @property
     def total(self) -> int:
-        return self.cells + self.new + self.deleted
+        return self.cells + self.new + self.deleted + self.included
 
 
 def change_counts(view: GridView) -> ChangeCounts:
@@ -1518,7 +1599,8 @@ def change_counts(view: GridView) -> ChangeCounts:
         if view.tags.get(row_id) != "new"
     )
     new = sum(1 for row_id in view.index.live if view.tags.get(row_id) == "new")
-    return ChangeCounts(cells, new, len(view.index.deleted), len(view.errors))
+    included = sum(1 for mark in view.schedules.values() if mark == SCHEDULE_INCLUDED)
+    return ChangeCounts(cells, new, len(view.index.deleted), len(view.errors), included)
 
 
 def changes_data(
@@ -1536,7 +1618,8 @@ def changes_data(
     for row_id in (*view.index.live, *view.index.deleted):
         tag = view.tags.get(row_id)
         changed = view.marks[row_id].changed
-        if not changed and tag is None:
+        included = view.schedules.get(row_id) == SCHEDULE_INCLUDED
+        if not changed and tag is None and not included:
             continue
         lines: list[list[str]] = []
         for position, before in sorted(changed.items()):
@@ -1549,6 +1632,8 @@ def changes_data(
         unit: dict[str, Any] = {"id": row_id, "name": view.names[row_id], "lines": lines}
         if tag:
             unit["tag"] = tag
+        elif included:
+            unit["tag"] = "included"
         units.append(unit)
     return {
         "mode": "side",
@@ -1561,6 +1646,7 @@ def changes_data(
             "new": counts.new,
             "deleted": counts.deleted,
             "errors": counts.errors,
+            **({"included": counts.included} if counts.included else {}),
         },
         "errors": errors,
         "moreErrors": max(len(view.errors) - CHANGE_ERROR_LIMIT, 0),
@@ -2007,6 +2093,7 @@ class UndoStep:
       (지운 새 호기). 되돌리면 그 자리에 다시 넣는다. 불러온 목록은 화면 조작(불러오기·빼기)으로도
       바뀌므로 사진으로 되돌리지 않는다.
     - `loaded`·`frames` — 통째 단계의 옛 불러온 목록·세 표(사진 그대로 되돌린다).
+    - `included` — 조작 앞의 「이 시나리오에 넣기」 호기(바뀌었을 때만).
     """
 
     label: str
@@ -2023,6 +2110,7 @@ class UndoStep:
     unloaded: tuple[tuple[int, str], ...] = ()
     loaded: tuple[str, ...] | None = None
     frames: Frames | None = None
+    included: frozenset[str] | None = None
 
 
 def undo_to_state(steps: Sequence[UndoStep]) -> tuple[dict[str, Any], ...]:
@@ -2046,6 +2134,7 @@ def undo_to_state(steps: Sequence[UndoStep]) -> tuple[dict[str, Any], ...]:
             "unloaded": step.unloaded,
             "loaded": step.loaded,
             "frames": step.frames,
+            "included": step.included,
         }
         for step in steps
     )
@@ -2095,6 +2184,7 @@ def undo_from_state(value: object) -> tuple[UndoStep, ...]:
                 unloaded=tuple(item.get("unloaded") or ()),
                 loaded=tuple(item["loaded"]) if isinstance(item.get("loaded"), tuple) else None,
                 frames=frames if isinstance(frames, tuple) and len(frames) == 3 else None,
+                included=item.get("included"),
             )
         )
     return tuple(steps)
@@ -2131,6 +2221,9 @@ class GridState:
     # 「새 호기」 칸 세션 초안 번호 — 그보다 작은 `draftSeq` 의 「호기 추가」 는 이미 넣었거나(두 번
     # 누름) 가져오기·「호기 추가」 뒤 바뀐 초안의 것이라 버린다(개편 명세 6-4).
     draft_seq: int = 0
+    # 「이 시나리오에 넣기」 로 넣은 저장본 설비명 — 공식에도 일정이 없으면 칸이 하나도 바뀌지 않아
+    # 표만 보고는 넣었는지 알 수 없다. 저장 요청(`include_units`)이 이 목록을 싣는다.
+    included: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -2226,9 +2319,20 @@ class _Work:
     added: list[tuple[str, str]] = field(default_factory=list)
     draft_seq: int = 0
     inserted: list[str] = field(default_factory=list)
+    included: frozenset[str] = frozenset()
+    included_changed: bool = False
 
     def index(self) -> GridIndex:
         return grid_index(self.master, self.saved[1], self.renames.units)
+
+    def include(self, names: frozenset[str]) -> frozenset[str] | None:
+        """넣을 호기 목록을 갈고 앞 목록을 돌려준다(그대로면 None — 역 patch 재료)."""
+        before = self.included
+        if names == before:
+            return None
+        self.included = names
+        self.included_changed = True
+        return before
 
     def say(self, text: str) -> None:
         """이번 op 의 결과 글."""
@@ -2246,12 +2350,26 @@ class _Patch:
     renames: PendingRenames | None = None
     moved: dict[str, str] = field(default_factory=dict)
     cells: int = 0
+    included: frozenset[str] | None = None
+    downtime_added: tuple[int, ...] = ()
+    downtime_removed: pd.DataFrame | None = None
 
     def step(self, label: str) -> UndoStep | None:
-        if not (self.master or self.downtime or self.overlay or self.renames is not None):
+        if not (
+            self.master
+            or self.downtime
+            or self.overlay
+            or self.renames is not None
+            or self.included is not None
+        ):
             return None
+        # 비가동 줄을 넣고 뺀 것은 늘 `included` 와 함께다. 갈래는 칸 단계 그대로 둔다 — 뺀 줄의
+        # 이름은 같은 단계가 되돌리는 이름이라, 이름도 함께 돌린 되돌리기가 저 자신을 버리지 않게.
         return UndoStep(
             label=label,
+            downtime_added=self.downtime_added,
+            downtime_removed=self.downtime_removed,
+            included=self.included,
             master=tuple((pos, col, old) for (pos, col), old in self.master.items()),
             downtime=tuple((pos, col, old) for (pos, col), old in self.downtime.items()),
             overlay=tuple(self.overlay.items()),
@@ -2634,6 +2752,9 @@ def _delete(work: _Work, ids: Sequence[str]) -> UndoStep | None:
             overlay_before[key] = work.overlay.pop(key)
             work.overlay_changed = True
     renames_before = work.renames
+    included_before = work.include(
+        work.included - {index.saved_name(row_id) or "" for row_id in removed_ids}
+    )
     remaining = {now: origin for now, origin in work.renames.units.items() if now not in names}
     if remaining != dict(work.renames.units):
         work.renames = PendingRenames(units=remaining, groups=dict(work.renames.groups))
@@ -2651,6 +2772,7 @@ def _delete(work: _Work, ids: Sequence[str]) -> UndoStep | None:
         overlay=tuple(overlay_before.items()),
         renames=renames_before if work.renames is not renames_before else None,
         unloaded=unloaded,
+        included=included_before,
     )
 
 
@@ -2790,6 +2912,8 @@ def _revert(work: _Work, patch: _Patch, row_id: str, column: str | None) -> _Rev
         else [c for c in EQUIPMENT_COLUMNS if c != EQUIPMENT_ID_COLUMN]
     )
     position = index.live[row_id]
+    if column is None:
+        _leave_scenario(work, patch, index.saved_name(row_id) or "", _unit_name(work, position))
     modules = _module_flags(work.master)
     siblings = _revert_siblings(work, index, position, saved_row, whole=column is None)
     result = _Reverted()
@@ -2822,6 +2946,30 @@ def _revert(work: _Work, patch: _Patch, row_id: str, column: str | None) -> _Rev
             _rename(work, patch, work.index(), row_id, origin)
             result.cells += 1
     return result
+
+
+def _downtime_marks(rows: Iterable[Mapping[Any, Any]]) -> set[tuple[str, str]]:
+    """비가동 줄의 (유형, 시작일) — 한 호기 안에서 같은 비가동인지 가린다."""
+    return {(cell_text(row.get("비가동유형")), cell_text(row.get("시작일"))) for row in rows}
+
+
+def _leave_scenario(work: _Work, patch: _Patch, saved_name: str, name: str) -> None:
+    """호기 통째 되돌리기가 「이 시나리오에 넣기」 도 되돌린다 — 넣을 목록에서 빼고, 넣을 때 복사한
+    공식 비가동 줄을 걷는다(남으면 비가동이 그 호기를 다시 이 시나리오에 끌어 온다). 이름을
+    되돌리기 앞에 부른다(비가동 줄은 지금 이름을 든다)."""
+    patch.included = work.include(work.included - {saved_name})
+    if patch.included is None:
+        return
+    copied = _downtime_marks(work.context.include_downtime.get(saved_name, ()))
+    owned = _downtime_mask(work.downtime, {name})
+    flags = [
+        mine and bool(_downtime_marks([row]) & copied)
+        for mine, row in zip(owned, work.downtime.to_dict(orient="records"), strict=True)
+    ]
+    if any(flags):
+        patch.downtime_removed = work.downtime.loc[flags].copy()
+        work.downtime = work.downtime.loc[[not flag for flag in flags]].reset_index(drop=True)
+        work.changed[2] = True
 
 
 def _revert_siblings(
@@ -2901,6 +3049,7 @@ def _apply_inverse(work: _Work, step: UndoStep) -> None:
             work.renames_changed = True
         if step.loaded is not None:
             work.loaded = list(step.loaded)
+        work.include(step.included or frozenset())
         return
     for position, column, old in step.master:
         if position < len(work.master) and column in work.master.columns:
@@ -2942,6 +3091,8 @@ def _apply_inverse(work: _Work, step: UndoStep) -> None:
     if step.renames is not None:
         work.renames = step.renames
         work.renames_changed = True
+    if step.included is not None:
+        work.include(step.included)
     for old, new in reversed(step.moved):
         work.loaded = [old if item == new else item for item in work.loaded]
         _note_move(work.moved, new, old)
@@ -3250,6 +3401,89 @@ def _official_values(work: _Work, name: str) -> tuple[object, ...]:
     return tuple(place)
 
 
+INCLUDED_TOAST: Final = "공식 일정으로 {count:,}대를 이 시나리오에 넣었습니다"
+INCLUDED_BLANK_TOAST: Final = "빈 일정으로 {count:,}대를 이 시나리오에 넣었습니다"
+INCLUDED_DOWNTIME_TAIL: Final = " · 비가동 {count:,}건"
+INCLUDED_BLANK_TAIL: Final = " · 공식에도 일정이 없는 {count:,}대는 빈 일정"
+# 기존설비 · 보관 호기는 반입일정이 비어도 보유로 센다(`equipment_availability` 의 보유 판정).
+INCLUDED_COUNTED_TAIL: Final = " · 날짜 없이 바로 셈에 드는 기존 · 보관 호기 {count:,}대"
+INCLUDED_NOTHING: Final = "고른 호기 가운데 일정 없음 호기가 없습니다"
+
+
+def _include_op(work: _Work, op: Mapping[str, Any]) -> UndoStep | None:
+    """「이 시나리오에 넣기」(`{"op": "include", "ids": [...]}`) — 일정 없음 호기를 공식 설비
+    시나리오의 그 호기 일정 일곱 칸 · 비가동으로 채워 넣는다(공식에도 없으면 빈 일정). 이미 적은 칸
+    (못 읽은 글 포함)과 같은 비가동(유형 · 시작일)은 그대로 둔다 — 사람이 친 값을 덮지 않는다. 낡은
+    세션은 일정 칸처럼 막는다."""
+    ids = _texts(op.get("ids"))
+    if ids is None:
+        work.refused += 1
+        return None
+    context = work.context
+    if context.stale_lock:
+        work.refused += len(ids)
+        work.say(context.stale_lock)
+        return None
+    index = work.index()
+    targets: dict[str, int] = {}
+    for row_id in dict.fromkeys(ids):
+        name = index.saved_name(row_id)
+        if row_id in index.live and name in context.unscheduled and name not in work.included:
+            targets[str(name)] = index.live[row_id]
+    if not targets:
+        work.refused += len(ids)
+        work.say(INCLUDED_NOTHING)
+        return None
+    patch = _Patch()
+    rows: list[dict[str, Any]] = []
+    held = work.downtime.to_dict(orient="records")
+    counted = 0
+    for saved_name, position in targets.items():
+        for column, value in zip(
+            SCENARIO_SCHEDULE_COLUMNS, context.include_cells.get(saved_name, ()), strict=False
+        ):
+            typed = cell_text(work.master.iat[position, _loc(work.master, column)])
+            if not typed and overlay_key(index.ids[position], column) not in work.overlay:
+                _set_master(work, patch, position, column, value)
+        name = _unit_name(work, position)
+        present = _downtime_marks(
+            row for row in held if cell_text(row.get(EQUIPMENT_ID_COLUMN)) == name
+        )
+        rows.extend(
+            {**row, EQUIPMENT_ID_COLUMN: name}
+            for row in context.include_downtime.get(saved_name, ())
+            if not _downtime_marks([row]) & present
+        )
+        counted += int(_counted_without_dates(work, position))
+    if rows:
+        start = len(work.downtime)
+        piece = pd.DataFrame(rows).reindex(columns=work.downtime.columns)
+        piece = piece.astype(work.downtime.dtypes.to_dict())
+        work.downtime = _insert_row(work.downtime, start, piece)
+        patch.downtime_added = tuple(range(start, start + len(piece)))
+        work.changed[2] = True
+    patch.included = work.include(work.included | set(targets))
+    blank = sum(1 for name in targets if name not in context.include_cells)
+    if blank == len(targets):
+        text = INCLUDED_BLANK_TOAST.format(count=len(targets))
+    else:
+        text = INCLUDED_TOAST.format(count=len(targets))
+        text += INCLUDED_DOWNTIME_TAIL.format(count=len(rows)) if rows else ""
+        text += INCLUDED_BLANK_TAIL.format(count=blank) if blank else ""
+    text += INCLUDED_COUNTED_TAIL.format(count=counted) if counted else ""
+    work.say(text)
+    return patch.step("이 시나리오에 넣기")
+
+
+def _counted_without_dates(work: _Work, position: int) -> bool:
+    """반입일정 없이도 넣는 순간 보유로 세는 호기인가(기존설비 · 보관유무 Y)."""
+    row = work.master.iloc[position]
+    return not cell_text(row.get(ARRIVAL_DATE_COLUMN)) and "Y" in (
+        cell_text(row.get("기존설비여부")),
+        cell_text(row.get(STORAGE_FLAG_COLUMN)),
+    )
+
+
 ADDED_TOAST: Final = "{name} 표 맨 위에 넣었습니다 (리비전 저장 때 함께 저장)"
 # 가정 설비 시나리오 편집 회차(설계 Q1) — 새 호기의 자리는 그 시나리오의 배치 차이로 가고 공식
 # 배치에서는 자리 없이(있는 묶음에 드는 모듈은 그 묶음의 동·층) 들어간다.
@@ -3401,6 +3635,7 @@ _OPS = {
     "restore": _restore_op,
     "revert": _revert_op,
     "official": _official_op,
+    "include": _include_op,
     "add": _add_op,
     "paste_new": _paste_new_op,
 }
@@ -3434,6 +3669,7 @@ def apply_ops(
         loaded=list(state.loaded),
         context=context,
         draft_seq=state.draft_seq,
+        included=state.included,
     )
     for op in ops:
         if op.get("base") != context.base:
@@ -3460,7 +3696,9 @@ def apply_ops(
         dropped = dropped_toast.format(count=work.dropped)
         work.toast = f"{work.toast} · {dropped}" if work.toast else dropped
     frames: Frames = (work.baseline, work.master, work.downtime)
-    changed = any(work.changed) or work.overlay_changed or work.renames_changed
+    changed = (
+        any(work.changed) or work.overlay_changed or work.renames_changed or work.included_changed
+    )
     new_state = GridState(
         frames=frames if changed else state.frames,
         saved=state.saved,
@@ -3468,6 +3706,7 @@ def apply_ops(
         overlay=work.overlay,
         undo=tuple(work.undo),
         loaded=tuple(work.loaded),
+        included=work.included,
     )
     return GridApplied(
         state=new_state,
@@ -3494,4 +3733,5 @@ def whole_step(label: str, state: GridState) -> UndoStep:
         overlay=tuple((key, text) for key, text in state.overlay.items()),
         renames=state.renames,
         loaded=state.loaded,
+        included=state.included,
     )

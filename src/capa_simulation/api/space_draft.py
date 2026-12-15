@@ -72,6 +72,8 @@ FAB_DISCARD_HINT: Final = (
     " FAB 대기분만 버리려면 Space 현황의 「저장 안 한 배치 변경」 › 「버리기」 › "
     "「FAB 배치만 버리기」 를 누르세요."
 )
+# 「이 시나리오에 넣기」 로 넣은 호기의 저장 결과 문장(새 화면에만 있는 조작이라 지금 앱 글이 없다).
+INCLUDED_SENTENCE: Final = " 일정 없음 호기 {count:,}대를 이 시나리오에 넣었습니다."
 REBUILT_MESSAGE: Final = (
     "다른 사용자가 설비 데이터를 저장해 저장하지 않은 배치 편집을 버렸습니다 — 최신 저장본으로 "
     "다시 세웠습니다."
@@ -152,6 +154,10 @@ class SpaceDraft:
     # n건」 으로 세고 「설비 마스터 다른 편집」 셈에서 뺀다. 편집본과 함께 버려지고(다시 세움 · 모두
     # 버리기 · 저장), 「배치 변경만 버리기」 는 남긴다(지금 `discard_layout_edits`).
     sheet_cells: frozenset[tuple[str, str]] = frozenset()
+    # 「이 시나리오에 넣기」 로 넣은 일정 없음 호기 — 저장본 설비명(호기 키는 `unit_keys` 가
+    # 잇는다). 공식에도 일정이 없는 호기는 세 표가 그대로라 이 목록이 유일한 고침이다. 저장 요청이
+    # 싣는다.
+    included: frozenset[str] = frozenset()
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -165,7 +171,9 @@ class SpaceDraft:
     def frames_changed(self) -> bool:
         from capa_simulation.services.space_layout_edit import buffer_matches_saved
 
-        return not buffer_matches_saved(self.saved, self.frames, self.pending_renames())
+        return bool(self.included) or not buffer_matches_saved(
+            self.saved, self.frames, self.pending_renames()
+        )
 
     def has_changes(self) -> bool:
         return self.frames_changed() or self.floor_values_pending() or self.fab is not None
@@ -589,6 +597,7 @@ def _cleared(held: SpaceDraft, *, fab: FabPending | None) -> SpaceDraft:
         undo_cleared=False,
         master_count=None,
         sheet_cells=frozenset(),
+        included=frozenset(),
     )
 
 
@@ -1469,6 +1478,7 @@ def _save_locked(
             floor_group_labels=labels,
             floor_stacks=stacks,
             expected_layout_role=_layout_role_of(draft, basis),
+            include_units=draft.included,
         )
         result = get_equipment_repository(database).save_equipment(request)
     except grades.REFUSALS:
@@ -1509,7 +1519,17 @@ def _save_locked(
                 )
             )
         else:
-            message = save_result_message(result, scenario_name=draft.scenario_name) + layouts + fab
+            included = (
+                INCLUDED_SENTENCE.format(count=result.included_units)
+                if result.included_units
+                else ""
+            )
+            message = (
+                save_result_message(result, scenario_name=draft.scenario_name)
+                + included
+                + layouts
+                + fab
+            )
         clear_equipment_snapshot_cache()
         if result.floor_values_written:
             clear_floor_layout_cache()

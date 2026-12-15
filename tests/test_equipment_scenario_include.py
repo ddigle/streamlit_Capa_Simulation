@@ -1,0 +1,454 @@
+# Purpose: 일정 없음 호기를 이 설비 시나리오에 넣는 표 조작 · 저장 · 새 서버 편집본 길을 지킨다.
+
+"""「이 시나리오에 넣기」 — 이 설비 시나리오에 일정이 없는 호기를 공식 일정으로 채워 넣는다.
+
+- **표 조작**(`equipment_grid` 의 `include` op) — 공식 일정 일곱 칸 · 비가동을 복사하고, 사람이 적은
+  칸은 덮지 않으며, 한 단계로 되돌아간다. 공식에도 없으면 칸이 하나도 안 바뀌므로 넣은 목록
+  (`GridState.included`)이 고침이다.
+- **저장**(`EquipmentSaveRequest.include_units`) — 일정 칸이 모두 비어도 일정 행을 만든다. 이
+  시나리오에만 넣는다.
+- **새 서버 편집본** — 저장 전 변경 · 미저장 셈 · 버리기 · 저장 결과가 그 목록을 안다.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pandas as pd
+import pytest
+from test_equipment_grid_ops import _apply, _id, _op, _saved, _state, _value
+from test_equipment_scenario_repository import (
+    OPERATIONS,
+    _clone,
+    _request,
+    _scenario,
+    _seeded,
+    _session,
+    _set,
+    _with_downtime,
+    _with_unit,
+)
+from test_equipment_scenario_repository import (
+    _value as _cell,
+)
+from test_web_equipment_scenario_tools import TAB, _get, _post, world  # noqa: F401
+
+from capa_simulation.persistence.equipment_cache import clear_equipment_snapshot_cache
+from capa_simulation.services import equipment_grid as eg
+from capa_simulation.services.equipment_contract import SCENARIO_SCHEDULE_COLUMNS
+
+SCHEDULE = list(SCENARIO_SCHEDULE_COLUMNS)
+ARRIVAL, QUAL = pd.Timestamp("2027-03-02"), pd.Timestamp("2027-04-15")
+OFFICIAL = dict(zip(SCHEDULE, (None, None, ARRIVAL, QUAL, None, None, "공식 메모"), strict=True))
+EVENT = {
+    "비가동유형": "PM",
+    "시작일": pd.Timestamp("2027-05-03"),
+    "종료일": pd.Timestamp("2027-05-07"),
+    "상세사유": "정기",
+    "비고": None,
+}
+
+
+# ── 표 조작 ───────────────────────────────────────────────────────────────────────────
+
+
+def _grid(*, official: bool = False, stale: str | None = None) -> tuple[eg.GridState, Any]:
+    """앞 두 호기가 일정 없음인 가정 시나리오 — 첫째만 공식 일정(비가동 1건)이 있다."""
+    saved = _saved()
+    master = saved[1].copy()
+    for column in SCHEDULE:
+        master.loc[[0, 1], column] = pd.NaT if column != "시나리오 메모" else pd.NA
+    names = [str(name) for name in master["설비명"].iloc[:2]]
+    downtime = saved[2].loc[~saved[2]["설비명"].isin(names)].reset_index(drop=True)
+    state = _state((saved[0], master, downtime))
+    return state, eg.GridContext(
+        base="tok#1",
+        scenario_name="셋업 실무",
+        official=official,
+        stale_lock=stale,
+        unscheduled=frozenset(names),
+        include_cells={} if official else {names[0]: tuple(OFFICIAL.values())},
+        include_downtime={} if official else {names[0]: (EVENT,)},
+    )
+
+
+def _view(state: eg.GridState, context: eg.GridContext) -> eg.GridView:
+    return eg.build_grid_view(
+        eg.GridSource(
+            frames=state.frames,
+            saved=state.saved,
+            renames=state.renames,
+            overlay=state.overlay,
+            included=state.included,
+        ),
+        context,
+    )
+
+
+def _same(left: eg.GridState, right: eg.GridState) -> None:
+    for before, after in zip(left.frames, right.frames, strict=True):
+        pd.testing.assert_frame_equal(before, after)
+    assert left.included == right.included
+
+
+def test_including_copies_the_official_dates_and_downtime_in_one_undoable_step() -> None:
+    state, context = _grid()
+    first, second = _id(state, 0), _id(state, 1)
+    assert _view(state, context).schedules == {first: "none", second: "none"}
+
+    result = _apply(state, _op("include", ids=[first, second]), context=context)
+
+    after = result.state
+    assert [_value(after, 0, name) for name in ("반입일정", "Qual일정")] == [ARRIVAL, QUAL]
+    assert _value(after, 0, "시나리오 메모") == "공식 메모"
+    assert after.frames[1].dtypes.equals(state.frames[1].dtypes)
+    added = after.frames[2].iloc[-1]
+    assert (added["설비명"], added["시작일"]) == (
+        state.frames[1].iloc[0]["설비명"],
+        EVENT["시작일"],
+    )
+    assert after.frames[2].dtypes.equals(state.frames[2].dtypes)
+    assert len(after.included) == 2
+    assert result.toast is not None and result.toast.startswith(
+        "공식 일정으로 2대를 이 시나리오에 넣었습니다 · 비가동 1건 · 공식에도 일정이 없는 1대는 빈"
+    )
+    view = _view(after, context)
+    assert view.schedules == {first: "included", second: "included"}
+    counts = eg.change_counts(view)
+    assert (counts.cells, counts.included, counts.total) == (3, 2, 5)
+    changes = eg.changes_data(view)
+    assert changes["counts"]["included"] == 2
+    # 칸이 하나도 안 바뀐 둘째 호기도 「저장 전 변경」 에 선다.
+    assert [(unit["tag"], len(unit["lines"])) for unit in changes["units"]] == [
+        ("included", 3),
+        ("included", 0),
+    ]
+
+    undone = _apply(after, _op("undo", seq=2), context=context)
+    _same(undone.state, state)
+
+
+def test_a_blank_include_is_a_change_on_its_own() -> None:
+    state, context = _grid(official=True)
+    result = _apply(state, _op("include", ids=[_id(state, 0)]), context=context)
+    assert result.changed
+    for before, after in zip(state.frames, result.state.frames, strict=True):
+        pd.testing.assert_frame_equal(before, after)
+    assert result.toast is not None
+    assert result.toast.startswith("빈 일정으로 1대를 이 시나리오에 넣었습니다")
+    _same(_apply(result.state, _op("undo", seq=2), context=context).state, state)
+
+
+def test_typed_cells_and_the_same_downtime_are_not_overwritten() -> None:
+    state, context = _grid()
+    row = _id(state, 0)
+    name = str(state.frames[1].iloc[0]["설비명"])
+    typed = _apply(
+        state,
+        _op("cell", id=row, col="Qual일정", text="2027-06-01"),
+        _op("cell", seq=2, id=row, col="반입일정", text="3월쯤"),
+        context=context,
+    ).state
+    own = pd.DataFrame([{"설비명": name, **EVENT, "상세사유": "내가 적은 것"}])
+    downtime = pd.concat([typed.frames[2], own.astype(typed.frames[2].dtypes)], ignore_index=True)
+    typed = eg.replace(typed, frames=(typed.frames[0], typed.frames[1], downtime))
+
+    result = _apply(typed, _op("include", seq=3, ids=[row]), context=context)
+
+    assert _value(result.state, 0, "Qual일정") == pd.Timestamp("2027-06-01")
+    assert result.state.overlay[eg.overlay_key(row, "반입일정")] == "3월쯤"
+    assert pd.isna(_value(result.state, 0, "반입일정"))
+    assert _value(result.state, 0, "시나리오 메모") == "공식 메모"
+    assert len(result.state.frames[2]) == len(downtime)
+
+
+def test_rows_that_join_by_their_own_values_carry_no_mark() -> None:
+    """일정 칸에 값을 적은 호기는 저장하면 스스로 들어간다 — 「일정 없음」 을 세우지 않는다."""
+    state, context = _grid()
+    row = _id(state, 0)
+    typed = _apply(state, _op("cell", id=row, col="반입일정", text="2027-06-01"), context=context)
+    assert row not in _view(typed.state, context).schedules
+
+
+def test_reverting_a_unit_takes_it_out_again_with_the_copied_downtime() -> None:
+    state, context = _grid()
+    rows = [_id(state, 0), _id(state, 1)]
+    included = _apply(state, _op("include", ids=rows), context=context).state
+    renamed = _apply(
+        included, _op("cell", seq=2, id=rows[0], col="설비명", text="DEMO-RENAMED"), context=context
+    ).state
+
+    back = _apply(renamed, _op("revert", seq=3, id=rows[0], col=None), context=context)
+
+    assert back.state.included == included.included - {str(state.saved[1].iloc[0]["설비명"])}
+    pd.testing.assert_frame_equal(back.state.frames[2], state.frames[2])
+    assert back.state.frames[1].iloc[0]["설비명"] == state.frames[1].iloc[0]["설비명"]
+    _same(_apply(back.state, _op("undo", seq=4), context=context).state, renamed)
+    # 아무것도 복사하지 않은 호기도 그 단추로 빠진다.
+    both = _apply(back.state, _op("revert", seq=4, id=rows[1], col=None), context=context)
+    assert both.changed and both.state.included == frozenset()
+
+
+def test_deleting_an_included_unit_drops_it_from_the_list() -> None:
+    state, context = _grid()
+    row = _id(state, 0)
+    included = _apply(state, _op("include", ids=[row]), context=context).state
+    gone = _apply(included, _op("delete", seq=2, ids=[row]), context=context).state
+    assert gone.included == frozenset()
+    _same(_apply(gone, _op("undo", seq=3), context=context).state, included)
+
+
+def test_a_stale_session_refuses_and_says_why() -> None:
+    state, context = _grid(stale="더 새 리비전이 있습니다")
+    row = _id(state, 0)
+    result = _apply(state, _op("include", ids=[row]), context=context)
+    assert not result.changed and result.refused == 1
+    assert result.toast == "더 새 리비전이 있습니다"
+    unit = eg.detail_data(_view(state, context), row)["unit"]
+    assert unit["include"]["lock"] == "더 새 리비전이 있습니다"
+
+
+def test_units_that_already_have_a_schedule_are_left_alone() -> None:
+    state, context = _grid()
+    result = _apply(state, _op("include", ids=[_id(state, 3), "s:없는 호기"]), context=context)
+    assert not result.changed and result.refused == 2
+    assert "include" not in eg.detail_data(_view(state, context), _id(state, 3))["unit"]
+
+
+def test_existing_and_stored_units_without_a_date_are_named_in_the_result() -> None:
+    """기존설비 · 보관 호기는 반입일정이 비어도 넣는 순간 보유로 센다."""
+    state, context = _grid(official=True)
+    master = state.frames[1].copy()
+    master.loc[0, ["기존설비여부", "보관유무"]] = ["Y", "N"]
+    master.loc[1, ["기존설비여부", "보관유무"]] = ["N", "N"]
+    state = eg.replace(state, frames=(state.frames[0], master, state.frames[2]))
+    result = _apply(state, _op("include", ids=[_id(state, 0), _id(state, 1)]), context=context)
+    assert result.toast is not None
+    assert result.toast.endswith("· 날짜 없이 바로 셈에 드는 기존 · 보관 호기 1대")
+
+
+def test_the_current_app_grid_data_is_untouched() -> None:
+    """지금 앱은 일정 없음 재료를 넘기지 않는다 — 표 · 상세 · 변경 재료에 새 칸이 없다."""
+    state, _context = _grid()
+    view = _view(state, eg.GridContext(base="tok#1"))
+    row = _id(state, 0)
+    assert "schedule" not in eg.grid_data(view, [row])["rows"][0]
+    assert "include" not in eg.detail_data(view, row)["unit"]
+    assert set(eg.changes_data(view)["counts"]) == {"cells", "new", "deleted", "errors"}
+
+
+# ── 저장 ──────────────────────────────────────────────────────────────────────────────
+
+
+def _with_missing_units(repository: Any) -> str:
+    """「셋업 실무」 를 만든 뒤 공식에만 EQ-LATE(비가동 1건) 를 넣는다 — 그 시나리오에서 일정
+    없음."""
+    setup = str(_clone(repository).equipment_scenario_id)
+    session = _session(repository)
+    repository.save_equipment(
+        _request(
+            session,
+            equipment=_with_unit(session.equipment, "EQ-LATE", 85),
+            downtime=_with_downtime(session.downtime, "EQ-LATE", "PM", "2027-05-03"),
+            propagate_new_units=False,
+            propagate_new_downtime=False,
+        )
+    )
+    clear_equipment_snapshot_cache()
+    assert _session(repository, setup).unscheduled_units == {"EQ-LATE"}
+    return setup
+
+
+def test_an_included_unit_joins_even_with_an_empty_schedule(tmp_path: Any) -> None:
+    repository = _seeded(tmp_path)
+    setup = _with_missing_units(repository)
+    session = _session(repository, setup)
+
+    untouched = repository.save_equipment(_request(session, setup))
+    result = repository.save_equipment(
+        _request(session, setup, include_units=frozenset({"EQ-LATE", "EQ-01", "없는 호기"}))
+    )
+
+    assert untouched.schedule is None
+    assert result.common is None and result.schedule is not None
+    assert result.included_units == 1
+    after = _session(repository, setup)
+    assert after.unscheduled_units == frozenset()
+    assert pd.isna(_cell(after, "EQ-LATE", "반입일정"))
+
+
+def test_what_is_included_here_does_not_spread_to_other_scenarios(tmp_path: Any) -> None:
+    """복사한 공식 비가동은 새 비가동이 아니다 — 그 호기 일정이 있는 다른 시나리오에 함께 들지
+    않는다."""
+    repository = _seeded(tmp_path)
+    setup = _with_missing_units(repository)
+    official = repository.latest_equipment_release()
+    assert official is not None
+    other = repository.clone_equipment_scenario(
+        official.schedule_revision_id, name="비가동 뺀 안", created_by=None
+    ).equipment_scenario_id
+    held = _session(repository, other)
+    repository.save_equipment(
+        _request(held, other, downtime=held.downtime.loc[held.downtime["설비명"].ne("EQ-LATE")])
+    )
+    session = _session(repository, setup)
+
+    result = repository.save_equipment(
+        _request(
+            session,
+            setup,
+            downtime=_with_downtime(session.downtime, "EQ-LATE", "PM", "2027-05-03"),
+            include_units=frozenset({"EQ-LATE"}),
+        )
+    )
+
+    assert result.propagated == ()
+    assert "EQ-LATE" not in set(_session(repository, other).downtime["설비명"])
+    assert "EQ-LATE" in set(_session(repository, setup).downtime["설비명"])
+
+
+def test_including_a_blank_schedule_is_a_managers_write(tmp_path: Any) -> None:
+    from capa_simulation.auth import grades
+
+    repository = _seeded(tmp_path)
+    setup = _with_missing_units(repository)
+    session = _session(repository, setup)
+    grades.install_caller_source(lambda: grades.Caller(grades.EDITOR))
+    try:
+        with pytest.raises(grades.GradeDenied):
+            repository.save_equipment(
+                _request(session, setup, include_units=frozenset({"EQ-LATE"}))
+            )
+    finally:
+        grades.install_caller_source(None)
+    assert _scenario(repository, setup).revision_count == 1
+
+
+# ── 새 서버 편집본 ────────────────────────────────────────────────────────────────────
+
+
+def _opened(app: Any, repository: Any, scenario: str) -> tuple[str, dict[str, Any]]:
+    pair = f"{scenario}:{_scenario(repository, scenario).latest_schedule_revision_id}"
+    status, answer = _post(app, "/equipment/drafts", {}, eq=pair)
+    assert status == 200, answer
+    draft = answer["data"]
+    ids = draft["loader"]["unscheduledIds"]
+    status, answer = _post(
+        app,
+        f"/equipment/drafts/{draft['draft_id']}/load",
+        {"kind": "conditions", "ids": ids, "missing": [], "label": "일정 없음"},
+        eq=pair,
+    )
+    assert status == 200, answer
+    return pair, answer["data"]
+
+
+def _ops(app: Any, pair: str, draft: str, *ops: dict[str, Any]) -> dict[str, Any]:
+    status, answer = _post(app, f"/equipment/drafts/{draft}/ops", {"ops": list(ops)}, eq=pair)
+    assert status == 200, answer
+    data: dict[str, Any] = answer["data"]
+    return data
+
+
+def test_the_draft_marks_includes_and_saves_the_unit(world: Any) -> None:  # noqa: F811
+    app, repository = world
+    setup = _with_missing_units(repository)
+    pair, draft = _opened(app, repository, setup)
+    assert draft["result"]["text"].startswith("일정 없음 — 1대를 새로 불러왔습니다")
+    (row,) = draft["grid"]["rows"]
+    assert (row["id"], row["schedule"]) == ("s:EQ-LATE", "none")
+
+    answer = _ops(app, pair, draft["draft_id"], {"op": "include", "ids": [row["id"]]})
+
+    assert answer["toast"].startswith("공식 일정으로 1대를 이 시나리오에 넣었습니다 · 비가동 1건")
+    assert answer["rows"][0]["schedule"] == "included"
+    assert answer["loader"]["unscheduledIds"] == []
+    assert answer["tableChanged"] is True
+    assert answer["summary"]["pending"] > 0
+    assert _get(app, "/equipment-scenarios/unsaved", pair)["unsaved"] is True
+
+    status, saved = _post(
+        app, f"/equipment/drafts/{draft['draft_id']}/save", {"note": "넣음"}, eq=pair
+    )
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    assert "일정 없음 호기 1대를 이 시나리오에 넣었습니다." in saved["data"]["message"]
+    after, official = _session(repository, setup), repository.load_official_snapshot()
+    assert official is not None and after.unscheduled_units == frozenset()
+    for column in SCHEDULE:
+        left, right = _cell(after, "EQ-LATE", column), _cell(official, "EQ-LATE", column)
+        assert (pd.isna(left) and pd.isna(right)) or left == right
+    assert _scenario(repository, OPERATIONS).revision_count == 3
+
+
+def test_a_blank_include_alone_is_unsaved_saved_and_discarded(world: Any) -> None:  # noqa: F811
+    """공식에도 일정이 없으면 칸이 하나도 안 바뀐다 — 그래도 미저장이고, 저장되고, 버려진다."""
+    app, repository = world
+    setup = _with_missing_units(repository)
+    # 공식에서 그 호기 일정 칸을 비워도 공식에는 일정 행이 남는다 — 빈 일곱 칸이 복사된다.
+    session = _session(repository)
+    blank = session.equipment
+    for column in SCHEDULE:
+        blank = _set(blank, "EQ-LATE", column, None)
+    repository.save_equipment(
+        _request(
+            session,
+            equipment=blank,
+            downtime=session.downtime.loc[session.downtime["설비명"].ne("EQ-LATE")],
+        )
+    )
+    clear_equipment_snapshot_cache()
+    pair, draft = _opened(app, repository, setup)
+    include = {"op": "include", "ids": ["s:EQ-LATE"]}
+
+    answer = _ops(app, pair, draft["draft_id"], include)
+    assert (answer["summary"]["cells"], answer["summary"]["pending"]) == (0, 1)
+    assert _get(app, "/equipment-scenarios/unsaved", pair)["count"] == 1
+    status, _answer = _post(app, f"/equipment/drafts/{draft['draft_id']}/discard", {}, eq=pair)
+    assert status == 200
+    assert _get(app, "/equipment-scenarios/unsaved", pair)["unsaved"] is False
+
+    _ops(app, pair, draft["draft_id"], include)
+    _status, saved = _post(app, f"/equipment/drafts/{draft['draft_id']}/save", {}, eq=pair)
+    assert saved["data"]["saved"] is True, saved
+    assert _session(repository, setup).unscheduled_units == frozenset()
+
+
+def test_someone_elses_save_tells_that_the_include_was_dropped(world: Any) -> None:  # noqa: F811
+    from capa_simulation.api import space_draft
+
+    app, repository = world
+    setup = _with_missing_units(repository)
+    pair, draft = _opened(app, repository, setup)
+    _ops(app, pair, draft["draft_id"], {"op": "include", "ids": ["s:EQ-LATE"]})
+    held = space_draft.peek("", TAB)
+    assert held is not None and held.included == {"EQ-LATE"}
+    session = _session(repository)
+    repository.save_equipment(
+        _request(session, equipment=_set(session.equipment, "EQ-01", "담당자", "담당Q"))
+    )
+    clear_equipment_snapshot_cache()
+
+    answer = _ops(
+        app, pair, draft["draft_id"], {"op": "cell", "id": "s:EQ-01", "col": "담당자", "text": "Z"}
+    )
+
+    assert "설비 편집(설비 마스터·Space 배치)을 버리고" in answer["draftReopened"]["notice"]
+    (row,) = answer["draftReopened"]["grid"]["rows"]
+    assert row["schedule"] == "none"
+
+
+def test_the_copied_schedule_follows_a_new_official_one(world: Any) -> None:  # noqa: F811
+    """편집본을 연 뒤 공식 일정이 바뀌었으면 넣는 순간의 공식을 복사한다."""
+    app, repository = world
+    setup = _with_missing_units(repository)
+    pair, draft = _opened(app, repository, setup)
+    session = _session(repository)
+    repository.save_equipment(
+        _request(session, equipment=_set(session.equipment, "EQ-LATE", "Qual일정", "2027-09-09"))
+    )
+    clear_equipment_snapshot_cache()
+
+    answer = _ops(app, pair, draft["draft_id"], {"op": "include", "ids": ["s:EQ-LATE"]})
+
+    lines = answer["changes"]["units"][0]["lines"]
+    assert ["Qual일정", "scenario", "", "2027-09-09"] in lines
