@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기(사람 누르기 포함) · 키와 조작 모드 차례(꾸미기 > 앉음 > 걷기)를 맡는다.
+// Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기(사람 누르기 포함) · 키와 조작 모드 차례(꾸미기 > 놀이에서 내 차례 > 앉음 > 걷기)를 맡는다.
 import { PAL } from './palette.js';
 import { $, clamp, bridgeCall } from './base.js';
 import { BRIDGE, S, TOOLS, SC, cv, V, UI } from './state.js';
@@ -6,6 +6,7 @@ import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit,
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
+import { askPlay, tableMate } from './feats/play.js';
 import { seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
 import { DOOR_FRONT } from './rules/house.js';
@@ -134,8 +135,9 @@ function doTool(tx, ty) {
   }
   return true;
 }
-// 조작 모드 차례 — 꾸미기 > 앉음 > 걷기. Space · E 는 꾸미는 동안 보는 쪽 앞 칸의 가구를 집고(의자 앞이어도 앉지 않음 — 들고 있으면 아무것도 하지 않음),
-// 앉은 동안은 일어서고, 서 있으면 밭 · 쓸 거리 · 자리 차례로 앞의 것을 쓴다
+// 조작 모드 차례 — 꾸미기 > 놀이(판을 펼쳐 두고 내가 낼 차례 — 그 글쇠는 feats/play.js 의 UI.playKey 가 먼저 쓴다) > 앉음 > 걷기. Space · E 는 꾸미는 동안
+// 보는 쪽 앞 칸의 가구를 집고(의자 앞이어도 앉지 않음 — 들고 있으면 아무것도 하지 않음), 앉은 동안은 놀이 탁자 맞은편에 사람이 있으면 같이 놀기, 없으면 일어서고,
+// 서 있으면 밭 · 쓸 거리 · 자리 차례로 앞의 것을 쓴다
 const mode = () => (S.deco.on ? 'deco' : S.me.po ? 'sit' : 'walk');
 function actFront() {
   const m = mode();
@@ -143,7 +145,7 @@ function actFront() {
     if (!S.deco.hold && S.scene === SC.h && S.owner === S.sid) { const [mx, my] = meTile(), v = DIRV[S.me.dir]; decoClick(mx + v[0], my + v[1]); }
     return;
   }
-  if (m === 'sit') { standUp(); return; }
+  if (m === 'sit') { const e = tableMate(); if (e) askPlay(e); else standUp(); return; }
   const [tx, ty] = cursorTile();
   if (doTool(tx, ty)) return;
   const a = nearestAct(); if (a) { openAct(a.act); return; }
@@ -206,6 +208,7 @@ export function bindInput() {
     const tag = ev.target && ev.target.tagName;
     if (tag === 'BUTTON' && (ev.code === 'Space' || ev.code === 'Enter')) return;
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (UI.playKey(ev)) return;
     if (UI.talkKey(ev)) return;
     const k = ev.code;
     if (MOVE[k]) { keys.add(k); ev.preventDefault(); }
@@ -215,8 +218,8 @@ export function bindInput() {
     else if (/^Digit[1-6]$/.test(k)) setTool(+k.slice(5) - 1);
     else if (k === 'KeyR' && S.deco.hold) S.deco.hold.r ^= 1;
     else if ((k === 'Delete' || k === 'Backspace') && S.deco.hold) { ev.preventDefault(); stow(); }
-    // Esc 는 맨 위 하나만 — 사람 카드 → 들기 취소 → 꾸미기 끔 → 출석 카드. 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
-    else if (k === 'Escape') { if (UI.cardOpen()) { ev.preventDefault(); UI.cardClose(true); } else if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } else if (UI.stampEsc && UI.stampEsc()) ev.preventDefault(); }
+    // Esc 는 맨 위 하나만 — 사람 카드 → 놀이 판 접기 → 들기 취소 → 꾸미기 끔 → 출석 카드. 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
+    else if (k === 'Escape') { if (UI.cardOpen()) { ev.preventDefault(); UI.cardClose(true); } else if (UI.playEsc()) ev.preventDefault(); else if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } else if (UI.stampEsc && UI.stampEsc()) ev.preventDefault(); }
   });
   addEventListener('keyup', (ev) => keys.delete(ev.code));
   addEventListener('blur', () => keys.clear());

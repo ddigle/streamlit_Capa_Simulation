@@ -104,7 +104,7 @@ export type TransportDeps = {
 }
 
 /** 이 화면이 아는 기능 이름표 — 그 기능을 짓는 단계가 이름을 더한다(허브 api/community.py CAPS 와 같은 이름). */
-export const CAPS: readonly string[] = ['delta', 'dm']
+export const CAPS: readonly string[] = ['delta', 'dm', 'play']
 /** 모르는 사람의 바뀐 칸을 받았을 때 전부를 다시 청하는 사이(허브도 사람마다 이 사이로 받는다). */
 export const FULL_GAP_MS = 10_000
 

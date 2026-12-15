@@ -82,6 +82,10 @@ run(async () => {
     D.readTalk(b, t.id); got.push(['open', t.unread, D.unreadOf(b)]);
     hear('a', 90000); hear('a', 90001, false);
     out.heard = got;
+    // 놀이 판 아래에 펼쳐 둔 상대의 말 — 보고 있는 대화와 같이 수 · 알림이 없다
+    const c = D.newBook(); c.near = 'a'; const near = D.addHeard(c, 'a', '가', 'm', 0, true);
+    D.addHeard(c, 'b', '나', 'm', 0, true);
+    out.near = [near.toast, near.talk.unread, D.unreadOf(c)];
     for (let k = 0; k < 60; k++) D.addHeard(b, 'b', 'b', 'n' + k, 100000 + k, true);
     const n = D.talkBy(b, 'b');
     out.lines = [n.lines.length, n.lines[0].m, n.lines[39].m, n.unread];
@@ -450,6 +454,11 @@ def test_heard_lines_count_and_tell_once_in_twenty_seconds(rules: dict[str, Any]
         [True, 1, 2],
     ]
     assert rules["lines"] == [40, "n20", "n59", 40]
+
+
+def test_the_talk_under_a_game_board_counts_as_seen(rules: dict[str, Any]) -> None:
+    """놀이 판 아래에 펼쳐 둔 상대의 말은 수 · 알림이 없고, 다른 사람의 말은 센다."""
+    assert rules["near"] == [False, 0, 1]
 
 
 def test_eight_talks_keep_the_open_one(rules: dict[str, Any]) -> None:

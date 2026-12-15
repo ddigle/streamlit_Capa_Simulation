@@ -10,8 +10,8 @@ export const SET_TOKENS = 10, SET_REFILL = 1100;
 // ---- 대화 묶음 ---------------------------------------------------------------
 // 글은 메모리에만 둔다. 대화 하나 = { id: 화면이 쥐는 열쇠, by · name: 상대, hub: 그 by 를 안 서버, lines, unread: 안 읽은 수, draft: 쓰던 글, at: 마지막으로 오간
 // 때, gone: 마을을 떠난 때(있으면 null), told: 마지막 알림 때 }. open 은 지금 보고 있는 대화의 id(없으면 0), hub 는 지금 서버를 가르는 내 사람 열쇠(서버가 다시
-// 뜨면 모두의 열쇠가 바뀐다), cut 은 연결이 끊긴 때(이어져 있으면 null)
-export const newBook = () => ({ talks: [], last: 0, open: 0, hub: null, cut: null });
+// 뜨면 모두의 열쇠가 바뀐다), cut 은 연결이 끊긴 때(이어져 있으면 null), near 는 놀이 판 아래에 대화를 펴 둔 상대의 열쇠(없으면 null — 보던 대화와 같이 읽은 것으로 친다)
+export const newBook = () => ({ talks: [], last: 0, open: 0, hub: null, cut: null, near: null });
 export const talkOf = (book, id) => book.talks.find((t) => t.id === id) || null;
 export const talkBy = (book, by) => book.talks.find((t) => t.by === by) || null;
 export const unreadOf = (book) => book.talks.reduce((n, t) => n + t.unread, 0);
@@ -41,7 +41,7 @@ export const addSent = (t, i, m, now) => addLine(t, { i, mine: true, m, st: 'sen
 // 온 말 — 보고 있지 않은 대화면(here 거짓 — 화면이 숨었으면 펼친 대화도) 안 읽은 수를 올리고, 그 대화에서 20초 안에 알리지 않았으면 toast 참
 export function addHeard(book, by, name, m, now, here) {
   const t = talkWith(book, by, name, now); addLine(t, { i: null, mine: false, m, st: 'got', code: null, at: now });
-  if (here && book.open === t.id) return { talk: t, toast: false };
+  if (here && (book.open === t.id || book.near === by)) return { talk: t, toast: false };
   t.unread = Math.min(LINES, t.unread + 1);
   const toast = t.told === null || now - t.told >= TOAST_GAP; if (toast) t.told = now;
   return { talk: t, toast };
