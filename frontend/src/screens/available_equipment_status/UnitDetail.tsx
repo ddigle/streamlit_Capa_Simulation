@@ -10,6 +10,7 @@ import { send } from './api.ts'
 import { lockOf } from './MasterGrid.tsx'
 import { DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type DetailPayload, type DetailUnit, type MasterColumn } from './masterTypes.ts'
 import './card.css'
+import { SmallTable } from '../../ui/kit/SmallTable.tsx'
 
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
@@ -106,24 +107,7 @@ function DetailBody(props: { data: DetailPayload; unit: DetailUnit; onOps: Ops; 
           </span>
         </h4>
         {unit.downtime.length ? (
-          <table className="eqm-mini">
-            <thead>
-              <tr>
-                {['유형', '시작일', '종료일', '상세사유'].map((label) => (
-                  <th key={label}>{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {unit.downtime.map((line, index) => (
-                <tr key={index}>
-                  {line.map((value, at) => (
-                    <td key={at}>{value}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <SmallTable look="mini" columns={['유형', '시작일', '종료일', '상세사유']} rows={unit.downtime} />
         ) : (
           <span className="eqm-muted">{MT.none}</span>
         )}

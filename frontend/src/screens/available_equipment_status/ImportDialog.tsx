@@ -10,6 +10,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
+import { SmallTable } from '../../ui/kit/SmallTable.tsx'
 import { Checkbox, Metric, Select, StButton, TextArea } from '../../ui/stlike/stlike.tsx'
 import { isDraftMoved, reopenedRefusal, SCREEN } from './api.ts'
 import {
@@ -269,28 +270,7 @@ export function ImportDialog(props: { open: boolean; draftId: string | null; onC
                 <Metric key={metric.label} label={metric.label} value={metric.value} />
               ))}
             </div>
-            <div className="eq-import-scroll">
-              <table className="eq-import-table">
-                <thead>
-                  <tr>
-                    {review.changes.columns.map((column) => (
-                      <th key={column} scope="col">
-                        {column}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {review.changes.rows.map((row, index) => (
-                    <tr key={index}>
-                      {row.map((cell, column) => (
-                        <td key={column}>{cell}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SmallTable look="import" columns={review.changes.columns} rows={review.changes.rows} />
           </section>
         ) : null}
       </div>

@@ -11,6 +11,7 @@ import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Popover } from '../ui/kit/Popover.tsx'
+import { SmallTable } from '../ui/kit/SmallTable.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -47,9 +48,22 @@ const ROWS: [string, number[]][] = [
   ['DEMO-PROC-C', [112.0, 109.6, 107.4, 105.9]],
 ]
 
-function Table(props: { edit?: boolean }) {
+/** 읽기 표 겉 — 공용 작은 표(K3 small) 그대로. */
+function ReadTable(props: { row?: 'compact' | 'regular' | 'relaxed'; label?: string }) {
   return (
-    <div className="kx-table" aria-label={props.edit ? '편집 표 견본' : '읽기 표 견본'}>
+    <SmallTable
+      label={props.label ?? '읽기 표 견본'}
+      row={props.row}
+      columns={['공정', ...MONTHS]}
+      rows={ROWS.map(([name, values]) => [name, ...values.map((value) => ({ text: value.toFixed(1), num: true }))])}
+    />
+  )
+}
+
+/** 편집 표 겉 — 칸 바탕 · 고른 줄 · 바뀐 칸(편집 표 바닥은 /_dev/grid). */
+function EditTable() {
+  return (
+    <div className="kx-table" aria-label="편집 표 견본">
       <div className="kx-tr">
         <span className="kx-th">공정</span>
         {MONTHS.map((month) => (
@@ -67,9 +81,8 @@ function Table(props: { edit?: boolean }) {
             <span
               key={MONTHS[column]}
               className="kx-td kx-num"
-             
-              data-edit={props.edit || undefined}
-              data-changed={(props.edit && index === 0 && column === 2) || undefined}
+              data-edit=""
+              data-changed={(index === 0 && column === 2) || undefined}
             >
               {value.toFixed(1)}
             </span>
@@ -124,7 +137,7 @@ function Density(props: { step: 'work' | 'view' }) {
         <Field label="기간" value="26.11 → 27.10" trail="date_range" />
         <Field label="목표 확보율" value="110" num trail="percent" />
       </div>
-      <Table />
+      <ReadTable />
     </div>
   )
 }
@@ -200,7 +213,7 @@ export default function KitDevPage() {
                 onClose={shut}
                 footer={<Button label="닫기" />}
               >
-                <Table />
+                <ReadTable />
               </Dialog>
             </div>
           </KitSpecimen>
@@ -267,11 +280,13 @@ export default function KitDevPage() {
 
         <Section id="K2" title="편집 표(시트 편집기)">
           <Toolbar />
-          <Table edit />
+          <EditTable />
         </Section>
 
         <Section id="K3" title="읽기 표">
-          <Table />
+          <ReadTable row="compact" label="촘촘 줄 견본" />
+          <ReadTable />
+          <ReadTable row="relaxed" label="넉넉 줄 견본" />
         </Section>
 
         <Section id="K4" title="그림 틀">

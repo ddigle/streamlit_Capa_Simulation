@@ -9,6 +9,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { DownloadMenu as KitDownloadMenu } from '../../ui/kit/Menu.tsx'
+import { SmallTable } from '../../ui/kit/SmallTable.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
@@ -256,28 +257,12 @@ function CumulativeBody(props: CumulativeProps & { data: Cumulative }) {
               주차 기록
             </h4>
             {data.records?.length ? (
-              <div className="shk-records-wrap">
-                <table className="shk-records" data-key="shortening_cumulative_record_table">
-                  <thead>
-                    <tr>
-                      <th>주차</th>
-                      <th>단축 필요일수</th>
-                      <th>지난 기록 대비</th>
-                      <th>저장자</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.records.map((record) => (
-                      <tr key={record.week}>
-                        <td>{record.week}</td>
-                        <td>{record.daysText}</td>
-                        <td>{record.change ?? ''}</td>
-                        <td>{record.savedBy ?? ''}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SmallTable
+                look="shk"
+                name="shortening_cumulative_record_table"
+                columns={['주차', '단축 필요일수', '지난 기록 대비', '저장자']}
+                rows={data.records.map((record) => [record.week, record.daysText, record.change, record.savedBy])}
+              />
             ) : (
               <p className="shk-caption">기록이 없습니다.</p>
             )}

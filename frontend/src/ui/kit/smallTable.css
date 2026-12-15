@@ -1,0 +1,60 @@
+/* 공용 작은 표 규격 겉(K3 small — docs/react/kit/k03-data-table.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 머리 · 줄 · 칸 여백 · 선은
+   읽기 표 · 편집 표와 같은 토큰이고, 줄 높이는 단계(data-row) 이름으로 고른다. 머리 줄은 굴림 상자 안에서 붙는다. */
+.kit-table {
+  --c-table-row: var(--t-row-h);
+  --c-table-max-h: 320px;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: var(--c-table-max-h);
+  overflow: auto;
+  background: var(--t-layer-1);
+  color: var(--t-text);
+}
+.kit-table[data-row='compact'] {
+  --c-table-row: var(--t-row-h-tight);
+}
+.kit-table[data-row='relaxed'] {
+  --c-table-row: var(--t-row-h-loose);
+}
+.kit-table:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: calc(-1 * var(--t-focus-w));
+}
+.kit-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: inherit;
+}
+.kit-table th,
+.kit-table td {
+  box-sizing: border-box;
+  height: var(--c-table-row);
+  padding: 0 var(--t-cell-pad-x);
+  text-align: left;
+  white-space: nowrap;
+}
+.kit-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-right: var(--t-th-divider-w) solid var(--t-th-divider);
+  border-bottom: var(--t-th-underline-w) solid var(--t-th-underline);
+  background: var(--t-table-head-bg);
+  color: var(--t-table-head-text);
+  font-size: var(--t-th-size);
+  font-weight: var(--t-th-weight);
+}
+.kit-table td {
+  border-right: var(--t-td-divider-w) solid var(--t-row-divider);
+  border-bottom: var(--t-row-divider-w) solid var(--t-row-divider);
+}
+.kit-table [data-align='right'] {
+  font-family: var(--t-font-num);
+  font-variant-numeric: var(--t-num-variant);
+  text-align: right;
+}
+.kit-table .is-hint {
+  text-decoration: underline dotted;
+  cursor: help;
+}

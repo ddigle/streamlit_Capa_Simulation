@@ -355,3 +355,38 @@ describe('갈라 쓰기 금지 그물 — 팝오버 · 메뉴', () => {
     expect(touching).toEqual([])
   })
 })
+
+// ---------------------------------------------------------------- 표(K2 · K3)
+// N3 — <table> 을 그리는 자리와 그 수. 공용 표 둘(읽기 표 바닥 · 작은 표)에 서고, 남은 자리는 아래 장부뿐이다 — 새 표는 공용 표로 짓는다.
+const SHARED_TABLES: Record<string, number> = { 'ui/DataTable.tsx': 1, 'ui/kit/SmallTable.tsx': 1 }
+const TABLES_LEFT: Record<string, number> = {
+  // 큰 표 · 층 읽기 표 — 바닥 옮김 때(설비 마스터 · 층 사용 편집 · 층 읽기 표).
+  'screens/available_equipment_status/MasterGrid.tsx': 1,
+  'screens/space_status/FloorList.tsx': 1,
+  'screens/space_status/FloorTable.tsx': 1,
+  // 달 · 주차 표 — 이름 칸 + 달 칸(읽기 표 month 변형 몫).
+  'screens/calculation_result/MonthTable.tsx': 2,
+  'screens/standard_target_capa/WeekTable.tsx': 1,
+  // 칸에 치는 작은 표 · 한 줄 고르는 목록.
+  'screens/required_shortening/qual.tsx': 1,
+  'screens/scenario_management/RegisterTab.tsx': 1,
+  // 글 속 표(Guide) · 편집 표 「단축키」 판.
+  'grid/view/GridToolbar.tsx': 1,
+  'ui/Markdown.tsx': 1,
+}
+
+describe('갈라 쓰기 금지 그물 — 표', () => {
+  it('<table> 은 공용 표에만 선다 — 남은 자리는 장부의 파일 · 수뿐이다(규격 N3)', () => {
+    const drawing: Record<string, number> = {}
+    for (const name of files(/\.tsx$/)) {
+      const count = [...code(name).matchAll(/<table[\s>]/g)].length
+      if (count) drawing[name] = count
+    }
+    expect(drawing).toEqual({ ...SHARED_TABLES, ...TABLES_LEFT })
+  })
+
+  it('화면 CSS · 소스는 공용 작은 표 클래스(kit-table)를 달거나 고르지 않는다', () => {
+    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-table\b/.test(code(name)))
+    expect(touching).toEqual([])
+  })
+})
