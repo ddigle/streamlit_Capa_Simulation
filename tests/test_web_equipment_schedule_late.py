@@ -185,9 +185,15 @@ def test_a_press_on_a_removed_unit_never_lands_on_the_unit_that_took_its_name(
     새 호기) 옛 EQ-02 에 친 칸은 그 호기에 서지 않고, 버렸다는 것을 말한다."""
     app, repository = world
     pair, draft_id = _assumption(app, repository, _cell("EQ-01", "시나리오 메모", "당겨 봄"))
-    _their_master(repository, OPERATIONS, lambda *both: _without(*both, "EQ-02"))
+    _their_master(
+        repository, OPERATIONS, lambda master, downtime: _without(master, downtime, "EQ-02")
+    )
     if reuse == "renamed":
-        _their_master(repository, OPERATIONS, lambda *both: _renamed(*both, "EQ-01", "EQ-02"))
+        _their_master(
+            repository,
+            OPERATIONS,
+            lambda master, downtime: _renamed(master, downtime, "EQ-01", "EQ-02"),
+        )
     elif reuse == "registered":
         _their_unit(repository, OPERATIONS, "EQ-02")
     before = {"renamed": ["EQ-02"], "registered": ["EQ-01", "EQ-02"], "unused": ["EQ-01"]}[reuse]
@@ -209,10 +215,12 @@ def test_a_press_over_a_removed_unit_still_lands_on_the_others(world: Any, kind:
     받는다."""
     app, repository = world
     pair, draft_id = _assumption(app, repository, _cell("EQ-02", "시나리오 메모", "당겨 봄"))
-    _their_master(repository, OPERATIONS, lambda *both: _without(*both, "EQ-01"))
+    _their_master(
+        repository, OPERATIONS, lambda master, downtime: _without(master, downtime, "EQ-01")
+    )
     _their_unit(repository, OPERATIONS, "EQ-01")
     ids = ["s:EQ-01", "s:EQ-02"]
-    press: dict[str, Any] = {
+    presses: dict[str, dict[str, Any]] = {
         "shift": {"op": "shift", "ids": ids, "days": 7},
         "set": {"op": "set", "ids": ids, "col": "Qual일정", "text": "2026-08-28"},
         "paste": {
@@ -221,8 +229,8 @@ def test_a_press_over_a_removed_unit_still_lands_on_the_others(world: Any, kind:
             "cols": ["Qual일정"],
             "rows": [["2027-01-05"], ["2026-08-28"]],
         },
-    }[kind]
-    reopened = _ops(app, draft_id, pair, press)[REOPENED_ANSWER]
+    }
+    reopened = _ops(app, draft_id, pair, presses[kind])[REOPENED_ANSWER]
     assert _day("EQ-02", "Qual일정") == "2026-08-28"
     # 그 사이 새로 등록된 같은 이름의 호기는 저장본 그대로다.
     assert _day("EQ-01", "Qual일정") == cell_text(_saved("EQ-01", "Qual일정"))
