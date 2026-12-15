@@ -43,8 +43,6 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/auto_update_boot.py`
 - `src/capa_simulation/api/auto_update_view.py`
 - `src/capa_simulation/api/availability_gap_view.py`
-- `src/capa_simulation/api/availability_gap_view.py`
-- `src/capa_simulation/api/availability_gap_view.py`
 - `src/capa_simulation/api/available_equipment_view.py`
 - `src/capa_simulation/api/calc_entry.py`
 - `src/capa_simulation/api/calculation_result_view.py`
