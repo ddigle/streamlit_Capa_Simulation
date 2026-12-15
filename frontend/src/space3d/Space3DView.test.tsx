@@ -924,6 +924,51 @@ describe('3D 설비 찾기', () => {
     expect(box().dataset['pose']).toBe(pose)
   })
 
+  it('F 를 누르고 있는 동안의 되풀이는 찾기 칸의 글이 되지 않고, 놓은 뒤 찾기 칸에서 누르고 있는 f 는 글이 된다', async () => {
+    const made = await ready()
+    const { box } = made
+    const press = (node: Element, repeat: boolean) => fireEvent.keyDown(node, { code: 'KeyF', key: 'f', repeat })
+    act(() => box().focus())
+    press(box(), false)
+    const input = findBox(made)
+    expect(document.activeElement).toBe(input)
+    // 막힌 키(false)는 초점이 옮겨 간 찾기 칸에 글로 새지 않는다.
+    expect([press(input, true), press(input, true)]).toEqual([false, false])
+    fireEvent.keyUp(input, { code: 'KeyF', key: 'f' })
+    expect([press(input, false), press(input, true)]).toEqual([true, true])
+    fireEvent.keyUp(input, { code: 'KeyF', key: 'f' })
+
+    // 놓은 것을 칸이 못 본 채(다른 창으로 감) 돌아와도 다시 친 f 는 글이다.
+    act(() => box().focus())
+    press(box(), false)
+    act(() => input.blur())
+    act(() => input.focus())
+    expect([press(input, true), press(input, false), press(input, true)]).toEqual([true, true, true])
+  })
+
+  it('찾기 칸에 초점을 둔 채 새 답으로 설비가 없어지거나 다시 생겨도 초점이 찾기 칸에 남는다', async () => {
+    const made = await ready()
+    const { view, box, props } = made
+    act(() => box().focus())
+    fireEvent.keyDown(box(), { code: 'KeyF', key: 'f' })
+    const input = findBox(made)
+    expect(document.activeElement).toBe(input)
+    view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), items: [] }} />)
+    const lock = findBox(made).closest('.capa-space3d-find-lock')
+    expect(lock).not.toBeNull()
+    expect(document.activeElement).toBe(lock)
+    view.rerender(<Space3DView {...props} data={demoFloor1FData()} />)
+    expect(findBox(made).disabled).toBe(false)
+    expect(document.activeElement).toBe(findBox(made))
+
+    // 칸 밖에 둔 초점은 가져오지 않는다.
+    const outside = document.body.appendChild(document.createElement('button'))
+    act(() => outside.focus())
+    view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), items: [] }} />)
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+
   it('층을 옮기는 덮개가 덮인 동안 친 F 는 지도를 열지 않고, 그 뒤 M 으로 연 지도의 초점도 칸에 둔다', async () => {
     const made = await ready({ onTravel: () => false })
     const { box, send } = made
@@ -1203,6 +1248,36 @@ describe('3D 순회', () => {
     expect(at(made)[0]).toBe('2/3')
   })
 
+  it('잠긴 띠 단추 · 설비명도 마우스로 누르면 초점이 칸에 있어 곧바로 키로 걷고, 키 · 손가락으로 누르면 그 자리에 둔다', async () => {
+    const made = await touring()
+    const { box } = made
+    /** 누름 — 브라우저는 mousedown 이 막히지 않았을 때만 눌린 것에 초점을 준다. */
+    const down = (node: HTMLElement, pointerType: string) => {
+      fireEvent.pointerDown(node, { button: 0, pointerId: 3, pointerType })
+      const free = fireEvent.mouseDown(node, { button: 0 })
+      if (free) act(() => node.focus())
+      fireEvent.pointerUp(node, { button: 0, pointerId: 3, pointerType })
+      fireEvent.click(node)
+    }
+    const prev = button(made, 'prev')
+    expect(locked(prev)).toBe(true)
+    const name = named(made)
+    if (!name) throw new Error('띠 글이 없다')
+    for (const node of [prev, name]) {
+      act(() => (document.activeElement as HTMLElement | null)?.blur())
+      down(node, 'mouse')
+      expect(document.activeElement).toBe(box())
+      down(node, 'touch')
+      expect(document.activeElement).toBe(node)
+    }
+    enter(prev)
+    expect(document.activeElement).toBe(prev)
+    expect(at(made)[0]).toBe('1/3')
+    down(button(made, 'next'), 'mouse')
+    expect(at(made)[0]).toBe('2/3')
+    expect(document.activeElement).toBe(box())
+  })
+
   it('둘러보기 · 큰 지도에서도 N 을 받아 그 설비로 가며 지도를 닫고, 층을 옮기는 덮개 동안은 쉬며, Esc 는 순회를 끝내지 않는다', async () => {
     const made = await touring({ onTravel: () => false })
     const { view, box, send } = made
@@ -1377,6 +1452,21 @@ describe('3D 순회', () => {
     expect(at(made)[0]).toBe('3/3')
     press(button(made, 'end'))
     expect(bar(made)).toBeNull()
+  })
+
+  it('초점을 쥔 「없음」 표지가 새 답으로 걷히면 초점이 칸으로 돌아와 순회 키를 그대로 받는다', async () => {
+    const made = await touring()
+    const { view, box, props } = made
+    view.rerender(<Space3DView {...props} data={without(STOPS[1])} />)
+    const mark = missing(made)
+    if (!mark) throw new Error('「없음」 표지가 없다')
+    act(() => mark.focus())
+    expect(document.activeElement).toBe(mark)
+    view.rerender(<Space3DView {...props} data={demoFloor1FData()} />)
+    expect(missing(made)).toBeNull()
+    expect(document.activeElement).toBe(box())
+    key(box(), 'KeyN')
+    expect(at(made)).toEqual(['2/3', STOPS[1]])
   })
 
   it('띠의 설비명 · 「없음」 표지는 Tab 으로 닿아 전체 이름 · 빠진 설비 이름 풍선을 연다', async () => {

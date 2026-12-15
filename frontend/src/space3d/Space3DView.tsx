@@ -153,6 +153,10 @@ export default function Space3DView(props: Space3DViewProps) {
   const findInputRef = useRef<HTMLInputElement>(null)
   // 큰 지도가 서면 찾기 칸에 초점을 둔다(F 로 연 때 한 번).
   const findAskRef = useRef(false)
+  // 찾기 칸으로 보낸 F — 다시 누르거나 초점이 칸을 떠날 때까지, 이어지는 되풀이는 그 누름의 것이다.
+  const findKeyRef = useRef(false)
+  // 칸 안에서 초점을 쥔 조각 — 그리는 회차에 걷힌 조각도 남는다(React 는 그 회차의 초점 잃음을 알리지 않음).
+  const focusedRef = useRef<Element | null>(null)
   const propsRef = useRef(props)
   useLayoutEffect(() => {
     propsRef.current = props
@@ -513,6 +517,15 @@ export default function Space3DView(props: Space3DViewProps) {
     focusFind()
   }, [mapOpen, focusFind])
 
+  // 그린 회차마다 — 새 답이 초점을 쥔 조각을 걷으면(「없음」 표지 · 설비가 없어져 잠기거나 다시 생겨 풀리는 찾기 칸) 브라우저는 초점을 body 로
+  // 떨어뜨려 칸의 키가 멎는다. 찾기 칸은 새로 선 찾기 칸으로, 그 밖은 칸으로 돌린다.
+  useLayoutEffect(() => {
+    const held = focusedRef.current
+    if (!held || held.isConnected || (document.activeElement ?? document.body) !== document.body) return
+    if (held.matches('.capa-space3d-find-input, .capa-space3d-find-lock')) focusFind()
+    else boxRef.current?.focus({ preventScroll: true })
+  })
+
   // 프레임 고리 — 문서가 숨거나 칸이 화면 밖이면 멈춘다(관찰자가 없거나 알리지 않으면 보이는 것으로 친다).
   useEffect(() => {
     const box = boxRef.current
@@ -774,9 +787,19 @@ export default function Space3DView(props: Space3DViewProps) {
   const view = useMemo(() => (tour ? tourView(tour, present) : null), [tour, present])
   const marks = useMemo(() => (tour ? tourMarks(tour, present) : undefined), [tour, present])
 
+  const focusPane = () => boxRef.current?.focus({ preventScroll: true })
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     pointerPickRef.current = false
     const target = event.target as Element
+    // 찾기 칸으로 보낸 F 를 누르고 있는 동안의 되풀이는 그 칸의 글이 되지 않는다.
+    if (event.code === 'KeyF' && findKeyRef.current) {
+      if (event.repeat) {
+        event.preventDefault()
+        return
+      }
+      findKeyRef.current = false
+    }
     // 칸 안에서 연 창(날짜 판)의 키는 그 창이 맡는다.
     if (target.closest('dialog')) return
     // 큰 지도는 칸 안 어디에 초점이 있든 Esc 로 먼저 닫는다(고정한 풍선의 Esc 는 풍선이 먼저 받아 멈춘다).
@@ -801,6 +824,7 @@ export default function Space3DView(props: Space3DViewProps) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
       if (event.repeat) return
+      findKeyRef.current = true
       if (mapOpenRef.current) focusFind()
       else {
         findAskRef.current = true
@@ -896,8 +920,14 @@ export default function Space3DView(props: Space3DViewProps) {
         pointerPickRef.current = true
       }}
       onKeyUp={(event) => keysRef.current.delete(event.code)}
+      onFocus={(event) => {
+        focusedRef.current = event.target
+      }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) keysRef.current.clear()
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        keysRef.current.clear()
+        focusedRef.current = null
+        findKeyRef.current = false
       }}
     >
       <div
@@ -966,7 +996,7 @@ export default function Space3DView(props: Space3DViewProps) {
         <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} poseRef={poseRef} mapRef={minimapRef} onPick={onMapPick} />
       )}
       <div ref={footRef} className="capa-space3d-foot st-widgets" data-testid="capa-space3d-foot">
-        {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} /> : null}
+        {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} onMousePress={focusPane} /> : null}
         <div className="capa-space3d-foot-row" />
       </div>
       <div className="capa-space3d-fade" data-on={fading || !ready ? '1' : undefined} aria-hidden="true" />
