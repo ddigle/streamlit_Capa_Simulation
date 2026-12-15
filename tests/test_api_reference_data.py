@@ -654,3 +654,41 @@ def test_a_ratio_apply_that_revives_a_route_warns_after_applying_and_does_not_re
         app, "POST", "/reference-data/paste/RQ_LOT_RATIO", {"text": text}, tab=tab
     )
     assert [note["code"] for note in body["data"]["notes"]] == ["FL-01"]
+
+
+def test_a_ratio_apply_is_not_refused_when_the_revival_check_cannot_run(app: Any) -> None:
+    """활성 시나리오의 효율 표가 깨져(달 형식) 되살림 판정이 서지 않아도 측정률 적용은 그대로 된다 —
+    판정 오류가 적용 거절(409)로 새지 않고 적용 알림 하나만 낸다(계산이 제 글로 멈춰 알린다)."""
+    tab = "tabReviveBroken"
+    edit, key, month = _zero_ratio_route_without_run_rate(app, tab)
+    with edit.lock:
+        broken = edit.active["tables"]["RQ_RUN_RATE"].copy()
+        broken["생산계획년월"] = broken["생산계획년월"].astype("object")
+        broken.iloc[0, broken.columns.get_loc("생산계획년월")] = "달 아님"
+        scenario_edits.replace_tables(edit, {"RQ_RUN_RATE": broken})
+    _status, body = _call(app, "POST", "/reference-data/grids", {"table": "RQ_LOT_RATIO"}, tab=tab)
+    state = body["data"]
+    shell = state["shell"]
+    row, col = list(shell["keys"]).index(key), shell["valueCols"].index(month)
+    assert shell["values"][row][col] == 0
+    _status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{state['draft_id']}/ops",
+        {
+            "mount": "m-broken",
+            "known_rev": state["rev"],
+            "ops": [_write(state["gen"], 1, key, month, 0.5)],
+        },
+        tab=tab,
+    )
+    status, body = _call(
+        app,
+        "POST",
+        f"/reference-data/grids/{state['draft_id']}/apply",
+        {"expected_rev": body["data"]["rev"]},
+        tab=tab,
+    )
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    assert [note["code"] for note in body["data"]["notes"]] == ["FL-01"]
+    assert body["data"]["shell"]["values"][row][col] == 0.5
