@@ -645,8 +645,8 @@ export type MaterialKit = {
   lightStrip: THREE.MeshBasicMaterial
   lightGlow: THREE.MeshBasicMaterial
   column: THREE.MeshStandardMaterial
-  unitBody: THREE.MeshStandardMaterial
-  unitGhost: THREE.MeshStandardMaterial
+  unitBody: THREE.MeshLambertMaterial
+  unitGhost: THREE.MeshLambertMaterial
   /** 설비 빗금 한 묶음 — 색은 꼭짓점. */
   unitHatch: THREE.MeshBasicMaterial
   plinth: THREE.MeshStandardMaterial
@@ -744,12 +744,10 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
       toneMapped: false,
     }),
     column: new THREE.MeshStandardMaterial({ map: concreteTex, color: color(palette.column), roughness: 0.95, metalness: 0 }),
-    // 설비 몸통 — 톤매핑 · 번들거림을 끄면 같은 빛에서도 윗면이 도면 상자와 같은 색으로 읽힌다(바닥 · 벽은 톤매핑 그대로).
-    unitBody: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, toneMapped: false }),
-    unitGhost: new THREE.MeshStandardMaterial({
+    // 설비 몸통 — 톤매핑 · 되비침이 없는 면이라 같은 빛에서도 윗면이 도면 상자와 같은 색으로 읽힌다(되비침은 검정을 회색으로 띄운다. 바닥 · 벽은 톤매핑 그대로).
+    unitBody: new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false }),
+    unitGhost: new THREE.MeshLambertMaterial({
       vertexColors: true,
-      roughness: 0.9,
-      metalness: 0,
       toneMapped: false,
       transparent: true,
       opacity: GHOST_OPACITY,
