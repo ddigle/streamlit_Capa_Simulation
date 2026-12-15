@@ -161,7 +161,8 @@
   font-size: var(--t-icon-md);
 }
 .kx-memo {
-  flex: 1 1 160px;
+  box-sizing: border-box;
+  width: 100%;
 }
 .kx-placeholder {
   color: var(--t-text-3);

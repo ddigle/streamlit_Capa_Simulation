@@ -4,6 +4,7 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
+import { Button as KitButton } from '../kit/Button.tsx'
 import { KpiCard } from '../KpiCard.tsx'
 import { usePopoverDismiss } from '../modal.ts'
 import { usePanelPlace } from '../popoverPlace.ts'
@@ -31,39 +32,8 @@ export function StButton(props: {
   onClick?: (() => void) | undefined
   children: ReactNode
 }) {
-  const kind = props.kind ?? 'secondary'
-  const disabled = Boolean(props.disabled || props.busy)
-  const tip = useTip('center')
-  // 까닭 풍선이 있는 잠긴 단추는 초점을 받아야 풍선을 연다 — 진짜 disabled 대신 aria-disabled 로 잠그고 누름을 막는다.
-  const softLock = disabled && Boolean(props.help)
-  const button = (
-    <button
-      type="button"
-      className={`stl-button stl-button-${kind}`}
-      data-stretch={props.stretch || undefined}
-      data-danger={props.danger || undefined}
-      data-busy={props.busy || undefined}
-      data-testid={props.testId}
-      data-key={props.name}
-      disabled={disabled && !softLock}
-      aria-disabled={softLock || undefined}
-      aria-describedby={props.help ? tip.id : undefined}
-      onClick={() => {
-        if (!disabled) props.onClick?.()
-      }}
-    >
-      {props.busy ? <span className="stl-spinner" aria-hidden="true" /> : <Icon name={props.icon} />}
-      <span>{props.children}</span>
-    </button>
-  )
-  if (!props.help) return button
-  // 감싼 칸이 마우스 · 초점을 받아 풍선(공용 풍선 부품)을 연다 — 잠긴 단추도 까닭을 보인다(UI-INP-07).
-  return (
-    <span className="stl-tipwrap" data-stretch={props.stretch || undefined} {...tip.handlers}>
-      {button}
-      <TipBubble tip={tip} text={props.help} />
-    </span>
-  )
+  const { children, ...rest } = props
+  return <KitButton look="stl" {...rest} label="" face={children} />
 }
 
 export function Segmented<T extends string>(props: {

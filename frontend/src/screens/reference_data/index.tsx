@@ -20,7 +20,8 @@ import { appliedProcesses, sharedProcess, useSharedProcess } from '../../state/s
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Help as TipHelp } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
@@ -457,24 +458,8 @@ export function TipButton(props: {
   icon: string
   label: string | undefined
 }) {
-  const tip = useTip('center')
-  return (
-    <>
-      <button
-        type="button"
-        className={props.className}
-        data-key={props.dataKey}
-        aria-describedby={props.help ? tip.id : undefined}
-        onClick={props.onClick}
-        disabled={props.disabled}
-        {...(props.help ? tip.handlers : {})}
-      >
-        <Icon name={props.icon} />
-        {props.label}
-      </button>
-      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
-    </>
-  )
+  const { dataKey, label, ...rest } = props
+  return <KitButton look="capa" {...rest} label={label ?? ''} name={dataKey} />
 }
 
 function TableArea(props: {

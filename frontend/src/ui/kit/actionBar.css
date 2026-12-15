@@ -1,0 +1,20 @@
+/* 공용 작업 줄 · 저장 줄 규격 겉(K5 — docs/react/kit.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 기준 창은 한 줄, 좁으면 내려앉고
+   잘리지 않는다. */
+.kit-bar {
+  --c-bar-memo-w: 160px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t-toolbar-gap);
+  min-width: 0;
+}
+.kit-bar-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--t-sp-1);
+  margin-left: auto;
+}
+.kit-bar-memo {
+  flex: 1 1 var(--c-bar-memo-w);
+  min-width: 0;
+}

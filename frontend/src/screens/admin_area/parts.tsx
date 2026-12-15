@@ -5,25 +5,14 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { inline } from '../../ui/markdown.ts'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { usePanelPlace } from '../../ui/popoverPlace.ts'
-import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
+import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 
-/** 단추 글 — `cut` 은 좁은 작업 면에서 걷는 몫(목업 꼴 「CSV<걷음 다운로드>」 · 「<걷음 Excel >붙여넣기」 — admin.css 좁은 꼴). 글은 늘
- *  이름 전체라 알림 탭 길 · 찾기는 그대로이고, 읽기 이름은 부르는 쪽이 aria-label 로, 원래 이름은 공용 풍선으로 둔다. */
-function ButtonLabel(props: { label: string; cut?: string | undefined }) {
-  const at = props.cut ? props.label.indexOf(props.cut) : -1
-  if (!props.cut || at < 0) return <span>{props.label}</span>
-  return (
-    <span>
-      {props.label.slice(0, at)}
-      <span className="adm-cut">{props.cut}</span>
-      {props.label.slice(at + props.cut.length)}
-    </span>
-  )
-}
-
+/** 단추 — `cut` 은 좁은 작업 면에서 걷는 글 몫(「CSV<걷음 다운로드>」 · 「<걷음 Excel >붙여넣기」 — admin.css 좁은 꼴). 원래 이름은 읽기 이름 ·
+ *  공용 풍선(help 가 없을 때)에 남는다(UI-LAY-11 줄이는 차례 · UI-TXT-02). 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07). */
 export function Button(props: {
   label: string
   icon?: string
@@ -33,51 +22,14 @@ export function Button(props: {
   onClick?: () => void
   name?: string
   type?: 'button' | 'submit'
-  /** 좁은 작업 면에서 걷는 글 몫 — 원래 이름은 읽기 이름 · 공용 풍선(help 가 없을 때)에 남는다(UI-LAY-11 줄이는 차례 · UI-TXT-02). */
   cut?: string
 }) {
-  const button = (
-    <button
-      type={props.type ?? 'button'}
-      className="adm-button"
-      data-kind={props.kind ?? 'secondary'}
-      data-key={props.name}
-      disabled={props.disabled}
-      aria-label={props.label}
-      onClick={props.onClick}
-    >
-      {props.icon ? <Icon name={props.icon} /> : null}
-      <ButtonLabel label={props.label} cut={props.cut} />
-    </button>
-  )
-  // 단추 풍선(지금 st.button(help=)) — 공용 풍선 부품. 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07). 글을 줄인
-  // 단추(cut)는 풍선이 원래 이름이다.
-  const tip = props.help || (props.cut ? props.label : null)
-  if (!tip) return <span className="adm-help-wrap">{button}</span>
-  return (
-    <Tipped text={tip} className="adm-help-wrap" focusable={props.disabled}>
-      {button}
-    </Tipped>
-  )
+  return <KitButton look="adm" {...props} />
 }
 
+/** 내려받기 고리 — 글을 줄인 단추(cut)는 풍선이 원래 이름이다. */
 export function LinkButton(props: { label: string; icon?: string; href: string; help?: string; name?: string; cut?: string }) {
-  const link = (
-    <a
-      className="adm-button"
-      data-kind="secondary"
-      data-key={props.name}
-      href={props.href}
-      download
-      aria-label={props.cut ? props.label : undefined}
-    >
-      {props.icon ? <Icon name={props.icon} /> : null}
-      <ButtonLabel label={props.label} cut={props.cut} />
-    </a>
-  )
-  // 내려받기 단추 풍선(지금 st.download_button(help=)) — 공용 풍선 부품. 글을 줄인 단추(cut)는 풍선이 원래 이름이다.
-  const tip = props.help || (props.cut ? props.label : null)
-  return tip ? <Tipped text={tip}>{link}</Tipped> : link
+  return <KitButton look="admlink" {...props} download />
 }
 
 /** 물음표 풍선(Streamlit help) — 마우스 1초 · 초점 0.8초에 연다(공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 꼴은 이 화면 것. */

@@ -1,4 +1,4 @@
-// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 단추 부품 정의 · 옛 겉 팝업을 여는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 둔다(장부는 줄기만 한다 — 낡은 줄도 실패).
+// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업 · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 둔다(장부는 줄기만 한다 — 낡은 줄도 실패).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -45,10 +45,10 @@ function openings(body: string, name: string): { at: number; attrs: string }[] {
   return out
 }
 
-/** 그 파일이 ui/kit 의 팝업 부품(Dialog · DialogBox · PasteWindow · ConfirmDialog)을 들인 이름들. */
-function kitImports(body: string): { local: string; imported: string }[] {
+/** 그 파일이 ui/kit 의 부품 파일에서 들인 이름들(기본은 팝업 — Dialog · DialogBox · PasteWindow · ConfirmDialog). */
+function kitImports(body: string, modules = 'Dialog|PasteWindow|ConfirmDialog'): { local: string; imported: string }[] {
   const out: { local: string; imported: string }[] = []
-  for (const match of body.matchAll(/import\s*\{([^}]*)\}\s*from\s*'[^']*\/kit\/(?:Dialog|PasteWindow|ConfirmDialog)(?:\.tsx)?'/g)) {
+  for (const match of body.matchAll(new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*'[^']*/kit/(?:${modules})(?:\\.tsx)?'`, 'g'))) {
     for (const part of (match[1] ?? '').split(',')) {
       const [imported, local] = part.trim().replace(/^type\s+/, '').split(/\s+as\s+/)
       if (imported && !part.trim().startsWith('type ')) out.push({ imported, local: local ?? imported })
@@ -119,8 +119,9 @@ const LEGACY_HATCHES = [
   'shell/GuideDialog.tsx closeLabel',
 ]
 
-// N1 — 단추 부품 정의(지금 벌 — 단추 갈래 모음 차례에서 공용 단추 부품으로 옮기며 줄을 지운다). 새 단추 부품을 화면에 짓지 않는다.
-const BUTTON_DEFINITIONS = [
+// N1 — 화면 단추 부품 — 이름만 남은 얇은 감싸개(여는 판 · 복사 상태를 함께 쥔 것 셋 포함). 모두 공용 단추 부품을 부르고 제 <button> · <a> 를 짓지
+// 않는다. 겉을 걷을 때(규격 ④) 줄을 지운다 — 새 단추 부품을 화면에 짓지 않는다.
+const BUTTON_WRAPPERS = [
   'grid/view/GridToolbar.tsx KeysButton',
   'grid/view/HideColumns.tsx HideColumnsButton',
   'grid/view/LocalBar.tsx BarButton',
@@ -135,9 +136,10 @@ const BUTTON_DEFINITIONS = [
   'shell/StopPanel.tsx CopyButton',
   'ui/DataTable.tsx ToolButton',
   'ui/controls.tsx Button',
-  'ui/kit/Button.tsx Button',
   'ui/stlike/stlike.tsx StButton',
 ]
+// 옛 겉(look) 단추를 그리는 곳 — 위 감싸개와 3D 보기 둘레 단추 둘뿐이다(화면이 옛 겉을 골라 쓰지 않는다 — 감싸개나 규격 겉만).
+const LEGACY_BUTTON_CALLERS = [...BUTTON_WRAPPERS, 'space3d/DataPanel.tsx DataPanel', 'space3d/Space3DView.tsx Space3DView']
 
 // N2 — 팝업 CSS 뿌리 이름(…-dialog). 지금 벌 밖의 새 뿌리는 짓지 않는다(겉은 공용 부품 · 부품 토큰으로).
 const DIALOG_ROOTS = [
@@ -173,11 +175,32 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
     expect(defined).toEqual([])
   })
 
-  it('단추 부품 정의는 장부 밖에서 새로 생기지 않는다', () => {
-    const defined = files(/\.tsx$/).flatMap((name) =>
-      [...code(name).matchAll(/^(?:export )?(?:function|const|let)\s+(\w*Button)\b/gm)].map((match) => `${name} ${match[1] ?? ''}`),
-    )
-    expect(defined.sort()).toEqual([...BUTTON_DEFINITIONS].sort())
+  it('화면 단추 부품은 장부의 얇은 감싸개뿐이다 — 공용 단추를 부르고 제 <button> · <a> 를 짓지 않는다', () => {
+    const defined = files(/\.tsx$/)
+      .filter((name) => !name.startsWith('ui/kit/'))
+      .flatMap((name) =>
+        [...code(name).matchAll(/^(?:export )?(?:function|const|let)\s+(\w*Button)\b/gm)].map((match) => {
+          const body = code(name)
+          const at = match.index ?? 0
+          const end = [...body.matchAll(DEFINITION)].map((item) => item.index ?? 0).find((value) => value > at)
+          const part = body.slice(at, end)
+          expect([name, match[1], /<KitButton[\s>]/.test(part), /<(?:button|a)[\s>]/.test(part)]).toEqual([name, match[1], true, false])
+          return `${name} ${match[1] ?? ''}`
+        }),
+      )
+    expect(defined.sort()).toEqual([...BUTTON_WRAPPERS].sort())
+  })
+
+  it('옛 겉 단추는 감싸개와 3D 보기 둘레에서만 그린다', () => {
+    const drawn = new Set<string>()
+    for (const name of files(/\.tsx$/)) {
+      if (name.startsWith('ui/kit/')) continue
+      const body = code(name)
+      for (const { local } of kitImports(body, 'Button')) {
+        for (const { at, attrs } of openings(body, local)) if (/(?:^|\s)look=/.test(attrs)) drawn.add(`${name} ${definitionAt(body, at)}`)
+      }
+    }
+    expect([...drawn].sort()).toEqual([...LEGACY_BUTTON_CALLERS].sort())
   })
 
   it('붙여넣기 · 양식 창 다섯은 공용 붙여넣기 창 한 부품이고, 창 크기 손잡이는 공용 부품에만 있다(보드 답 D2-POPUP P1 · UI-INP-08)', () => {
@@ -238,7 +261,8 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
         code(name)
           .split(/[;{}]/)
           .map((part) => part.trim())
-          .filter((part) => /\d(?:px|rem)\b/.test(part) && !/^--c-[\w-]+\s*:/.test(part))
+          // 창 폭 갈림(@media)은 부품 크기 값으로 적을 수 없다 — 값은 규격 문서(K5 좁은 창)에.
+          .filter((part) => /\d(?:px|rem)\b/.test(part) && !/^--c-[\w-]+\s*:/.test(part) && !part.startsWith('@media'))
           .map((part) => `${name}: ${part}`),
       )
     expect(loose).toEqual([])

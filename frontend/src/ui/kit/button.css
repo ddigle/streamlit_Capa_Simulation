@@ -1,5 +1,5 @@
 /* 공용 단추 규격 겉(K5 — docs/react/kit.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 높이는 밀도(data-density)를 따르는
-   --t-control-h(md) · --t-control-h-sm(sm). */
+   --t-control-h(md) · --t-control-h-sm(sm) · --t-control-h-lg(lg). 글은 한 줄이고, 좁은 창(480 아래)에서는 걷기로 정한 글 몫(cut)만 걷는다. */
 .kit-btn {
   --c-btn-h: var(--t-control-h);
   --c-btn-bg: var(--t-btn-secondary-bg);
@@ -32,6 +32,9 @@
 }
 .kit-btn[data-size='sm'] {
   --c-btn-h: var(--t-control-h-sm);
+}
+.kit-btn[data-size='lg'] {
+  --c-btn-h: var(--t-control-h-lg);
 }
 .kit-btn[data-kind='primary'] {
   --c-btn-bg: var(--t-btn-primary-bg);
@@ -95,4 +98,19 @@
 .kit-btn-tipwrap {
   position: relative;
   display: inline-flex;
+}
+/* 여는 단추가 열린 동안 · 켜고 끄는 단추가 켜진 동안 — 누름 면(고른 칸과 같은 뜻의 면). */
+.kit-btn[aria-expanded='true']:not([data-kind='primary']),
+.kit-btn[aria-pressed='true']:not([data-kind='primary']) {
+  background: var(--c-btn-hover);
+}
+/* 값 표지(숨긴 칸 수 등) — 글 뒤 작은 수. */
+.kit-btn-count {
+  font-size: var(--t-type-small-size);
+  font-variant-numeric: var(--t-num-variant);
+}
+@media (max-width: 480px) {
+  .kit-btn-cut {
+    display: none;
+  }
 }

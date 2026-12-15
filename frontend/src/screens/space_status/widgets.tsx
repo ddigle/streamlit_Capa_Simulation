@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { fuzzyFilter } from './fuzzy.ts'
@@ -25,25 +26,7 @@ export function StButton(props: {
   testId?: string | undefined
   stretch?: boolean | undefined
 }) {
-  const tip = useTip('center')
-  return (
-    <>
-      <button
-        type="button"
-        className={`st-button st-button-${props.kind ?? 'secondary'}${props.stretch ? ' st-stretch' : ''}`}
-        onClick={props.onClick}
-        disabled={props.disabled}
-        aria-describedby={props.help && tip.open ? tip.id : undefined}
-        data-testid={props.testId}
-        {...(props.help ? tip.handlers : {})}
-      >
-        {props.icon ? <Icon name={props.icon} /> : null}
-        <span>{props.label}</span>
-      </button>
-      {/* help= 글은 지금 Streamlit 풍선처럼 Markdown(뜬 동안만 짓는다). */}
-      {props.help ? <TipBubble tip={tip} text={props.help} markdown /> : null}
-    </>
-  )
+  return <KitButton look="space" {...props} />
 }
 
 /** 토글 — 잠기면 끈 채 꺼진 칸이고 풍선이 까닭이다(지금 화면: 잠긴 회차에는 다른 key 의 꺼진 토글). */

@@ -2,6 +2,7 @@
 // 줄은 장면이 지은 차례 그대로(호기 정보 창 칸 · 지연 · 비가동 — 단계 칩과 같은 「단계」 줄만 거름)이고 PANEL_ROWS 줄까지 보인 뒤 나머지는 접는다. 자리는 부르는 쪽이
 // 그림 자리(project)를 따라 transform 으로 옮긴다 — 카드는 다시 그리지 않는다.
 import { useState, type Ref } from 'react'
+import { Button } from '../ui/kit/Button.tsx'
 import { SPACE3D_TEXT } from './texts.ts'
 import type { Fact, ScreenPoint, UnitBox } from './types.ts'
 
@@ -108,9 +109,7 @@ export function DataPanel(props: { unit: UnitBox; distance: number | null; ref?:
         </dl>
       ) : null}
       {rest > 0 ? (
-        <button type="button" className="capa-space3d-more" onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? SPACE3D_TEXT.less : SPACE3D_TEXT.more(rest)}
-        </button>
+        <Button look="more3d" label={open ? SPACE3D_TEXT.less : SPACE3D_TEXT.more(rest)} expanded={open} onClick={() => setOpen(!open)} />
       ) : null}
     </div>
   )

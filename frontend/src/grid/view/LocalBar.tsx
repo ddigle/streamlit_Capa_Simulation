@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { FIRST_PINNED_LOCKED, PickRow, usePickMenu } from '../../ui/DataTable.tsx'
 import { FindBox } from '../../ui/FindBox.tsx'
-import { Icon } from '../../ui/Icon.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
@@ -37,6 +37,7 @@ export function EditMark() {
 /** 막대 단추 — 이름은 공용 풍선(지금 Streamlit 막대 단추 풍선). */
 function BarButton({
   ref,
+  dataKey,
   ...props
 }: {
   label: string
@@ -50,34 +51,7 @@ function BarButton({
   /** 값 표지(눈 단추 — 숨긴 칸 수, grid-21). 0 · 없으면 없음. */
   count?: number
 }) {
-  const tip = useTip('center')
-  return (
-    <span className="cg-bar-slot" {...tip.handlers}>
-      <button
-        ref={ref}
-        type="button"
-        className="capa-tool"
-        aria-label={props.label}
-        aria-describedby={tip.open ? tip.id : undefined}
-        aria-expanded={props.expanded}
-        disabled={props.disabled}
-        data-key={props.dataKey}
-        onClick={() => {
-          tip.hide()
-          props.onClick()
-        }}
-        onKeyDown={props.onKeyDown}
-      >
-        <Icon name={props.icon} />
-        {props.count ? (
-          <span className="capa-tool-count" data-testid="capa-tool-count">
-            {props.count}
-          </span>
-        ) : null}
-      </button>
-      <TipBubble tip={tip} text={props.label} />
-    </span>
-  )
+  return <KitButton look="bar" {...props} iconOnly buttonRef={ref} name={dataKey} />
 }
 
 export interface LocalBarProps {

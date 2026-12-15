@@ -4,6 +4,7 @@ import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
@@ -45,26 +46,8 @@ export function TertiaryButton(props: {
   srOnlyLabel?: boolean
   onClick?: () => void
 }) {
-  const button = (
-    <button
-      type="button"
-      className={`pcd-tertiary ${props.className ?? ''}`}
-      data-key={props.dataKey}
-      disabled={props.disabled}
-      aria-label={props.srOnlyLabel ? props.label : undefined}
-      onClick={props.onClick}
-    >
-      {props.icon ? <Icon name={props.icon} /> : null}
-      {props.srOnlyLabel ? null : <span>{props.label}</span>}
-    </button>
-  )
-  // 단추 풍선(지금 st.button(help=) — Streamlit 풍선)은 공용 풍선 부품 — 꺼진 단추는 감싼 칸이 마우스 · Tab 을 받아 까닭을 연다(UI-INP-07).
-  if (!props.help) return <span className="pcd-tertiary-wrap">{button}</span>
-  return (
-    <Tipped text={props.help} className="pcd-tertiary-wrap" focusable={props.disabled}>
-      {button}
-    </Tipped>
-  )
+  const { dataKey, srOnlyLabel, ...rest } = props
+  return <KitButton look="pcd" {...rest} kind="tertiary" name={dataKey} iconOnly={srOnlyLabel} />
 }
 
 /** st.page_link 꼴 — 아이콘 + 글, 꺼지면 흐리게 · 누르지 못함(풍선이 까닭). */

@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useId, useState, type ReactNode } from 'react'
 import { createStore, useStore } from 'zustand'
 import { Icon } from '../../ui/Icon.tsx'
+import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { Tipped as SharedTipped, Help as TipHelp } from '../../ui/Tip.tsx'
 import { afterSave, refusalText, send, type SaveAnswer } from './api.ts'
 
@@ -75,24 +76,8 @@ export function Button(props: {
   onClick: () => void
   name?: string | undefined
 }) {
-  const button = (
-    <button
-      type="button"
-      className={props.primary ? 'hs-button hs-button-primary' : 'hs-button'}
-      disabled={props.disabled || props.busy}
-      aria-busy={props.busy || undefined}
-      data-key={props.name}
-      onClick={props.onClick}
-    >
-      {props.icon ? (props.busy ? <Icon name="progress_activity" className="hs-spin" /> : <Icon name={props.icon} />) : null}
-      <span>{props.label}</span>
-    </button>
-  )
-  return (
-    <Tipped tip={props.tip} disabled={props.disabled || props.busy}>
-      {button}
-    </Tipped>
-  )
+  const { primary, tip, ...rest } = props
+  return <KitButton look="hs" {...rest} kind={primary ? 'primary' : 'secondary'} help={tip} />
 }
 
 export function NoticeLine(props: { notice: Notice; icon?: string | undefined }) {

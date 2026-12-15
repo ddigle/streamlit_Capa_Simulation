@@ -17,10 +17,11 @@ import { csvField } from '../text/excelCsv.ts'
 import { FindBox } from './FindBox.tsx'
 import { HScrollbar, SCROLLBAR_PX } from './HScrollbar.tsx'
 import { Icon } from './Icon.tsx'
+import { Button as KitButton } from './kit/Button.tsx'
 import { pageHeadCover, revealBand, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
-import { TipBubble, Tipped, useTip } from './Tip.tsx'
+import { Tipped } from './Tip.tsx'
 import { barFill, columnShares, fitColumnPx, glideAutoPx, glideSampleRows, headFloorPx, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, SQUEEZE_PX, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
@@ -97,13 +98,8 @@ const HEAD_TIP_EDGE_PX = 8
  *  손으로 그린 막대(Space 층 목록)도 같은 단추를 쓴다. */
 export function ToolButton({
   ref,
-  label,
-  icon,
   dataKey,
-  expanded,
-  onClick,
-  onKeyDown,
-  count,
+  ...props
 }: {
   ref?: Ref<HTMLButtonElement>
   label: string
@@ -115,40 +111,7 @@ export function ToolButton({
   /** 단추에 붙이는 값 표지(눈 단추 — 숨긴 칸 수, grid-21). 0 · 없으면 표지 없음. */
   count?: number
 }) {
-  const tip = useTip('center')
-  const { onPointerEnter, onPointerLeave, onFocus, onBlur, onKeyDown: tipKeyDown } = tip.handlers
-  return (
-    <>
-      <button
-        ref={ref}
-        type="button"
-        className="capa-tool"
-        aria-label={label}
-        aria-expanded={expanded}
-        data-key={dataKey}
-        onPointerEnter={onPointerEnter}
-        onPointerLeave={onPointerLeave}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        onClick={() => {
-          tip.hide()
-          onClick()
-        }}
-        onKeyDown={(event) => {
-          tipKeyDown(event)
-          onKeyDown?.(event)
-        }}
-      >
-        <Icon name={icon} />
-        {count ? (
-          <span className="capa-tool-count" data-testid="capa-tool-count">
-            {count}
-          </span>
-        ) : null}
-      </button>
-      <TipBubble tip={tip} text={label} />
-    </>
-  )
+  return <KitButton look="tool" {...props} iconOnly buttonRef={ref} name={dataKey} />
 }
 
 /** 칸 판 자리 — 창에 고정해(펼침 · 창 · 굴림 상자에 잘리지 않게) 단추 오른쪽 끝에 맞춰 아래에 두고, 아래에 판 높이만큼 자리가
