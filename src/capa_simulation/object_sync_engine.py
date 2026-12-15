@@ -81,6 +81,8 @@ from capa_simulation.services.object_storage_manifest import (
     FAILURE_OTHER,
     FAILURE_REMOTE_EMPTY,
     FAILURE_SCHEMA_NEWER,
+    FAILURE_TIMEOUT,
+    FAILURE_UNREACHABLE,
     BootDecision,
     DatasetName,
     Member,
@@ -306,9 +308,10 @@ def _keep_unpublished_copy(
     """미게시 세대가 있으면 버킷 사본(`generations/unpublished/`)이 있는지 보고 없으면 올린다.
 
     예외를 내지 않는다 — 로컬 미게시가 정본이고 사본은 덤이다. 확인이 애매하면(없는 객체에 403 을
-    주는 저장소 등) 같은 바이트를 다시 올린다. 펜스는 미게시로 옮기지 않으므로 사본도 없다. 미게시
-    칸의 포인터 본문을 읽지 못하면(다른 스키마) 키 없이 「그 밖의 실패」 다 — 시작 받기가 그것을
-    「스냅샷이 깨짐」 으로 바꾸지 않게.
+    주는 저장소 등) 같은 바이트를 다시 올리고, 저장소가 답하지 않으면 올리기를 부르지 않고 다음
+    판정으로 미룬다 — 작은 호출의 재시도가 겹쳐 회차 제한 시간을 넘기지 않게. 펜스는 미게시로
+    옮기지 않으므로 사본도 없다. 미게시 칸의 포인터 본문을 읽지 못하면(다른 스키마) 키 없이
+    「그 밖의 실패」 다 — 시작 받기가 그것을 「스냅샷이 깨짐」 으로 바꾸지 않게.
     """
     parked = state.unpublished
     if parked is None:
@@ -320,8 +323,10 @@ def _keep_unpublished_copy(
     try:
         if client.head(key) is not None:
             return ParkedCopy(key=key, stored=True)
-    except (ObjectStorageError, ValueError):
-        pass
+    except (ObjectStorageError, ValueError) as exc:
+        kind = classify_failure(exc)
+        if kind in (FAILURE_TIMEOUT, FAILURE_UNREACHABLE):
+            return ParkedCopy(key=key, stored=False, failure=kind)
     body = manifest.unpublished_copy_to_json(
         parked.pointer_json, reason=parked.reason, own=tuple(parked.observed)
     )

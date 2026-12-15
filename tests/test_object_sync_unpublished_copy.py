@@ -24,7 +24,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from object_store_fakes import Failure, seed_pair
+from object_store_fakes import CONNECT_TEXT, TIMEOUT_TEXT, Failure, row_count, seed_pair
 from test_object_sync_engine import (
     _another_writer_publishes,
     _publish,
@@ -62,6 +62,21 @@ def _park_on_a_moved_head(rig: SimpleNamespace) -> engine.PublishOutcome:  # noq
     return outcome
 
 
+def _park_on_a_fork(rig: SimpleNamespace) -> engine.PublishOutcome:  # noqa: F811
+    """포인터를 게시하는 순간 남이 같은 번호의 세대를 낸다 — 갈라져 미게시로 남는다."""
+    _save(rig)
+
+    def fork_on_pointer(operation: str, key: str) -> None:
+        if operation == "put-object" and key.startswith(manifest.HEAD_PREFIX):
+            _another_writer_publishes(rig)
+
+    rig.store.before = fork_on_pointer
+    outcome = _publish(rig)
+    rig.store.before = None
+    assert outcome.stop is PublishStop.FORKED
+    return outcome
+
+
 def _copy(rig: SimpleNamespace) -> manifest.UnpublishedCopy:  # noqa: F811
     (key,) = rig.store.keys(PREFIX)
     return manifest.unpublished_copy_from_json(rig.store.objects[key].decode("utf-8"), key=key)
@@ -89,17 +104,8 @@ def test_a_generation_parked_on_a_moved_head_leaves_its_copy_in_the_bucket(
 def test_a_fork_found_after_the_pointer_leaves_its_copy_too(
     rig: SimpleNamespace,  # noqa: F811
 ) -> None:
-    _save(rig)
+    outcome = _park_on_a_fork(rig)
 
-    def fork_on_pointer(operation: str, key: str) -> None:
-        if operation == "put-object" and key.startswith(manifest.HEAD_PREFIX):
-            _another_writer_publishes(rig)
-
-    rig.store.before = fork_on_pointer
-    outcome = _publish(rig)
-    rig.store.before = None
-
-    assert outcome.stop is PublishStop.FORKED
     assert outcome.unpublished_copy is not None and outcome.unpublished_copy.stored
     assert _copy(rig).reason == engine.UNPUBLISHED_FORKED
 
@@ -144,16 +150,52 @@ def test_a_copy_already_there_is_not_written_again_and_one_removed_by_hand_comes
     assert rig.store.keys(PREFIX) == [first.key]
 
 
-def test_an_unclear_head_check_writes_the_same_bytes_again(rig: SimpleNamespace) -> None:  # noqa: F811
+def test_a_refused_head_check_writes_the_same_bytes_again(rig: SimpleNamespace) -> None:  # noqa: F811
+    """없는 객체에 403 을 주는 저장소에서는 있는지 모른다 — 같은 바이트를 다시 올린다."""
     first = _park_on_a_moved_head(rig).unpublished_copy
     assert first is not None
     before = rig.store.objects[first.key]
-    rig.store.failures.append(Failure("head-object", PREFIX, times=3))
+    rig.store.calls.clear()
+    rig.store.failures.append(
+        Failure(
+            "head-object",
+            PREFIX,
+            times=3,
+            stderr="An error occurred (403) when calling the HeadObject operation: Forbidden",
+            returncode=254,
+        )
+    )
 
     recheck = _publish(rig)
 
     assert recheck.unpublished_copy == first
+    assert rig.store.puts(PREFIX) == [first.key]
     assert rig.store.objects[first.key] == before
+
+
+@pytest.mark.parametrize(
+    ("stderr", "kind"),
+    [(TIMEOUT_TEXT, manifest.FAILURE_TIMEOUT), (CONNECT_TEXT, manifest.FAILURE_UNREACHABLE)],
+)
+def test_a_store_that_does_not_answer_the_check_is_not_asked_to_write(
+    rig: SimpleNamespace,  # noqa: F811
+    stderr: str,
+    kind: str,
+) -> None:
+    """답 없는 저장소에 올리기까지 부르면 다시 판정 한 번이 회차 제한 시간을 넘긴다 — 다음 판정으로
+    미룬다."""
+    first = _park_on_a_moved_head(rig).unpublished_copy
+    assert first is not None
+    del rig.store.objects[first.key]
+    rig.store.calls.clear()
+    rig.store.failures.append(Failure("head-object", PREFIX, times=3, stderr=stderr))
+
+    recheck = _publish(rig)
+
+    assert recheck.decision is PushDecision.BLOCKED_UNPUBLISHED
+    assert recheck.unpublished_copy == engine.ParkedCopy(key=first.key, stored=False, failure=kind)
+    assert rig.store.puts(PREFIX) == []
+    assert _publish(rig).unpublished_copy == first
 
 
 def test_a_dry_run_never_writes_the_copy(rig: SimpleNamespace) -> None:  # noqa: F811
@@ -274,6 +316,34 @@ def test_the_copy_is_invisible_to_the_head_and_survives_the_daily_prune(
     assert not [key for _op, key in rig.store.operations() if key.startswith(PREFIX)]
     assert rig.store.keys(PREFIX) == [copy.key]
     assert parked in rig.store.objects
+
+
+@pytest.mark.parametrize("forked", [False, True], ids=["moved", "forked"])
+def test_after_a_rollback_and_a_lost_disk_the_copy_still_leads_to_the_parked_save(
+    rig: SimpleNamespace,  # noqa: F811
+    forked: bool,
+) -> None:
+    """막힌 서버가 내려간 뒤 — 사람이 앞 세대로 되돌리고 새 서버가 빈 디스크로 뜬다. 사본이 있어도
+    되돌리기 · 받기는 그대로이고, 사본만으로 막혔던 저장이 든 스냅샷을 찾아 열 수 있다."""
+    before = row_count(rig.simulation)
+    if forked:
+        _park_on_a_fork(rig)
+    else:
+        _park_on_a_moved_head(rig)
+    assert row_count(rig.simulation) == before + 1
+
+    engine.rollback(rig.client, to_seq=1, note="되돌림")
+    _wipe_disk(rig)
+    booted = engine.boot_pull(rig.client, rig.paths)
+
+    assert booted.ok and booted.action == engine.ACTION_DOWNLOADED
+    assert row_count(rig.simulation) == before
+    assert _state(rig).unpublished is None
+    copy = _copy(rig)
+    assert copy.own == ("simulation",)
+    found = rig.folder / "parked.duckdb"
+    found.write_bytes(rig.store.objects[copy.pointer.members["simulation"].snapshot_key])
+    assert row_count(found) == before + 1
 
 
 def test_a_manual_orphan_prune_keeps_the_snapshot_while_its_copy_stands(
