@@ -722,8 +722,8 @@ def test_more_than_four_line_class_buttons_ask_for_a_three_column_grid(
 def test_the_advance_leaves_the_bottleneck_capa_alone_without_line_groups(scene: Scene) -> None:
     """test_home_page::test_advance_scales_the_plan_and_rate_but_leaves_capacity_alone 의 새 서버
     몫 — 라인 그룹을 하나도 저장하지 않아 어느 공정 확보율에도 변동률이 걸리지 않는 극단에서 선행
-    B/O 를 켜면 Density 만 넣은 만큼 늘고 B/N Capa 막대는 그대로다(선행은 B/N 순위만 바꿀 수 있고
-    Capa 는 바꾸지 않는다)."""
+    B/O 를 켜면 Density 만 넣은 만큼 늘고 B/N Capa 막대는 그대로다(선행은 B/N 과 확보율을 바꿀
+    수 있고 Capa 는 바꾸지 않는다)."""
 
     def traces(blocks: dict[str, Any]) -> dict[str, Any]:
         return {trace.get("name"): trace for trace in blocks["home/lob.months"]["data"]}

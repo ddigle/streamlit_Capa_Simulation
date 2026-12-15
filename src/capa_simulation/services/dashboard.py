@@ -267,7 +267,7 @@ def _capacity_rate(frame: pd.DataFrame, rate_column: str) -> pd.Series:
     """Capa 를 내는 확보율 — 계획(선행 반영)에 곱하면 Capa 다.
 
     선행 B/O 를 건 프레임은 그 행 확보율에 곱하지 않은 변동률(`Capa 변동률`)을 함께 곱해 어느 공정이
-    B/N 이어도 `기존 계획 × 선행 전 확보율` 이다 — 선행은 B/N 순위만 바꾸고 Capa 는 바꾸지 않는다.
+    B/N 이어도 `기존 계획 × 선행 전 확보율` 이다 — 선행은 Capa 를 바꾸지 않는다.
     칸이 없으면(선행 끔) 확보율 그대로다. 월 B/N 줄에서는 이 값이 곧 LOB 확보율이다
     (`lob_bottleneck_rates`).
     """

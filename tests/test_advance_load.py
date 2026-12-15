@@ -205,7 +205,7 @@ def _capacities(
     ids=["라인 그룹 없음", "FRONT 하나", "모두 FRONT"],
 )
 def test_the_advance_changes_no_capacity_of_any_process(front: tuple[str, ...]) -> None:
-    """선행은 B/N 순위만 바꿀 수 있고 Capa 는 바꾸지 않는다 — 어느 공정이 B/N 이어도 Capa 는
+    """선행은 B/N 과 확보율을 바꿀 수 있고 Capa 는 바꾸지 않는다 — 어느 공정이 B/N 이어도 Capa 는
     `기존 계획 × 선행 전 확보율` 이다. FRONT 밖 공정은 확보율이 그대로라 곱하지 않은 변동률을
     `Capa 변동률` 칸에 싣는다(라인 그룹을 하나도 저장하지 않은 극단이 첫 칸 — 그대로 곱하면 B/N
     Capa 가 선행 비율만큼 부푼다)."""
