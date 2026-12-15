@@ -1776,6 +1776,19 @@ def manual_draft_source(user: str, tab: str) -> tuple[str, str] | None:
         return item.handle.key.target.split("/")[1], item.revision_id
 
 
+def manual_cells_lost(session: EquipmentSession, value_hash: str | None) -> bool:
+    """이 탭이 같은 시나리오의 그 값(지문)을 든 리비전으로 옮기면 저장하지 않은 입력 비가동이
+    버려지는가 — 적은 칸을 들었고 값이 적기 시작할 때 본 것과 다르면 그렇다. 값이 같으면 초안이
+    따라간다."""
+    from capa_simulation.services.edit_grid import change_counts
+
+    item = _held_manual_draft(session)
+    if item is None or item.content_token == value_hash:
+        return False
+    with item.lock:
+        return change_counts(item.draft)[0] > 0
+
+
 def drop_manual_draft(user: str, tab: str) -> bool:
     """그 탭의 입력 비가동 초안을 버린다(확인한 불러오기가 설비 시나리오를 바꾸기 전에)."""
     from capa_simulation.api import grid_drafts

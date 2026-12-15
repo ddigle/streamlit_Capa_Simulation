@@ -380,6 +380,55 @@ def test_a_default_tab_keeps_its_cells_when_someone_else_publishes_another_value
     assert again["draft_id"] == draft["draft_id"]
 
 
+def _restore(app: Any, scenario_id: str, revision: str, eq: str) -> dict[str, Any]:
+    """「이 리비전으로 되돌리기」 — 확인 글의 값을 그대로 실어 누른다."""
+    path = f"/equipment-scenarios/tools?scenario={scenario_id}&revision={revision}"
+    token = _ok(app, "GET", path, eq=eq)["revision"]["restore"]["token"]
+    body = {"scenario_id": scenario_id, "revision_id": revision, "token": token}
+    return _ok(app, "POST", "/equipment-scenarios/restore", body, eq=eq)
+
+
+def test_a_restore_to_another_value_does_not_take_the_typed_cells(world: Any) -> None:
+    """제 되돌리기가 입력 비가동을 바꾸면 적은 칸을 든 탭은 옮기지 않는다 — 옮기면 그 칸을 묻지 않고
+    버린다(저장하지 않은 설비 편집과 같다)."""
+    app, repository, _clock = world
+    scenario_id, first = _assumption(repository)
+    _elsewhere(repository, scenario_id, 4.0)
+    held = f"{scenario_id}:{_latest(repository, scenario_id)[0]}"
+    draft = _typed(app, 6.0, held)
+
+    reply = _restore(app, scenario_id, first.split(":")[1], held)
+
+    assert reply["follow"] is None and reply["pick_revision"]
+    text = reply["notices"][0]["text"]
+    assert "새 리비전으로" not in text and "설비 편집" not in text
+    assert text.endswith(
+        "저장하지 않은 입력 비가동이 있어 이 탭은 r2에 그대로 있습니다 — 최신 r3을 불러오면 그 "
+        "칸은 버려집니다."
+    )
+    again = _ok(app, "POST", f"/equipment/manual-downtime/draft{PERIOD}", eq=held)
+    assert (again["draft_id"], again["dropped"]) == (draft["draft_id"], None)
+    assert "최신 r3의 입력 비가동이" in _meta(app, held)["locked"]
+
+
+def test_a_restore_that_keeps_the_value_takes_the_typed_cells_along(world: Any) -> None:
+    """일정만 되돌리면 값이 같아 적은 칸을 든 채 새 리비전으로 옮긴다."""
+    app, repository, _clock = world
+    scenario_id, first = _assumption(repository)
+    _schedule_elsewhere(repository, scenario_id)
+    held = f"{scenario_id}:{_latest(repository, scenario_id)[0]}"
+    draft = _typed(app, 6.0, held)
+
+    reply = _restore(app, scenario_id, first.split(":")[1], held)
+
+    newest, number = _latest(repository, scenario_id)
+    assert (number, reply["follow"]["schedule_revision_id"]) == (3, newest)
+    moved = f"{scenario_id}:{newest}"
+    again = _ok(app, "POST", f"/equipment/manual-downtime/draft{PERIOD}", eq=moved)
+    assert (again["draft_id"], again["dropped"]) == (draft["draft_id"], None)
+    assert _meta(app, moved)["locked"] is None
+
+
 # ── 저장 이력 ────────────────────────────────────────────────────────────────────────
 
 

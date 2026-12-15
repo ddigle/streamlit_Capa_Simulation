@@ -24,7 +24,8 @@
   벽(`@audited`) 모두 403 봉투다.
 - **세션 옮기기.** 쓰기가 그 시나리오에 새 리비전을 만들면 지금 화면은 리비전 상자를 새
   리비전에 두고, 이 세션이 그 시나리오를 보고 있고 저장하지 않은 설비 편집이 없으면 세션을
-  옮긴다(`_follow_new_revision`). 새 판은 쌍을 브라우저가 들므로(결정 7) 응답 `follow` 에
+  옮긴다(`_follow_new_revision`). 옮기면 저장하지 않은 입력 비가동이 버려질 때(값이 다른
+  리비전으로 되돌림)도 옮기지 않는다. 새 판은 쌍을 브라우저가 들므로(결정 7) 응답 `follow` 에
   옮길 쌍을 싣고 화면이 바꾼다. 「이 세션」 은 요청 머리 `X-Capa-Eq` 의 쌍(없으면 새 세션
   기본값), 미저장은 그 탭의 서버 편집본(설비 마스터 · Space 배치)이다.
 """
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from starlette.concurrency import run_in_threadpool
@@ -141,24 +143,51 @@ def _text(body: Mapping[str, Any], name: str) -> str:
     return value
 
 
+MANUAL_KEPT_TEXT: Final = (
+    " 저장하지 않은 입력 비가동이 있어 이 탭은 r{held}에 그대로 있습니다 — 최신 r{latest}"
+    "{particle} 불러오면 그 칸은 버려집니다."
+)
+
+
+@dataclass(frozen=True)
+class _Followed:
+    """새 리비전을 쓴 뒤의 이 탭 — 옮김 · 설비 편집 때문에 남김 · 화면이 옮길 쌍 · 입력 비가동
+    때문에 남겼을 때 알림 끝에 잇는 글."""
+
+    moved: bool = False
+    kept: bool = False
+    pair: dict[str, str] | None = None
+    manual: str = ""
+
+
 def _follow(
     session: EquipmentSession, scenario: EquipmentScenarioSummary, new_revision_id: str
-) -> tuple[bool, bool, dict[str, str] | None]:
-    """새 리비전을 쓴 뒤 — (옮김, 편집 때문에 남김, 화면이 옮길 쌍). 지금 `_follow_new_revision`
-    그대로: 이 요청의 세션이 그 시나리오를 보고 있을 때만, 그 탭에 저장하지 않은 설비 편집이 있으면
-    옮기지 않는다."""
-    from capa_simulation.persistence.equipment_cache import clear_equipment_snapshot_cache
+) -> _Followed:
+    """지금 `_follow_new_revision` 그대로: 이 요청의 세션이 그 시나리오를 보고 있을 때만, 그 탭에
+    저장하지 않은 설비 편집이 있으면 옮기지 않는다. 저장하지 않은 입력 비가동은 새 리비전의 값이
+    달라 옮기면 버려질 때만 남긴다(값이 같으면 들고 옮긴다)."""
+    from capa_simulation.api.available_equipment_view import manual_cells_lost
+    from capa_simulation.persistence.equipment_cache import (
+        clear_equipment_snapshot_cache,
+        get_equipment_repository,
+    )
+    from capa_simulation.services.korean_particle import object_particle
 
     if session.scenario_id != scenario.equipment_scenario_id:
-        return False, False, None
+        return _Followed()
     if unsaved_edits() > 0:
-        return False, True, None
+        return _Followed(kept=True)
+    created = get_equipment_repository(_database()).schedule_revision_summary(new_revision_id)
+    if created is not None and manual_cells_lost(session, created.manual_hash):
+        latest = created.revision_no
+        return _Followed(
+            manual=MANUAL_KEPT_TEXT.format(
+                held=session.revision_no, latest=latest, particle=object_particle(f"r{latest}")
+            )
+        )
     clear_equipment_snapshot_cache()
-    return (
-        True,
-        False,
-        {"scenario_id": scenario.equipment_scenario_id, "schedule_revision_id": new_revision_id},
-    )
+    pair = {"scenario_id": scenario.equipment_scenario_id, "schedule_revision_id": new_revision_id}
+    return _Followed(moved=True, pair=pair)
 
 
 def follow_after_save(
@@ -771,16 +800,17 @@ def restore(body: Mapping[str, Any]) -> dict[str, Any]:
         ) from error
     except BOOTSTRAP_ERRORS as error:
         raise _failed("되돌리지 못했습니다", error) from error
-    moved = kept = False
-    follow: dict[str, str] | None = None
+    followed = _Followed()
     pick: str | None = None
     if result.schedule is not None:
         pick = result.schedule.schedule_revision_id
-        moved, kept, follow = _follow(session, scenario, pick)
+        followed = _follow(session, scenario, pick)
     message = em.restore_result_message(
-        scenario.scenario_name, revision, result, moved=moved, kept_unsaved=kept
+        scenario.scenario_name, revision, result, moved=followed.moved, kept_unsaved=followed.kept
     )
-    return _written([_notice("success", message)], follow=follow, pick=pick)
+    return _written(
+        [_notice("success", message + followed.manual)], follow=followed.pair, pick=pick
+    )
 
 
 def clear_layout(body: Mapping[str, Any]) -> dict[str, Any]:
@@ -831,16 +861,17 @@ def clear_layout(body: Mapping[str, Any]) -> dict[str, Any]:
     except BOOTSTRAP_ERRORS as error:
         raise _failed("배치 차이를 지우지 못했습니다", error) from error
     clear_equipment_snapshot_cache()
-    moved = kept = False
-    follow: dict[str, str] | None = None
+    followed = _Followed()
     pick: str | None = None
     if created is not None:
         pick = created.schedule_revision_id
-        moved, kept, follow = _follow(session, scenario, pick)
+        followed = _follow(session, scenario, pick)
     message = em.clear_layout_message(
-        scenario.scenario_name, created, moved=moved, kept_unsaved=kept
+        scenario.scenario_name, created, moved=followed.moved, kept_unsaved=followed.kept
     )
-    return _written([_notice("success", message)], follow=follow, pick=pick)
+    return _written(
+        [_notice("success", message + followed.manual)], follow=followed.pair, pick=pick
+    )
 
 
 def publish(body: Mapping[str, Any]) -> dict[str, Any]:
@@ -938,22 +969,23 @@ def publish(body: Mapping[str, Any]) -> dict[str, Any]:
             ]
         )
     cleaned = published.schedule_revision_id != revision.schedule_revision_id
-    moved = kept = False
-    follow: dict[str, str] | None = None
+    followed = _Followed()
     pick: str | None = None
     if cleaned:
         pick = published.schedule_revision_id
-        moved, kept, follow = _follow(session, scenario, pick)
+        followed = _follow(session, scenario, pick)
     message = em.publish_result_message(
         scenario.scenario_name,
         revision,
         published.release_no,
         cleaned_no=(scenario.latest_revision_no or 0) + 1 if cleaned else None,
         layout=layout,
-        moved=moved,
-        kept_unsaved=kept,
+        moved=followed.moved,
+        kept_unsaved=followed.kept,
     )
-    return _written([_notice("success", message)], follow=follow, pick=pick)
+    return _written(
+        [_notice("success", message + followed.manual)], follow=followed.pair, pick=pick
+    )
 
 
 def legacy_ack(body: Mapping[str, Any]) -> dict[str, Any]:
