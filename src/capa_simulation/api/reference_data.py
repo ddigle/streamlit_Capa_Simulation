@@ -1135,6 +1135,44 @@ def to_rows(ctx: Context, table: str, frame: pd.DataFrame) -> pd.DataFrame:
     return rows
 
 
+def revival_note(ctx: Context, table: str, rows: pd.DataFrame) -> dict[str, Any] | None:
+    """측정률 표 적용이 0 이하에서 살린 경로의 빈 효율 · 여유율 · 일수 — 적용 뒤 경고 알림(막지
+    않는다, `reference_consistency.revived_ratio_notice`). 적용 **전** 활성 시나리오와 맞대므로
+    `replace_months` 앞에서 부른다. 측정률 밖의 표 · 결손이 없으면 None.
+
+    활성 시나리오의 표 자체가 깨져(월 형식 · Area_Name) 판정이 서지 않으면 알리지 않는다 — 그
+    꼴은 계산이 먼저 제 글로 멈춰 알리고, 이 알림 때문에 측정률 적용이 막히면 안 된다.
+
+    고칠 칸의 공정은 편집표와 같은 표시명으로 적는다(`_error_places` 와 같음). 표시명은 사람 글이라
+    마크다운 구두점을 막아 전문 평문(`alerts.plain_text`)에 적은 글자 그대로 남긴다."""
+    from capa_simulation.api.react_words import react_words
+    from capa_simulation.components.literal_markdown import literal_markdown
+    from capa_simulation.services.reference_consistency import revived_ratio_notice
+
+    rule = rules()[table]
+    if rule.kind != "ratio":
+        return None
+    try:
+        found = revived_ratio_notice(
+            table,
+            edit_slice(ctx, table),
+            rows,
+            ctx.edit.active["tables"],
+            process_text=lambda value: literal_markdown(ctx.labels.label(value)),
+        )
+    except (KeyError, ValueError):
+        return None
+    if found is None:
+        return None
+    short, full = found
+    return flash_note(
+        react_words(full),
+        kind="warning",
+        origin=f"{rule.editor_key}_revived_flash",
+        short=short,
+    )
+
+
 def _removed(table: str, frame: pd.DataFrame, imported: pd.DataFrame) -> int:
     """붙여넣기로 비워진 칸 수(지금 `_removed_values`)."""
     from capa_simulation.services.reference_csv import count_removed_values
@@ -1162,12 +1200,17 @@ def edit_flash(table: str, *, imported: bool, removed: int = 0) -> str:
     return f"{body} {REVISION_SAVE_TAIL}"
 
 
-def flash_note(text: str, *, kind: str = "success", origin: str = "") -> dict[str, Any]:
-    """알림창 · Alarm 표지(지금 `flash._alert` 와 같은 꼴 — 성공 · 안내는 알림창으로만)."""
+def flash_note(
+    text: str, *, kind: str = "success", origin: str = "", short: str | None = None
+) -> dict[str, Any]:
+    """알림창 · Alarm 표지(지금 `flash._alert` 와 같은 꼴 — 성공 · 안내는 알림창으로만). `short` 를
+    주면 짧은 글은 그것이고 전문은 `text` 다(주지 않으면 전문을 접는다)."""
     from capa_simulation import alerts
 
     plain = alerts.plain_text(text)
-    note = dict(alerts.event_note(alerts.FLASH_CODES[kind], text=plain, full=plain, origin=origin))
+    note = dict(
+        alerts.event_note(alerts.FLASH_CODES[kind], text=short or plain, full=plain, origin=origin)
+    )
     note["flash"] = kind
     note["markdown"] = text
     note["page"], note["href"] = TITLE, VIEW
@@ -1227,6 +1270,7 @@ def apply_grid(draft_id: str, expected_rev: object) -> dict[str, Any]:
         try:
             before = to_rows(ctx, table, item.template)
             rows = to_rows(ctx, table, merged)
+            revived = revival_note(ctx, table, rows)
             scenario_edits.replace_months(ctx.edit, {table: rows}, *ctx.effective)
         except (KeyError, ValueError) as exc:
             raise ReferenceError(409, "refused", _message(exc)) from exc
@@ -1248,6 +1292,8 @@ def apply_grid(draft_id: str, expected_rev: object) -> dict[str, Any]:
         payload = _state(ctx, item)
     payload["applied_now"] = True
     payload["notes"] = [flash_note(text, origin=f"{rules()[table].editor_key}_apply_flash")]
+    if revived is not None:
+        payload["notes"].append(revived)
     return payload
 
 
@@ -1328,13 +1374,17 @@ def paste(
         try:
             rows = to_rows(ctx, table, imported)
             removed = _removed(table, frame, imported)
+            revived = revival_note(ctx, table, rows)
             scenario_edits.replace_months(ctx.edit, {table: rows}, *ctx.effective)
         except (KeyError, ValueError) as exc:
             raise ReferenceError(422, "refused", _message(exc)) from exc
     _close_drafts(ctx, (table,))
     message = edit_flash(table, imported=True, removed=removed)
+    notes = [flash_note(message, origin=f"{rule.editor_key}_apply_flash")]
+    if revived is not None:
+        notes.append(revived)
     return {
-        "notes": [flash_note(message, origin=f"{rule.editor_key}_apply_flash")],
+        "notes": notes,
         "content_token": ctx.edit.content_token,
         "edit_id": ctx.edit.edit_id,
     }

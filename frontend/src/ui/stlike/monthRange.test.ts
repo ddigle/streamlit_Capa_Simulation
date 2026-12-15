@@ -5,11 +5,15 @@ import {
   clampRange,
   fromNumber,
   monthSpan,
+  pickedMonths,
   pickMonth,
   quickRange,
+  rangeText,
   shortMonth,
   shownRange,
+  snapRange,
   stepMonth,
+  stepOpen,
   toNumber,
   yearHasMonths,
 } from './monthRange.ts'
@@ -61,5 +65,32 @@ describe('month range core', () => {
     expect(yearHasMonths(2024, '2025-01', '2030-12')).toBe(false)
     expect(fromNumber(202607)).toBe('2026-07')
     expect(toNumber('2026-07')).toBe(202607)
+  })
+})
+
+describe('고를 수 있는 달 목록 — 중간이 빈 칸', () => {
+  const OPTIONS = ['2026-01', '2026-03', '2026-04', '2026-06']
+
+  it('고른 끝이 목록 밖이면 안쪽의 가까운 달로 당기고, 안쪽에 고를 달이 없으면 없음', () => {
+    expect(snapRange({ start: '2026-02', end: '2026-05' }, OPTIONS)).toEqual({ start: '2026-03', end: '2026-04' })
+    expect(snapRange({ start: '2026-01', end: '2026-06' }, OPTIONS)).toEqual({ start: '2026-01', end: '2026-06' })
+    expect(snapRange({ start: '2026-05', end: '2026-05' }, OPTIONS)).toBeNull()
+    // 목록이 없으면 그대로(조회기간 판).
+    expect(snapRange({ start: '2026-02', end: '2026-05' }, undefined)).toEqual({ start: '2026-02', end: '2026-05' })
+  })
+
+  it('키로 옮길 때 빠진 달은 가던 쪽으로 건너뛰고, 그쪽에 없으면 가까운 고를 달에 선다', () => {
+    const step = (month: string, key: string) => stepOpen(month, key, '2026-01', '2026-06', OPTIONS)
+    expect(step('2026-01', 'ArrowRight')).toBe('2026-03')
+    expect(step('2026-03', 'ArrowLeft')).toBe('2026-01')
+    expect(step('2026-04', 'ArrowRight')).toBe('2026-06')
+    expect(step('2026-03', 'x')).toBeNull()
+    expect(stepOpen('2026-01', 'ArrowRight', '2026-01', '2026-06', undefined)).toBe('2026-02')
+  })
+
+  it('달 수는 고를 수 있는 달만 세고, 값 칸 글은 조회기간과 같은 꼴이다', () => {
+    expect(pickedMonths({ start: '2026-01', end: '2026-06' }, OPTIONS)).toBe(4)
+    expect(pickedMonths({ start: '2026-01', end: '2026-06' }, undefined)).toBe(6)
+    expect(rangeText({ start: '2026-11', end: '2027-12' })).toBe('26.11 → 27.12')
   })
 })

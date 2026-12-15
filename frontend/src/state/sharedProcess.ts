@@ -1,4 +1,4 @@
-// Purpose: 공용 공정 값(공정 공유 1차 — 지금 shared_process.py).
+// Purpose: 공용 공정 값과 따라가는 화면 선언(공정 공유 — 1차는 지금 shared_process.py 와 같은 규칙, 2차 화면은 새 화면에만).
 // 원본 공정명의 차례 있는 목록 하나를 앱 전체가 같이 쓴다 —
 // 빈 목록이면 「고르지 않음」(화면은 전체). 이 브라우저 탭 동안만 산다(지금 「앱을 연 동안만」 · 결정 7 브라우저 값).
 // 화면은 「그 화면 선택지에 있는 공정」 만 건다(서버가 질의 process 로 받아 같은 규칙으로 가른다). 여러 개 따라감
@@ -26,7 +26,7 @@ export type ScreenMark = {
   missing: readonly string[]
 }
 
-/** 공용 값을 따라가는 화면 — 화면 id → (출처 이름, 갈래)(지금 shared_process.FOLLOWERS). 출처 이름은 그 화면이 값을 보낼 때 쓰는
+/** 공용 값을 따라가는 화면 — 화면 id → (출처 이름, 갈래). 앞 여섯은 지금 shared_process.FOLLOWERS 와 같다. 출처 이름은 그 화면이 값을 보낼 때 쓰는
  *  이름과 같다(Space 는 서버 space_editor.SHARED_PROCESS_SCREEN 「Space」). */
 export const FOLLOWERS: Readonly<Record<string, { name: string; mode: Mode }>> = {
   reference_data: { name: '기준 정보', mode: 'multi' },
@@ -35,6 +35,10 @@ export const FOLLOWERS: Readonly<Record<string, { name: string; mode: Mode }>> =
   space_status: { name: 'Space', mode: 'multi' },
   process_capa_detail: { name: '공정 Capa 상세', mode: 'single' },
   constraint_simulation: { name: '제약 시뮬레이션', mode: 'single' },
+  // 공정 공유 2차 — 모두의 기본이 저장되는 화면이라 저장값은 건드리지 않는다. 필요 단축 일정은 받기만 하고 강조로만 걸고(공정 칸이 없다),
+  // 표준 목표는 주차 표 · CSV 만 좁힌다.
+  required_shortening: { name: '필요 단축 일정', mode: 'single' },
+  standard_target_capa: { name: '표준 목표', mode: 'multi' },
 }
 
 /** HOME 이 보낸 값의 출처 이름(지금 shared_process.HOME). */
@@ -57,6 +61,7 @@ export type SharedProcessState = {
     options: readonly string[],
     screen: string,
     labels?: Readonly<Record<string, string>>,
+    whole?: readonly string[],
   ) => void
   /** 고른 값을 그대로 둔다(기준 정보 판의 「적용」). */
   set: (values: readonly string[], origin: string, labels?: Readonly<Record<string, string>>) => void
@@ -71,11 +76,17 @@ export type SharedProcessState = {
   pickSingle: (screen: string, process: string, labels?: Readonly<Record<string, string>>) => void
 }
 
-/** 지금 shared_process.apply_from_screen 과 같은 규칙. */
-export function nextValues(values: readonly string[], chosen: readonly string[], options: readonly string[]): string[] {
+/** 지금 shared_process.apply_from_screen 과 같은 규칙. `whole` 은 이 화면의 전체 공정이다(주지 않으면 판 선택지) — 판이 그 일부만 보이는
+ *  화면(표준 목표 — 카드 「공정 필터」 가 고른 공정)에서 보이는 공정을 모두 켠 것은 「전체」 가 아니라 그 공정을 고른 것이다. */
+export function nextValues(
+  values: readonly string[],
+  chosen: readonly string[],
+  options: readonly string[],
+  whole: readonly string[] = options,
+): string[] {
   const allowed = new Set(options)
   let picked = chosen.filter((value) => allowed.has(value))
-  if (allowed.size > 0 && [...allowed].every((value) => picked.includes(value))) picked = []
+  if (whole.length > 0 && whole.every((value) => picked.includes(value))) picked = []
   const missing = values.filter((value) => !allowed.has(value))
   return [...new Set([...picked, ...missing])]
 }
@@ -104,6 +115,21 @@ export function singleApplied(
 ): boolean {
   if (selected === null || selected === undefined) return false
   return state.followed[screen] === selected && state.values.includes(selected)
+}
+
+/** 하나 고름 화면의 「공정」 줄 표지(지금 render_process_choice) — 강조 · 다른 화면에서 온 출처 · 공용 값이 이 화면 목록에 하나도 없음. */
+export function singleMarks(
+  state: Pick<SharedProcessState, 'values' | 'origin' | 'followed'>,
+  screen: string,
+  options: readonly string[],
+  selected: string | null,
+): { on: boolean; origin: string; gone: boolean } {
+  const on = singleApplied(state, screen, selected)
+  return {
+    on,
+    origin: on && state.origin && state.origin !== screen ? state.origin : '',
+    gone: insideOf(state.values, options).length === 0 && missingOf(state.values, options).length > 0,
+  }
 }
 
 /** 지금 공용 값이 이 화면에 어떻게 걸리나 — 값이 없으면 null(지금 screen_mark). */
@@ -172,7 +198,7 @@ export const sharedProcessStore = createStore<SharedProcessState>()((set, get) =
     drawn: {},
     seen: {},
     followed: {},
-    applyFromScreen: (chosen, options, screen, labels) => publish(nextValues(get().values, chosen, options), screen, labels),
+    applyFromScreen: (chosen, options, screen, labels, whole) => publish(nextValues(get().values, chosen, options, whole), screen, labels),
     set: (next, origin, labels) => publish(next, origin, labels),
     clear: () => publish([], ''),
     publishFromHome: (included, options, labels) => {

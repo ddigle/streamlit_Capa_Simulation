@@ -561,3 +561,142 @@ def test_a_display_order_change_reorders_the_open_grid_and_keeps_its_draft_on_th
         assert applied["values"][row][0] == 0.37
     finally:
         _flip_run_rate_order(descending=False)
+
+
+def _zero_ratio_route_without_run_rate(app: Any, tab: str) -> tuple[Any, str, str]:
+    """그 탭 편집본의 첫 달 첫 Lot 측정률 경로를 0 으로 두고 그 경로가 쓰는 효율 행을 지운다(검사
+    없이 편집본에 바로 — 측정률 0 경로는 효율을 보지 않아 계산은 선다). (편집본, 편집 표 줄 키, 달
+    칸 이름)을 돌려준다."""
+    _status, view = _call(app, "GET", "/views/reference-data/RQ_LOT_RATIO", tab=tab)
+    edit = scenario_edits.EDITS.get(view["data"]["edit"]["edit_id"], user="")
+    assert edit is not None
+    dims = list(reference_data.rules()["RQ_LOT_RATIO"].dimensions)
+    with edit.lock:
+        tables = edit.active["tables"]
+        ratio = tables["RQ_LOT_RATIO"]
+        month = int(ratio["생산계획년월"].min())
+        lot = ratio.loc[ratio["생산계획년월"].eq(month)].copy()
+        target = lot.iloc[0]
+        lot.loc[lot[dims].eq(target[dims]).all(axis=1), "Lot 측정률"] = 0.0
+        run_rate = tables["RQ_RUN_RATE"]
+        kept = run_rate.loc[run_rate["생산계획년월"].eq(month)]
+        kept = kept.loc[
+            ~(kept["공정"].eq(target["공정"]) & kept["양산구분"].eq(target["양산구분"]))
+        ]
+        scenario_edits.replace_months(
+            edit, {"RQ_LOT_RATIO": lot, "RQ_RUN_RATE": kept}, month, month
+        )
+    return edit, "\x1f".join(str(target[dim]) for dim in dims), str(month)
+
+
+def _apply_ratio(app: Any, tab: str, key: str, month: str) -> tuple[int, Any, int, int]:
+    """Lot 측정률 편집 표에서 0 인 그 칸을 0.5 로 고쳐 적용한다 — (상태, 답, 줄, 칸)."""
+    _status, body = _call(app, "POST", "/reference-data/grids", {"table": "RQ_LOT_RATIO"}, tab=tab)
+    state = body["data"]
+    shell = state["shell"]
+    row, col = list(shell["keys"]).index(key), shell["valueCols"].index(month)
+    assert shell["values"][row][col] == 0
+    op = _write(state["gen"], 1, key, month, 0.5)
+    _status, body = _call(
+        app,
+        "POST",
+        f"/grid-drafts/{state['draft_id']}/ops",
+        {"mount": f"m-{tab}", "known_rev": state["rev"], "ops": [op]},
+        tab=tab,
+    )
+    status, body = _call(
+        app,
+        "POST",
+        f"/reference-data/grids/{state['draft_id']}/apply",
+        {"expected_rev": body["data"]["rev"]},
+        tab=tab,
+    )
+    return status, body, row, col
+
+
+def test_a_ratio_apply_that_revives_a_route_warns_after_applying_and_does_not_refuse(
+    app: Any,
+) -> None:
+    """측정률 0 을 양수로 고쳐 살린 경로가 쓰는 효율 행이 없으면 적용은 그대로 하고, 적용 알림
+    뒤에 경고 알림(`FL-03`)을 하나 더 낸다 — 무엇이 멈추는지 · 고칠 칸(2026-12-08 사용자 결정 —
+    「알리기만」). 붙여넣기 적용도 같다."""
+    tab = "tabRevive"
+    edit, key, month = _zero_ratio_route_without_run_rate(app, tab)
+    status, body, row, col = _apply_ratio(app, tab, key, month)
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    notes = body["data"]["notes"]
+    assert [note["code"] for note in notes] == ["FL-01", "FL-03"]
+    assert notes[1]["short"] == "Lot측정률 적용 뒤 계산 멈춤 — 고칠 칸 효율 1건"
+    assert notes[1]["full"].startswith("「Lot측정률」 적용은 했지만 대당 Capa 계산이 멈춥니다 — ")
+    assert f"「효율」 표에 1건 — {month} · " in notes[1]["full"]
+    assert body["data"]["shell"]["values"][row][col] == 0.5
+
+    # 붙여넣기 — 같은 칸을 다시 0 으로 두고 양식 CSV 의 그 칸을 양수로 붙인다.
+    edit, key, month = _zero_ratio_route_without_run_rate(app, tab)
+    raw = http(
+        app,
+        "GET",
+        f"/api/v1/reference-data/template/RQ_LOT_RATIO.csv?edit={edit.edit_id}",
+        headers={"x-capa-tab": tab},
+    )
+    rows = list(csv.reader(io.StringIO(raw.body.decode("utf-8-sig"))))
+    dims = len(reference_data.rules()["RQ_LOT_RATIO"].dimensions)
+
+    def plain(cell: str) -> str:
+        # 내려받는 CSV 는 수식 막기로 글 칸을 `="…"` 로 감싼다.
+        return cell[2:-1] if cell.startswith('="') and cell.endswith('"') else cell
+
+    line = next(i for i, cells in enumerate(rows) if "\x1f".join(map(plain, cells[:dims])) == key)
+    at = rows[0].index(month)
+    assert float(rows[line][at]) == 0
+    rows[line][at] = "0.5"
+    text = "\n".join("\t".join(cells) for cells in rows)
+    status, body = _call(app, "POST", "/reference-data/paste/RQ_LOT_RATIO", {"text": text}, tab=tab)
+    assert status == 200, body
+    assert [note["code"] for note in body["data"]["notes"]] == ["FL-01", "FL-03"]
+    assert body["data"]["notes"][1]["short"].endswith("고칠 칸 효율 1건")
+    # 같은 붙여넣기를 다시 하면 0 이하에서 고친 칸이 없어 경고는 없다.
+    _status, body = _call(
+        app, "POST", "/reference-data/paste/RQ_LOT_RATIO", {"text": text}, tab=tab
+    )
+    assert [note["code"] for note in body["data"]["notes"]] == ["FL-01"]
+
+
+def test_a_ratio_apply_is_not_refused_when_the_revival_check_cannot_run(app: Any) -> None:
+    """활성 시나리오의 효율 표가 깨져(달 형식) 되살림 판정이 서지 않아도 측정률 적용은 그대로 된다 —
+    판정 오류가 적용 거절(409)로 새지 않고 적용 알림 하나만 낸다(계산이 제 글로 멈춰 알린다)."""
+    tab = "tabReviveBroken"
+    edit, key, month = _zero_ratio_route_without_run_rate(app, tab)
+    with edit.lock:
+        broken = edit.active["tables"]["RQ_RUN_RATE"].copy()
+        broken["생산계획년월"] = broken["생산계획년월"].astype("object")
+        broken.iloc[0, broken.columns.get_loc("생산계획년월")] = "달 아님"
+        scenario_edits.replace_tables(edit, {"RQ_RUN_RATE": broken})
+    status, body, row, col = _apply_ratio(app, tab, key, month)
+    assert status == 200 and body["data"]["applied_now"] is True, body
+    assert [note["code"] for note in body["data"]["notes"]] == ["FL-01"]
+    assert body["data"]["shell"]["values"][row][col] == 0.5
+
+
+def test_the_ratio_revival_alert_names_the_process_as_the_grid_shows_it(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """경고 전문의 고칠 칸은 편집표에 보이는 공정 표시명으로 적는다(UI-DAT-10) — 원본 이름은 화면에
+    없어 「효율」 표에서 찾지 못한다. 표시명의 마크다운 구두점은 적은 글자 그대로 남는다."""
+    from capa_simulation.components.process_labels import ProcessLabels
+
+    tab = "tabReviveLabel"
+    _edit, key, month = _zero_ratio_route_without_run_rate(app, tab)
+    dims = list(reference_data.rules()["RQ_LOT_RATIO"].dimensions)
+    process = key.split("\x1f")[dims.index("공정")]
+    shown = "표시 *A*_공정"
+    labels = ProcessLabels(version=1, labels={process: shown})
+    monkeypatch.setattr(reference_data, "_process_labels", lambda _database: labels)
+
+    status, body, row, _col = _apply_ratio(app, tab, key, month)
+
+    assert status == 200, body
+    assert body["data"]["shell"]["keyText"][dims.index("공정")][row] == shown
+    full = body["data"]["notes"][1]["full"]
+    assert f"「효율」 표에 1건 — {month} · 공정={shown} / 양산구분=" in full
+    assert f"공정={process}" not in full

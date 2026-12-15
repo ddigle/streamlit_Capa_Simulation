@@ -1,10 +1,11 @@
-// Purpose: 조건 카드 끝 「이 세션만」 UPEH 가정 묶음 — % 칸 · 「UPEH 적용 시작 · 끝」 · 「이 화면 미반영」 표지 · 「100% 로」.
+// Purpose: 조건 카드 끝 「이 세션만」 UPEH 가정 묶음 — % 칸 · 「UPEH 적용 기간」(달 값 칸) · 「이 화면 미반영」 표지 · 「100% 로」.
 // 지금 render_upeh_assumption_controls(applied_here=False) 와 같은 글 · 같은 갈래(글은 서버 — 결정 4). 값은 공정 Capa
 // 상세와 나눠 쓰는 앱 값(지금 같은 세션 칸 셋)이라 한 화면에서 고치면 다른 화면 첫 회차에도 그대로다. 이 화면 숫자에는
 // 걸지 않는다 — 서버는 기준선 저장 거절만 이 값으로 가른다.
 import { useState } from 'react'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
 import { clampPercent, type Upeh } from '../process_capa_detail/state.ts'
 import type { UpehField } from './api.ts'
 import { Help } from './parts.tsx'
@@ -32,7 +33,7 @@ function MarkLine(props: { text: string; help: string | null }) {
   )
 }
 
-export function UpehControls(props: { field: UpehField; upeh: Upeh; setUpeh: (next: Upeh) => void }) {
+export function UpehControls(props: { field: UpehField; upeh: Upeh; setUpeh: (next: Upeh) => void; today: string | null | undefined }) {
   const { field, upeh } = props
   // 고치는 동안만 글을 쥔다 — 끝나면(밖으로 · Enter) 값으로 다지고 놓는다(지금 _settle_percent — 빈 칸은 100%,
   // 범위 밖 값은 가까운 끝).
@@ -65,31 +66,18 @@ export function UpehControls(props: { field: UpehField; upeh: Upeh; setUpeh: (ne
       </label>
       {field.none ? <p className="shk-caption">{field.none}</p> : null}
       {field.options.length ? (
-        <div className="shk-two">
-          {(
-            [
-              ['UPEH 적용 시작', field.start, 'upeh_assumption_start_month', 'start'],
-              ['UPEH 적용 끝', field.end, 'upeh_assumption_end_month', 'end'],
-            ] as const
-          ).map(([label, value, key, slot]) => (
-            <label className="shk-field" key={key}>
-              <span className="shk-field-label">{label}</span>
-              <select
-                className="shk-select"
-                data-key={key}
-                disabled={off}
-                value={value ?? ''}
-                onChange={(event) => props.setUpeh({ ...upeh, [slot]: Number(event.target.value) })}
-              >
-                {field.options.map(([month, text]) => (
-                  <option key={month} value={month}>
-                    {text}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
+        // 두 화면이 나눠 쓰는 앱 값 — 시작 · 끝을 한 번에 적는다.
+        <MonthRangeField
+          label={field.monthsLabel}
+          start={field.start}
+          end={field.end}
+          options={field.options.map(([month]) => month)}
+          today={props.today}
+          disabled={off}
+          lockedHelp={field.lockedHelp}
+          onApply={(start, end) => props.setUpeh({ ...upeh, start, end })}
+          name="upeh_assumption_months"
+        />
       ) : null}
       {field.swapped ? <p className="shk-caption">{field.swapped}</p> : null}
       {field.notApplied ? <MarkLine text={field.notApplied.text} help={field.notApplied.help} /> : null}

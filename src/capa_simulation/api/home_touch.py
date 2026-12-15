@@ -31,7 +31,7 @@ import html
 import math
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
@@ -1489,6 +1489,54 @@ LOB_TITLE: Final = "생산계획 LOB"
 _CAPA_HOVER: Final = "%{y:,.2f}"
 
 
+def _capa_text(value: Any) -> str:
+    """Capa(억Gb) → 풍선 글(그림 함수 풍선과 같은 자릿수). 값이 아니면 빈 글."""
+    capa = home_marks._number(value)
+    return "" if capa is None else f"{capa:,.2f}"
+
+
+def _capa_on_text(trace: Mapping[str, Any], texts: Sequence[str]) -> Spec:
+    """B/N 막대 풍선의 Capa 자리를 막대 높이(`%{y}`) 대신 점마다 글(`texts`)로 바꾼 새 trace."""
+    template = str(trace.get("hovertemplate") or "")
+    return {
+        **trace,
+        "hovertext": list(texts),
+        "hovertemplate": template.replace(_CAPA_HOVER, "%{hovertext}"),
+    }
+
+
+def lob_capa(spec: Spec, ctx: TouchContext) -> Spec:
+    """확보율 보정으로 오른 달의 B/N 막대 풍선 Capa 를 그 달 `B/N Capa`(보정 뒤)로 바꾼다.
+
+    오른 달의 값 막대는 보정 전 높이에서 끊기고 그 위에 증감 조각이 선다 — 풍선의 `%{y}` 는 보정
+    전 Capa 라 같은 풍선의 확보율(보정 뒤) · 표 · 요약 엑셀과 맞지 않는다. 막대 높이와 그 달 B/N
+    Capa 가 다른 점이 있는 막대 trace 만 손대고(그 trace 는 모든 점을 글로), 없으면 그림은
+    그대로다. 막대 높이 · 조각 · 테는 어느 때나 그대로다."""
+    frame = ctx.frames.lob().bottleneck_capacity
+    if frame is None or frame.empty:
+        return {**spec}
+    capas = {
+        str(label): home_marks._number(capa)
+        for label, capa in zip(frame["년월"], frame["B/N Capa"], strict=True)
+    }
+    data = list(spec.get("data") or [])
+    for index in roles("lob.months", spec)["lob_bar"]:
+        trace = data[index]
+        if _CAPA_HOVER not in str(trace.get("hovertemplate") or ""):
+            continue
+        drawn = [home_marks._number(value) for value in home_marks._values(trace.get("y"))]
+        real = [
+            capa if (capa := capas.get(str(row[0]))) is not None else shown
+            for row, shown in zip(trace.get("customdata") or [], drawn, strict=True)
+        ]
+        if any(
+            capa is not None and shown is not None and not math.isclose(capa, shown)
+            for capa, shown in zip(real, drawn, strict=True)
+        ):
+            data[index] = _capa_on_text(trace, [_capa_text(capa) for capa in real])
+    return {**spec, "data": data}
+
+
 def _gap(rate: Any) -> float | None:
     """확보율(비율) → 100% 와의 차(%) — 값이 아니면 None(막대를 긋지 않음)."""
     number = home_marks._number(rate)
@@ -1525,25 +1573,22 @@ def lob_gap_span(ctx: TouchContext) -> float:
 
 def _gap_bar(trace: Mapping[str, Any]) -> Spec:
     """B/N 값 막대 → 과부족 막대(값 = (확보율 − 1) × 100, 0 에서). 확보율은 customdata 둘째
-    칸(그림 함수 차례 — 년월 · 확보율 · 공정 · 이동 정보 일곱). 풍선의 Capa 는 걷은 막대 높이
-    그대로 글로 — y 가 차(%)가 되므로 `hovertemplate` 의 Capa 자리만 `hovertext` 로 바꾼다. 막대
-    글은 막대 안에 들지 않으면 막대 끝 밖으로(`auto`)."""
+    칸(그림 함수 차례 — 년월 · 확보율 · 공정 · 이동 정보 일곱). 풍선의 Capa 는 글로 싣는다 — y 가
+    차(%)가 되므로 걷은 막대 높이를 `hovertext` 로 옮기고, 보정으로 오른 달 때문에 이미 글이면
+    (`lob_capa`) 그 글 그대로다. 막대 글은 막대 안에 들지 않으면 막대 끝 밖으로(`auto` — 옅은 면에
+    덮일 글은 `_gap_text_out`)."""
     customs = list(trace.get("customdata") or [])
-    capas = home_marks._values(trace.get("y"))
-    gaps = [_gap(row[1]) if isinstance(row, (list, tuple)) else None for row in customs]
-    template = str(trace.get("hovertemplate") or "")
-    out = {
-        **trace,
-        "y": gaps,
+    shown = (
+        trace
+        if "%{hovertext}" in str(trace.get("hovertemplate") or "")
+        else _capa_on_text(trace, [_capa_text(v) for v in home_marks._values(trace.get("y"))])
+    )
+    return {
+        **shown,
+        "y": [_gap(row[1]) if isinstance(row, (list, tuple)) else None for row in customs],
         "base": 0,
         "textposition": "auto",
-        "hovertext": [
-            "" if (capa := home_marks._number(value)) is None else f"{capa:,.2f}" for value in capas
-        ],
     }
-    if _CAPA_HOVER in template:
-        out["hovertemplate"] = template.replace(_CAPA_HOVER, "%{hovertext}")
-    return out
 
 
 def _month_rate(
@@ -1558,29 +1603,85 @@ def _month_rate(
     return rates.get(labels[round(at)], (None, None))
 
 
+def _gap_light(now: float, before: float) -> str | None:
+    """보정 뒤 · 전 차(%) → 100% 에서 같은 쪽으로 더 멀어진 달의 옅은 면 색(아니면 None) — 더
+    모자라진 달(보정 뒤 < 보정 전 ≤ 100%)은 `GAP_AREA_SHORTFALL`, 넘침이 더 커진 달(100% ≤ 보정
+    전 < 보정 뒤)은 `GAP_AREA_SURPLUS`."""
+    from capa_simulation.design import tokens
+
+    if now < before <= 0:
+        return tokens.GAP_AREA_SHORTFALL
+    if now > before >= 0:
+        return tokens.GAP_AREA_SURPLUS
+    return None
+
+
+def _gap_lit(pieces: Sequence[Mapping[str, Any]]) -> dict[int, float]:
+    """옅은 면으로 칠한 조각(`_gap_pieces` 결과) → 달 칸 번호 → 옅은 면의 0 선 쪽 끝(보정 전
+    차 — %). 옅은 면이 아닌 조각의 달은 싣지 않는다."""
+    from capa_simulation.design import tokens
+
+    lights = {tokens.GAP_AREA_SHORTFALL, tokens.GAP_AREA_SURPLUS}
+    lit: dict[int, float] = {}
+    for piece in pieces:
+        colors = (piece.get("marker") or {}).get("color")
+        if not isinstance(colors, (list, tuple)):
+            continue
+        places = home_marks._values(piece.get("x"))
+        bottoms = home_marks._values(piece.get("base"))
+        heights = home_marks._values(piece.get("y"))
+        for place, bottom, height, color in zip(places, bottoms, heights, colors, strict=False):
+            at, low, size = map(home_marks._number, (place, bottom, height))
+            if color in lights and at is not None and low is not None and size is not None:
+                lit[round(at)] = min(low, low + size, key=abs)
+    return lit
+
+
 def _gap_pieces(
     trace: Mapping[str, Any],
     labels: Sequence[str],
     rates: Mapping[str, tuple[float | None, float | None]],
 ) -> Spec:
-    """보정 증감 조각 → 과부족 축의 보정 전 → 후 조각(같은 색 · customdata · 풍선 — 자리만).
+    """보정 증감 조각 → 과부족 축의 보정 전 → 후 조각(같은 customdata · 풍선 — 자리, 100% 에서
+    더 멀어진 달만 칠).
 
     보정 전 · 뒤가 100% 같은 쪽이면 둘 사이(지금 LOB 의 증감 조각과 같은 자리 뜻). 보정이 100% 를
     넘나들면(보정 전 넘침 → 뒤 모자람, 또는 반대) 둘 사이 조각이 보정 뒤 막대를 통째로 덮어 판정
-    색이 사라지므로 0 선 건너편 보정 전 몫(0 ~ 보정 전)만 둔다."""
+    색이 사라지므로 0 선 건너편 보정 전 몫(0 ~ 보정 전)만 둔다.
+
+    보정으로 100% 에서 같은 쪽으로 더 멀어진 달 — 더 모자라진 달(보정 뒤 < 보정 전 ≤ 100%)과 넘침이
+    더 커진 달(100% ≤ 보정 전 < 보정 뒤), 보정 전이 딱 100% 인 달 포함 — 은 조각이 보정 뒤 막대(0 ~
+    보정 뒤)의 끝 몫에 겹친다. 그 달 조각만 옅은 면(`GAP_AREA_SHORTFALL` · `GAP_AREA_SURPLUS` —
+    줄어든 · 늘어난 증감 색을 옅게 한 토큰)으로 칠하고 테는 두지 않아(조각 테 굵기 0 그대로), 밑의
+    판정 색 막대가 보정 뒤 과부족 전체 길이로 비치고 막대 테(늘어난 달은 결과 테)가 조각 밑으로
+    보인다. 그 밖의 달(넘나듦 · 100% 쪽으로 돌아옴)과 그런 달이 없는 그림은 칠이 그대로다."""
     bottoms: list[float] = []
     heights: list[float] = []
+    lights: list[str | None] = []
     for place in home_marks._values(trace.get("x")):
         rate, base = _month_rate(place, labels, rates)
         now, before = _gap(rate), _gap(rate if base is None else base)
         if now is None or before is None:
             bottoms.append(0.0)
             heights.append(0.0)
+            lights.append(None)
             continue
         low, high = sorted((0.0, before) if now * before < 0 else (now, before))
         bottoms.append(low)
         heights.append(high - low)
-    return {**trace, "base": bottoms, "y": heights}
+        lights.append(_gap_light(now, before))
+    out = {**trace, "base": bottoms, "y": heights}
+    marker = trace.get("marker") or {}
+    colors = marker.get("color")
+    if not any(lights) or not isinstance(colors, (list, tuple)) or len(colors) != len(lights):
+        return out
+    out["marker"] = {
+        **marker,
+        "color": [
+            color if light is None else light for light, color in zip(lights, colors, strict=True)
+        ],
+    }
+    return out
 
 
 def _gap_hits(bars: Sequence[Mapping[str, Any]]) -> Spec | None:
@@ -1631,7 +1732,9 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
     꺾은선 둘)를 걷고 그 자리에 과부족 막대 · 증감 조각 · 테를 넣는다(역할로 찾음 — B/N 막대
     이름 그대로라 겹층 재료 `marks` 가 이 막대에서 칸 자리 · 이동 정보를 읽는다).
 
-    확보율 보정을 켰으면 보정 전 → 후 조각을 지금 LOB 와 같은 증감 색 · 같은 꼴로 둔다. 달마다
+    확보율 보정을 켰으면 보정 전 → 후 조각을 지금 LOB 와 같은 증감 색 · 같은 꼴로 둔다 — 100%
+    에서 같은 쪽으로 더 멀어진 달만 테 없는 옅은 면으로 막대 위에 겹친다(`_gap_pieces`) — 그
+    면에 덮일 막대 안 글은 막대 끝 밖으로 옮긴다(`_gap_text_out`). 달마다
     0 선 위에 보이지 않는 누름 점(같은 이동 정보 · 풍선)을 둔다(100% 에 가까운 달). y 축
     범위는 ±`lob_gap_span`, 달 칸 구간마다 0 선(흐린 글자색 1.5px)을 긋고 그 높이(그림 위 끝
     px)를 `ctx.notes["lob.zero_px"]` 에 남긴다. 범위 밖 막대는 LOB 칸 끝에서 잘린다(잘린 막대는
@@ -1647,10 +1750,11 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
     rates = _lob_rates(ctx)
     labels = [str(label) for label in ctx.done.month_labels]
     bars = [_gap_bar(data[index]) for index in found["lob_bar"]]
+    pieces = [_gap_pieces(data[index], labels, rates) for index in found["lob_delta"]]
     hits = _gap_hits(bars)
     drawn = [
         *bars,
-        *(_gap_pieces(data[index], labels, rates) for index in found["lob_delta"]),
+        *pieces,
         *(_gap_ring(data[index], labels, rates) for index in found["lob_ring"]),
         *([] if hits is None else [hits]),
     ]
@@ -1686,6 +1790,7 @@ def lob_gap(spec: Spec, ctx: TouchContext) -> Spec:
             "shapes": [*(layout.get("shapes") or []), *zero],
         },
     }
+    out = _gap_text_out(out, _gap_lit(pieces))
     px = _axis_px(out, "y", 0.0)
     if px is not None:
         ctx.notes["lob.zero_px"] = px
@@ -1718,8 +1823,9 @@ def lob_gap_label(spec: Spec, ctx: TouchContext) -> Spec:
 # 막대 글이 막대 안(위아래 틈 3px 을 뺀 높이)에 들지 않으면 막대 끝에서 3px 띄운 밖에 세운다 — 안 ·
 # 밖은 그리는 쪽 글꼴 상자로 정해져 서버가 알 수 없다. 그래서 글 높이를 넉넉히 어림해(글꼴 위
 # 0.95em · 아래 0.30em, `<br>` 줄 간격 1.3em — 샘플 관측: Linux Chrome 한 줄 25px · 두 줄 31.6px)
-# 막대 안 높이가 그 어림보다 낮은 막대에만 막대 끝 밖 글 자리를 준다. 글이 실제로는 안에 섰으면 그
-# 자리는 빈 그림 바탕이고, 막 색이 그림 바탕색이라 보이지 않는다.
+# 막대 안 높이가 그 어림보다 낮은 막대와 글을 막대 끝 밖에 세운 막대(`_gap_text_out`)에만 막대 끝
+# 밖 글 자리를 준다. 글이 실제로는 안에 섰으면 그 자리는 빈 그림 바탕이고, 막 색이 그림 바탕색이라
+# 보이지 않는다.
 LOB_GAP_TEXT_PAD_PX: Final = 3
 LOB_GAP_TEXT_ASCENT_EM: Final = 0.95
 LOB_GAP_TEXT_DESCENT_EM: Final = 0.30
@@ -1742,11 +1848,85 @@ def gap_text_px(text: str) -> float:
     )
 
 
+def _gap_bar_texts(
+    spec: Mapping[str, Any], plot: home_marks._Plot, y_axis: home_marks.Axis
+) -> Iterator[tuple[int, int, float, float, str, float, float]]:
+    """과부족 막대(`lob_bar`) 점마다 (trace 번호, 점 번호, 달 칸 자리, 값, 막대 글, 막대 시작 px,
+    막대 끝 px — 축 범위로 자름, 그림 왼쪽 위 기준). 글이 없거나 값이 0 인 점(글을 그리지 않음)은
+    건너뛴다."""
+    data = list(spec.get("data") or [])
+    for index in roles("lob.months", spec)["lob_bar"]:
+        trace = data[index]
+        places = home_marks._values(trace.get("x"))
+        values = home_marks._values(trace.get("y"))
+        count = min(len(places), len(values))
+        texts = home_marks._per_point(trace.get("text"), count, "")
+        bases = home_marks._per_point(trace.get("base"), count, 0.0)
+        for point in range(count):
+            place, value = home_marks._number(places[point]), home_marks._number(values[point])
+            base = home_marks._number(bases[point]) or 0.0
+            text = "" if texts[point] is None else str(texts[point])
+            if place is None or value is None or not value or not text:
+                continue
+            start = plot.y(home_marks._clip(base, y_axis), y_axis)
+            end = plot.y(home_marks._clip(base + value, y_axis), y_axis)
+            yield index, point, place, value, text, start, end
+
+
+def _text_position(trace: Mapping[str, Any], point: int) -> Any:
+    """막대 점 하나의 글 자리(`textposition` — 스칼라면 점마다 같은 값)."""
+    position = trace.get("textposition")
+    if isinstance(position, (list, tuple)):
+        return position[point] if point < len(position) else None
+    return position
+
+
+def _gap_text_out(spec: Spec, lit: Mapping[int, float]) -> Spec:
+    """옅은 면에 덮일 막대 글 → 막대 끝 밖(그 점만 `textposition` 「outside」).
+
+    막대 글은 막대 안이면 0 선 쪽 끝(`insidetextanchor` start)에 선다 — 0 선에서 옅은 면의 0 선 쪽
+    끝(보정 전 차)까지가 틈 + 글 어림(`gap_text_px`)보다 짧으면 옅은 면이 글 위에 겹친다(판정 색 +
+    옅은 면 위 글은 어둠 테마에서 4.5:1 에 못 미침 — 글을 면 위로 올려도 그렇다). 옅은 면을 칠한
+    달(`lit` — `_gap_lit`)의 그런 글만, 막대 끝에서 LOB 칸 끝까지 틈 + 글 어림이 남으면 막대 끝
+    밖(그림 바탕 위 — 막대 안에 들지 않는 짧은 막대 글과 같은 자리)으로 옮긴다. 글이 막대 안에
+    설지는 그리는 쪽 글꼴 상자로 정해지고 어림은 넉넉하므로 안 · 밖을 가리지 않는다(이미 밖에 설
+    글은 자리가 같다). 남지 않으면(축 끝 가까운 막대 — 밖 글이 칸 끝에서 잘림) 그대로 둔다. 옮길
+    글이 없으면 그림은 그대로(스칼라 `auto`)."""
+    plot = home_marks._Plot.of(spec)
+    y_axis = None if plot is None else plot.axis("y")
+    if not lit or plot is None or y_axis is None:
+        return spec
+    low, high = sorted(y_axis[:2])
+    top, bottom = plot.y(high, y_axis), plot.y(low, y_axis)
+    data = list(spec.get("data") or [])
+    moved: dict[int, list[Any]] = {}
+    for index, point, place, value, text, start, end in _gap_bar_texts(spec, plot, y_axis):
+        edge = lit.get(round(place))
+        if edge is None:
+            continue
+        reach = LOB_GAP_TEXT_PAD_PX + gap_text_px(text)
+        covered = abs(plot.y(home_marks._clip(edge, y_axis), y_axis) - start) < reach
+        room = end - top if value > 0 else bottom - end
+        if covered and room >= reach:
+            trace = data[index]
+            count = len(home_marks._values(trace.get("x")))
+            positions = moved.setdefault(
+                index, [_text_position(trace, at) or "auto" for at in range(count)]
+            )
+            positions[point] = "outside"
+    if not moved:
+        return spec
+    for index, positions in moved.items():
+        data[index] = {**data[index], "textposition": positions}
+    return {**spec, "data": data}
+
+
 def gap_text_boxes(spec: Mapping[str, Any]) -> list[list[Any]]:
     """과부족 막대마다 막대 끝 밖 글 자리 `[m, x, y, w, h]`(그림 왼쪽 위 기준 px — `home/marks` 와
-    같은 셈). 막대 안 높이(− 위아래 틈)가 글 어림(`gap_text_px`)보다 낮은 막대만 — 막대 끝(값이
-    넘침이면 위 · 모자람이면 아래)에서 틈 + 글 어림만큼, 폭은 막대 폭(밖 글은 막대 폭 안으로 줄여
-    선다), LOB 칸(축 `domain`) 안으로 자른다. 글이 없거나 값이 0 인 막대는 글을 그리지 않는다."""
+    같은 셈). 막대 안 높이(− 위아래 틈)가 글 어림(`gap_text_px`)보다 낮은 막대와 글을 막대 끝
+    밖에 세운 막대(`textposition` 「outside」 — `_gap_text_out`)만 — 막대 끝(값이 넘침이면 위 ·
+    모자람이면 아래)에서 틈 + 글 어림만큼, 폭은 막대 폭(밖 글은 막대 폭 안으로 줄여 선다), LOB
+    칸(축 `domain`) 안으로 자른다. 글이 없거나 값이 0 인 막대는 글을 그리지 않는다."""
     plot = home_marks._Plot.of(spec)
     x_axis = None if plot is None else plot.axis("x")
     y_axis = None if plot is None else plot.axis("y")
@@ -1756,35 +1936,26 @@ def gap_text_boxes(spec: Mapping[str, Any]) -> list[list[Any]]:
     low, high = sorted(y_axis[:2])
     top, bottom = plot.y(high, y_axis), plot.y(low, y_axis)
     boxes: list[list[Any]] = []
-    for index in roles("lob.months", spec)["lob_bar"]:
+    for index, point, place, value, text, start, end in _gap_bar_texts(spec, plot, y_axis):
         trace = data[index]
-        places = home_marks._values(trace.get("x"))
-        values = home_marks._values(trace.get("y"))
-        count = min(len(places), len(values))
-        texts = home_marks._per_point(trace.get("text"), count, "")
-        widths = home_marks._per_point(trace.get("width"), count, 0.8)
-        bases = home_marks._per_point(trace.get("base"), count, 0.0)
-        offsets = home_marks._per_point(trace.get("offset"), count, None)
-        for point in range(count):
-            place, value = home_marks._number(places[point]), home_marks._number(values[point])
-            thick, base = home_marks._number(widths[point]), home_marks._number(bases[point]) or 0.0
-            text = "" if texts[point] is None else str(texts[point])
-            if place is None or value is None or thick is None or not value or not text:
-                continue
-            start = plot.y(home_marks._clip(base, y_axis), y_axis)
-            end = plot.y(home_marks._clip(base + value, y_axis), y_axis)
-            need = gap_text_px(text)
-            if abs(end - start) - 2 * LOB_GAP_TEXT_PAD_PX >= need:
-                continue
-            reach = LOB_GAP_TEXT_PAD_PX + need
-            near, far = (end - reach, end) if value > 0 else (end, end + reach)
-            near, far = max(near, top), min(far, bottom)
-            if far <= near:
-                continue
-            offset = home_marks._number(offsets[point])
-            left = place - thick / 2 if offset is None else place + offset
-            box = (plot.x(left, x_axis), near, plot.x(left + thick, x_axis), far)
-            boxes.append([round(place), *home_marks._place(box)])
+        need = gap_text_px(text)
+        outside = _text_position(trace, point) == "outside"
+        if not outside and abs(end - start) - 2 * LOB_GAP_TEXT_PAD_PX >= need:
+            continue
+        thick = home_marks._number(home_marks._per_point(trace.get("width"), point + 1, 0.8)[point])
+        if thick is None:
+            continue
+        reach = LOB_GAP_TEXT_PAD_PX + need
+        near, far = (end - reach, end) if value > 0 else (end, end + reach)
+        near, far = max(near, top), min(far, bottom)
+        if far <= near:
+            continue
+        offset = home_marks._number(
+            home_marks._per_point(trace.get("offset"), point + 1, None)[point]
+        )
+        left = place - thick / 2 if offset is None else place + offset
+        box = (plot.x(left, x_axis), near, plot.x(left + thick, x_axis), far)
+        boxes.append([round(place), *home_marks._place(box)])
     return boxes
 
 
@@ -1995,14 +2166,18 @@ def legend(specs: Mapping[str, Spec | None], ctx: TouchContext) -> dict[str, Any
 #   연 합계 · 축 밖 달 · 「26년 12월」 같은 다른 꼴은 잇지 않음). 이을 칸은 marks 에서
 #   주요공정 → 상세 B/N → 생산계획 LOB 차례로 그 공정 · 그 달의 확보율 있는 칸이 처음 있는
 #   곳이고, 없으면 잇지 않는다. 풍선 값(확보율 · 판정 · 가용 · 소요)은 그 칸 그대로다(판정은
-#   marks 가 데이터로 정한 값).
+#   marks 가 데이터로 정한 값). 상세 B/N 칸이면 그 칸 순위(`rank` — marks `bn` 줄 끝)를 싣는다 —
+#   화면이 접힌 순위(11위 아래)면 펼치고 그 줄까지 내려간다(보드 「Capa 다음 판 물음」
+#   NB-HOME-LINK 나). 다른 구획은 `None`.
 # - 굵게 · 판정: 달(YY.MM) · 퍼센트 · 「경고」 · 「확보」 는 굵게(`bold`), 「부족」 은 판정 글자 꼴
 #   (`verdict` — ■ + 낱말). 판정 꼴은 「부족」 하나다 — 사람이 쓴 글의 판정 낱말을 넓히면 지금
 #   회차 계산 판정처럼 읽힌다(UI-DAT-03). 낱말은 앞이 한글 · 영문 · 숫자가 아니고 뒤에 붙은 한글
-#   덩이가 없거나 통째로 닫힌 조사 · 어미 목록(`_SUMMARY_TAILS`)에 있을 때만이다
-#   (「부족으로」 · 「부족이지만」 은 「부족」 두 글자, 「부족분」 · 「부족요인」 · 「부족과다」 ·
-#   「확보율」 · 「확보라인」 · 「미확보」 · 「부족한」 은 낱말 밖). 링크 안의 달은 링크 하나다
-#   (겹치지 않음 — 굵게는 화면이 링크 글 앞 달에 함께 단다).
+#   덩이가 없거나 통째로 닫힌 조사 · 어미 목록(`_SUMMARY_TAILS`)에 있을 때만이다 — 「부족」 은
+#   하다 꼴 목록(`_SUMMARY_DO_TAILS`)도 받는다(보드 「Capa 다음 판 물음」 NB-HOME-WORD 나)
+#   (「부족으로」 · 「부족이지만」 · 「부족하여」 · 「부족한」 · 「부족합니다」 는 「부족」 두 글자,
+#   「부족분」 · 「부족요인」 · 「부족과다」 · 「확보율」 · 「확보라인」 · 「미확보」 · 「확보한」 ·
+#   「부족하지 않다」 는 낱말 밖). 링크 안의 달은 링크 하나다(겹치지 않음 — 굵게는 화면이 링크 글
+#   앞 달에 함께 단다).
 SUMMARY_LINK_ORDER: Final = (("key", "key_process"), ("bn", "bottleneck"), ("lob", "lob"))
 SUMMARY_VERDICT_WORDS: Final = {"shortage": "부족", "warning": "경고", "secure": "확보"}
 # 달 꼴 YY.MM — 앞뒤에 숫자 · 점이 이어지면 날짜(「2026.12」 · 「26.12.31」), 뒤에 단위 글자가
@@ -2050,6 +2225,7 @@ def _summary_links(note: str, ctx: TouchContext) -> list[dict[str, Any]]:
         if cell is None:
             continue
         section, row = cell
+        cols = list(marks.get("cols") or [])
         out.append(
             {
                 "start": found.start(),
@@ -2059,10 +2235,20 @@ def _summary_links(note: str, ctx: TouchContext) -> list[dict[str, Any]]:
                 "process": str(ctx.done.labels.label(process)),
                 "section": section,
                 "m": m,
-                "tip": _summary_tip(row, list(marks.get("cols") or [])),
+                "rank": _summary_rank(section, row, cols),
+                "tip": _summary_tip(row, cols),
             }
         )
     return out
+
+
+def _summary_rank(section: str, row: list[Any], cols: list[str]) -> int | None:
+    """이을 칸의 상세 B/N 순위 — `bn` 줄은 줄 꼴(`cols`) 뒤에 순위가 하나 더 붙는다. 다른 구획
+    칸 · 순위가 없는 줄은 None."""
+    if section != "bottleneck" or len(row) <= len(cols):
+        return None
+    rank = home_marks._number(row[len(cols)])
+    return None if rank is None else int(rank)
 
 
 def _summary_names(ctx: TouchContext, marks: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -2106,8 +2292,9 @@ def _summary_name_at(note: str, at: int, names: list[tuple[str, str]]) -> tuple[
 
 # 이름 · 낱말 바로 뒤에 붙어도 그 이름 · 낱말로 보는 한글 덩이 — 조각을 잇지 않고 덩이 통째로만
 # 맞춘다(「요인」 · 「과다」 · 「라인」 같은 다른 낱말이 조각 둘로 갈려 들지 않게). 하다 · 되다 꼴
-# (「부족한」 · 「부족하여」 · 「확보됨」)은 넣지 않는다. 빠진 꼴은 표지 없이 글 그대로일 뿐이라
-# 모자라는 쪽으로 둔다.
+# (「확보한」 · 「확보됨」)은 넣지 않는다 — 링크 이름 · 굵게 낱말이 함께 쓰는 목록이라, 판정 낱말
+# 「부족」 의 하다 꼴은 아래 `_SUMMARY_DO_TAILS` 로 따로 받는다. 빠진 꼴은 표지 없이 글 그대로일
+# 뿐이라 모자라는 쪽으로 둔다.
 _SUMMARY_TAILS: Final = frozenset(
     # 조사
     "이 가 은 는 을 를 의 에 에서 에게 께 한테 으로 로 와 과 랑 이랑 도 만 까지 부터 보다 처럼"
@@ -2124,14 +2311,44 @@ _SUMMARY_TAILS: Final = frozenset(
     " 다 며 고 면 라 라서 라고 라는 라면 란 지만 므로 니 니까 여서 여도 였다 였고 였으며 였음"
     " 였는데 였지만 였으나 였던 예요 죠 지요 고요 네요".split()
 )
+# 판정 낱말 「부족」 뒤에만 더 받는 하다 꼴 덩이(보드 「Capa 다음 판 물음」 NB-HOME-WORD 나 —
+# 「부족하여 · 부족한 · 부족합니다」 의 「부족」 두 글자에도 판정 글자). 닫힌 목록이라 줄기(하 ·
+# 했 · 했었 · 하였 · 하겠 · 해지 · 해졌)마다 같은 어미 갈래를 고루 둔다. 「부족하지 않다」 ·
+# 「부족해지지 않게」 처럼 뒤에 부정이 오는 「하지」 · 「하진」 · 「하지는」 · 「하지도」 ·
+# 「해지지」 · 「해지진」 은 넣지 않는다(「하지만」 · 「해지지만」 은 넣음).
+_SUMMARY_DO_TAILS: Final = frozenset(
+    # 맺음
+    "하다 한다 합니다 합니다만 합니까 해요 하죠 하지요 하네 하네요 하군요 하고요 한가 한가요 했다"
+    " 했습니다 했습니다만 했어요 했죠 했네요 했음 했었다 했었습니다 했었음 하였다 하였습니다 하였음"
+    # 이음
+    " 하고 하며 하면 하면서 하면서도 하여 하여서 하여도 하여야 해 해서 해도 해야 하니 하니까 하므로"
+    " 하나 하지만 하는데 한데 하던데 하더라도 하더니 하다가 하다면 하다고 하다는 하다며 하거나 하든"
+    " 하든지 하도록 한다고 한다는 한다면 한다며 했고 했으며 했는데 했지만 했으나 했으므로 했으니"
+    " 했으니까 했어도 했더라도 했다면 했다고 했다는 했다며 했거나 했었고 했었으며 했었는데 했었지만"
+    " 했었으나 하였고 하였으며 하였는데 하였지만 하였으나 하였으므로 하였으니 하였다면 하였다고"
+    " 하였다는 하였거나"
+    # 꾸밈 · 이름 꼴
+    " 한 할 하는 하던 했던 했었던 하였던 했을 하였을 함 함을 함이 함은 함도 함에 함에도 함으로 함과"
+    " 하기 하기에 하기도 하기는 하기로 하기만 하게"
+    # 묻는 · 짐작 꼴
+    " 한지 한지도 하는지 하는지도 했는지 했는지도 할지 할지도 할까 할까요 했을지 했을까 할수록"
+    # 앞날
+    " 하겠다 하겠습니다 하겠음 하겠죠 하겠네요 하겠고 하겠으며 하겠는데 하겠지만 하겠으나"
+    " 하겠으므로"
+    # 해지다 꼴
+    " 해지다 해집니다 해지고 해지며 해지면 해지면서 해지면서도 해지는 해지는데 해지니 해지므로"
+    " 해지지만 해지거나 해지도록 해지네요 해짐 해짐을 해짐에 해져 해져서 해져도 해져야 해져요"
+    " 해졌다 해졌습니다 해졌어요 해졌음 해졌고 해졌으며 해졌는데 해졌지만 해졌으나 해졌으므로"
+    " 해졌던 해졌을 해진 해질 해질지 해질까".split()
+)
 _SUMMARY_HANGUL_RUN: Final = re.compile("[\uac00-\ud7a3]*")
 
 
-def _summary_tail(note: str, at: int) -> bool:
-    """`at` 에서 이어지는 한글 덩이가 없거나, 통째로 닫힌 조사 · 어미 목록에 있나."""
+def _summary_tail(note: str, at: int, tails: frozenset[str] = _SUMMARY_TAILS) -> bool:
+    """`at` 에서 이어지는 한글 덩이가 없거나, 통째로 닫힌 목록(기본은 조사 · 어미)에 있나."""
     match = _SUMMARY_HANGUL_RUN.match(note, at)
     run = match.group(0) if match else ""
-    return not run or run in _SUMMARY_TAILS
+    return not run or run in tails
 
 
 def _summary_cell(marks: Mapping[str, Any], m: int, process: str) -> tuple[str, list[Any]] | None:
@@ -2178,7 +2395,10 @@ def _summary_marks(note: str, taken: list[dict[str, Any]]) -> list[dict[str, Any
         found += [(start, end, {"kind": "bold"}) for start, end in _summary_words(note, word)]
     word, tone = SUMMARY_VERDICT_WORD
     marked = {"kind": "verdict", "tone": tone}
-    found += [(start, end, dict(marked)) for start, end in _summary_words(note, word)]
+    verdict_tails = _SUMMARY_TAILS | _SUMMARY_DO_TAILS
+    found += [
+        (start, end, dict(marked)) for start, end in _summary_words(note, word, verdict_tails)
+    ]
     claimed = [(int(item["start"]), int(item["end"])) for item in taken]
     out: list[dict[str, Any]] = []
     for start, end, extra in sorted(found, key=lambda hit: (hit[0], -hit[1])):
@@ -2189,15 +2409,17 @@ def _summary_marks(note: str, taken: list[dict[str, Any]]) -> list[dict[str, Any
     return out
 
 
-def _summary_words(note: str, word: str) -> list[tuple[int, int]]:
-    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글 덩이가 없거나 조사 · 어미
-    덩이일 때만."""
+def _summary_words(
+    note: str, word: str, tails: frozenset[str] = _SUMMARY_TAILS
+) -> list[tuple[int, int]]:
+    """낱말 자리 — 앞이 한글 · 영문 · 숫자가 아니고, 뒤에 붙은 한글 덩이가 없거나 받는 덩이
+    (`tails` — 기본은 조사 · 어미, 판정 낱말은 하다 꼴까지)일 때만."""
     out = []
     for hit in re.finditer(re.escape(word), note):
         start, end = hit.span()
         if start and _summary_letter(note[start - 1]):
             continue
-        if _summary_tail(note, end):
+        if _summary_tail(note, end, tails):
             out.append((start, end))
     return out
 
@@ -2518,6 +2740,8 @@ TOUCHES_L0B: tuple[Touch, ...] = (
 # 손질 묶음 L1 — 생산계획 LOB 덩이
 TOUCHES_L1: tuple[Touch, ...] = (
     Touch("hc-top5", "lob.months", top5_reference),
+    # 과부족 보기(아래 줄)가 막대 높이를 차로 바꾸기 전에 풍선 Capa 를 맞춘다.
+    Touch("hc-lob-capa", "lob.months", lob_capa),
     Touch("hc-lob-da", "lob.months", lob_gap),
     Touch("hc-share-ga", "lob.months", share_colors),
     Touch("hc-top5", "lob.labels", top5_label),

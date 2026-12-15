@@ -33,7 +33,7 @@ const SECTIONS: Sections = {
   bottleneck: '상세 B/N 공정',
   bottleneck_mark: { caption: '계산 밖 1공정', help: 'DEMO 공정' },
 }
-const BAND = '.capa-home-labels > .capa-home-title-row[data-band]'
+const BAND = '.capa-home-label-part > .capa-home-title-row[data-band]'
 
 /** CSS 덩이 하나의 몸(같은 선택자 첫 덩이 — 없으면 빈 글). */
 function body(css: string, selector: string): string {
@@ -98,7 +98,7 @@ describe('구획 제목 띠 넘침(라벨 칸 200)', () => {
       // 띠 줄 — 판 폭 규칙, 제목(h2) — 판 폭 띠 안에서 늘지 않음(넘칠 때만 줆). 글 칸은 인라인 꼴 없이 home.css 꼴 그대로.
       expect(row.matches(BAND)).toBe(true)
       // 100cqw 의 컨테이너는 판이다(띠와 판 사이에 다른 컨테이너 규칙이 없음 — 위 시험).
-      expect(row.parentElement?.parentElement?.classList.contains('capa-home-board')).toBe(true)
+      expect(row.closest('.capa-home-label-part')?.parentElement?.parentElement?.classList.contains('capa-home-board')).toBe(true)
       expect(heading.matches(`${BAND} .capa-home-title`)).toBe(true)
       expect(text.getAttribute('style')).toBeNull()
       expect(heading.getAttribute('title')).toBe(text.textContent)

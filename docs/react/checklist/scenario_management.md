@@ -766,7 +766,7 @@
   - 보임 「올렸습니다」 — session_state
   - 같음 「warning」 — session_state
   - 앞이 같음 「저장은 했지만 r1은 대당 Capa 계산이 멈춥니다 — 공정이 든 경로 행(계획기초정보여부 N)이 없는 원천이라 」 — session_state
-  - 끝이 같음 「원천에 경로 행을 넣어 다시 등록하세요.」 — session_state
+  - 끝이 같음 「원천에 경로 행을 넣어 새 코드로 등록하세요.」 — session_state
   - 안 보임 「RQ_」 (소스 조각) — session_state
   - 끝이 같음 「대당 Capa 계산 멈춤(빈 표 RQ_UPEH · RQ_REQB · RQ_EQP_AVBL)」
 - [ ] 저장하지 못한 까닭도 같은 칸(저장 단추 바로 아래)에 서고 그 칸을 화면 안으로 옮기는 스크립트가 뒤따른다 — 성공과 실패가 같은 자리에서 답한다(`flash`). — `tests/test_bigdataquery_registration.py::test_a_refused_save_stands_in_the_same_slot_and_is_revealed` · 확신 하

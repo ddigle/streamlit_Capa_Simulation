@@ -33,8 +33,10 @@ Summary 머리 줄의 토글 셋(선행 B/O·선행 입고·GAP)이 켜졌을 �
 
 - **선행 B/O**(`build_advance_summary`): `build_advance_load_ratio` 로 변동률을 내
   `apply_advance_to_*` 로 Density·Wafer·확보율에 건다. 변동률은 화면이 쓰는 계획(EDP 제외) 기준이고
-  확보율에는 라인 그룹 FRONT 공정에만 곱해 B/N 공정이 바뀔 수 있다. 부족 대수는 HOME 과 달리 선행
-  반영 소요대수(`apply_advance_to_required`)로 다시 센다 — 막대 판정과 「부족 n대」 가 맞다.
+  확보율에는 라인 그룹 FRONT 공정에만 곱해 B/N 공정이 바뀔 수 있다. B/N 확보율은 HOME 막대 글과 같은
+  월 LOB 확보율(`dashboard.lob_bottleneck_rates` — 그 달 B/N Capa ÷ 선행 반영 계획)이다. 부족 대수는
+  HOME 과 달리 선행 반영 소요대수(`apply_advance_to_required` — 모든 공정의 소요 ÷ 변동률)로 다시
+  센다 — 막대 판정과 「부족 n대」 가 맞다.
 - **GAP**(`build_comparison_summary`): 비교 시나리오 계획과의 차이 = 선행 **전** 값 − 비교 값.
   HOME 이 선행을 켜도 GAP 을 원 데이터끼리 재는 것과 같다(`home_lob_figures`).
 - 증감 글자는 HOME 과 같은 형식·숨김 규칙(`services/plan_gap.py`)이다.
@@ -62,6 +64,7 @@ from capa_simulation.services.advance_load import (
 from capa_simulation.services.dashboard import (
     build_monthly_bottleneck_ranking,
     build_monthly_bottlenecks_from_ranking,
+    lob_bottleneck_rates,
 )
 from capa_simulation.services.display_order import DisplayOrderInput
 from capa_simulation.services.frame_contracts import require_columns
@@ -261,7 +264,9 @@ def _bottlenecks(
     thresholds: SecurementThresholds,
 ) -> list[BottleneckMonth | None]:
     ranking = build_monthly_bottleneck_ranking(securement_rate, list(included_processes))
-    top = build_monthly_bottlenecks_from_ranking(ranking)
+    # 고르는 것은 순위 확보율, 적는 것은 월 LOB 확보율(선행을 켠 프레임만 다르다 — HOME 막대 글과
+    # 같다).
+    top = lob_bottleneck_rates(build_monthly_bottlenecks_from_ranking(ranking))
     rows = {int(row["생산계획년월"]): row for _, row in top.iterrows()}
     result: list[BottleneckMonth | None] = []
     for month in months:
@@ -389,8 +394,8 @@ def build_advance_summary(
     이다 — `build_official_summary` 에 넘긴 것과 같은 프레임. 증감 글자는 같은 프레임으로 낸 원래
     값(요약과 같은 함수)과의 차이라, 요약 한 벌을 다시 만들지 않는다. `advance_processes` 는
     변동률을 거는 FRONT 공정(`advance_target_processes`)이다. `thresholds` 도 요약과 같은 공용 판정
-    기준이고, 부족 대수는 선행 반영 소요대수로 그 달 실효 경고 기준까지 센다 — 막대 판정과 같은
-    소요다.
+    기준이고, 부족 대수는 선행 반영 소요대수로 그 달 실효 경고 기준까지 센다 — 막대 판정(월 LOB
+    확보율 = 가용 ÷ 선행 반영 소요)과 같은 소요다.
     """
     month_list = list(months)
     base_density = _monthly_values(monthly_density, "부하량", month_list)
@@ -400,9 +405,7 @@ def build_advance_summary(
     density = apply_advance_to_density(monthly_density, ratio)
     wafer = apply_advance_to_wafer(monthly_wafer, ratio)
     securement = apply_advance_to_required(
-        apply_advance_to_securement(securement_rate, ratio, processes=advance_processes),
-        ratio,
-        processes=advance_processes,
+        apply_advance_to_securement(securement_rate, ratio, processes=advance_processes), ratio
     )
     density_values = _monthly_values(density, "부하량", month_list)
     wafer_values = _monthly_values(wafer, "Wafer 부하량", month_list)

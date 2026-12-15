@@ -1,0 +1,167 @@
+{
+ "_": "내려받는 CSV 의 Excel 지킴 사례 — services/excel_csv.py(tests/test_excel_csv.py) · frontend/src/text/excelCsv.ts(excelCsv.test.ts) · Space 편집기 editor.js(tests/test_space_unit_sheet_js.py)가 함께 읽는다. text = 글 칸(' 접두), key = 식별 칸(=\"…\" 감쌈 — 서버만). 되올릴 때 한 겹 벗기면 value 다.",
+ "cases": [
+  {
+   "value": "=1+1",
+   "note": "수식",
+   "text": "'=1+1",
+   "key": "=\"=1+1\""
+  },
+  {
+   "value": "+82-10",
+   "note": "+ 로 시작",
+   "text": "'+82-10",
+   "key": "=\"+82-10\""
+  },
+  {
+   "value": "@SUM(A1)",
+   "note": "@ 로 시작",
+   "text": "'@SUM(A1)",
+   "key": "=\"@SUM(A1)\""
+  },
+  {
+   "value": "-PKG",
+   "note": "수가 아닌 -",
+   "text": "'-PKG",
+   "key": "=\"-PKG\""
+  },
+  {
+   "value": "-1+2",
+   "note": "수 뒤에 글이 더 있는 -",
+   "text": "'-1+2",
+   "key": "=\"-1+2\""
+  },
+  {
+   "value": "=HYPERLINK(\"http://demo.invalid\",\"x\")",
+   "note": "큰따옴표 든 수식 — 식별 칸도 감싸지 못해 ' 접두",
+   "text": "'=HYPERLINK(\"http://demo.invalid\",\"x\")",
+   "key": "'=HYPERLINK(\"http://demo.invalid\",\"x\")"
+  },
+  {
+   "value": "'=x",
+   "note": "' 뒤 수식 꼴 — 하나 더 붙여 되돌릴 수 있게",
+   "text": "''=x",
+   "key": "''=x"
+  },
+  {
+   "value": "''+y",
+   "note": "' 둘 뒤 수식 꼴",
+   "text": "'''+y",
+   "key": "'''+y"
+  },
+  {
+   "value": "=\"abc\"",
+   "note": "식별 칸 껍데기 꼴의 원래 글",
+   "text": "'=\"abc\"",
+   "key": "'=\"abc\""
+  },
+  {
+   "value": "-5",
+   "note": "음수",
+   "text": "-5",
+   "key": "-5"
+  },
+  {
+   "value": "-0.3",
+   "note": "소수 음수",
+   "text": "-0.3",
+   "key": "-0.3"
+  },
+  {
+   "value": "-.5",
+   "note": "점으로 시작한 음수",
+   "text": "-.5",
+   "key": "=\"-.5\""
+  },
+  {
+   "value": "-1e3",
+   "note": "지수 음수",
+   "text": "-1e3",
+   "key": "=\"-1e3\""
+  },
+  {
+   "value": "-",
+   "note": "빈 값 표지",
+   "text": "-",
+   "key": "=\"-\""
+  },
+  {
+   "value": "---",
+   "note": "구분 줄",
+   "text": "---",
+   "key": "=\"---\""
+  },
+  {
+   "value": "007",
+   "note": "앞 0 — 식별 칸만 감쌈",
+   "text": "007",
+   "key": "=\"007\""
+  },
+  {
+   "value": "2026-01",
+   "note": "날짜 꼴 — 식별 칸만 감쌈",
+   "text": "2026-01",
+   "key": "=\"2026-01\""
+  },
+  {
+   "value": "TRUE",
+   "note": "참거짓 글 — 식별 칸만 감쌈",
+   "text": "TRUE",
+   "key": "=\"TRUE\""
+  },
+  {
+   "value": "'abc",
+   "note": "' 로 시작하지만 수식 꼴 아님",
+   "text": "'abc",
+   "key": "'abc"
+  },
+  {
+   "value": "DEMO-A",
+   "note": "가운데 -",
+   "text": "DEMO-A",
+   "key": "DEMO-A"
+  },
+  {
+   "value": " =x",
+   "note": "앞 빈칸",
+   "text": " =x",
+   "key": " =x"
+  },
+  {
+   "value": "",
+   "note": "빈 글",
+   "text": "",
+   "key": ""
+  },
+  {
+   "value": "=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "note": "255자 넘는 수식 꼴 — 식별 칸도 ' 접두",
+   "text": "'=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "key": "'=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "value": "-1,234",
+   "note": "천 단위 쉼표 음수",
+   "text": "-1,234",
+   "key": "-1,234"
+  },
+  {
+   "value": "-3.2%",
+   "note": "퍼센트 음수",
+   "text": "-3.2%",
+   "key": "-3.2%"
+  },
+  {
+   "value": " =\"x\"",
+   "note": "앞 빈칸 뒤 껍데기 꼴 — 지킴도 벗기기도 없음",
+   "text": " =\"x\"",
+   "key": " =\"x\""
+  },
+  {
+   "value": "\n=\"x\"",
+   "note": "앞 줄바꿈 뒤 껍데기 꼴",
+   "text": "\n=\"x\"",
+   "key": "\n=\"x\""
+  }
+ ]
+}

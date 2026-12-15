@@ -67,14 +67,15 @@ _EDIT_TABS: Final = {
     "RQ_LOT_RATIO": "「Lot측정률」",
     "RQ_WF_RATIO": "「WF측정률」",
 }
-# 편집표에서 그 칸을 채우거나 고치면 풀리는 꼴 — 「0 이하」 는 UPEH 표 MI 행 ST 다. 나머지 꼴(컬럼 ·
-# 월 형식 · 연결 키 · Area_Name)은 표 자체가 깨져 편집표가 서지 않는다.
+# 편집표에서 그 칸을 채우거나 고치면 풀리는 꼴 — 「0 이하」 는 여유율 · 일수와 UPEH 표 MI 행 ST 다
+# (모듈수는 `fix_hint` 가 먼저 가른다). 나머지 꼴(컬럼 · 월 형식 · 연결 키 · Area_Name)은 표 자체가
+# 깨져 편집표가 서지 않는다.
 _CELL_SHAPES: Final = frozenset(
     {JOIN_BLANK_VALUE, JOIN_NOT_NUMERIC, JOIN_NO_MATCH, JOIN_NONPOSITIVE}
 )
-# 기준정보 연결 오류가 아닌 멈춤 가운데 칸 하나를 채우거나 고치면 풀리는 글 — 0 이하
-# (`unit_capacity._assert_positive`)와, 글로만 받은 UPEH 표의 값 칸 멈춤(계산이 직접 낸 것은 꼴을
-# 든다). 그 밖의 글(컬럼 없음·월 형식·연결 키 누락·Area_Name·키 중복)은 표 자체가 깨진 꼴이다.
+# 글로만 받은 멈춤(계산이 직접 낸 것은 꼴을 든다) 가운데 칸 하나를 채우거나 고치면 풀리는 글 — 0
+# 이하와 UPEH 표의 값 칸 멈춤. 그 밖의 글(컬럼 없음·월 형식·연결 키 누락·Area_Name·키 중복)은 표
+# 자체가 깨진 꼴이다.
 _CELL_MESSAGE_MARKERS: Final = ("0보다 커야 합니다", "누락값 또는 숫자가 아닌 값")
 _TABLE_NAME = re.compile(r"^(RQ_[A-Z_]+)")
 # 원천의 경로 행(계획기초정보여부 N)에서 나오고 계산 화면이 행을 읽어야 서는 표 → 기준 정보 화면의
@@ -160,10 +161,10 @@ class RegistrationCapacityCheck:
 
     @property
     def fixed_at_source(self) -> bool:
-        """푸는 길이 원천 다시 등록인가 — 빈 경로 표 · 빈 계획 표 · 모듈수 · 표 자체가 깨진
-        꼴(`fix_hint` 가 「…다시 등록하세요」 로 끝나는 갈래). 그 리비전은 앱에서 고쳐 지정할 길이
-        없어 자동 갱신 사유 끝을 「…은 남겼습니다」 까지만 쓴다(검수 보드 sc-runner-word). 멈추지
-        않았으면 거짓이다."""
+        """푸는 길이 원천에서 새 코드로 등록인가 — 빈 경로 표 · 빈 계획 표 · 모듈수 · 표 자체가
+        깨진 꼴(`fix_hint` 가 「…새 코드로 등록하세요」 로 끝나는 갈래). 그 리비전은 앱에서 고쳐
+        지정할 길이 없어 자동 갱신 사유 끝을 「…은 남겼습니다」 까지만 쓴다(검수 보드
+        sc-runner-word). 멈추지 않았으면 거짓이다."""
         if not self.stopped:
             return False
         if self.empty or self.empty_plan or self.table == "RQ_MODULE":
@@ -177,19 +178,19 @@ class RegistrationCapacityCheck:
             return f"앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — {self._empty_fix()}"
         if self.empty_plan:
             return (
-                "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천에 계획 행을 넣어 다시 "
-                "등록하세요."
+                "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천에 계획 행을 넣어 새 "
+                "코드로 등록하세요."
             )
         table = self.table
         if table == "RQ_MODULE":
             return (
                 "모듈수(RQ_MODULE)는 앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천을 "
-                "고쳐 다시 등록하세요."
+                "고쳐 새 코드로 등록하세요."
             )
         if not self._cell_fixable():
             return (
-                "표 자체가 깨진 꼴(컬럼 · 월 형식 · 연결 키)이라 기준 정보 화면에서는 고칠 수 "
-                "없습니다 — 원천을 고쳐 다시 등록하세요."
+                "표 자체가 깨진 꼴(컬럼 · 월 형식 · 연결 키 · Area_Name)이라 기준 정보 화면에서는 "
+                "고칠 수 없습니다 — 원천을 고쳐 새 코드로 등록하세요."
             )
         tab = _EDIT_TABS.get(table or "")
         where = f"기준 정보 화면 {tab} 표" if tab else "기준 정보 화면"
@@ -202,10 +203,10 @@ class RegistrationCapacityCheck:
         """빈 경로 표를 원천에서 푸는 길. 셋이 함께 비지 않은 꼴은 파생에서 나오지 않아 까닭을
         단정하지 않는다."""
         if len(self.empty) < len(ROUTE_TABLES):
-            return "원천을 고쳐 다시 등록하세요."
+            return "원천을 고쳐 새 코드로 등록하세요."
         if self.blank_cs_routes:
-            return "원천 경로 행의 CS 를 채워 다시 등록하세요."
-        return "원천에 경로 행을 넣어 다시 등록하세요."
+            return "원천 경로 행의 CS 를 채워 새 코드로 등록하세요."
+        return "원천에 경로 행을 넣어 새 코드로 등록하세요."
 
     def _cell_fixable(self) -> bool:
         """기준 정보 편집표의 칸을 채우거나 고쳐 풀리는 꼴인가."""

@@ -84,9 +84,10 @@ function NewPost(props: { view: VocView; open: boolean; onClose: () => void }) {
             // 무시
           }
         } else {
-          // 거절된 제출은 적은 제목 · 내용을 지우지 않는다(2026-10-05 E2E). 처리 못 한 오류는 곁 글이 없어 봉투 글을 곁 한 줄로 세운다 —
-          // 멈춤 판은 VOC 탭에 서고 팝업은 보던 화면 위에 열린 채다(곁 줄이 비면 누른 것이 아무 일도 없는 것처럼 보인다).
-          setBeside(answer.data.beside ?? (answer.code === UNHANDLED_CODE ? { kind: 'error', text: answer.message ?? SHELL_TEXT.failed } : null))
+          // 거절된 제출은 적은 제목 · 내용을 지우지 않는다(2026-10-05 E2E). 처리 못 한 오류는 곁 글이 없어 팝업 전용 짧은 글을 곁 한 줄로
+          // 세운다(NB-VOC-1 나) — 멈춤 판은 VOC 탭에 서고 팝업은 보던 화면 위에 열린 채라, 봉투 글(「이 화면에 …」)은 보던 화면 이야기로
+          // 읽힌다(곁 줄이 비면 누른 것이 아무 일도 없는 것처럼 보인다).
+          setBeside(answer.data.beside ?? (answer.code === UNHANDLED_CODE ? { kind: 'error', text: SHELL_TEXT.vocPostFailed } : null))
         }
         // 다시 받기는 기다리지 않는다 — 기다리면 거절 뒤 곧바로 고쳐 다시 누른 누름이 「진행 중」 으로 버려진다(같은 요청
         // 거름은 쓰기 열쇠가 맡는다). 열린 VOC 화면 목록 · 수 한 줄도 같은 키라 함께 다시 받는다.

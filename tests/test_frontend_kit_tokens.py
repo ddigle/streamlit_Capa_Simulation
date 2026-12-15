@@ -308,6 +308,7 @@ _BOARD_BRIDGES = {
     "--st-min-element-height": "var(--t-control-h)",
     "--shell-condition-h": "var(--t-control-h)",
     "--capa-control-h-sm": "var(--t-control-h-sm)",
+    "--capa-control-h-lg": "var(--t-control-h-lg)",
     "--capa-header-band": "var(--t-header-h)",
     "--capa-block-gap": "var(--t-gap-block)",
     "--capa-box-pad": "var(--t-pad-box)",

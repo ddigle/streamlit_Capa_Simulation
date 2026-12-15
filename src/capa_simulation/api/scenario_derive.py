@@ -94,8 +94,6 @@ def derive_texts() -> dict[str, str]:
         **texts,
         "merge_comparison": "월 없는 기준정보 4표",
         "merge_range": "덧붙일 월 범위",
-        "merge_start": "시작 월",
-        "merge_end": "종료 월",
         "merge_overlap": "겹치는 월 처리",
         "merge_overlap_help": OVERLAP_HELP,
         "merge_overlap_count": "겹침",
@@ -366,6 +364,7 @@ def _merge_steps(
     end: int | None,
     policy_text: str | None,
 ) -> None:
+    from capa_simulation.api.app import business_today
     from capa_simulation.components import scenario_month_merge as merge
     from capa_simulation.components.scenario_transform import (
         carried_extra_process,
@@ -409,6 +408,7 @@ def _merge_steps(
         payload["locked"] = True
         return
     payload["months"] = _month_options(donor_months)
+    payload["today"] = business_today().isoformat()
     start_month = start if start in donor_months else donor_months[0]
     end_month = end if end in donor_months else donor_months[-1]
     payload["start"], payload["end"] = start_month, end_month

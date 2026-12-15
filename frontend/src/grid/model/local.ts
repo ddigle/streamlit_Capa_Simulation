@@ -10,6 +10,7 @@ import '../core/localKinds.ts'
 import { parseInput, type CellValue, type Fmt } from '../core/format.ts'
 import type { GridOp } from '../core/outbox.ts'
 import { OpSender, type Counts, type OpsBody, type OpsReply, type Transport } from '../history/sender.ts'
+import { csvField } from '../../text/excelCsv.ts'
 import { cellLocked, GridStore, type GridShell, type GridTexts, type PatchCell } from './store.ts'
 
 type Step = { r: number; c: number; before: PatchCell; after: PatchCell }
@@ -381,16 +382,12 @@ export class LocalTable {
 
 /**
  * 표의 CSV 글(지금 st.data_editor 막대 내려받기 — 머리 줄은 칸 이름(분류 칸 · 값 칸), 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 싼다,
- * 앞에 BOM, 불 칸은 true/false). `shown` 은 보이는 칸 번호(분류 칸 뒤 값 칸까지 이어 센다 — EditGrid 칸 번호), 없으면 모두.
+ * 앞에 BOM, 불 칸은 true/false). 글 칸의 수식 꼴은 앞에 `'`(text/excelCsv — 내려받는 CSV 의 Excel 지킴). `shown` 은 보이는 칸 번호(분류 칸 뒤 값 칸까지 이어 센다 — EditGrid 칸 번호), 없으면 모두.
  */
 export function gridCsv(store: GridStore, shown?: readonly number[]): string {
   const { shell } = store
   const picked = shown ?? Array.from({ length: store.colCount }, (_none, c) => c)
-  const cell = (value: CellValue): string => {
-    if (value === null || value === undefined) return ''
-    const text = String(value)
-    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-  }
+  const cell = (value: CellValue): string => csvField(value)
   const name = (c: number) => (c < store.keyCount ? (shell.keyCols[c]?.name ?? '') : (shell.valueCols[c - store.keyCount] ?? ''))
   const head = picked.map((c) => cell(name(c))).join(',')
   const body: string[] = []

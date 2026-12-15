@@ -86,6 +86,21 @@ describe('사이드바 조회 조건 줄', () => {
     expect(periodOnly?.rows.map((item) => item.slug)).toEqual(['period', 'equipment'])
   })
 
+  it('화면이 제 줄(공정)만 알린 탭은 그 탭이 읽는 공통 줄을 껍데기 줄로 앞에 세운다 — 읽지 않는 탭은 세우지 않는다', () => {
+    const equipment = row('equipment', '운영 일정 · r3')
+    const decl2 = { reads_scenario: false, reads_period: false, equipment_scenario: 'session' }
+    const noted: NotedConditions = { conditions: { items: [], rows: [row('process', 'Mold')], selected: [202611, 202710] }, revision: 'r3', period: P }
+    const base = block('검토 · r3', '선택')
+    const gap = shownConditions(noted, base, decl2, 'r3', P, equipment, { scenario: true, period: true })
+    expect(gap?.rows.map((item) => item.slug)).toEqual(['scenario', 'period', 'equipment', 'process'])
+    const main = shownConditions(noted, base, decl2, 'r3', P, equipment, { scenario: false, period: false })
+    expect(main?.rows.map((item) => item.slug)).toEqual(['equipment', 'process'])
+    // 화면이 공통 줄까지 알렸으면 그 줄(적용 표지)을 쓴다 — 두 번 세우지 않는다.
+    const own: NotedConditions = { ...noted, conditions: { ...noted.conditions, rows: [row('period', '✓ 적용'), row('process', 'Mold')] } }
+    const both = shownConditions(own, base, decl2, 'r3', P, equipment, { scenario: true, period: true })
+    expect(both?.rows.map((item) => item.value)).toEqual(['검토 · r3', '✓ 적용', '운영 일정 · r3', 'Mold'])
+  })
+
   it('다시 읽는 동안(조회기간을 바꿔 받는 중)은 화면 줄을 앞 줄 그대로 남긴다 — 시나리오 · 조회기간은 껍데기 줄(새 값)', () => {
     const noted: NotedConditions = {
       conditions: { items: [], rows: [row('scenario', 's · 화면'), row('period', '✓ 적용 · 옛'), row('process', '전체 24공정')], selected: [202611, 202710] },

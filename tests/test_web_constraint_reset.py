@@ -49,6 +49,8 @@ def _card(app: Any, query: str = "") -> dict[str, Any]:
 def test_the_default_visit_has_no_marks(host: Any) -> None:
     card = _card(host)
     assert card["period"]["reset"] == {"start": False, "end": False, "help": RESET_HELP}
+    # 시작 · 끝 한 벌인 달 값 칸의 이름 · 고를 달이 없어 잠긴 까닭(풍선)은 서버 글이다.
+    assert card["period"]["label"] == "제약 기간" and card["period"]["locked_help"]
     for name in FIELDS:
         assert "reset" not in card[name], name
 

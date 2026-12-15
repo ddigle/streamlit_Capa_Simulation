@@ -122,6 +122,7 @@
   flex: 1 1 180px;
   max-width: 100%;
 }
+/* 경로 칸 — 안 글 폭이 칸 폭을 밀지 않는다(인라인 크기 가둠). */
 .shk-cum-route {
   display: flex;
   flex-direction: column;
@@ -130,33 +131,36 @@
   min-width: 120px;
   container-type: inline-size;
 }
+/* 경로 글 한 줄 — 「첫 기록 … →」 은 목표 글 곁에 다 들 때만 서고, 모자라면 통째로 숨는다(11-20 결정 · Guide — 말줄임으로 반만 보이지
+   않게). 차례를 뒤집고 줄 넘김을 켜 목표 글을 먼저 놓으므로 「첫 기록」 이 다 들지 못하면 둘째 줄로 넘어가고, 칸 높이가 한 줄이라 그 줄은
+   잘려 보이지 않는다. 보이는 차례(「첫 기록」 → 목표)와 글 차례는 그대로이고 온 글은 풍선(title)이다. 줄 높이는 지금 글꼴 기본(Noto Sans
+   KR normal ≈ 1.45 — 12px 에서 약 17px)을 박아 한 줄 칸(1lh)이 글 줄과 꼭 맞는다(normal 이면 1lh 가 1.2 로 셈돼 글 아래가 잘림). lh 를
+   모르는 브라우저는 바로 앞 1.45em(= 줄 높이 1.45 × 글 12px)을 쓴다 — 칸이 auto 높이로 풀려 넘어간 「첫 기록」 줄이 보이지 않게. */
 .shk-cum-route-text {
   display: flex;
-  gap: 4px;
+  flex-flow: row-reverse wrap;
+  justify-content: flex-end;
+  column-gap: 4px;
+  line-height: 1.45;
+  height: 1.45em;
+  height: 1lh;
+  overflow: hidden;
   min-width: 0;
   font-size: 12px;
   color: var(--capa-text-muted);
   white-space: nowrap;
 }
-.shk-cum-route-from,
-.shk-cum-route-goal {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .shk-cum-route-from {
-  flex: 0 1000 auto;
+  order: 1;
+  flex: none;
 }
-/* 목표 글은 줄지 않는다 — 모자란 폭은 「첫 기록」 이 다 먹는다(줄임 몫을 나눠 받으면 소수 픽셀이 모자라 목표 주차가 말줄임으로 잘림).
-   경로 칸이 목표 글보다 좁을 때만 칸 폭에서 말줄임. */
+/* 목표 글은 줄지 않는다 — 경로 칸이 목표 글보다 좁을 때만 칸 폭에서 말줄임. */
 .shk-cum-route-goal {
   flex: none;
+  min-width: 0;
   max-width: 100%;
-}
-@container (max-width: 220px) {
-  .shk-cum-route-from {
-    display: none;
-  }
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .shk-cum-track {
   height: 8px;
@@ -723,7 +727,7 @@
   outline-offset: 0;
 }
 /* 사이드바 「현재 일정 기준」 — 지금 st.segmented_control 꼴: 칸마다 1px 테두리(이웃 칸과 1px 겹침) · 바깥 모서리만 둥긂 ·
-   높이 2rem · 안 여백 0.25rem 1rem. 고른 칸은 primary 테두리 · 옅은 primary 바탕 · primary 글(굵기 그대로). */
+   작은 단추 높이(틀 2rem) · 안 여백 좌우 1rem(위아래 0). 고른 칸은 primary 테두리 · 옅은 primary 바탕 · primary 글(굵기 그대로). */
 .shk-segmented {
   margin: 0;
   padding: 0;
@@ -735,10 +739,10 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 2rem;
-  height: 2rem;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   margin-left: calc(-1 * var(--capa-bar-outline-width));
-  padding: 0.25rem 1rem;
+  padding: 0 1rem;
   border: var(--capa-bar-outline-width) solid var(--st-sidebar-border-color);
   background: var(--capa-segment-background);
   color: var(--st-sidebar-text-color);
@@ -808,10 +812,10 @@
 .shk-cum-line > .shk-weeks-tip > .capa-button {
   white-space: nowrap;
 }
-/* 팝오버 여는 단추 — 지금 st.popover 단추 꼴: 높이 2.5rem · 안 여백 0.25rem 0.75rem · 아이콘 1rem, 앞 아이콘과 글 사이
+/* 팝오버 여는 단추 — 지금 st.popover 단추 꼴: 보통 단추 높이(틀 2.5rem) · 안 여백 0.25rem 0.75rem · 아이콘 1rem, 앞 아이콘과 글 사이
    0.5rem · 글과 ▾ 사이 0.125rem(▾ 칸은 오른쪽으로 0.3125rem 당김). */
 .shk-popover > .capa-button {
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 0.25rem 0.75rem;
   gap: 0;
 }
@@ -899,6 +903,10 @@
 /* 공정 고르기 판 글 — 지금 process_field 판(이름 · 「선택 해제」 · 「적용」)은 1rem(공용 토큰 R1). */
 .shk-picker-actions .capa-button {
   font-size: var(--st-font-sizes-md);
+}
+/* 판을 열 때 이 줄까지 굴려 보인다 — 판 아래 안쪽(12) · 테(1)와 창 아래 끝 틈. */
+.shk-picker-actions {
+  scroll-margin-bottom: 20px;
 }
 .shk-tile[aria-pressed='true'] {
   background: var(--capa-accent);

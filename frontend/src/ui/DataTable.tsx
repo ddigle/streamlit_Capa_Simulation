@@ -13,6 +13,7 @@ import type { Cell, TableBlock, TableCsv } from '../api/types.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { noteLeft, returnTo } from '../state/returnFocus.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../state/screenValues.ts'
+import { csvField } from '../text/excelCsv.ts'
 import { FindBox } from './FindBox.tsx'
 import { HScrollbar, SCROLLBAR_PX } from './HScrollbar.tsx'
 import { Icon } from './Icon.tsx'
@@ -20,12 +21,11 @@ import { pageHeadCover, revealBand, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
 import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
 import { TipBubble, Tipped, useTip } from './Tip.tsx'
-import { barFill, columnShares, glideAutoPx, glideSampleRows, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, stepHit, visibleOrder, type Sort } from './table.ts'
+import { barFill, columnShares, fitColumnPx, glideAutoPx, glideSampleRows, headFloorPx, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, SQUEEZE_PX, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
 const ROW_PX = 31 // 지금 Streamlit 표 줄 높이(샘플 관측 약 31px — static_capa 표 높이 시험)
 const HEADER_PX = 32 // 지금 glide 머리 줄(칸 선 포함 — 두 앱 그림 잰 값)
-const SQUEEZE_PX = 4 // 헛 막대로 보는 넘침 상한(px) — 이 이하 넘침은 막대만 서고 굴릴 것이 없어 표 폭 · 높이 상한을 맞춘다
 // Streamlit 칸 폭 기준(small 75 · medium 200 · large 400px) — 남는 표 폭은 칸마다 같은 몫으로 더한다(glide grow — columnShares).
 const WIDTH_PX = { small: 75, medium: 200, large: 400 } as const
 /** 칸 기준 폭 — 잰 자동 폭이 있으면 그것, 다음은 수 폭(px), 없으면 Streamlit 칸 갈래 폭. */
@@ -33,9 +33,8 @@ const columnPx = (column: TableBlock['columns'][number], measured?: number): num
   measured ?? column.px ?? WIDTH_PX[column.width ?? 'small']
 let measureContext: CanvasRenderingContext2D | null | undefined
 
-/** 그려진 표 글꼴로 자동 칸(auto) 폭을 잰다 — 캔버스를 쓸 수 없으면(시험 판 등) 빈 값(서버 어림 px 를 쓴다). */
-function measureAutoWidths(table: TableBlock, element: HTMLTableElement): Record<number, number> {
-  if (!table.columns.some((column) => column.auto)) return {}
+/** 그려진 표 글꼴을 건 재기 캔버스 — 쓸 수 없으면(시험 판 등) null. */
+function tableContext(element: HTMLTableElement): CanvasRenderingContext2D | null {
   if (measureContext === undefined) {
     try {
       measureContext = document.createElement('canvas').getContext('2d')
@@ -43,10 +42,16 @@ function measureAutoWidths(table: TableBlock, element: HTMLTableElement): Record
       measureContext = null
     }
   }
-  const context = measureContext
-  if (!context) return {}
+  if (!measureContext) return null
   const style = getComputedStyle(element)
-  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  measureContext.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  return measureContext
+}
+/** 그려진 표 글꼴로 자동 칸(auto) 폭을 잰다 — 잴 수 없으면 빈 값(서버 어림 px 를 쓴다). */
+function measureAutoWidths(table: TableBlock, element: HTMLTableElement): Record<number, number> {
+  if (!table.columns.some((column) => column.auto)) return {}
+  const context = tableContext(element)
+  if (!context) return {}
   const out: Record<number, number> = {}
   table.columns.forEach((column, index) => {
     if (!column.auto) return
@@ -55,19 +60,15 @@ function measureAutoWidths(table: TableBlock, element: HTMLTableElement): Record
   })
   return out
 }
+/** 칸마다 머리 글이 다 드는 폭(글 + 안 여백) — 줄이는 칸(fitColumn)을 준 표가 나머지 칸 폭의 바닥으로 쓴다. 잴 수 없으면 빈 값. */
+function measureHeadWidths(table: TableBlock, element: HTMLTableElement): number[] {
+  const context = tableContext(element)
+  return context ? table.columns.map((column) => glideAutoPx(context.measureText(column.label).width, [])) : []
+}
 /** 색인 칸 폭 — glide 자동 폭(머리 글 없음 · 칸 글 표본)과 같은 길로 잰다. 잴 수 없으면 최소 폭. */
 function measureIndexWidth(cells: readonly Cell[], element: HTMLTableElement | null): number {
-  if (measureContext === undefined) {
-    try {
-      measureContext = document.createElement('canvas').getContext('2d')
-    } catch {
-      measureContext = null
-    }
-  }
-  const context = measureContext
-  if (!context || !element) return glideAutoPx(0, [])
-  const style = getComputedStyle(element)
-  context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  const context = element ? tableContext(element) : null
+  if (!context) return glideAutoPx(0, [])
   return glideAutoPx(0, glideSampleRows(cells).map((cell) => context.measureText(cell.text).width))
 }
 const SEARCH_LABEL = '찾기'
@@ -266,12 +267,12 @@ export function exportName(now: Date = new Date()): string {
   return `${now.toISOString().slice(0, 16).replace(':', '-')}_export.csv`
 }
 
-/** 서버가 칸마다 지은 CSV 칸 글(`csv_cells` — 싸기까지 마친 글)을 보이는 칸 · 지금 정렬 차례로 이어 파일 글로(머리 앞 BOM). 색인을 켠
- *  표는 앞 칸이 색인이다(머리 빈칸 · 기본 색인 줄 차례). 화면 값을 POST 로 받는 표(Qual 계산기 결과)처럼 표 CSV 창구가 다시 부를 수
+/** 서버가 칸마다 지은 CSV 칸 글(`csv_cells` — 수식 꼴 막기 · 싸기까지 마친 글)을 보이는 칸 · 지금 정렬 차례로 이어 파일 글로(머리 앞
+ *  BOM). 색인을 켠 표는 앞 칸이 색인이다(머리 빈칸 · 기본 색인 줄 차례 — 보일 글이라 여기서 막고 싼다, text/excelCsv). 화면 값을 POST 로 받는 표(Qual 계산기 결과)처럼 표 CSV 창구가 다시 부를 수
  *  없는 표의 내려받기다 — 글은 서버가, 차례 · 칸 고르기는 화면이 맡는 B21 과 같은 몫. */
 export function cellsCsv(cells: NonNullable<TableBlock['csv_cells']>, order: readonly number[], shown: readonly number[], index: readonly Cell[] | null): string {
   const lead = (texts: readonly string[], row: number | null) =>
-    [...(index ? [row === null ? '' : (index[row]?.text ?? String(row))] : []), ...shown.map((column) => texts[column] ?? '')].join(',')
+    [...(index ? [row === null ? '' : csvField(index[row]?.text ?? String(row))] : []), ...shown.map((column) => texts[column] ?? '')].join(',')
   return `\uFEFF${lead(cells.head, null)}\n${order.map((row) => `${lead(cells.rows[row] ?? [], row)}\n`).join('')}`
 }
 
@@ -429,6 +430,13 @@ export function DataTable(props: {
    * (MA-FIT 줄 2 맞음 꼴 그대로).
    */
   pageBar?: boolean
+  /**
+   * 가로로 넘치면 이 칸(이름)만 바닥(Streamlit 칸 갈래 폭 — `floor`)까지 줄여 표 칸 폭에 맞춘다 — 다른 칸 기준 폭은 그대로(머리 글이 잘리는
+   * 칸만 머리 글 폭까지 올림 — table.ts headFloorPx), 줄인 칸 글은 그 칸에서만 잘리고 바닥까지 줄여도 넘치면 지금처럼 표 안에서 가로로 민다
+   * (보드 답 NB-FIT-STATIC 다 — Static Capa 두 표의 「공정」).
+   * 주지 않은 표는 지금 그대로.
+   */
+  fitColumn?: { name: string; floor: keyof typeof WIDTH_PX }
 }) {
   const { screen, name, table } = props
   // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
@@ -520,6 +528,8 @@ export function DataTable(props: {
   const findRail = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLTableElement>(null)
   const [measured, setMeasured] = useState<Record<number, number>>({})
+  const fitted = Boolean(props.fitColumn)
+  const [headWidths, setHeadWidths] = useState<number[]>([])
   const [indexWidth, setIndexWidth] = useState(() => glideAutoPx(0, []))
   const [boxWidth, setBoxWidth] = useState(0)
   const [scrollTop, setScrollTop] = useState(() => readScreenValue(screen, `${name}.scroll`, 0))
@@ -580,6 +590,10 @@ export function DataTable(props: {
       if (!live || !tableRef.current) return
       const next = measureAutoWidths(table, tableRef.current)
       setMeasured((held) => (JSON.stringify(held) === JSON.stringify(next) ? held : next))
+      if (fitted) {
+        const heads = measureHeadWidths(table, tableRef.current)
+        setHeadWidths((held) => (JSON.stringify(held) === JSON.stringify(heads) ? held : heads))
+      }
       if (indexShown) setIndexWidth(measureIndexWidth(indexValues, tableRef.current))
     }
     apply()
@@ -587,7 +601,7 @@ export function DataTable(props: {
     return () => {
       live = false
     }
-  }, [table, indexValues, indexShown])
+  }, [table, indexValues, indexShown, fitted])
 
   // 표 칸 폭(세로 막대를 뺀 안 폭) — 남는 폭을 칸마다 같은 몫으로 나누는 데 쓴다. 숨은 탭(0)에서 다시 보이면 다시 잰다.
   useLayoutEffect(() => {
@@ -612,7 +626,15 @@ export function DataTable(props: {
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element || maxHeight === undefined || full || virtual) return
-    const over = element.scrollHeight - element.clientHeight
+    // 세로 막대가 칸을 좁혀서만 선 가로 막대(가로 넘침이 세로 막대 폭 안)는 상한을 늘려 세로 막대가 걷히면 함께 걷히므로 넘침에서 뺀다 —
+    // 빼면 칸 폭에 맞춘 표(fitColumn · 헛 가로 막대)가 칸 폭이 바뀔 때마다 늘림을 놓았다 다시 받는 것을 되풀이하지 않고(두 막대가
+    // 번갈아 섬), 늘린 상한에서 멈춘다. 막대 몫은 바깥 폭 − 안 폭 − 테두리(재지 못하면 0 — 지금 셈 그대로).
+    const style = getComputedStyle(element)
+    const edge = (a: string, b: string) => (Number.parseFloat(a) || 0) + (Number.parseFloat(b) || 0)
+    const barX = Math.max(0, element.offsetWidth - element.clientWidth - edge(style.borderLeftWidth, style.borderRightWidth))
+    const barY = Math.max(0, element.offsetHeight - element.clientHeight - edge(style.borderTopWidth, style.borderBottomWidth))
+    const induced = barX > 0 && barY > 0 && element.scrollWidth <= element.clientWidth + barX
+    const over = element.scrollHeight - element.clientHeight - (induced ? barY : 0)
     if (over > 0 && growPx + over <= SQUEEZE_PX) setGrow({ key: growKey, px: growPx + over })
   }, [maxHeight, full, virtual, growKey, growPx])
 
@@ -669,8 +691,13 @@ export function DataTable(props: {
   // 색인 칸(켠 동안)은 맨 앞에 잰 폭 그대로 서고, 붙박이 칸처럼 남는 폭을 받지 않는다(glide 색인 · 붙박이 칸은 늘지 않는다 — 지금 잰
   // 색인 폭 약 45px · Qual 「호기」 80px).
   const shownIndex = table.columns.flatMap((_, index) => (off.has(index) ? [] : [index]))
-  const basePx = table.columns.map((item, index) => (off.has(index) ? 0 : columnPx(item, measured[index])))
   const indexPx = indexShown ? indexWidth : 0
+  // 줄이는 칸(fitColumn)을 준 표는 넘칠 때 그 칸 기준 폭만 바닥까지 줄인다 — 아래 셈(헛 막대 · 같은 몫 나눔)은 줄인 기준 폭으로 그대로 간다.
+  // 나머지 칸은 먼저 머리 글이 다 드는 폭까지 올려 그 몫도 줄이는 칸이 내준다(headFloorPx).
+  const fitAt = props.fitColumn ? table.columns.findIndex((column) => column.name === props.fitColumn?.name) : -1
+  const fitFloor = props.fitColumn ? WIDTH_PX[props.fitColumn.floor] : 0
+  const givenPx = table.columns.map((item, index) => (off.has(index) ? 0 : columnPx(item, measured[index])))
+  const basePx = fitColumnPx(headFloorPx(givenPx, headWidths, boxWidth, fitAt, fitFloor, indexPx), boxWidth, fitAt, fitFloor, indexPx)
   const baseWidth = basePx.reduce((sum, width) => sum + width, 0) + indexPx
   // 막대만 서는 가로 넘침(칸 기준 폭 합이 표 칸 안 폭보다 SQUEEZE_PX 이하로 넓음 — 오른쪽 칸 300px 에 75px 칸 넷이면 테두리 몫 2px)은
   // 표를 칸 안 폭에 맞춰 칸마다 같은 비로 조금 줄인다(헛 막대 — UI-PRF-03). 더 넓으면 그대로 가로로 민다.

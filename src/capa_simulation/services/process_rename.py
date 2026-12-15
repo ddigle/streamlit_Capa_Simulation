@@ -15,6 +15,7 @@ from collections.abc import Sequence
 import pandas as pd
 
 from capa_simulation.services.clipboard_table import parse_clipboard_table
+from capa_simulation.services.excel_csv import excel_csv_bytes
 from capa_simulation.services.frame_contracts import require_exact_columns
 from capa_simulation.services.korean_particle import with_subject_particle, with_topic_particle
 
@@ -128,8 +129,7 @@ def drop_blank_process_rename_rows(frame: pd.DataFrame) -> pd.DataFrame:
 
 def process_rename_to_csv(rules: pd.DataFrame) -> bytes:
     """수정 없이 그대로 다시 붙여넣을 수 있는 UTF-8 CSV."""
-    prepared = prepare_process_rename_rules(rules)
-    return prepared.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(prepare_process_rename_rules(rules))
 
 
 def process_rename_from_clipboard(content: str) -> pd.DataFrame:

@@ -152,6 +152,12 @@ beforeEach(() => {
     return 0
   })
 })
+/** 라벨 칸 줄 — 구획 칸(.capa-home-label-part)은 풀어 월 칸 줄과 하나씩 맞댄다. */
+function labelRows(container: HTMLElement): Element[] {
+  const column = container.querySelector('[data-key=production_lob_label_canvas]') as HTMLElement
+  return [...column.children].flatMap((child) => (child.matches('.capa-home-label-part') ? [...child.children] : [child]))
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -177,8 +183,9 @@ describe('상세 B/N 접기', () => {
     expect(months!.querySelector(':scope > figure.capa-chart, :scope > .capa-home-fig > figure.capa-chart')?.getAttribute('style')).toContain(`min-height: ${FULL}px`)
     expect(rule('.capa-home-bn-fold[data-folded]')).toContain('height: var(--home-bn-fold);')
     expect(rule('.capa-home-bn-fold[data-folded]')).toContain('overflow: clip;')
-    // 짝은 받은 그림 위 · 겹층(2) 아래.
-    expect(rule('.capa-home-bn-fold-pair')).toContain('z-index: 1;')
+    // 짝은 받은 그림 뒤에 선 자리 잡힌 칸이라 그 위에 · 겹층(2) 아래에 그려진다(z-index 없음 — 짝 그림 풍선이 겹층 위로 나온다).
+    expect(rule('.capa-home-bn-fold-pair')).toContain('position: absolute;')
+    expect(rule('.capa-home-bn-fold-pair')).not.toContain('z-index')
   })
 
   it('접힘 동안 읽기 도구에 드는 같은 이름 그림은 하나 — 짝 밑에 가려진 받은 그림만 숨기고(키보드 칸 판은 그대로), 펼치면 풀린다', () => {
@@ -216,12 +223,12 @@ describe('상세 B/N 접기', () => {
     view.unmount()
     const again = board()
     expect(unfoldKey(again.container).textContent).toBe(FOLD_TEXT.close)
-    const labels = again.container.querySelector('[data-key=production_lob_label_canvas]') as HTMLElement
+    const labels = labelRows(again.container)
     const canvas = again.container.querySelector('.capa-home-month-canvas') as HTMLElement
-    expect(labels.lastElementChild?.getAttribute('data-side')).toBe('labels')
+    expect(labels.at(-1)?.getAttribute('data-side')).toBe('labels')
     expect(canvas.lastElementChild?.getAttribute('data-side')).toBe('months')
     expect(canvas.lastElementChild?.getAttribute('aria-hidden')).toBe('true')
-    expect(canvas.children.length).toBe(labels.children.length)
+    expect(canvas.children.length).toBe(labels.length)
     fireEvent.click(unfoldKey(again.container))
     expect(folds(again.container).every((box) => box.hasAttribute('data-folded'))).toBe(true)
   })

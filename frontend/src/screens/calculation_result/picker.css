@@ -67,7 +67,7 @@
 .calc-picker-search {
   flex: 0 1 240px;
   min-width: 0;
-  height: 36px;
+  height: var(--st-min-element-height);
   padding: 0 10px;
   box-sizing: border-box;
   border: 1px solid var(--calc-proc-line);
@@ -93,7 +93,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 38px;
+  height: var(--st-min-element-height);
   padding: 0 16px;
   border: 1px solid var(--calc-proc-line);
   border-radius: 8px;
@@ -142,7 +142,7 @@
   align-items: center;
   gap: 6px;
   width: 168px;
-  height: 38px;
+  height: var(--st-min-element-height);
   padding: 0 10px;
   box-sizing: border-box;
   border: 1px solid var(--calc-proc-line);

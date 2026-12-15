@@ -3,7 +3,7 @@
 // 팝업을 연다(가정 — 통합 때 껍데기 손잡이로). 판은 산출 결과와 같은 공용 판(calculation_result/ProcessPicker — 모달 · 초점 · 가림막
 // 누름은 ui/modal)이고 하나 고름이다: 머리 「N개 공정」 + 찾기, 「전체」 · 「적용」 줄 없음, 다른 타일을 누르면 곧바로 그 공정으로 바꾸고
 // 닫힌다 · 지금 공정을 다시 누르면 아무것도 보내지 않는다(닫기는 × · Esc · 가림막). 고른 공정은 원본 값이고 글자만 표시명이다.
-// 제약 시뮬레이션도 이 부품을 쓴다(같은 render_process_choice).
+// 제약 시뮬레이션과 가용설비 「Static 대비 일정」 탭도 이 부품을 쓴다.
 import { useEffect, useState } from 'react'
 import { ProcessPicker as ProcessBoard, type PickerTexts } from '../calculation_result/ProcessPicker.tsx'
 
@@ -21,7 +21,13 @@ export const SINGLE_PICKER_TEXTS: PickerTexts = {
   count: '{total}개 공정',
 }
 
-export function ProcessPicker(props: { options: [string, string][]; current: string | null; onPick: (process: string) => void }) {
+/** `whole` 은 공정이 아닌 선택지(「Static 대비 일정」 의 「전체 합계」) — 판 맨 앞 타일이고 공정 수에는 세지 않는다. */
+export function ProcessPicker(props: {
+  options: [string, string][]
+  current: string | null
+  onPick: (process: string) => void
+  whole?: string | null
+}) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -39,12 +45,16 @@ export function ProcessPicker(props: { options: [string, string][]; current: str
   }, [])
 
   if (!open) return null
+  const tiles: [string, string][] = props.whole ? [[props.whole, props.whole], ...props.options] : props.options
+  const texts = props.whole
+    ? { ...SINGLE_PICKER_TEXTS, count: SINGLE_PICKER_TEXTS.count.replace('{total}', String(props.options.length)) }
+    : SINGLE_PICKER_TEXTS
   return (
     <ProcessBoard
       mode="single"
-      texts={SINGLE_PICKER_TEXTS}
-      options={props.options.map(([value]) => value)}
-      labels={props.options.map(([, label]) => label)}
+      texts={texts}
+      options={tiles.map(([value]) => value)}
+      labels={tiles.map(([, label]) => label)}
       selected={props.current === null ? [] : [props.current]}
       onApply={(chosen) => {
         const process = chosen[0]

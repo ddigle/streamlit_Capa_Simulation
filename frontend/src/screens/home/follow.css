@@ -22,6 +22,7 @@
   }
 }
 /* 상세 B/N 접기(BottleneckFold) — 접힘이면 두 그릇을 서버 접은 높이로 자르고 서버 10줄 짝 그림을 받은 그림 위(겹층 아래 — 겹층 2)에 얹는다.
+   짝에는 z-index 를 주지 않는다 — DOM 차례로 이미 받은 그림 위이고, 쌓임 칸을 만들면 짝 그림의 풍선이 따라 보기 막 아래에 갇힌다(overlay.css).
    끝 짝 줄 32px(라벨 칸 단추 · 월 칸 빈 짝). 인쇄는 자르기를 풀고 짝 · 단추 줄을 숨겨 받은 그림(전 순위)을 찍는다. */
 .capa-home-bn-fold {
   position: relative;
@@ -35,7 +36,6 @@
   top: 0;
   left: 0;
   right: 0;
-  z-index: 1;
 }
 .capa-home-bn-foot {
   display: flex;

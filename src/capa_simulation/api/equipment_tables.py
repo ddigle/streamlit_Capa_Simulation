@@ -26,9 +26,11 @@
 - **엑셀·CSV로 한꺼번에**(`POST …/import/preview|apply`): 미리보기는 `build_import_review` 와 낡은
   세션 · 배치 잠금 · 가정 묶음 거절 · CSV 시나리오 주의(지금 `_review`), 넣기는
   `apply_import_review` 의 차례(통째 되돌리기 단계 하나 · 새로 든 설비명은 불러온 목록 맨 위 · 칸
-  초안 비움). 붙여넣기와 CSV 를 함께 보내면 거절한다(지금 글). CSV 는 base64 로 받는다(50MB —
-  `CSV_UPLOAD_LIMIT_MB`). 사용자가 고칠 거절(미리보기 거부 글 · 입력 없음 · 둘 다)은 200 +
-  `refused` 다(`IMPORT_REFUSALS` — 콘솔에 요청 실패가 남지 않게).
+  초안 비움)다. 바뀌는 값도 비울 칸 초안도 없는 넣기는 앞 되돌리기 단계를 그대로 둔다(지금 앱은
+  빈 단계로 갈아 끼운다). 붙여넣기와 CSV 를 함께 보내면 거절한다(지금 글). CSV 는 base64 로
+  받는다(50MB — `CSV_UPLOAD_LIMIT_MB`). 사용자가 고칠 거절(미리보기 거부 글 · 입력 없음 · 둘 다)은
+  200 + `refused` 다(`IMPORT_REFUSALS` — 콘솔에 요청 실패가 남지 않게). 미리본 후보는 넣을 세
+  표와 입력 지문만 든다 — 올린 바이트 · 붙여넣은 글은 요청이 끝나면 놓는다(`_held_review`).
 - **양식 · 현재 데이터**(`GET /equipment/templates/{table}` · `GET /equipment/files`): 메뉴
   「엑셀·CSV」 의 양식 셋과 현재 데이터 셋(편집본이 있으면 편집본, 없으면 그 쌍의 저장본 — 지금
   `_render_current_data_downloads` 의 같은 바이트 · 같은 파일 이름 · 같은 「저장본과 같음 / 저장하지
@@ -40,6 +42,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hashlib
 import importlib
 import json
 import threading
@@ -804,6 +807,22 @@ def _import_input(body: Mapping[str, Any]) -> _ImportInput:
     )
 
 
+def _input_digest(content: str | bytes) -> str:
+    """넣기 대조에 쓰는 입력 지문 — 길(붙여넣은 글 · 올린 파일)을 앞에 붙여 같은 글의 CSV 와
+    붙여넣기를 가른다(읽는 길이 달라 같은 후보가 아니다)."""
+    if isinstance(content, bytes):
+        return "csv:" + hashlib.sha256(content).hexdigest()
+    return "text:" + hashlib.sha256(content.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def _held_review(review: ImportReview) -> ImportReview:
+    """편집본 곁에 둘 미리본 후보 — 원문 자리에 지문만 남긴다. 원문을 들 까닭이 넣기 대조
+    (`ImportReview.matches`)뿐이라 지문으로 족하다. 원문을 들면 CSV 바이트(최대
+    `CSV_UPLOAD_LIMIT_MB`)가 넣거나 다시 미리보거나 탭 편집본이 버려질 때까지 서버 메모리에
+    남는다."""
+    return replace(review, payload=_input_digest(review.payload))
+
+
 def _layout_mode(item: EquipmentDraft) -> str:
     """그 요청의 배치 칸 판정(지금 팝업 `context.layout_mode` — `space_edit_mode(session,
     stamped_role=live_layout_role())`) — 세션 · 살아 있는 찍힌 역할로 맞춘 뒤의 것."""
@@ -979,7 +998,7 @@ def preview(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any]:
             held.review = None
             raise TableError(422, "invalid", _refusal_text(item, error)) from error
         token = uuid.uuid4().hex
-        held.review, held.token, held.file_name = review, token, given.file_name
+        held.review, held.token, held.file_name = _held_review(review), token, given.file_name
         return {"applied": False, "review": _review_payload(review, token)}
 
 
@@ -987,6 +1006,7 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
     """「편집본에 넣기」 — 미리본 후보가 입력 · 표 · 편집본 그대로면 넣고, 아니면 미리보기를 새로
     짓는다(지금 차례)."""
     from capa_simulation.api.equipment_drafts import full_payload, reopen_after_others_save
+    from capa_simulation.components.equipment_data_workspace import same_frame_content
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.services.equipment_csv import import_preview_changed_rows
     from capa_simulation.services.equipment_grid import grid_index, load_ids, whole_step
@@ -1009,7 +1029,9 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
         if (
             review is None
             or body.get("token") != held.token
-            or not review.matches(given.target, given.content, frames, layout_pasted=layout_pasted)
+            or not review.matches(
+                given.target, _input_digest(given.content), frames, layout_pasted=layout_pasted
+            )
         ):
             try:
                 fresh = _review(item, given)
@@ -1017,20 +1039,30 @@ def apply_import(item: EquipmentDraft, body: Mapping[str, Any]) -> dict[str, Any
                 held.review = None
                 raise TableError(422, "invalid", _refusal_text(item, error)) from error
             token = uuid.uuid4().hex
-            held.review, held.token, held.file_name = fresh, token, given.file_name
+            held.review, held.token, held.file_name = _held_review(fresh), token, given.file_name
             payload = _review_payload(fresh, token)
             payload["notices"].append(_notice("info", REVIEW_REFRESHED))
             return {"applied": False, "review": payload}
         guarded, refusals = _guard_frames(item, review.candidate)
-        step = whole_step("엑셀·CSV 넣기", state)
-        before = set(grid_index(frames[1], state.saved[1], state.renames.units).ids)
-        after = grid_index(guarded[1], state.saved[1], state.renames.units)
-        fresh_ids = [row_id for row_id in after.ids if row_id not in before]
         overlay = len(state.overlay)
         mode = _layout_mode(item)
-        _rebuild(
-            item, guarded, undo=(step,), overlay={}, loaded=load_ids(state.loaded, fresh_ids).loaded
-        )
+        if not overlay and all(
+            same_frame_content(old, new) for old, new in zip(frames, guarded, strict=True)
+        ):
+            # 바뀌는 것이 없으면 되돌릴 것도 없다 — 앞 단계를 빈 단계로 갈아 끼우면 앞서 넣은
+            # 것을 되돌릴 수 없다.
+            _rebuild(item, frames)
+        else:
+            before = set(grid_index(frames[1], state.saved[1], state.renames.units).ids)
+            after = grid_index(guarded[1], state.saved[1], state.renames.units)
+            fresh_ids = [row_id for row_id in after.ids if row_id not in before]
+            _rebuild(
+                item,
+                guarded,
+                undo=(whole_step("엑셀·CSV 넣기", state),),
+                overlay={},
+                loaded=load_ids(state.loaded, fresh_ids).loaded,
+            )
         _stamp_imported(item, mode)
         held.review, held.token = None, ""
         count = int(import_preview_changed_rows(review.changes).sum())

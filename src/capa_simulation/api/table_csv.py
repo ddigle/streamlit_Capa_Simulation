@@ -1,5 +1,5 @@
-# Purpose: 읽기 표 도구 막대 CSV(지금 st.dataframe 내려받기와 같은 바이트)를 서버가 짓는 창구 —
-# 화면 값 창구를 다시 불러 그 표의 원본 프레임을 잡는다.
+# Purpose: 읽기 표 도구 막대 CSV(지금 st.dataframe 내려받기 꼴 + 글 값 수식 꼴 앞 `'`)를
+# 서버가 짓는 창구 — 화면 값 창구를 다시 불러 그 표의 원본 프레임을 잡는다.
 
 """읽기 표 CSV 창구(`GET /tables/csv?src=<화면 값 창구 경로·질의>&ptr=<표 자리>`).
 
@@ -13,6 +13,11 @@ BOM · 줄 끝 LF, 쉼표 · 큰따옴표 · 줄바꿈이 든 칸만 큰따옴�
 건 표(설비 조회 `_table` 의 날짜 칸 · 전환일)는 Streamlit 이 칸 설정 갈래를 Arrow 형보다 앞세워
 date 칸으로 내보내므로 `YYYY-MM-DD` 다(`offer(dates=…)` — 지금 앱에서 받은 호기 목록 · 전환 일정
 목록 파일과 대조).
+
+**한 곳만 다르다 — 글 값이 수식 꼴(`=` · `+` · `@` 나 수가 아닌 `-` 로 시작)이면 앞에 `'`
+를 붙인다**(`excel_csv.guard_formula_text` — 7장 「내려받는 CSV 의 Excel 지킴」). 수 · 참거짓 ·
+시각 칸의 글(`-0` · `-Infinity`)은 글 값이 아니라 그대로다. 지금 앱 막대 내려받기는 Streamlit
+프런트가 지어 고칠 수 없다.
 
 - **원본 프레임 잡기** — 화면 값 창구가 표 덩이를 지을 때 `offer` 로 그 프레임(지금 앱이
   `st.dataframe` 에 넘기는 것)을 건넨다. 덩이가 숨긴 칸(`hidden` — 지금 `column_config` 의
@@ -55,6 +60,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 from starlette.types import Message
+
+from capa_simulation.services.excel_csv import guard_formula_text
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -260,8 +267,11 @@ def date_text(value: Any) -> str:
 
 
 def cell_text(value: Any, *, date: bool = False) -> str:
-    """칸 글 — 특수 글자가 들면 큰따옴표로 싼다(지금 `toCsvRow`)."""
+    """칸 글 — 글 값의 수식 꼴은 앞에 `'`(`excel_csv.guard_formula_text` — 내려받는 CSV 의 Excel
+    지킴, 수 · 날짜 칸 글은 그대로), 특수 글자가 들면 큰따옴표로 싼다(지금 `toCsvRow`)."""
     text = date_text(value) if date else value_text(value)
+    if isinstance(value, str):
+        text = str(guard_formula_text(text))
     if any(mark in text for mark in _SPECIAL):
         return '"' + text.replace('"', '""') + '"'
     return text

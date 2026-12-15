@@ -179,6 +179,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/space_status/FloorTable.tsx',
       'screens/space_status/widgets.tsx',
       'shell/AlertCenter.tsx',
+      'space3d/MapFind.tsx',
       'ui/DataTable.tsx',
       'ui/kit/Dialog.tsx',
       'ui/stlike/DateRangeField.tsx',
@@ -188,7 +189,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   },
   {
     key: 'Escape',
-    does: '닫기 · 취소 · 풀기(팝업 · 팝오버 · 편집기 · 찾기 · 전체 화면 · Alarm 판 · HOME 제품 비중 따라 보기 · 커뮤니티 게임 창이 쓰지 않은 Esc 를 바깥 판으로)',
+    does: '닫기 · 취소 · 풀기(팝업 · 팝오버 · 편집기 · 찾기 · 전체 화면 · Alarm 판 · HOME 제품 비중 따라 보기 · 3D 큰 지도 · 3D 설비 찾기 글 · 3D 둘러보기 데이터 창 · 커뮤니티 게임 창이 쓰지 않은 Esc 를 바깥 판으로)',
     where: [
       ...GRID_FILES,
       'grid/view/GridToolbar.tsx',
@@ -208,9 +209,10 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/space_status/FloorList.tsx',
       'screens/space_status/FloorTable.tsx',
       'screens/space_status/widgets.tsx',
-      'screens/standard_target_capa/widgets.tsx',
       'shell/AlertCenter.tsx',
       'shell/HeaderChips.tsx',
+      'space3d/MapFind.tsx',
+      'space3d/Space3DView.tsx',
       'ui/DataTable.tsx',
       'ui/ContextMenu.tsx',
       'ui/SelectionBand.tsx',
@@ -227,7 +229,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   },
   {
     key: 'ArrowDown',
-    does: '아래 칸 · 다음 선택지(Alt 는 목록 줄 옮김)',
+    does: '아래 칸 · 다음 선택지(Alt 는 목록 줄 옮김) · 3D 걷기 뒤로',
     where: [
       ...GRID_FILES,
       'screens/available_equipment_status/Loader.tsx',
@@ -235,25 +237,54 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/home/BottleneckKeys.tsx',
       'screens/scenario_management/ListGrid.tsx',
       'screens/space_status/widgets.tsx',
+      'space3d/MapFind.tsx',
+      'space3d/motion.ts',
       'ui/ContextMenu.tsx',
       'ui/controls.tsx',
     ],
   },
   {
     key: 'ArrowUp',
-    does: '위 칸 · 앞 선택지(Alt 는 목록 줄 옮김)',
-    where: ['grid/core/keys.ts', 'screens/available_equipment_status/Loader.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListGrid.tsx', 'screens/space_status/widgets.tsx', 'ui/ContextMenu.tsx', 'ui/controls.tsx'],
+    does: '위 칸 · 앞 선택지(Alt 는 목록 줄 옮김) · 3D 걷기 앞으로',
+    where: [
+      'grid/core/keys.ts',
+      'screens/available_equipment_status/Loader.tsx',
+      'screens/home/BottleneckKeys.tsx',
+      'screens/scenario_management/ListGrid.tsx',
+      'screens/space_status/widgets.tsx',
+      'space3d/MapFind.tsx',
+      'space3d/motion.ts',
+      'ui/ContextMenu.tsx',
+      'ui/controls.tsx',
+    ],
   },
   {
     key: 'ArrowLeft',
-    does: '왼쪽 칸 · 앞 탭 · 앞 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김)',
-    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'ui/SidePane.tsx'],
+    does: '왼쪽 칸 · 앞 탭 · 앞 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 왼쪽으로 돌기',
+    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
   },
   {
     key: 'ArrowRight',
-    does: '오른쪽 칸 · 다음 탭 · 다음 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김)',
-    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'ui/SidePane.tsx'],
+    does: '오른쪽 칸 · 다음 탭 · 다음 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 오른쪽으로 돌기',
+    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx'],
   },
+  // 3D 보기 걷기 · 지도 · 순회 · 기준일(`[` `]`) · 전체 보기(`0`) — 글쇠 자리(code)로 읽고 Ctrl · ⌘ · Alt 가 함께면 받지 않는다(Space3DView). 마우스 대안은 끌기 · 「둘러보기」 · 「지도」 · 작은 지도 · 찾기 칸 누름 · 순회 띠 · 발치 기준일 칸 · 「전체 보기」.
+  { key: 'KeyW', does: '3D 걷기 앞으로(↑ 와 같음)', where: ['space3d/motion.ts'] },
+  { key: 'KeyS', does: '3D 걷기 뒤로(↓ 와 같음)', where: ['space3d/motion.ts'] },
+  { key: 'KeyA', does: '3D 걷기 왼쪽 옆걸음', where: ['space3d/motion.ts'] },
+  { key: 'KeyD', does: '3D 걷기 오른쪽 옆걸음', where: ['space3d/motion.ts'] },
+  { key: 'KeyQ', does: '3D 걷기 왼쪽으로 돌기(← 와 같음)', where: ['space3d/motion.ts'] },
+  { key: 'KeyE', does: '3D 걷기 오른쪽으로 돌기(→ 와 같음)', where: ['space3d/motion.ts'] },
+  { key: 'ShiftLeft', does: '3D 걷기 누르는 동안 달리기 · 3D 둘러보기 누른 채 끌면 보는 곳 옮기기', where: ['space3d/motion.ts'] },
+  { key: 'ShiftRight', does: '3D 걷기 누르는 동안 달리기 · 3D 둘러보기 누른 채 끌면 보는 곳 옮기기', where: ['space3d/motion.ts'] },
+  { key: 'KeyM', does: '3D 큰 지도 열고 닫기', where: ['space3d/Space3DView.tsx'] },
+  { key: 'KeyF', does: '3D 큰 지도를 열고 설비 찾기 칸으로(열려 있으면 찾기 칸으로)', where: ['space3d/Space3DView.tsx'] },
+  { key: 'KeyN', does: '3D 순회 다음 설비 앞으로', where: ['space3d/Space3DView.tsx'] },
+  { key: 'KeyP', does: '3D 순회 앞 설비 앞으로', where: ['space3d/Space3DView.tsx'] },
+  { key: 'BracketLeft', does: '3D 기준일 하루 전', where: ['space3d/Space3DView.tsx'] },
+  { key: 'BracketRight', does: '3D 기준일 하루 뒤', where: ['space3d/Space3DView.tsx'] },
+  { key: 'Digit0', does: '3D 둘러보기 전체 보기 — 층 전체를 처음 맞춤으로', where: ['space3d/Space3DView.tsx'] },
+  { key: 'Numpad0', does: '3D 둘러보기 전체 보기(숫자판 0)', where: ['space3d/Space3DView.tsx'] },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
@@ -321,9 +352,27 @@ const KEY_NAMES: ReadonlySet<string> = new Set([
   'Insert',
   'Process',
   ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  // 3D 글쇠 자리(code) — 글자 키라 걷기는 `*_CODES` 묶음, 큰 지도 · 설비 찾기 · 순회 · 기준일 넘김 · 전체 보기는 code 같음 비교로만 견준다.
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'KeyQ',
+  'KeyE',
+  'ShiftLeft',
+  'ShiftRight',
+  'KeyM',
+  'KeyF',
+  'KeyN',
+  'KeyP',
+  'BracketLeft',
+  'BracketRight',
+  'Digit0',
+  'Numpad0',
 ])
 
-/** 소스 한 파일이 키로 견주는 키 이름 · Ctrl 글자 — `key|.key|.code ===/!== '<키>'` · `[…].includes(key)` · `case '<키>':` · 단축키 글자 비교. */
+/** 소스 한 파일이 키로 견주는 키 이름 · Ctrl 글자 — `key|.key|.code ===/!== '<키>'` · `[…].includes(key)` · `case '<키>':` · 단축키 글자 비교 ·
+ * 글쇠 자리 묶음 `<이름>_CODES = [ … ]`(3D 걷기 — 처리는 그 묶음을 모은 집합의 has(code)). */
 export function scanKeyUses(source: string): string[] {
   const found = new Set<string>()
   for (const match of source.matchAll(/(?:\bkey|\.key|\.code)\s*[!=]==?\s*'([^']*)'/g)) if (KEY_NAMES.has(match[1] as string)) found.add(match[1] as string)
@@ -331,6 +380,9 @@ export function scanKeyUses(source: string): string[] {
     for (const lit of (match[1] as string).matchAll(/'([^']*)'/g)) if (KEY_NAMES.has(lit[1] as string)) found.add(lit[1] as string)
   }
   for (const match of source.matchAll(/case '([^']*)':/g)) if (KEY_NAMES.has(match[1] as string)) found.add(match[1] as string)
+  for (const match of source.matchAll(/\b[A-Z][A-Z_]*_CODES\s*=\s*\[([^\]]*)\]/g)) {
+    for (const lit of (match[1] as string).matchAll(/'([^']*)'/g)) if (KEY_NAMES.has(lit[1] as string)) found.add(lit[1] as string)
+  }
   for (const match of source.matchAll(/(?:\bletter|shortcutLetter\([^)]*\)|ctrlLetter\([^)]*\)|toLowerCase\(\))\s*===?\s*'([a-z])'/g)) found.add(`Ctrl+${(match[1] as string).toUpperCase()}`)
   return [...found].sort()
 }

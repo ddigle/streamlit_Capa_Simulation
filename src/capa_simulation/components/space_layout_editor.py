@@ -61,12 +61,13 @@ JS(`// <unit-sheet>`)라 필터를 고쳐도 앱이 다시 돌지 않는다. 창
 이다.
 
 도면 요소의 **모양 값**(`marks[].look` — 동선·베이의 화살표 머리 크기·선·뒤집기, 발자국의
-발 모양·간격·선 색·뒤집기, 도형의 프리셋·모양 조절·채우기 투명도·선·뒤집기, 설비 `0033`)은
-처음 값이 아닌 것이 있을 때만 실려 오고 적용값에도 같은
-키로 돌아간다(검증은 `floor_layout_mark.mark_look`). 도형(`kind="shape"`, 층·FAB)의 채우기 색은
+발 모양·간격·선 색·뒤집기, 도형의 프리셋·모양 조절·채우기 투명도·선·뒤집기, 문·반입구의 연결 층
+`link`, 설비 `0033`)은 처음 값이 아닌 것이 있을 때만 실려 오고 적용값에도 같은
+키로 돌아간다(검증은 `floor_layout_mark.mark_look`). 연결 층은 요소의 바깥 `link` 로도 펼쳐 실리고
+(3D 보기가 읽는 칸 — `look_payload`), 층 편집기는 고를 층 `linkTargets`(「다른 층으로 보내기」 와
+같은 층 목록에서 이 층을 뺀 것)를 받는다. 도형(`kind="shape"`, 층·FAB)의 채우기 색은
 요소의 `color`(영역 색 여섯 + `ink`·`surface`)다. 도면에 붙은 글자는 배율을 따라 커지고
 작아진다(편집기 `// <text-scale>` — 고른 글자 크기 `fontSizes` 는 도면 1칸이 화면 8px 일 때의 크기).
-둘 다 브라우저 몫이라 data 에 새 칸은 없다.
 
 **레이아웃 인쇄**(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청 첫 판)도 브라우저 몫이다.
 맞추는 셈(1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 이름 비키기)은 DOM 없는 `print_fit.js`(등록 때 편집기
@@ -1188,7 +1189,8 @@ def render_space_layout_editor(
     `sheet_verdict` ``{"epoch", "mount", "seq", "blocked", "follow"}`` 로 돌려준다(브라우저는 그
     마운트가 마지막으로 보낸 seq 의 것만 받고, 판정이 오지 않으면 같은 요청을 한 번 다시 보낸다).
     `focus` 는 뷰어와 같은 「설비 찾기」 맞춤 신호다(도면에 선 호기면 고르고 맞추고, 미배치 칸
-    호기면 고르기만).
+    호기면 고르기만). 문 · 반입구의 「연결」 칸이 고르는 층은 `floors`(「다른 층으로 보내기」 와
+    같은 목록)에서 이 층을 뺀 data `linkTargets` 다.
 
     적용값: ``{"epoch", "changes", "ghosts", "renames", "canvas", "marks", "groupLabels",
     "cells", "stack"}``.
@@ -1258,6 +1260,7 @@ def render_space_layout_editor(
             "defaultSize": {"w": inputs.default_size[0], "h": inputs.default_size[1]},
             "floor": floor_label(floor),
             "floors": [floor_label(key) for key in floors],
+            "linkTargets": [floor_label(key) for key in floors if key != floor],
             "newUnit": dict(new_unit),
             "canvasEditable": bool(canvas_editable),
             "canvasLock": canvas_lock or "",

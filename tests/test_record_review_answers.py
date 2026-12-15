@@ -309,6 +309,32 @@ def test_registry_round_trip_keeps_the_repository_form(tmp_path: Path) -> None:
     assert target.read_bytes() == source.read_bytes()
 
 
+def test_registry_keeps_lf_where_text_mode_would_write_crlf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows 글 모드는 `newline` 을 주지 않으면 `\\n` 을 `\\r\\n` 으로 써 저장소 꼴(LF)과
+    바이트가 어긋난다. 그 꼴을 흉내 낸 `Path.write_text` 위에서도 등록부가 LF 그대로다."""
+
+    def windows_write_text(
+        self: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        text = data.replace("\n", "\r\n") if newline is None else data
+        with self.open("w", encoding=encoding, errors=errors, newline=newline or "") as handle:
+            return handle.write(text)
+
+    source = PROJECT_ROOT / picker.REGISTRY
+    registry = copy.deepcopy(picker.load_registry(source))
+    target = tmp_path / "registry.json"
+    monkeypatch.setattr(Path, "write_text", windows_write_text)
+    recorder.write_registry(target, registry)
+    assert b"\r\n" not in target.read_bytes()
+    assert target.read_bytes() == source.read_bytes()
+
+
 def test_no_answer_lines_neither_mark_nor_break_the_run() -> None:
     """리뷰에서 뺀 줄(`na …` · `생략` · `안함 …` · `모름`)은 「이번 판 답 없음」 이다
     (12-12 사용자 — 뺀 줄은 제외 뜻이 아니다). 그 판에는 표지를 더하지 않고, 앞 판이

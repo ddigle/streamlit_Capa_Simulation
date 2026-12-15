@@ -78,6 +78,8 @@ SHARED_DEFAULT_HELP: Final = (
     "등급이 「모두의 기본으로 저장」 을 눌러야 바뀝니다."
 )
 SHARED_DEFAULT_SAVE: Final = "모두의 기본으로 저장"
+# 시작 · 끝 달을 한 벌로 고르는 값 칸의 이름(새 화면만 — 지금 앱은 시작 월 · 끝 월 상자 둘).
+MONTHS_LABEL: Final = "기간"
 # 저장하지 않은 시나리오 편집으로 기준선 · 넣기를 막는 글 — 지금 `_save_context` 의 글 그대로(시험이
 # 원문과 맞댄다).
 UNSAVED_SCENARIO_REFUSAL: Final = (
@@ -164,6 +166,15 @@ class Ask:
     upeh_from: int | None = None
     upeh_to: int | None = None
     highlight_from: str = "detail"
+    highlight_origin: str = ""
+
+
+# 공용 공정(다른 화면에서 고른 공정 하나 — 새 화면 `state/sharedProcess.ts`)으로 건 강조. 지금 앱은
+# 이 길이 없어 강조 출처 표(`shortening_board._HIGHLIGHT_BADGES`)에 두지 않는다. 강조만이다 — 공정
+# 선택(0019) · KPI · CSV 에는 들지 않는다.
+HIGHLIGHT_FROM_SHARED: Final = "shared"
+SHARED_BADGE: Final = "{origin} 에서 고른 공정"
+SHARED_BADGE_PLAIN: Final = "다른 화면에서 고른 공정"
 
 
 def _month(raw: str | None, name: str) -> int | None:
@@ -221,7 +232,7 @@ def parse_ask(query: Mapping[str, str]) -> Ask:
         # 지금 칸(`_settle_percent`)과 같다 — 범위 밖 값은 가까운 끝으로(공정 Capa 상세와 같다).
         upeh = clamp_percent(int(upeh_raw))
     highlight_from = (query.get("highlight_from") or "").strip() or HIGHLIGHT_FROM_DETAIL
-    if highlight_from not in HIGHLIGHT_SOURCES:
+    if highlight_from not in (*HIGHLIGHT_SOURCES, HIGHLIGHT_FROM_SHARED):
         raise ViewRequestError(422, "bad_highlight_from", "강조 공정을 건 곳이 아닙니다.")
     today: date | None = None
     if os.environ.get(TODAY_QUERY_ENV, "").strip() == "1" and query.get("today"):
@@ -245,6 +256,7 @@ def parse_ask(query: Mapping[str, str]) -> Ask:
         upeh_from=_month(query.get("upeh_from"), "upeh_from"),
         upeh_to=_month(query.get("upeh_to"), "upeh_to"),
         highlight_from=highlight_from,
+        highlight_origin=(query.get("highlight_origin") or "").strip(),
     )
 
 
@@ -1339,7 +1351,8 @@ HIGHLIGHT_OFF_LABEL: Final = "강조 끄기"
 
 
 def highlight_badge_text(ask: Ask) -> str | None:
-    """강조 공정 배지 글 — 그 강조를 건 곳(공정 Capa 상세 · 진척 보드 · Space 도면)."""
+    """강조 공정 배지 글 — 그 강조를 건 곳(공정 Capa 상세 · 진척 보드 · Space 도면 · 공용 공정을
+    고른 화면)."""
     from capa_simulation.components.shortening_board import (
         ShorteningHighlight,
         highlight_badge,
@@ -1347,7 +1360,25 @@ def highlight_badge_text(ask: Ask) -> str | None:
 
     if ask.highlight is None:
         return None
+    if ask.highlight_from == HIGHLIGHT_FROM_SHARED:
+        if not ask.highlight_origin:
+            return SHARED_BADGE_PLAIN
+        return SHARED_BADGE.format(origin=ask.highlight_origin)
     return highlight_badge(ShorteningHighlight(process=ask.highlight, source=ask.highlight_from))
+
+
+def shared_process_block(opened: Opened, ask: Ask) -> dict[str, Any]:
+    """공용 공정을 가르는 재료 — 이 화면이 강조할 수 있는 공정(맞댄 공정 · 표시순서)과 글자. 머리
+    칩 · 탭 표지와 「강조할 수 있나」 판단은 브라우저가 이 목록으로 한다(사이드바 줄은 없다)."""
+    from capa_simulation.api.shared_process_row import SINGLE, process_row
+
+    return process_row(
+        opened.ordered,
+        opened.labels.unique_format_func(opened.ordered) if opened.ordered else str,
+        screen=TITLE,
+        mode=SINGLE,
+        selected=ask.highlight,
+    )
 
 
 def highlight_notice(opened: Opened, ask: Ask, plan: Any = None) -> dict[str, Any] | None:
@@ -2133,6 +2164,7 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
         "sharedHelp": SHARED_DEFAULT_HELP,
         "canShare": request_context.screen_allowed("shortening.filter_default"),
         "shareLabel": SHARED_DEFAULT_SAVE,
+        "monthsLabel": MONTHS_LABEL,
         "monthOptions": [{"value": m, "label": month_label(m)} for m in opened.month_options],
         "start": months[0] if months else None,
         "end": months[-1] if months else None,
@@ -2163,6 +2195,11 @@ def card_values(opened: Opened, ask: Ask) -> dict[str, Any]:
 UPEH_NONE_LINE: Final = "조회기간에 이번 달 이후의 달이 없어 UPEH 가정을 걸 구간이 없습니다."
 UPEH_SWAPPED_LINE: Final = "UPEH 적용 시작이 끝보다 늦어 바꿔 읽었습니다."
 UPEH_RESET_LABEL: Final = "100% 로"
+# 적용 구간 값 칸(시작 · 끝 달 한 벌 — 새 화면만). 공정 Capa 상세 카드와 같은 글이다.
+UPEH_MONTHS: Final[Mapping[str, str]] = {
+    "monthsLabel": "UPEH 적용 기간",
+    "lockedHelp": ("UPEH 가정이 100%(꺼짐)라 걸 구간을 고르지 않습니다 — % 를 바꾸면 고릅니다."),
+}
 
 
 def upeh_field(opened: Opened) -> dict[str, Any]:
@@ -2190,6 +2227,7 @@ def upeh_field(opened: Opened) -> dict[str, Any]:
         "options": [[month, month_label(month)] for month in opened.upeh_options],
         "start": None if raw is None else raw[0],
         "end": None if raw is None else raw[1],
+        **UPEH_MONTHS,
         "none": None if opened.upeh_options else UPEH_NONE_LINE,
         "swapped": UPEH_SWAPPED_LINE if swapped else None,
         "notApplied": (
@@ -2404,6 +2442,7 @@ def blocks(opened: Opened, ask: Ask) -> dict[str, Any]:
         return out
     plan = opened.plan
     out[f"{VIEW}/card.values"] = card_values(opened, ask)
+    out[f"{VIEW}/shared_process"] = shared_process_block(opened, ask)
     out[f"{VIEW}/baselines"] = baselines(opened, ask)
     refusal = baseline_refusal(opened)
     out[f"{VIEW}/save"] = {"refusal": refusal, "token": plan_token(opened.keyed)}
