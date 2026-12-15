@@ -10,7 +10,7 @@ import { fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
-import { fixSave, SAVE_PREFIX, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
+import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE } from './rules/stages.js';
 
 // ---- 그리기 ----------------------------------------------------------------
@@ -252,21 +252,21 @@ function stepFx(dt) {
 }
 
 // ---- 저장: 이 브라우저에 남기기 · 다른 창이 쓴 판 불러오기 ----------------------------
-// 저장은 이 브라우저에 사람별 열쇠로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
+// 저장은 이 브라우저에 사람별 열쇠 하나(v2 — tbm.save.v2:<saveKey>)로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
+// 처음 열 때 v2 가 없거나 못 읽으면 옛 판의 v1 열쇠를 읽어 옮기고(그 판을 손댄 것으로 쳐 2초 저장으로 v2 에 한 번 쓴다), v1 열쇠는 다시 쓰지도
+// 지우지도 않는다 — 옛 판 탭이 v1 에 써도 v2 는 그대로다. 열쇠 · 판 꼴 · 옮기기 · 64KB 상한은 rules/save.js
 // 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 늘리고(nextGen), 다른 창에서 들어와 밀린 창(표지 moved)은 쓰지 않는다.
 // 쓰기 전에 저장된 gen 이 내가 마지막으로 읽거나 쓴 것보다 크면 그사이 다른 창이 쓴 것이다 — 덮지 않고 그 판을 불러온다(잠든 옛 창이 깨어나도).
-// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없으면 0 으로 쳐서 그 판은 불러오지 않는다. 0 을 쥔 창은 다음 쓰기에서 gen 을 시계에서
+// gen 이 없거나 틀린 판은 0 으로 쳐서 불러오지 않는다. 0 을 쥔 창(처음 · 옮긴 판 · gen 없는 판을 읽음)은 다음 쓰기에서 gen 을 시계에서
 // 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다. 판정은 rules/save.js(saveStep · pullStep)
 export function loadSave() {
-  let raw = null;
-  if (S.saveKey) { try { raw = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); } catch { raw = null; } }
-  S.save = fixSave(raw); S.saveGen = genOf(raw);
-  return !raw;
+  const o = S.saveKey ? openSave((k) => store.get(k), S.saveKey) : { from: 'none', save: fixSave(null), gen: 0 };
+  S.save = o.save; S.saveGen = o.gen;
+  if (o.from === 'v1') markDirty();
+  return o.from === 'none';
 }
-// 지금 저장소에 든 판 — 없거나 못 읽거나 v1 이 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
-function storedSave() {
-  try { const r = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); return r && typeof r === 'object' && r.v === 1 ? r : null; } catch { return null; }
-}
+// 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
+function storedSave() { return parseSave(store.get(SAVE_PREFIX + S.saveKey), 2); }
 const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
 // 들고 있는 가구는 저장할 때 제자리(또는 창고)에 있는 것으로 친다 — 화면을 닫아도 잃지 않게
 function saveView() {
@@ -276,14 +276,16 @@ function saveView() {
   return c;
 }
 // 2초 저장 · 숨음 · pagehide 가 모두 여기로 온다. 밀린 창은 쓰지 않고 손댄 표시를 남긴다(다시 들어오면 그때 쓴다 — 그사이 다른 창이 썼으면
-// gen 비교가 막는다)
+// gen 비교가 막는다). 64KB 를 넘는 판도 쓰지 않고 손댄 표시를 남긴다 — 알림은 넘을 때 한 번(줄어 다시 쓰면 다음에 넘을 때 또)
 export function writeSave() {
   if (!S.saveKey || !store.ok) { S.dirty = false; return; }
   const cur = storedSave(), step = saveStep(movedAway(), genOf(cur), S.saveGen);
   if (step === 'stay') return;
   if (step === 'take') { takeSave(cur, true); return; }
-  const gen = nextGen(S.saveGen, Date.now());
-  store.set(SAVE_PREFIX + S.saveKey, JSON.stringify(Object.assign({}, saveView(), { gen })));
+  const gen = nextGen(S.saveGen, Date.now()), text = saveText(saveView(), gen);
+  if (text === null) { if (!S.saveBig) { S.saveBig = true; UI.sys('저장할 것이 너무 많아 이 브라우저에 남기지 못했어요 — 화면을 닫으면 마지막으로 남긴 데까지만 남아요.'); } return; }
+  S.saveBig = false;
+  store.set(SAVE_PREFIX + S.saveKey, text);
   if (store.ok) S.saveGen = gen;
   S.dirty = false;
 }

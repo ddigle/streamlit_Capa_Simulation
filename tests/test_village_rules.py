@@ -11,10 +11,14 @@ ES 모듈로 들여 벡터와 견준다.
 - **밭**(`village_farm.json`): 칸 비트 · 밭 부호 · 받은 부호 거름 · 하루 자라기.
 - **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 규칙에 안 맞는 가구만
   뺌) · 놓기 판정 · 다시 맞추기 · 누른 칸의 가구 · 부딪힘 칸.
-- **저장**(`village_save.json`): gen 읽기 · 다음 gen · 쓰기 · 불러오기 판정(밀린 창 · 다른 창이
-  쓴 더 새 판) · 옛 판 탭이 gen 을 한 번 지운 뒤 같은 열쇠 창 둘의 차례 · `fixSave` 가 싣는 칸
-  (gen · 모르는 칸은 싣지 않음). 창 둘 · storage 사건 · 다리 status 를 실제로 도는 몫은 저장소 밖
-  하네스(`save_race.py`)다.
+- **저장**(`village_save.json`): 저장 v2 한 열쇠 — 처음 열 때 고를 판(`openSave` — v2 가
+  읽히면 v2 만, 없거나 못 읽으면 v1 을 읽어 옮김) · v1 합성 표본 열 개 옮김 · 옛 판 탭이 v1 에
+  써도 v2 그대로 · `fixSave` 가 싣는 칸(3-6 칸 목록 — 뒤 단계 칸은 꼴이 맞으면 그대로 · 틀리면
+  기본값, v2 의 모르는 맨 위 칸은 그대로, gen 은 싣지 않음) · 64KB 상한(UTF-16 글자 × 2) ·
+  gen 읽기 · 다음 gen · 쓰기 · 불러오기 판정(밀린 창 · 다른 창이 쓴 더 새 판) · gen 없는
+  판을 읽은 뒤 같은 열쇠 창 둘의 차례. 게임이 v1 열쇠를 읽기만 하는지는 글로 본다(열쇠 글 ·
+  이름이 `rules/save.js` 의 `openSave` 밖에 없음). 창 둘 · storage 사건 · 다리 status 를
+  실제로 도는 몫은 저장소 밖 하네스(`save_race.py` · `save_migrate.py`)다.
 - **장면 단계 표**(`village_stages.json`): 마을 크기와 농장 · 집 단계마다 장면 크기 · 밭 ·
   방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나). 표를 못박고,
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
@@ -73,6 +77,69 @@ async function main() {
   const stages = await import(input.urls.stages);
   ({ PRES_MAX } = await import(input.urls.base));
   const F = input.farm, H = input.house, P = input.budget, SV = input.save;
+  // 저장 벡터는 시계를 못박고 돈다 — fixSave · 기본 밭이 오늘(dayNow)을 읽는다
+  const realNow = Date.now;
+  Date.now = () => SV.clock;
+  const opened = (store) => {
+    const reads = [];
+    const get = (k) => {
+      reads.push(k);
+      return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null;
+    };
+    const o = save.openSave(get, SV.key);
+    return { from: o.from, gen: o.gen, save: o.save, reads };
+  };
+  const v2Key = save.SAVE_PREFIX + SV.key, v1Key = save.OLD_PREFIX + SV.key;
+  const saved = {
+    save_limits: {
+      SAVE_PREFIX: save.SAVE_PREFIX, OLD_PREFIX: save.OLD_PREFIX,
+      SAVE_MAX: save.SAVE_MAX, SAVE_REV: save.SAVE_REV,
+    },
+    gen_of: SV.gen_of.map((c) => save.genOf(c.raw)),
+    next_gen: SV.next_gen.map((c) => save.nextGen(c.gen, c.now)),
+    save_step: SV.save_step.map((c) => save.saveStep(c.moved, c.stored, c.mine)),
+    pull_step: SV.pull_step.map((c) => save.pullStep(c.moved, c.dirty, c.stored, c.mine)),
+    order: SV.order.map((c) => save.saveStep(false, save.nextGen(0, c.now), c.stale)),
+    fix_save: SV.fix_save.map((c) => save.fixSave(c.raw)),
+    // v1 만 있는 저장소에서 처음 열고 → 그 판을 v2 에 한 번 써서 → 다시 연다
+    migrate: SV.migrate.map((c) => {
+      const store = { [v1Key]: JSON.stringify(c.v1) };
+      const first = opened(store);
+      const text = save.saveText(first.save, save.nextGen(first.gen, SV.old_tab.now));
+      store[v2Key] = text;
+      const again = opened(store);
+      return {
+        first, written: text === null ? null : JSON.parse(text),
+        again: {
+          from: again.from, gen: again.gen, reads: again.reads,
+          same: JSON.stringify(again.save) === JSON.stringify(first.save),
+        },
+        v1_kept: store[v1Key] === JSON.stringify(c.v1),
+      };
+    }),
+    open: SV.open.map((c) => {
+      const store = {};
+      if (c.v2 !== null) store[v2Key] = c.v2;
+      if (c.v1 !== null) store[v1Key] = c.v1;
+      return opened(store);
+    }),
+    old_tab: (() => {
+      const O = SV.old_tab, store = { [v1Key]: O.v1 };
+      const first = opened(store);
+      store[v2Key] = save.saveText(first.save, save.nextGen(first.gen, O.now));
+      store[v1Key] = O.old;
+      const again = opened(store);
+      return {
+        first: first.from, again: again.from, coins: again.save.coins, look: again.save.look,
+        gen: again.gen, reads: again.reads,
+      };
+    })(),
+    save_text: SV.save_text.map((c) => {
+      const t = save.saveText({ v: 2, zz: c.ch.repeat(c.n) }, 1);
+      return t === null ? null : t.length;
+    }),
+  };
+  Date.now = realNow;
   const tiles = (cells) => {
     const t = new Array(farm.FN).fill(0);
     for (const [i, v] of cells) t[i] = v;
@@ -133,12 +200,7 @@ async function main() {
       return it === null ? null : h.items.indexOf(it);
     }),
     solid: H.solid.map((c) => [...house.houseSolid(named(c.house))].sort((a, b) => a - b)),
-    gen_of: SV.gen_of.map((c) => save.genOf(c.raw)),
-    next_gen: SV.next_gen.map((c) => save.nextGen(c.gen, c.now)),
-    save_step: SV.save_step.map((c) => save.saveStep(c.moved, c.stored, c.mine)),
-    pull_step: SV.pull_step.map((c) => save.pullStep(c.moved, c.dirty, c.stored, c.mine)),
-    order: SV.order.map((c) => save.saveStep(false, save.nextGen(0, c.now), c.stale)),
-    fix_save: SV.fix_save.map((c) => save.fixSave(c.raw)),
+    ...saved,
     measure: P.measure.map((c) => presBytes(c.value)),
     unmeasurable: presBytes(cyclic),
     samples: P.samples.map((c) => {
@@ -379,14 +441,33 @@ def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
         assert house["max"] > 0
 
 
+def _keys_and_fields(case: dict[str, Any], got: dict[str, Any]) -> list[str]:
+    """맨 위 칸 목록이 꼭 같고(기본 3-6 칸, 모르는 칸을 싣는 경우는 `keys`) `want` 의 칸
+    값이 같은지 — 다른 것만."""
+    keys = case.get("keys", SAVE["keys"])
+    bad = [] if sorted(got) == keys else [f"{case['why']}: 칸 {sorted(got)} ≠ {keys}"]
+    bad += [
+        f"{case['why']}: {key} 기대 {value!r} · 실제 {got.get(key)!r}"
+        for key, value in case["want"].items()
+        if got.get(key) != value
+    ]
+    return bad
+
+
+def test_save_keys_and_limits(ran: dict[str, Any]) -> None:
+    """저장 열쇠 v2 · 옮길 때만 읽는 v1 · 64KB · 이 판의 칸 차례(rev)."""
+    assert ran["save_limits"] == SAVE["limits"]
+    assert SAVE["limits"]["OLD_PREFIX"] == "tbm.save.v1:"
+
+
 def test_save_gen_is_read_strictly(ran: dict[str, Any]) -> None:
-    """저장된 gen — 없거나 틀리면(음수 · 소수 · 글자 · 안전 정수 밖 · v 다름 · 물건 아님)
+    """저장된 gen — 없거나 틀리면(음수 · 소수 · 글자 · 안전 정수 밖 · v2 아님 · 물건 아님)
     0."""
     assert not _differ(SAVE["gen_of"], ran["gen_of"])
 
 
 def test_save_gen_counts_up_and_restarts_from_the_clock(ran: dict[str, Any]) -> None:
-    """쓸 때마다 하나 늘리고, 0(처음 · 옛 판 탭이 gen 을 지운 판을 읽음)이면 시계 ms 에서
+    """쓸 때마다 하나 늘리고, 0(처음 · 옮긴 판 · gen 없는 판을 읽음)이면 시계 ms 에서
     다시 센다."""
     assert not _differ(SAVE["next_gen"], ran["next_gen"])
 
@@ -398,18 +479,104 @@ def test_save_write_and_pull_decisions(ran: dict[str, Any]) -> None:
     assert not _differ(SAVE["pull_step"], ran["pull_step"])
 
 
-def test_an_old_tab_write_keeps_the_order_of_two_windows(ran: dict[str, Any]) -> None:
-    """옛 판 탭이 gen 을 한 번 지운 뒤에도 — 그 판을 다시 연 창이 처음 쓴 판을, 앞 gen 을
-    쥔 낡은 창이 덮지 않고 불러온다."""
+def test_a_gen_less_save_keeps_the_order_of_two_windows(ran: dict[str, Any]) -> None:
+    """gen 없는 판을 다시 연 창(0)이 처음 쓴 판을, 앞 gen 을 쥔 낡은 창이 덮지 않고
+    불러온다."""
     assert not _differ(SAVE["order"], ran["order"])
 
 
-def test_fix_save_keeps_only_the_v1_fields(ran: dict[str, Any]) -> None:
-    """fixSave 는 v1 칸 여덟만 다시 맞춘다 — gen · 모르는 맨 위 칸은 싣지 않는다(gen 은
-    쓸 때 새로 붙임)."""
-    for case, got in zip(SAVE["fix_save"], ran["fix_save"], strict=True):
-        assert sorted(got) == SAVE["keys"], case["why"]
-        assert {key: got[key] for key in case["want"]} == case["want"], case["why"]
+def test_fix_save_keeps_the_v2_fields_and_unknown_ones(ran: dict[str, Any]) -> None:
+    """fixSave 는 3-6 칸 목록으로 다시 맞춘다 — 이 판이 쓰는 칸은 하나씩 고치고, 뒤 단계 칸은
+    꼴이 맞으면 그대로 · 틀리면 기본값, v2 의 모르는 맨 위 칸은 그대로(__proto__ 빼고), gen 은
+    싣지 않는다. v1 은 v1 칸만 옮긴다."""
+    bad = [
+        line
+        for case, got in zip(SAVE["fix_save"], ran["fix_save"], strict=True)
+        for line in _keys_and_fields(case, got)
+    ]
+    assert not bad, "\n".join(bad)
+
+
+def test_ten_v1_samples_move_to_v2(ran: dict[str, Any]) -> None:
+    """v1 만 있으면 처음 열 때 v1 을 읽어 v2 꼴로 옮긴다(gen 0 — 첫 쓰기에서 시계로 셈).
+    옮긴 판을 v2 에 한 번 쓰면 다시 열 때는 v2 만 읽고 같은 판이 나온다. v1 글은 그대로."""
+    v2_key = SAVE["limits"]["SAVE_PREFIX"] + SAVE["key"]
+    v1_key = SAVE["limits"]["OLD_PREFIX"] + SAVE["key"]
+    now = SAVE["old_tab"]["now"]
+    assert len(SAVE["migrate"]) == 10
+    bad: list[str] = []
+    for case, got in zip(SAVE["migrate"], ran["migrate"], strict=True):
+        first, again = got["first"], got["again"]
+        if (first["from"], first["gen"], first["reads"]) != ("v1", 0, [v2_key, v1_key]):
+            bad.append(
+                f"{case['why']}: 처음 열기 {first['from']} · gen {first['gen']}"
+                f" · 읽음 {first['reads']}"
+            )
+        bad += _keys_and_fields(case, first["save"])
+        written = got["written"]
+        if written is None or written.get("v") != 2 or written.get("gen") != now:
+            bad.append(
+                f"{case['why']}: 옮겨 쓴 글"
+                f" {written and {k: written.get(k) for k in ('v', 'rev', 'gen')}}"
+            )
+        if (again["from"], again["gen"], again["same"], again["reads"]) != (
+            "v2",
+            now,
+            True,
+            [v2_key],
+        ):
+            bad.append(f"{case['why']}: 다시 열기 {again}")
+        if not got["v1_kept"]:
+            bad.append(f"{case['why']}: v1 글이 바뀜")
+    assert not bad, "\n".join(bad)
+
+
+def test_open_reads_v2_first_and_falls_back_to_v1_only_when_unreadable(ran: dict[str, Any]) -> None:
+    """v2 가 읽히면 v2 만 읽는다(v1 은 열지 않음 · 칸만 틀린 v2 는 그 칸만 고침). v2 가 없거나
+    못 읽으면(JSON 아님 · 물건 아님 · v 가 2 아님) v1 에서 다시 옮기고, 둘 다 없으면 새 사람."""
+    bad: list[str] = []
+    for case, got in zip(SAVE["open"], ran["open"], strict=True):
+        v2_key = SAVE["limits"]["SAVE_PREFIX"] + SAVE["key"]
+        if (got["from"], got["gen"], got["reads"]) != (case["from"], case["gen"], case["reads"]):
+            bad.append(f"{case['why']}: {got['from']} · gen {got['gen']} · 읽음 {got['reads']}")
+        bad += _keys_and_fields(case, got["save"])
+        if case["from"] == "v2":
+            assert got["reads"] == [v2_key], case["why"]
+    assert not bad, "\n".join(bad)
+
+
+def test_an_old_tab_writing_v1_leaves_v2_alone(ran: dict[str, Any]) -> None:
+    """옮겨 쓴 뒤 옛 판 탭이 v1 에 써도 다시 열면 v2 그대로(옛 탭 진척은 안 보임 — 섞인 동안의
+    한계)."""
+    assert ran["old_tab"] == SAVE["old_tab"]["want"]
+
+
+def test_save_text_stops_at_64kb(ran: dict[str, Any]) -> None:
+    """쓸 글은 UTF-16 글자 × 2 가 65,536 바이트 이하일 때만 — 넘으면 null(쓰지 않고 알림)."""
+    assert not _differ(SAVE["save_text"], ran["save_text"])
+    assert any(case["want"] is None for case in SAVE["save_text"])
+    assert max(case["want"] or 0 for case in SAVE["save_text"]) * 2 == SAVE["limits"]["SAVE_MAX"]
+
+
+# v1 열쇠 글 · 이름이 나올 수 있는 곳 — rules/save.js 의 정의 한 줄과 openSave 안 get( 한 곳뿐
+_OLD_KEY_TEXT = re.compile(r"tbm\.save\.v1:|\bOLD_PREFIX\b")
+
+
+def test_the_game_only_reads_the_v1_key() -> None:
+    """v1 열쇠는 옮길 때 읽기만 한다 — 열쇠 글은 rules/save.js 의 정의 한 곳, 이름은 openSave 의
+    `get(OLD_PREFIX + key)` 한 곳에만 있다(쓰기 · 지우기 · storage 사건 열쇠로 쓰지 않음)."""
+    found: list[str] = []
+    for path in sorted(GAME_DIR.rglob("*.js")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            code = line.split("//", 1)[0] if not line.lstrip().startswith("//") else ""
+            if _OLD_KEY_TEXT.search(code):
+                found.append(f"{path.relative_to(GAME_DIR).as_posix()}:{number}: {code.strip()}")
+    allowed = [
+        "rules/save.js: export const OLD_PREFIX = 'tbm.save.v1:';",
+        "rules/save.js: const r1 = parseSave(get(OLD_PREFIX + key), 1);"
+        " if (r1) return { from: 'v1', save: fixSave(r1), gen: 0 };",
+    ]
+    assert [re.sub(r":\d+:", ":", line) for line in found] == allowed, "\n".join(found)
 
 
 def test_the_game_never_counts_fewer_bytes_than_the_hub(ran: dict[str, Any]) -> None:

@@ -28,4 +28,4 @@ export const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { store.ok = false; /* 저장 못 해도 판은 돈다 */ } },
 };
-S.talk = []; S.peopleDirty = true; S.peopleSig = ''; S.saveGen = 0;
+S.talk = []; S.peopleDirty = true; S.peopleSig = ''; S.saveGen = 0; S.saveBig = false;
