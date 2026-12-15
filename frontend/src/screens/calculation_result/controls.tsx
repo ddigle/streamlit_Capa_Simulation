@@ -2,9 +2,9 @@
 // 글은 모두 서버 덩이에서 받는다(결정 4) — 여기는 꼴과 키보드 동작만.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { usePopoverDismiss } from '../../ui/modal.ts'
-import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
@@ -249,17 +249,5 @@ export function DownloadButton(props: { label: string; href: string; file: strin
 
 /** 접는 상자(st.expander) — 편 상태는 부르는 쪽(화면 값 칸)이 든다. */
 export function Expander(props: { label: string; open: boolean; onToggle: (open: boolean) => void; name: string; children: ReactNode }) {
-  const body = useId()
-  return (
-    // 머리를 품은 칸(.capa-stale-split) — 화면이 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
-    // 머리는 펼침 머리 한 벌(ui/ExpanderHead — 지금 st.expander 33px · 왼쪽 세모 · 바탕 없음, 두 앱 장면 w10-scr-b exp).
-    <section className="calc-expander capa-exp capa-stale-split" data-key={props.name} data-open={props.open || undefined}>
-      <button type="button" className="calc-expander-head capa-exp-head capa-stale-head" aria-expanded={props.open} aria-controls={body} onClick={() => props.onToggle(!props.open)}>
-        <ExpanderHeadParts open={props.open} label={props.label} />
-      </button>
-      <div className="calc-expander-body" id={body} hidden={!props.open}>
-        {props.open ? props.children : null}
-      </div>
-    </section>
-  )
+  return <KitExpander look="calc" {...props} />
 }

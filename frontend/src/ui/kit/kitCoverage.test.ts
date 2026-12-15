@@ -420,6 +420,28 @@ const SMALL: Record<string, Small> = {
       'screens/scenario_management/AutoUpdateTab.tsx smg-au-toggle',
     ],
   },
+  Expander: {
+    names: 'Expander',
+    roots: 'expander',
+    wrappers: [
+      'screens/admin_area/parts.tsx Expander',
+      'screens/calculation_result/controls.tsx Expander',
+      'screens/home/index.tsx Expander',
+      'screens/process_capa_detail/Controls.tsx Expander',
+      'screens/required_shortening/parts.tsx Expander',
+      'screens/space_status/widgets.tsx StExpander',
+      'screens/standard_target_capa/widgets.tsx Expander',
+      'ui/controls.tsx Expander',
+      'ui/stlike/stlike.tsx Expander',
+    ],
+    others: [],
+    looks: {
+      'screens/constraint_simulation/index.tsx ShortMonths': 'cs',
+      'screens/home_settings/PastTab.tsx PastTableBox': 'hs',
+    },
+    css: ['adm-expander', 'calc-expander', 'capa-home-expander', 'cs-expander'],
+    drawn: [],
+  },
 }
 
 describe('갈라 쓰기 금지 그물 — 작은 부품', () => {

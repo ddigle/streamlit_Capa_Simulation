@@ -2,10 +2,10 @@
 // 글은 서버가 준다.
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { usePopoverDismiss } from '../../ui/modal.ts'
-import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
@@ -152,27 +152,8 @@ export function Download(props: { label: string; href: string; fileName: string;
 
 /** st.expander 꼴 접는 상자 — 펼침은 부르는 쪽이 쥔다(화면 값 칸). */
 export function Expander(props: { label: string; icon?: string; open: boolean; dataKey: string; onToggle: (open: boolean) => void; children: ReactNode }) {
-  const body = useId()
-  return (
-    // 머리를 품은 칸 — 화면이 다시 읽는 동안 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css parts).
-    <section className="pcd-expander capa-exp capa-stale-split" data-key={props.dataKey} data-open={props.open || undefined}>
-      <button
-        type="button"
-        className="pcd-expander-head capa-exp-head capa-stale-head"
-        data-icon={props.icon ? '' : undefined}
-        aria-expanded={props.open}
-        aria-controls={body}
-        onClick={() => props.onToggle(!props.open)}
-      >
-        <ExpanderHeadParts icon={props.icon} open={props.open} label={props.label} />
-      </button>
-      {props.open ? (
-        <div className="pcd-expander-body" id={body}>
-          {props.children}
-        </div>
-      ) : null}
-    </section>
-  )
+  const { dataKey, ...rest } = props
+  return <KitExpander look="pcd" {...rest} name={dataKey} />
 }
 
 /** 「데이터 Error」 마크 — 글은 알림(PD-01)으로만 간다(지금 data_error_mark). `next` 는 마크 곁 「Alarm 확인 필요」(서버 글). */

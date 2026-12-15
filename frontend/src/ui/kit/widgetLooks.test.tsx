@@ -1,22 +1,27 @@
-// Purpose: 화면의 작은 부품(배지 · 칩 · 토글)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
+// Purpose: 화면의 작은 부품(배지 · 칩 · 토글 · 펼침)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
 import { cleanup, render } from '@testing-library/react'
 import { createElement, type ReactElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Toggle as CalcToggle } from '../../screens/calculation_result/controls.tsx'
+import { Expander as AdminExpander } from '../../screens/admin_area/parts.tsx'
+import { Expander as CalcExpander, Toggle as CalcToggle } from '../../screens/calculation_result/controls.tsx'
 import { Toggle as ConstraintToggle } from '../../screens/constraint_simulation/widgets.tsx'
-import { Badge as DetailBadge, Toggle as DetailToggle } from '../../screens/process_capa_detail/Controls.tsx'
-import { StToggle } from '../../screens/space_status/widgets.tsx'
-import { Toggle as TargetToggle } from '../../screens/standard_target_capa/widgets.tsx'
-import { Badge as WidgetBadge, Toggle as WidgetToggle } from '../controls.tsx'
-import { Badge as LikeBadge } from '../stlike/stlike.tsx'
+import { Expander as HomeExpander } from '../../screens/home/index.tsx'
+import { Badge as DetailBadge, Expander as DetailExpander, Toggle as DetailToggle } from '../../screens/process_capa_detail/Controls.tsx'
+import { Expander as ShorteningExpander } from '../../screens/required_shortening/parts.tsx'
+import { StExpander, StToggle } from '../../screens/space_status/widgets.tsx'
+import { Expander as TargetExpander, Toggle as TargetToggle } from '../../screens/standard_target_capa/widgets.tsx'
+import { Badge as WidgetBadge, Expander as WidgetExpander, Toggle as WidgetToggle } from '../controls.tsx'
+import { Badge as LikeBadge, Expander as LikeExpander } from '../stlike/stlike.tsx'
 import { Badge, BADGE_LOOKS } from './Badge.tsx'
 import { Chip, CHIP_LOOKS } from './Chip.tsx'
+import { Expander, EXPANDER_LOOKS } from './Expander.tsx'
 import { Toggle, TOGGLE_LOOKS } from './Toggle.tsx'
 import { WIDGET_LOOKS } from './widgetLooks.table.ts'
 
 afterEach(cleanup)
 
 const press = () => undefined
+const body = <p>본문</p>
 
 /** 갈래마다 — 옛 겉 이름 목록과, 장면 이름(첫 낱말이 겉) → 그림. 화면의 감싸개가 있으면 감싸개로, 화면이 바로 부르면 공용 부품으로 그린다. */
 const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, ReactElement> }> = {
@@ -101,6 +106,111 @@ const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, Re
       'stc 켬': <TargetToggle label="PKG" checked onChange={press} testId="demo-id" />,
       'space 켬 · 풍선': <StToggle label="반입 일정" checked onChange={press} help="풍선 글" testId="demo-id" />,
       'space 켠 채 잠김': <StToggle label="반입 일정" checked disabled onChange={press} help="까닭" testId="demo-id" />,
+    },
+  },
+  expander: {
+    looks: EXPANDER_LOOKS,
+    cases: {
+      'st 접힘 · 그림 · 낡음': (
+        <WidgetExpander label="합성 글" icon="view_list" open={false} onToggle={press} dataKey="demo" staleSlow="true">
+          {body}
+        </WidgetExpander>
+      ),
+      'st 펼침': (
+        <WidgetExpander label="합성 글" open onToggle={press}>
+          {body}
+        </WidgetExpander>
+      ),
+      'stl 접힘': (
+        <LikeExpander label="합성 글" open={false} onToggle={press} name="demo">
+          {body}
+        </LikeExpander>
+      ),
+      'stl 펼침': (
+        <LikeExpander label="합성 글" open onToggle={press}>
+          {body}
+        </LikeExpander>
+      ),
+      'calc 접힘': (
+        <CalcExpander label="합성 글" open={false} onToggle={press} name="demo">
+          {body}
+        </CalcExpander>
+      ),
+      'calc 펼침': (
+        <CalcExpander label="합성 글" open onToggle={press} name="demo">
+          {body}
+        </CalcExpander>
+      ),
+      'stc 접힘 · 낡음': (
+        <TargetExpander label="합성 글" open={false} onToggle={press} testId="demo-id" staleSlow="true">
+          {body}
+        </TargetExpander>
+      ),
+      'stc 펼침': (
+        <TargetExpander label="합성 글" open onToggle={press}>
+          {body}
+        </TargetExpander>
+      ),
+      'space 접힘': (
+        <StExpander label="합성 글" open={false} testId="demo-id">
+          {body}
+        </StExpander>
+      ),
+      'space 펼침': (
+        <StExpander label="합성 글" open>
+          {body}
+        </StExpander>
+      ),
+      'pcd 접힘 · 그림': (
+        <DetailExpander label="합성 글" icon="table_rows" open={false} dataKey="demo" onToggle={press}>
+          {body}
+        </DetailExpander>
+      ),
+      'pcd 펼침': (
+        <DetailExpander label="합성 글" open dataKey="demo" onToggle={press}>
+          {body}
+        </DetailExpander>
+      ),
+      'adm 접힘': (
+        <AdminExpander title="합성 글" icon="history" name="demo">
+          {body}
+        </AdminExpander>
+      ),
+      'hs 접힘': (
+        <Expander look="hs" icon="preview" label="현재 3행 확인" open={false} onToggle={press}>
+          {body}
+        </Expander>
+      ),
+      'hs 펼침': (
+        <Expander look="hs" icon="preview" label="현재 3행 확인" open onToggle={press}>
+          {body}
+        </Expander>
+      ),
+      'shk 접힘 · 그림': (
+        <ShorteningExpander title="합성 글" icon="alarm" open={false} onToggle={press} name="demo">
+          {body}
+        </ShorteningExpander>
+      ),
+      'shk 펼침': (
+        <ShorteningExpander title="합성 글" open onToggle={press} name="demo">
+          {body}
+        </ShorteningExpander>
+      ),
+      'home 접힘': (
+        <HomeExpander label="합성 글" name="demo" className="capa-home-summary">
+          {body}
+        </HomeExpander>
+      ),
+      'cs 접힘': (
+        <Expander look="cs" label="달마다 보기" open={false} onToggle={press}>
+          {body}
+        </Expander>
+      ),
+      'cs 펼침': (
+        <Expander look="cs" label="달마다 보기" open onToggle={press}>
+          {body}
+        </Expander>
+      ),
     },
   },
 }

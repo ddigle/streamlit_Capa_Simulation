@@ -430,23 +430,6 @@
 .kx-verdict[data-tone='shortage'] {
   color: var(--t-status-shortage);
 }
-/* 펼침 */
-.kx-exp {
-  border: var(--t-border-w) solid var(--t-border-subtle);
-  border-radius: var(--t-card-radius);
-}
-.kx-exp-head {
-  display: flex;
-  align-items: center;
-  gap: var(--t-sp-2);
-  height: var(--t-control-h);
-  padding: 0 var(--t-sp-3);
-  font-weight: var(--t-type-section-weight);
-}
-.kx-exp-body {
-  padding: 0 var(--t-sp-3) var(--t-sp-3);
-  color: var(--t-text-2);
-}
 /* 메뉴 */
 .kx-menu {
   display: grid;

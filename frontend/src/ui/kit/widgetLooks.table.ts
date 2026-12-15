@@ -78,4 +78,46 @@ export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
     'space 켠 채 잠김':
       '<label class="st-toggle" data-disabled="true"><input role="switch" class="st-toggle-input" disabled="" aria-checked="false" data-testid="demo-id" type="checkbox"><span class="st-toggle-track" aria-hidden="true"><span class="st-toggle-knob"></span></span><span class="st-toggle-label">반입 일정</span><button type="button" class="st-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></label>',
   },
+  expander: {
+    'st 접힘 · 그림 · 낡음':
+      '<section class="st-expander capa-exp" data-key="demo"><button type="button" class="st-expander-head capa-exp-head" data-icon="" data-stale-slow="true" aria-expanded="false" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-own" aria-hidden="true">view_list</span><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></button><div class="st-expander-body" id="ID" hidden=""><p>본문</p></div></section>',
+    'st 펼침':
+      '<section class="st-expander capa-exp" data-open="true"><button type="button" class="st-expander-head capa-exp-head" aria-expanded="true" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></button><div class="st-expander-body" id="ID"><p>본문</p></div></section>',
+    'stl 접힘':
+      '<section class="stl-expander capa-exp" data-key="demo"><button type="button" class="stl-expander-head capa-exp-head" aria-expanded="false" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></button><div class="stl-expander-body" id="ID" hidden=""><p>본문</p></div></section>',
+    'stl 펼침':
+      '<section class="stl-expander capa-exp" data-open="true"><button type="button" class="stl-expander-head capa-exp-head" aria-expanded="true" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></button><div class="stl-expander-body" id="ID"><p>본문</p></div></section>',
+    'calc 접힘':
+      '<section class="calc-expander capa-exp capa-stale-split" data-key="demo"><button type="button" class="calc-expander-head capa-exp-head capa-stale-head" aria-expanded="false" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></button><div class="calc-expander-body" id="ID" hidden=""></div></section>',
+    'calc 펼침':
+      '<section class="calc-expander capa-exp capa-stale-split" data-key="demo" data-open="true"><button type="button" class="calc-expander-head capa-exp-head capa-stale-head" aria-expanded="true" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></button><div class="calc-expander-body" id="ID"><p>본문</p></div></section>',
+    'stc 접힘 · 낡음':
+      '<section class="stc-expander capa-exp" data-testid="demo-id"><button type="button" data-stale-slow="true" class="stc-expander-head capa-exp-head" aria-expanded="false" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></button><div class="stc-expander-body" id="ID" hidden=""></div></section>',
+    'stc 펼침':
+      '<section class="stc-expander capa-exp" data-open="true"><button type="button" class="stc-expander-head capa-exp-head" aria-expanded="true" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></button><div class="stc-expander-body" id="ID"><p>본문</p></div></section>',
+    'space 접힘':
+      '<section class="st-expander capa-exp" data-testid="demo-id"><button type="button" class="st-expander-head capa-exp-head" aria-expanded="false" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></button><div class="st-expander-body" id="ID" hidden=""></div></section>',
+    'space 펼침':
+      '<section class="st-expander capa-exp" data-open="true"><button type="button" class="st-expander-head capa-exp-head" aria-expanded="true" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></button><div class="st-expander-body" id="ID"><p>본문</p></div></section>',
+    'pcd 접힘 · 그림':
+      '<section class="pcd-expander capa-exp capa-stale-split" data-key="demo"><button type="button" class="pcd-expander-head capa-exp-head capa-stale-head" data-icon="" aria-expanded="false" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-own" aria-hidden="true">table_rows</span><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></button></section>',
+    'pcd 펼침':
+      '<section class="pcd-expander capa-exp capa-stale-split" data-key="demo" data-open="true"><button type="button" class="pcd-expander-head capa-exp-head capa-stale-head" aria-expanded="true" aria-controls="ID"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></button><div class="pcd-expander-body" id="ID"><p>본문</p></div></section>',
+    'adm 접힘':
+      '<section class="adm-expander" data-key="demo"><button type="button" class="adm-expander-head" aria-expanded="false"><span class="capa-icon" aria-hidden="true">history</span><span>합성 글</span><span class="capa-icon adm-expander-chevron" aria-hidden="true">expand_more</span></button></section>',
+    'hs 접힘':
+      '<div class="hs-expander capa-exp"><button type="button" class="hs-expander-head capa-exp-head" data-icon="" aria-expanded="false"><span class="capa-icon capa-exp-icon capa-exp-own" aria-hidden="true">preview</span><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">현재 3행 확인</span></button></div>',
+    'hs 펼침':
+      '<div class="hs-expander capa-exp" data-open="true"><button type="button" class="hs-expander-head capa-exp-head" data-icon="" aria-expanded="true"><span class="capa-icon capa-exp-icon capa-exp-own" aria-hidden="true">preview</span><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">현재 3행 확인</span></button><div class="hs-expander-body"><p>본문</p></div></div>',
+    'shk 접힘 · 그림':
+      '<details class="shk-expander capa-exp capa-stale-split" data-key="demo"><summary class="capa-exp-head capa-stale-head" data-icon=""><span class="capa-icon capa-exp-icon capa-exp-own" aria-hidden="true">alarm</span><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_right</span><span class="capa-exp-label">합성 글</span></summary><div class="shk-expander-body"><p>본문</p></div></details>',
+    'shk 펼침':
+      '<details class="shk-expander capa-exp capa-stale-split" open="" data-key="demo"><summary class="capa-exp-head capa-stale-head"><span class="capa-icon capa-exp-icon capa-exp-arrow" aria-hidden="true">keyboard_arrow_down</span><span class="capa-exp-label">합성 글</span></summary><div class="shk-expander-body"><p>본문</p></div></details>',
+    'home 접힘':
+      '<details class="capa-home-expander capa-stale-split capa-home-summary" data-key="demo"><summary class="capa-stale-head"><span class="capa-home-expander-label">합성 글</span></summary><div class="capa-home-expander-body"><p>본문</p></div></details>',
+    'cs 접힘':
+      '<details class="cs-expander"><summary>달마다 보기</summary><p>본문</p></details>',
+    'cs 펼침':
+      '<details class="cs-expander" open=""><summary>달마다 보기</summary><p>본문</p></details>',
+  },
 }

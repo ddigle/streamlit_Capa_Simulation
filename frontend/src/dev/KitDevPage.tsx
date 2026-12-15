@@ -10,6 +10,7 @@ import { Button } from '../ui/kit/Button.tsx'
 import { Chip } from '../ui/kit/Chip.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
+import { Expander } from '../ui/kit/Expander.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Toggle } from '../ui/kit/Toggle.tsx'
 import '../tokens/gen/kit-ix.css'
@@ -135,6 +136,7 @@ export default function KitDevPage() {
   const density = query.get('density') === 'view' ? 'view' : 'work'
   const [tab, setTab] = useState(0)
   const [past, setPast] = useState(true)
+  const [fold, setFold] = useState(true)
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', query.get('theme') === 'dark' ? 'dark' : 'light')
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -348,13 +350,12 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K11" title="펼침">
-          <div className="kx-exp">
-            <div className="kx-exp-head">
-              <Icon name="expand_more" />
-              <span>요약 공지</span>
-            </div>
-            <div className="kx-exp-body">DEMO 공지 두 줄</div>
-          </div>
+          <Expander label="요약 공지" open={fold} onToggle={setFold}>
+            DEMO 공지 두 줄
+          </Expander>
+          <Expander label="달마다 보기" icon="table_rows" open={!fold} onToggle={(open) => setFold(!open)}>
+            26.11 · 26.12 · 27.01
+          </Expander>
         </Section>
 
         <Section id="K12" title="팝오버 · 메뉴">

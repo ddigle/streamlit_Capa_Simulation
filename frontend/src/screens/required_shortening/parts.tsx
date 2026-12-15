@@ -2,10 +2,10 @@
 // 수 · 글 · 자리 백분율은 모두 서버 값이고(결정 4)
 // 부품은 그리기만 한다. 색은 상태 이름 → 토큰 변수(shortening.css)라 테마를 바꿔도 다시 묻지 않는다.
 import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
 import { Chip as KitChip } from '../../ui/kit/Chip.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
 import { Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
@@ -438,20 +438,8 @@ export function Expander(props: {
   children: ReactNode
   name: string
 }) {
-  return (
-    // 머리를 품은 칸(.capa-stale-split) — 화면이 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
-    <details
-      className="shk-expander capa-exp capa-stale-split"
-      open={props.open}
-      data-key={props.name}
-      onToggle={(event) => props.onToggle(event.currentTarget.open)}
-    >
-      <summary className="capa-exp-head capa-stale-head" data-icon={props.icon ? '' : undefined}>
-        <ExpanderHeadParts icon={props.icon} open={props.open} label={props.title} />
-      </summary>
-      <div className="shk-expander-body">{props.children}</div>
-    </details>
-  )
+  const { title, ...rest } = props
+  return <KitExpander look="shk" {...rest} label={title} />
 }
 
 /** 팝오버(지금 st.popover) — 테 두른 단추를 누르면 밑으로 판이 펴진다. 바깥을 누르거나 Esc 면 닫힌다. */
