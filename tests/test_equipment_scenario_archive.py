@@ -2,9 +2,9 @@
 
 """설비 시나리오 보관 · 되살리기 · 영구 삭제(`DuckDBEquipmentRepository`).
 
-- 보관한 시나리오는 쓰기의 대상이 되지 않는다 — 저장 · 되돌리기 · 리비전명 · 배치 차이 지우기 ·
-  공식 지정 · 입력 비가동을 모두 거절한다. 다른 시나리오의 저장에도 끼지 않는다 — 함께 넣기를 받지
-  않고 교차 검증을 막지 않는다(보관본 하나가 모두의 저장을 막지 않게).
+- 보관한 시나리오는 쓰기의 대상이 되지 않는다 — 저장 · 되돌리기 · 이름 · 리비전명 · 배치 차이
+  지우기 · 공식 지정 · 입력 비가동을 모두 거절한다. 다른 시나리오의 저장에도 끼지 않는다 — 함께
+  넣기를 받지 않고 교차 검증을 막지 않는다(보관본 하나가 모두의 저장을 막지 않게).
 - 이름은 보관한 동안에도 그 시나리오의 것이다.
 - **보관** — 목록과 고르기에서 빠진다. 지금 공식은 보관하지 않는다.
 - **되살리기** — 보관한 사이 지키지 않은 것(공통 대장과 합쳐지는가 · 가정 배치 요소가 층 캔버스
@@ -101,6 +101,12 @@ def _name_revision(repository: DuckDBEquipmentRepository, scenario_id: str) -> A
     )
 
 
+def _rename(repository: DuckDBEquipmentRepository, scenario_id: str) -> Any:
+    return repository.rename_equipment_scenario(
+        scenario_id, name="새 이름", expected_name="셋업 실무"
+    )
+
+
 def _clear_layout(repository: DuckDBEquipmentRepository, scenario_id: str) -> Any:
     return repository.clear_layout_overlay(
         scenario_id,
@@ -126,7 +132,15 @@ def _save_manual(repository: DuckDBEquipmentRepository, scenario_id: str) -> Any
 
 @pytest.mark.parametrize(
     "write",
-    [_save_schedule, _restore_first, _name_revision, _clear_layout, _publish, _save_manual],
+    [
+        _save_schedule,
+        _restore_first,
+        _name_revision,
+        _rename,
+        _clear_layout,
+        _publish,
+        _save_manual,
+    ],
 )
 def test_an_archived_scenario_takes_no_write(
     tmp_path: Path, write: Callable[[DuckDBEquipmentRepository, str], Any]
@@ -136,7 +150,8 @@ def test_an_archived_scenario_takes_no_write(
     with pytest.raises(ValueError, match="「셋업 실무」는 보관한 설비 시나리오라"):
         write(repository, setup)
 
-    assert _scenario(repository, setup).revision_count == 2
+    kept = _scenario(repository, setup)
+    assert (kept.scenario_name, kept.revision_count) == ("셋업 실무", 2)
     release = repository.latest_equipment_release()
     assert release is not None and release.equipment_scenario_id == OPERATIONS
 

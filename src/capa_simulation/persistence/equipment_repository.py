@@ -1948,14 +1948,14 @@ class DuckDBEquipmentRepository:
         self, equipment_scenario_id: str, *, name: str, expected_name: str
     ) -> EquipmentScenarioSummary:
         """설비 시나리오 이름을 바꾼다. 고치기 시작할 때 본 이름(`expected_name`)과 쓰기 잠금 안에서
-        견줘 다르면 `EquipmentScenarioNameMoved`. 보관본까지 겹칠 수 없다. 같은 이름이면 쓰지
-        않는다."""
+        견줘 다르면 `EquipmentScenarioNameMoved`. 보관본까지 겹칠 수 없고 보관본의 이름은 바꾸지
+        않는다. 같은 이름이면 쓰지 않는다."""
         clean_name = _required_scenario_name(name)
         outcome = _WriteOutcome(wrote=False)
         with self._write_transaction(outcome) as connection:
-            current = scenario_store.scenario_name(connection, equipment_scenario_id)
-            if current is None:
-                raise ValueError(f"설비 시나리오를 찾을 수 없습니다: {equipment_scenario_id}")
+            current = _require_active_scenario(
+                _scenario_map(connection), equipment_scenario_id, verb="이름을 바꿀"
+            ).scenario_name
             if current != expected_name:
                 raise EquipmentScenarioNameMoved(current)
             if clean_name != current:

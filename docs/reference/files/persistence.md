@@ -250,8 +250,9 @@
   - **치우기**: 보관(`archive_equipment_scenario`) · 되살리기(`unarchive_equipment_scenario` — 지금 공통 대장 · 층 캔버스와 맞을 때만) ·
     영구 삭제(`purge_equipment_scenario` — 보관본만, 이름과 본 양(`EquipmentScenarioExtent`) 대조). 지금 공식은 보관 · 삭제가 안 된다
     (`EquipmentScenarioIsOfficial`). 목록(`load_scenario_catalog`)의 `scenarios` 는 쓰는 것뿐이고 보관본은 `archived` 다.
+    보관본에는 이름 · 리비전명 · 되돌리기를 포함해 아무것도 쓰지 않는다(`_require_active_scenario`).
   - **E7 리비전 도구**: 리비전명(`rename_schedule_revision` — 이름표 한 칸만 UPDATE, 비우면 NULL, 비교 후 쓰기 →
-    `EquipmentScheduleRevisionNameMoved`, 같은 이름이면 쓰지 않음, 보관 시나리오 거절 — 되돌리기도)과 되돌리기(`restore_schedule_revision` —
+    `EquipmentScheduleRevisionNameMoved`, 같은 이름이면 쓰지 않음)과 되돌리기(`restore_schedule_revision` —
     고른 리비전을 **지금 공통 대장**과 합친 일정·비가동으로 같은 시나리오에 새 리비전 `origin='restore'`, 메모 「rK 일정으로
     되돌림」. 옛 배포 흔적이면 `EquipmentLegacyTraceError`, 확인 때 본 공통 최신·시나리오 최신이 바뀌었으면
     `EquipmentRevisionConflict`, 지금 최신과 같으면 쓰지 않음(`schedule=None`), 발행은 저장과 같은 `_plan_publish`, 공통을 쓰지
