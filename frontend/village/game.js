@@ -37,6 +37,7 @@ function boot() {
   S.saveKey = me && typeof me.saveKey === 'string' && SAVE_KEY_RE.test(me.saveKey) ? me.saveKey : null;
   if (!S.saveKey) store.ok = false;
   try { localStorage.setItem(SAVE_PREFIX + 'probe', '1'); localStorage.removeItem(SAVE_PREFIX + 'probe'); } catch { store.ok = false; }
+  if (typeof BRIDGE.store === 'function') S.srv = bridgeCall(() => BRIDGE.store(), null) || null;
   const fresh = loadSave();
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
   UI.init(); bindInput(); refreshMail();
@@ -47,7 +48,7 @@ function boot() {
   NET.build = BUILD;
   netInit();
   watchSave();
-  if (!store.ok) UI.sys('이 브라우저에서는 저장이 안 돼요 — 화면을 닫으면 처음부터 다시 시작해요.');
+  if (!store.ok && !S.srv) UI.sys('이 브라우저에서는 저장이 안 돼요 — 화면을 닫으면 처음부터 다시 시작해요.');
   if (fresh) {
     UI.sys('마을 광장에 왔어요.');
     setTimeout(() => UI.toast('방향키(WASD)로 걷고, 땅을 누르면 걸어가요'), 900);

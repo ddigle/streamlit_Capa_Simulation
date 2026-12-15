@@ -140,7 +140,7 @@ export function syncMe() {
     const old = S.sid; S.sid = key;
     if (S.owner === old) { S.owner = key; S.sceneKey = S.sceneKey[0] + ':' + key; }
   }
-  if (S.saveKey && m.saveKey !== S.saveKey) { S.saveKey = null; store.ok = false; UI.sys('다른 사람으로 바뀌었어요 — 커뮤니티 화면을 다시 열어 주세요.'); }
+  if (S.saveKey && m.saveKey !== S.saveKey) { S.saveKey = null; S.srv = null; store.ok = false; UI.sys('다른 사람으로 바뀌었어요 — 커뮤니티 화면을 다시 열어 주세요.'); }
   S.peopleDirty = true; if (S.scene) UI.where();
 }
 // 기능 이름표 — 이어질 때마다 다리에서 다시 읽는다(되돌림 · 올림 사이에 허브 판이 바뀔 수 있다). 옛 바깥 틀(features 없음)이면 아는 기능 없음 —

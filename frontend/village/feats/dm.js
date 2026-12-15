@@ -1,7 +1,7 @@
 // Purpose: 텃밭마을 1:1 대화 이음 — 「사람들」 판 안 대화 쪽(머리 · 칩 · 줄 · 입력), 온 말 알림(단추의 수 · 알림창 · 아래 대화창 「1:1」 줄 · 머리 위 편지 표), 막기 · 1:1 받지 않기와 그것을 저장 · 허브에 맞추는 일을 맡는다.
 import { $, bridgeCall, SAY_MAX, NAME_MAX } from '../base.js';
 import { BRIDGE, NET, S, UI, cv } from '../state.js';
-import { markDirty } from '../draw.js';
+import { markDirty, markQuiet } from '../draw.js';
 import { nameOf } from '../net.js';
 import { el, btn, showSide } from '../ui.js';
 import { cleanText } from '../rules/text.js';
@@ -29,11 +29,12 @@ function atHub() {
   const me = BRIDGE && bridgeCall(() => BRIDGE.me(), null), by = me && typeof me.by === 'string' ? me.by : ''; if (!by || by === DM.book.hub || !S.save) return;
   DM.book.hub = by; DM.known = readKnown(S.save.blkBy, by, blocked());
 }
-// 막은 사람들의 열쇠를 저장에 남긴다 — 달라졌을 때만, 이어져 있는 창만(옛 서버의 열쇠를 쥔 채 멈춘 다른 창과 저장을 주고받으며 다시 쓰지 않게)
+// 막은 사람들의 열쇠를 저장에 남긴다 — 달라졌을 때만, 이어져 있는 창만(옛 서버의 열쇠를 쥔 채 멈춘 다른 창과 저장을 주고받으며 다시 쓰지 않게). 서버가 다시 뜨면
+// 손대지 않아도 달라지므로 손댄 것으로 치지 않는다 — 열어만 본 PC 의 판이 다른 PC 에서 아직 못 올린 판을 이기지 않게
 function keepKnown() {
   if (!NET.connected || !DM.book.hub || !S.save || (!DM.known.size && !S.save.blkBy)) return;
   const next = writeKnown(DM.known, DM.book.hub); if (JSON.stringify(next) === JSON.stringify(S.save.blkBy || null)) return;
-  if (next) S.save.blkBy = next; else delete S.save.blkBy; markDirty();
+  if (next) S.save.blkBy = next; else delete S.save.blkBy; markQuiet();
 }
 
 // ---- 허브에 맞추기 -------------------------------------------------------------

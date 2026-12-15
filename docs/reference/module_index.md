@@ -49,10 +49,13 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/cdep_entry.py`
 - `src/capa_simulation/api/cell_text.py`
 - `src/capa_simulation/api/community.py`
+- `src/capa_simulation/api/community.py`
+- `src/capa_simulation/api/community.py`
 - `src/capa_simulation/api/community_games.py`
 - `src/capa_simulation/api/community_relay.py`
 - `src/capa_simulation/api/community_rooms.py`
 - `src/capa_simulation/api/community_rules.py`
+- `src/capa_simulation/api/community_store.py`
 - `src/capa_simulation/api/condition_popups.py`
 - `src/capa_simulation/api/constraint_schedule_view.py`
 - `src/capa_simulation/api/constraint_simulation_text.py`
@@ -375,6 +378,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/io/reference_cache.py`
 - `src/capa_simulation/io/s3_small.py`
 - `src/capa_simulation/io/source_csv.py`
+- `src/capa_simulation/io/village_saves.py`
 - `src/capa_simulation/io/xlsx_small.py`
 - `src/capa_simulation/korea_time.py`
 - `src/capa_simulation/load_metrics.py`

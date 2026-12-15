@@ -12,9 +12,9 @@
 
 통로 이음(`net.js` · `feats/dm.js`)은 부모 다리를 흉내 내 본다 — 막은 목록 · 받지 않기가 들어가기
 전 값(prefs)과 처음 이어졌을 때 · 다시 이어졌을 때 · 사람 열쇠가 바뀐 뒤(서버 다시 뜸)에 허브로
-가는지, 막은 사람의 공개 말이 대화창에 오지 않는지, 1:1 을 모르는 허브 · 옛 바깥 틀이면 아무것도
-보내지 않는지. 화면(대화 쪽 · 수 · 알림 · 막기 단추)은 저장소 밖 하네스 · E2E(`dm.py` ·
-`dm_mix.py`)가 본다.
+가는지, 서버 저장이 다른 곳의 판을 주면 그 목록으로 바뀌는지, 막은 사람의 공개 말이 대화창에 오지
+않는지, 1:1 을 모르는 허브 · 옛 바깥 틀이면 아무것도 보내지 않는지. 화면(대화 쪽 · 수 · 알림 · 막기
+단추)은 저장소 밖 하네스 · E2E(`dm.py` · `dm_mix.py`)가 본다.
 """
 
 from __future__ import annotations
@@ -222,8 +222,11 @@ run(async () => {
   const Scenes = await import(input.urls.scenes);
   const Net = await import(input.urls.net);
   const Dm = await import(input.urls.dm);
+  const Draw = await import(input.urls.draw);
+  const Save = await import(input.urls.save);
   const quiet = 'sit net people peopleTick where sys hush deco hud hotbar toast'.split(' ');
   for (const k of quiet) UI[k] = () => {};
+  UI.modalOpen = () => false;
   let logged = []; UI.log = (name, m) => logged.push(name + ': ' + m);
   ART.tree = [null, null, null]; SC.v = Scenes.buildVillage(); S.scene = SC.v; S.sceneKey = 'v';
   const start = ({ features, old, save, by }) => {
@@ -307,6 +310,32 @@ run(async () => {
     B.conn(false); S.save = other('by-me-9'); S.dirty = false; Dm.dmSaved();
     out.window.push([S.dirty, S.save.blkBy.me]);
   }
+  // 서버 저장 — 다른 PC 에서 막고 푼 판이 들어가기 앞에 오면 그 들어가기의 값(prefs)이 먼저 바뀌고,
+  // 이어진 뒤 허브에 푼 것 · 새로 막은 것을 맞춘다. 서버가 다시 떠 열쇠만 고쳐 적은 것은 손댄 것이
+  // 아니고, 막고 푸는 것 · 받지 않기는 손댄 것이다
+  {
+    const keys = (me, ...of) => ({ me, of });
+    const save = { blk: ['감자'], off: {}, blkBy: keys('by-me-5', ['by-1', '감자']) };
+    const B = start({ features: dm, save: Save.fixSave({ v: 2, ...save }), by: 'by-me-5' });
+    const wrote = []; let load = null;
+    const put = (now, hand) => { wrote.push([now.blk, now.blkBy ?? null, hand]); return true; };
+    const srv = { onLoad: (f) => { load = f; }, onLast: () => {}, write: put, state: () => 'ok' };
+    B.me.saveKey = '0123456789abcdef';
+    Object.assign(S, { srv, dirty: false, hand: false, saveKey: B.me.saveKey });
+    Draw.watchSave(); flow(B, () => B.conn(true)); out.place = { idle: [S.dirty, S.hand] };
+    B.conn(false); const n = B.prefs.length;
+    load({ v: 2, blk: ['무'], off: { dm: true }, blkBy: keys('by-me-5', ['by-7', '무']) });
+    Object.assign(out.place, { prefs: B.prefs.slice(n), loaded: [S.dirty, S.hand] });
+    out.place.sent = flow(B, () => B.conn(true));
+    logged = []; join(B, peer('by-7', '무', '막힌 말'), peer('by-1', '감자', '풀린 말'));
+    out.place.logged = logged;
+    // 서버가 다시 떴다 — 사람 열쇠가 모두 바뀐다
+    B.conn(false); B.me.by = 'by-me-6'; leave(B, peer('by-7', '무'), peer('by-1', '감자'));
+    join(B, peer('by-17', '무', '막힌 말')); B.conn(true); flow(B);
+    out.place.again = [S.dirty, S.hand]; Draw.writeSave();
+    flow(B, () => Dm.unblock('무')); Draw.writeSave();
+    out.place.wrote = wrote; Object.assign(S, { srv: null, saveKey: null });
+  }
   // 1:1 을 모르는 허브 · 옛 바깥 틀 — 보내지 않고, 막은 사람의 공개 말은 그대로 거른다
   for (const [why, how] of [['off', { features: { dm: false } }], ['old', { old: true }]]) {
     const B = start({ ...how, save: { blk: ['무'], off: {} } }); B.conn(true);
@@ -370,7 +399,8 @@ def rules() -> dict[str, Any]:
 
 @pytest.fixture(scope="module")
 def wire() -> dict[str, Any]:
-    files = {"state": "state.js", "scenes": "scenes.js", "net": "net.js", "dm": "feats/dm.js"}
+    files = {name: f"{name}.js" for name in ("state", "scenes", "net", "draw")}
+    files |= {"dm": "feats/dm.js", "save": "rules/save.js"}
     return _run(_WIRE, "village dm wire", files)
 
 
@@ -571,6 +601,32 @@ def test_the_next_owner_of_a_blocked_name_is_heard_until_chosen(wire: dict[str, 
 def test_another_window_hands_over_the_keys_of_blocked_people(wire: dict[str, Any]) -> None:
     held = [["by-1", "감자"], ["by-7", "무"]]
     assert wire["window"] == [["무: 무의 새 임자"], held, [False, "by-me-9"]]
+
+
+def test_a_save_from_another_place_is_fitted_before_the_join(wire: dict[str, Any]) -> None:
+    """서버 저장 — 다른 PC 에서 이어 한 판이 들어가기 바로 앞에 온다. 그 들어가기가 새 목록을 싣고,
+    허브에는 저쪽에서 푼 사람을 풀고 막은 사람을 막는 말이 간다. 불러온 것은 바뀐 것이 아니다."""
+    got = wire["place"]
+    assert got["prefs"] == [{"blk": ["무"], "off": {"dm": True, "play": False}}]
+    assert (got["idle"], got["loaded"]) == ([False, False], [False, False])
+    [sent] = got["sent"]
+    assert sorted(sent) == [
+        ["blk", "by-1", {"n": "감자", "on": False}],
+        ["blk", "by-7", {"n": "무", "on": True}],
+        ["set", None, {"dm": True, "play": False}],
+    ]
+    assert got["logged"] == ["감자: 풀린 말"]
+
+
+def test_new_keys_after_a_restart_are_not_a_hand(wire: dict[str, Any]) -> None:
+    """서버가 다시 뜨면 막은 사람의 열쇠를 새것으로 고쳐 적는다 — 손댄 것으로 치면 열어만 본 PC 가
+    다른 PC 의 아직 못 올린 판을 이긴다. 풀기는 손댄 것이다."""
+    got = wire["place"]
+    assert got["again"] == [True, False]
+    assert got["wrote"] == [
+        [["무"], {"me": "by-me-6", "of": [["by-17", "무"]]}, False],
+        [[], None, True],
+    ]
 
 
 def test_block_and_free_of_one_name_go_out_in_order(wire: dict[str, Any]) -> None:

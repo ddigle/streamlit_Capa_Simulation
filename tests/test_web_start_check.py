@@ -352,6 +352,8 @@ def test_polled_marks_are_left_out_of_the_response_samples_but_keep_the_tab() ->
         f"{V}/admin/diag",
         community.STATUS_PATH,
         community.SYNC_PATH,
+        community.OPEN_PATH,
+        community.SAVE_PATH,
     }
 
     async def ok(request: Request) -> PlainTextResponse:

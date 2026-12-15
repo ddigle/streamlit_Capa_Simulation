@@ -48,12 +48,13 @@ UI.dmLog = (name, m, by) => { const p = sayLine(name, m, by); p.classList.add('d
 UI.hush = (his) => { for (const p of document.querySelectorAll('#log p[data-by]')) if (his(p.dataset.by, p.dataset.name)) p.remove(); };
 UI.sys = (m) => { addLog(el('p', 'sys', m)); $('#sayLive').textContent = m; };
 // 연결 표지는 부모 화면의 표지 값(status)을 작게 옮긴다
-// 낱말은 부모 화면 가운데 판과 같다(한 상태 한 글)
+// 낱말은 부모 화면 가운데 판과 같다(한 상태 한 글). 서버 저장이면 닫힘 낱말이 다르고, 아직 안 닿은 판이 남아 있는 동안 「저장 대기」 를 붙인다
 const NET_WORDS = { live: '실시간', slow: '느린 연결', retry: '다시 붙는 중', moved: '다른 창에서 들어왔어요', full: '마을이 꽉 찼어요', off: '꺼짐' };
 UI.net = () => {
   const st = bridgeCall(() => String(BRIDGE.status()), '');
   const known = Object.prototype.hasOwnProperty.call(NET_WORDS, st);
-  const key = known ? st : NET.connected ? 'live' : 'wait', word = known ? NET_WORDS[st] : NET.connected ? '연결됨' : '연결 중';
+  const key = known ? st : NET.connected ? 'live' : 'wait', base = S.srv && st === 'moved' ? '다른 곳에서 들어왔어요' : known ? NET_WORDS[st] : NET.connected ? '연결됨' : '연결 중';
+  const word = S.srv && bridgeCall(() => S.srv.state(), '') === 'wait' ? base + ' · 저장 대기' : base;
   const n = $('#net'); if (n.dataset.st !== key) n.dataset.st = key;
   const t = $('#netTxt'); if (t.textContent !== word) t.textContent = word;
 };
@@ -185,7 +186,7 @@ function measureCard() { const c = CARD.el; CARD.w = c.offsetWidth; CARD.h = c.o
 // 그 사람(그린 발 점 — 자리에 앉았으면 그 자리) 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다
 function placeCard() {
   if (CARD.vw !== V.cw) measureCard();
-  const { x: fx, y: fy } = spotsOf(everyoneHere())(cardPeer(CARD.k));
+  const { x: fx, y0: fy } = spotsOf(everyoneHere())(cardPeer(CARD.k));
   const W = V.cw / V.dpr, H = V.ch / V.dpr, bot = (V.insB * V.S) / V.dpr;
   const sx = (wx) => (wx * V.S - Math.round(V.camX * V.S)) / V.dpr, sy = (wy) => (wy * V.S - Math.round(V.camY * V.S)) / V.dpr;
   let left = sx(fx + 10) + 6; if (left + CARD.w > W - 8) left = sx(fx - 10) - 6 - CARD.w;
@@ -306,7 +307,7 @@ UI.help = () => UI.open('도움말', (card) => {
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));
   for (const s of ['마을에 들어온 사람끼리 위치 · 말 · 감정 표현이 바로 오가요. 우편함이나 사람 카드(사람을 누르거나 「사람들」 판에서 고르기)로 이웃을 찾아가고 농장과 집을 구경할 수 있어요.',
-    store.ok ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈은 이 브라우저에만 남아요.' : '말은 어디에도 남지 않아요. 이 브라우저에서는 농장 · 집 · 돈도 저장이 안 돼서 화면을 닫으면 처음부터 다시 시작해요.'])
+    S.srv ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈과 아이디는 서버에 저장돼서 다른 PC 에서도 이어져요.' : store.ok ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈은 이 브라우저에만 남아요.' : '말은 어디에도 남지 않아요. 이 브라우저에서는 농장 · 집 · 돈도 저장이 안 돼서 화면을 닫으면 처음부터 다시 시작해요.'])
     card.append(el('p', null, s));
   if (dmOn()) card.append(el('p', null, '사람 카드의 「말 걸기」 로 둘이서만 말할 수 있어요(1:1). 「막기」 를 누른 사람의 1:1 과 말은 보이지 않아요.'));
   card.append(el('h3', null, '하루'));

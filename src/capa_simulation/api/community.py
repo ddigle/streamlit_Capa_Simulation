@@ -1,4 +1,4 @@
-# Purpose: 새 서버 커뮤니티(텃밭마을) 허브 — 메모리 마을 · 웹소켓 · 폴링 창구 · 끄개 · 셈.
+# Purpose: 새 서버 커뮤니티(텃밭마을) 허브 — 메모리 마을 · 웹소켓 · 폴링 · 저장 창구 · 끄개 · 셈.
 
 """커뮤니티 허브(새 서버만).
 
@@ -6,6 +6,8 @@
 (일꾼 1 · 한 프로세스 전제, `scripts/run_web_server.py`). 마을 셈은 동기 메서드이고 시계를 주입한다
 (`Hub(clock=…)`) — 시험이 틱(`Hub.tick`)을 손으로 민다. asyncio 는 웹소켓 처리기(연결마다 읽기 ·
 쓰기 작업 하나씩)와 틱 작업에만 있다. 틱 작업은 첫 웹소켓 연결 때 서고 열린 웹소켓이 없으면 멈춘다.
+게임 저장 하나만 마을 밖이다 — 사람마다의 판과 별명은 저장 허브(`community_store.Shelf` —
+`Hub.shelf`, 마을과 수명이 같다)가 쥐고 S3 에 올린다(S3 부르기는 스레드 풀).
 폴링 세션의 만료는 창구를 부를 때 · 틱 때 본다(틱이 없어도 선다).
 
 **경로**(`routes` — `host.build_host` 가 창구 묶음 `Mount(API_PREFIX)` 앞에 두고 창구 공통 머리
@@ -13,11 +15,14 @@
 않는다). 바깥 미들웨어(통합인증 문지기 · 쓰기 표지 · 신원 칸 · 계정 바뀜 409)는 그대로 지난다.
 
 - `GET …/status` → `{enabled, online, full, instance}`.
-- `POST …/join` `{name, key?, via, fellback, caps?, blk?, off?}` → `{session, instance, me, v,
-  peers}` (+ `caps` · `build` — 아래 기능 이름표).
+- `POST …/join` `{name, key?, via, fellback, caps?, blk?, off?, turn?}` → `{session, instance, me,
+  v, peers}` (+ `caps` · `build` — 아래 기능 이름표).
 - `POST …/sync` `{session, since, patch?, out?}` → `{instance, v, joined, updated, left}`
   (+ `in` — 아래 봉투). 차례는 `patch` → `out` → 바뀐 것 · `in` 이다.
 - `POST …/leave` `{session}` → `{}`(없는 세션도 성공).
+- `POST …/open` `{turn?}` → `{store:true, turn, same, name, rev, now}`(`same` 이 거짓이면 + `made` ·
+  `save`) 또는 `{store:false}`. `POST …/save` `{turn, rev?, made?, save?, last?}` →
+  `{rev, held, now}` — 아래 저장(`now` 는 서버 시각, UTC 밀리초).
 - `WS …/ws` — 첫 말 `join`(5초 — 칸은 폴링 join 과 같다), 그 뒤 `p`(presence 고침) · `ping` ·
   `x`(`k:"full"` — 아래 바뀐 칸의 전부 다시 청함, 그 밖의 `k` 는 아래 봉투). 허브는
   `welcome`(폴링 join 답과 같은 칸) · `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` ·
@@ -62,12 +67,23 @@
   받는 양은 열셋 크기 그대로).
 - `delta` 를 내지 않은 이름표 손님 — 전부(모든 칸) + `cp`.
 
+**저장.** 통합인증이 켜져 있고 동기화 모드가 `managed` 인 서버에서만 선다. 서지 않는 서버(와 꼴
+밖의 loginid)는 `open` 에 `{store:false}` 로 답하고 손님은 브라우저에 저장한다. 켜짐인데 설정이
+어긋나면 `unread` 다 — 이미 옮긴 사람이 옛 브라우저 농장으로 떨어지지 않게. `open` 이 주는
+차례표(`turn`)를 쥔 창만 `save` 할 수 있고, 손님은 그 차례표를 join 에 싣는다. 이미 다른 창의 것이
+된 차례표는 `moved`, 허브가 모르는 차례표는 `reopen` 이다. 차례표를 싣지 않은 손님(12-14 판)은 그
+사람의 차례표를 쥔 세션이 살아 있는 동안 `moved` 이고, 그 밖에는 앞과 같이 들어온다. 아이디 겹침은
+이 프로세스의 표와 저장 허브의 이름 표(꺼져 있는 사람 포함)를 함께 본다. 두 창구는 본문을 읽기
+앞에 사람과 빈도를 본다(`save` 본문 상한 `MAX_SAVE_BODY`). 저장 규칙의 정본은 `community_store` 머리
+글이다.
+
 거절 봉투는 창구 꼴(`error` · `message`)이고 상태는 `name_invalid` 400 · `name_taken` 409 · `full`
-503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 이다.
+503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 · `reopen`
+410 · `unread` 503 · `broken` 409 · `rate_limited` 429 다.
 끄개는 `CAPA_COMMUNITY` 칸 하나다(`_switch` — 부를 때마다 읽음, 앞뒤 공백 · 대소문자 무시). 값 `off`
 면 모두 끔 — 창구는 모두 404 `off`, 웹소켓은 받기 전에 닫고 열린 것은 틱이 1008 로 닫는다. 값
 `village` 면 마을만 켬 — 허브가 아는 이름표(`hub_caps`)에서 `dm` · `play` 가 빠지고 봉투 말은 모두
-까닭 `off` 로 답한다. 칸이 없거나 그 밖의 값이면 모두 켬이다.
+까닭 `off` 로 답한다(저장은 그대로 선다). 칸이 없거나 그 밖의 값이면 모두 켬이다.
 
 **사람.** 사람 열쇠는 허브만 안다 — 통합인증 켜짐은 문지기 신원(`identity_gate.gate_identity`,
 http · 웹소켓 모두 처리기가 직접 — 신원 칸 미들웨어는 웹소켓을 보지 않는다), 꺼짐은 손님 기기 열쇠
@@ -79,11 +95,12 @@ http · 웹소켓 모두 처리기가 직접 — 신원 칸 미들웨어는 웹�
 앞서 받은 번호가 비어 있으면 그것, 아니면 가장 작은 빈 번호, 다 찼으면 -1 이다. 한 세션 동안은
 번호가 그대로다(-1 인 사람은 다시 들어올 때 빈 번호를 받는다). 한 사람 한 세션 — 같은 사람이 다시
 들어오면 앞 세션은 `moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다. 고침 빈도 통 ·
-새 말 통 · 봉투와 놀이의 통도 사람에게 두어 다시 들어오기로 새로 차지 않는다.
+새 말 통 · 봉투와 놀이의 통도 사람에게 두어 다시 들어오기로 새로 차지 않는다. 켜짐의 사람 열쇠는
+정규화한 loginid 에서 셈해 대소문자만 다르게 와도 한 사람이다.
 
-**남기지 않는 것.** 채팅 · 1:1 글 · 이름 · 사람 열쇠는 로그 · 감사 · 통합인증 사건에 쓰지 않는다.
-처리 못 한 오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류 글은 손님 값을 품을
-수 있다).
+**남기지 않는 것.** 채팅 · 1:1 글 · 이름 · 사람 열쇠 · 차례표 · 게임 판은 로그 · 감사 · 통합인증
+사건에 쓰지 않는다. 처리 못 한 오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류
+글은 손님 값을 품을 수 있다).
 """
 
 from __future__ import annotations
@@ -106,7 +123,7 @@ from starlette.responses import Response
 from starlette.routing import BaseRoute, Route, WebSocketRoute
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from capa_simulation.api import identity_gate
+from capa_simulation.api import community_store, identity_gate
 from capa_simulation.api.community_relay import OUT_LIMIT, RELAY_CAPS, Desk, Relay, Tray
 from capa_simulation.api.community_rooms import Player, Rooms
 from capa_simulation.api.community_rules import (
@@ -122,10 +139,21 @@ from capa_simulation.api.community_rules import (
     patch_bucket,
     say_bucket,
 )
+from capa_simulation.api.community_store import (
+    BROKEN,
+    MAX_SAVE_BODY,
+    RATE_LIMITED,
+    REOPEN,
+    UNREAD,
+    Live,
+    Shelf,
+)
 from capa_simulation.auth import runtime
+from capa_simulation.auth.access import normalize_loginid
 from capa_simulation.auth.config import SsoConfig, SsoMode
 from capa_simulation.auth.gate import request_headers
 from capa_simulation.auth.web import origin_allowed
+from capa_simulation.io.village_saves import valid_ticket
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -152,9 +180,12 @@ STATUS_PATH: Final = f"{BASE_PATH}/status"
 JOIN_PATH: Final = f"{BASE_PATH}/join"
 SYNC_PATH: Final = f"{BASE_PATH}/sync"
 LEAVE_PATH: Final = f"{BASE_PATH}/leave"
+OPEN_PATH: Final = f"{BASE_PATH}/open"
+SAVE_PATH: Final = f"{BASE_PATH}/save"
 SOCKET_PATH: Final = f"{BASE_PATH}/ws"
-# 화면이 거듭 묻는 경로 — 「화면 응답」 부하 표본 밖(`start_check_view.UNTIMED_PATHS`).
-POLLED_PATHS: Final = frozenset({STATUS_PATH, SYNC_PATH})
+# 화면이 거듭 묻는 경로 — 「화면 응답」 부하 표본 밖(`start_check_view.UNTIMED_PATHS`). 저장 둘은
+# 잦고(`save`) S3 를 기다려(`open`) 업무 화면의 값을 흐린다.
+POLLED_PATHS: Final = frozenset({STATUS_PATH, SYNC_PATH, OPEN_PATH, SAVE_PATH})
 
 # 세션 상한(웹소켓 + 폴링, 넘으면 `full`) — 모두가 10Hz 로 움직이는 최악에서도 같은
 # 프로세스의 업무 창구 응답이 눈에 띄게 늘지 않는 선.
@@ -220,6 +251,10 @@ MESSAGES: Final[Mapping[str, str]] = {
     CROSS_ORIGIN: "이 앱 화면에서 보낸 요청이 아니라 받지 않았어요",
     LOGIN_REQUIRED: "다시 로그인해야 합니다",
     UNAVAILABLE: "통합인증 설정이 끝나지 않았어요",
+    REOPEN: "저장을 다시 열어 주세요",
+    UNREAD: "저장된 판을 아직 읽지 못했어요",
+    BROKEN: "저장된 판의 꼴이 맞지 않아요",
+    RATE_LIMITED: "요청이 너무 잦아요",
     FAILED: "커뮤니티 창구가 처리하지 못했어요",
 }
 STATUSES: Final[Mapping[str, int]] = {
@@ -235,6 +270,10 @@ STATUSES: Final[Mapping[str, int]] = {
     CROSS_ORIGIN: 403,
     LOGIN_REQUIRED: 401,
     UNAVAILABLE: 503,
+    REOPEN: 410,
+    UNREAD: 503,
+    BROKEN: 409,
+    RATE_LIMITED: 429,
     FAILED: 500,
 }
 _PONG: Final = '{"t":"pong"}'
@@ -313,6 +352,8 @@ def _changed_keys(
 
 def _person_key(kind: str, raw: str) -> str:
     """사람 열쇠 — 갈래(`id` · `dev`) + 해시(원값을 쥐지 않는다)."""
+    if kind == "id" and normalize_loginid(raw) is not None:
+        return community_store.person_key(raw)
     return f"{kind}:{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:32]}"
 
 
@@ -379,6 +420,8 @@ class _Session:
     joined_v: int = 0
     changed_v: int = 0
     token: str | None = None
+    # 들어올 때 실은 저장 차례표(모듈 설명 저장) — 싣지 않은 손님은 None.
+    turn: str | None = None
     presence: dict[str, Any] = field(default_factory=dict)
     says: SayGate = field(default_factory=SayGate)
     # 낸 이름표(허브가 아는 것만) — None 이면 이름표 없는 손님(모듈 설명 기능 이름표).
@@ -559,6 +602,15 @@ class Hub:
             failed=_log_failure,
         )
         self.rooms = Rooms(self.relay, enabled=relay_enabled, failed=_log_failure)
+        self.shelf = Shelf(
+            clock=clock,
+            sleep=sleep,
+            wall=community_store.utc_now,
+            place=community_store.s3_place,
+            live=self.live_turn,
+            send_off=self.send_off,
+            autostep=autotick,
+        )
 
     def now(self) -> float:
         return self._clock()
@@ -586,6 +638,25 @@ class Hub:
                 self.relay.forget(person)
                 return
 
+    def live_turn(self, key: str) -> Live:
+        """그 사람의 지금 세션과 그것이 실은 차례표 — 끊긴 지 만료만큼 지난 폴링은 없는 것이다(틱이
+        돌지 않는 마을에서도)."""
+        person = self._persons.get(key)
+        session = person.session if person is not None else None
+        if session is None or self._expired(session, self.now()):
+            return Live(False, None)
+        return Live(True, session.turn)
+
+    def send_off(self, key: str) -> None:
+        """그 사람의 지금 세션을 `moved` 로 끝낸다."""
+        person = self._persons.get(key)
+        if person is not None and person.session is not None:
+            self._replace(person.session, self.now())
+
+    @staticmethod
+    def _expired(session: _Session, now: float) -> bool:
+        return session.kind == "poll" and now - session.seen > POLL_EXPIRY_SECONDS
+
     def _farm_for(self, person: _Person) -> int:
         """지금 세션이 쥐지 않은 농장 번호 — 앞서 받은 번호가 비었으면 그것, 아니면 가장 작은 것."""
         taken = {session.sid for session in self._sessions.values()}
@@ -597,13 +668,17 @@ class Hub:
         self, key: str, kind: Literal["ws", "poll"], hello: Mapping[str, Any], now: float
     ) -> _Session | _Refusal:
         """들어옴 하나 — `hello` 는 손님이 보낸 join 칸들이다(웹소켓 첫 말 · 폴링 본문)."""
+        turn = hello.get("turn")
+        barred = self.shelf.may_join(key, turn)
+        if barred is not None:
+            return _Refusal(barred)
         checked = check_name(hello.get("name"))
         if checked.name is None:
             reserved = checked.problem == NAME_RESERVED
             return _Refusal(NAME_INVALID, NAME_RESERVED if reserved else None)
         fold = name_fold(checked.name)
         holder = self._names.get(fold)
-        if holder is not None and holder != key:
+        if (holder is not None and holder != key) or self.shelf.name_taken(key, fold):
             return _Refusal(NAME_TAKEN)
         known = self._persons.get(key)
         live = known.session if known is not None else None
@@ -637,6 +712,9 @@ class Hub:
         person.session = session
         self._sessions[session.peer] = session
         self.tally.peak = max(self.tally.peak, len(self._sessions))
+        if isinstance(turn, str):
+            session.turn = turn
+            self.shelf.joined(key, turn, checked.name)
         self.relay.enter(session, hello.get("blk"), hello.get("off"))
         self.rooms.enter(session, now)
         return session
@@ -689,7 +767,7 @@ class Hub:
     def _sweep(self, now: float) -> None:
         """폴링 만료 · 첫 말 기다림 · 말 없는 웹소켓 · 옛 표지 걷기 · 놀이의 시간."""
         for session in list(self._sessions.values()):
-            if session.kind == "poll" and now - session.seen > POLL_EXPIRY_SECONDS:
+            if self._expired(session, now):
                 self._remove(session, now)
                 self.tally.expired += 1
         for sock in self._sockets:
@@ -1070,6 +1148,7 @@ class Hub:
             "longest_ws_seconds": int(max([self.tally.longest, *living])),
             **self.relay.snapshot(),
             **self.rooms.snapshot(),
+            "store": self.shelf.snapshot(),
         }
 
 
@@ -1111,6 +1190,7 @@ def _same_origin(headers: Mapping[str, str], cfg: SsoConfig) -> bool:
 class _Who:
     key: str | None
     refusal: str | None = None
+    loginid: str | None = field(default=None, repr=False)
 
 
 def _who(scope: Scope, body: Mapping[str, Any] | None, *, write: bool) -> _Who:
@@ -1120,7 +1200,7 @@ def _who(scope: Scope, body: Mapping[str, Any] | None, *, write: bool) -> _Who:
         identity = identity_gate.gate_identity(scope)
         if identity is None:
             return _Who(None, LOGIN_REQUIRED)
-        return _Who(_person_key("id", identity.loginid))
+        return _Who(_person_key("id", identity.loginid), loginid=identity.loginid)
     if cfg.mode is not SsoMode.OFF:
         return _Who(None, UNAVAILABLE)
     if write and not _same_origin(request_headers(scope), cfg):
@@ -1147,16 +1227,16 @@ def _socket_person(scope: Scope) -> tuple[str | None, bool]:
 
 
 # --------------------------------------------------------------------------- 창구
-async def _read_body(request: Request) -> Mapping[str, Any] | str:
+async def _read_body(request: Request, limit: int = MAX_BODY_BYTES) -> Mapping[str, Any] | str:
     """본문 JSON 칸 — 꼴이 어긋나면 거절 코드."""
     declared = request.headers.get("content-length")
-    if declared is not None and declared.strip().isdigit() and int(declared) > MAX_BODY_BYTES:
+    if declared is not None and declared.strip().isdigit() and int(declared) > limit:
         return TOO_LARGE
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > MAX_BODY_BYTES:
+        if size > limit:
             return TOO_LARGE
         chunks.append(chunk)
     try:
@@ -1209,6 +1289,42 @@ async def _sync_endpoint(request: Request) -> Reply:
 
 async def _leave_endpoint(request: Request) -> Reply:
     return await _post(request, "leave")
+
+
+async def _store(request: Request, kind: Literal["open", "save"]) -> Reply:
+    """저장 창구 둘(모듈 설명 저장) — 본문을 읽기 앞에 사람 · 켜짐 · 빈도를 먼저 본다."""
+    if request.method != "POST":
+        return _no(METHOD_REFUSED)
+    if not community_enabled():
+        return _no(OFF)
+    who = _who(request.scope, None, write=True)
+    if who.refusal is not None:
+        return _no(who.refusal)
+    shelf = current().shelf
+    if who.key is None or who.loginid is None or shelf.off_for(who.loginid):
+        return _ok('{"store":false}') if kind == "open" else _no(REOPEN)
+    barred = shelf.admit(who.key, kind)
+    if barred is not None:
+        return _no(barred)
+    body = await _read_body(request, MAX_SAVE_BODY if kind == "save" else MAX_BODY_BYTES)
+    if isinstance(body, str):
+        return _no(body)
+    if kind == "save":
+        saved = shelf.save(who.key, body)
+        return _no(saved) if isinstance(saved, str) else _ok(saved.json(shelf.server_now()))
+    turn = body.get("turn")
+    if turn is not None and not valid_ticket(turn):
+        return _no(BAD_REQUEST)
+    opened = await shelf.open(who.loginid, turn)
+    return _no(opened) if isinstance(opened, str) else _ok(opened.json(shelf.server_now()))
+
+
+async def _open_endpoint(request: Request) -> Reply:
+    return await _store(request, "open")
+
+
+async def _save_endpoint(request: Request) -> Reply:
+    return await _store(request, "save")
 
 
 class _Endpoint:
@@ -1313,11 +1429,13 @@ class _SocketEndpoint:
 
 
 def routes(wrap: Callable[[ASGIApp], ASGIApp]) -> list[BaseRoute]:
-    """커뮤니티 경로 다섯(http 넷 · 웹소켓 하나) — `wrap` 은 창구 공통 머리(`ApiHeaders`)."""
+    """커뮤니티 경로 일곱(http 여섯 · 웹소켓 하나) — `wrap` 은 창구 공통 머리(`ApiHeaders`)."""
     return [
         Route(STATUS_PATH, wrap(_Endpoint(_status))),
         Route(JOIN_PATH, wrap(_Endpoint(_join_endpoint))),
         Route(SYNC_PATH, wrap(_Endpoint(_sync_endpoint))),
         Route(LEAVE_PATH, wrap(_Endpoint(_leave_endpoint))),
+        Route(OPEN_PATH, wrap(_Endpoint(_open_endpoint))),
+        Route(SAVE_PATH, wrap(_Endpoint(_save_endpoint))),
         WebSocketRoute(SOCKET_PATH, wrap(_SocketEndpoint())),
     ]

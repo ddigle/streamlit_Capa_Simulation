@@ -16,6 +16,9 @@
 // 전체를 넘긴다. joined 는 전부라 갈아 끼운다. 제 바뀐 칸은 버리고, 모르는 사람의 바뀐 칸이면 전부를 다시 청한다(웹소켓 x full · 폴링 다음
 // sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 갈아 끼운다. 허브가 떠남 기록을 걷은 뒤의 전부에는 whole 표지가
 // 붙는다 — joined 가 전체 목록이니 거기 없는 사람은 그 사이 떠난 것으로 걷는다.
+// 서버 저장의 문(gate — store.ts): 이어 붙기(connect)가 새로 들어가기 바로 앞마다 문을 지나 차례표를 받고 join 에 싣는다 — 그 자리에서 폴링으로 물러서거나
+// 폴링 세션만 잃었을 때는 쥔 차례표로 들어가고, 허브가 모르면 reopen 거절 → 다시 붙기가 문을 지난다. 문이 없으면
+// (null — 브라우저 저장 서버) 위 계정 확인까지 앞과 같다. 들어가는 아이디는 서버 별명이 먼저이고, 폼에서 온 아이디(typed)만 들어가거나 거절될 때까지 그것을 이긴다.
 // 봉투(한 사람에게 가는 말 — 꼴 · 까닭 코드의 정본은 허브 api/community_relay.py 머리 글): send 는 웹소켓이면 곧바로, 폴링이면 다음 sync 의 out 으로
 // 보내고 번호 i 를 돌려준다(이어지지 않았으면 null). sync 한 번에 OUT_LIMIT 개 · 본문 SYNC_BYTES 안에서 patch 다음 남은 자리만큼 앞에서부터 싣는다 —
 // 허브는 받은 가장 큰 i 이하를 답 없이 버리니 차례를 바꾸지 않는다. 1:1(dm)은 허브가 받는 빠르기만큼만 싣고 나머지는 그 뒤 말과 함께 다음 sync 로
@@ -29,6 +32,7 @@ import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText 
 import { rawFetch } from '../../api/writeWatch.ts'
 import { SESSION } from '../../text/gen/session.ts'
 import { COMMUNITY_API } from './status.ts'
+import type { Gate } from './store.ts'
 
 /** 연결 표지 — live 실시간 · slow 느린 연결(폴링) · retry 다시 붙는 중 · moved 다른 창에서 들어왔어요 · full 마을이 꽉 찼어요 · off 꺼짐. */
 export type Status = 'live' | 'slow' | 'retry' | 'moved' | 'full' | 'off'
@@ -93,6 +97,10 @@ export type TransportDeps = {
   onOff: () => void
   /** 이 화면이 아는 기능 이름표(join 에 싣는다 — 기본 CAPS). */
   caps: readonly string[]
+  /** 새로 들어가기 앞의 문(머리 설명) — null 이면 문 없이. */
+  gate: () => Promise<Gate> | null
+  /** 다른 창이 들어와 닫히기 바로 앞(저장이 마지막 판을 보낸다). */
+  onMoved: () => void
 }
 
 /** 이 화면이 아는 기능 이름표 — 그 기능을 짓는 단계가 이름을 더한다(허브 api/community.py CAPS 와 같은 이름). */
@@ -224,11 +232,13 @@ function leftIds(value: unknown): string[] {
   })
 }
 
-type Answer =
+export type Answer =
   | { kind: 'ok'; data: Record<string, unknown> }
   | { kind: 'refused'; code: string; message: string | null }
   | { kind: 'ended' }
   | { kind: 'fail' }
+
+type Path = 'join' | 'sync' | 'leave' | 'open' | 'save'
 
 type TimerName = 'open' | 'welcome' | 'ping' | 'retry' | 'poll' | 'flush'
 
@@ -250,6 +260,8 @@ export function defaultDeps(): TransportDeps {
     onAccountChanged: (stop) => noteAccountChanged(stop),
     onOff: () => undefined,
     caps: CAPS,
+    gate: () => null,
+    onMoved: () => undefined,
   }
 }
 
@@ -292,6 +304,9 @@ export class CommunityTransport {
   private dmAt = Number.NEGATIVE_INFINITY
   private readonly heard = new Set<string>()
   private carried: Prefs = {}
+  /** 문에서 받은 차례표(문 없는 서버는 null) · 들어가는 아이디가 폼에서 왔나. */
+  private turn: string | null = null
+  private typed = false
   private readonly timers = new Map<TimerName, unknown>()
 
   constructor(deps: Partial<TransportDeps> = {}) {
@@ -381,9 +396,11 @@ export class CommunityTransport {
     return { delta: both('delta'), dm: both('dm'), play: both('play'), build: this.build }
   }
 
-  /** 그 아이디로 들어간다(들어가 있으면 끊고 다시). 물러선 화면은 폴링으로 바로 간다. */
-  enter(name: string): void {
+  /** 그 아이디로 들어간다(들어가 있으면 끊고 다시). 물러선 화면은 폴링으로 바로 간다. typed 는 폼에서 온 아이디 — 다시 보이며 부르는 들어가기는
+   *  켜진 표지를 끄지 않는다(바꾸기를 보내고 곧바로 숨겨도 이어지게). */
+  enter(name: string, typed = false): void {
     if (this.state.ended) return
+    if (typed) this.typed = true
     this.halt(true)
     this.active = true
     this.attempt = 0
@@ -408,13 +425,29 @@ export class CommunityTransport {
   // ------------------------------------------------------------ 갈래
   private connect(): void {
     if (!this.active) return
-    if (!this.state.fellback) {
-      if (this.accountKnown()) void this.checkAccountThenOpen()
-      else this.openSocket()
+    if (this.state.fellback && this.session) {
+      void this.sync()
       return
     }
-    if (this.session) void this.sync()
-    else void this.pollJoin()
+    const gate = this.deps.gate()
+    if (gate) void this.passGate(gate)
+    else if (this.state.fellback) void this.pollJoin()
+    else if (this.accountKnown()) void this.checkAccountThenOpen()
+    else this.openSocket()
+  }
+
+  /** 서버 저장의 문 — 계정 확인을 겸한다(같은 쓰기 머리 · 쿠키로 묻는다). */
+  private async passGate(gate: Promise<Gate>): Promise<void> {
+    const run = this.run
+    const pass = await gate
+    if (run !== this.run || !this.active) return
+    if (pass.kind === 'go') {
+      this.turn = pass.turn
+      if (pass.name !== null && !this.typed) this.set({ name: pass.name })
+      if (this.state.fellback) void this.pollJoin()
+      else this.openSocket()
+    } else if (pass.kind === 'wait') this.retry()
+    else if (pass.kind !== 'ended') this.stepAside(pass.kind)
   }
 
   /** 통합인증 켜짐(기기 열쇠 없음)이고 바깥 틀이 처음 받은 계정이 있다 — 웹소켓을 열기 전에 계정을 본다. */
@@ -476,7 +509,7 @@ export class CommunityTransport {
       this.openedAt = this.deps.now()
       this.heardAt = this.openedAt
       this.clear('open')
-      this.put(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false, caps: [...this.deps.caps], ...this.carried })
+      this.put(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false, caps: [...this.deps.caps], ...this.carried, ...this.turnField() })
       this.later('welcome', WELCOME_TIMEOUT_MS, () => {
         if (this.socket === socket && !this.welcomed) this.stuck()
       })
@@ -505,6 +538,7 @@ export class CommunityTransport {
         this.clear('welcome')
         this.welcomed = true
         this.everWelcomed = true
+        this.typed = false
         this.attempt = 0
         this.adopt(message)
         this.set({ status: 'live' })
@@ -634,7 +668,7 @@ export class CommunityTransport {
 
   private async pollJoin(): Promise<void> {
     const run = this.run
-    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true, caps: [...this.deps.caps], ...this.carried })
+    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true, caps: [...this.deps.caps], ...this.carried, ...this.turnField() })
     if (run !== this.run || !this.active) {
       // 답을 기다리는 사이 멈췄다(숨음 · 다시 들어감) — 그 사이 생긴 세션은 남기지 않는다.
       const late = answer.kind === 'ok' ? answer.data.session : null
@@ -648,6 +682,7 @@ export class CommunityTransport {
         return
       }
       this.session = session
+      this.typed = false
       this.attempt = 0
       this.adopt(answer.data)
       this.set({ status: 'slow' })
@@ -713,6 +748,7 @@ export class CommunityTransport {
   private refused(code: string, message: string | null): void {
     if (NAME_CODES.has(code)) {
       this.active = false
+      this.typed = false
       this.halt(false)
       this.set({ refusal: { code, message }, status: 'retry' })
       return
@@ -735,7 +771,14 @@ export class CommunityTransport {
     this.retry()
   }
 
+  /** 저장이 먼저 안 것(다른 곳에서 들어옴 · 꺼짐)을 통로의 그 갈래로 보낸다. */
+  stepAside(kind: 'moved' | 'off'): void {
+    if (kind === 'moved') this.moved()
+    else this.off()
+  }
+
   private moved(): void {
+    this.deps.onMoved()
     this.active = false
     this.halt(false)
     this.set({ status: 'moved' })
@@ -763,7 +806,8 @@ export class CommunityTransport {
   }
 
   // ------------------------------------------------------------ 창구
-  private async post(path: 'join' | 'sync' | 'leave', body: Record<string, unknown>, keepalive = false): Promise<Answer> {
+  /** 창구 하나를 부른다 — 로그인 끝 · 계정 바뀜은 여기서 그 갈래로 간다(저장의 open · save 도 이것으로 부른다). */
+  async post(path: Path, body: Record<string, unknown>, keepalive = false): Promise<Answer> {
     const limit = this.limit()
     try {
       return await this.postWithin(path, body, keepalive, limit.signal)
@@ -772,7 +816,7 @@ export class CommunityTransport {
     }
   }
 
-  private async postWithin(path: 'join' | 'sync' | 'leave', body: Record<string, unknown>, keepalive: boolean, signal: AbortSignal): Promise<Answer> {
+  private async postWithin(path: Path, body: Record<string, unknown>, keepalive: boolean, signal: AbortSignal): Promise<Answer> {
     const url = `${COMMUNITY_API}/${path}`
     let response: Response
     try {
@@ -955,6 +999,10 @@ export class CommunityTransport {
   }
 
   // ------------------------------------------------------------ 웹소켓 보내기
+  private turnField(): { turn?: string } {
+    return this.turn === null ? {} : { turn: this.turn }
+  }
+
   private keyField(): { key?: string } {
     const key = this.deps.key()
     return key ? { key } : {}

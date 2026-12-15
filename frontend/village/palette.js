@@ -115,6 +115,8 @@ export const PAL = Object.freeze({
   grass: '#7cbd58',
   grassDark: '#66a648',
   grassLight: '#96cf6b',
+  grassShade: '#75b652',
+  grassSun: '#84c45f',
   gray01: '#2d2b33',
   gray02: '#3c3a44',
   gray03: '#6b705c',
@@ -283,6 +285,35 @@ export const PAL = Object.freeze({
   rainVeil: 'rgba(40,60,95,0.16)',
   tagBack: 'rgba(13,26,18,.72)',
 });
+
+// 그림 색 사다리 — 재료마다 다섯 단, 0 이 가장 어둡고 4 가 가장 밝다(art/kit.js 의 도우미가 단으로 부른다).
+export const RAMP = Object.freeze({
+  leaf: ['#23502b', PAL.green01, PAL.green07, PAL.green12, '#94d36f'],
+  bark: ['#3d2617', PAL.brown07, PAL.post, PAL.brown36, '#bb8c62'],
+  wood: [PAL.woodEdge, PAL.woodDeep, PAL.wood, PAL.woodLight, '#eebf86'],
+  plank: ['#6a4a2b', PAL.brown35, PAL.tan10, PAL.tan21, '#f4dcb4'],
+  awning: ['#5e1c20', PAL.red02, PAL.red04, PAL.red06, '#ef7f70'],
+  cloth: ['#b9ae9c', PAL.cream01, '#ece5d8', PAL.cream14, PAL.white],
+  apple: ['#7d1b1d', '#b8292b', PAL.red07, '#ff7a66', '#ffd0c4'],
+  citrus: ['#9a4a17', '#d7742a', '#f39b45', '#ffc678', '#ffe9c4'],
+  greens: ['#2f6a2a', PAL.green06, '#7fc15a', '#ade07f', '#def5c0'],
+  berry: ['#272a6b', '#3d49a6', '#5c6fd5', '#909ff0', '#d6ddff'],
+  coin: ['#6b5a1a', PAL.goldEdge, PAL.gold, PAL.yellow08, PAL.sparkle],
+  blossom: ['#a8557a', '#dd84a6', PAL.pink08, '#fcd6e2', PAL.white],
+  violet: ['#7a4f96', '#b487cf', PAL.violet02, '#f6e0fa', PAL.white],
+  stone: ['#6e675b', PAL.tan03, PAL.tan16, PAL.tan28, '#efeadd'],
+  rock: ['#4f4b49', PAL.gray04, '#98928b', '#bdb8b0', '#e2ded7'],
+  iron: ['#17151c', PAL.gray01, '#474451', '#6f6b7d', '#a5a1b2'],
+  glow: ['#c98a2c', '#f0b84a', PAL.yellow11, '#fff4cf', PAL.white],
+  water: ['#2f78ad', PAL.blue07, PAL.blue09, PAL.sky, PAL.blue26],
+  grass: ['#57963f', PAL.grassDark, PAL.grass, PAL.grassLight, '#b7e38d'],
+  pave: [PAL.tan14, PAL.tan19, PAL.tan25, PAL.tan28, '#e0dacc'],
+  dirt: ['#a97f4b', PAL.tan08, PAL.tan17, PAL.tan26, '#f6e1b8'],
+  roof: ['#5e1c20', PAL.red03, PAL.red04, PAL.red09, '#e28d80'],
+  plaster: ['#b3996f', PAL.tan22, PAL.cream02, '#f9edd3', PAL.white],
+  glass: ['#4d7f9d', '#78b3cd', PAL.blue19, '#cbecf7', PAL.white],
+});
+for (const steps of Object.values(RAMP)) Object.freeze(steps);
 
 // 모습 고르기의 차례 — 모습 글자의 번호가 이 차례를 가리킨다(바꾸면 저장된 모습이 달라진다).
 export const LOOK = Object.freeze({
