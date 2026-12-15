@@ -1,4 +1,4 @@
-# Purpose: 커뮤니티 허브(시계 주입 · 손 틱)의 들어옴 · 묶음 · moved · full · 만료 · 셈 · 이름표 · 바뀐 칸.
+# Purpose: 커뮤니티 허브(손 틱)의 들어옴 · 묶음 · moved · full · 만료 · 셈 · 이름표 · 바뀐 칸.
 
 """허브(`api/community.py`) — 통합인증 꺼짐(기기 열쇠 · 같은 출처)에서 허브 메서드와 웹소켓 경로를
 한 루프 안에서 부른다(`community_support.Guest`). 틱은 손으로 민다(`Hub.tick` — 벽시계 잠 없음)."""

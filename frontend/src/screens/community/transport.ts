@@ -12,9 +12,9 @@
 // (api/writeWatch rawFetch). 머리는 바깥 틀 쓰기 머리 둘(탭 표지 · 처음 받은 계정)만 싣는다.
 // 기능 이름표: join 에 이 화면이 아는 기능 이름(caps)을 싣고, welcome · join 답의 허브 caps · build(게임 파일 이름)를 쥐어 features() 로 낸다 —
 // 기능은 둘 다 아는 것만 참, 옛 허브(caps 칸 없음)면 모두 거짓 · build null. 허브가 Peer 에 찍은 그 사람의 이름표 cp 는 Peer 에 그대로 싣는다.
-// 바뀐 칸: 허브와 함께 delta 를 알면 updated 원소는 바뀐 칸만 온다 — 쥔 Peer 에 합쳐(presence 의 null 은 그 칸 지움) 듣는 쪽(게임)에는 지금처럼
-// 합친 전체를 넘긴다. joined 는 전부라 갈아 끼운다. 제 바뀐 칸은 버리고, 모르는 사람의 바뀐 칸이면 전부를 다시 청한다(웹소켓 x full · 폴링 다음
-// sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 지금처럼 갈아 끼운다.
+// 바뀐 칸: 허브와 함께 delta 를 알면 updated 원소는 바뀐 칸만 온다 — 쥔 Peer 에 합쳐(presence 의 null 은 그 칸 지움) 듣는 쪽(게임)에는 합친
+// 전체를 넘긴다. joined 는 전부라 갈아 끼운다. 제 바뀐 칸은 버리고, 모르는 사람의 바뀐 칸이면 전부를 다시 청한다(웹소켓 x full · 폴링 다음
+// sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 갈아 끼운다.
 import { capaHeaders } from '../../api/client.ts'
 import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText } from '../../api/sessionBand.ts'
 import { rawFetch } from '../../api/writeWatch.ts'
