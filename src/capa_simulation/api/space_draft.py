@@ -75,6 +75,8 @@ FAB_DISCARD_HINT: Final = (
 )
 # 「이 시나리오에 넣기」 로 넣은 호기의 저장 결과 문장(새 화면에만 있는 조작이라 지금 앱 글이 없다).
 INCLUDED_SENTENCE: Final = " 일정 없음 호기 {count:,}대를 이 시나리오에 넣었습니다."
+# 저장 안 한 배치 변경 상자의 그 조각 — 「배치 저장」 이 함께 넣는다.
+INCLUDED_PART: Final = "이 시나리오에 넣을 호기 {count:,}대"
 REBUILT_MESSAGE: Final = (
     "다른 사용자가 설비 데이터를 저장해 저장하지 않은 배치 편집을 버렸습니다 — 최신 저장본으로 "
     "다시 세웠습니다."
@@ -1190,6 +1192,9 @@ def summary(
         parts.append(f"설비 마스터 다른 편집 {others}건")
     if side_tables:
         parts.append(f"{'·'.join(side_tables)} 표 편집")
+    included = len(draft.included)
+    if included:
+        parts.append(INCLUDED_PART.format(count=included))
     save_place = ""
     # 어디로 저장되나 — 지금 화면은 편집 잠금 판정의 배치 역할(`edit_mode.layout`)로 가른다(잠긴
     # 회차에는 저장 자리를 말하지 않는다). 판정을 받지 못한 부름은 세션 역할로.
@@ -1218,6 +1223,7 @@ def summary(
             if side_tables
             else ""
         )
+        + (f" {INCLUDED_PART.format(count=included)}도 함께 저장됩니다." if included else "")
         + (
             " FAB 전체 배치는 설비 리비전을 만들지 않고 따로 저장합니다."
             if draft.fab is not None
@@ -1227,7 +1233,9 @@ def summary(
     layout_locked = not editable and bool(not changes.empty or draft.floor_values_pending())
     # 메모는 설비 리비전에만 남는다 — 설비 쪽 차이가 하나도 없는(FAB 만 바뀐) 저장이면 칸을 두지
     # 않는다.
-    fab_only = fab_only_layout and not others and not side_tables and not sheet_count
+    fab_only = (
+        fab_only_layout and not others and not side_tables and not sheet_count and not included
+    )
     locked: dict[str, Any] = {}
     if layout_locked:
         reason = getattr(mode, "lock_reason", None)
@@ -1244,6 +1252,7 @@ def summary(
             and names.empty
             and not others
             and not side_tables
+            and not included
             # 「호기 정보」 칸도 불러오기가 함께 버릴 설비 마스터 편집이다(지금 화면 조건
             # `not sheet_count` — 「다른 편집」 셈에서 뺀 칸이라 따로 본다).
             and not sheet_count

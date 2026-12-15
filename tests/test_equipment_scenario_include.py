@@ -508,6 +508,81 @@ def test_the_draft_marks_includes_and_saves_the_unit(world: Any) -> None:  # noq
     assert _scenario(repository, OPERATIONS).revision_count == 3
 
 
+def _with_blank_official(repository: Any) -> str:
+    """공식에서도 그 호기의 일정 칸 · 비가동이 빈 때 — 공식에는 일정 행이 남아 빈 일곱 칸이
+    복사된다."""
+    setup = _with_missing_units(repository)
+    session = _session(repository)
+    blank = session.equipment
+    for column in SCHEDULE:
+        blank = _set(blank, "EQ-LATE", column, None)
+    repository.save_equipment(
+        _request(
+            session,
+            equipment=blank,
+            downtime=session.downtime.loc[session.downtime["설비명"].ne("EQ-LATE")],
+        )
+    )
+    clear_equipment_snapshot_cache()
+    return setup
+
+
+def _blank_include(app: Any, repository: Any) -> tuple[str, str, str]:
+    """빈 일정으로 넣은 호기 하나만 든 편집본 — (시나리오, 쌍, 편집본 번호). 칸은 하나도 안
+    바뀌었다."""
+    from capa_simulation.api import space_draft
+
+    setup = _with_blank_official(repository)
+    pair, draft = _opened(app, repository, setup)
+    _ops(app, pair, draft["draft_id"], {"op": "include", "ids": ["s:EQ-LATE"]})
+    held = space_draft.peek("", TAB)
+    assert held is not None and held.included == {"EQ-LATE"}
+    assert all(before.equals(after) for before, after in zip(held.saved, held.frames, strict=True))
+    return setup, pair, draft["draft_id"]
+
+
+def _stage_fab() -> None:
+    """이 탭에 FAB 전체 배치 대기분 하나."""
+    from capa_simulation.api import space_draft
+
+    held = space_draft.peek("", TAB)
+    assert held is not None
+    with space_draft.STORE.tab_lock("", TAB):
+        held.fab = space_draft.FabPending(canvas=(90.0, 60.0), marks=None, base=(None, ""))
+        held.bump()
+
+
+def test_the_space_box_says_that_the_layout_save_includes_the_unit(
+    world: Any,  # noqa: F811
+) -> None:
+    """Space 「배치 저장」 은 이 탭 편집본을 통째로 저장한다 — 칸이 안 바뀐 넣기도 누르기 전에
+    말한다(설비 마스터의 다른 편집과 같은 자리)."""
+    app, repository = world
+    setup, pair, draft = _blank_include(app, repository)
+    _ops(app, pair, draft, {"op": "cell", "id": "s:EQ-01", "col": "X좌표", "text": "33"})
+
+    box = _get(app, "/space/draft", pair)
+
+    assert box["parts"] == ["호기 배치 1건", "이 시나리오에 넣을 호기 1대"]
+    assert "이 시나리오에 넣을 호기 1대도 함께 저장됩니다." in box["saveHelp"]
+    status, saved = _post(app, "/space/draft/save", {"note": "배치"}, eq=pair)
+    assert status == 200 and saved["data"]["saved"] is True, saved
+    assert "일정 없음 호기 1대를 이 시나리오에 넣었습니다." in saved["data"]["message"]
+    assert _session(repository, setup).unscheduled_units == frozenset()
+
+
+def test_a_fab_layout_waiting_beside_an_include_is_not_fab_only(
+    world: Any,  # noqa: F811
+) -> None:
+    """넣은 호기가 있으면 저장이 설비 리비전을 만든다 — 변경 메모 칸을 걷지 않는다."""
+    app, repository = world
+    _setup, pair, _draft = _blank_include(app, repository)
+    _stage_fab()
+    box = _get(app, "/space/draft", pair)
+    assert box["parts"] == ["S.PKG FAB 전체 배치", "이 시나리오에 넣을 호기 1대"]
+    assert box["fabOnly"] is False
+
+
 def test_the_draft_save_spreads_only_the_downtime_typed_after_including(
     world: Any,  # noqa: F811
 ) -> None:
@@ -537,20 +612,7 @@ def test_the_draft_save_spreads_only_the_downtime_typed_after_including(
 def test_a_blank_include_alone_is_unsaved_saved_and_discarded(world: Any) -> None:  # noqa: F811
     """공식에도 일정이 없으면 칸이 하나도 안 바뀐다 — 그래도 미저장이고, 저장되고, 버려진다."""
     app, repository = world
-    setup = _with_missing_units(repository)
-    # 공식에서 그 호기 일정 칸을 비워도 공식에는 일정 행이 남는다 — 빈 일곱 칸이 복사된다.
-    session = _session(repository)
-    blank = session.equipment
-    for column in SCHEDULE:
-        blank = _set(blank, "EQ-LATE", column, None)
-    repository.save_equipment(
-        _request(
-            session,
-            equipment=blank,
-            downtime=session.downtime.loc[session.downtime["설비명"].ne("EQ-LATE")],
-        )
-    )
-    clear_equipment_snapshot_cache()
+    setup = _with_blank_official(repository)
     pair, draft = _opened(app, repository, setup)
     include = {"op": "include", "ids": ["s:EQ-LATE"]}
 
