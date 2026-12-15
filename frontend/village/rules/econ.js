@@ -47,6 +47,11 @@ export function countGame(save, g, end) {
   const k = ENDS.indexOf(end); if (k < 0 || !GAMES.includes(g)) return;
   save.gs = fixGs(save.gs); save.gs[g][k] = Math.min(COUNT_MAX, save.gs[g][k] + 1);
 }
+// 앞서 was 로 센 한 판을 end 로 고쳐 센다
+export function recountGame(save, g, was, end) {
+  const k = ENDS.indexOf(was); if (k < 0 || !ENDS.includes(end) || !GAMES.includes(g)) return;
+  save.gs = fixGs(save.gs); save.gs[g][k] = Math.max(0, save.gs[g][k] - 1); countGame(save, g, end);
+}
 
 // ---- 출석 도장 -------------------------------------------------------------------
 // att — n 모두 찍은 수 · d 마지막으로 찍은 날 · s 마지막으로 카드를 닫거나 찍은 날. 덤은 「모두 몇 번째인가」 로만 정해져 며칠 쉬어도 잃는 것이 없다

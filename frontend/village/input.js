@@ -6,7 +6,7 @@ import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit,
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
-import { askPlay, tableMate } from './feats/play.js';
+import { askPlay, tableMate, tableWait } from './feats/play.js';
 import { seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
 import { DOOR_FRONT } from './rules/house.js';
@@ -135,9 +135,9 @@ function doTool(tx, ty) {
   }
   return true;
 }
-// 조작 모드 차례 — 꾸미기 > 놀이(판을 펼쳐 두고 내가 낼 차례 — 그 글쇠는 feats/play.js 의 UI.playKey 가 먼저 쓴다) > 앉음 > 걷기. Space · E 는 꾸미는 동안
-// 보는 쪽 앞 칸의 가구를 집고(의자 앞이어도 앉지 않음 — 들고 있으면 아무것도 하지 않음), 앉은 동안은 놀이 탁자 맞은편에 사람이 있으면 같이 놀기, 없으면 일어서고,
-// 서 있으면 밭 · 쓸 거리 · 자리 차례로 앞의 것을 쓴다
+// 조작 모드 차례 — 꾸미기 > 놀이(판을 펼쳐 두고 두는 중 — 그 글쇠는 feats/play.js 의 UI.playKey 가 먼저 쓴다. 숫자는 내가 낼 차례에만) > 앉음 > 걷기. Space · E 는
+// 꾸미는 동안 보는 쪽 앞 칸의 가구를 집고(의자 앞이어도 앉지 않음 — 들고 있으면 아무것도 하지 않음), 앉은 동안은 놀이 탁자 맞은편에 사람이 있으면 같이 놀기(청하기
+// 카드가 떠 있는 동안은 아무것도 하지 않음), 없으면 일어서고, 서 있으면 밭 · 쓸 거리 · 자리 차례로 앞의 것을 쓴다
 const mode = () => (S.deco.on ? 'deco' : S.me.po ? 'sit' : 'walk');
 function actFront() {
   const m = mode();
@@ -145,7 +145,7 @@ function actFront() {
     if (!S.deco.hold && S.scene === SC.h && S.owner === S.sid) { const [mx, my] = meTile(), v = DIRV[S.me.dir]; decoClick(mx + v[0], my + v[1]); }
     return;
   }
-  if (m === 'sit') { const e = tableMate(); if (e) askPlay(e); else standUp(); return; }
+  if (m === 'sit') { const e = tableMate(); if (e) askPlay(e); else if (!tableWait()) standUp(); return; }
   const [tx, ty] = cursorTile();
   if (doTool(tx, ty)) return;
   const a = nearestAct(); if (a) { openAct(a.act); return; }

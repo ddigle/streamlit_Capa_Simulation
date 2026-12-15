@@ -11,7 +11,7 @@ import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
 import { dmInit, dmOn, dmAway, hearsDm, isBlocked, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
-import { askPlay, hearsPlay, playFold, playInit, playOn } from './feats/play.js';
+import { askPlay, hearsPlay, playFold, playInit, playOn, unseenPay } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
@@ -116,7 +116,7 @@ UI.emotes = () => {
 UI.hud = () => {
   const d = dayNow(); $('#hClock').textContent = clockText();
   $('#hDay').textContent = dayLabel(d) + '일 · ' + WEATHER_KO[weatherOf(d)];
-  $('#hCoin').textContent = S.save.coins.toLocaleString('ko-KR') + '원';
+  $('#hCoin').textContent = (S.save.coins - unseenPay()).toLocaleString('ko-KR') + '원';
 };
 UI.where = () => { const visit = S.owner && S.owner !== S.sid; $('#hWhere').textContent = sceneLabelOf(S.sceneKey) + (visit ? ' · 구경 중' : ''); };
 // 사람들 판 열고 닫기 — 닫으면 보던 1:1 대화도 닫혀, 단추로 다시 열면 사람들 쪽이다. 열면 펼친 놀이 판은 접힌다(곁 판은 한 번에 하나)
