@@ -1776,7 +1776,7 @@ a.capa-button {
   gap: 8px;
   font-size: 1.5rem;
 }
-/* 지금 st.dialog 머리 · 본문 자리 그대로(stlike Dialog 와 같은 잰 값) — 이 꼴을 쓰는 팝업은 .capa-dialog-sthead 를 단다(Guide). 머리 안쪽
+/* 지금 st.dialog 머리 · 본문 자리 그대로(공용 팝업 옛 겉 stl 과 같은 잰 값) — 이 꼴을 쓰는 팝업은 .capa-dialog-sthead 를 단다(Guide). 머리 안쪽
    21px(테두리 1 더해) · 제목 1.5rem 600 · 줄 높이 1.5 · 앞 아이콘 1.25rem 틈 0.5rem(제목 글 x 45.5 · y 22), 닫기 17px 단추 위 끝 맞춤
    (오른 21 · 위 22.8), 본문은 제목 줄 아래 20px · 안쪽 21px. */
 .capa-dialog-sthead .capa-dialog-head {

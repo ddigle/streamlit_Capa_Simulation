@@ -32,7 +32,7 @@ describe('첫 블록 자리 — 두 앱 장면 w12-fx12-1 r7(제목 글 124.5 ·
     const voc = read('screens/voc/index.tsx')
     expect(voc).not.toContain('<Heading')
     expect(voc).not.toContain('<Dialog')
-    expect(read('screens/voc/postDialog.tsx')).toMatch(/<Dialog title=\{texts\.new_post \?\? ''\}/)
+    expect(read('screens/voc/postDialog.tsx')).toMatch(/<Dialog look="stl" size="md" title=\{texts\.new_post \?\? ''\}/)
   })
 
   it('필요 단축 일정 블록 사이는 Streamlit 칸 사이 1rem, 누적 진척 상자는 테 1 + 안 여백 calc(1rem - 1px)', () => {

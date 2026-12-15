@@ -2,13 +2,12 @@
 // 값은 원본, 글은 서버가 준 표시명이다.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
-import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import type { Option } from './api.ts'
 
 const SEARCH = '찾기'
 const APPLY = '적용'
 const ALL = '전체'
-const CLOSE = '닫기'
 
 export function MultiPick(props: {
   label: string
@@ -108,10 +107,6 @@ export function MultiPick(props: {
 
 /** 조회 조건 「공정」 판 — 고른 뒤 「적용」 한 번(빈 선택 = 전체). */
 export function ProcessDialog(props: { options: Option[]; selected: readonly string[]; onClose: () => void; onApply: (values: string[]) => void }) {
-  // 연 동안만 서는 팝업 — 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog). 걷히면 연 자리로 초점.
-  const dialog = useModal(true)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
   const [draft, setDraft] = useState<string[]>([...props.selected])
   const [query, setQuery] = useState('')
   // 연 첫 그림에서 찾기 칸에 초점(지금 공용 공정 판 process_field.js) — 공용 팝업 거동이 팝업 칸에 둔 초점 뒤에 선다(효과 차례).
@@ -124,13 +119,13 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
   const shown = props.options.filter((option) => !query || option.text.toLowerCase().includes(query.toLowerCase()))
   const toggle = (value: string) => setDraft(order.filter((item) => (item === value ? !chosen.has(item) : chosen.has(item))))
   return (
-    <dialog
-      ref={dialog}
-      className="capa-dialog capa-dialog-small"
-      data-key="sidebar_process_dialog"
-      aria-labelledby={titleId}
+    <Dialog
+      look="ref"
+      size="sm"
+      open
+      title="공정"
       onClose={props.onClose}
-      {...MODAL_PROPS}
+      name="sidebar_process_dialog"
       onKeyDown={(event) => {
         // 찾기 칸이 받은 Esc 는 찾기 글이 있으면 글만 지우고 판은 둔다. 찾기 칸 밖(팝업 제목 · 공정 단추 등)에서 누른 Esc 는 글을 두고
         // 팝업을 닫는다(지금 process_field clearSearchOnEscape — event.target 이 찾기 칸일 때만. 두 앱 장면 esc-review F3).
@@ -139,46 +134,36 @@ export function ProcessDialog(props: { options: Option[]; selected: readonly str
         if (event.key === 'Escape' && query && event.target === search.current) {
           event.preventDefault()
           setQuery('')
-          return
         }
-        MODAL_PROPS.onKeyDown(event)
       }}
     >
-      <header className="capa-dialog-head">
-        <h2 id={titleId}>공정</h2>
-        <button type="button" className="capa-button" aria-label={CLOSE} onClick={props.onClose}>
-          <Icon name="close" />
+      <div className="capa-action-row">
+        <button type="button" className="capa-button capa-button-primary" data-key="sidebar_process_apply" onClick={() => props.onApply(draft)}>
+          <Icon name="check" />
+          {APPLY}
         </button>
-      </header>
-      <div className="capa-dialog-body">
-        <div className="capa-action-row">
-          <button type="button" className="capa-button capa-button-primary" data-key="sidebar_process_apply" onClick={() => props.onApply(draft)}>
-            <Icon name="check" />
-            {APPLY}
-          </button>
-          <button type="button" className="capa-button" onClick={() => setDraft([])}>
-            {ALL}
-          </button>
-        </div>
-        <input ref={search} className="capa-input" aria-label={SEARCH} placeholder={SEARCH} value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div className="capa-process-tiles">
-          {shown.map((option) => {
-            const value = String(option.value)
-            return (
-              <button
-                key={value}
-                type="button"
-                className="capa-process-tile"
-                aria-pressed={chosen.has(value)}
-                data-value={value}
-                onClick={() => toggle(value)}
-              >
-                {option.text}
-              </button>
-            )
-          })}
-        </div>
+        <button type="button" className="capa-button" onClick={() => setDraft([])}>
+          {ALL}
+        </button>
       </div>
-    </dialog>
+      <input ref={search} className="capa-input" aria-label={SEARCH} placeholder={SEARCH} value={query} onChange={(event) => setQuery(event.target.value)} />
+      <div className="capa-process-tiles">
+        {shown.map((option) => {
+          const value = String(option.value)
+          return (
+            <button
+              key={value}
+              type="button"
+              className="capa-process-tile"
+              aria-pressed={chosen.has(value)}
+              data-value={value}
+              onClick={() => toggle(value)}
+            >
+              {option.text}
+            </button>
+          )
+        })}
+      </div>
+    </Dialog>
   )
 }

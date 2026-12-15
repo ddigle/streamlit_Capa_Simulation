@@ -5,27 +5,20 @@
 // 두 번째 열기부터는 받는 동안 앞서 받은 목록을 흐리게 먼저 보이고(0.3초 뒤 0.33 — 화면 낡음 흐림과 같은 표지) 받으면 갈아 끼운다
 // (개편 reload-look (가)) — 흐린 목록은 aria-busy 이고 고르기를 받지 않는다(남이 바꿨을 낡은 이름을 적용하지 않게). 처음 열기는
 // 앞 목록이 없어 「불러오는 중…」.
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
-import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
 
-// 짜임 · 여닫기 · 초점 · 가림막 누름은 공용 팝업 부품(ui/kit/Dialog — 옛 겉 home, 꼴 바뀜 0). 팝업은 HOME 뿌리의 낡음 흐림(data-stale='parts')을
-// 받지 않고(capa-stale-keep — 맏칸 팝업은 흐리지 않음 그대로), 안의 제 표지 칸(다시 여는 프리셋 목록)만 제대로 흐린다.
-function Modal(props: { open: boolean; title: string; icon: string; size: 'large' | 'small'; name: string; children: ReactNode }) {
-  const close = () => homeStore.getState().close()
-  return (
-    <KitDialog look="home" title={props.title} icon={props.icon} open={props.open} onClose={close} dataSize={props.size} name={props.name}>
-      {props.children}
-    </KitDialog>
-  )
-}
+// 팝업은 공용 팝업 부품(옛 겉 home) — HOME 뿌리의 낡음 흐림(data-stale='parts')을 받지 않고(capa-stale-keep — 맏칸 팝업은 흐리지 않음 그대로),
+// 안의 제 표지 칸(다시 여는 프리셋 목록)만 제대로 흐린다.
+const close = () => homeStore.getState().close()
 
 function tileIcon(enabled: boolean, marked: boolean): string {
   if (enabled) return 'check'
@@ -161,15 +154,15 @@ export function ProcessFilterDialog(props: { open: boolean; source: Source; view
   const query = useProcessFilter(props.source, props.view, props.open)
   const data = query.data?.blocks[`${SCREEN}/process_filter`] as ProcessFilter | undefined
   return (
-    <Modal open={props.open} title="공정 필터" icon="filter_alt" size="large" name="home_process_filter_dialog">
+    <Dialog look="home" size="lg" open={props.open} title="공정 필터" icon="filter_alt" onClose={close} name="home_process_filter_dialog">
       {data ? (
-        <ProcessPicker data={data} onApplied={() => homeStore.getState().close()} />
+        <ProcessPicker data={data} onApplied={close} />
       ) : query.isError ? (
         <p className="capa-caption">공정 목록을 받지 못했습니다.</p>
       ) : (
         <p className="capa-caption">불러오는 중…</p>
       )}
-    </Modal>
+    </Dialog>
   )
 }
 
@@ -192,7 +185,15 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
   // 앞서 받은 목록을 둔 채 다시 받는 중(두 번째 열기부터).
   const stale = staleMark(query)
   return (
-    <Modal open={props.open} title={presets?.title ?? '주요공정 히트맵'} icon="dataset" size="small" name="home_key_process_dialog">
+    <Dialog
+      look="home"
+      size="sm"
+      open={props.open}
+      title={presets?.title ?? '주요공정 히트맵'}
+      icon="dataset"
+      onClose={close}
+      name="home_key_process_dialog"
+    >
       {query.isError ? (
         <p className="capa-caption">프리셋 목록을 받지 못했습니다.</p>
       ) : !presets ? (
@@ -228,6 +229,6 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
           ))}
         </div>
       )}
-    </Modal>
+    </Dialog>
   )
 }

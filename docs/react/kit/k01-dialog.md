@@ -5,9 +5,10 @@
 - **짜임**: 머리(아이콘 · 제목 · 작업 줄 · 닫기 그림) → 몸(굴림은 몸 안에서만) → 아래 작업 줄(붙박이). 붙여넣기 · 양식 창만 작업
   단추가 제목 옆(왼쪽 「적용」 · 그 오른쪽 「양식 다운로드」), 그 밖 팝업은 아래 줄 · 주 단추 앞(왼쪽).
 - **변형**: `size` sm · md · lg · full(`--c-dialog-w-*` — 값은 규칙집 4장 「팝업 폭」), `kind` form · picker · paste · confirm · viewer,
-  `actions` · `footer` 슬롯, `onEnter`, 이름표(`name` · `testId`). 붙여넣기 창은 `kind` paste + 손잡이 · 기억 칸(`sizeKey`).
-- **탈출구(옮기는 동안만)**: 옛 겉 `look` 과 함께만 — 폭 · 옛 크기 표지 · 넓은 창 · 닫기 이름 · Esc 먼저 받기(keydown). 부르는 곳은 장부,
-  배관 `DialogBox` 는 `ui/kit` 안.
+  `actions` · `footer` 슬롯, `onEnter`, 이름표(`name` · `testId`), 고정 제목 id `titleId`, 숨었다 돌아오면 다시 열기 `staysOpen`(열림을 바깥이
+  쥔 팝업), 굴린 자리 기억 `scroll`(글을 읽는 팝업). 붙여넣기 창은 `kind` paste + 손잡이 · 기억 칸(`sizeKey`).
+- **탈출구(옮기는 동안만)**: 옛 겉 `look` 과 함께만 — 단계 밖 폭 · 닫기 이름 · Esc 먼저 받기(keydown). 크기는 옛 겉도 `size` 하나(그 자리 지금
+  폭 · 표지로 풀림). 부르는 곳은 장부, 배관 `DialogBox` 는 `ui/kit` 안.
 - **해도 되는 맞춤**: 몸 안 짜임 · 자리 잡기.
 - **상태**: 받는 중 = 몸 흐림, 못 그림 = 데이터 Error 마크, 결과 글 = 알림창(팝업 안 결과 상자 없음).
 - **동작**: 여닫기 · 초점은 `ui/modal.ts`(열면 팝업 칸, Esc · 가림막 누름 · 닫기로 닫힘, 닫으면 연 자리로). 한 번에 하나. 팝업 안
@@ -18,5 +19,5 @@
   기억은 `pasteSize.ts`.
 - **토큰**: `--c-dialog-w-{sm,md,lg}` · `-gutter` · `-top` · `-pad` · `-gap` · `-radius` · `-shadow` · `-bg` · `-title-size` · `-title-weight` · `-close`, `--c-paste-*`.
 - **안 되는 맞춤**: 화면 CSS 로 머리 높이 · 여백 · 제목 크기 · 닫기 꼴 · 모서리 바꾸기, 화면이 제 `<dialog>` 짓기, 몸 안 설명 글.
-- **지금 벌**: 옛 겉 일곱(`DIALOG_LOOKS`) — 껍데기 여섯은 감싸개, 붙여넣기 창 다섯은 `PasteWindow`.
-  손 `<dialog>` 여섯(장부 `NOT_MOVED_YET`)과 창 안 확인 넷 · 떠나기 확인 하나는 ③ 몫.
+- **지금 벌**: 손 `<dialog>` · 껍데기 0 — 모두 이 부품을 바로 부른다. 옛 겉 열둘(`DIALOG_LOOKS`)과 그것으로 여는 자리는 장부
+  `LEGACY_LOOK_CALLERS`(화면마다 겉을 걷을 때 줄을 지움). 창 안 확인 넷 · 떠나기 확인 둘은 ③ 남음.

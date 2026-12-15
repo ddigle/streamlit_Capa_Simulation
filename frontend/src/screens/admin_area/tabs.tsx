@@ -6,8 +6,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { AlertNote, Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
-import { Button, Dialog, flash, flashNote, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
+import { Button, flash, flashNote, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
 import { seedOf, staleSeed, type SeedValue } from './noticeSeed.ts'
 import { RowEditor, sendableRows, useEditorRows, type EditColumn, type Row } from './RowEditor.tsx'
 import type { LocalBand } from '../../grid/view/EditGrid.tsx'
@@ -110,10 +112,12 @@ function PasteDialog(props: { paste: Paste; template: string; templateName: stri
     } else flash(answer.message, 'info')
   }
   return (
-    <Dialog
+    // 공용 붙여넣기 창(옛 겉 adm) — 글 칸 밖 높이는 확인 체크까지.
+    <PasteWindow
+      look="adm"
       title={paste.title}
       onClose={props.onClose}
-      size="paste"
+      last=".adm-paste-confirm"
       actions={
         <>
           <Button
@@ -139,7 +143,7 @@ function PasteDialog(props: { paste: Paste; template: string; templateName: stri
         <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
         <span>{paste.confirm}</span>
       </label>
-    </Dialog>
+    </PasteWindow>
   )
 }
 
@@ -796,7 +800,7 @@ export function NoticeTab(props: { blocks: Blocks }) {
         </Notice>
       ) : null}
       {pending ? (
-        <Dialog title={notice.confirm_title} onClose={() => setPending(null)}>
+        <Dialog look="adm" open title={notice.confirm_title} onClose={() => setPending(null)}>
           <p className="adm-caption">{pending.confirm}</p>
           <div className="adm-row">
             <Button label={notice.send} icon="campaign" kind="primary" name="notice_admin_confirm" onClick={submit} />

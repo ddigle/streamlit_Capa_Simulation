@@ -18,7 +18,8 @@ import type { TableBlock } from '../../api/types.ts'
 import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { Caption, Dialog, Help, Notice as Place, Spinner, StButton } from '../../ui/stlike/stlike.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Caption, Help, Notice as Place, Spinner, StButton } from '../../ui/stlike/stlike.tsx'
 import { needsDiscard, useScenarioEdits } from '../../api/scenarioEdits.ts'
 import { asTable, DISCARD_REFUSAL, errorText, goToScreen, loadRevision, SCREEN } from './common.ts'
 import { ListGrid } from './ListGrid.tsx'
@@ -238,7 +239,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
           {failure ? <Place kind="error">{failure}</Place> : null}
         </div>
       ) : null}
-      <Dialog title={texts.check_wide ?? '넓게 보기'} width="large" open={wide !== null} onClose={() => setWide(null)} name="input_check_wide">
+      <Dialog look="stl" size="lg" title={texts.check_wide ?? '넓게 보기'} open={wide !== null} onClose={() => setWide(null)} name="input_check_wide">
         {wideView.data ? (
           <>
             <Caption>{wideView.data.caption}</Caption>

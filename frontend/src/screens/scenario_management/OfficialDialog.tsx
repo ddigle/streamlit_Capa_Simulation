@@ -5,7 +5,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { postJson, useOfficialPreview, type Notice, type OfficialView } from '../../api/scenarioMgmt.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Caption, Checkbox, Dialog, Notice as Place, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Caption, Checkbox, Notice as Place, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, splitIcon } from './common.ts'
 
 export function OfficialDialog(props: {
@@ -19,7 +20,7 @@ export function OfficialDialog(props: {
   const data = preview.data
   if (!target) return null
   return (
-    <Dialog title={texts.official_title ?? '공식버전 지정'} width="medium" open onClose={props.onClose} name="scenario_official_dialog">
+    <Dialog look="stl" size="md" title={texts.official_title ?? '공식버전 지정'} open onClose={props.onClose} name="scenario_official_dialog">
       {preview.isError ? <Place kind="error">{errorText(preview.error)}</Place> : null}
       {data ? (
         // 팝업이 다시 읽은 대상(지금 공식 번호가 바뀌면 새 대상)마다 폼을 새로 세운다 — 입력 칸은 그 대상의 기본값에서 선다.

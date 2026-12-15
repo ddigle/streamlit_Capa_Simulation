@@ -3,9 +3,10 @@
 // 따로 바꾸지 못함). look 은 옮기는 동안만 쓰는 옛 겉 이름이다 — 그 자리 지금 꼴(짜임 · 클래스)을 그대로 그려 꼴 바뀜 0 으로 한 벌에 모으고
 // (KPI 카드 · 옆 판 선례), 옛 겉과 함께만 탈출구(LegacyDialogProps — 폭 · 옛 크기 표지 · Esc 먼저 받기 …)가 열린다. 겉 입힘(규격 ④)에서
 // 'kit' 하나로 걷는다. 부품 안 배관(손잡이 꼬리 · 상자 ref)은 DialogBox — ui/kit 안에서만(kitCoverage 그물).
-import { createContext, useContext, useId, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Icon } from '../Icon.tsx'
 import { MODAL_PROPS, useModal } from '../modal.ts'
+import { useScrollMemory, type ScrollMemory } from './scrollMemory.ts'
 import './dialog.css'
 
 /** 크기 단계 — 화면이 고르는 폭(규격 값은 부품 토큰 --c-dialog-w-*). */
@@ -14,7 +15,12 @@ export type DialogSize = 'sm' | 'md' | 'lg' | 'full'
 export type DialogKind = 'form' | 'picker' | 'paste' | 'confirm' | 'viewer'
 /** 겉 — kit = 규격 겉. 나머지는 옮기는 동안만 쓰는 옛 겉(규격 ④ 에서 걷는다). */
 export type DialogLook = 'kit' | LegacyLook
-export type LegacyLook = 'stl' | 'stc' | 'st' | 'adm' | 'home' | 'shk' | 'paste'
+export type LegacyLook = 'stl' | 'stc' | 'st' | 'adm' | 'home' | 'shk' | 'paste' | 'ref' | 'guide' | 'eq' | 'calc' | 'hs'
+
+/** 옛 겉의 크기 단계 — 그 자리 CSS 가 읽는 표지(data-size · 뿌리 · 몸 클래스)나 그 자리 폭. 부르는 쪽은 규격과 같은 단계 이름(size)만 준다. */
+type LegacySize = { data?: string; width?: string; root?: string; body?: string }
+/** st.dialog 세 폭 — 값은 바깥 틀 CSS 의 단계 이름(--capa-dialog-w-*), 좁은 창에서는 양옆 14px 안으로. */
+const stlWidth = (name: 'small' | 'medium' | 'large') => ({ width: `min(var(--capa-dialog-w-${name}), calc(100vw - 28px))` })
 
 type Skin = {
   root: string
@@ -27,9 +33,13 @@ type Skin = {
   actions?: string
   actionsAlways?: boolean
   close: string
+  /** 닫기 단추에 이름 풍선(브라우저 title)을 다는 겉. */
+  closeTitle?: boolean
   /** 닫기 그림 — x: 규격 선 그림, stl: 지금 st.dialog 번들 그림, icon: 아이콘 글꼴 close. */
   glyph: 'x' | 'stl' | 'icon'
   body: string
+  /** 몸 글 언어 — 문서 언어와 다른 겉만. */
+  bodyLang?: string
   /** 몸 내용이 없을 때도 몸 칸을 그리나. */
   bodyWhenEmpty: boolean
   foot?: string
@@ -39,6 +49,9 @@ type Skin = {
   escape: 'own' | 'native'
   /** 닫기 단추 — call: onClose 를 부름, dialog: 브라우저 close()(close 사건으로 onClose). */
   closeVia: 'call' | 'dialog'
+  sizes?: Partial<Record<DialogSize, LegacySize>>
+  /** 종류가 붙여넣기(paste)일 때의 크기 표지. */
+  pasteSize?: string
 }
 
 const SKINS: Record<DialogLook, Skin> = {
@@ -72,6 +85,7 @@ const SKINS: Record<DialogLook, Skin> = {
     mount: 'open',
     escape: 'own',
     closeVia: 'call',
+    sizes: { sm: stlWidth('small'), md: stlWidth('medium'), lg: stlWidth('large') },
   },
   stc: {
     root: 'stc-dialog',
@@ -87,6 +101,7 @@ const SKINS: Record<DialogLook, Skin> = {
     mount: 'open',
     escape: 'native',
     closeVia: 'call',
+    sizes: { sm: { data: 'small' }, lg: { data: 'large' } },
   },
   st: {
     root: 'capa-st-dialog',
@@ -101,6 +116,7 @@ const SKINS: Record<DialogLook, Skin> = {
     mount: 'frame',
     escape: 'native',
     closeVia: 'dialog',
+    sizes: { md: { data: 'medium' }, lg: { data: 'large' } },
   },
   adm: {
     root: 'adm-dialog',
@@ -115,6 +131,7 @@ const SKINS: Record<DialogLook, Skin> = {
     mount: 'frame',
     escape: 'own',
     closeVia: 'call',
+    pasteSize: 'paste',
   },
   home: {
     root: 'capa-dialog capa-home-dialog capa-stale-keep',
@@ -128,6 +145,7 @@ const SKINS: Record<DialogLook, Skin> = {
     mount: 'frame',
     escape: 'native',
     closeVia: 'call',
+    sizes: { sm: { data: 'small' }, lg: { data: 'large' } },
   },
   shk: {
     root: 'capa-dialog',
@@ -142,6 +160,11 @@ const SKINS: Record<DialogLook, Skin> = {
     mount: 'frame',
     escape: 'native',
     closeVia: 'call',
+    sizes: {
+      // 손 팝업 small 꼴 — 공용 이름(틀 500 · iX 겉 sm 480 — 4장 「팝업 폭」), 좁은 창 양옆 16px(다른 손 팝업 small 과 같은 값).
+      sm: { width: 'min(var(--capa-dialog-w-form), calc(100vw - 32px))' },
+      md: stlWidth('medium'),
+    },
   },
   paste: {
     root: 'capa-dialog capa-paste-dialog',
@@ -153,6 +176,75 @@ const SKINS: Record<DialogLook, Skin> = {
     close: 'capa-button capa-dialog-close',
     glyph: 'icon',
     body: 'capa-dialog-body',
+    bodyWhenEmpty: true,
+    mount: 'frame',
+    escape: 'native',
+    closeVia: 'call',
+  },
+  ref: {
+    root: 'capa-dialog',
+    head: 'capa-dialog-head',
+    headTag: 'header',
+    icon: 'none',
+    close: 'capa-button',
+    glyph: 'icon',
+    body: 'capa-dialog-body',
+    bodyWhenEmpty: true,
+    mount: 'frame',
+    escape: 'native',
+    closeVia: 'call',
+    sizes: { sm: { root: 'capa-dialog-small' }, lg: { root: 'capa-dialog-large', body: 'capa-step-body' } },
+  },
+  guide: {
+    root: 'capa-dialog capa-dialog-st capa-dialog-sthead capa-guide-dialog',
+    head: 'capa-dialog-head',
+    headTag: 'header',
+    icon: 'none',
+    close: 'capa-dialog-close',
+    glyph: 'icon',
+    body: 'capa-dialog-body',
+    bodyWhenEmpty: true,
+    mount: 'frame',
+    escape: 'native',
+    closeVia: 'call',
+  },
+  eq: {
+    root: 'capa-dialog capa-dialog-st eq-dialog',
+    head: 'capa-dialog-head',
+    headTag: 'header',
+    icon: 'gap',
+    close: 'capa-dialog-close',
+    closeTitle: true,
+    glyph: 'icon',
+    body: 'capa-dialog-body',
+    bodyWhenEmpty: true,
+    mount: 'frame',
+    escape: 'native',
+    closeVia: 'call',
+  },
+  // 공용 공정 판 — 몸은 ko(지금 판 부품 뿌리 process_field.html <div class="capa-proc-root" lang="ko">, 머리는 st.dialog — 문서 en).
+  calc: {
+    root: 'capa-dialog calc-picker',
+    head: 'capa-dialog-head calc-picker-title',
+    headTag: 'header',
+    icon: 'span',
+    close: 'calc-picker-close',
+    glyph: 'icon',
+    body: 'calc-picker-body',
+    bodyLang: 'ko',
+    bodyWhenEmpty: true,
+    mount: 'frame',
+    escape: 'native',
+    closeVia: 'call',
+  },
+  hs: {
+    root: 'capa-dialog hs-dialog',
+    head: 'capa-dialog-head hs-dialog-head',
+    headTag: 'header',
+    icon: 'gap',
+    close: 'hs-icon-button',
+    glyph: 'icon',
+    body: 'capa-dialog-body hs-dialog-body',
     bodyWhenEmpty: true,
     mount: 'frame',
     escape: 'native',
@@ -229,6 +321,7 @@ function Title(props: { skin: Skin; icon: string | null | undefined; title: Reac
 
 type FrameProps = {
   look?: DialogLook | undefined
+  size?: DialogSize | undefined
   title: ReactNode
   titleId: string
   icon?: string | null | undefined
@@ -251,6 +344,8 @@ function DialogFrame(props: FrameProps) {
   const Head = skin.headTag
   const actions = skin.actions && (skin.actionsAlways || props.actions != null) ? <div className={skin.actions}>{props.actions}</div> : null
   const hasBody = props.children != null
+  const sized = props.size ? skin.sizes?.[props.size] : undefined
+  const closeLabel = props.closeLabel ?? '닫기'
   const footer = props.footer != null ? skin.foot ? <div className={skin.foot}>{props.footer}</div> : props.footer : null
   return (
     <>
@@ -259,12 +354,12 @@ function DialogFrame(props: FrameProps) {
           <Title skin={skin} icon={props.icon} title={props.title} />
         </h2>
         {actions}
-        <button type="button" className={skin.close} aria-label={props.closeLabel ?? '닫기'} onClick={props.onCloseButton}>
+        <button type="button" className={skin.close} aria-label={closeLabel} title={skin.closeTitle ? closeLabel : undefined} onClick={props.onCloseButton}>
           <CloseGlyph glyph={skin.glyph} />
         </button>
       </Head>
       {hasBody || skin.bodyWhenEmpty ? (
-        <div className={skin.body}>
+        <div className={sized?.body ? `${skin.body} ${sized.body}` : skin.body} lang={skin.bodyLang}>
           {props.showBody ? props.children : null}
           {skin.foot ? null : footer}
         </div>
@@ -290,6 +385,12 @@ type DialogVariant = {
   /** 칸 하나짜리 팝업의 주 동작 — 그 칸에서 Enter(한글 조합 · 확인창은 밖). */
   onEnter?: (() => void) | undefined
   children?: ReactNode
+  /** 고정 제목 id — 바깥에서 제목을 가리키는 팝업만(없으면 부품이 짓는다). */
+  titleId?: string | undefined
+  /** 열림을 바깥 상태가 쥔 팝업 — 화면 탭을 옮겨 이 화면이 숨어(<Activity hidden>) 닫힌 것은 닫기(onClose)로 읽지 않고, 돌아오면 다시 연다. */
+  staysOpen?: boolean | undefined
+  /** 굴린 자리 기억 — 다시 열면 마지막으로 굴린 자리부터(글을 읽는 팝업). */
+  scroll?: ScrollMemory | undefined
   /** 이름표 — 지금 앱 위젯 열쇠(data-key) · 시험 표지(data-testid). 겉이 아니다. */
   name?: string | undefined
   testId?: string | undefined
@@ -298,12 +399,8 @@ type DialogVariant = {
 /** 옮기는 동안만 여는 탈출구 — 옛 겉(look)과 함께만 쓰고, 부르는 곳은 장부(kitCoverage LEGACY_LOOK_CALLERS)에 묶인다. 겉 입힘(④)에서 걷는다. */
 type LegacyHatches = {
   look: LegacyLook
-  /** 그 자리 지금 폭(인라인 width · max-width — 낱값은 옛 겉에서만). */
+  /** 크기 단계 밖 그 자리 폭(인라인 width · max-width — 창 폭을 따라 넓히는 팝업). */
   width?: string | undefined
-  maxWidth?: string | undefined
-  /** 옛 겉의 크기 표지(data-size)와 넓은 창 표지(data-wide) — 그 자리 CSS 가 읽는다. */
-  dataSize?: string | undefined
-  wide?: boolean | undefined
   /** 닫기 그림 이름을 지금 앱 글로(서버 글 「닫기」 등). */
   closeLabel?: string | undefined
   /** 키를 먼저 받는 자리 — Esc 를 먼저 받는 곳(찾기 글 지우기 등)은 keydown 을 preventDefault() 해 막는다: 팝업 키(modalKeyDown)로 가지
@@ -340,11 +437,23 @@ export function Dialog(props: DialogProps | LegacyDialogProps) {
 export function DialogBox(props: BoxProps) {
   const look = props.look ?? 'kit'
   const skin = SKINS[look]
+  const sized = look === 'kit' || !props.size ? undefined : skin.sizes?.[props.size]
+  const { staysOpen } = props
+  // 숨어 닫힌 것인가 — useModal 이 걷히며 닫는 것보다 먼저 적는다(효과 차례 그대로 걷힌다). 다시 보이면 useModal 이 다시 연다.
+  const hiding = useRef(false)
+  useEffect(() => {
+    hiding.current = false
+    return () => {
+      hiding.current = true
+    }
+  }, [])
   const specimen = useContext(Specimen) && look === 'kit'
   const elementRef = useModal(props.open && !specimen)
+  useScrollMemory(elementRef, props.scroll)
   const { dialogRef } = props
   // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
+  const ownTitleId = useId()
+  const titleId = props.titleId ?? ownTitleId
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     props.onKeyDown?.(event)
     // 먼저 받은 자리(옛 겉 onKeyDown · 안쪽 칸)가 이미 막은 키는 팝업 몫이 아니다 — Enter 주 동작 · 팝업 키(되풀이 Esc 막음 · Tab 돌리기)로
@@ -360,7 +469,8 @@ export function DialogBox(props: BoxProps) {
   // 안쪽 <dialog>(표 전체 화면 · 기간 판)의 close · cancel 은 브라우저에서는 번지지 않지만 React 나무를 따라 이리로 올라온다 — 이 팝업
   // 자신의 것만 받는다(안쪽을 닫았는데 바깥 팝업까지 닫히지 않게). 안쪽 cancel 의 기본 동작도 막지 않는다.
   const onClose = (event: SyntheticEvent<HTMLDialogElement>) => {
-    if (event.target === event.currentTarget) props.onClose()
+    if (event.target !== event.currentTarget || (staysOpen && hiding.current)) return
+    props.onClose()
   }
   const onCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     if (event.target !== event.currentTarget) return
@@ -373,6 +483,7 @@ export function DialogBox(props: BoxProps) {
   const frame = (
     <DialogFrame
       look={look}
+      size={props.size}
       title={props.title}
       titleId={titleId}
       icon={props.icon}
@@ -386,14 +497,14 @@ export function DialogBox(props: BoxProps) {
       {props.children}
     </DialogFrame>
   )
+  const width = props.width ?? sized?.width
   const box = {
-    className: skin.root,
-    'data-size': look === 'kit' ? (props.size ?? 'md') : props.dataSize,
+    className: sized?.root ? `${skin.root} ${sized.root}` : skin.root,
+    'data-size': look === 'kit' ? (props.size ?? 'md') : props.kind === 'paste' && skin.pasteSize ? skin.pasteSize : sized?.data,
     'data-kind': look === 'kit' ? (props.kind ?? 'form') : props.kind,
-    'data-wide': props.wide || undefined,
     'data-key': props.name,
     'data-testid': props.testId,
-    style: props.width || props.maxWidth ? { width: props.width, maxWidth: props.maxWidth } : undefined,
+    style: width ? { width, maxWidth: props.width } : undefined,
   }
   if (specimen) {
     // 견본 — 모달 여닫기 · 가림막 없이 제자리에 열린 채(같은 짜임 · 같은 겉).

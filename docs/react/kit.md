@@ -41,7 +41,7 @@
 
 | 갈래(하위 문서) | 부품 | 지금 단계 |
 |---|---|---|
-| [K1 팝업 · 확인창 · 붙여넣기 창](kit/k01-dialog.md) | `ui/kit/Dialog` · `ConfirmDialog` · `PasteWindow` | ② 끝 · 붙여넣기 창 다섯 ③ 끝 · 손 팝업 여섯 ③ 남음 |
+| [K1 팝업 · 확인창 · 붙여넣기 창](kit/k01-dialog.md) | `ui/kit/Dialog` · `ConfirmDialog` · `PasteWindow` | ② 끝 · 팝업 ③ 끝 · 확인창 자리 ③ 남음 |
 | [K2 편집 표](kit/k02-edit-grid.md) · [K3 읽기 표](kit/k03-data-table.md) · [K4 그림 틀](kit/k04-figure-frame.md) | 견본 짜임(`dev/kitSpecimen.css`) | ① 초안 |
 | [K5 단추 · 작업 줄 · 저장 줄](kit/k05-button.md) | `ui/kit/Button`(작업 줄 · 저장 줄은 견본) | ① 초안 · 단추 정의는 장부로 묶음 |
 | [K6 고르기 · 입력 칸](kit/k06-fields.md) · [K7 탭](kit/k07-tabs.md) · [K8 옆 판](kit/k08-side-pane.md) · [K9 상태 그릇](kit/k09-state-box.md) | 견본 짜임 | ① 초안 |
@@ -66,9 +66,9 @@
 
 | # | 그물 | 어디 | 지금 |
 |---|---|---|---|
-| N1 | 부품 정의 — 팝업 껍데기는 감싸개뿐, 단추 부품 정의 · 옛 겉 탈출구를 쓰는 곳은 장부 밖에 새로 없음 | `ui/kit/kitCoverage.test.ts` | 걸림 |
+| N1 | 부품 정의 — 팝업 껍데기는 짓지 않음, 단추 부품 정의 · 옛 겉으로 여는 팝업은 장부 밖에 새로 없음 | `ui/kit/kitCoverage.test.ts` | 걸림 |
 | N2 | CSS 뿌리 · 덮기 — 팝업 뿌리 이름(…-dialog) 장부 밖 금지, 화면은 `kit-…` · `--c-…` 를 못 덮음 | 같은 곳 | 걸림 |
-| N3 | 원소 자리 — `<dialog>` 는 공용 부품 + 장부(손 팝업 · 제목 줄 없는 판 · 전체 화면 표), 붙여넣기 창 다섯은 `PasteWindow` · 손잡이는 공용 부품에만 | 같은 곳 · `ui/modalCoverage.test.ts` | 걸림 |
+| N3 | 원소 자리 — `<dialog>` 는 공용 부품 + 제목 줄 없는 판 · 전체 화면 표, 붙여넣기 창 다섯은 `PasteWindow` · 손잡이는 공용 부품에만 | 같은 곳 · `ui/modalCoverage.test.ts` | 걸림 |
 | N4 | 낱값 치수 — 공용 부품 CSS 는 부품 크기 값(`--c-*`) 밖 px · rem 낱값 금지 | 같은 곳 | 걸림 |
 | N5 | 들이기 — 옮김이 끝난 옛 모음을 다시 들이지 못함 | — | ⑥ 때 |
 | N6 | 그림 — 새 화면 그림 창구 · 견본 하나 | — | K4 때 |

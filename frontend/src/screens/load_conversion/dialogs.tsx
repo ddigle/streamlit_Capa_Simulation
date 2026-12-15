@@ -1,9 +1,9 @@
 // Purpose: 생산 계획 팝업 둘 — 「Excel 붙여넣기 · PKG PLAN/수율」(공용 붙여넣기 창 — 제목 옆 적용 단추(빈 동안 잠금 + 까닭 풍선) · 「CSV 양식 다운로드」 · 글 칸 · 창 크기 손잡이)와 「가상 제품 등록」(medium — 버려질 편집 값 줄 · 기준 제품 · 제품정보 · Stack · 등록 · 이 편집본에서 등록한 목록).
 // 거부 글은 창 안에 그리지 않고 알림창 · Alarm 으로 낸다(지금 refuse_paste). 한 번에 하나 · Esc · 바깥 누름으로 닫힌다.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help } from '../../ui/Tip.tsx'
-import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import {
   pasteTable,
@@ -36,23 +36,6 @@ export function useForgetOnHide(forget: () => void): void {
       hidden.current = true
     }
   }, [])
-}
-
-/** 연 동안만 서는 팝업(지금 st.dialog) — 짜임 · 여닫기 · 초점 · 가림막 누름은 공용 팝업 부품(ui/kit/Dialog — 옛 겉 st, 꼴 바뀜 0).
- *  걷히면 연 자리로 초점. 닫기 단추는 브라우저 close() 로 닫아 close 사건에서 onClose 를 받는다. */
-export function Modal(props: {
-  title: string
-  size: 'medium' | 'large'
-  onClose: () => void
-  children: ReactNode
-  dataKey?: string
-  closeLabel?: string
-}) {
-  return (
-    <KitDialog look="st" title={props.title} open onClose={props.onClose} dataSize={props.size} name={props.dataKey} closeLabel={props.closeLabel}>
-      {props.children}
-    </KitDialog>
-  )
 }
 
 export function PasteDialog(props: {
@@ -98,7 +81,6 @@ export function PasteDialog(props: {
       title={texts.pasteTitle[table]}
       onClose={props.onClose}
       name={`paste_${table}`}
-      dataSize="large"
       closeLabel={texts.close}
       actions={
         <>
@@ -187,7 +169,7 @@ export function VirtualProductDialog(props: {
   }
 
   return (
-    <Modal title={texts.virtualTitle} size="medium" onClose={props.onClose} dataKey="virtual_product" closeLabel={texts.close}>
+    <Dialog look="st" size="md" title={texts.virtualTitle} open onClose={props.onClose} name="virtual_product" closeLabel={texts.close}>
       {options && !options.options.length ? (
         <p className="capa-st-caption capa-st-caption-help">
           {texts.virtualEmpty}
@@ -270,6 +252,6 @@ export function VirtualProductDialog(props: {
           </div>
         </>
       ) : null}
-    </Modal>
+    </Dialog>
   )
 }

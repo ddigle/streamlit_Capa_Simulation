@@ -9,14 +9,14 @@
 // 행도 저장에는 그대로 든다. 가정 설비 시나리오는 잠긴 읽기 표(「Cut-off 잠김」 + 풍선), 저장 등급 밖이면 잠김 표지 없이 값만(두 꼴 모두
 // 「표 보기」 없음 — 읽기 표는 지금 st.dataframe 막대: 칸 보이기 · CSV · 찾기).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import { invalidateSharedData } from '../../api/queries.ts'
 import type { CellValue } from '../../grid/core/format.ts'
 import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
 import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { Icon } from '../../ui/Icon.tsx'
-import { MODAL_PROPS, useModal } from '../../ui/modal.ts'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { Help, Tipped } from '../../ui/Tip.tsx'
 import { narrowed, viewButton } from '../../ui/tableView.ts'
@@ -75,10 +75,6 @@ function newDraft(data: CutoffPayload): Draft {
 }
 
 export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
-  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
-  const dialog = useModal(props.open)
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
   const queryClient = useQueryClient()
   const cutoff = useCutoff(props.open)
   const data = cutoff.data
@@ -227,120 +223,111 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
   ) : null
 
   return (
-    <dialog
-      ref={dialog}
-      className="capa-dialog capa-dialog-st eq-dialog"
-      data-key="equipment_settings_dialog"
-      aria-labelledby={titleId}
+    <Dialog
+      look="eq"
+      open={props.open}
+      title={data?.title ?? TEXT.settings}
+      icon="settings"
+      closeLabel={TEXT.close}
       onClose={close}
-      {...MODAL_PROPS}
+      name="equipment_settings_dialog"
     >
-      <header className="capa-dialog-head">
-        <h2 id={titleId}>
-          <Icon name="settings" /> {data?.title ?? TEXT.settings}
-        </h2>
-        <button type="button" className="capa-dialog-close" aria-label={TEXT.close} title={TEXT.close} onClick={close}>
-          <Icon name="close" />
-        </button>
-      </header>
-      <div className="capa-dialog-body">
-        <h4 className="eq-heading">
-          {heading.icon ? <Icon name={heading.icon} /> : null}
-          <span>{heading.text}</span>
-        </h4>
-        {cutoff.isError ? <p className="eq-error">{TEXT.failed}</p> : null}
-        {editable && data?.missing_text ? (
-          <div className="eq-flash" data-kind="warning">
-            <StrongWord text={data.missing_text} word={data.missing_strong ?? null} />
+      <h4 className="eq-heading">
+        {heading.icon ? <Icon name={heading.icon} /> : null}
+        <span>{heading.text}</span>
+      </h4>
+      {cutoff.isError ? <p className="eq-error">{TEXT.failed}</p> : null}
+      {editable && data?.missing_text ? (
+        <div className="eq-flash" data-kind="warning">
+          <StrongWord text={data.missing_text} word={data.missing_strong ?? null} />
+        </div>
+      ) : null}
+      <div className={editable ? 'eq-cutoff-form' : 'eq-cutoff-plain'} data-key="equipment_cutoff_actions_v1">
+        {data?.locked ? (
+          // 잠긴 창 — 표지 한 마디와 왕복 양식 CSV 가 한 줄(지금 st.container(horizontal, distribute, center) — 표지 왼쪽 · CSV 오른쪽 끝).
+          // 자리에는 표지 한 마디, 까닭은 풍선 — 지금 st.caption(help=locked_reason)의 ⓘ 풍선(공용 풍선 · help= 는 마크다운).
+          <div className="eq-cutoff-lockrow">
+            <p className="capa-caption">
+              <Icon name="lock" /> {TEXT.cutoffLocked}
+              <Help text={data.locked} />
+            </p>
+            {data.csv ? (
+              <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
+                <Icon name="download" /> {data.csv.label}
+              </a>
+            ) : null}
+          </div>
+        ) : data?.csv ? (
+          <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
+            <Icon name="download" /> {data.csv.label}
+          </a>
+        ) : null}
+        {editable ? (
+          <div className="eq-save-row" data-key="equipment_cutoff_submit_row_v1">
+            {/* 단추 풍선은 지금 form_submit_button(help=) 의 Streamlit 풍선 — 공용 풍선(title 아님). */}
+            <Tipped text={data?.save_help ?? ''} focusable={busy || !table}>
+              <button
+                type="button"
+                className="capa-button capa-button-primary"
+                disabled={busy || !table}
+                onClick={() => void save()}
+                data-testid="equipment_cutoff_save"
+              >
+                <Icon name="save" /> {TEXT.cutoffSave}
+              </button>
+            </Tipped>
+            <Tipped text={data?.fill_help ?? ''}>
+              <button type="button" className="capa-button" onClick={() => void fill()} data-testid="equipment_cutoff_fill">
+                <Icon name="playlist_add" /> {TEXT.cutoffFill}
+              </button>
+            </Tipped>
+            <Popover label={view.label} icon={view.icon} help={view.help} name="equipment_cutoff_view_v1_view_popover">
+              {(closeView) => (
+                <div className="eqm-menu eqm-view eq-cutoff-view" data-testid="equipment_cutoff_view">
+                  <MultiSelect
+                    label={VIEW_TEXT.columns}
+                    help={VIEW_TEXT.columnsHelp}
+                    options={HIDEABLE.map((name) => ({ value: name, label: name }))}
+                    value={HIDEABLE.filter((name) => !requested.hidden.includes(name))}
+                    onChange={(shown) => setRequested({ ...requested, hidden: HIDEABLE.filter((name) => !shown.includes(name)) })}
+                    placeholder={VIEW_TEXT.columnsPlaceholder}
+                    testId="equipment_cutoff_view_v1_columns"
+                  />
+                  {processOptions.length ? (
+                    <MultiSelect
+                      label={TEXT.cutoffColumns[0]}
+                      options={processOptions}
+                      value={requested.공정.filter((value) => processOptions.some((option) => option.value === value))}
+                      onChange={(next) => setRequested({ ...requested, 공정: next })}
+                      placeholder={VIEW_TEXT.filterPlaceholder}
+                      testId="equipment_cutoff_view_v1_filter_공정"
+                    />
+                  ) : null}
+                  <button
+                    type="button"
+                    className="capa-button"
+                    data-testid="equipment_cutoff_view_apply_v1"
+                    onClick={() => {
+                      // 표가 보이는 값(보내는 중인 고침의 미리보기까지)으로 판정한다 — 칸 고침은 곧바로 표에 칠해진다.
+                      applyView(table ? rowsOf(table.values()) : null)
+                      closeView()
+                    }}
+                  >
+                    {VIEW_TEXT.apply}
+                  </button>
+                </div>
+              )}
+            </Popover>
           </div>
         ) : null}
-        <div className={editable ? 'eq-cutoff-form' : 'eq-cutoff-plain'} data-key="equipment_cutoff_actions_v1">
-          {data?.locked ? (
-            // 잠긴 창 — 표지 한 마디와 왕복 양식 CSV 가 한 줄(지금 st.container(horizontal, distribute, center) — 표지 왼쪽 · CSV 오른쪽 끝).
-            // 자리에는 표지 한 마디, 까닭은 풍선 — 지금 st.caption(help=locked_reason)의 ⓘ 풍선(공용 풍선 · help= 는 마크다운).
-            <div className="eq-cutoff-lockrow">
-              <p className="capa-caption">
-                <Icon name="lock" /> {TEXT.cutoffLocked}
-                <Help text={data.locked} />
-              </p>
-              {data.csv ? (
-                <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
-                  <Icon name="download" /> {data.csv.label}
-                </a>
-              ) : null}
-            </div>
-          ) : data?.csv ? (
-            <a className="capa-button eq-cutoff-csv" href={data.csv.href} download="process_cutoff.csv" data-key="equipment_cutoff_csv_v1">
-              <Icon name="download" /> {data.csv.label}
-            </a>
-          ) : null}
-          {editable ? (
-            <div className="eq-save-row" data-key="equipment_cutoff_submit_row_v1">
-              {/* 단추 풍선은 지금 form_submit_button(help=) 의 Streamlit 풍선 — 공용 풍선(title 아님). */}
-              <Tipped text={data?.save_help ?? ''} focusable={busy || !table}>
-                <button
-                  type="button"
-                  className="capa-button capa-button-primary"
-                  disabled={busy || !table}
-                  onClick={() => void save()}
-                  data-testid="equipment_cutoff_save"
-                >
-                  <Icon name="save" /> {TEXT.cutoffSave}
-                </button>
-              </Tipped>
-              <Tipped text={data?.fill_help ?? ''}>
-                <button type="button" className="capa-button" onClick={() => void fill()} data-testid="equipment_cutoff_fill">
-                  <Icon name="playlist_add" /> {TEXT.cutoffFill}
-                </button>
-              </Tipped>
-              <Popover label={view.label} icon={view.icon} help={view.help} name="equipment_cutoff_view_v1_view_popover">
-                {(closeView) => (
-                  <div className="eqm-menu eqm-view eq-cutoff-view" data-testid="equipment_cutoff_view">
-                    <MultiSelect
-                      label={VIEW_TEXT.columns}
-                      help={VIEW_TEXT.columnsHelp}
-                      options={HIDEABLE.map((name) => ({ value: name, label: name }))}
-                      value={HIDEABLE.filter((name) => !requested.hidden.includes(name))}
-                      onChange={(shown) => setRequested({ ...requested, hidden: HIDEABLE.filter((name) => !shown.includes(name)) })}
-                      placeholder={VIEW_TEXT.columnsPlaceholder}
-                      testId="equipment_cutoff_view_v1_columns"
-                    />
-                    {processOptions.length ? (
-                      <MultiSelect
-                        label={TEXT.cutoffColumns[0]}
-                        options={processOptions}
-                        value={requested.공정.filter((value) => processOptions.some((option) => option.value === value))}
-                        onChange={(next) => setRequested({ ...requested, 공정: next })}
-                        placeholder={VIEW_TEXT.filterPlaceholder}
-                        testId="equipment_cutoff_view_v1_filter_공정"
-                      />
-                    ) : null}
-                    <button
-                      type="button"
-                      className="capa-button"
-                      data-testid="equipment_cutoff_view_apply_v1"
-                      onClick={() => {
-                        // 표가 보이는 값(보내는 중인 고침의 미리보기까지)으로 판정한다 — 칸 고침은 곧바로 표에 칠해진다.
-                        applyView(table ? rowsOf(table.values()) : null)
-                        closeView()
-                      }}
-                    >
-                      {VIEW_TEXT.apply}
-                    </button>
-                  </div>
-                )}
-              </Popover>
-            </div>
-          ) : null}
-          {flash ? (
-            <output className="eq-flash" data-kind={flash.kind}>
-              {flash.text}
-            </output>
-          ) : null}
-          {grid}
-        </div>
+        {flash ? (
+          <output className="eq-flash" data-kind={flash.kind}>
+            {flash.text}
+          </output>
+        ) : null}
+        {grid}
       </div>
-    </dialog>
+    </Dialog>
   )
 }
 

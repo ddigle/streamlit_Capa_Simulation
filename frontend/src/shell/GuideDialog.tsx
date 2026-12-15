@@ -1,13 +1,11 @@
 // Purpose: Guide 대화상자 — 지금 화면의 Guide(guides/<화면>.md 를 서버가 푼 글 나무)를 받아 그리기만 한다.
-// 한 번에 하나 · Esc · 가림막 누름으로 닫힘(공용 팝업 거동 — ui/modal.ts). 따라하기 가이드 옆 창의 「설정 사전」 이 누르는 숨은 단추
+// 한 번에 하나 · Esc · 가림막 누름으로 닫힘(공용 팝업 부품 — ui/kit/Dialog). 따라하기 가이드 옆 창의 「설정 사전」 이 누르는 숨은 단추
 // (GuideSettingsTrigger)도 여기 둔다. 다시 열면 그 화면에서 마지막으로 굴린 자리부터 — 굴림 칸은 대화상자 자신(머리도 함께 구름 —
 // popup-head (가))이고 화면마다 이 탭 저장소(sessionStorage)에 둔다, 못 읽으면 맨 위(개편 shell-20 · UI-STA-04).
-import { useEffect, useId, useRef } from 'react'
 import { useGuide } from '../api/queries.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { GuideTree } from '../ui/GuideTree.tsx'
-import { Icon } from '../ui/Icon.tsx'
-import { MODAL_PROPS, useModal } from '../ui/modal.ts'
+import { Dialog } from '../ui/kit/Dialog.tsx'
 
 /** 화면별 Guide 굴린 자리(이 브라우저 탭). */
 export const GUIDE_SCROLL_KEY = 'capa-guide-scroll-v1'
@@ -37,61 +35,20 @@ export function noteGuideScroll(screen: string, top: number): void {
   }
 }
 
-/** 대화상자를 그 자리로 굴린다(굴림 칸은 대화상자 자신). */
-function scrollDialog(node: HTMLDialogElement, top: number): void {
-  node.scrollTop = top
-}
-
 export function GuideDialog(props: { screen: string | null; onClose: () => void }) {
   const guide = useGuide(props.screen)
-  // 여닫기 · 초점 · 가림막 누름은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
-  const dialog = useModal(Boolean(props.screen))
-  // 팝업 이름은 보이는 제목(h2)에서 읽는다(aria-labelledby — 팝업 이름 한 길).
-  const titleId = useId()
-  // 글 나무를 그린 뒤 되살린 화면 — 되살리기 전에는 굴림을 적지 않는다(빈 대화상자 · 다른 화면 글의 자리를 덮어쓰지 않게).
-  const restored = useRef<string | null>(null)
-  const ready = Boolean(props.screen && guide.data)
-  useEffect(() => {
-    const node = dialog.current
-    if (!props.screen) {
-      restored.current = null
-      return
-    }
-    if (!node || !ready || restored.current === props.screen) return
-    scrollDialog(node, guideScroll(props.screen))
-    restored.current = props.screen
-  }, [dialog, props.screen, ready])
-  // 열린 동안 굴리면 적는다(닫힌 대화상자는 굴림 칸이 없어 닫을 때 읽으면 맨 위가 됨).
-  useEffect(() => {
-    const node = dialog.current
-    const screen = props.screen
-    if (!node || !screen) return
-    const onScroll = () => {
-      if (!node.open || restored.current !== screen) return
-      noteGuideScroll(screen, node.scrollTop)
-    }
-    node.addEventListener('scroll', onScroll, { passive: true })
-    return () => node.removeEventListener('scroll', onScroll)
-  }, [dialog, props.screen])
   return (
-    <dialog
-      ref={dialog}
-      className="capa-dialog capa-dialog-st capa-dialog-sthead capa-guide-dialog"
-      data-key="page_guide_body"
-      aria-labelledby={titleId}
+    <Dialog
+      look="guide"
+      open={Boolean(props.screen)}
+      title={guide.data?.heading ?? SHELL_TEXT.guide}
+      closeLabel={SHELL_TEXT.close}
       onClose={props.onClose}
-      {...MODAL_PROPS}
+      name="page_guide_body"
+      scroll={{ id: props.screen, ready: Boolean(guide.data), read: guideScroll, note: noteGuideScroll }}
     >
-      <header className="capa-dialog-head">
-        <h2 id={titleId}>{guide.data?.heading ?? SHELL_TEXT.guide}</h2>
-        <button type="button" className="capa-dialog-close" aria-label={SHELL_TEXT.close} onClick={props.onClose}>
-          <Icon name="close" />
-        </button>
-      </header>
-      <div className="capa-dialog-body">
-        {guide.data ? <GuideTree blocks={guide.data.blocks} /> : guide.isError ? <p>{SHELL_TEXT.failed}</p> : null}
-      </div>
-    </dialog>
+      {guide.data ? <GuideTree blocks={guide.data.blocks} /> : guide.isError ? <p>{SHELL_TEXT.failed}</p> : null}
+    </Dialog>
   )
 }
 

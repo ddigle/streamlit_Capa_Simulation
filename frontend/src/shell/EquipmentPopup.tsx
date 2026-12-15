@@ -15,7 +15,8 @@ import { ResendKey } from '../api/write.ts'
 import { alertsStore, currentPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { dropFloorDraft, useFloorDraftPending } from '../state/spaceFloorDraft.ts'
-import { Badge, Caption, Checkbox, Dialog, Notice, Radio, Segmented, Select, StButton, TextInput } from '../ui/stlike/stlike.tsx'
+import { Dialog } from '../ui/kit/Dialog.tsx'
+import { Badge, Caption, Checkbox, Notice, Radio, Segmented, Select, StButton, TextInput } from '../ui/stlike/stlike.tsx'
 
 function errorText(error: unknown, fallback: string): string {
   return error instanceof ApiError ? (error.detail ?? fallback) : fallback
@@ -203,7 +204,7 @@ export function EquipmentPopup(props: { activeScreen: string; onClose: () => voi
   const shown = mode && modes.includes(mode) ? mode : (data?.open_mode ?? null)
   const saving = Boolean(data && modes.length > 1 && shown === modes[1])
   return (
-    <Dialog title={data?.title ?? '설비 시나리오'} icon="account_tree" width="medium" open onClose={props.onClose} name="sidebar_equipment_scenario_dialog">
+    <Dialog look="stl" size="md" title={data?.title ?? '설비 시나리오'} icon="account_tree" open onClose={props.onClose} name="sidebar_equipment_scenario_dialog">
       {data ? (
         data.empty ? (
           <Caption>{data.empty}</Caption>

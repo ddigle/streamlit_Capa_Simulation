@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TableBlock } from '../../api/types.ts'
 import { DataTable } from '../DataTable.tsx'
-import { Dialog } from './stlike.tsx'
+import { Dialog } from '../kit/Dialog.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -14,7 +14,7 @@ afterEach(() => cleanup())
 describe('st.dialog 꼴 닫기 · 제목 아래 자리', () => {
   it('닫기 × 는 아이콘 글꼴이 아니라 지금 번들 그림 — 10 × 10 · 경로 · 획 2 · 둥근 끝', () => {
     render(
-      <Dialog title="데모" open onClose={() => undefined}>
+      <Dialog look="stl" size="md" title="데모" open onClose={() => undefined}>
         <p>본문</p>
       </Dialog>,
     )
@@ -40,7 +40,7 @@ describe('st.dialog 꼴 닫기 · 제목 아래 자리', () => {
       height: 'content',
     } as unknown as TableBlock
     render(
-      <Dialog title="데모" open onClose={onClose} name="demo_dialog">
+      <Dialog look="stl" size="md" title="데모" open onClose={onClose} name="demo_dialog">
         <DataTable screen="demo" name="inside" table={table} label="데모 표" />
         <dialog data-testid="inner-panel" />
       </Dialog>,

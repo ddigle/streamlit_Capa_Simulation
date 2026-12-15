@@ -7,7 +7,8 @@ import { getJson } from '../../api/client.ts'
 import type { Column, TableBlock } from '../../api/types.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { SCREEN, send, type RawTable } from './api.ts'
-import { Button, DiagnosticCopy, Dialog, flash, Notice } from './parts.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Button, DiagnosticCopy, flash, Notice } from './parts.tsx'
 
 /** 창구 값 칸 이름 — 서버 start_check_view.BLOCK. */
 export const START_CHECK_BLOCK = `${SCREEN}/start_check`
@@ -124,14 +125,8 @@ function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
         <Parts parts={props.line} />
       </p>
       {open && button ? (
-        <Dialog title={button.title} onClose={close}>
-          <form
-            className="adm-row"
-            onSubmit={(event) => {
-              event.preventDefault()
-              void submit()
-            }}
-          >
+        <Dialog look="adm" open title={button.title} onClose={close} onEnter={() => void submit()}>
+          <div className="adm-row">
             <input
               className="adm-input"
               aria-label={button.input}
@@ -140,8 +135,8 @@ function TokenRow(props: { line: Part[]; button: TokenButton | null }) {
               value={value}
               onChange={(event) => setValue(event.target.value)}
             />
-            <Button label={button.apply} icon="key" kind="primary" type="submit" />
-          </form>
+            <Button label={button.apply} icon="key" kind="primary" onClick={() => void submit()} />
+          </div>
           {refusal ? (
             <Notice kind="error" icon="block">
               {refusal}

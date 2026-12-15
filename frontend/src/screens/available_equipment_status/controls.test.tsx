@@ -1,7 +1,8 @@
 // Purpose: 가용설비 현황 조작 부품 — 제목 글 가르기 · 고르기 줄 · 여럿 고르기(목록 Esc 는 목록만) · 화면 탭 점.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Dialog, Popover } from '../../ui/stlike/stlike.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Popover } from '../../ui/stlike/stlike.tsx'
 import { headingParts, MultiSelect, ScreenTabs, Segmented } from './controls.tsx'
 
 afterEach(cleanup)
@@ -47,7 +48,7 @@ describe('MultiSelect', () => {
       { value: 'AVI', label: 'AVI' },
     ]
     render(
-      <Dialog title="설정" open onClose={() => {}}>
+      <Dialog look="stl" size="md" title="설정" open onClose={() => {}}>
         <Popover label="표 보기">
           <MultiSelect label="볼 컬럼" options={options} value={[]} onChange={() => {}} placeholder="전체" testId="ms" />
         </Popover>
@@ -75,7 +76,7 @@ describe('MultiSelect', () => {
 
   it('목록을 연 채 초점이 칸 밖(판 안 다른 칸)이면 Esc 는 여럿 고르기가 받지 않는다 — 판이 닫히고 초점은 연 단추', () => {
     render(
-      <Dialog title="설정" open onClose={() => {}}>
+      <Dialog look="stl" size="md" title="설정" open onClose={() => {}}>
         <Popover label="표 보기">
           <MultiSelect label="볼 컬럼" options={[{ value: 'Mold', label: '몰드' }]} value={[]} onChange={() => {}} placeholder="전체" testId="ms" />
           <button type="button">다른 칸</button>

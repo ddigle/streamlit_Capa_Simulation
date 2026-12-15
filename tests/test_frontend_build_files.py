@@ -169,7 +169,8 @@ _KO_ROOTS = {
         1,
     ),
     "scenario_list_grid_assets/grid.html": ("screens/scenario_management/ListGrid.tsx", 1),
-    "process_field_assets/process_field.html": ("screens/calculation_result/ProcessPicker.tsx", 1),
+    # 공용 공정 판의 몸 — 공용 팝업 옛 겉 calc 가 단다.
+    "process_field_assets/process_field.html": ("ui/kit/Dialog.tsx", 1),
     "date_panel_assets/date_panel.html": ("ui/stlike/DateRangeField.tsx", 1),
     "month_range_picker_assets/month_range.html": ("ui/stlike/MonthRangePicker.tsx", 1),
 }
@@ -193,7 +194,8 @@ def test_component_roots_keep_the_current_component_language() -> None:
 
     assert found == set(_KO_ROOTS)
     for _asset, (file, count) in _KO_ROOTS.items():
-        assert (FRONTEND / "src" / file).read_text(encoding="utf-8").count('lang="ko"') >= count
+        source = (FRONTEND / "src" / file).read_text(encoding="utf-8")
+        assert source.count('lang="ko"') + source.count("bodyLang: 'ko'") >= count
     for file in _KO_MORE:
         source = (FRONTEND / "src" / file).read_text(encoding="utf-8")
         assert 'lang="ko"' in source or "'ko'" in source

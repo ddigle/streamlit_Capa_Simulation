@@ -14,7 +14,7 @@ import type { Source } from '../../api/queries.ts'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { closeModal, MODAL_PROPS, openModal } from '../../ui/modal.ts'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { refusalText, settingsKey, useHomeSettings, useHomeSettingsBox, type SettingsData, type Toggles } from './api.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -103,30 +103,12 @@ function TabPanel(props: { active: boolean; children: ReactNode; label: string }
 }
 
 export function HomeSettingsDialog(props: { open: boolean; source: Source; toggles: Toggles | null }) {
-  const dialog = useRef<HTMLDialogElement>(null)
   const tab = useHomeSettingsDialog((state) => state.tab)
   const settings = useHomeSettings(props.source, props.toggles, props.open)
   const drafts = usePastDraft()
-  // 화면 탭을 옮겨 이 화면이 <Activity hidden> 으로 숨으면 effect 가 걷힌다 — 그때 모달을 닫아 둔다(숨은 모달이 맨 위 층에 남아
-  // 다른 화면을 막지 않게). 열림 값(브라우저 값)은 그대로라 돌아오면 effect 가 다시 연다. 숨기며 닫은 close 사건은 닫기로 읽지 않는다.
-  const hiding = useRef(false)
   useEffect(() => {
-    const element = dialog.current
-    if (!element) return
-    hiding.current = false
-    // 여닫기 · 초점(열면 팝업 칸 · 닫으면 연 자리)은 공용 팝업 거동(ui/modal.ts — 지금 st.dialog).
-    if (props.open) openModal(element)
-    else closeModal(element)
     if (!props.open) clearNotices()
-    return () => {
-      if (!element.open) return
-      hiding.current = true
-      element.close()
-    }
   }, [props.open])
-  const dismiss = () => {
-    if (!hiding.current) closeHomeSettings()
-  }
   const failed = settings.data?.error ?? null
   const data = failed ? undefined : settings.data
   const tabs = data?.texts.tabs ?? []
@@ -136,7 +118,7 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
   const shown = Boolean(props.open && data)
   useLayoutEffect(() => {
     const row = tabRow.current
-    const box = dialog.current
+    const box = row?.closest('dialog')
     if (!shown || !row || !box) return
     // 소수 높이 그대로(offsetHeight 는 정수로 반올림해 붙은 머리 줄이 탭 줄 밑에서 뜬다).
     const measure = () => box.style.setProperty('--capa-pagehead-inset', `${row.getBoundingClientRect().height}px`)
@@ -151,73 +133,65 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
     if (failed) alertsStore.getState().ingest([failed.note], { title: 'HOME', href: '' })
   }, [failed])
   return (
-    <dialog
-      ref={dialog}
-      className="capa-dialog hs-dialog"
-      data-testid="home-settings-dialog"
-      aria-labelledby="home-settings-title"
-      onClose={dismiss}
-      onCancel={dismiss}
-      {...MODAL_PROPS}
+    // 열림은 브라우저 값(state.ts)이라 화면 탭을 옮겨 숨은 동안 닫혀도 남는다 — 돌아오면 다시 연다(staysOpen).
+    <Dialog
+      look="hs"
+      open={props.open}
+      staysOpen
+      title={data?.texts.title ?? BOX_TITLE}
+      titleId="home-settings-title"
+      icon="settings"
+      onClose={closeHomeSettings}
+      testId="home-settings-dialog"
     >
-      <header className="capa-dialog-head hs-dialog-head">
-        <h2 id="home-settings-title">
-          <Icon name="settings" /> {data?.texts.title ?? BOX_TITLE}
-        </h2>
-        <button type="button" className="hs-icon-button" aria-label="닫기" onClick={() => closeHomeSettings()}>
-          <Icon name="close" />
-        </button>
-      </header>
-      <div className="capa-dialog-body hs-dialog-body">
-        {props.open && data ? (
-          <>
-            <div ref={tabRow} className="hs-tabs" role="tablist" aria-label={data.texts.title}>
-              {tabs.map((item, index) => (
-                <button
-                  key={item.label}
-                  type="button"
-                  role="tab"
-                  className="hs-tab"
-                  aria-selected={tab === index}
-                  data-key={`home_settings_tab_${index}`}
-                  onClick={() => setHomeSettingsTab(index)}
-                >
-                  <Icon name={item.icon} />
-                  <span>{item.label}</span>
-                  {index === PAST_TAB && hasPastDraft(drafts) ? <span className="hs-tab-dot" aria-label="저장 안 함" /> : null}
-                </button>
-              ))}
-            </div>
-            <TabPanel active={tab === 0} label={tabs[0]?.label ?? ''}>
-              <CasesTab data={data} />
-            </TabPanel>
-            <TabPanel active={tab === 1} label={tabs[1]?.label ?? ''}>
-              <ThresholdTab data={data} />
-            </TabPanel>
-            <TabPanel active={tab === 2} label={tabs[2]?.label ?? ''}>
-              <MonthlyTab data={data} />
-            </TabPanel>
-            <TabPanel active={tab === 3} label={tabs[3]?.label ?? ''}>
-              <DisplayTab data={data} />
-            </TabPanel>
-            <TabPanel active={tab === 4} label={tabs[4]?.label ?? ''}>
-              <PastTab data={data} profile={data.past} />
-            </TabPanel>
-          </>
-        ) : props.open && failed ? (
-          <DataErrorMark code={failed.code} text={failed.mark} next={failed.next} />
-        ) : props.open && settings.isError ? (
-          <p className="hs-notice hs-notice-error" role="alert">
-            <Icon name="error" />
-            <span>{refusalText(settings.error, 'HOME 설정을 읽지 못했습니다')}</span>
-          </p>
-        ) : props.open ? (
-          // 처음 열기(받을 앞 내용이 없음)는 스피너 없이 빈 본문이다 — 지금 앱 st.dialog 도 회차가 닿기 전까지 빈 자리이고 스피너를
-          // 세우지 않는다(ui/stale.ts 머리말 — 처음 읽기는 빈 자리).
-          <div className="hs-loading" aria-busy="true" />
-        ) : null}
-      </div>
-    </dialog>
+      {props.open && data ? (
+        <>
+          <div ref={tabRow} className="hs-tabs" role="tablist" aria-label={data.texts.title}>
+            {tabs.map((item, index) => (
+              <button
+                key={item.label}
+                type="button"
+                role="tab"
+                className="hs-tab"
+                aria-selected={tab === index}
+                data-key={`home_settings_tab_${index}`}
+                onClick={() => setHomeSettingsTab(index)}
+              >
+                <Icon name={item.icon} />
+                <span>{item.label}</span>
+                {index === PAST_TAB && hasPastDraft(drafts) ? <span className="hs-tab-dot" aria-label="저장 안 함" /> : null}
+              </button>
+            ))}
+          </div>
+          <TabPanel active={tab === 0} label={tabs[0]?.label ?? ''}>
+            <CasesTab data={data} />
+          </TabPanel>
+          <TabPanel active={tab === 1} label={tabs[1]?.label ?? ''}>
+            <ThresholdTab data={data} />
+          </TabPanel>
+          <TabPanel active={tab === 2} label={tabs[2]?.label ?? ''}>
+            <MonthlyTab data={data} />
+          </TabPanel>
+          <TabPanel active={tab === 3} label={tabs[3]?.label ?? ''}>
+            <DisplayTab data={data} />
+          </TabPanel>
+          <TabPanel active={tab === 4} label={tabs[4]?.label ?? ''}>
+            <PastTab data={data} profile={data.past} />
+          </TabPanel>
+        </>
+      ) : props.open && failed ? (
+        <DataErrorMark code={failed.code} text={failed.mark} next={failed.next} />
+      ) : props.open && settings.isError ? (
+        <p className="hs-notice hs-notice-error" role="alert">
+          <Icon name="error" />
+          <span>{refusalText(settings.error, 'HOME 설정을 읽지 못했습니다')}</span>
+        </p>
+      ) : props.open ? (
+        // 처음 열기(받을 앞 내용이 없음)는 스피너 없이 빈 본문이다 — 지금 앱 st.dialog 도 회차가 닿기 전까지 빈 자리이고 스피너를
+        // 세우지 않는다(ui/stale.ts 머리말 — 처음 읽기는 빈 자리).
+        <div className="hs-loading" aria-busy="true" />
+      ) : null}
+    </Dialog>
   )
 }
 

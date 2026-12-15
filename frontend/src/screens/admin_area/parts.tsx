@@ -1,4 +1,4 @@
-// Purpose: Admin Area 의 작은 부품 — 지금 Streamlit 단추 · 팝오버 · 팝업 · 알림 상자 · 풍선 · 알림창(flash) 꼴.
+// Purpose: Admin Area 의 작은 부품 — 지금 Streamlit 단추 · 팝오버 · 알림 상자 · 풍선 · 알림창(flash) 꼴.
 // 이 화면 안에만 둔다(공용 부품으로 올리는 일은 통합 단계 몫). 꼴은 admin.css 의 토큰 변수만 쓴다.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AlertNote } from '../../api/types.ts'
@@ -8,8 +8,6 @@ import { Icon } from '../../ui/Icon.tsx'
 import { inline } from '../../ui/markdown.ts'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { usePanelPlace } from '../../ui/popoverPlace.ts'
-import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
-import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 
 /** 단추 글 — `cut` 은 좁은 작업 면에서 걷는 몫(목업 꼴 「CSV<걷음 다운로드>」 · 「<걷음 Excel >붙여넣기」 — admin.css 좁은 꼴). 글은 늘
@@ -132,33 +130,6 @@ export function Popover(props: {
         </section>
       ) : null}
     </span>
-  )
-}
-
-/** 연 동안만 서는 팝업 — 짜임 · 여닫기 · 초점 · 가림막 누름은 공용 팝업 부품(ui/kit/Dialog — 옛 겉 adm, 꼴 바뀜 0). 걷히면 연 자리로 초점.
- *  Esc 는 브라우저 닫기를 막고 onClose(부르는 쪽이 걷음). 'paste' 는 공용 붙여넣기 창(제목 옆 작업 줄 · 창 크기 손잡이 한 꼴 · 크기 기억 —
- *  글 칸 밖 높이는 확인 체크까지). */
-export function Dialog(props: {
-  title: string
-  onClose: () => void
-  children: ReactNode
-  wide?: boolean
-  /** 'paste' — 지금 붙여넣기 창(paste_window 기본 크기 1120px · 제목 줄 작업 단추). */
-  size?: 'paste'
-  /** 창 제목 옆 작업 줄(지금 paste_form 이 창 제목 줄로 옮기는 「적용」 · 「CSV 양식 다운로드」). */
-  actions?: ReactNode
-}) {
-  if (props.size === 'paste') {
-    return (
-      <PasteWindow look="adm" title={props.title} onClose={props.onClose} dataSize="paste" actions={props.actions} last=".adm-paste-confirm">
-        {props.children}
-      </PasteWindow>
-    )
-  }
-  return (
-    <KitDialog look="adm" title={props.title} open onClose={props.onClose} wide={props.wide} actions={props.actions}>
-      {props.children}
-    </KitDialog>
   )
 }
 

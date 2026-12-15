@@ -13,10 +13,10 @@ import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { Badge, Button, Expander, Help, TextArea } from '../../ui/controls.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { KpiCard } from '../../ui/KpiCard.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { sendJson } from './api.ts'
-import { Modal } from './dialogs.tsx'
 
 const SCREEN = 'required_shortening'
 const EXAMPLE_PATH = '/views/required-shortening/qual-deadline'
@@ -74,9 +74,9 @@ function useResult(state: QualState | null, open: boolean) {
 
 export function QualDialog(props: { open: boolean; title: string; icon: string; onClose: () => void }) {
   return (
-    <Modal open={props.open} title={props.title} icon={props.icon} name="qual_calculator_dialog" widthCss={DIALOG_WIDTH} onClose={props.onClose}>
+    <Dialog look="shk" open={props.open} title={props.title} icon={props.icon} name="qual_calculator_dialog" width={DIALOG_WIDTH} onClose={props.onClose}>
       <QualBody />
-    </Modal>
+    </Dialog>
   )
 }
 
