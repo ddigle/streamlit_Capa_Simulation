@@ -95,11 +95,13 @@
   white-space: nowrap;
 }
 
+/* 두 지도 캔버스는 content-box — 내용 칸이 style 크기 = 그림 버퍼(꽉 채운 도면)와 같고 테두리는 바깥에 붙는다(누름 셈 mapToFloor 와 같은 칸). */
 .capa-space3d-minimap {
   position: absolute;
   right: 8px;
   bottom: 8px;
   z-index: 3;
+  box-sizing: content-box;
   border: 1px solid var(--capa-border-strong);
   border-radius: 4px;
   background: var(--capa-surface);
@@ -157,6 +159,7 @@
 .capa-space3d-map-plan {
   display: block;
   flex: none;
+  box-sizing: content-box;
   border: 1px solid var(--capa-border-strong);
   border-radius: 4px;
   background: var(--capa-surface);

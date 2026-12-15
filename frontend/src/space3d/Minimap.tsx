@@ -1,6 +1,7 @@
 // Purpose: 3D 보기 지도 두 벌 — 칸 오른쪽 아래 작은 지도와 「지도」 로 여는 큰 지도를 같은 캔버스 2D 그림(도면 바닥 · 설비 · 기둥 · 통로 · 내 자리와 바라보는 쪽)으로 그리고, 누른 자리를 도면 m 로 알린다.
 // 움직이지 않는 것은 장면 · 테마 · 크기마다 한 번 숨은 캔버스에 그려 두고, 자세가 바뀔 때는 그것을 옮겨 찍은 위에 내 자리만 그린다(새로 서면
-// 곧바로 한 번 그림). 큰 지도는 화면에서 이름이 들 만큼 큰 설비에만 이름을, 통로마다 「→ 층」 을 적고(UI-ACC-04 — 덮을 바에는 숨김),
+// 곧바로 한 번 그림). 도면은 그림 버퍼를, 버퍼는 캔버스 내용 칸(테두리 안 — content-box 라 style 크기와 같음)을 꽉 채운다 — 누른 자리는
+// 잰 내용 칸에 대한 몫으로 m 를 셈하므로(mapToFloor) 그린 자리 · 짚는 자리가 늘 같다. 큰 지도는 화면에서 이름이 들 만큼 큰 설비에만 이름을, 통로마다 「→ 층」 을 적고(UI-ACC-04 — 덮을 바에는 숨김),
 // 마우스를 올린 설비 · 통로를 테두리로 짚어 이름 · 갈 층을 풍선으로 보인다(지도에 처음 들 때만 앱 풍선 지연 뒤 — 그 안에서 옮기면 곧바로
 // 따라감, UI-NAV-04). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린 회차에 칸에서 읽음 — UI-ACC-01)만 쓴다.
 import { useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react'
@@ -45,9 +46,15 @@ export function bigMapSize(size: { w: number; h: number }, room: { w: number; h:
   return { scale, w: Math.max(1, Math.round(w * scale)), h: Math.max(1, Math.round(h * scale)) }
 }
 
-/** 지도 안 누른 자리(px)를 도면 m 로. */
-export function minimapToFloor(px: number, py: number, scale: number): { x: number; y: number } {
-  return { x: px / scale, y: py / scale }
+/** 지도 내용 칸 안 누른 자리(px)를 도면 m 로 — 그림이 내용 칸(box — 잰 폭 · 높이, 못 쟀으면 fit)을 꽉 채우므로 칸에 대한 몫으로 셈한다. */
+export function mapToFloor(px: number, py: number, size: { w: number; h: number }, box: { w: number; h: number }): { x: number; y: number } {
+  return { x: (px * Math.max(1, size.w)) / Math.max(1, box.w), y: (py * Math.max(1, size.h)) / Math.max(1, box.h) }
+}
+
+/** 도면을 그림 버퍼(buffer px)에 꽉 채우는 가로 · 세로 배율 — 그리는 함수는 fit.scale 로 그리고 이 배율이 버퍼에 맞춘다(칸 크기를 정수 px 로
+ * 반올림한 만큼만 두 축이 다름). */
+export function bufferStretch(buffer: { w: number; h: number }, size: { w: number; h: number }, scale: number): { x: number; y: number } {
+  return { x: buffer.w / (Math.max(1, size.w) * scale), y: buffer.h / (Math.max(1, size.h) * scale) }
 }
 
 /** 큰 지도 풍선 글 — 설비 이름, 통로는 갈 층(잠긴 통로는 까닭과 함께). 바닥은 없음. */
@@ -196,6 +203,7 @@ function useMapCanvas(
     const ratio = Math.min(2, window.devicePixelRatio || 1)
     canvas.width = Math.round(fit.w * ratio)
     canvas.height = Math.round(fit.h * ratio)
+    const stretch = bufferStretch({ w: canvas.width, h: canvas.height }, scene.size, fit.scale)
     const ctx = context(canvas)
     // 색은 그린 테마의 토큰 값이다 — 테마가 바뀌면 다시 읽어 다시 그린다(탐침이 그린 테마를 읽는다).
     canvas.dataset['theme'] = theme
@@ -206,7 +214,7 @@ function useMapCanvas(
     still.height = canvas.height
     const stillCtx = context(still)
     if (stillCtx) {
-      stillCtx.setTransform(ratio, 0, 0, ratio, 0, 0)
+      stillCtx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
       paintStatic(stillCtx, scene, fit.scale, look)
       if (big) paintLabels(stillCtx, scene, fit.scale, look)
     }
@@ -215,7 +223,7 @@ function useMapCanvas(
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       if (stillCtx) ctx.drawImage(still, 0, 0)
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+      ctx.setTransform(stretch.x, 0, 0, stretch.y, 0, 0)
       if (hoverRef) paintHover(ctx, hoverRef.current, fit.scale, look)
       paintMe(ctx, pose, fit.scale, look, big ? 6 : 3.5)
     }
@@ -227,11 +235,13 @@ function useMapCanvas(
   }, [canvasRef, scene, theme, fit, big, drawRef, poseRef, hoverRef])
 }
 
-/** 누른 · 올린 자리(px — 캔버스 안 테두리 안쪽 기준). */
-function pointerAt(event: ReactPointerEvent<HTMLCanvasElement>): { x: number; y: number } {
+/** 누른 · 올린 자리 — 내용 칸(테두리 안쪽) 기준 px 와 도면 m(잰 내용 칸에 대한 몫 — 시험 창처럼 못 재면 fit 크기). */
+function pointerAt(event: ReactPointerEvent<HTMLCanvasElement>, size: { w: number; h: number }, fit: Fit): { at: { x: number; y: number }; floor: { x: number; y: number } } {
   const canvas = event.currentTarget
   const rect = canvas.getBoundingClientRect()
-  return { x: event.clientX - rect.left - canvas.clientLeft, y: event.clientY - rect.top - canvas.clientTop }
+  const at = { x: event.clientX - rect.left - canvas.clientLeft, y: event.clientY - rect.top - canvas.clientTop }
+  const box = { w: canvas.clientWidth || fit.w, h: canvas.clientHeight || fit.h }
+  return { at, floor: mapToFloor(at.x, at.y, size, box) }
 }
 
 type MapProps = {
@@ -267,8 +277,7 @@ export function Minimap(props: MapProps & { onPick: (x: number, y: number) => vo
       style={{ width: `${fit.w}px`, height: `${fit.h}px` }}
       onPointerDown={(event) => {
         event.stopPropagation()
-        const at = pointerAt(event)
-        const floor = minimapToFloor(at.x, at.y, fit.scale)
+        const { floor } = pointerAt(event, scene.size, fit)
         onPick(floor.x, floor.y)
       }}
     />
@@ -303,8 +312,7 @@ export function BigMap(
   }, [])
 
   const hitAt = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const at = pointerAt(event)
-    const floor = minimapToFloor(at.x, at.y, fit.scale)
+    const { at, floor } = pointerAt(event, scene.size, fit)
     return { at, floor, hit: mapHit(floor.x, floor.y, scene, MAP_HIT_PAD_PX / fit.scale) }
   }
 

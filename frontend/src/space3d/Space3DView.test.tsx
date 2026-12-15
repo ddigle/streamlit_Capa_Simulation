@@ -5,8 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { distanceText, panelFacts, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_ROWS } from './DataPanel.tsx'
 import { FADE_MS } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
-import { frontOfPortal, frontOfUnit } from './mapPick.ts'
-import { bigMapSize, mapHitText, minimapSize, minimapToFloor } from './Minimap.tsx'
+import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
+import { bigMapSize, bufferStretch, mapHitText, mapToFloor, minimapSize } from './Minimap.tsx'
 import { gazeTarget, isFree } from './motion.ts'
 import { arrivalPose, buildScene } from './scene.ts'
 import Space3DView, { forgetSpace3DPoses, MINIMAP_NARROW_PX, poseText, SPACE3D_COMMAND, type Space3DViewProps } from './Space3DView.tsx'
@@ -105,6 +105,18 @@ function lookingAt(scene: FloorScene): { id: string; pose: Pose } {
   throw new Error('바라볼 설비가 없다')
 }
 
+/** 도면 자리(tx, ty)에서 가까운 차례로 훑은 빈 바닥 — 큰 지도에서도 통로 · 설비가 아닌 바닥으로 짚히는 곳. */
+function farFree(scene: FloorScene, tx: number, ty: number): { x: number; y: number } {
+  for (let r = 0; r < 30; r += 0.25) {
+    for (let a = 0; a < 16; a += 1) {
+      const x = tx + r * Math.cos((a * Math.PI) / 8)
+      const y = ty + r * Math.sin((a * Math.PI) / 8)
+      if (isFree(x, y, scene) && mapHit(x, y, scene, 1)?.kind === 'floor') return { x, y }
+    }
+  }
+  throw new Error('빈 바닥이 없다')
+}
+
 beforeEach(() => {
   hold.made = []
   hold.fail = null
@@ -118,10 +130,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-/** 큰 지도 캔버스의 도면 m 자리 → 누를 화면 자리(시험 창은 칸을 재지 못해 큰 지도는 BIG_MAP_FALLBACK 자리에 맞춘다). */
+/** 지도 캔버스(fit 크기 내용 칸을 도면이 꽉 채움)의 도면 m 자리 → 누를 화면 자리. */
+function fitPoint(scene: FloorScene, fit: { w: number; h: number }, x: number, y: number): { clientX: number; clientY: number } {
+  return { clientX: (x * fit.w) / scene.size.w, clientY: (y * fit.h) / scene.size.h }
+}
+
+/** 큰 지도 — 시험 창은 칸을 재지 못해 BIG_MAP_FALLBACK 자리에 맞춘다. */
 function bigMapPoint(scene: FloorScene, x: number, y: number): { clientX: number; clientY: number } {
-  const { scale } = bigMapSize(scene.size, { w: 0, h: 0, top: 0 })
-  return { clientX: x * scale, clientY: y * scale }
+  return fitPoint(scene, bigMapSize(scene.size, { w: 0, h: 0, top: 0 }), x, y)
 }
 
 describe('3D 보기 화면', () => {
@@ -427,15 +443,65 @@ describe('3D 보기 화면', () => {
     const { view, box } = mount()
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
     const map = view.getByTestId('capa-space3d-minimap')
-    const { scale } = minimapSize(SCENE_1F.size)
+    const fit = minimapSize(SCENE_1F.size)
     const free = lookingAt(SCENE_1F).pose
-    fireEvent.pointerDown(map, { clientX: free.x * scale, clientY: free.y * scale })
+    fireEvent.pointerDown(map, fitPoint(SCENE_1F, fit, free.x, free.y))
     await waitFor(() => expect(box().dataset['pose']?.startsWith(`${free.x.toFixed(2)},${free.y.toFixed(2)},`)).toBe(true))
     const busy = SCENE_1F.units[0]
     if (!busy) throw new Error('설비가 없다')
     const before = box().dataset['pose']
-    fireEvent.pointerDown(map, { clientX: (busy.rect.x + busy.rect.w / 2) * scale, clientY: (busy.rect.y + busy.rect.h / 2) * scale })
+    fireEvent.pointerDown(map, fitPoint(SCENE_1F, fit, busy.rect.x + busy.rect.w / 2, busy.rect.y + busy.rect.h / 2))
     expect(box().dataset['pose']).toBe(before)
+  })
+
+  it.each([
+    ['테두리가 내용 칸을 줄인 꼴(border-box — 내용 칸 = style - 2)', -2],
+    ['내용 칸이 style 과 같은 꼴(content-box)', 0],
+  ])('작은 지도 · 큰 지도 누름은 보이는 그림 자리(내용 칸 기준)에 선다, 먼 구석까지 — %s', async (_name, shrink) => {
+    // 시험 창은 크기를 재지 못한다 — 두 지도 캔버스만 테두리 1px · 내용 칸 크기 · 뷰 자리를 흉내 낸다.
+    const isMap = (node: Element) => node.classList.contains('capa-space3d-minimap') || node.classList.contains('capa-space3d-map-plan')
+    const styled = (node: HTMLElement, side: 'width' | 'height') => Number.parseFloat(node.style[side]) || 0
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return isMap(this) ? styled(this, 'width') + shrink : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return isMap(this) ? styled(this, 'height') + shrink : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      return isMap(this) ? 1 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return isMap(this) ? 1 : 0
+    })
+    const at = { left: 30, top: 40 }
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const left = isMap(this) ? at.left : 0
+      const top = isMap(this) ? at.top : 0
+      return { left, top, right: left, bottom: top, width: 0, height: 0, x: left, y: top, toJSON: () => ({}) } as DOMRect
+    })
+    /** 내용 칸이 보이는 그림 — 도면 m 자리를 그 칸에서 누를 뷰 자리로. */
+    const aim = (canvas: HTMLElement, x: number, y: number) => ({
+      clientX: at.left + 1 + (x * canvas.clientWidth) / SCENE_1F.size.w,
+      clientY: at.top + 1 + (y * canvas.clientHeight) / SCENE_1F.size.h,
+    })
+    const near = (pose: string | undefined, x: number, y: number) => {
+      const [px, py] = (pose ?? '').split(',').map(Number)
+      return Math.hypot((px ?? Number.NaN) - x, (py ?? Number.NaN) - y)
+    }
+    const corner = farFree(SCENE_1F, SCENE_1F.size.w * 0.93, SCENE_1F.size.h * 0.9)
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const mini = view.getByTestId('capa-space3d-minimap')
+    fireEvent.pointerDown(mini, aim(mini, corner.x, corner.y))
+    await waitFor(() => expect(near(box().dataset['pose'], corner.x, corner.y)).toBeLessThan(0.01))
+
+    const middle = farFree(SCENE_1F, SCENE_1F.size.w * 0.5, SCENE_1F.size.h * 0.5)
+    send({ act: 'pose', x: middle.x, y: middle.y, yaw: 0.4, pitch: 0 })
+    fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
+    const plan = view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
+    fireEvent.pointerDown(plan, { button: 0, ...aim(plan, corner.x, corner.y) })
+    await waitFor(() => expect(near(box().dataset['pose'], corner.x, corner.y)).toBeLessThan(0.01))
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
   })
 
   it('WebGL 을 열 수 없거나 문맥을 잃으면 쉬운 말 한 문장으로 알리고, 스스로 내려갈 때는 알리지 않는다', async () => {
@@ -694,6 +760,27 @@ describe('3D 보기 도우미', () => {
     const fit = minimapSize({ w: 60, h: 40 })
     expect(fit.w).toBeLessThanOrEqual(200)
     expect(fit.h).toBeLessThanOrEqual(140)
-    expect(minimapToFloor(fit.scale * 10, fit.scale * 5, fit.scale)).toEqual({ x: 10, y: 5 })
+  })
+
+  it('지도 누름 셈 · 그림 배율 — 잰 내용 칸에 대한 몫으로 m 를 셈하고, 그림은 반올림한 칸(버퍼)을 두 축 모두 꽉 채운다', () => {
+    const size = { w: 160, h: 100 }
+    // 내용 칸이 테두리만큼 줄어도(326×203) 오른쪽 아래 끝은 도면 끝이다.
+    expect(mapToFloor(326, 203, size, { w: 326, h: 203 })).toEqual({ x: 160, y: 100 })
+    expect(mapToFloor(163, 101.5, size, { w: 326, h: 203 })).toEqual({ x: 80, y: 50 })
+    expect(mapToFloor(0, 0, size, { w: 0, h: 0 })).toEqual({ x: 0, y: 0 })
+    // 반올림한 칸 — 배율 2.047 로 그리면 327.52 px 인 도면을 328×205 버퍼(2배 화면 656×410)에 맞춘다.
+    const fit = bigMapSize(size, { w: 356, h: 600, top: 0 })
+    expect([fit.w, fit.h]).toEqual([328, 205])
+    for (const ratio of [1, 2]) {
+      const buffer = { w: fit.w * ratio, h: fit.h * ratio }
+      const stretch = bufferStretch(buffer, size, fit.scale)
+      expect(size.w * fit.scale * stretch.x).toBeCloseTo(buffer.w, 9)
+      expect(size.h * fit.scale * stretch.y).toBeCloseTo(buffer.h, 9)
+      // 그린 도면 자리(버퍼 px)를 내용 칸 px 로 되돌려 셈하면 같은 m 다.
+      const drawn = { x: 148.75 * fit.scale * stretch.x, y: 90 * fit.scale * stretch.y }
+      const back = mapToFloor(drawn.x / ratio, drawn.y / ratio, size, fit)
+      expect(back.x).toBeCloseTo(148.75, 9)
+      expect(back.y).toBeCloseTo(90, 9)
+    }
   })
 })
