@@ -23,6 +23,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { blockPointer, DataTable } from '../../ui/DataTable.tsx'
 import { Caption, Checkbox, Notice as Place, Popover, Select, StButton } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
+import { EquipmentCompare } from './EquipmentCompare.tsx'
 import { LegacyTrace, RevisionWrites, ScenarioWrites } from './EquipmentWrites.tsx'
 
 const VIEW = 'scenario_management@설비 시나리오'
@@ -279,6 +280,9 @@ export function EquipmentTab(props: { active: boolean }) {
               <RevisionWrites tools={toolData} generation={version} onDone={onWriteDone} />
             ) : null}
           </div>
+          {chosenScenario ? (
+            <EquipmentCompare base={{ scenario: chosenScenario, revision: chosenRevision }} active={props.active} version={version} />
+          ) : null}
         </>
       ) : data.empty_revisions ? (
         <Caption>{data.empty_revisions}</Caption>

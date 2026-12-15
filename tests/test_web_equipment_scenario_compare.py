@@ -228,6 +228,7 @@ def test_the_three_tables_and_the_summary_line(world: World) -> None:
         "날짜가 다른 호기 2대 · 한쪽에만 있는 호기 1대 · 가용이 다른 공정·달 3칸"
     )
     assert data["marks"] == []
+    assert _column(data, "changes", "설비명")["pinned"] is True
     # 정렬은 글이 아니라 날 수로 한다(한쪽에만 있는 줄은 수가 없다).
     changes = data["tables"][0]["table"]["rows"]
     assert [row[-1]["value"] for row in changes] == [None, 13]
@@ -273,14 +274,16 @@ def test_a_memo_only_difference_is_counted_apart_from_the_dates(world: World) ->
 
 def test_a_renamed_unit_keeps_its_row_and_shows_the_name_of_that_time(world: World) -> None:
     old = world.latest(OPERATIONS)
-    _rename(world.repository, "EQ-02", "EQ-32")
-    world.edit(OPERATIONS, "EQ-32", "Qual일정", "2026-08-25")
+    _rename(world.repository, "EQ-02", "DEMO-TCB-R32")
+    world.edit(OPERATIONS, "DEMO-TCB-R32", "Qual일정", "2026-08-25")
 
     data = world.view(a=world.pair(OPERATIONS, old), b=world.pair(OPERATIONS))
 
     assert _rows(data, "one_sided") == []
     (row,) = data["tables"][0]["table"]["rows"]
-    assert row[0] == {"value": "EQ-32", "text": "EQ-32 (옛 이름 EQ-02)"}
+    assert row[0] == {"value": "DEMO-TCB-R32", "text": "DEMO-TCB-R32 (옛 이름 EQ-02)"}
+    # 줄 이름 칸은 가로로 밀어도 남는다 — 옛 이름이 이어져 넓어지면 좁은 창을 덮지 않게 풀린다.
+    assert "pinned" not in _column(data, "changes", "설비명")
     assert row[-1]["text"] == "4일 늦음"
 
 

@@ -56,6 +56,8 @@ XLSX: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 MINUS: Final = "−"
 # 풍선에 이름을 다 적는 한도 — 넘으면 「외 n」.
 NAMED_LIMIT: Final = 20
+# 가로로 밀어도 남는 첫 칸(줄 이름)의 폭 한도(px) — 좁은 창 표 폭의 45% 안(설계 규칙 UI-DAT-13).
+PINNED_PX: Final = 150
 SHIFT_HELP: Final = "기준에서 견줄 쪽으로 본 차이입니다. 비가동은 시작 · 종료를 따로 셉니다."
 UNITS_HELP: Final = "설비 일정 기준 가용대수(환산)에서 그 리비전의 입력 비가동을 뺀 값입니다."
 UNITS_GAP_HELP: Final = "견줄 쪽 − 기준. 괄호는 그 가운데 입력 비가동 때문에 달라진 몫입니다."
@@ -291,9 +293,15 @@ def _table(
 ) -> dict[str, Any]:
     """표 덩이 — `cells` 는 보이는 글이 값과 다른 열(값은 정렬 · 찾기 몫), `left` 는 왼쪽 맞춤 열.
     칸 폭은 모든 줄의 글에 맞춘다(표본 줄만 재는 자동 폭은 괄호 글이 든 줄을 자른다)."""
+    from capa_simulation.api.available_equipment_view import (
+        AUTO_TABLE_HEIGHT_PX,
+        AUTO_TABLE_ROWS,
+    )
     from capa_simulation.api.table_csv import offer
 
     table = frame_table(frame)
+    if len(frame) > AUTO_TABLE_ROWS:
+        table["height"] = AUTO_TABLE_HEIGHT_PX
     for position, column in enumerate(table["columns"]):
         name = column["name"]
         for row, (value, text) in zip(table["rows"], (cells or {}).get(name, ()), strict=False):
@@ -306,6 +314,8 @@ def _table(
         low, high = _AUTO_PX
         column["px"] = math.ceil(min(high, max(low, longest + _CELL_PAD_PX)))
         column.pop("auto", None)
+        if position == 0 and column["px"] <= PINNED_PX:
+            column["pinned"] = True
     return offer(table, frame, action=EXPORT)
 
 

@@ -1,0 +1,50 @@
+/* 설비 시나리오 탭 「견주기」 칸 — 고르기 줄(기준 · 견줄 쪽 · 엑셀) · 요약 한 줄 · 표. 토큰 변수만 쓴다. */
+.smg-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+/* 기준 · 견줄 시나리오 · 견줄 리비전 · 엑셀이 한 줄 — 좁으면 내려앉는다. */
+.smg-compare-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+}
+.smg-compare-picks .stl-field {
+  flex: 1 1 200px;
+}
+/* 기준은 위 「리비전」 고르기의 값이라 고르기 상자가 아니라 같은 높이의 글이다. */
+.smg-compare-picks .smg-compare-base {
+  flex: 0 1 auto;
+}
+.smg-compare-value {
+  display: flex;
+  align-items: center;
+  min-height: var(--st-min-element-height);
+  overflow-wrap: anywhere;
+}
+.smg-compare-file {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.smg-compare-file > a {
+  text-decoration: none;
+}
+.smg-compare-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.smg-compare-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* 표 도구 막대가 표 위로 솟는 자리 — 바로 위 탭 줄을 덮지 않게. */
+.smg-compare-table {
+  min-width: 0;
+  padding-top: 24px;
+}
