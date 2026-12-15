@@ -619,8 +619,9 @@ export function Downloads(props: { label: string; items: { key: string; label: s
   )
 }
 
-/** 공정 고르기 판 — 여럿 고른 뒤 「적용」 한 번(고른 차례대로). 「선택 해제」 는 판 안의 고름만 비운다. 「적용」 뒤에도 팝오버는
- *  열린 채다(지금 st.popover 는 판 콜백이 부른 회차 뒤에도 열려 있다 — 적용한 고름 · 잠긴 「적용」 이 보인다). */
+/** 공정 고르기 칸(필요 단축 일정 · 표준 목표 조건 카드) — 한 줄 값 칸(처음 고른 공정 + 「외 n개」)을 누르면 판이 펴진다. 여럿 고른 뒤
+ *  「적용」 한 번(고른 차례대로). 「선택 해제」 는 판 안의 고름만 비운다. 「적용」 뒤에도 팝오버는 열린 채다(지금 st.popover 는 판
+ *  콜백이 부른 회차 뒤에도 열려 있다 — 적용한 고름 · 잠긴 「적용」 이 보인다). */
 export function ProcessPicker(props: {
   name: string
   empty: string
@@ -628,14 +629,19 @@ export function ProcessPicker(props: {
   options: { value: string; label: string }[]
   selected: readonly string[]
   onApply: (values: string[]) => void
+  /** 이름 줄 끝 풍선. */
+  help?: string
+  dataKey?: string
 }) {
   const label = (value: string) => props.options.find((option) => option.value === value)?.label ?? value
   const names = props.selected.map(label)
   const shown = names.length === 0 ? props.empty : names.length === 1 ? names[0] : `${names[0]} 외 ${names.length - 1}개`
   return (
     <div className="shk-field">
-      <span className="shk-field-label">{props.name}</span>
-      <Popover label={shown} name="equipment_shortening_process_popover" wide title={names.length >= 2 ? names.join(' · ') : undefined}>
+      <span className="shk-field-label">
+        {props.name} {props.help ? <Help text={props.help} /> : null}
+      </span>
+      <Popover label={shown} name={props.dataKey ?? 'equipment_shortening_process_popover'} wide title={names.length >= 2 ? names.join(' · ') : undefined}>
         {() => <PickerBoard {...props} />}
       </Popover>
     </div>

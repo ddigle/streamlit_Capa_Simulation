@@ -35,8 +35,10 @@ export const FOLLOWERS: Readonly<Record<string, { name: string; mode: Mode }>> =
   space_status: { name: 'Space', mode: 'multi' },
   process_capa_detail: { name: '공정 Capa 상세', mode: 'single' },
   constraint_simulation: { name: '제약 시뮬레이션', mode: 'single' },
-  // 공정 공유 2차 — 모두의 기본이 저장되는 화면이라 저장값은 건드리지 않는다. 필요 단축 일정은 받기만 하고 강조로만 건다(공정 칸이 없다).
+  // 공정 공유 2차 — 모두의 기본이 저장되는 화면이라 저장값은 건드리지 않는다. 필요 단축 일정은 받기만 하고 강조로만 걸고(공정 칸이 없다),
+  // 표준 목표는 주차 표 · CSV 만 좁힌다.
   required_shortening: { name: '필요 단축 일정', mode: 'single' },
+  standard_target_capa: { name: '표준 목표', mode: 'multi' },
 }
 
 /** HOME 이 보낸 값의 출처 이름(지금 shared_process.HOME). */

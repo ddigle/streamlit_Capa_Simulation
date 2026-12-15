@@ -1,4 +1,4 @@
-/* 표준 목표 — 지금 앱 Streamlit 위젯 꼴(전환 단추 줄 28px · 단추 · 토글 · 고르기 · 여러 고르기 칩 · 펼침 · 팝업 ·
+/* 표준 목표 — 지금 앱 Streamlit 위젯 꼴(전환 단추 줄 28px · 단추 · 토글 · 고르기 · 펼침 · 팝업 ·
    지표 · 코드 블록)과 주차 표(분류 칸 붙박음 · 줄무늬 · 묶음 경계). 토큰 변수만 쓴다(밝게 · 어둡게 같은 규칙). */
 
 .stc-screen,
@@ -82,8 +82,7 @@
 .stc-button:focus-visible,
 .stc-help-mark:focus-visible,
 .stc-reason:focus-visible,
-.stc-expander-head:focus-visible,
-.stc-multi-open:focus-visible {
+.stc-expander-head:focus-visible {
   outline: 2px solid var(--capa-accent);
   outline-offset: 1px;
 }
@@ -223,127 +222,6 @@
   min-height: var(--capa-control-h-sm);
   height: var(--capa-control-h-sm);
   background: var(--st-secondary-background-color);
-}
-
-/* 여러 고르기 — 칸 안 칩은 강조색 면 + 강조 면 위 글자(accent_button_style). */
-.stc-multi {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: var(--st-min-element-height);
-  padding: 4px 4px 4px 6px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-base-radius);
-  background: var(--st-sidebar-secondary-background-color);
-}
-.stc-multi[data-open] {
-  border-color: var(--capa-accent);
-}
-.stc-chips {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.stc-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  max-width: 100%;
-  padding: 1px 0 1px 6px;
-  border-radius: 6px;
-  background: var(--capa-accent);
-  color: var(--capa-accent-text);
-  font-size: 12px;
-}
-.stc-chip-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.stc-chip-remove,
-.stc-multi-clear {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.stc-chip-remove .capa-icon,
-.stc-multi-clear .capa-icon {
-  font-size: 15px;
-}
-.stc-multi-clear {
-  color: var(--capa-text-muted);
-}
-.stc-multi-open {
-  flex: 1;
-  min-width: 24px;
-  min-height: calc(var(--st-min-element-height) - 2 * 4px - 2 * var(--capa-bar-outline-width));
-  padding: 0 4px;
-  border: 0;
-  background: transparent;
-  color: var(--capa-text-muted);
-  font: inherit;
-  font-size: var(--stc-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.stc-multi-tools {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  padding-right: 16px;
-}
-.stc-multi-tools .stc-select-chevron {
-  right: 6px;
-}
-.stc-placeholder {
-  color: var(--capa-text-muted);
-}
-.stc-menu {
-  position: absolute;
-  z-index: 40;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  max-height: 300px;
-  margin: 0;
-  padding: 4px 0;
-  overflow-y: auto;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: var(--st-base-radius);
-  background: var(--capa-surface);
-  box-shadow: 0 6px 18px var(--capa-nav-shadow);
-  list-style: none;
-}
-.stc-menu button {
-  width: 100%;
-  padding: 6px 12px;
-  border: 0;
-  background: transparent;
-  color: var(--capa-text);
-  font: inherit;
-  font-size: var(--stc-sm);
-  text-align: left;
-  cursor: pointer;
-}
-.stc-menu button:hover,
-.stc-menu button:focus-visible {
-  background: var(--capa-nav-control-tint);
-  outline: none;
-}
-.stc-menu-empty {
-  padding: 6px 12px;
-  color: var(--capa-text-muted);
-  font-size: var(--stc-sm);
 }
 
 /* 토글(st.toggle) */

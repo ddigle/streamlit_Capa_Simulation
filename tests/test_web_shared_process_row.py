@@ -93,4 +93,5 @@ def test_the_react_followers_are_the_current_ones_and_the_second_round() -> None
     assert {key: declared[key] for key in current} == current
     assert {key: value for key, value in declared.items() if key not in current} == {
         "required_shortening": ("필요 단축 일정", "single"),
+        "standard_target_capa": ("표준 목표", "multi"),
     }

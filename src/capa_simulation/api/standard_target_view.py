@@ -114,6 +114,13 @@ LOGIC_FIELDS: Final[tuple[tuple[str, str], ...]] = (
 DATE_LABEL: Final = "조회일"
 FILTER_LABEL: Final = "공정 필터"
 FILTER_PLACEHOLDER: Final = "미선택 시 전체 공정"
+# 공정을 고르는 곳이 둘이라(사이드바 「공정」 = 지금 보기만, 카드 = 리비전에 저장) 카드 이름 줄 끝
+# 풍선이 가른다 — 새 화면만의 글이다.
+FILTER_HELP: Final = (
+    "이 화면이 셀 공정입니다. 신규 리비전을 저장하면 다음 공용 기본값이 됩니다. "
+    "조회 조건의 「공정」 은 여러 화면이 같이 쓰는 거름입니다 — 여기서 고른 공정 안에서 "
+    "주차 표 · CSV 만 좁히고 저장되지 않습니다."
+)
 RESTORE_LABEL: Final = "공용 기본값으로 복원"
 DETAIL_LABEL: Final = "상세"
 LEVEL_LABEL: Final = "제품 분류 수준"
@@ -959,6 +966,7 @@ def compute_view(
     from capa_simulation.api.react_words import INPUT_CLEAR_LABEL
     from capa_simulation.api.shell_status import conditions
     from capa_simulation.auth import request_context
+    from capa_simulation.components.required_shortening_panel import PROCESS_CLEAR_LABEL
 
     opened = open_view(source, selected, params)
     blocks: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
@@ -1009,6 +1017,7 @@ def compute_view(
     label_of = opened.labels.unique_format_func(opened.process_options)
     view["filter"] = {
         "label": FILTER_LABEL,
+        "help": FILTER_HELP,
         "placeholder": FILTER_PLACEHOLDER,
         "options": _option_list(opened.process_options, label_of),
         "selected": opened.processes,
@@ -1017,6 +1026,7 @@ def compute_view(
         "badge": badge,
         "caption": caption,
         "restore": RESTORE_LABEL,
+        "clear": PROCESS_CLEAR_LABEL,
     }
     logic_view = opened.metric == "로직 분석"
     view["output"] = {
