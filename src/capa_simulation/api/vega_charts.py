@@ -35,7 +35,7 @@ from collections.abc import Mapping
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any, Final
 
-from capa_simulation.api.figure_look import MODES, figure_look, vega_config
+from capa_simulation.api.figure_look import MODES, Mode, figure_look, recolor_vega, vega_config
 
 if TYPE_CHECKING:
     import altair as alt
@@ -185,10 +185,10 @@ def vega_lite_spec(chart: alt.TopLevelMixin) -> tuple[dict[str, Any], dict[str, 
 def altair_payload(chart: alt.TopLevelMixin, *, mode: str) -> dict[str, Any]:
     """화면 그림 감싸개(`VegaFigure`)가 그대로 받는 꼴 — 명세 · 자료(이름 → 행) · 테마 설정 ·
     표지."""
-    picked = "dark" if mode == "dark" else "light"
+    picked: Mode = "dark" if mode == "dark" else "light"
     spec, frames = vega_lite_spec(chart)
     return {
-        "spec": spec,
+        "spec": recolor_vega(spec, picked),
         "datasets": {name: _records(frame) for name, frame in frames.items()},
         "config": json.loads(json.dumps(FIGURE_VEGA_CONFIG[picked])),
         "chart": {

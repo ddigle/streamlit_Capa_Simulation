@@ -42,7 +42,7 @@
 | 갈래(하위 문서) | 부품 | 지금 단계 |
 |---|---|---|
 | [K1 팝업 · 확인창 · 붙여넣기 창](kit/k01-dialog.md) | `ui/kit/Dialog` · `ConfirmDialog` · `PasteWindow` | ② 끝 · 팝업 ③ 끝 · 확인창 자리 ③ 남음 |
-| [K2 편집 표](kit/k02-edit-grid.md) · [K3 읽기 표](kit/k03-data-table.md) · [K4 그림 틀](kit/k04-figure-frame.md) | 견본 짜임(`dev/kitSpecimen.css`) | ① 초안 |
+| [K2 편집 표](kit/k02-edit-grid.md) · [K3 읽기 표](kit/k03-data-table.md) · [K4 그림 틀](kit/k04-figure-frame.md) | 견본 짜임(`dev/kitSpecimen.css`) | ① 초안 · K4 는 겉 값 한 곳(서버) |
 | [K5 단추 · 작업 줄 · 저장 줄](kit/k05-button.md) | `ui/kit/Button`(작업 줄 · 저장 줄은 견본) | ① 초안 · 단추 정의는 장부로 묶음 |
 | [K6 고르기 · 입력 칸](kit/k06-fields.md) · [K7 탭](kit/k07-tabs.md) · [K8 옆 판](kit/k08-side-pane.md) · [K9 상태 그릇](kit/k09-state-box.md) | 견본 짜임 | ① 초안 |
 | [K10 KPI 칸](kit/k10-kpi-card.md) · [K11 펼침](kit/k11-expander.md) · [K12 팝오버 · 메뉴](kit/k12-popover-menu.md) · [K13 칩 · 배지](kit/k13-chip-badge.md) | 견본 짜임 | ① 초안 |

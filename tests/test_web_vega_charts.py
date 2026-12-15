@@ -34,7 +34,7 @@ import streamlit as st
 
 from capa_simulation.api import available_equipment_view as view
 from capa_simulation.api import equipment_main_view as main
-from capa_simulation.api import vega_charts
+from capa_simulation.api import figure_look, vega_charts
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
@@ -94,6 +94,8 @@ def test_the_weekly_spec_is_what_streamlit_puts_in_the_chart_element(
     theirs, their_names = _streamlit_marshalled(chart)
     payload = view.weekly_figure(_trend(), mode)
     ours = payload["spec"]
+    # 어둠은 막대 · 선의 계열 색만 새 화면 색 차례다(`figure_look.recolor_vega`) — 나머지는 같다.
+    theirs = figure_look.recolor_vega(theirs, mode)
     assert _named(ours, list(payload["datasets"])) == _named(theirs, their_names)
     # 자료는 그 이름 하나 — 행은 긴 꼴(주차시작일 · Weeknum · 상태 · 대수), 날짜는 ISO 글.
     (rows,) = payload["datasets"].values()
@@ -155,6 +157,7 @@ def test_the_weekly_chart_is_the_chart_the_current_page_draws(
     assert calls == [{"width": "stretch"}]
     theirs, their_names = _streamlit_marshalled(current)
     payload = view.weekly_figure(trend, mode)
+    theirs = figure_look.recolor_vega(theirs, mode)
     assert _named(payload["spec"], list(payload["datasets"])) == _named(theirs, their_names)
 
 
@@ -285,7 +288,7 @@ def _config_toml() -> dict[str, dict[str, str]]:
 def test_the_theme_config_follows_the_streamlit_theme_settings() -> None:
     toml = _config_toml()
     for mode, table in (("light", "theme"), ("dark", "theme.dark")):
-        config = vega_charts.FIGURE_VEGA_CONFIG[mode]
+        config = figure_look.vega_config(figure_look.streamlit_look(mode))
         values = toml[table]
         assert config["background"] == json.loads(values["backgroundColor"])
         assert config["title"]["color"] == json.loads(values["textColor"])
@@ -364,7 +367,21 @@ def _embed_call(payload: dict[str, Any]) -> dict[str, Any]:
     return dict(json.loads(json.dumps(call)))
 
 
+# 어둠에서 일부러 다른 설정 잎 — 범주 색 차례와 글자 크기(iX 값 — 값은 `test_web_figure_look`). 그림
+# 제목 글자 크기는 두 값이 같다(14).
+IX_LEAVES = (
+    "config.axis.labelFontSize",
+    "config.axis.titleFontSize",
+    "config.header.labelFontSize",
+    "config.legend.labelFontSize",
+    "config.legend.titleFontSize",
+    "config.mark.color",
+    "config.range.category",
+)
+
+
 def _against_capture(payload: dict[str, Any], mode: str) -> list[str]:
+    """고정 사본과 다른 잎 — 어둠은 일부러 다른 잎(`IX_LEAVES`)이 모두 다른지 보고 뺀 나머지다."""
     captured = _capture()[mode]
     theirs = {
         "config": captured["config"],
@@ -375,7 +392,11 @@ def _against_capture(payload: dict[str, Any], mode: str) -> list[str]:
             if key not in CURRENT_ONLY_OPTIONS
         },
     }
-    return _leaf_diff(_embed_call(payload), theirs)
+    found = _leaf_diff(_embed_call(payload), theirs)
+    if mode == "light":
+        return found
+    assert set(IX_LEAVES) <= set(found)
+    return [leaf for leaf in found if leaf not in IX_LEAVES]
 
 
 def test_the_embed_capture_belongs_to_this_streamlit_and_theme_settings() -> None:

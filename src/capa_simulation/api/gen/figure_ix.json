@@ -1,0 +1,16 @@
+{
+  "generated": "손대지 않음 · 짓는 곳 scripts/export_kit_tokens.py · 원천 frontend/src/tokens/kit/ix.json",
+  "dark": {
+    "categorical": [
+      "#00ffe7",
+      "#d08fff",
+      "#a3eeff",
+      "#90b4c5",
+      "#94ffc9",
+      "#42c6ff"
+    ],
+    "tick_size": 12,
+    "label_size": 12,
+    "title_size": 14
+  }
+}

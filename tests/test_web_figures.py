@@ -226,9 +226,10 @@ def test_template_leaves_no_placeholder_and_adds_axis_defaults(mode: figures.Mod
     assert layout["yaxis"]["automargin"] is True
     assert layout["margin"] == {"pad": 7, "r": 0, "l": 0}
     assert layout["paper_bgcolor"] == figures.FIGURE_THEMES[mode].background
-    # 범주 색 넷 뒤는 Streamlit 프런트처럼 "undefined"(지금 앱 모습 그대로).
+    # 밝음은 범주 색 넷 뒤가 Streamlit 프런트처럼 "undefined"(지금 앱 모습 그대로), 어둠은 열 칸이
+    # 다 찬다 — 한 칸이라도 "undefined" 면 plotly.js 가 색 차례를 통째로 버린다.
     assert layout["colorway"][3] == figures.FIGURE_THEMES[mode].categorical[3]
-    assert layout["colorway"][4] == "undefined"
+    assert ("undefined" in layout["colorway"]) is (mode == "light")
     # 그림 layout 이 글자색을 정했으면 견본의 icicle · sankey 글자색을 지운다.
     assert "textfont" not in themed["data"]["sankey"][0]
     kept = figures.streamlit_template(_streamlit_template(), mode, font_color_set=False)

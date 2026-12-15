@@ -7,16 +7,16 @@
   — 색이 그림에 구워지므로 같은 그림도 테마마다 JSON 이 다르다.
 - **직렬화**: Streamlit 과 같은 `plotly.io.to_json(figure, validate=False)` 를 풀어 싣는다(Plotly 6
   의 `bdata` 꾸린 배열 그대로 — 지문 대조 `scripts/fp_core.figure_block` 가 푼다). 응답의 `data` ·
-  `layout`(견본 밖)은 지금 앱이 브라우저로 보내는 `proto.spec` 과 같다.
-- **견본(`layout.template`)만 서버가 고친다.** 지금 그림의 견본은 Streamlit 을 import 할 때 깔리는
+  `layout`(견본 밖)은 지금 앱이 브라우저로 보내는 `proto.spec` 과 같다 — 어둠만 막대 · 선의 계열
+  색이 새 화면 색 차례다(`figure_look.recolor_traces`).
+- **견본(`layout.template`)은 서버가 고친다.** 지금 그림의 견본은 Streamlit 을 import 할 때 깔리는
   `"streamlit"` 견본이고, 그 안의 색은 자리표시(번호 1–40 을 여섯 자리로 적은 `#0000NN`)다. 지금
   앱에서는 Streamlit 프런트가 그리기 직전에 그 자리를 테마 색으로 바꾸고 견본 layout 에 축 · 여백 ·
   글꼴 기본값을 얹는다 (y 축 `automargin` 이 여기서 온다 — 없으면 공정 이름 눈금이 잘린다). 새
   화면에는 Streamlit 프런트가 없으므로 그 손질을 여기서 테마마다 굽는다(`streamlit_template`). 값은
   그림 겉 한 원천(`figure_look` — 글꼴 · 글자 크기 · 여백 · 격자 · 범례 · 색 차례, Vega 그림도 같은
-  표)에서 읽는다. 범주 색이 넷뿐이라
-  다섯째부터 `"undefined"` 가 들어가는 것까지 지금 앱과 같게 둔다(결정 9 — 모습 개선은 옮긴 뒤
-  따로). Streamlit 의 마지막 손질 하나(제목 굵게)는 견본 밖이라 브라우저 감싸개
+  표)에서 읽는다. 밝음은 범주 색이 넷뿐이라 다섯째부터 `"undefined"` 가 들어가는 것까지 지금 앱과
+  같다. Streamlit 의 마지막 손질 하나(제목 굵게)는 견본 밖이라 브라우저 감싸개
   (`frontend/src/charts/prepare.ts`)가 한다.
 - **trace 종류**: 그림 바닥이 받는 종류(`REGISTERED_TRACES` — `frontend/src/charts/traces.ts` 와
   같은 목록, 시험이 묶는다) 밖이면 짓지 않고 거절한다. 엔진(plotly.js-dist-min)은 모든 trace 를
@@ -49,7 +49,13 @@ from starlette.routing import Route
 
 from capa_simulation.api import calc_entry
 from capa_simulation.api.figure_look import MODES as MODES
-from capa_simulation.api.figure_look import FigureLook, StreamlitTheme, figure_look, plotly_layout
+from capa_simulation.api.figure_look import (
+    FigureLook,
+    StreamlitTheme,
+    figure_look,
+    plotly_layout,
+    recolor_traces,
+)
 from capa_simulation.api.figure_look import Mode as Mode
 
 if TYPE_CHECKING:
@@ -270,7 +276,7 @@ def figure_payload(
     font_color_set = isinstance(font, Mapping) and font.get("color") is not None
     layout["template"] = streamlit_template(template, mode, font_color_set=font_color_set)
     return {
-        "data": spec.get("data") or [],
+        "data": recolor_traces(spec.get("data") or [], mode),
         "layout": layout,
         "config": dict(config),
         "chart": {

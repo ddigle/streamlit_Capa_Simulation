@@ -6,6 +6,11 @@
 글꼴 · 글자 크기 · 글자색 · 격자색 · 범주 색 차례는 여기 표 하나(`FigureLook`)에서 읽는다. 그림
 창구(`api/figures` · `api/vega_charts`)는 값을 적지 않고 `plotly_layout` · `vega_config` 를 부른다.
 
+- 밝음은 지금 앱 겉 그대로(`streamlit_look`), 어둠은 그 위에 **막대 · 선 색 차례와 글자 크기만** iX
+  값으로 바꾼다(`figure_look` — 값은 생성물 `gen/figure_ix.json`, 원천은 공통 부품 바탕 토큰).
+  바탕 · 격자 · 글자색과 판정 색은 두 테마 모두 그대로다.
+- 그림 함수가 trace 에 바로 적은 계열 색(강조 계열 · 표준 · 실효 · 실적)도 어둠에서는 같은 색
+  차례의 자리로 바꾼다(`series_colors`). 뜻이 정해진 색(판정 · 설비 상태 · 제품 · Qual)은 아니다.
 - 바탕은 지금 앱(Streamlit 1.63 프런트)이 `.streamlit/config.toml` 두 테마로 푼 값이다
   (`streamlit_look` — 색은 색 토큰 모듈의 `STREAMLIT_CHART_THEMES`).
 - 엔진마다 다른 치수(여백 · 눈금 거리 · 범례 안 간격)는 그 엔진 꼴을 짓는 함수 안에 rem 값으로 둔다.
@@ -16,12 +21,23 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from functools import cache
+from pathlib import Path
 from typing import Any, Final, Literal
 
 Mode = Literal["light", "dark"]
 MODES: Final[tuple[Mode, ...]] = ("light", "dark")
+
+# 어둠 그림이 읽는 iX 값 — `scripts/export_kit_tokens.py` 가 뽑는다(손대지 않음).
+IX_FILE: Final = Path(__file__).resolve().parent / "gen" / "figure_ix.json"
+# 견본 자리표시의 범주 칸 수 — 이보다 적으면 남는 자리가 "undefined" 가 되어 plotly.js 가 색 차례를
+# 통째로 버린다(`figures.placeholder_colors`). 그래서 여섯 색을 되풀이해 채운다.
+CATEGORY_SLOTS: Final = 10
+# 그림 함수가 trace 에 바로 적는 계열 색 이름 — 색 차례의 첫 자리부터(강조 · 표준 · 실효 · 실적).
+SERIES_TOKENS: Final = ("ACCENT", "SERIES_STANDARD", "SERIES_EFFECTIVE", "SERIES_ACTUAL")
 
 # Streamlit 1.63 기본 글꼴(본문)과 config.toml `headingFont` 를 프런트가 이어 붙인 글 그대로.
 STREAMLIT_BODY_FONT: Final = '"Source Sans", sans-serif, "Source Sans", sans-serif'
@@ -90,9 +106,77 @@ def streamlit_look(mode: Mode) -> FigureLook:
     )
 
 
+@cache
 def figure_look(mode: Mode) -> FigureLook:
-    """새 화면 그림이 읽는 겉."""
-    return streamlit_look(mode)
+    """새 화면 그림이 읽는 겉 — 밝음은 지금 앱 겉, 어둠은 색 차례 · 글자 크기만 iX."""
+    look = streamlit_look(mode)
+    if mode == "light":
+        return look
+    held = json.loads(IX_FILE.read_text(encoding="utf-8"))["dark"]
+    colors = list(held["categorical"])
+    slots = tuple(colors[index % len(colors)] for index in range(CATEGORY_SLOTS))
+    return replace(
+        look,
+        colors=replace(look.colors, categorical=slots),
+        tick_size=held["tick_size"],
+        label_size=held["label_size"],
+        title_size=held["title_size"],
+    )
+
+
+@cache
+def series_colors(mode: Mode) -> Mapping[str, str]:
+    """그림에 바로 적힌 계열 색(소문자) → 이 테마 색 차례의 색. 밝음은 빈 표(그대로 둔다)."""
+    if mode == "light":
+        return {}
+    from capa_simulation.design import tokens
+
+    order = figure_look(mode).colors.categorical
+    return {
+        str(tokens.palette_value(mode, name)).lower(): color
+        for name, color in zip(SERIES_TOKENS, order, strict=False)
+    }
+
+
+def _swap(value: Any, colors: Mapping[str, str]) -> Any:
+    if isinstance(value, str):
+        return colors.get(value.lower(), value)
+    if isinstance(value, list):
+        return [_swap(item, colors) for item in value]
+    return value
+
+
+def recolor_traces(traces: list[dict[str, Any]], mode: Mode) -> list[dict[str, Any]]:
+    """Plotly trace 의 막대 · 점 · 선 색(`marker.color` · `line.color`)만 계열 색 표로 바꾼다."""
+    colors = series_colors(mode)
+    if not colors:
+        return traces
+    out = []
+    for trace in traces:
+        made = dict(trace)
+        for part in ("marker", "line"):
+            held = made.get(part)
+            if isinstance(held, dict) and "color" in held:
+                made[part] = {**held, "color": _swap(held["color"], colors)}
+        out.append(made)
+    return out
+
+
+def recolor_vega(spec: Any, mode: Mode) -> Any:
+    """Vega-Lite 명세의 계열 색(색 눈금 `range` · 표지 `color`)만 같은 표로 바꾼다."""
+    colors = series_colors(mode)
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {
+                key: _swap(item, colors)
+                if key in ("range", "color") and isinstance(item, (str, list))
+                else walk(item)
+                for key, item in node.items()
+            }
+        return [walk(item) for item in node] if isinstance(node, list) else node
+
+    return walk(spec) if colors else spec
 
 
 # --------------------------------------------------------------------------- Plotly 견본

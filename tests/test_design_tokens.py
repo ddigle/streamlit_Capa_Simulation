@@ -939,9 +939,9 @@ def test_react_colorscales_match_the_scales_the_current_heatmaps_build() -> None
 def test_placeholder_colours_read_the_role_names_and_stay_the_same() -> None:
     """새 서버 그림 견본의 자리표시 색 바꿈은 역할 이름(범주 · 연속 · 발산)으로 읽고, 결과는 견본
     값을 열 칸씩 펼친 지금 표와 같다."""
-    from capa_simulation.api import figures
+    from capa_simulation.api import figure_look, figures
 
-    for mode in ("light", "dark"):
+    for mode in figure_look.MODES:
         theme_values = tokens.STREAMLIT_CHART_THEMES[mode]
         want: dict[str, str] = {}
         for offset, key in ((1, "categorical"), (11, "sequential"), (21, "diverging")):
@@ -962,7 +962,8 @@ def test_placeholder_colours_read_the_role_names_and_stay_the_same() -> None:
             "background_mix",
         )
         want.update({f"#{32 + index:06d}": theme_values[key] for index, key in enumerate(tail)})
-        assert figures.placeholder_colors(figures.FIGURE_THEMES[mode]) == want, mode
+        colors = figure_look.streamlit_look(mode).colors
+        assert figures.placeholder_colors(colors) == want, mode
     assert [role for role, _offset in figures._ROLE_SLOTS] == [
         "categorical",
         "sequential",
