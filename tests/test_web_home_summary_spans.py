@@ -527,7 +527,17 @@ def test_shortage_also_marks_its_do_forms_but_not_a_negation_or_other_words(
     )
     shortage = ("verdict", "부족", "shortage")
     assert _marks_of(seeded, monkeypatch, marked) == [shortage] * 9
-    plain = "부족하지 않다 · 부족하진 않음 · 부족하다면서도 · 과부족해 · 확보한 · 경고했다"
+    # 같은 줄기의 이웃 꼴도 고루 — 해지다 맺음 · 이음 · 묻는 꼴 · 지난 일 · 이름 꼴.
+    paradigm = (
+        "부족해집니다 · 부족하거나 · 부족하면서 · 부족한지 · 부족했으므로 · 부족할지도 · "
+        "부족했었다 · 부족하네 · 부족한가 · 부족해지며 · 부족했다면 · 부족하도록 · 부족함에도 · "
+        "부족해지지만 · 부족하겠으므로"
+    )
+    assert _marks_of(seeded, monkeypatch, paradigm) == [shortage] * 15
+    plain = (
+        "부족하지 않다 · 부족하진 않음 · 부족하다면서도 · 과부족해 · 확보한 · 경고했다 · "
+        "부족해지지 않게 · 부족해지진 않음 · 부족하지도 · 부족하지는"
+    )
     assert _marks_of(seeded, monkeypatch, plain) == []
     linked = f"{key_month} {note.key}한 달"
     assert [kind for kind, _piece, _tone in _marks_of(seeded, monkeypatch, linked)] == ["bold"]
