@@ -2,8 +2,8 @@
 
 > 새 화면(`frontend/`) 공용 부품을 갈래마다 한 벌로 짓는 규격의 정본이다. 규칙 id 는 [`docs/design_rules.md`](../design_rules.md),
 > 규칙이 답하지 않는 갈래는 [`docs/design_principles.md`](../design_principles.md) 가 이긴다. 지금 앱(Streamlit)은 밖이다. 수치는
-> 규칙집 4장 권하는 값(아침 보드 MA-NUM)이고 TODO 「iX 겉 · 수치 싣기」 가 입혔다. 이 문서는 색인 · 세 층 · 공통 규칙(맞춤 원칙 ·
-> 그물 · 견본)이고, 갈래 K1 ~ K13 규격은 하위 문서 한 장씩(`docs/react/kit/`)이다.
+> 규칙집 4장 권하는 값(아침 보드 MA-NUM)이고 TODO 「iX 겉 · 수치 싣기」 가 입혔다. 이 문서는 색인 · 세 층 · 공통
+> 규칙이고, 갈래 K1 ~ K13 규격은 하위 문서 한 장씩(`docs/react/kit/`)이다.
 
 ## 1. 세 층
 
@@ -17,10 +17,10 @@
 화면                     크기 단계 · 종류 · 슬롯 내용 · 켬/끔만 고른다
 ```
 
-- **방향**: iX(`@siemens/ix` 5.3.0 classic-light · classic-dark). 원천 JSON 이 정본이다. 글꼴은 Noto Sans KR 이름으로 두고(실을
-  글꼴 파일은 따로 정한다), 숫자는 같은 글꼴 + 고른 폭(`--t-num-variant`).
+- **방향**: iX(`@siemens/ix` 5.3.0 classic-light · classic-dark). 원천 JSON 이 정본이다. 글꼴은 Noto Sans KR 이름(파일은
+  따로 정함), 숫자는 같은 글꼴 + 고른 폭(`--t-num-variant`).
 - **범위**: `--t-*` 는 `[data-kit-theme="<방향>"]` 칸 아래에서만 산다. 테마는 바깥 틀 `<html data-theme>`, 밀도는 그 칸 아래
-  `data-density` 를 따른다. ④ 겉 입힘은 뿌리가 단다(skin-ix.css).
+  `data-density` 를 따른다. ④ 겉 입힘은 뿌리가 단다(skin-ix.css — 글꼴 · 가림막은 옛 겉을 걷을 때까지 지금 앱 값).
 - **밀도 두 단**: `work`(촘촘 — 일하는 화면 · 팝업 · 사이드바), `view`(덜 — 보는 화면). 부품은 밀도를 묻지 않고 `--t-*` 를 읽는다.
 - **옛 겉(look)**: 모으는 동안(② · ③)만 쓰는 닫힌 이름 목록 — 그 자리 지금 짜임 · 클래스를 그대로 그려 꼴 바뀜 0. ④ 에서 화면마다
   `kit` 로 걷고, 새 자리는 처음부터 `kit` 다.
@@ -41,10 +41,11 @@
 
 | 갈래(하위 문서) | 부품 | 지금 단계 |
 |---|---|---|
-| [K1 팝업 · 확인창 · 붙여넣기 창](kit/k01-dialog.md) | `ui/kit/Dialog` · `ConfirmDialog` · `PasteWindow` | ② 끝 · 팝업 ③ 끝 · 확인창 자리 ③ 남음 |
+| [K1 팝업 · 확인창 · 붙여넣기 창](kit/k01-dialog.md) | `ui/kit/Dialog` · `ConfirmDialog` · `PasteWindow` | ② · ③ 끝 · 확인창은 ④ 까지 |
 | [K2 편집 표](kit/k02-edit-grid.md) · [K3 읽기 표](kit/k03-data-table.md) · [K4 그림 틀](kit/k04-figure-frame.md) | 견본 짜임(`dev/kitSpecimen.css`) | ① 초안 · K4 는 겉 값 한 곳(서버) |
 | [K5 단추 · 작업 줄 · 저장 줄](kit/k05-button.md) | `ui/kit/Button` · `ActionBar` | ② 끝 · 단추 부품 열다섯 ③ 끝 |
-| [K6 고르기 · 입력 칸](kit/k06-fields.md) · [K7 탭](kit/k07-tabs.md) · [K8 옆 판](kit/k08-side-pane.md) · [K9 상태 그릇](kit/k09-state-box.md) | 견본 짜임 | ① 초안 |
+| [K6 고르기 · 입력 칸](kit/k06-fields.md) | `ui/kit/ProcessPicker`(공정 판) | 공정 판 ④ 끝 · 나머지 ① |
+| [K7 탭](kit/k07-tabs.md) · [K8 옆 판](kit/k08-side-pane.md) · [K9 상태 그릇](kit/k09-state-box.md) | 견본 짜임 | ① 초안 |
 | [K10 KPI 칸](kit/k10-kpi-card.md) · [K11 펼침](kit/k11-expander.md) · [K12 팝오버 · 메뉴](kit/k12-popover-menu.md) · [K13 칩 · 배지](kit/k13-chip-badge.md) | 견본 짜임 | ① 초안 |
 
 ## 3. 맞춤 원칙
@@ -58,8 +59,8 @@
 ## 4. 갈래 규격
 
 갈래마다 하위 문서 한 장이다(2장 표). 칸: 부품 · 변형 · 상태 · 동작 · 키보드 · 접근성 · 토큰 ·
-해도 되는 · 안 되는 맞춤 · 지금 벌. K1 · K5 는 칸이 찼다. 하위 문서는 이 문서의 세 층 · 맞춤 원칙 · 그물을
-다시 적지 않고, 크기 상한은 갈래를 채운 크기다(`tests/test_doc_budget.py`).
+해도 되는 · 안 되는 맞춤 · 지금 벌. K1 · K5 · K6 공정 판은 칸이 찼다. 하위 문서는 이 문서를 다시 적지 않고, 크기 상한은 갈래를 채운
+크기다(`tests/test_doc_budget.py`).
 
 ## 5. 갈라 쓰기 금지 그물
 
@@ -69,15 +70,14 @@
 |---|---|---|---|
 | N1 | 부품 정의 — 팝업 껍데기는 짓지 않음, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐, 옛 겉 자리는 장부 밖에 새로 없음 | `ui/kit/kitCoverage.test.ts` | 걸림 |
 | N2 | CSS 뿌리 · 덮기 — 팝업 뿌리 이름(…-dialog) 장부 밖 금지, 화면은 `kit-…` · `--c-…` 를 못 덮음 | 같은 곳 | 걸림 |
-| N3 | 원소 자리 — `<dialog>` 는 공용 부품 + 제목 줄 없는 판 · 전체 화면 표, 붙여넣기 창 다섯은 `PasteWindow` · 손잡이는 공용 부품에만 | 같은 곳 · `ui/modalCoverage.test.ts` | 걸림 |
+| N3 | 원소 자리 — `<dialog>` 는 공용 부품 + 제목 줄 없는 판 · 전체 화면 표, 붙여넣기 창 다섯은 `PasteWindow`, 브라우저 확인 창 없음 | 같은 곳 · `ui/modalCoverage.test.ts` | 걸림 |
 | N4 | 낱값 치수 — 공용 부품 CSS 는 부품 크기 값(`--c-*`) 밖 px · rem 낱값 금지 | 같은 곳 | 걸림 |
 | N5 | 들이기 — 옮김이 끝난 옛 모음을 다시 들이지 못함 | — | ⑥ 때 |
 | N6 | 그림 — 새 화면 그림 창구 · 견본 하나 | — | K4 때 |
-| N7 | 규격 시험 — 부품마다 변형 · 토큰 이름 · 키보드 · 접근성 이름 | `ui/kit/*.test.tsx` | K1 · K5 |
+| N7 | 규격 시험 — 부품마다 변형 · 토큰 이름 · 키보드 · 접근성 이름 | `ui/kit/*.test.tsx` | K1 · K5 · K6 판 |
 | N8 | 견본 — `/_dev/kit` 이 모든 부품 · 변형을 그림, 바탕 토큰 범위 · 이름 벌 | `tests/test_frontend_kit_tokens.py` · `dev/KitDevPage.test.tsx` | 걸림(토큰 · K1) |
 
 ## 6. 견본 화면
 
-개발 길 `/_dev/kit` — 열세 갈래를 고른 방향 겉으로 한 장에 그린다. `?theme=dark`, `?density=view`, 끝 띠에 두 밀도
-나란히. 지은 K1 · K5 는 부품 그대로(팝업은 `KitSpecimen` 안 제자리), 나머지 갈래는
-견본 짜임(`dev/kitSpecimen.css`)이다 — 갈래를 지을 때 그 짜임을 공용 부품으로 옮긴다. 「하나 더」 확인 그림은 이 화면을 1280 · 1440 × 밝음 · 어둠으로 찍는다.
+개발 길 `/_dev/kit` — 열세 갈래를 고른 방향 겉으로 한 장에 그린다. `?theme=dark`, `?density=view`. 지은 부품은 그대로(팝업은
+`KitSpecimen` 안 제자리), 나머지 갈래는 견본 짜임(`dev/kitSpecimen.css`)이다 — 갈래를 지을 때 그 짜임을 공용 부품으로 옮긴다. 확인 그림은 1280 · 1440 × 밝음 · 어둠이다.

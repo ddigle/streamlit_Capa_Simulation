@@ -110,7 +110,7 @@
 }
 
 /* 어둠도 같은 가림막 한 값 — 바탕 토큰의 어둠 덩이가 뿌리 규칙보다 무거워 따로 적는다. */
-:root[data-theme='dark'][data-kit-theme='ix'] {
+:root[data-kit-theme='ix'][data-theme='dark'] {
   --t-scrim: var(--capa-nav-shadow);
 }
 

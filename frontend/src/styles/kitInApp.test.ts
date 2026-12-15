@@ -26,6 +26,6 @@ describe('규격 겉과 옛 겉이 함께 서는 동안', () => {
     expect(rules(read('styles/shell.css'), '.capa-dialog::backdrop')).toContain('background: var(--capa-nav-shadow)')
     expect(rules(read('ui/kit/dialog.css'), '.kit-dialog::backdrop')).toContain('background: var(--t-scrim)')
     expect(rules(read('tokens/gen/kit-ix.css'), ":root[data-theme='dark'][data-kit-theme='ix']")).toContain('--t-scrim:')
-    for (const selector of [":root[data-kit-theme='ix']", ":root[data-theme='dark'][data-kit-theme='ix']"]) expect(rules(skin, selector)).toContain('--t-scrim: var(--capa-nav-shadow);')
+    for (const selector of [":root[data-kit-theme='ix']", ":root[data-kit-theme='ix'][data-theme='dark']"]) expect(rules(skin, selector)).toContain('--t-scrim: var(--capa-nav-shadow);')
   })
 })
