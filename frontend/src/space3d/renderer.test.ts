@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -7,10 +7,14 @@ import {
   ORBIT_DISTANCE_FACTOR,
   ORBIT_EL_MAX,
   ORBIT_EL_MIN,
+  ORBIT_FOCUS_M,
   ORBIT_FOV_DEG,
+  ORBIT_GLIDE_MS,
   ORBIT_NEAR_M,
+  ORBIT_PAN_MIN_SIN,
   ORBIT_PITCH_RAD,
   ORBIT_START_AZ,
+  ORBIT_TARGET_M,
   ORBIT_WALL_M,
   RING_GAP_M,
   STATUS_RING_GAP_M,
@@ -42,9 +46,12 @@ import {
   GHOST_ORDER,
   IdleFrameWatch,
   OrbitView,
+  blendOrbit,
+  clampTarget,
   dashSpans,
   decalFrame,
   decalPoint,
+  easeOutQuad,
   framePoint,
   initialOrbit,
   lightRows,
@@ -54,6 +61,7 @@ import {
   orbitEye,
   orbitFitDistance,
   orbitTarget,
+  panTarget,
   passageTone,
   placeOrbitCamera,
   placeWalkCamera,
@@ -371,6 +379,200 @@ describe('카메라 방향 규약(motion.ts 와 같음)', () => {
     expect(view.state).toEqual(initialOrbit(next, 2))
     view.refit(next, 0.8)
     expect(view.state).toEqual(initialOrbit(next, 0.8))
+  })
+})
+
+describe('둘러보기 보는 곳 — 밀기 · 옮겨 가기', () => {
+  const size = { w: 160, h: 100 }
+  const middle = { x: 80, y: 50 }
+  const ASPECT = 16 / 9
+
+  it('밀면 잡은 바닥이 마우스를 따라온다 — 보는 곳은 끈 쪽의 반대로, px 는 그 거리에서 보이는 길이만큼', () => {
+    const state = { az: ORBIT_START_AZ, el: Math.PI / 2, dist: 40 }
+    const step = (2 * 40 * Math.tan((22.5 * Math.PI) / 180) * 60) / 600
+    const right = panTarget({ x: 50, y: 50 }, state, 60, 0, 600)
+    expect(right.x).toBeCloseTo(50 - step, 9)
+    expect(right.y).toBeCloseTo(50, 9)
+    // 아래로 끌면 카메라에서 먼 쪽(남에서 볼 때 북 = y 가 줄어듦)으로.
+    const down = panTarget({ x: 50, y: 50 }, state, 0, 60, 600)
+    expect(down.x).toBeCloseTo(50, 9)
+    expect(down.y).toBeCloseTo(50 - step, 9)
+    // 낮은 고개에서는 깊이가 커지되 배율이 1/ORBIT_PAN_MIN_SIN 을 넘지 않는다(가로는 고개와 상관없다).
+    const low = { ...state, el: ORBIT_EL_MIN }
+    expect(panTarget({ x: 50, y: 50 }, low, 60, 0, 600).x).toBeCloseTo(50 - step, 9)
+    expect(50 - panTarget({ x: 50, y: 50 }, low, 0, 60, 600).y).toBeCloseTo(step / ORBIT_PAN_MIN_SIN, 9)
+    expect(50 - panTarget({ x: 50, y: 50 }, { ...state, el: 0.95 }, 0, 60, 600).y).toBeCloseTo(step / Math.sin(0.95), 9)
+  })
+
+  it('어느 방향각에서 밀어도 잡은 바닥 점이 화면에서 끈 만큼 따라온다(진짜 카메라로 비춰 잼)', () => {
+    const H = 600
+    const shown = (target: { x: number; y: number }, az: number, point: THREE.Vector3) => {
+      const camera = new THREE.PerspectiveCamera(ORBIT_FOV_DEG, ASPECT, 0.1, 1000)
+      placeOrbitCamera(camera, { x: target.x, y: ORBIT_TARGET_M, z: target.y }, { az, el: 1.1, dist: 40 })
+      camera.updateProjectionMatrix()
+      const ndc = point.clone().project(camera)
+      return { x: ((ndc.x + 1) / 2) * H * ASPECT, y: ((1 - ndc.y) / 2) * H }
+    }
+    for (const az of [0, ORBIT_START_AZ, 2.4, -1]) {
+      const grabbed = new THREE.Vector3(middle.x, ORBIT_TARGET_M, middle.y)
+      const before = shown(middle, az, grabbed)
+      const after = shown(panTarget(middle, { az, el: 1.1, dist: 40 }, 24, 16, H), az, grabbed)
+      expect(Math.abs(after.x - before.x - 24)).toBeLessThan(1.5)
+      expect(Math.abs(after.y - before.y - 16)).toBeLessThan(1.5)
+    }
+  })
+
+  it('보는 곳은 층 바닥 사각 안으로 묶는다', () => {
+    expect(clampTarget({ x: -5, y: 200 }, size)).toEqual({ x: 0, y: 100 })
+    expect(clampTarget({ x: 12.5, y: 30 }, size)).toEqual({ x: 12.5, y: 30 })
+  })
+
+  it('움직임 — 처음 빠르고 끝이 느리며 0~1 로 묶고, 방향각은 가까운 쪽으로 돈다', () => {
+    expect([easeOutQuad(0), easeOutQuad(0.5), easeOutQuad(1), easeOutQuad(-1), easeOutQuad(7)]).toEqual([0, 0.75, 1, 0, 1])
+    const a = { x: 0, y: 10, az: 6.2, el: 0.5, dist: 100 }
+    const b = { x: 40, y: 30, az: 0.1, el: 0.9, dist: 20 }
+    expect(blendOrbit(a, b, 0)).toEqual(a)
+    const end = blendOrbit(a, b, 1)
+    expect([end.x, end.y, end.dist]).toEqual([40, 30, 20])
+    expect(end.el).toBeCloseTo(0.9, 9)
+    expect(end.az).toBeCloseTo(0.1 + 2 * Math.PI, 9)
+    const half = blendOrbit(a, b, 0.5)
+    expect([half.x, half.y, half.dist]).toEqual([20, 20, 60])
+    // 6.2 와 0.1 사이 가까운 길은 2π 를 지난다.
+    expect(half.az - 2 * Math.PI).toBeCloseTo((6.2 - 2 * Math.PI + 0.1) / 2, 9)
+  })
+
+  it('자리로 옮겨 가기 — 사이를 지나 시간이 차면 꼭 그 자리에 서고, 방향각 · 고개는 그대로이며 그 뒤 크기가 바뀌어도 쥔다', () => {
+    const view = new OrbitView(size, ASPECT)
+    const from = view.state
+    expect(view.targetOf(size)).toEqual(middle)
+    expect(view.step(5, size, ASPECT)).toBe(false)
+    view.glideTo({ kind: 'look', x: 10, y: 20 }, size, ASPECT, 0, ORBIT_GLIDE_MS)
+    expect(view.gliding).toBe(true)
+    expect(view.step(ORBIT_GLIDE_MS / 2, size, ASPECT)).toBe(true)
+    expect(view.gliding).toBe(true)
+    expect(view.targetOf(size).x).toBeCloseTo(80 - 70 * 0.75, 9)
+    expect(view.targetOf(size).y).toBeCloseTo(50 - 30 * 0.75, 9)
+    // 가는 동안 크기가 바뀌어도 그 사이 자리에서 이어 간다.
+    const between = view.pose(size)
+    view.refit(size, 0.5)
+    expect(view.pose(size)).toEqual(between)
+    expect(view.step(ORBIT_GLIDE_MS, size, ASPECT)).toBe(true)
+    expect(view.gliding).toBe(false)
+    expect(view.pose(size)).toEqual({ x: 10, y: 20, ...from })
+    expect(view.step(ORBIT_GLIDE_MS + 16, size, ASPECT)).toBe(false)
+    view.refit(size, 0.5)
+    expect(view.pose(size)).toEqual({ x: 10, y: 20, ...from })
+    // 바닥 밖을 겨누면 가장자리까지만 간다.
+    view.glideTo({ kind: 'look', x: 999, y: -3 }, size, ASPECT, 0, 0)
+    expect(view.targetOf(size)).toEqual({ x: 160, y: 0 })
+  })
+
+  it('설비로 데려가면 멀 때만 ORBIT_FOCUS_M 까지 다가서고, 더 가까우면 거리를 그대로 둔다', () => {
+    const view = new OrbitView(size, ASPECT)
+    expect(view.state.dist).toBeGreaterThan(ORBIT_FOCUS_M)
+    view.glideTo({ kind: 'look', x: 150, y: 90, close: true }, size, ASPECT, 0, 0)
+    expect(view.pose(size)).toEqual({ x: 150, y: 90, az: ORBIT_START_AZ, el: ORBIT_PITCH_RAD, dist: ORBIT_FOCUS_M })
+    view.move(0, 0, 6, size, ASPECT)
+    const closer = view.state.dist
+    expect(closer).toBeLessThan(ORBIT_FOCUS_M)
+    view.glideTo({ kind: 'look', x: 20, y: 20, close: true }, size, ASPECT, 0, 0)
+    expect(view.state.dist).toBe(closer)
+  })
+
+  it('처음 맞춤으로 옮겨 가면 층 가운데 · 층 전체로 돌아오고, 그 뒤 크기가 바뀌면 다시 맞춘다', () => {
+    const view = new OrbitView(size, ASPECT)
+    view.pan(300, -120, size, 600)
+    view.move(-700, 40, 3, size, ASPECT)
+    expect(view.pose(size)).not.toEqual({ ...middle, ...initialOrbit(size, ASPECT) })
+    view.glideTo({ kind: 'fit' }, size, ASPECT, 100, ORBIT_GLIDE_MS)
+    view.step(100 + ORBIT_GLIDE_MS / 3, size, ASPECT)
+    expect(view.gliding).toBe(true)
+    expect(view.step(100 + ORBIT_GLIDE_MS, size, ASPECT)).toBe(true)
+    expect(view.gliding).toBe(false)
+    expect(view.targetOf(size)).toEqual(middle)
+    expect(view.state).toEqual(initialOrbit(size, ASPECT))
+    view.refit(size, 0.8)
+    expect(view.state).toEqual(initialOrbit(size, 0.8))
+    // 가는 동안 크기가 바뀌면 그 크기의 맞춤에 닿는다.
+    view.pan(100, 0, size, 600)
+    view.glideTo({ kind: 'fit' }, size, 0.8, 0, ORBIT_GLIDE_MS)
+    view.refit(size, 1.4)
+    view.step(ORBIT_GLIDE_MS, size, 1.4)
+    expect(view.pose(size)).toEqual({ ...middle, ...initialOrbit(size, 1.4) })
+  })
+
+  it('가는 동안 손(끌기 · 휠 · 밀기)이 들면 그 자리에서 멈추고 손만큼만 움직인다', () => {
+    const going = () => {
+      const view = new OrbitView(size, ASPECT)
+      view.glideTo({ kind: 'look', x: 150, y: 90, close: true }, size, ASPECT, 0, ORBIT_GLIDE_MS)
+      view.step(ORBIT_GLIDE_MS / 2, size, ASPECT)
+      return view
+    }
+    const turned = going()
+    const at = turned.pose(size)
+    // 움직이지 않은 손은 멈추지 않는다.
+    turned.move(0, 0, 0, size, ASPECT)
+    turned.pan(0, 0, size, 600)
+    expect(turned.gliding).toBe(true)
+    turned.move(30, 0, 0, size, ASPECT)
+    expect(turned.gliding).toBe(false)
+    expect(turned.step(ORBIT_GLIDE_MS, size, ASPECT)).toBe(false)
+    const after = turned.pose(size)
+    expect(after.az).toBeGreaterThan(at.az)
+    expect({ ...after, az: 0 }).toEqual({ ...at, az: 0 })
+    const pushed = going()
+    pushed.pan(10, 0, size, 600)
+    expect(pushed.gliding).toBe(false)
+    expect(pushed.targetOf(size)).toEqual(clampTarget(panTarget({ x: at.x, y: at.y }, at, 10, 0, 600), size))
+    expect(pushed.state).toEqual({ az: at.az, el: at.el, dist: at.dist })
+    // 새로 누르면 지금 자리에서 다시 간다.
+    const again = going()
+    again.glideTo({ kind: 'look', x: 10, y: 10 }, size, ASPECT, 1000, ORBIT_GLIDE_MS)
+    again.step(1000, size, ASPECT)
+    expect(again.pose(size)).toEqual(at)
+  })
+
+  it('다른 층이면 보는 곳 · 옮겨 가기를 걷고 처음 맞춤으로, 마치기(finish)와 0 ms 는 곧바로 끝 자리, 밀기는 바닥 사각 밖으로 나가지 않는다', () => {
+    const view = new OrbitView(size, ASPECT)
+    view.pan(-9999, 0, size, 600)
+    expect(view.targetOf(size).x).toBe(160)
+    expect(view.targetOf(size).y).toBeCloseTo(50, 9)
+    view.pan(0, 9999, size, 600)
+    expect(view.targetOf(size).y).toBe(0)
+    view.glideTo({ kind: 'look', x: 10, y: 10 }, size, ASPECT, 0, ORBIT_GLIDE_MS)
+    const next = { w: 40, h: 30 }
+    view.refit(next, 1.2, true)
+    expect(view.gliding).toBe(false)
+    expect(view.pose(next)).toEqual({ x: 20, y: 15, ...initialOrbit(next, 1.2) })
+
+    view.glideTo({ kind: 'look', x: 5, y: 6 }, next, 1.2, 0, ORBIT_GLIDE_MS)
+    view.finish(next, 1.2)
+    expect(view.gliding).toBe(false)
+    expect(view.targetOf(next)).toEqual({ x: 5, y: 6 })
+    view.glideTo({ kind: 'fit' }, next, 1.2, 0, 0)
+    expect(view.gliding).toBe(false)
+    expect(view.pose(next)).toEqual({ x: 20, y: 15, ...initialOrbit(next, 1.2) })
+    // 같은 층의 새 답은 보는 곳을 쥔다.
+    view.glideTo({ kind: 'look', x: 33, y: 7 }, next, 1.2, 0, 0)
+    view.refit(next, 1.2)
+    expect(view.targetOf(next)).toEqual({ x: 33, y: 7 })
+  })
+
+  it('카메라는 옮긴 보는 곳을 본다 — 눈은 그 점 둘레 구면에 서고 그 점이 화면 가운데다', () => {
+    const view = new OrbitView(size, ASPECT)
+    view.glideTo({ kind: 'look', x: 30, y: 10 }, size, ASPECT, 0, 0)
+    const at = view.targetOf(size)
+    const target = { x: at.x, y: ORBIT_TARGET_M, z: at.y }
+    const eye = orbitEye(target, view.state)
+    expect(eye.x).toBeCloseTo(30, 9)
+    expect(eye.z).toBeCloseTo(10 + Math.cos(ORBIT_PITCH_RAD) * view.state.dist, 9)
+    const camera = new THREE.PerspectiveCamera(ORBIT_FOV_DEG, ASPECT, 0.1, 1000)
+    placeOrbitCamera(camera, target, view.state)
+    camera.updateProjectionMatrix()
+    const ndc = new THREE.Vector3(30, ORBIT_TARGET_M, 10).project(camera)
+    expect(Math.abs(ndc.x)).toBeLessThan(1e-9)
+    expect(Math.abs(ndc.y)).toBeLessThan(1e-9)
   })
 })
 

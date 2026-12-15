@@ -73,6 +73,7 @@ describe('앱 전체 단축키 등록표', () => {
     expect(scanKeyUses("const RUN_CODES = ['ShiftLeft', 'KeyW', 'Slash'] as const")).toEqual(['KeyW', 'ShiftLeft'])
     expect(scanKeyUses("if (event.code === 'BracketLeft') go()")).toEqual(['BracketLeft'])
     expect(scanKeyUses("const label = 'KeyW'")).toEqual([])
+    expect(scanKeyUses("if (event.code === 'Digit0' || event.code === 'Numpad0') fit()")).toEqual(['Digit0', 'Numpad0'])
     expect(scanKeyUses("const label = 'Enter'")).toEqual([])
     expect(scanReserved("if (event.ctrlKey && event.key === 'Tab') go()")).toEqual([['Ctrl+Tab', 1]])
     expect(scanReserved("if (e.ctrlKey && e.key === 'PageDown') go()")).toEqual([['Ctrl+PageUp/PageDown', 1]])

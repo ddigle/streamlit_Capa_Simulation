@@ -236,7 +236,8 @@
   display: none;
 }
 
-/* 데이터 창 — 설비 윗면 자리를 따라 transform 으로 옮긴다. 그림자 대신 테두리(UI-ACC-03). */
+/* 데이터 창 — 설비 윗면 자리를 따라 transform 으로 옮긴다. 칸에 드는 높이(잰 값을 style 로 받음)를 넘치면 창 안에서 굴리고, 끝까지 굴려도
+   페이지로 이어지지 않는다. 그림자 대신 테두리(UI-ACC-03). */
 .capa-space3d-panel {
   position: absolute;
   left: 0;
@@ -252,6 +253,8 @@
   color: var(--capa-text);
   font-size: 0.8125rem;
   line-height: 1.4;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   cursor: default;
   will-change: transform;
 }
@@ -333,7 +336,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--capa-accent-text);
+  color: var(--capa-accent);
   font: inherit;
   cursor: pointer;
 }
@@ -584,4 +587,9 @@
 /* 색 기준 「필요 단축」 — 값 칸 하나(도면 고정 줄과 같은 글). */
 .capa-space3d-day.is-pinned {
   min-height: var(--st-min-element-height);
+}
+
+/* 둘러보기에서 보는 곳을 미는 동안(오른쪽 끌기 · Shift+끌기)의 커서. */
+.capa-space3d[data-mode='orbit'][data-drag='pan'] .capa-space3d-stage {
+  cursor: move;
 }

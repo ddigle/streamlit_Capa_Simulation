@@ -73,6 +73,12 @@ export const ORBIT_RAD_PER_PX = 0.006
 export const ORBIT_ZOOM_STEP = 0.88
 /** 둘러보기 카메라가 보는 점에 다가설 수 있는 가장 가까운 거리. */
 export const ORBIT_NEAR_M = 3
+/** 둘러보기 보는 곳을 옮겨 가는 시간(ms) — 앱 움직임 0.45초와 같다. */
+export const ORBIT_GLIDE_MS = 450
+/** 둘러보기에서 설비로 데려갈 때 이보다 멀면 여기까지 다가서는 거리(둘레 설비가 함께 보인다). */
+export const ORBIT_FOCUS_M = 24
+/** 둘러보기 밀기 — 낮게 본 고개에서 깊이 쪽 밀림을 1/sin(고개) 로 키우되 sin 을 이 값 아래로 치지 않는다. */
+export const ORBIT_PAN_MIN_SIN = 0.35
 
 /** 걷기 세로 화각(도) — 가로가 넓은 칸에서는 가로 화각이 WALK_HFOV_MAX_DEG 를 넘지 않게 줄인다. */
 export const WALK_FOV_DEG = 70
