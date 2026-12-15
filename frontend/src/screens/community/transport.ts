@@ -415,6 +415,14 @@ export class CommunityTransport {
     this.halt(true)
   }
 
+  /** 저장이 먼저 안 것 — 서버가 다시 떠 이 이음을 모른다. 이음을 버리고 처음 사이(약 1초) 뒤 문부터 다시 지난다(짧은 끊김으로 세지 않는다). */
+  reconnect(): void {
+    if (!this.active) return
+    this.halt(false)
+    this.attempt = 0
+    this.retry()
+  }
+
   /** presence 고침 — 최상위 합침(null 은 그 칸 지움). 웹소켓은 100ms 사이로 묶어, 폴링은 다음 sync 에 싣는다. */
   presence(patch: Presence): void {
     if (!record(patch)) return

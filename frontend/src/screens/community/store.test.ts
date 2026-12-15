@@ -1,4 +1,4 @@
-// Purpose: 시험 — 서버 저장의 손님(store.ts)을 손으로 답하는 창구 · 가짜 시계로 몬다: 열기와 되풀이 · 보내는 사이 · 실패와 다시 보내기 · 마지막 저장 · 열기와 저장의 겹침 · 닫힘과 다시 하기 · 같은 브라우저의 탭 둘 · 저장 대기 · 브라우저 저장으로 떨어지지 않기 · 서버 시각.
+// Purpose: 시험 — 서버 저장의 손님(store.ts)을 손으로 답하는 창구 · 가짜 시계로 몬다: 열기와 되풀이 · 보내는 사이 · 실패와 다시 보내기 · 마지막 저장 · 열기와 저장의 겹침 · 닫힘과 다시 하기 · 같은 브라우저의 탭 둘 · 저장 대기 · 낡았을 수 있는 판을 잠깐 막기 · 브라우저 저장으로 떨어지지 않기 · 서버 시각.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { identityOf } from './identity.ts'
 import { VillageStore, type StoreDeps, type VillageStoreBridge } from './store.ts'
@@ -24,6 +24,7 @@ function rig(options: { shelf?: Map<string, string>; storage?: StoreDeps['storag
   const shelf = options.shelf ?? new Map<string, string>()
   const posts: Post[] = []
   const aside = vi.fn<StoreDeps['stepAside']>()
+  const reconnect = vi.fn<StoreDeps['reconnect']>()
   const store = new VillageStore({
     post: (path, body, keepalive) =>
       new Promise<Answer>((done) => {
@@ -38,6 +39,7 @@ function rig(options: { shelf?: Map<string, string>; storage?: StoreDeps['storag
         })
       }),
     stepAside: aside,
+    reconnect,
     storage: options.storage ?? (() => ({ getItem: (name) => shelf.get(name) ?? null, setItem: (name, value) => void shelf.set(name, value) })),
     random: () => 0,
   })
@@ -46,6 +48,7 @@ function rig(options: { shelf?: Map<string, string>; storage?: StoreDeps['storag
     store,
     posts,
     aside,
+    reconnect,
     shelf,
     of,
     last: () => posts.at(-1) as Post,
@@ -123,6 +126,19 @@ describe('열기', () => {
     expect(r.posts).toHaveLength(3)
     await r.last().reply(fresh('a', 1, 'z', game(1)))
     expect(r.store.getPhase()).toBe('ready')
+  })
+
+  it('이 브라우저에 사본이 없던 사람이 서버의 판으로 시작하면 게임에 한 번만 알린다 — 사본이 있었거나 새 사람이면 아니다', async () => {
+    const r = rig()
+    await opened(r, fresh('a', 7, 'z', game('서버')))
+    void r.store.gate()
+    await r.last().reply(same('a', 7))
+    expect([r.face().first(), r.face().first()]).toEqual([true, false])
+    const again = rig({ shelf: r.shelf })
+    await opened(again, fresh('b', 9, 'y', game('서버')))
+    const newcomer = rig()
+    await opened(newcomer)
+    expect([again.face().first(), newcomer.face().first()]).toEqual([false, false])
   })
 
   it('파일이 깨졌으면 멈추고 저절로 되풀이하지 않는다 — 「지금 다시」(start)면 다시 연다', async () => {
@@ -481,6 +497,19 @@ describe('다시 이어짐 — 문', () => {
     expect(loads).toEqual([game('다른 곳')])
   })
 
+  it('판을 읽은 게임이 새 판을 듣지 않으면 그 게임의 쓰기는 받지 않는다 — 낡은 판이 서버의 새 판을 덮지 않게. 다시 읽으면 풀린다', async () => {
+    const r = rig()
+    await opened(r, fresh('a', 10, 'a0', game(10)))
+    expect(r.face().read()).toEqual(game(10))
+    const gate = r.store.gate()
+    await r.last().reply(fresh('b', 12, 'other', game('다른 곳')))
+    await gate
+    void r.store.gate()
+    await r.last().reply(same('b', 12))
+    expect([r.face().write(game('낡은 판'), true), r.face().state(), r.copy()?.save]).toEqual([false, 'closed', game('다른 곳')])
+    expect([r.face().read(), r.face().write(game(13), true)]).toEqual([game('다른 곳'), true])
+  })
+
   it('새 사람이 손대기 전에 다시 이어지면 하던 판을 그대로 둔다. 그사이 이 브라우저의 다른 탭이 남긴 사본이 있으면 그것을 넘긴다', async () => {
     const r = rig()
     await opened(r)
@@ -536,17 +565,47 @@ describe('열기와 저장의 겹침', () => {
     ])
   })
 
-  it('저장의 reopen 은 열기를 부르지 않는다 — 되풀이 사이만 늘고 통로의 문을 기다린다', async () => {
+  it.each([
+    ['이어 씀', same('a', 0)],
+    ['아직 못 읽음', no('unread')],
+    ['닿지 않음', FAIL],
+  ])('저장이 reopen 이면 통로에 문부터 다시 지나게 하고(열기를 부르지 않음), 문이 답할 때까지 게임을 막고 보내지 않는다 — %s', async (_why, answer) => {
     const r = rig()
     await opened(r)
     r.face().write(game(1), true)
     await tick(1_000)
     await r.last().reply(no('reopen'))
-    await tick(2_000)
+    r.face().write(game(2), true)
+    await tick(60_000)
+    expect([r.reconnect.mock.calls.length, r.of('open').length, r.of('save').length, r.store.getShut()]).toEqual([1, 1, 1, true])
+    void r.store.gate()
+    expect(r.store.getShut()).toBe(true)
+    await r.last().reply(answer)
+    expect([r.store.getShut(), r.aside.mock.calls.length, r.copy()?.save]).toEqual([false, 0, game(2)])
+  })
+
+  it('떠나며 보낸 마지막 저장이 reopen 이면 통로를 건드리지 않는다 — 다시 보일 때의 문이 가린다', async () => {
+    const r = rig()
+    await opened(r)
+    r.face().write(game(1), true)
+    r.store.leave()
     await r.last().reply(no('reopen'))
-    await tick(3_999)
-    expect([r.of('open').length, r.of('save').length]).toEqual([1, 2])
-    expect(r.aside).not.toHaveBeenCalled()
+    expect([r.reconnect.mock.calls.length, r.store.getShut()]).toEqual([0, false])
+  })
+
+  it.each([
+    ['이어 씀', same('a', 0)],
+    ['아직 못 읽음', no('unread')],
+  ])('숨었다 다시 보이면 첫 문이 답할 때까지 게임을 막는다 — 쥔 판이 낡았을 수 있다: %s', async (_why, answer) => {
+    const r = rig()
+    await opened(r)
+    expect(r.store.getShut()).toBe(false)
+    r.store.leave()
+    r.store.start(WHO)
+    void r.store.gate()
+    expect(r.store.getShut()).toBe(true)
+    await r.last().reply(answer)
+    expect(r.store.getShut()).toBe(false)
   })
 
   it.each(['moved', 'reopen'])('열기가 도는 동안 온 %s 는 버린다 — 그동안 저장을 보내지 않고, 끝나면 가장 새 판부터', async (code) => {

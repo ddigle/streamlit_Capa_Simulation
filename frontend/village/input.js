@@ -224,5 +224,7 @@ export function bindInput() {
   const poke = () => { const t = performance.now(); if (t - S.actT < 5000) return; S.actT = t; bridgeCall(() => BRIDGE.activity()); };
   for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, poke, { capture: true, passive: true });
   new ResizeObserver(() => resize()).observe($('#stage'));
-  addEventListener('pagehide', () => { if (S.dirty) writeSave(); netClose(); });
+  addEventListener('pagehide', onPageHide);
 }
+// 문서가 닫힌다. 앞뒤로 가기에 쥐이는 때(persisted)는 되살아날 수 있어 듣기를 걷지 않는다 — 걷으면 되살아난 게임이 다른 곳의 판을 못 듣고 낡은 판으로 덮는다
+export function onPageHide(ev) { if (S.dirty) writeSave(); if (!ev.persisted) netClose(); }

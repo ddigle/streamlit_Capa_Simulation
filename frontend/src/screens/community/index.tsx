@@ -4,7 +4,7 @@
 // 보여도 남는다. 다리는 게임 창을 띄우기 전에 세우고, 탭을 닫으면 바깥 틀이 걷는다(AppShell). 게임 창은 처음 들어간 뒤에만 띄운다
 // (게임이 부팅 때 me() 를 읽는다).
 // 들어가기는 저장(store.ts)이 열린 뒤다 — 서버 저장이면 서버의 별명으로 바로 들어가고(별명은 서버 · 이 브라우저 · 폼 차례), 아직 못 읽었으면 가운데 판이 기다린다.
-// 숨거나 문서가 닫힐 때는 저장이 먼저 마지막 판을 보낸 뒤 통로를 닫는다.
+// 숨거나 문서가 닫힐 때는 저장이 먼저 마지막 판을 보낸 뒤 통로를 닫는다. 앞뒤로 가기로 되살아난 문서는 숨었다 다시 보인 것과 똑같이 다룬다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useMe } from '../../api/client.ts'
@@ -42,6 +42,7 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
     const store: VillageStore = new VillageStore({
       post: (path, body, keepalive) => transport.post(path, body, keepalive),
       stepAside: (kind) => transport.stepAside(kind),
+      reconnect: () => transport.reconnect(),
       now,
       random,
       setTimer,
@@ -93,12 +94,22 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
     }
   }, [me, keys])
 
-  // 보임 · 숨음 — 보이면 다리를 세우고 저장을 열며, 숨으면(탭 닫기 포함) 마지막 판을 보내고 통로를 닫고 게임에 알린다.
+  // 되살아난 문서 — 신원 물건을 새로 지어 아래 보임 · 들어가기 효과를 다시 돌린다.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) setIdentity((before) => before && { ...before })
+    }
+    window.addEventListener('pageshow', back)
+    return () => window.removeEventListener('pageshow', back)
+  }, [])
+
+  // 보임 · 숨음 — 보이면 다리를 세우고 저장을 열며, 숨으면(탭 닫기 포함) 마지막 판을 보내고 통로를 닫고 게임에 알린다. 저장이 먼저다 — 게임은
+  // 보임을 듣는 자리에서 판을 적을 수 있고(날 넘김), 그것이 떠나는 저장으로 나가면 안 된다.
   useEffect(() => {
     if (!identity) return undefined
     installVillageBridge(window, village.bridge)
-    village.setHidden(false)
     store.start(identity)
+    village.setHidden(false)
     const last = () => store.leave()
     window.addEventListener('pagehide', last)
     return () => {
@@ -149,7 +160,7 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   const marked = taken || (entered && !renameOpen && (state.status === 'moved' || state.status === 'full'))
   // 저장된 아이디로 들어가는 동안(게임 창이 아직 없음) — 표지를 그릴 게임 머리가 없으니 가운데 판이 「다시 붙는 중」 을 맡는다.
   const waiting = !formOpen && !gameShown && entered && state.status === 'retry'
-  // 「여기서 다시 하기」 를 누른 뒤 판을 아직 못 받았다 — 저장이 닫힌 채라 게임을 만지지 못하게 둔다.
+  // 저장이 닫힌 채거나 쥔 판이 낡았을 수 있는데 문의 답이 아직이다(「여기서 다시 하기」 · 다시 보임 · 서버가 차례표를 모름) — 게임을 만지지 못하게 둔다.
   const reopening = !formOpen && gameShown && entered && shut && state.status === 'retry'
   const blocked = formOpen || marked || reopening
   let mark: Mark | null = null
@@ -216,7 +227,12 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
               store.start(identity)
               return
             }
-            if (mark === 'taken') store.takeOver()
+            if (mark === 'taken') {
+              // 닫히기 앞에 연 폼은 버린다 — 그 폼에 남은 별명이 그사이 다른 곳에서 바꾼 별명을 되돌린다.
+              setRenaming(false)
+              setSent(null)
+              store.takeOver()
+            }
             if (state.name) transport.enter(state.name)
           }}
         />
