@@ -188,7 +188,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   },
   {
     key: 'Escape',
-    does: '닫기 · 취소 · 풀기(팝업 · 팝오버 · 편집기 · 찾기 · 전체 화면 · Alarm 판 · HOME 제품 비중 따라 보기 · 3D 둘러보기 데이터 창)',
+    does: '닫기 · 취소 · 풀기(팝업 · 팝오버 · 편집기 · 찾기 · 전체 화면 · Alarm 판 · HOME 제품 비중 따라 보기 · 3D 둘러보기 데이터 창 · 커뮤니티 게임 창이 쓰지 않은 Esc 를 바깥 판으로)',
     where: [
       ...GRID_FILES,
       'grid/view/GridToolbar.tsx',
@@ -198,6 +198,7 @@ export const APP_KEYS: readonly AppKeyRow[] = [
       'screens/available_equipment_status/UnitDetail.tsx',
       'screens/available_equipment_status/controls.tsx',
       'screens/calculation_result/controls.tsx',
+      'screens/community/frameInput.ts',
       'screens/constraint_simulation/widgets.tsx',
       'screens/home/BottleneckKeys.tsx',
       'screens/home/ShareFocus.tsx',
