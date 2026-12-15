@@ -377,8 +377,8 @@
     사라졌어도 고침으로 본다(시작일·유형만 고친 비가동은 퍼지지 않는다). 쓸 일정 행은 「저장본에 일정 행이 있던 호기 ∪
     일곱 칸에 값이 있는 호기 ∪ 비가동이 있는 호기 ∪ 새 호기」 다(`select_schedule_rows`).
 - `src/capa_simulation/services/equipment_schedule_rebase.py` — 고치던 일정(일곱 칸·비가동 줄)을 남의 새 저장본 위에
-  옮긴다(새 서버만). 호기 키로 잇고, 비가동은 줄마다 맞춰 「함께 넣기」 가 더한 줄을 지키며, 남이 지운 호기는
-  수와 이름을 낸다.
+  옮긴다(새 서버만). 호기 키로 잇고, 비가동은 줄마다 맞춰 「함께 넣기」 가 더한 줄을 지키며, 남이 지운 호기와
+  대신한 줄을 센다.
 - `src/capa_simulation/services/equipment_units.py` — 모듈 행을 설비 한 대로 묶는 `설비키`·`설비지분`과 소수 대수 표기,
   모듈 묶음 판정(`module_group_rows` · `parent_equipment` — `space_layout_edit` 가 같은 이름으로 다시 내보낸다)과 묶음 같이 쓰기
   계획(`plan_group_writes` → `GroupPlan` — 형제는 넘긴 표 전체, 한 번에 같은 묶음 · 칸에 다른 값이 오면 같이 바꾸지 않고
