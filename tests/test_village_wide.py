@@ -556,28 +556,29 @@ NO_FARM = [
     for bad in (None, 5, {"t": "x"})
 ]
 _OK_ITEM = {"t": "table", "x": 4, "y": 5, "r": 0}
-# 자리 · 방향이 깨진 가구가 놓인 집 [까닭, 판, 창고] — 옛 자리와 나머지 자리
-BROKEN_ITEMS: list[tuple[str, dict[str, Any], dict[str, int]]] = [
-    (
-        why,
-        GAMES["처음 크기"]
-        | {"inv": {"chair": 1}}
-        | ({"house": {"z": 0, "w": 0, "f": 0, "items": [_OK_ITEM, *items]}}
-           if at == "house"
-           else {"house": {"z": 0, "w": 0, "f": 0, "items": [_OK_ITEM]},
-                 "wide": {"house": {"w": 0, "f": 0, "items": items}}}),
-        {"chair": 1} | Counter(back),
-    )
-    for why, items, back in [
-        ("x 가 없음", [{"t": "fireplace", "y": 2, "r": 0}], ["fireplace"]),
-        ("y 가 글", [{"t": "sofa", "x": 1, "y": "2", "r": 0}], ["sofa"]),
-        ("방향 2", [{"t": "bed", "x": 1, "y": 2, "r": 2}] * 2, ["bed", "bed"]),
-        ("모르는 가구의 깨진 자리", [{"t": "piano", "x": None}], ["piano"]),
-        ("이름이 글이 아님", [{"t": {"toString": 2, "valueOf": 2}, "x": 1, "y": 2, "r": 0},
-                          {"t": ["bed"], "x": 1, "y": 2, "r": 0}], []),
-    ]
-    for at in ("house", "wide")
+# 자리 · 방향이 깨진 가구 [까닭, 가구, 창고로 가는 것]
+BAD_PLACES: list[tuple[str, list[Any], list[str]]] = [
+    ("x 가 없음", [{"t": "fireplace", "y": 2, "r": 0}], ["fireplace"]),
+    ("y 가 글", [{"t": "sofa", "x": 1, "y": "2", "r": 0}], ["sofa"]),
+    ("방향 2", [{"t": "bed", "x": 1, "y": 2, "r": 2}] * 2, ["bed", "bed"]),
+    ("모르는 가구의 깨진 자리", [{"t": "piano", "x": None}], ["piano"]),
+    ("이름이 글이 아님", [{"t": {"toString": 2, "valueOf": 2}, "x": 1, "y": 2, "r": 0},
+                      {"t": ["bed"], "x": 1, "y": 2, "r": 0}], []),
 ]  # fmt: skip
+
+
+def _broken_house(items: list[Any], at: str) -> dict[str, Any]:
+    """깨진 가구를 옛 자리(house)나 나머지 자리(wide)에 둔 저장 글. 창고에는 의자 하나."""
+    house = {"z": 0, "w": 0, "f": 0, "items": [_OK_ITEM, *(items if at == "house" else [])]}
+    wide = {} if at == "house" else {"wide": {"house": {"w": 0, "f": 0, "items": items}}}
+    return GAMES["처음 크기"] | {"inv": {"chair": 1}, "house": house} | wide
+
+
+BROKEN_ITEMS = [
+    (f"{why} · {at}", _broken_house(items, at), {"chair": 1} | Counter(back))
+    for why, items, back in BAD_PLACES
+    for at in ("house", "wide")
+]
 
 
 def _unpack(folder: Path, name: str) -> dict[str, str]:

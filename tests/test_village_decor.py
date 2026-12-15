@@ -461,7 +461,7 @@ def test_the_road_check_matches_another_walk() -> None:
     """아무렇게나 지은 땅 300개에서 규칙의 길 판정이 따로 지은 걸음과 같다. 다시 맞춘 저장과 받은
     꾸밈에서는 빈 땅에서 닿던 목표 칸에 늘 닿고, 장면이 막은 칸을 목표에 더해도 답이 같다."""
     rng = random.Random(20261216)
-    maps = []
+    maps: list[tuple[Land, dict[str, Any]]] = []
     for _ in range(300):
         w, h = rng.randint(6, 14), rng.randint(5, 10)
         cells = [[x, y] for y in range(h) for x in range(w)]
@@ -469,7 +469,7 @@ def test_the_road_check_matches_another_walk() -> None:
         solid = [c for c in cells if c not in picks and rng.random() < 0.15]
         field = [c for c in cells if c not in solid and rng.random() < 0.05]
         keep = [c for c in cells if c not in solid and rng.random() < 0.05]
-        land = {"w": w, "h": h, "solid": solid, "field": field, "keep": keep}
+        land: Land = {"w": w, "h": h, "solid": solid, "field": field, "keep": keep}
         land.update({"from": picks[0], "goals": picks[1:]})
         tiles = [[rng.randrange(9), *c] for c in rng.sample(cells, rng.randint(0, w * h // 3))]
         kinds = list(SIZE)
