@@ -24,10 +24,11 @@ ES 모듈로 들여 벡터와 견준다.
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
   맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
   한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
-- **사람 상자**(`village_person.json`): 사람 그림 칸(24×36 · 발 점 12, 34)이 옛 칸(18×29 · 발 점 9, 27)을
-  왼 3 · 위 7 여백으로 품는지와 `personBox` — 머리 모양 · 자세(서기 · 바닥 앉음 · 자리 앉음)마다 그림의 불투명
-  상자 · 틀린 모습은 기본 모습 상자. 그림과 상자가 실제로 맞는지는 저장소 밖 하네스(`people_px.py` — 모든 모습 ×
-  방향 × 걸음, `people_sit.py` — 모든 모습 × 앉은 자세 × 방향)가 본다.
+- **사람 상자**(`village_person.json`): 사람 그림 칸(24×36 · 발 점 12, 34)이 옛 칸(18×29 · 발 점
+  9, 27)을 왼 3 · 위 7 여백으로 품는지와 `personBox` — 머리 모양 · 자세(서기 · 바닥 앉음 · 자리
+  앉음)마다 그림의 불투명 상자 · 틀린 모습은 기본 모습 상자. 그림과 상자가 실제로 맞는지는 저장소
+  밖 하네스(`people_px.py` — 모든 모습 × 방향 × 걸음, `people_sit.py` — 모든 모습 × 앉은 자세 ×
+  방향)가 본다.
 - **presence 예산**(`presence_budget.json`): 게임 셈(`net.js` 의 `presBytes` — ASCII 밖 UTF-16
   단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. `reach` 는 화면으로
   닿는 가장 큰 꼴이라 허브 한도 4096 에서 허브가 찍을 몫 · 여유를 뺀 게임 몫(`budget.game`) 안이어야
@@ -603,9 +604,9 @@ def test_person_box_by_look(ran: dict[str, Any]) -> None:
     assert not _differ(PERSON["box"], ran["person_box"])
     cell = PERSON["cell"]
     for case in PERSON["box"]:
-        box = case["want"]
-        assert -cell["ox"] <= box["x"] and box["x"] + box["w"] <= cell["w"] - cell["ox"], case["why"]
-        assert -cell["oy"] <= box["y"] and box["y"] + box["h"] <= cell["h"] - cell["oy"], case["why"]
+        box, why = case["want"], case["why"]
+        assert -cell["ox"] <= box["x"] and box["x"] + box["w"] <= cell["w"] - cell["ox"], why
+        assert -cell["oy"] <= box["y"] and box["y"] + box["h"] <= cell["h"] - cell["oy"], why
 
 
 def test_the_game_never_counts_fewer_bytes_than_the_hub(ran: dict[str, Any]) -> None:
