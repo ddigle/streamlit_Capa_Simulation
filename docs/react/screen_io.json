@@ -10788,6 +10788,12 @@
     {
      "layer": "서비스",
      "module": "services.shortening_watch",
+     "function": "row_manager",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_watch",
      "function": "unit_managers",
      "sites": 2
     },
@@ -17194,6 +17200,12 @@
      "layer": "서비스",
      "module": "services.shortening_watch",
      "function": "process_counts",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_watch",
+     "function": "row_manager",
      "sites": 1
     },
     {
