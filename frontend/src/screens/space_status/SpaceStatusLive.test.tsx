@@ -283,6 +283,18 @@ describe('Space 현황 — 새 색 기준', () => {
     expect(wrongs).toEqual([])
   })
 
+  it('쓰는 도중 막히면 방금 받아 둔 카드도 다시 물어 선택지가 함께 사라진다', async () => {
+    const { view, radio, pick, painted } = setup()
+    await pick(STATE)
+    await waitFor(() => expect(painted()).toBe(`${STATE}|0`))
+    // 등급이 바뀐 것을 화면은 모른다 — 「다시 만들기」 의 거절로 처음 안다.
+    server.blocked = true
+    fireEvent.click(view.getByTestId('capa-space-live-remake'))
+    await waitFor(() => expect(radio('공정구분')?.checked).toBe(true))
+    await waitFor(() => expect(radio(STATE)).toBeNull())
+    expect(view.queryByTestId('capa-space-live')).toBeNull()
+  })
+
   it('막혔다가 풀린 뒤 같은 기준을 다시 고르면 첫 누름에 그대로 선다', async () => {
     const { view, radio, pick, painted, regrade } = setup()
     await pick(STATE)

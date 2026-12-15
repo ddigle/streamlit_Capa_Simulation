@@ -379,8 +379,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const basisRefused = [drawing, view].some((asked) => asked.fetchStatus === 'idle' && asked.error instanceof ApiError && asked.error.code === BASIS_HIDDEN)
   const basisGone = isLiveBasis(basis) && Boolean(screen) && !view.isPlaceholderData && !screen?.card.live
   useEffect(() => {
-    if (isLiveBasis(basis) && (basisRefused || basisGone)) setBasis(null)
-  }, [basis, basisRefused, basisGone, setBasis])
+    if (!isLiveBasis(basis) || !(basisRefused || basisGone)) return
+    // 쥐고 있던 기본 색 기준의 묶음은 막히기 전 카드일 수 있다 — 낡혀 두면 되돌아갈 때 다시 물어 선택지도 함께 걷힌다.
+    if (basisRefused) void queries.invalidateQueries({ queryKey: ['space', 'screen'], refetchType: 'none' })
+    setBasis(null)
+  }, [basis, basisRefused, basisGone, setBasis, queries])
   const screenLayer = readsCommon ? (screen?.layer ?? null) : null
   const floorLayerMeta = target.scope === 'floor' && !editing ? (meta?.layer ?? null) : null
 
