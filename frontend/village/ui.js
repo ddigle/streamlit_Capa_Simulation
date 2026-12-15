@@ -68,10 +68,10 @@ function whoRow(list, col, name, at, button) {
   list.append(d, nm, button || el('span'));
 }
 // 이웃 줄의 「고르기」 는 그 줄 바로 아래에 사람 카드를 펼친다(다시 누르면 접음) — 키보드만으로 Tab → 고르기 → 찾아가기.
-// 목록을 다시 지어도 펼친 카드는 그 사람 줄 아래에 다시 두고, 카드 안에 있던 초점은 같은 단추로 돌려준다
+// 목록을 다시 지어도 펼친 카드는 그 사람 줄 아래에 다시 두고, 카드 안 · 「고르기」 · 「내 모습」 에 있던 초점은 같은 단추로 돌려준다(그 사람이 떠났으면 캔버스)
 function renderWho() {
-  const L = $('#whoList'), c = CARD.el, side = CARD.at === 'side';
-  const focusAct = side && c.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+  const L = $('#whoList'), c = CARD.el, side = CARD.at === 'side', had = document.activeElement;
+  const focusAct = side && c.contains(had) ? had.dataset.act : null, focusRow = !focusAct && L.contains(had) ? had.dataset.cardFor || 'me' : null;
   L.textContent = '';
   whoRow(L, lookShirt(S.save.look), myName() + ' · 나', sceneLabelOf(S.sceneKey), btn('내 모습', 'ghost', () => UI.avatar()));
   for (const e of realPeers()) {
@@ -79,6 +79,7 @@ function renderWho() {
     b.dataset.cardFor = e.peer; b.setAttribute('aria-controls', 'pmenu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', nameOf(e) + ' 고르기');
     whoRow(L, lookShirt(e.p.lk), nameOf(e), sceneLabelOf(e.p.sc), b);
   }
+  if (focusRow) ((focusRow === 'me' ? L.querySelector('button') : pickBtn(focusRow)) || cv).focus({ preventScroll: true });
   if (!side) return;
   const at = pickBtn(CARD.k);
   if (!at) { UI.cardClose(); if (focusAct) cv.focus({ preventScroll: true }); return; }
@@ -141,6 +142,12 @@ function fillCard(k) {
 UI.cardOpen = () => CARD.k !== null;
 // 내 카드를 띄운 채 자세가 바뀌면(X · Space · 다툼에 져 일어섬 · 앉은 가구가 옮겨짐) 단추 글도 따라간다 — 「앉기」 를 눌렀는데 일어서지 않게
 UI.cardSit = () => { const b = CARD.k === 'me' && CARD.el.querySelector('[data-act="sit"]'); if (b) { b.textContent = sitLabel(); measureCard(); } };
+// 사람들 판 줄 아래에 편 카드가 판 아래로 잘리면 판만 굴려 다 보이게 한다(판보다 크면 카드 위 끝까지). scrollIntoView 는 무대 · 바깥 문서까지 굴릴 수 있어 쓰지 않는다
+function showInSide(c) {
+  const side = $('#side'), top = side.getBoundingClientRect().top + side.clientTop, r = c.getBoundingClientRect(), gap = 12;
+  const below = r.bottom + gap - (top + side.clientHeight);
+  if (below > 0) side.scrollTop += Math.min(below, r.top - gap - top);
+}
 // at 'stage' 는 누른 사람 곁에, 'side' 는 from(그 줄의 「고르기」) 바로 뒤에 — 고르면 첫 단추로 초점을 옮긴다
 UI.card = (k, at, from) => {
   const e = cardPeer(k); if (k !== 'me' && !(e && e.p)) return;
@@ -149,7 +156,7 @@ UI.card = (k, at, from) => {
   // 터치 · 펜으로 누른 사람이 카드를 띄웠을 때는 손가락을 뗄 때 오는 click 이 카드 단추 위에 떨어질 수 있다 — 연 직후 잠깐은 버린다(창과 같은 길)
   CARD.t = at === 'stage' && S.ptrType && S.ptrType !== 'mouse' && performance.now() - (S.ptrT || 0) < 150 ? performance.now() : 0;
   fillCard(k); c.hidden = false;
-  if (at === 'side') { from.after(c); markPicked(); const first = c.querySelector('button'); if (first) first.focus({ preventScroll: true }); return; }
+  if (at === 'side') { from.after(c); markPicked(); const first = c.querySelector('button'); if (first) first.focus({ preventScroll: true }); showInSide(c); return; }
   $('#stage').append(c); markPicked(); S.me.path = null; S.me.pending = null;
   measureCard(); placeCard();
 };
