@@ -1489,6 +1489,54 @@ LOB_TITLE: Final = "생산계획 LOB"
 _CAPA_HOVER: Final = "%{y:,.2f}"
 
 
+def _capa_text(value: Any) -> str:
+    """Capa(억Gb) → 풍선 글(그림 함수 풍선과 같은 자릿수). 값이 아니면 빈 글."""
+    capa = home_marks._number(value)
+    return "" if capa is None else f"{capa:,.2f}"
+
+
+def _capa_on_text(trace: Mapping[str, Any], texts: Sequence[str]) -> Spec:
+    """B/N 막대 풍선의 Capa 자리를 막대 높이(`%{y}`) 대신 점마다 글(`texts`)로 바꾼 새 trace."""
+    template = str(trace.get("hovertemplate") or "")
+    return {
+        **trace,
+        "hovertext": list(texts),
+        "hovertemplate": template.replace(_CAPA_HOVER, "%{hovertext}"),
+    }
+
+
+def lob_capa(spec: Spec, ctx: TouchContext) -> Spec:
+    """확보율 보정으로 오른 달의 B/N 막대 풍선 Capa 를 그 달 `B/N Capa`(보정 뒤)로 바꾼다.
+
+    오른 달의 값 막대는 보정 전 높이에서 끊기고 그 위에 증감 조각이 선다 — 풍선의 `%{y}` 는 보정
+    전 Capa 라 같은 풍선의 확보율(보정 뒤) · 표 · 요약 엑셀과 맞지 않는다. 막대 높이와 그 달 B/N
+    Capa 가 다른 점이 있는 막대 trace 만 손대고(그 trace 는 모든 점을 글로), 없으면 그림은
+    그대로다. 막대 높이 · 조각 · 테는 어느 때나 그대로다."""
+    frame = ctx.frames.lob().bottleneck_capacity
+    if frame is None or frame.empty:
+        return {**spec}
+    capas = {
+        str(label): home_marks._number(capa)
+        for label, capa in zip(frame["년월"], frame["B/N Capa"], strict=True)
+    }
+    data = list(spec.get("data") or [])
+    for index in roles("lob.months", spec)["lob_bar"]:
+        trace = data[index]
+        if _CAPA_HOVER not in str(trace.get("hovertemplate") or ""):
+            continue
+        drawn = [home_marks._number(value) for value in home_marks._values(trace.get("y"))]
+        real = [
+            capa if (capa := capas.get(str(row[0]))) is not None else shown
+            for row, shown in zip(trace.get("customdata") or [], drawn, strict=True)
+        ]
+        if any(
+            capa is not None and shown is not None and not math.isclose(capa, shown)
+            for capa, shown in zip(real, drawn, strict=True)
+        ):
+            data[index] = _capa_on_text(trace, [_capa_text(capa) for capa in real])
+    return {**spec, "data": data}
+
+
 def _gap(rate: Any) -> float | None:
     """확보율(비율) → 100% 와의 차(%) — 값이 아니면 None(막대를 긋지 않음)."""
     number = home_marks._number(rate)
@@ -1525,25 +1573,22 @@ def lob_gap_span(ctx: TouchContext) -> float:
 
 def _gap_bar(trace: Mapping[str, Any]) -> Spec:
     """B/N 값 막대 → 과부족 막대(값 = (확보율 − 1) × 100, 0 에서). 확보율은 customdata 둘째
-    칸(그림 함수 차례 — 년월 · 확보율 · 공정 · 이동 정보 일곱). 풍선의 Capa 는 걷은 막대 높이
-    그대로 글로 — y 가 차(%)가 되므로 `hovertemplate` 의 Capa 자리만 `hovertext` 로 바꾼다. 막대
-    글은 막대 안에 들지 않으면 막대 끝 밖으로(`auto` — 옅은 면에 덮일 글은 `_gap_text_out`)."""
+    칸(그림 함수 차례 — 년월 · 확보율 · 공정 · 이동 정보 일곱). 풍선의 Capa 는 글로 싣는다 — y 가
+    차(%)가 되므로 걷은 막대 높이를 `hovertext` 로 옮기고, 보정으로 오른 달 때문에 이미 글이면
+    (`lob_capa`) 그 글 그대로다. 막대 글은 막대 안에 들지 않으면 막대 끝 밖으로(`auto` — 옅은 면에
+    덮일 글은 `_gap_text_out`)."""
     customs = list(trace.get("customdata") or [])
-    capas = home_marks._values(trace.get("y"))
-    gaps = [_gap(row[1]) if isinstance(row, (list, tuple)) else None for row in customs]
-    template = str(trace.get("hovertemplate") or "")
-    out = {
-        **trace,
-        "y": gaps,
+    shown = (
+        trace
+        if "%{hovertext}" in str(trace.get("hovertemplate") or "")
+        else _capa_on_text(trace, [_capa_text(v) for v in home_marks._values(trace.get("y"))])
+    )
+    return {
+        **shown,
+        "y": [_gap(row[1]) if isinstance(row, (list, tuple)) else None for row in customs],
         "base": 0,
         "textposition": "auto",
-        "hovertext": [
-            "" if (capa := home_marks._number(value)) is None else f"{capa:,.2f}" for value in capas
-        ],
     }
-    if _CAPA_HOVER in template:
-        out["hovertemplate"] = template.replace(_CAPA_HOVER, "%{hovertext}")
-    return out
 
 
 def _month_rate(
@@ -2695,6 +2740,8 @@ TOUCHES_L0B: tuple[Touch, ...] = (
 # 손질 묶음 L1 — 생산계획 LOB 덩이
 TOUCHES_L1: tuple[Touch, ...] = (
     Touch("hc-top5", "lob.months", top5_reference),
+    # 과부족 보기(아래 줄)가 막대 높이를 차로 바꾸기 전에 풍선 Capa 를 맞춘다.
+    Touch("hc-lob-capa", "lob.months", lob_capa),
     Touch("hc-lob-da", "lob.months", lob_gap),
     Touch("hc-share-ga", "lob.months", share_colors),
     Touch("hc-top5", "lob.labels", top5_label),
