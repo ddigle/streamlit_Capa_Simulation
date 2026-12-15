@@ -60,7 +60,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "날짜": 60,
         "사용자 결정": 41,
         "가지 이름": 0,
-        "보드 답": 7,
+        "보드 답": 6,
     },
     "docs/rules/07-join-validation.md": {
         "날짜": 14,

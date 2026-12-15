@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
+from test_equipment_layout_overlay_repository import _grouped
 from test_equipment_scenario_repository import _migrated, _request, _seeded, _session
 
 from capa_simulation.persistence import equipment_cache
@@ -181,3 +182,20 @@ def test_a_rename_saved_through_the_name_map_is_linked_from_the_two_revisions(
     assert bulk.common is not None
     lineage = unit_lineage(first, repository.load_unit_ledger(bulk.common.revision_id))
     assert dict(lineage.links) == {"EQ-01": "EQ-41"}
+
+
+def test_a_renamed_module_group_is_linked_from_the_two_revisions(tmp_path: Path) -> None:
+    """묶음 이름(Main 설비)을 바꾼 저장 — 모듈 행의 설비명 · 키는 그대로라 옛 묶음이 새 이름에
+    통째로 이어진다. 묶음 밖 호기는 그대로다."""
+    repository = _seeded(tmp_path, _grouped())
+    session = _session(repository)
+    first = repository.load_unit_ledger(session.revision.revision_id)
+    assert {parent for _, parent, _ in first} == {"APW1", ""}
+    renamed = session.equipment.copy()
+    renamed.loc[renamed["Main 설비"].eq("APW1").fillna(False), "Main 설비"] = "APW9"
+    result = repository.save_equipment(
+        _request(session, equipment=renamed, group_renames={"APW9": "APW1"})
+    )
+    assert result.common is not None
+    lineage = unit_lineage(first, repository.load_unit_ledger(result.common.revision_id))
+    assert dict(lineage.links) == {"APW1": "APW9", "EQ-X": "EQ-X"}
