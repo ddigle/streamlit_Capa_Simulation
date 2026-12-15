@@ -105,6 +105,12 @@ export type ScreenPoint = { x: number; y: number; visible: boolean }
 
 export type ViewerInfo = { drawCalls: number; triangles: number; frameMs: number }
 
+/** 둘러보기 카메라 자리 — 보는 곳(도면 m)과 그 둘레 구면(방향각 · 고개 · 거리). */
+export type OrbitPose = { x: number; y: number; az: number; el: number; dist: number }
+
+/** 둘러보기에서 옮겨 갈 곳 — 그 자리를 봄(close 면 설비 둘레가 보일 만큼 다가섬) · 처음 맞춤. */
+export type OrbitGoal = { kind: 'look'; x: number; y: number; close?: boolean } | { kind: 'fit' }
+
 /** 그리는 쪽 — renderer.ts 의 createViewer 가 낸다. 프레임 고리는 부르는 쪽(Space3DView)이 쥔다. */
 export interface Viewer {
   setScene(scene: FloorScene): void
@@ -112,8 +118,18 @@ export interface Viewer {
   setMode(mode: ViewMode): void
   /** 걷기 카메라 자세(눈높이는 그리는 쪽이 EYE_M 로). */
   setPose(pose: Pose): void
-  /** 둘러보기 카메라 — 끌기 px · 바퀴 눈금. */
+  /** 둘러보기 카메라 — 끌기 px · 바퀴 눈금. 옮겨 가던 것은 그 자리에서 멈춘다. */
   orbit(dxPx: number, dyPx: number, zoomSteps: number): void
+  /** 둘러보기 지금 자리(옮겨 가는 중이면 그 사이 자리). */
+  orbitPose(): OrbitPose
+  /** 둘러보기 보는 곳을 ms 동안 옮겨 간다 — 0 이면 곧바로, 가던 것이 있으면 지금 자리에서 새로. */
+  glideOrbit(goal: OrbitGoal, ms: number): void
+  /** 둘러보기 보는 곳을 끈 px 만큼 바닥 위에서 민다(잡은 바닥이 마우스를 따라옴). 옮겨 가던 것은 그 자리에서 멈춘다. */
+  pan(dxPx: number, dyPx: number): void
+  /** 옮겨 가기 한 회차(now 는 performance.now 시계) — 이 회차에 카메라가 움직였는가(닿은 회차 포함). */
+  step(now: number): boolean
+  /** 옮겨 가는 중인가. */
+  readonly gliding: boolean
   setHighlight(unitId: string | null): void
   /** 설비 상자 윗면 가운데의 화면 자리(데이터 창을 붙인다). */
   project(unitId: string): ScreenPoint | null

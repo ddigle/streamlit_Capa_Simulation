@@ -356,3 +356,8 @@
     transition: none;
   }
 }
+
+/* 둘러보기에서 보는 곳을 미는 동안(오른쪽 끌기 · Shift+끌기)의 커서. */
+.capa-space3d[data-mode='orbit'][data-drag='pan'] .capa-space3d-stage {
+  cursor: move;
+}

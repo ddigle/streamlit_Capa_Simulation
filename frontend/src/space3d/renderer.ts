@@ -3,7 +3,8 @@
 // 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자, 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
 // 베이 · 도형 · 글자). 둘러보기는 천장을 걷고 벽을 낮춘 돌하우스다. 정적인 것은 재료마다 한 기하로 묶고(묶음 짓개 Batch — 합친 기하와
 // 같다) 설비는 InstancedMesh 라 그리기 부름 수가 설비 수를 따라 늘지 않는다. 좌표 · 방향 규약은 types.ts · motion.ts 와 같다
-// (X = 도면 x, Z = 도면 y, Y 위, 눈길 = lookDirection). three 0.187 은 WebGL2 만 연다 — WebGL2 를 못 열면 Space3DUnavailable.
+// (X = 도면 x, Z = 도면 y, Y 위, 눈길 = lookDirection). 둘러보기가 보는 곳은 층 가운데에서 바닥 사각 안 어디로든 옮길 수 있다(밀기 ·
+// 옮겨 가기 — OrbitView). three 0.187 은 WebGL2 만 연다 — WebGL2 를 못 열면 Space3DUnavailable.
 import * as THREE from 'three'
 import {
   CEILING_M,
@@ -20,8 +21,10 @@ import {
   ORBIT_DISTANCE_FACTOR,
   ORBIT_EL_MAX,
   ORBIT_EL_MIN,
+  ORBIT_FOCUS_M,
   ORBIT_FOV_DEG,
   ORBIT_NEAR_M,
+  ORBIT_PAN_MIN_SIN,
   ORBIT_PITCH_RAD,
   ORBIT_RAD_PER_PX,
   ORBIT_START_AZ,
@@ -60,6 +63,8 @@ import {
   type Decal,
   type FloorScene,
   type Opening,
+  type OrbitGoal,
+  type OrbitPose,
   type Portal,
   type Pose,
   type Rect,
@@ -98,10 +103,10 @@ export function walkFov(aspect: number): number {
   return Math.min(WALK_FOV_DEG, byWidth)
 }
 
-/** 둘러보기 카메라 — 도면 가운데 둘레 구면(az 는 도면 방향각 — π/2 면 도면 아래쪽(남)에서 위쪽을 본다, el 은 올려본 각). */
+/** 둘러보기 카메라 — 보는 곳 둘레 구면(az 는 도면 방향각 — π/2 면 도면 아래쪽(남)에서 위쪽을 본다, el 은 올려본 각). */
 export type OrbitState = { az: number; el: number; dist: number }
 
-/** 둘러보기 카메라가 보는 점 — 도면 가운데 ORBIT_TARGET_M 높이. */
+/** 둘러보기 처음 맞춤이 보는 점 — 도면 가운데 ORBIT_TARGET_M 높이. */
 export function orbitTarget(size: { w: number; h: number }): V3 {
   return { x: size.w / 2, y: ORBIT_TARGET_M, z: size.h / 2 }
 }
@@ -155,29 +160,146 @@ export function orbitBy(state: OrbitState, dxPx: number, dyPx: number, zoomSteps
   return { az: state.az + dxPx * ORBIT_RAD_PER_PX, el, dist }
 }
 
+/** 보는 곳을 층 바닥 사각 안으로 묶는다. */
+export function clampTarget(at: Vec2, size: { w: number; h: number }): Vec2 {
+  return { x: Math.min(size.w, Math.max(0, at.x)), y: Math.min(size.h, Math.max(0, at.y)) }
+}
+
 /**
- * 둘러보기 카메라 자리 — 사용자가 끌거나 바퀴를 돌리기 전에는 층 · 캔버스 크기가 바뀔 때마다 첫 화면(initialOrbit)을 다시 맞추고,
- * 한 번 움직인 뒤에는 그 자리를 쥔다. 다른 층으로 옮기면 처음부터 다시 맞춘다.
+ * 끈 px 만큼 보는 곳을 바닥 위에서 민 자리 — 잡은 바닥이 마우스를 따라오게, 보는 곳은 끈 쪽의 반대로 간다(오른쪽 = (sin az, −cos az),
+ * 카메라에서 멀어지는 쪽 = (−cos az, −sin az)). px 하나는 보는 곳 거리에서 화면 세로 화각을 캔버스 높이로 나눈 길이이고, 깊이 쪽은 바닥이
+ * 누워 보이는 만큼(1/sin el) 더 간다 — 낮은 고개에서는 ORBIT_PAN_MIN_SIN 으로 묶는다.
+ */
+export function panTarget(target: Vec2, state: OrbitState, dxPx: number, dyPx: number, viewH: number): Vec2 {
+  const perPx = (2 * state.dist * Math.tan((ORBIT_FOV_DEG * Math.PI) / 360)) / Math.max(1, viewH)
+  const across = dxPx * perPx
+  const depth = (dyPx * perPx) / Math.max(Math.sin(state.el), ORBIT_PAN_MIN_SIN)
+  const c = Math.cos(state.az)
+  const s = Math.sin(state.az)
+  return { x: target.x - across * s - depth * c, y: target.y + across * c - depth * s }
+}
+
+/** 앱 움직임 값과 같은 빠르기 — 처음 빠르고 끝이 느리다(0~1 로 묶음). */
+export function easeOutQuad(t: number): number {
+  const u = Math.min(1, Math.max(0, t))
+  return u * (2 - u)
+}
+
+/** 두 자리 사이(t 0~1) — 보는 곳 · 고개 · 거리는 곧게, 방향각은 가까운 쪽으로 돈다. */
+export function blendOrbit(a: OrbitPose, b: OrbitPose, t: number): OrbitPose {
+  const mix = (from: number, to: number) => from + (to - from) * t
+  const turn = Math.atan2(Math.sin(b.az - a.az), Math.cos(b.az - a.az))
+  return { x: mix(a.x, b.x), y: mix(a.y, b.y), az: a.az + turn * t, el: mix(a.el, b.el), dist: mix(a.dist, b.dist) }
+}
+
+/** 옮겨 가기 하나 — to 가 null 이면 처음 맞춤으로(가는 동안 크기가 바뀌면 그 크기의 맞춤을 따라간다). */
+type OrbitGlide = { from: OrbitPose; to: OrbitPose | null; start: number; ms: number }
+
+/**
+ * 둘러보기 카메라 자리 — 사용자가 끌거나 바퀴를 돌리거나 보는 곳을 옮기기 전에는 층 · 캔버스 크기가 바뀔 때마다 첫 화면(initialOrbit)을 다시
+ * 맞추고, 한 번 움직인 뒤에는 그 자리를 쥔다. 다른 층으로 옮기거나 처음 맞춤으로 돌아오면 처음부터 다시 맞춘다. 옮겨 가기(glideTo)는
+ * 부르는 쪽이 회차마다 step 으로 잇고, 손(move · pan)이 들면 그 자리에서 멈춘다.
  */
 export class OrbitView {
   state: OrbitState
+  /** 보는 곳(도면 m) — null 이면 층 가운데. */
+  private target: Vec2 | null = null
   private moved = false
+  private glide: OrbitGlide | null = null
 
   constructor(size: { w: number; h: number }, aspect: number) {
     this.state = initialOrbit(size, aspect)
   }
 
-  /** 크기가 바뀜 · 장면이 바뀜(otherFloor 면 다른 층) — 움직이지 않았으면 다시 맞춘다. */
-  refit(size: { w: number; h: number }, aspect: number, otherFloor = false): void {
-    if (otherFloor) this.moved = false
-    if (!this.moved) this.state = initialOrbit(size, aspect)
+  get gliding(): boolean {
+    return this.glide !== null
   }
 
-  /** 끌기 px · 바퀴 눈금 — 0 이 아닌 움직임이면 그 뒤로 다시 맞추지 않는다. */
+  /** 지금 보는 곳(도면 m). */
+  targetOf(size: { w: number; h: number }): Vec2 {
+    return this.target ?? { x: size.w / 2, y: size.h / 2 }
+  }
+
+  pose(size: { w: number; h: number }): OrbitPose {
+    return { ...this.targetOf(size), ...this.state }
+  }
+
+  /** 크기가 바뀜 · 장면이 바뀜(otherFloor 면 다른 층) — 움직이지 않았으면 다시 맞추고, 쥔 보는 곳은 바닥 안으로 묶는다. */
+  refit(size: { w: number; h: number }, aspect: number, otherFloor = false): void {
+    if (otherFloor) this.fit(size, aspect)
+    if (this.target) this.target = clampTarget(this.target, size)
+    if (!this.moved && !this.glide) this.state = initialOrbit(size, aspect)
+  }
+
+  /** 끌기 px · 바퀴 눈금 — 0 이 아닌 움직임이면 옮겨 가기를 멈추고, 그 뒤로 다시 맞추지 않는다. */
   move(dxPx: number, dyPx: number, zoomSteps: number, size: { w: number; h: number }, aspect: number): void {
-    if (dxPx || dyPx || zoomSteps) this.moved = true
+    if (dxPx || dyPx || zoomSteps) this.hold()
     const fit = initialOrbit(size, aspect).dist
     this.state = orbitBy(this.state, dxPx, dyPx, zoomSteps, Math.max(size.w, size.h, 4), fit)
+  }
+
+  /** 밀기 px — 보는 곳만 바닥 사각 안에서 옮긴다(방향각 · 고개 · 거리 그대로). */
+  pan(dxPx: number, dyPx: number, size: { w: number; h: number }, viewH: number): void {
+    if (!dxPx && !dyPx) return
+    this.hold()
+    this.target = clampTarget(panTarget(this.targetOf(size), this.state, dxPx, dyPx, viewH), size)
+  }
+
+  /** 옮겨 가기 시작 — 지금 자리에서 목표로. ms 가 0 이하면 곧바로 닿는다. */
+  glideTo(goal: OrbitGoal, size: { w: number; h: number }, aspect: number, now: number, ms: number): void {
+    const from = this.pose(size)
+    let to: OrbitPose | null = null
+    if (goal.kind === 'look') {
+      to = { ...clampTarget(goal, size), az: from.az, el: from.el, dist: goal.close ? Math.min(from.dist, ORBIT_FOCUS_M) : from.dist }
+    }
+    this.glide = { from, to, start: now, ms }
+    if (!(ms > 0)) this.finish(size, aspect)
+  }
+
+  /** 옮겨 가기 한 회차 — 자리가 움직였으면 참(닿은 회차 포함). */
+  step(now: number, size: { w: number; h: number }, aspect: number): boolean {
+    const glide = this.glide
+    if (!glide) return false
+    const t = (now - glide.start) / glide.ms
+    if (t >= 1) {
+      this.finish(size, aspect)
+      return true
+    }
+    this.place(blendOrbit(glide.from, glide.to ?? this.fitPose(size, aspect), easeOutQuad(t)))
+    return true
+  }
+
+  /** 옮겨 가던 것을 끝 자리로 마친다. */
+  finish(size: { w: number; h: number }, aspect: number): void {
+    const glide = this.glide
+    if (!glide) return
+    if (glide.to) {
+      this.place(glide.to)
+      this.hold()
+    } else this.fit(size, aspect)
+  }
+
+  /** 처음 맞춤 — 움직이지 않은 자리로 되돌린다(그 뒤 크기가 바뀌면 다시 맞춘다). */
+  private fit(size: { w: number; h: number }, aspect: number): void {
+    this.target = null
+    this.moved = false
+    this.glide = null
+    this.state = initialOrbit(size, aspect)
+  }
+
+  private fitPose(size: { w: number; h: number }, aspect: number): OrbitPose {
+    return { x: size.w / 2, y: size.h / 2, ...initialOrbit(size, aspect) }
+  }
+
+  private place(pose: OrbitPose): void {
+    this.target = { x: pose.x, y: pose.y }
+    this.state = { az: pose.az, el: pose.el, dist: pose.dist }
+  }
+
+  /** 지금 자리를 쥔다 — 옮겨 가던 것을 걷고, 크기가 바뀌어도 다시 맞추지 않는다. */
+  private hold(): void {
+    this.glide = null
+    this.moved = true
   }
 }
 
@@ -1307,7 +1429,10 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
   renderer.setSize(cssW, cssH, false)
 
   const floorSize = () => built?.scene.size ?? { w: 10, h: 10 }
-  const target = (): V3 => orbitTarget(floorSize())
+  const target = (): V3 => {
+    const at = orbit.targetOf(floorSize())
+    return { x: at.x, y: ORBIT_TARGET_M, z: at.y }
+  }
   const longSide = () => {
     const s = floorSize()
     return Math.max(s.w, s.h, 4)
@@ -1461,6 +1586,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     setMode(next: ViewMode) {
       if (disposed) return
       mode = next
+      orbit.finish(floorSize(), cssW / cssH)
       applyMode()
       updateCamera()
     },
@@ -1474,6 +1600,27 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       if (disposed) return
       orbit.move(dxPx, dyPx, zoomSteps, floorSize(), cssW / cssH)
       if (mode === 'orbit') updateCamera()
+    },
+    orbitPose(): OrbitPose {
+      return orbit.pose(floorSize())
+    },
+    glideOrbit(goal: OrbitGoal, ms: number) {
+      if (disposed) return
+      orbit.glideTo(goal, floorSize(), cssW / cssH, performance.now(), ms)
+      if (mode === 'orbit') updateCamera()
+    },
+    pan(dxPx: number, dyPx: number) {
+      if (disposed) return
+      orbit.pan(dxPx, dyPx, floorSize(), cssH)
+      if (mode === 'orbit') updateCamera()
+    },
+    step(now: number): boolean {
+      if (disposed || !orbit.step(now, floorSize(), cssW / cssH)) return false
+      if (mode === 'orbit') updateCamera()
+      return true
+    },
+    get gliding(): boolean {
+      return orbit.gliding
     },
     setHighlight(unitId: string | null) {
       if (disposed || unitId === highlight) return

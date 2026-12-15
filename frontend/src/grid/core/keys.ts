@@ -271,9 +271,11 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'KeyD', does: '3D 걷기 오른쪽 옆걸음', where: ['space3d/motion.ts'] },
   { key: 'KeyQ', does: '3D 걷기 왼쪽으로 돌기(← 와 같음)', where: ['space3d/motion.ts'] },
   { key: 'KeyE', does: '3D 걷기 오른쪽으로 돌기(→ 와 같음)', where: ['space3d/motion.ts'] },
-  { key: 'ShiftLeft', does: '3D 걷기 누르는 동안 달리기', where: ['space3d/motion.ts'] },
-  { key: 'ShiftRight', does: '3D 걷기 누르는 동안 달리기', where: ['space3d/motion.ts'] },
+  { key: 'ShiftLeft', does: '3D 걷기 누르는 동안 달리기 · 3D 둘러보기 누른 채 끌면 보는 곳 옮기기', where: ['space3d/motion.ts'] },
+  { key: 'ShiftRight', does: '3D 걷기 누르는 동안 달리기 · 3D 둘러보기 누른 채 끌면 보는 곳 옮기기', where: ['space3d/motion.ts'] },
   { key: 'KeyM', does: '3D 큰 지도 열고 닫기', where: ['space3d/Space3DView.tsx'] },
+  { key: 'Digit0', does: '3D 둘러보기 전체 보기 — 층 전체를 처음 맞춤으로', where: ['space3d/Space3DView.tsx'] },
+  { key: 'Numpad0', does: '3D 둘러보기 전체 보기(숫자판 0)', where: ['space3d/Space3DView.tsx'] },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx'] },
@@ -351,6 +353,8 @@ const KEY_NAMES: ReadonlySet<string> = new Set([
   'ShiftLeft',
   'ShiftRight',
   'KeyM',
+  'Digit0',
+  'Numpad0',
 ])
 
 /** 소스 한 파일이 키로 견주는 키 이름 · Ctrl 글자 — `key|.key|.code ===/!== '<키>'` · `[…].includes(key)` · `case '<키>':` · 단축키 글자 비교 ·
