@@ -226,6 +226,12 @@
   min-height: var(--capa-control-h-sm);
   height: var(--capa-control-h-sm);
 }
+/* 「Capa LOB 현황」 제목 줄 → 손잡이 줄 틈 — 요약 엑셀 단추(28)는 글줄(24) 아래로 2, 손잡이 줄 오른쪽 끝 달 넘기기 단추(18)는 손잡이(10)
+   위로 4 삐져나와 틈이 6 보다 좁으면 붙어 선 손잡이 줄(바탕 칠 · 위 쌓임)이 단추 아래 테두리를 덮는다. 6 을 넘는 간격 계단 가장 작은 값 —
+   도구 줄 틈(밀도와 상관없이 8)을 제목 줄 아래에 둔다. 구획 제목 띠(라벨 칸 안)는 위에 손잡이가 없어 그대로. */
+.capa-home-panel > .capa-home-title-row {
+  margin-bottom: var(--t-toolbar-gap, 8px);
+}
 .capa-home-board {
   display: grid;
   min-width: 0;
