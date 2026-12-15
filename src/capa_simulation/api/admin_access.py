@@ -64,6 +64,10 @@ RESTORE_HELP: Final = (
     "실무자 · 관리자 등급이 든 등급 파일은 쓰지 않습니다. "
     "서버를 다시 띄우면 기억한 명단도 사라지니 그 전에 누릅니다"
 )
+# 「접속 명단을 S3 에서 읽지 못했습니다」(`AD-08`) 전문 끝에 잇는 할 일 — 그 단추가 선 동안만.
+RESTORE_ALERT_STEP: Final = (
+    f"파일이 지워진 것이면 서버를 다시 띄우기 전에 그 곁의 「{RESTORE_LABEL}」 를 누릅니다."
+)
 RESTORED_MESSAGE: Final = (
     "기억한 명단으로 접속 명단 파일을 다시 만들었습니다 — 명단 {n} · 버전 {rev}"
 )
@@ -227,7 +231,10 @@ def access_notes(*, admin: bool, now: int) -> list[AlertNote]:
     """접속 명단 알림 넷(`AD-08` · `AD-09` · `AD-19` · `AD-25`) — 지금
     `sso_status.render_access_alerts` 의 몸 그대로(시험이 지금 함수의 표지와 묶는다). S3 명단을 쓰는
     서버에서만 싣는다(아니면 빈 목록 — 지금은 Streamlit 호출이 하나도 없다). 해소 표지(개발자 아닌
-    회차)에는 짧은 글 · 전문을 싣지 않는다."""
+    회차)에는 짧은 글 · 전문을 싣지 않는다.
+
+    하나만 지금과 다르다 — 기억한 명단으로 파일을 다시 만들 수 있는 동안 `AD-08` 전문 끝에 그
+    단추(새 화면에만 있다)를 잇는다(`RESTORE_ALERT_STEP`)."""
     from capa_simulation import alerts
     from capa_simulation.auth import access_store, grade_store, runtime
     from capa_simulation.components import sso_status as screen
@@ -246,6 +253,8 @@ def access_notes(*, admin: bool, now: int) -> list[AlertNote]:
         if problem is not None and access_store.needs_admin_fix(problem)
         else screen.ACCESS_READ_RETRY_STEP
     )
+    if access_store.can_restore(cfg):
+        todo = f"{todo} {RESTORE_ALERT_STEP}"
     ad08 = alerts.state_note(
         "AD-08",
         scope=None,
