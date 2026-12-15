@@ -170,8 +170,9 @@ class SpaceDraft:
     # 않는다(`save_equipment_buffer` 의 `unsaved_grid_drafts`).
     overlay: dict[str, str] = field(default_factory=dict)
     undo: tuple[Any, ...] = ()
-    # 표 밖(Space 적용 · 배치 변경만 버리기)이 세 표를 바꿔 비운 되돌리기가 있었다 — 설비 마스터
-    # 표가 다음에 열 때 한 번 알린다(지금 `_forget_grid_undo` 의 알림).
+    # 표 밖(Space 적용 · 배치 변경만 버리기 · 남의 저장 뒤 고치던 일정을 다시 얹음)이 세 표를 바꿔
+    # 비운 되돌리기가 있었다 — 설비 마스터 표가 다음에 열 때 한 번 알린다(지금 `_forget_grid_undo`
+    # 의 알림).
     undo_cleared: bool = False
     # 설비 마스터 표 모양이 이 편집본 세대에서 센 저장 안 한 고침 수(칸 고침 + 다른 두 표) — 미저장
     # 셈이 표 모양을 다시 짓지 않고 쓴다(세대가 다르면 쓰지 않는다).
@@ -690,6 +691,7 @@ def _carry_schedule(
     if done.applied:
         fresh.frames = (fresh.frames[0], done.equipment, done.downtime)
         fresh.overlay = dict(done.unread)
+        fresh.undo_cleared = held.undo_cleared or bool(held.undo)
         # Space 「호기 정보」 창에서 고친 일정 칸은 다시 얹은 뒤에도 그 창의 칸으로 센다.
         fresh.sheet_cells = frozenset(
             (done.names[name], column)

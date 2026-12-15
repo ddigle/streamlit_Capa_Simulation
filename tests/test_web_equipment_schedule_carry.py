@@ -358,14 +358,14 @@ def test_the_cell_typed_right_after_their_save_is_kept_too(world: Any) -> None: 
     assert set(answer) == {REOPENED_ANSWER}, sorted(answer)
     reopened = answer[REOPENED_ANSWER]
     assert "일정 편집 1건은 다시 얹었습니다" in reopened["noticeShort"]
-    assert reopened["result"]["text"].endswith("방금 고친 칸도 얹었습니다"), reopened["result"]
+    assert reopened["result"]["text"].startswith("방금 고친 칸도 얹었습니다"), reopened["result"]
     assert reopened["summary"]["total"] == 2, reopened["summary"]
     assert _day("EQ-02", "Qual일정") == "2026-09-02"
 
     _their_save(repository, OPERATIONS, "담당자", "D 담당")
     shift = {"op": "shift", "ids": ["s:EQ-01"], "days": 7}
     shifted = _ops(app, str(reopened["draft_id"]), None, shift)[REOPENED_ANSWER]
-    assert shifted["result"]["text"].endswith("날짜 밀기 — 2칸 바뀜"), shifted["result"]
+    assert shifted["result"]["text"].startswith("날짜 밀기 — 2칸 바뀜"), shifted["result"]
     assert _day("EQ-01", "Qual일정") == "2026-09-08"
     reopened = shifted
 
@@ -438,7 +438,7 @@ def test_a_unit_spread_from_another_scenario_moves_the_pair_and_keeps_the_edits(
         "얹었습니다"
     )
     assert reopened["marks"]["stale"] is None and reopened["summary"]["total"] == 2
-    assert reopened["result"]["text"].endswith("방금 고친 칸도 얹었습니다"), reopened["result"]
+    assert reopened["result"]["text"].startswith("방금 고친 칸도 얹었습니다"), reopened["result"]
     assert _held().frames[1]["설비명"].tolist() == ["EQ-01", "EQ-02", "EQ-03"]
 
     saved = _save(app, str(reopened["draft_id"]), new)
@@ -519,6 +519,44 @@ def test_my_downtime_standing_over_theirs_is_told(world: Any, with_unit: bool) -
     events = _held().frames[2]
     assert events["상세사유"].fillna("").tolist() == ["부품 교체", "내 것"]
     assert cell_text(events["종료일"].iloc[1]) == "2026-10-05"
+
+
+@pytest.mark.parametrize("kind", ["common", "dropped", "spread"])
+def test_the_emptied_undo_is_told_where_edits_stay(world: Any, kind: str) -> None:  # noqa: F811
+    """다시 연 표는 「한 단계 되돌리기」 를 이어받지 않는다 — 편집이 남았으면(남의 공통 저장이든
+    함께 들어온 비가동이든, 함께 버린 것이 있든) 그것을 한 번 말한다. 칸마다 되돌리기는 된다."""
+    app, repository = world
+    old = _pair(repository, _clone(repository, "셋업 실무"))
+    draft_id = str(_open(app, old)["draft_id"])
+    ops = [_cell("EQ-01", "Qual일정", "2026-09-01")]
+    if kind == "dropped":
+        ops.append(_cell("EQ-01", "담당자", "A 담당"))
+    _ops(app, draft_id, old, *ops)
+    if kind == "spread":
+        _their_downtime(repository, OPERATIONS, "2026-10-01")
+    else:
+        _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    status, answer, headers = _call(app, "POST", "/equipment/drafts", {}, eq=old)
+    assert status == 200, answer
+    again, pair = answer["data"], headers.get("x-capa-eq-moved", old)
+    assert again["notice"] and again["summary"]["undo"] == 0
+    assert again["result"] == {
+        "kind": "info",
+        "text": "표를 다시 열며 「한 단계 되돌리기」 를 비웠습니다",
+    }
+    assert _open(app, pair)["result"] is None  # 한 번만
+    revert = {"op": "revert", "id": "s:EQ-01", "col": "Qual일정"}
+    assert _ops(app, str(again["draft_id"]), pair, revert)["summary"]["total"] == 0
+
+
+def test_no_undo_is_told_when_nothing_was_left_to_undo(world: Any) -> None:  # noqa: F811
+    """남긴 편집이 없으면(모두 버림) 되돌리기를 말하지 않는다 — 버렸다는 알림이 이미 있다."""
+    app, repository = world
+    pair = _pair(repository, _clone(repository, "셋업 실무"))
+    _ops(app, str(_open(app, pair)["draft_id"]), pair, _cell("EQ-01", "담당자", "A 담당"))
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    again = _open(app, pair)
+    assert again["noticeShort"].endswith("내 설비 편집을 버렸습니다") and again["result"] is None
 
 
 def test_the_default_tab_follows_the_new_official_with_its_edits(world: Any) -> None:  # noqa: F811

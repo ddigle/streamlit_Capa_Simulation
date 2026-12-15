@@ -158,6 +158,9 @@ UNREADABLE: Final = "unreadable"
 GRID_UNDO_CLEARED: Final = (
     "표 밖에서 편집본을 바꿔 표의 되돌리기를 비웠습니다 — 고친 값은 그대로입니다"
 )
+# 남의 저장 뒤 다시 연 표가 고치던 편집은 남기고 되돌리기는 비웠을 때 — 함께 버린 편집이 있을 수
+# 있어 「고친 값은 그대로」 라 하지 않는다(무엇이 남았나는 EQ-05 가 말한다).
+REOPENED_UNDO_CLEARED: Final = "표를 다시 열며 「한 단계 되돌리기」 를 비웠습니다"
 # 남의 저장을 처음 알아챈 일정 누름의 결과 글 — 친 칸도 다시 연 표에 얹었다(EQ-05 의 수는 고치던
 # 편집만 센다) · 그 가운데 남이 지운 호기의 몫은 버렸다.
 LATE_LAID: Final = "방금 고친 칸도 얹었습니다"
@@ -695,8 +698,9 @@ def follow_official(item: EquipmentDraft) -> bool:
 def _follow_buffer(item: EquipmentDraft) -> bool:
     """표 밖(Space 적용 · 배치 변경만 버리기 · Space 「모두 버리기」)이 그 탭 설비 편집본을 바꿨으면
     표를 그 편집본에 맞춘다 — 층 캔버스 대기분을 얹은 캔버스로 표 판정 · 칸 결과를 보고, 없어진 줄의
-    불러온 id · 칸 초안을 걷고, 표의 되돌리기를 비웠으면 다음 전체 답에 한 번 알린다(지금
-    `_forget_grid_undo`). 바뀌었으면 참(부르는 쪽이 표 모양을 다시 짓는다)."""
+    불러온 id · 칸 초안을 걷고, 표의 되돌리기를 비웠으면(남의 저장 뒤 편집을 다시 얹은 때도) 다음
+    전체 답에 한 번 알린다(지금 `_forget_grid_undo`). 바뀌었으면 참(부르는 쪽이 표 모양을 다시
+    짓는다)."""
     from dataclasses import replace
 
     from capa_simulation.persistence.equipment_cache import load_floor_layout_canvases
@@ -722,7 +726,7 @@ def _follow_buffer(item: EquipmentDraft) -> bool:
         held.overlay = pruned
     if held.undo_cleared:
         held.undo_cleared = False
-        item.pending_result = GRID_UNDO_CLEARED
+        item.pending_result = REOPENED_UNDO_CLEARED if held.rebuilt_note else GRID_UNDO_CLEARED
     return True
 
 
@@ -1459,15 +1463,17 @@ def _with_late_edits(
         done = apply(again, [op for op in late if op is not None])
         if REOPENED_ANSWER in done:
             return done
-        # 그 누름의 결과 글(얹은 칸 · 막힌 칸 · 붙여넣은 수 · 버린 호기)은 다시 연 안내 뒤에 잇는다.
+        # 그 누름의 결과 글(얹은 칸 · 막힌 칸 · 붙여넣은 수 · 버린 호기)은 다시 연 안내 뒤에 잇고,
+        # 다시 연 것을 알림(EQ-05)이 말하는 때면 앞에 세운다(남은 안내는 비운 되돌리기뿐이다).
         result = reopened.get("result")
         gone = _gone_words(item, ops, rows)
         laid = done["toast"] or (LATE_LAID if done["toastKind"] == "success" else "")
         said = [text for text in (laid, gone) if text]
         if said:
+            told = [result["text"]] if result else []
             result = {
                 "kind": "warning" if gone else done["toastKind"],
-                "text": " · ".join([result["text"], *said] if result else said),
+                "text": " · ".join([*said, *told] if reopened.get("notice") else [*told, *said]),
             }
         fresh = full_payload(
             again,

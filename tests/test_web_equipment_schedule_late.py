@@ -29,6 +29,8 @@ from test_web_equipment_schedule_carry import _day, _held, _their_master, _their
 from capa_simulation.api.equipment_drafts import REOPENED_ANSWER
 from capa_simulation.services.equipment_grid import cell_text
 
+# 고치던 편집이 있던 표를 다시 열면 누름의 결과 뒤에 서는 말.
+UNDO_GONE = " · 표를 다시 열며 「한 단계 되돌리기」 를 비웠습니다"
 SHIFT = {"op": "shift", "ids": ["s:EQ-02"], "days": 7}
 
 
@@ -160,7 +162,7 @@ def test_a_press_on_a_removed_unit_never_lands_on_the_unit_that_took_its_name(
     assert reopened["summary"]["total"] == 1, reopened["summary"]
     assert reopened["result"] == {
         "kind": "warning",
-        "text": "공통 대장에서 빠진 호기 1대(EQ-02)에 방금 고친 것은 버렸습니다",
+        "text": "공통 대장에서 빠진 호기 1대(EQ-02)에 방금 고친 것은 버렸습니다" + UNDO_GONE,
     }
 
 
@@ -188,7 +190,7 @@ def test_a_press_over_a_removed_unit_still_lands_on_the_others(world: Any, kind:
     # 그 사이 새로 등록된 같은 이름의 호기는 저장본 그대로다.
     assert _day("EQ-01", "Qual일정") == cell_text(_saved("EQ-01", "Qual일정"))
     assert reopened["result"]["text"].endswith(
-        "칸 바뀜 · 공통 대장에서 빠진 호기 1대(EQ-01)에 방금 고친 것은 버렸습니다"
+        "칸 바뀜 · 공통 대장에서 빠진 호기 1대(EQ-01)에 방금 고친 것은 버렸습니다" + UNDO_GONE
     ), reopened["result"]
 
 
@@ -211,7 +213,7 @@ def test_the_cell_laid_by_the_press_is_told_next_to_the_carried_count(
     assert reopened["result"]["kind"] == "success"
     if edited:
         assert "일정 편집 1건은 다시 얹었습니다" in reopened["noticeShort"]
-        assert reopened["result"]["text"].endswith("방금 고친 칸도 얹었습니다")
+        assert reopened["result"]["text"] == "방금 고친 칸도 얹었습니다" + UNDO_GONE
     else:
         assert not reopened["notice"]
         assert reopened["result"]["text"] == (
