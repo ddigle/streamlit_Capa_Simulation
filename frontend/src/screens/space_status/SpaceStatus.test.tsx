@@ -1497,3 +1497,51 @@ describe('고르기 칸 퍼지 거름(fzy)', () => {
     expect(fuzzyFilter(names, '')).toEqual(names)
   })
 })
+
+describe('색 기준 「필요 단축」 — 도면에서 누른 호기', () => {
+  /** 필요 단축을 고른 층 보기에 선 섬(흉내) — 누름은 실제 섬과 같이 사건(setTriggerValue)으로만 온다. */
+  async function shortFloor() {
+    screenValues.setState({ values: { 'space_status::basis': SHORT } })
+    // 서버는 실어 보낸 누른 호기를 그대로 답한다(그 층에 있는 호기라 풀지 않는다).
+    const answer = vi.mocked(fetch).getMockImplementation()
+    if (!answer) throw new Error('흉내 답이 없다')
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const response = await answer(input, init)
+      const picked = new URL(String(input), 'http://x').searchParams.get('picked')
+      if (!picked || !String(input).includes('/space/floors/')) return response
+      const body = (await response.json()) as { data: { meta: { layer: Record<string, unknown> } } }
+      body.data.meta.layer['picked'] = picked
+      return envelope(body.data)
+    })
+    const made = setup('C1-2F')
+    await waitFor(() => expect(made.view.getByTestId('capa-space-layer-panel')).toBeTruthy())
+    await waitFor(() => expect(made.calls.at(-1)?.data['epoch']).toBe('viewer|C1-2F|1'))
+    const press = (value: Record<string, unknown>) =>
+      act(async () => {
+        made.calls.at(-1)?.setTriggerValue('pick', value)
+        await Promise.resolve()
+      })
+    const asked = () => requested.filter((line) => line.includes('/space/floors/C1-2F/view') && line.includes('picked='))
+    const held = () => screenValues.getState().values['space_status::layer.picked'] ?? null
+    return { ...made, press, asked, held }
+  }
+
+  it('도면의 호기를 누르면 그 호기를 이번 누름으로 싣고, 빈 곳을 누르면 푼다', async () => {
+    const { press, asked, held } = await shortFloor()
+    expect(asked()).toEqual([])
+    await press({ epoch: 'viewer|C1-2F|1', id: 'DEMO-PBD-035' })
+    await waitFor(() => expect(asked().some((line) => line.includes('picked=DEMO-PBD-035') && line.includes('pickedNow=1'))).toBe(true))
+    // 이번 누름 표지는 한 번만 싣고, 누른 호기는 쥔다.
+    await waitFor(() => expect(held()).toEqual({ floor: 'C1-2F', unit: 'DEMO-PBD-035', now: false }))
+    await press({ epoch: 'viewer|C1-2F|1', id: null })
+    expect(held()).toEqual({ floor: 'C1-2F', unit: null, now: false })
+  })
+
+  it('다시 서기 전 옛 epoch 의 누름은 버린다', async () => {
+    const { press, asked, held } = await shortFloor()
+    await press({ epoch: 'viewer|C1-2F|0', id: 'DEMO-PBD-035' })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(asked()).toEqual([])
+    expect(held()).toBeNull()
+  })
+})

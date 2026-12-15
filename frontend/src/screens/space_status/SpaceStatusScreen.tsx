@@ -10,7 +10,7 @@
 //   find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 · 도면 밖 알림 — 지금 `_find_unit`, 층 사용 초안은 섬 확인 창의 답 discard) ·
 //   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다 — 「호기 정보」 창 칸이 막혀 거부되면 같은 epoch 에 막힌 칸 판정을 싣는다) ·
 //   sheetCheck(「호기 정보」 창 칸 「확인만」) → 서버 판정을 같은 epoch 편집기 data `sheetVerdict` 로 · 새로 막힌 칸 EQ-25 는 알림 칸으로 ·
-//   focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
+//   focusHidden → 알림 · pick → 누른 호기로 쥔다(필요 단축 칸이 선 층 보기에서만 온다) ·
 //   printNote(층 보기 「레이아웃 인쇄」 — 빠진 설비명 · 인쇄 실패) → 그린 epoch 값만 서버가 지은 글로 알림(지금 `_print_note`).
 // 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 층 사용 저장 거절 · 충돌 · 층 열기 거절은 층 목록 알림 상자에 남기고 알림창 · Alarm 에도
 // 한 번 낸다(지금 `space_floor_list._notice` → `render_flash` — 안내는 알림창으로만).
@@ -675,17 +675,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           const got = islandEdits(event.value)
           if (got && got.epoch === epoch) setEdits({ key: call.key, edits: got })
         }
-        if (event.name === 'pick' && target.scope === 'floor') {
-          // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`).
-          const pick = record(event.value)
-          if (!pick || pick['epoch'] !== epoch) return
-          const id = typeof pick['id'] === 'string' && pick['id'].trim() ? pick['id'].trim() : null
-          setPicked({ floor: target.floor, unit: id, now: id !== null })
-        }
         return
       }
       const value = record(event.value)
-      if (event.name === 'navigate') {
+      if (event.name === 'pick') {
+        // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`).
+        if (!value || value['epoch'] !== epoch || target.scope !== 'floor') return
+        const id = typeof value['id'] === 'string' && value['id'].trim() ? value['id'].trim() : null
+        setPicked({ floor: target.floor, unit: id, now: id !== null })
+      } else if (event.name === 'navigate') {
         if (!value || value['epoch'] !== epoch || typeof value['target'] !== 'string') return
         const param = floorParam(value['target'])
         const entry = meta?.floors.find((floor) => floor.param === param)
