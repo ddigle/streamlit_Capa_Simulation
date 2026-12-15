@@ -201,6 +201,7 @@ UI.open = (title, build) => {
   const card = $('#card'); card.textContent = '';
   card.append(btn('닫기', 'ghost x', UI.close), el('h2', null, title)); build(card);
   $('#modal').classList.add('on'); card.setAttribute('aria-label', title); setInert(true);
+  card.scrollTop = 0; // 늘 맨 위부터 — 앞 창을 굴려 둔 자리가 남는다(감춘 동안에는 고쳐지지 않아 띄운 뒤에 적는다)
   // 첫 초점은 닫기 단추 — 입력 칸에 주면 터치 화면에서 자판이 바로 올라온다
   const first = card.querySelector('.x'); if (first) first.focus({ preventScroll: true });
   keys.clear(); S.me.path = null;
