@@ -1322,6 +1322,8 @@ a.capa-button {
   font-family: var(--capa-font-family);
   font-size: 0.8125rem;
   line-height: 1.4;
+  /* 좁은 창에서도 띄어쓰기에서만 꺾고(「글자 / 로」 처럼 낱말 가운데서 꺾지 않음), 띄어쓰기 없는 긴 글(주소 · 코드)만 아무 데서나 접는다. */
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 .capa-toast[data-level='check'],
@@ -1571,6 +1573,8 @@ a.capa-button {
 .capa-alarm-tx {
   display: -webkit-box;
   overflow: hidden;
+  /* 알림창 글과 같은 꺾기 — 띄어쓰기에서만(「공 / 정이」 처럼 낱말 가운데서 꺾지 않음), 띄어쓰기 없는 긴 글만 접는다. */
+  word-break: keep-all;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
