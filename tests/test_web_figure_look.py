@@ -139,6 +139,105 @@ def test_dark_swaps_only_series_colours_and_light_stays_as_built() -> None:
         assert payload["layout"].get(part) == built["layout"].get(part)
 
 
+def _constraint_chart() -> go.Figure:
+    """제약 시뮬레이션 월별 확보율 — 기준이 HOME(경고 점의 선 색 테두리) · 고른 달 · 비중대로."""
+    from test_constraint_simulation import _run
+    from test_constraint_simulation_figures import _home_labels
+
+    from capa_simulation.components.constraint_simulation_figures import rate_figure
+
+    result = _run()
+    return rate_figure(
+        result,
+        _home_labels(result),
+        selected_month=result.months[0].month,
+        show_proportional=True,
+    )
+
+
+def _cumulative_chart() -> go.Figure:
+    """필요 단축 누적 진척 「주차별」 — 줄어든 주의 ▼ 표지와 곁 꼬리표가 선 색이다."""
+    from test_shortening_cumulative_tags import _changes, _label, _log
+
+    from capa_simulation.components.shortening_cumulative import weekly_figure
+
+    return weekly_figure(_log(), _changes(), label=_label)
+
+
+def _series_places(payload: dict[str, Any], colors: set[str]) -> set[str]:
+    """견본 밖에서 그 색이 선 자리(차례 번호는 `#`)."""
+    found: set[str] = set()
+
+    def walk(node: Any, path: str) -> None:
+        if isinstance(node, dict):
+            for key, item in node.items():
+                if key != "template":
+                    walk(item, f"{path}/{key}")
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, f"{path}/#")
+        elif isinstance(node, str):
+            if colors & {hit.lower() for hit in re.findall(r"#[0-9a-fA-F]{6}", node)}:
+                found.add(path)
+
+    walk({"data": payload["data"], "layout": payload["layout"]}, "")
+    return found
+
+
+@pytest.mark.parametrize(
+    ("build", "swapped", "kept"),
+    [
+        (
+            _constraint_chart,
+            {"/data/#/line/color", "/data/#/marker/color/#", "/data/#/marker/line/color/#"},
+            {"/layout/shapes/#/fillcolor"},
+        ),
+        (
+            _cumulative_chart,
+            {"/data/#/line/color", "/data/#/marker/color/#", "/layout/annotations/#/text"},
+            set(),
+        ),
+    ],
+)
+def test_dark_leaves_no_half_swapped_series_colour(
+    build: Any, swapped: set[str], kept: set[str]
+) -> None:
+    """선 색으로 그린 것(선 · 점 · 테두리 · 곁 꼬리표 글)은 어둠에서 함께 바뀐다 — 옛 계열 색은 고른
+    달 띠(도형)에만 남는다. 밝음은 지은 그대로다."""
+    import streamlit.elements.plotly_chart  # noqa: F401 — 「streamlit」 견본을 깐다
+
+    old = set(figure_look.series_colors("dark"))
+    new = set(figure_look.series_colors("dark").values())
+    figure = figures.build_in_mode("dark", build)
+    assert _series_places(figures.spec_of(figure), old) == swapped | kept, "그림이 바뀌었다"
+    payload = figures.figure_payload(figure, mode="dark", config={})
+    assert _series_places(payload, old) == kept
+    assert _series_places(payload, new) == swapped
+
+    light = figures.build_in_mode("light", build)
+    built, payload = figures.spec_of(light), figures.figure_payload(light, mode="light", config={})
+    built["layout"].pop("template")
+    payload["layout"].pop("template")
+    assert (payload["data"], payload["layout"]) == (built["data"], built["layout"])
+
+
+def test_the_span_swap_reads_only_text_colours() -> None:
+    accent, warning = (tokens.palette_value("dark", n) for n in ("ACCENT", "STATUS_WARNING"))
+    first = figure_look.figure_look("dark").colors.categorical[0]
+    notes = [
+        {"text": f'<span style="font-size:11px;color:{accent}"><b>▼</b></span> {accent}'},
+        {"text": f'<span style="color:{warning}">▲</span>', "font": {"color": accent}},
+        {"text": f'<span style="background-color:{accent}">■</span>'},
+        {"x": 1},
+    ]
+    made = figure_look.recolor_annotations(notes, "dark")
+    assert made[0] == {
+        "text": f'<span style="font-size:11px;color:{first}"><b>▼</b></span> {accent}'
+    }
+    assert made[1:] == notes[1:]
+    assert figure_look.recolor_annotations(notes, "light") is notes
+
+
 def test_dark_vega_swaps_only_the_series_range() -> None:
     accent, warning = (tokens.palette_value("dark", n) for n in ("ACCENT", "STATUS_WARNING"))
     spec = {

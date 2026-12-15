@@ -9,8 +9,9 @@
 - 밝음은 지금 앱 겉 그대로(`streamlit_look`), 어둠은 그 위에 **막대 · 선 색 차례와 글자 크기만** iX
   값으로 바꾼다(`figure_look` — 값은 생성물 `gen/figure_ix.json`, 원천은 공통 부품 바탕 토큰).
   바탕 · 격자 · 글자색과 판정 색은 두 테마 모두 그대로다.
-- 그림 함수가 trace 에 바로 적은 계열 색(강조 계열 · 표준 · 실효 · 실적)도 어둠에서는 같은 색
-  차례의 자리로 바꾼다(`series_colors`). 뜻이 정해진 색(판정 · 설비 상태 · 제품 · Qual)은 아니다.
+- 그림 함수가 trace(막대 · 점 · 선 · 테두리)와 주석 글 조각에 바로 적은 계열 색(강조 계열 ·
+  표준 · 실효 · 실적)도 어둠에서는 같은 색 차례의 자리로 바꾼다(`series_colors`). 뜻이 정해진
+  색(판정 · 설비 상태 · 제품 · Qual)과 고른 달 · 고른 칸 표지(도형)는 아니다.
 - 바탕은 지금 앱(Streamlit 1.63 프런트)이 `.streamlit/config.toml` 두 테마로 푼 값이다
   (`streamlit_look` — 색은 색 토큰 모듈의 `STREAMLIT_CHART_THEMES`).
 - 엔진마다 다른 치수(여백 · 눈금 거리 · 범례 안 간격)는 그 엔진 꼴을 짓는 함수 안에 rem 값으로 둔다.
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from functools import cache
@@ -154,19 +156,52 @@ def _swap(value: Any, colors: Mapping[str, str]) -> Any:
 
 
 def recolor_traces(traces: list[dict[str, Any]], mode: Mode) -> list[dict[str, Any]]:
-    """Plotly trace 의 막대 · 점 · 선 색(`marker.color` · `line.color`)만 계열 색 표로 바꾼다."""
+    """Plotly trace 의 막대 · 점 · 선 색(`marker.color` · `line.color`)과 점 · 막대 테두리 색
+    (`marker.line.color` — 선 색 테두리로 점을 가르는 그림)만 계열 색 표로 바꾼다."""
     colors = series_colors(mode)
     if not colors:
         return traces
-    out = []
-    for trace in traces:
-        made = dict(trace)
-        for part in ("marker", "line"):
-            held = made.get(part)
-            if isinstance(held, dict) and "color" in held:
-                made[part] = {**held, "color": _swap(held["color"], colors)}
-        out.append(made)
-    return out
+
+    def painted(part: Any) -> Any:
+        if not isinstance(part, dict):
+            return part
+        made = dict(part)
+        if "color" in made:
+            made["color"] = _swap(made["color"], colors)
+        if "line" in made:
+            made["line"] = painted(made["line"])
+        return made
+
+    return [
+        {
+            key: painted(value) if key in ("marker", "line") else value
+            for key, value in trace.items()
+        }
+        for trace in traces
+    ]
+
+
+# 주석 글 안의 색 지시(`<span style="…color:#rrggbb…">`) — 바탕색(`background-color`)은 아니다.
+_SPAN: Final = re.compile(r'<span style="[^"]*">')
+_SPAN_COLOR: Final = re.compile(r"(?<![\w-])(color:\s*)(#[0-9a-fA-F]{6})\b")
+
+
+def recolor_annotations(notes: list[Any], mode: Mode) -> list[Any]:
+    """Plotly 주석 글 조각의 계열 색(선 · 점 곁 꼬리표 머리)만 같은 표로 바꾼다 — 곁의 선 · 표지와
+    한 색이게. 주석 글꼴색(`font.color`)과 도형(고른 달 띠 · 고른 칸 테두리)은 그대로다."""
+    colors = series_colors(mode)
+    if not colors:
+        return notes
+
+    def painted(span: re.Match[str]) -> str:
+        return _SPAN_COLOR.sub(lambda hit: hit[1] + colors.get(hit[2].lower(), hit[2]), span[0])
+
+    return [
+        {**note, "text": _SPAN.sub(painted, note["text"])}
+        if isinstance(note, dict) and isinstance(note.get("text"), str)
+        else note
+        for note in notes
+    ]
 
 
 def recolor_vega(spec: Any, mode: Mode) -> Any:
