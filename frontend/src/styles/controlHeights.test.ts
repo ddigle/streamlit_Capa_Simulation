@@ -1,4 +1,4 @@
-// Purpose: 화면 고유 단추 · 칸 높이는 단추 높이 단계 이름(보통 --st-min-element-height · 작은 --capa-control-h-sm · 큰 --capa-control-h-lg — 틀 35 · 28 · 40, iX 32 · 24 · 40)을 읽는다(보드 NB-IX-HEIGHT 가 · UI-CON-07).
+// Purpose: 화면 고유 단추 · 칸 높이는 단추 높이 단계 이름(보통 --st-min-element-height · 작은 --capa-control-h-sm · 큰 --capa-control-h-lg — 틀 35 · 28 · 40, iX 32 · 24 · 40)을 읽고 같은 줄 이웃 단추와 한 높이 · 한 세로 가운데에 선다(보드 NB-IX-HEIGHT 가 · UI-CON-07).
 // 낱값 높이 28 · 30 · 34 · 35 · 36 · 38 · 40px(2rem · 2.5rem)은 단추 · 칸이 아닌 자리(탭 · 제목 줄 · 표 머리 · 띄움 · 얼굴 그림 · 겹친 칸의 안쪽 조각 · 표 안 칸 ·
 // 메뉴 항목 줄 · 달력 칸 · 차례 판 · 값 띠 · 글 줄)에만 남는다.
 import { describe, expect, it } from 'vitest'
@@ -48,9 +48,39 @@ function literalHeights(): string[] {
   return found
 }
 
+/** 선택자 하나만 머리로 든 규칙들의 선언(뒤 규칙이 앞을 덮음 · 주석과 @media 덩이는 걷음). */
+function declarations(css: string, selector: string): Record<string, string> {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+  const out: Record<string, string> = {}
+  for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!(match[1] ?? '').split(',').map((part) => part.trim().replace(/\s+/g, ' ')).includes(selector)) continue
+    for (const line of (match[2] ?? '').split(';')) {
+      const at = line.indexOf(':')
+      if (at >= 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
+    }
+  }
+  return out
+}
+
 describe('화면 고유 단추 · 칸 높이(UI-CON-07)', () => {
   it('낱값 28 · 30 · 34 · 35 · 36 · 38 · 40 높이는 단추 · 칸이 아닌 자리에만 남는다 — 단추 · 칸은 단계 이름을 읽는다', () => {
     expect([...new Set(literalHeights())].sort()).toEqual(Object.keys(NOT_CONTROLS).sort())
+  })
+
+  it('설비 마스터 띄운 판(값 넣기 · 일정 밀기) 고르기 상자 · 칸은 보통 이름 — 같은 줄 띠 단추(32)와 한 높이, 판 안 칸만 덮는 규칙이 없다', () => {
+    const master = fs.readFileSync(`${src}/screens/available_equipment_status/master.css`, 'utf8')
+    expect(declarations(master, '.eqm-pop-panel select')['min-height']).toBe('var(--st-min-element-height)')
+    expect(declarations(master, '.eqm-input')['min-height']).toBe('var(--st-min-element-height)')
+    expect(declarations(master, '.eqm-pop-panel .eqm-input')).toEqual({})
+    expect(declarations(master, '.eqm-band .capa-button.capa-button-small')['height']).toBe('32px')
+  })
+
+  it('불러오기 줄 「엑셀·CSV」 여는 단추는 찾기 칸 줄 가운데 — 위 틈이 찾기 칸 높이에서 여는 단추 높이(보통)를 뺀 반이다', () => {
+    const loader = fs.readFileSync(`${src}/screens/available_equipment_status/loader.css`, 'utf8')
+    const search = declarations(loader, '.eql-search')['height']
+    expect(search).toBe('42px')
+    expect(declarations(loader, '.eql-tools > .stl-popover > .stl-button')['height']).toBe('var(--st-min-element-height)')
+    expect(declarations(loader, '.eql-tools')['top']).toBe(`calc((${search} - var(--st-min-element-height)) / 2)`)
   })
 
   it('단계 이름의 틀 값은 보통 2.5rem · 작은 28px · 큰 40px 이다 — iX 테마 층이 32 · 24 · 40 으로 잇는다', () => {

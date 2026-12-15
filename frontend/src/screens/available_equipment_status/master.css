@@ -641,8 +641,9 @@
   background: var(--capa-surface);
   box-shadow: 0 6px 18px var(--capa-nav-shadow);
 }
+/* 띄운 판 고르기 상자 · 칸(.eqm-input)은 보통 단계 — 같은 줄 「넣기 · 밀기」 띠 단추(iX 32)와 한 높이. */
 .eqm-pop-panel select {
-  min-height: var(--capa-control-h-sm);
+  min-height: var(--st-min-element-height);
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
@@ -703,10 +704,6 @@
 }
 .eqm-input:disabled {
   color: var(--capa-text-muted);
-}
-/* 값 넣기 · 일정 밀기 띄운 판 안 칸 — 같은 줄 작은 단추 · 고르기 상자와 한 높이(작은). */
-.eqm-pop-panel .eqm-input {
-  min-height: var(--capa-control-h-sm);
 }
 
 /* 오른쪽 칸 본문 */

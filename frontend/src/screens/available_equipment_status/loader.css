@@ -301,10 +301,11 @@
   justify-content: center;
 }
 
-/* 줄 끝 메뉴 「엑셀·CSV」 — 지금 tools_menu_style: 왼쪽 칸 오른쪽 위(찾기 칸 42px 줄 가운데), 단추는 emg-btn 꼴 */
+/* 줄 끝 메뉴 「엑셀·CSV」 — 지금 tools_menu_style: 왼쪽 칸 오른쪽 위(찾기 칸 42px 줄 가운데), 단추는 emg-btn 꼴.
+   위 틈은 찾기 칸 42 에서 여는 단추 높이(보통 단계)를 뺀 반 — 단추 높이가 바뀌어도 같은 줄 단추들과 세로 가운데가 같다. */
 .eql-tools {
   position: absolute;
-  top: 4px;
+  top: calc((42px - var(--st-min-element-height)) / 2);
   right: 0;
 }
 /* 여는 단추만(> 로 좁힘) — 팝오버 몸 안 단추는 지금 st.popover 안 단추 꼴(sm) 그대로(공용 토큰 R1). */
