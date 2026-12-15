@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/available_equipment_status.py` · 주소 `available_equipment_status`
-- 항목 476(확신 상 56 · 중 261 · 하 159) · 화면에서 찾을 것이 있는 항목 327 · 손으로 볼 항목 100 · 찾을 것 1077(화면 글 · 요소 876)
+- 항목 477(확신 상 56 · 중 262 · 하 159) · 화면에서 찾을 것이 있는 항목 327 · 손으로 볼 항목 100 · 찾을 것 1078(화면 글 · 요소 876)
 - 기계용: [`available_equipment_status.json`](available_equipment_status.json)
 
 ## UI-ACC-02 · 좁은 폭에서는 줄이고 · 합치고 · 쌓는다
@@ -1136,6 +1136,8 @@
 
 - [ ] 가정 설비 시나리오 세션의 팝업 「저장」 은 체크 없이 저장하고, 공식에 넣을 것이 없으면 공식 발행이 그대로다(옛 체크가 서지 않던 길과 같은 결과 — E2E #135). 새 비가동처럼 함께 넣기로 공식 설비 시나리오에 새 리비전이 생기는 저장이면 공식으로 발행한다 — 설비 마스터 탭과 같은 규칙. — `tests/test_equipment_scenario_session.py::test_a_hypothetical_popup_save_publishes_only_when_it_reaches_the_official` · 확신 상
   - 안 보임 checkbox — checkbox
+- [ ] 공식을 보던 세션 — 남이 입력 비가동만 저장해 공식 번호가 올라도 그 발행 쌍으로 따라가고(기준선 저장이 막히지 않는다) 토큰이 같아 편집본이 산다. — `tests/test_equipment_scenario_session.py::test_a_manual_downtime_release_keeps_the_session_official` · 확신 중
+  - 같음 화면 값 `schedule_revision_id` = `newest`
 - [ ] 공식 시나리오에 발행하지 않은 더 새 리비전이 있으면 새 세션은 공식 발행 그대로 연다 — 낡음. — `tests/test_equipment_scenario_session.py::test_a_new_session_on_an_unpublished_newer_revision_opens_stale` · 확신 중
   - 같음 「official」 — space
 - [ ] (a new session opens the latest official release) — `tests/test_equipment_scenario_session.py::test_a_new_session_opens_the_latest_official_release` · 확신 중

@@ -84,6 +84,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/identity_gate.py`
 - `src/capa_simulation/api/internal_modules_view.py`
 - `src/capa_simulation/api/intro_view.py`
+- `src/capa_simulation/api/manual_values.py`
 - `src/capa_simulation/api/month_table.py`
 - `src/capa_simulation/api/ops_alerts.py`
 - `src/capa_simulation/api/ops_probe_view.py`
