@@ -15,6 +15,8 @@
   더한(고친 뒤) 줄을 넣는다. 통째로 갈아 끼우면 「함께 넣기」 가 막 더한 비가동이 사라진다. 같은
   (호기, 유형, 시작일) 줄을 그 사이 남도 더했으면 내 줄이 그 자리에 서고(저장은 그 셋이 겹치면
   거부한다) 대신한 남의 줄 수를 돌려준다 — 저장하면 남의 종료일·사유가 이 시나리오에서 사라진다.
+- 어느 호기의 것인지 아직 모르는 비가동 줄(설비명이 빈 줄·대장에 없는 이름)은 친 그대로 남기고 편집
+  수에 든다.
 - 공통 쪽 편집(공통 칸·이름·새 호기·지운 호기)은 일정 편집이 아니다. 내가 지운 호기·새 호기에 딸린
   비가동 줄도 세지 않는다. 남았는지는 `common_edits_left` 가 말한다.
 - 「바뀐 칸」·「바뀐 줄」 은 설비 마스터 표와 같은 견줌이다(`equipment_grid.cell_text` — 날짜 시각
@@ -110,7 +112,8 @@ class _ScheduleEdits:
 
     - `names` — 편집본에 살아 있는 저장본 호기의 키 → 편집본 설비명.
     - `removed`·`added` — 사라진(고치기 앞)·새로 선(고친 뒤) 비가동 줄. `added` 는 편집본 줄 자리.
-    - `own` — 저장본 호기를 잇지 않는 줄(새 호기에 딸린 비가동)의 편집본 줄 자리.
+    - `own` — 내 공통 편집(새 호기·지운 호기)에 딸린 줄의 편집본 줄 자리.
+    - `loose` — 설비명이 비었거나 어느 호기의 것도 아닌 줄의 편집본 줄 자리.
     """
 
     cells: tuple[_CellEdit, ...] = ()
@@ -118,17 +121,19 @@ class _ScheduleEdits:
     removed: Counter[Event] = field(default_factory=Counter)
     added: tuple[tuple[Event, int], ...] = ()
     own: tuple[int, ...] = ()
+    loose: tuple[int, ...] = ()
 
     @property
     def count(self) -> int:
         return sum(edit.count for edit in self.cells) + _changed(
-            Counter(event for event, _ in self.added), self.removed
+            Counter(event for event, _ in self.added), self.removed, loose=len(self.loose)
         )
 
 
-def _changed(added: Counter[Event], removed: Counter[Event]) -> int:
-    """바뀐 줄 수 — 넣음·뺌·고침을 한 줄로 세어 많은 쪽(「비가동 일정 n행 바뀜」 과 같은 셈)."""
-    return max(sum(added.values()), sum(removed.values()))
+def _changed(added: Counter[Event], removed: Counter[Event], *, loose: int = 0) -> int:
+    """바뀐 줄 수 — 넣음·뺌·고침을 한 줄로 세어 많은 쪽(「비가동 일정 n행 바뀜」 과 같은 셈).
+    `loose` 는 호기를 모르는 줄 수(넣은 쪽)다."""
+    return max(sum(added.values()) + loose, sum(removed.values()))
 
 
 def _column_texts(frame: pd.DataFrame, columns: Sequence[str]) -> list[list[str]]:
@@ -197,14 +202,17 @@ def _schedule_edits(
     )
     added: list[tuple[Event, int]] = []
     own: list[int] = []
+    loose: list[int] = []
+    known = {*now_names, *saved_keys} - {""}
+    event_names = [cell_text(value) for value in downtime[EQUIPMENT_ID_COLUMN].tolist()]
     for position, (key, values) in enumerate(_event_rows(downtime, keys)):
         if key is None:
-            own.append(position)
+            (own if event_names[position] in known else loose).append(position)
         elif left[(key, values)] > 0:
             left[(key, values)] -= 1
         else:
             added.append(((key, values), position))
-    return _ScheduleEdits(tuple(cells), names, +left, tuple(added), tuple(own))
+    return _ScheduleEdits(tuple(cells), names, +left, tuple(added), tuple(own), tuple(loose))
 
 
 def schedule_edit_count(
@@ -216,7 +224,7 @@ def schedule_edit_count(
     unread: Mapping[str, str],
 ) -> int:
     """저장하지 않은 일정 편집 수 — 고친 일정 칸(값이 바뀌었거나 못 읽은 글이 든 칸) + 바뀐 비가동
-    줄(저장본에 있던 호기만). `renames` 는 저장 안 한 이름 지도(지금 이름 → 저장본 이름), `unread`
+    줄(내 새 호기의 것은 뺀다). `renames` 는 저장 안 한 이름 지도(지금 이름 → 저장본 이름), `unread`
     는 못 읽은 칸 글(`overlay_key` → 친 글)이다."""
     return _schedule_edits(old, equipment, downtime, renames, unread).count
 
@@ -348,7 +356,7 @@ def _lay_downtime(
             waiting.setdefault(_identity(event), []).append((event, position))
     removed = Counter({event: n for event, n in edits.removed.items() if event[0] in alive})
     start = len(new.downtime)
-    order: list[tuple[int, str]] = []
+    order: list[tuple[int, str | None]] = []
     before: Counter[Event] = Counter()
     after: Counter[Event] = Counter()
     replaced = 0
@@ -378,9 +386,9 @@ def _lay_downtime(
         spot = (event, position)
         if spot in waiting.get(_identity(event), ()):
             place(spot)
-    own_names = [cell_text(value) for value in downtime[EQUIPMENT_ID_COLUMN].tolist()]
-    if keep_own:
-        order.extend((start + position, own_names[position]) for position in edits.own)
+    own_names = [cell_text(value) or None for value in downtime[EQUIPMENT_ID_COLUMN].tolist()]
+    own = sorted((*edits.own, *edits.loose)) if keep_own else edits.loose
+    order.extend((start + position, own_names[position]) for position in own)
     lost_added = Counter(event for event, _ in edits.added if event[0] not in alive)
     lost_removed = Counter(
         {event: n for event, n in edits.removed.items() if event[0] not in alive}
@@ -388,7 +396,7 @@ def _lay_downtime(
     gone = {edits.names[key] for key, _ in (*lost_added, *lost_removed)}
     return (
         _picked_rows(new.downtime, downtime, order),
-        _changed(after - before, before - after),
+        _changed(after - before, before - after, loose=len(edits.loose)),
         _changed(lost_added, lost_removed),
         gone,
         replaced,
@@ -396,7 +404,7 @@ def _lay_downtime(
 
 
 def _picked_rows(
-    saved: pd.DataFrame, mine: pd.DataFrame, order: Sequence[tuple[int, str]]
+    saved: pd.DataFrame, mine: pd.DataFrame, order: Sequence[tuple[int, str | None]]
 ) -> pd.DataFrame:
     """새 저장본 줄과 편집본 줄을 이은 표에서 `order`(자리, 설비명) 차례로 고른다 — 칸 형은 새
     저장본 그대로."""

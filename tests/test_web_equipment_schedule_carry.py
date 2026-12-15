@@ -190,6 +190,27 @@ def test_common_edits_are_dropped_and_the_notice_says_both(world: Any) -> None: 
     assert _value("EQ-01", "담당자") == "담당A"
 
 
+@pytest.mark.parametrize("edited", [False, True])
+def test_downtime_rows_without_a_known_unit_are_not_lost(world: Any, edited: bool) -> None:  # noqa: F811
+    """설비명을 아직 적지 않은 비가동 줄 · 대장에 없는 설비명 줄도 남의 공통 저장 뒤 친 그대로
+    남는다 — 고친 것이 그 줄뿐이어도 알림의 수와 화면의 바뀐 행 수가 같다."""
+    app, repository = world
+    pair = _pair(repository, _clone(repository, "셋업 실무"))
+    draft_id = str(_open(app, pair)["draft_id"])
+    lines = [["", "개조", "2026-09-01", "", "이름 전", ""], ["EQ-99", "개조", "", "", "", ""]]
+    _put_downtime(app, draft_id, pair, _added(*lines))
+    if edited:
+        _ops(app, draft_id, pair, _cell("EQ-01", "Qual일정", "2026-09-01"))
+    _their_save(repository, OPERATIONS, "담당자", "B 담당")
+    again = _open(app, pair)
+    assert f"일정 편집 {2 + edited}건은 다시 얹었습니다" in again["noticeShort"]
+    assert "버렸" not in again["notice"]
+    assert again["changes"]["others"].startswith("비가동 일정 2행 바뀜"), again["changes"]
+    events = _held().frames[2].iloc[1:]
+    assert [cell_text(value) for value in events["설비명"]] == ["", "EQ-99"]
+    assert [cell_text(value) for value in events["상세사유"]] == ["이름 전", ""]
+
+
 def test_an_edit_follows_a_unit_someone_else_renamed(world: Any) -> None:  # noqa: F811
     app, repository = world
     draft_id = str(_open(app, None)["draft_id"])

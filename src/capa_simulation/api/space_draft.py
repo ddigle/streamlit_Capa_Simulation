@@ -477,8 +477,8 @@ def _book(held: SpaceDraft) -> SavedSchedule:
 
 
 def schedule_edits(held: SpaceDraft) -> int:
-    """저장 안 한 일정 편집 수(고친 일정 칸 — 못 읽은 글이 든 칸도 — + 바뀐 비가동 줄, 저장본에 있던
-    호기만). (번호, 세대) 열쇠로 한 번만 센다."""
+    """저장 안 한 일정 편집 수(고친 일정 칸 — 못 읽은 글이 든 칸도 — + 바뀐 비가동 줄, 내 새 호기의
+    것은 빼고). (번호, 세대) 열쇠로 한 번만 센다."""
     from capa_simulation.services.equipment_schedule_rebase import schedule_edit_count
 
     key = (held.draft_id, held.generation)

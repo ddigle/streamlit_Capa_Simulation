@@ -210,6 +210,32 @@ def test_downtime_of_units_i_added_or_deleted_is_not_a_schedule_edit() -> None:
     assert _events(done.downtime) == _events(old.downtime)
 
 
+def test_downtime_rows_still_being_typed_stay_in_the_table() -> None:
+    """설비명이 아직 빈 줄 · 대장에 없는 이름을 친 줄도 고치던 일정이다 — 친 그대로 남고 편집 수에
+    든다. 저장본 줄의 이름을 고치다 만 것은 한 줄의 고침이다."""
+    old = _book()
+    blank = {"설비명": pd.NA, "비가동유형": "개조", "시작일": pd.Timestamp("2026-09-01")}
+    unknown = {"설비명": "EQ-99", "비가동유형": "개조", "시작일": pd.Timestamp("2026-09-01")}
+    mine = old.downtime.copy()
+    mine.loc[0, "설비명"] = "EQ-0"  # 저장본 줄의 이름을 고치다 만 것
+    mine = pd.concat([mine, pd.DataFrame([blank, unknown])], ignore_index=True)
+    mine = mine.astype(old.downtime.dtypes.to_dict())
+    assert schedule_edit_count(old, old.equipment, mine, {}, unread={}) == 3
+
+    theirs = _set(_equipment(), "EQ-02", "담당자", "남의 담당")
+    for keep_common in (False, True):
+        new = old if keep_common else _book(theirs)
+        done = _rebase(old, new, downtime=mine, keep_common=keep_common)
+        assert (done.applied, done.dropped, done.replaced) == (3, 0, 0)
+        assert [row[:2] for row in _events(done.downtime)] == [
+            ("EQ-0", "고장"),
+            ("", "개조"),
+            ("EQ-99", "개조"),
+        ]
+        assert done.downtime["설비명"].isna().tolist() == [False, True, False]
+        assert done.downtime.dtypes.to_dict() == old.downtime.dtypes.to_dict()
+
+
 def test_keeping_the_common_side_merges_only_the_downtime() -> None:
     """공통이 그대로인 「함께 넣기」(새 비가동만) — 내 공통 편집 · 새 호기와 그 비가동 · 이름 바꿈이
     남고, 남의 새 비가동은 내가 바꾼 이름으로 든다."""
