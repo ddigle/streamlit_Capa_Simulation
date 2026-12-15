@@ -1876,6 +1876,8 @@ def test_the_watch_ring_is_seen_and_stands_over_the_neighbours() -> None:
     assert "pointer-events: none" in _rule(".sle-watches")
     assert "display: none" in _rule(".sle-watch.is-filter-out")
     assert "sle-watch" not in HTML
+    # 확대 · 축소로 다시 놓는 초점 테도 굵은 테 밖이다.
+    assert "FOCUS_GAP_PX * unitsPerPx() + (group.__watchOut || 0)" in JS
     assert "'.sle-watches')?.remove()" in _js("function renderItems() {", "S.groups = new Map()")
     assert "group.__watchRing.classList.toggle('is-filter-out'" in _js(
         "function paintFilter(", "function paintChipFilter("
