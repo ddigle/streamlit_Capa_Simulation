@@ -29,6 +29,7 @@ from capa_simulation.persistence._sql_helpers import copy_database
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository, read_merged
 from capa_simulation.persistence.manual_downtime_store import (
     manual_source_revision,
+    read_manual_downtime,
     read_schedule_manual,
 )
 from capa_simulation.services.equipment_availability import build_equipment_lifecycle_spans
@@ -248,6 +249,52 @@ def test_a_database_that_never_saved_the_input_migrates_to_the_empty_set(tmp_pat
             "SELECT DISTINCT manual_downtime_hash, manual_downtime_shared_version "
             "FROM equipment_ops.equipment_schedule_revision"
         ).fetchall() == [(EMPTY_MANUAL_HASH, 0)]
+
+
+# 파이썬 `str.strip()` 이 떼는 글자 모두 — 앞 판은 공용 표의 공정 이름을 이것으로 다듬어 읽었다.
+BLANKS = "".join(chr(code) for code in range(0x110000) if chr(code).isspace())
+BLANK_ONLY = " \t\u3000"
+HAND_WRITTEN: tuple[ManualRow, ...] = (
+    (" Process-A", 202608, 0.25),
+    ("Process-A", 202608, 0.5),
+    (f"{BLANKS}Process-A{BLANKS}", 202609, 1.25),
+    ("공정 나\u3000", 202612, 1.2345674),
+    ("공정 다", 202610, 0.0000001),
+    (BLANK_ONLY, 202608, 3.0),
+    ("공정 라", 202611, 0.0),
+)
+CLEANED: tuple[ManualRow, ...] = (
+    ("Process-A", 202608, 0.75),
+    ("Process-A", 202609, 1.25),
+    ("공정 나", 202612, 1.234567),
+)
+
+
+def test_hand_written_shared_rows_are_cleaned_as_the_older_code_read_them(tmp_path: Path) -> None:
+    """앱이 쓰지 않은 공용 행 — 앞 판이 읽던 대로 이름 앞뒤 빈칸을 떼고 빈 이름을 버린다. 떼면
+    겹치는 이름은 앞 판이 두 줄을 모두 뺐으므로 더한다. 값은 저장 자리(소수 여섯째)로 맞추고 0 이
+    되는 칸은 두지 않는다. 이관한 지문이 파이썬 식과 같아 첫 저장이 겹침으로 거절되지 않는다."""
+    path = tmp_path / "equipment.duckdb"
+    repository = _scenario_database(path)
+    rewind_0039(path)
+    put_shared(path, HAND_WRITTEN)
+    with duckdb.connect(str(path), read_only=True) as connection:
+        older = read_manual_downtime(connection).rows
+    assert older != CLEANED
+
+    assert repository.initialize() == (MIGRATION_VERSION,)
+
+    with duckdb.connect(str(path), read_only=True) as connection:
+        stored = {read_schedule_manual(connection, revision) for _, revision in _pairs(path)}
+        hashes = connection.execute(
+            "SELECT DISTINCT manual_downtime_hash FROM equipment_ops.equipment_schedule_revision"
+        ).fetchall()
+    assert stored == {CLEANED}
+    assert hashes == [(manual_downtime_hash(CLEANED),)]
+    for _, revision in _pairs(path):
+        assert_frame_equal(
+            _available(repository, revision, CLEANED), _available(repository, revision, older)
+        )
 
 
 def test_a_revision_written_by_older_code_inherits_the_value_before_it(tmp_path: Path) -> None:
