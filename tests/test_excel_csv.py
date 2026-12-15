@@ -6,6 +6,7 @@ from __future__ import annotations
 import ast
 import csv
 import io
+import itertools
 import json
 import re
 from dataclasses import replace
@@ -108,12 +109,23 @@ def test_the_prefix_is_reversible_however_many_quotes_lead() -> None:
     assert strip_excel_text_guard(strip_excel_text_guard("''=x")) == "=x"
 
 
+def test_every_short_text_survives_one_guard_and_one_strip() -> None:
+    """지킴에 걸리는 글자로 지은 네 자까지의 글 모두 — 붙이고 한 겹 벗기면 글자 그대로다(빈칸 ·
+    줄바꿈 뒤의 `="…"` 처럼 지킴 없이 나가는 글도 벗겨지지 않는다)."""
+    for length in range(5):
+        for letters in itertools.product("'=+-@\"1.,% e\n", repeat=length):
+            value = "".join(letters)
+            assert strip_excel_text_guard(guard_formula_text(value)) == value
+            assert strip_excel_text_guard(guard_excel_text(value)) == value
+
+
 def test_formula_like_is_the_decided_four_leads() -> None:
     """`=` · `+` · `@` 나 수가 아닌 `-` — 수인 `-`(`-5` · `-0.3`)와 `-` 만으로 된 글은 빼고, 탭 ·
     앞 빈칸은 보지 않는다."""
     assert all(formula_like(text) for text in ("=a", "+a", "@a", "-a", "-1+2", "- 항목"))
     assert not any(
-        formula_like(text) for text in ("-5", "-0.3", "-.5", "-1e3", "-", "--", "a=b", " =a", "")
+        formula_like(text)
+        for text in ("-5", "-.5", "-1e3", "-1,234", "-3.2%", "-", "--", "a=b", " =a", "")
     )
 
 

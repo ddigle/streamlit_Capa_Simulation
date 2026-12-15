@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { tableCsv } from '../shell/AlertCenter.tsx'
 import { cellsCsv } from '../ui/DataTable.tsx'
-import { csvField, formulaLike, guardFormulaText } from './excelCsv.ts'
+import { csvField, formulaLike, guardFormulaText, stripExcelTextGuard, stripPasted } from './excelCsv.ts'
 
 type Case = { value: string; note: string; text: string; key: string }
 
@@ -20,11 +20,20 @@ describe('Excel 수식 막기 — 서버 excel_csv 와 같은 사례 표', () =>
 
   it.each(CASES.map((item) => [item.note, item] as const))('%s', (_note, item) => {
     expect(guardFormulaText(item.value)).toBe(item.text)
+    expect(stripExcelTextGuard(item.text)).toBe(item.value)
+    expect(stripExcelTextGuard(item.key)).toBe(item.value)
   })
 
   it('수식 꼴은 = · + · @ 나 수가 아닌 - — 수인 - 와 - 만으로 된 글은 뺀다', () => {
     expect(['=a', '+a', '@a', '-a', '-1+2'].every(formulaLike)).toBe(true)
-    expect(['-5', '-0.3', '-.5', '-1e3', '-', '--', 'a=b', ' =a', ''].some(formulaLike)).toBe(false)
+    expect(['-5', '-.5', '-1e3', '-1,234', '-3.2%', '-', '--', 'a=b', ' =a', ''].some(formulaLike)).toBe(false)
+  })
+
+  it('표에 붙인 칸 판은 칸마다 한 겹만 벗긴다', () => {
+    expect(stripPasted([["'-PKG", "''=x", '="007"'], ['보통', '-5', "'abc"]])).toEqual([
+      ['-PKG', "'=x", '007'],
+      ['보통', '-5', "'abc"],
+    ])
   })
 
   it('CSV 칸 — 빈 값은 빈칸, 수는 그대로, 글은 막은 뒤 쉼표 · 따옴표 · 줄바꿈이면 싼다', () => {

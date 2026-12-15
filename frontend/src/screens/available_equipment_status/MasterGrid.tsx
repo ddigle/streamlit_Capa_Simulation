@@ -23,6 +23,7 @@ import {
 import { holdOrder } from '../../grid/core/equip/hold.ts'
 import { nextSort, sortOrder, type ColSort } from '../../grid/core/equip/sort.ts'
 import { appStore } from '../../state/app.ts'
+import { stripPasted } from '../../text/excelCsv.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { useFitHeight } from '../../ui/fitHeight.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -458,7 +459,8 @@ export function MasterGrid(props: {
   // 열부터 잡은 꼴) 줄은 보이는 차례가 아니라 붙인 설비명으로 불러온 줄(지운 줄 밖)에 맞대고(pasteRowsByName) 설비명 열은 열쇠라
   // 세지 않는다 — 하나라도 못 맞대면 보내지 않고 한 줄. 설비명만 붙였으면 설비명 칸부터 펴 넣을 칸이 없다.
   const pasteOnName = (event: ClipboardEvent<HTMLDivElement>) => {
-    const matrix = parseClipboard(event.clipboardData.getData('text/plain'))
+    const pasted = parseClipboard(event.clipboardData.getData('text/plain'))
+    const matrix = pasted && stripPasted(pasted)
     event.preventDefault()
     if (!matrix) {
       showNote(MT.namePaste)
@@ -563,7 +565,8 @@ export function MasterGrid(props: {
       return
     }
     if (readOnly) return
-    const matrix = parseClipboard(event.clipboardData.getData('text/plain'))
+    const pasted = parseClipboard(event.clipboardData.getData('text/plain'))
+    const matrix = pasted && stripPasted(pasted)
     if (!matrix) return
     event.preventDefault()
     const limit = grid.limits?.pasteCells ?? 5000

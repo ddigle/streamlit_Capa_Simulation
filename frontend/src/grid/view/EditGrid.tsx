@@ -46,6 +46,7 @@ import { ChangesDrawer, CHANGES_LIMIT, DRAG_HIGH, DRAG_LOW, FIND_MS, findKeyActi
 import { glideAutoWidth, growWidths, useFontsReady } from './glideWidth.ts'
 import { LocalBar, LocalHeadCell, saveCsvText } from './LocalBar.tsx'
 import { shortRowName } from './rowName.ts'
+import { stripPasted } from '../../text/excelCsv.ts'
 import { ContextMenu } from '../../ui/ContextMenu.tsx'
 import { useFitHeight } from '../../ui/fitHeight.ts'
 import { pageHeadCover, revealBand, usePageHead } from '../../ui/pageHead.ts'
@@ -889,7 +890,7 @@ export function EditGrid(props: EditGridProps) {
     (text: string) => {
       if (readOnly || !sender) return
       const area = rectNorm(selRef.current.anchor, selRef.current.focus)
-      const matrix = parseClipboard(text)
+      const matrix = stripPasted(parseClipboard(text))
       if (matrix.length > 1 && narrowed) {
         setNote(say('pasteFiltered'))
         return

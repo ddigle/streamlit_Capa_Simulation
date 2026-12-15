@@ -138,6 +138,30 @@
    "note": "255자 넘는 수식 꼴 — 식별 칸도 ' 접두",
    "text": "'=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
    "key": "'=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  },
+  {
+   "value": "-1,234",
+   "note": "천 단위 쉼표 음수",
+   "text": "-1,234",
+   "key": "-1,234"
+  },
+  {
+   "value": "-3.2%",
+   "note": "퍼센트 음수",
+   "text": "-3.2%",
+   "key": "-3.2%"
+  },
+  {
+   "value": " =\"x\"",
+   "note": "앞 빈칸 뒤 껍데기 꼴 — 지킴도 벗기기도 없음",
+   "text": " =\"x\"",
+   "key": " =\"x\""
+  },
+  {
+   "value": "\n=\"x\"",
+   "note": "앞 줄바꿈 뒤 껍데기 꼴",
+   "text": "\n=\"x\"",
+   "key": "\n=\"x\""
   }
  ]
 }

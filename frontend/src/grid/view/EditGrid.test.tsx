@@ -277,6 +277,13 @@ describe('편집 표 부품', () => {
     expect([store.value(0, 0), store.value(0, 1), store.value(1, 0), store.value(1, 1)]).toEqual([1, 2, 3, 4])
   })
 
+  it('내려받은 CSV 를 Excel 로 열어 복사한 글은 지킴을 한 겹 벗겨 붙인다', async () => {
+    const { input, server } = setup()
+    fireEvent.paste(input, { clipboardData: { getData: () => "'=1+1\t-5\r\n" } })
+    await settle()
+    expect(server.ops()).toMatchObject([{ op: 'write', values: [['=1+1', '-5']] }])
+  })
+
   it('고른 범위를 엑셀 TSV 로 복사한다(수 칸은 원값, 분류 칸은 표시 글)', () => {
     const { input } = setup()
     fireEvent.keyDown(input, { key: 'ArrowLeft' })

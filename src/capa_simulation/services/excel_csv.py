@@ -15,11 +15,12 @@ Excel 은 CSV 를 열 때 칸 글을 **글자로 읽지 않고 해석한다.** �
 
 **되돌릴 수 있게 붙인다.** `'` 접두는 「`'` 가 0개 이상 이어진 뒤 수식 꼴」 인 글에 붙이고,
 벗기기는 「`'` 가 1개 이상 이어진 뒤 수식 꼴」 인 글에서 `'` 하나만 뗀다 — 원래 `'=x` 였던 글은
-`''=x` 로 나가 `'=x` 로 돌아온다. `="…"` 껍데기는 수식 꼴(`=` 로 시작)이라 감싸지 않은 글이 그
-꼴일 수 없다. 그래서 벗기기(`strip_excel_text_guard`)는 어느 꼴이든 **한 겹만** 벗기고, 되올리는
-입구마다 **한 번만** 부른다 — 붙여넣기는 `clipboard_table.parse_clipboard_table`, 파일은 그
-입구(설비 CSV · 표시순서 CSV · 부대공정 판)가 `restore_csv_frame` · `strip_excel_text_guard` 로
-벗긴다. 두 번 벗기면 `''=x` 가 `=x` 로 바뀐다.
+`''=x` 로 나가 `'=x` 로 돌아온다. `="…"` 껍데기는 `=` 로 시작하는 글 통째라, 원래 그 꼴이던 글은
+`'` 를 달고 나가 껍데기로 읽히지 않는다. 그래서 벗기기(`strip_excel_text_guard`)는 어느 꼴이든
+**한 겹만** 벗기고, 되올리는 입구마다 **한 번만** 부른다 — 붙여넣기 칸은
+`clipboard_table.parse_clipboard_table`, 파일은 그 입구(설비 CSV · 표시순서 CSV · 부대공정 판)가
+`restore_csv_frame` · `strip_excel_text_guard` 로, 새 화면 표에 바로 붙이기는 화면의
+쌍둥이(`stripPasted`)가 벗긴다. 두 번 벗기면 `''=x` 가 `=x` 로 바뀐다.
 
 내려받는 바이트는 `excel_csv_bytes` 한 곳이 짓는다(`tests/test_excel_csv.py` 의 AST 그물이 그
 밖의 `.to_csv(` 자리를 막는다). 표 도구 막대 CSV(`api/table_csv.cell_text`)와 새 화면이 짓는
@@ -46,9 +47,11 @@ _EXCEL_LONG_DIGITS = re.compile(r"^\d{12,}$")
 # `1.10` 은 1.1 로, `3.0` 은 3 으로 줄어든다. 소수점이 있고 끝이 0 인 것만 해당한다.
 _EXCEL_TRAILING_ZERO = re.compile(r"^[+-]?\d+\.\d*0$")
 _EXCEL_BOOLEAN = re.compile(r"^(?:TRUE|FALSE)$", re.IGNORECASE)
-# `-` 뒤가 그냥 수(`-5` · `-0.3` · `-.5` · `-1e3`)면 Excel 이 수로 읽어 수식이 아니다. `-1+2`
-# 처럼 수 뒤에 글이 더 있으면 수식이다.
-_PLAIN_NEGATIVE = re.compile(r"^-(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$")
+# `-` 뒤가 그냥 수(`-5` · `-.5` · `-1e3` · 천 단위 쉼표 `-1,234` · 퍼센트 `-3.2%`)면 Excel 이 수로
+# 읽어 수식이 아니다 — 접두를 붙이면 수가 글이 된다. `-1+2` 처럼 수 뒤에 글이 더 있으면 수식이다.
+_PLAIN_NEGATIVE = re.compile(
+    r"-(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?%?"
+)
 # `-` 만으로 된 글(빈 값 표지 `CUSTOM_BLANK` 「-」 · 구분 줄)은 수식이 되지 않는다 — 접두를
 # 붙이면 표마다 「'-」 가 깔린다. 식별 칸은 옛 꼴대로 `="-"` 로 감싼다.
 _DASHES = re.compile(r"^-+$")
@@ -56,7 +59,7 @@ _FORMULA_START = ("=", "+", "@")
 # Excel 이 수식 안 글 상수로 받는 상한 — 넘는 글은 `="…"` 로 감쌀 수 없다.
 _FORMULA_TEXT_LIMIT = 255
 # 내보낼 때 씌우고 읽을 때 벗기는 껍데기.
-_TEXT_GUARD = re.compile(r'^="(.*)"$', re.DOTALL)
+_TEXT_GUARD = re.compile(r'="(.*)"', re.DOTALL)
 # 글 칸이 지킴을 볼 첫 글자 — 이 밖으로 시작하면 수식 꼴도 접두 꼴도 아니다.
 _GUARD_LEADS = ("=", "+", "@", "-", "'")
 
@@ -67,7 +70,9 @@ def formula_like(text: str) -> bool:
     if text.startswith(_FORMULA_START):
         return True
     return (
-        text.startswith("-") and _PLAIN_NEGATIVE.match(text) is None and _DASHES.match(text) is None
+        text.startswith("-")
+        and _PLAIN_NEGATIVE.fullmatch(text) is None
+        and _DASHES.fullmatch(text) is None
     )
 
 
@@ -114,12 +119,15 @@ def guard_excel_text(value: object) -> object:
 
 
 def strip_excel_text_guard(value: object) -> object:
-    """한 겹만 벗긴다 — `'` 접두를 먼저 보고, 아니면 `="..."` 껍데기. 씌우지 않은 값은 그대로."""
+    """한 겹만 벗긴다 — `'` 접두를 먼저 보고, 아니면 `="..."` 껍데기. 씌우지 않은 값은 그대로다.
+
+    껍데기는 글 통째로만 맞춘다 — 앞뒤 빈칸을 떼고 맞추면 빈칸 뒤 `="x"` 인 원래 글(Excel 은 글로
+    읽어 지킴 없이 나간다)이 `x` 로 바뀐다."""
     if not isinstance(value, str):
         return value
     if value.startswith("'") and formula_like(value.lstrip("'")):
         return value[1:]
-    matched = _TEXT_GUARD.match(value.strip())
+    matched = _TEXT_GUARD.fullmatch(value)
     return matched.group(1) if matched else value
 
 
@@ -198,9 +206,7 @@ def restore_csv_frame(frame: pd.DataFrame) -> pd.DataFrame:
         if not _is_text_column(series):
             continue
         marked = series.astype("object").map(
-            lambda value: (
-                isinstance(value, str) and (value[:1] in ("'", "=") or value[:1].isspace())
-            )
+            lambda value: isinstance(value, str) and value[:1] in ("'", "=")
         )
         values = _mapped(series, marked, strip_excel_text_guard)
         if values is not None:
