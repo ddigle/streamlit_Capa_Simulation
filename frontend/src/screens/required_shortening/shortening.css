@@ -962,7 +962,10 @@
   padding: 4px 8px;
   text-align: left;
 }
+/* 머리 줄은 굴려도 남는다(공용 작은 표 — K3). */
 .shk-records th {
+  position: sticky;
+  top: 0;
   background: var(--capa-surface-classification);
   font-weight: 600;
 }

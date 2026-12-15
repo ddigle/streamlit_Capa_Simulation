@@ -26,7 +26,30 @@ const ROWS = [
   ['DEMO-P02', null, 1.5],
 ]
 
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const src = here.slice(0, here.lastIndexOf('/ui/kit/'))
+/** 고른 이름의 선언(주석을 걷은 CSS). */
+function rule(path: string, selector: string): string {
+  const css = fs.readFileSync(`${src}/${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter((match) => (match[1] ?? '').split(',').some((part) => part.trim() === selector))
+    .map((match) => match[2] ?? '')
+    .join(';')
+}
+
 describe('공용 작은 표', () => {
+  // 세로로 굴리는 상자에 든 겉 — 가상 제품 목록(st)은 가로로만 밀고, 호기 상세(mini)는 굴림 상자가 없다.
+  it.each([
+    ['kit', 'ui/kit/smallTable.css', '.kit-table th'],
+    ['import', 'screens/available_equipment_status/tables.css', '.eq-import-table th'],
+    ['hs', 'screens/home_settings/settings.css', '.hs-table th'],
+    ['shk', 'screens/required_shortening/shortening.css', '.shk-records th'],
+    ['alarm', 'styles/shell.css', '.capa-alarm-tscroll th'],
+  ])('%s 겉 — 머리 줄은 굴려도 남는다', (_look, path, selector) => {
+    expect(rule(path, selector).replace(/\s+/g, ' ')).toContain('position: sticky; top: 0')
+  })
+
   it.each(SMALL_TABLE_LOOKS.filter((look) => look !== 'kit'))('%s 겉 — 옮기기 전과 같은 짜임 · 클래스', (look) => {
     const columns = look === 'alarm' ? ['공정', { name: '월', help: 'DEMO 풀이' }, '대수'] : ['공정', '월', '대수']
     const view = render(<SmallTable look={look} columns={columns} rows={ROWS} {...NAMED[look]} />)
