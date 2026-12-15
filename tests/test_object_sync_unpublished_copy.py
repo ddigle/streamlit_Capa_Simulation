@@ -482,6 +482,26 @@ def test_a_first_generation_that_lost_the_race_leaves_its_copy(
     assert _copy(rig).own == manifest.DATASET_NAMES
 
 
+def test_an_init_run_again_over_a_lost_race_leaves_the_copy(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """답이 끊긴 pending 을 둔 채 남이 세대를 냈고 사람이 `init` 을 다시 돌린다 — 이미 있는 HEAD 는
+    건드리지 않고, 그 자리에서 미게시로 옮긴 세대의 사본을 남긴다."""
+    _leave_a_pending_that_lost_the_race(rig)
+    heads = rig.store.pointer_keys()
+
+    outcome = engine.init_generation(
+        rig.client, rig.paths, exporter=rig.exporter, note="첫 세대", keep_writer=True
+    )
+
+    assert outcome.decision is PushDecision.UP_TO_DATE and not outcome.published
+    assert rig.store.pointer_keys() == heads
+    assert _state(rig).unpublished is not None
+    copy = _copy(rig)
+    assert outcome.unpublished_copy == engine.ParkedCopy(key=copy.key, stored=True)
+    assert copy.own == ("simulation",)
+
+
 def test_the_copy_body_names_the_databases_the_generation_holds() -> None:
     pointer = manifest.next_pointer(
         None,
