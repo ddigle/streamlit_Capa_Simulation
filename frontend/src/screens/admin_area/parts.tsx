@@ -5,6 +5,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { inline } from '../../ui/markdown.ts'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { usePanelPlace } from '../../ui/popoverPlace.ts'
 import { Dialog as KitDialog } from '../../ui/kit/Dialog.tsx'
@@ -291,19 +292,21 @@ export function Notice(props: { kind: 'info' | 'warning' | 'error' | 'success'; 
   )
 }
 
-/** 서버가 지금 st.error 마크다운 글 그대로 보낸 저장 거부 한 줄 — 「`값`」 은 줄 안 코드로, 막은 구두점(`\(` 등)은 글자로 그린다
- *  (지금 Proc Rename · 표시순서 관리 · 라인 그룹 저장 거부 `save_status.error(refused)` 의 겹친 값 「`Top` · `TOP`」). */
+/** 서버가 마크다운 글 그대로 보낸 한 줄 — 「**라벨**」 은 굵게, 「`값`」 은 줄 안 코드로, 막은 구두점(`\(` 등)은 글자로 그린다(Proc Rename ·
+ *  표시순서 관리 · 라인 그룹 저장 거부 `save_status.error(refused)` 의 겹친 값 「`Top` · `TOP`」, 「DB 동기화」 값 줄 「**세대** · 2」). 풀기는 공용
+ *  ui/markdown. */
 export function InlineMarkdown(props: { text: string }) {
-  const parts = props.text.split(/(`[^`]+`)/)
   return (
     <>
-      {parts.map((part, index) =>
-        part.length > 1 && part.startsWith('`') && part.endsWith('`') ? (
+      {inline(props.text).map((part, index) =>
+        part.kind === 'code' ? (
           <code key={index} className="adm-inline-code">
-            {part.slice(1, -1)}
+            {part.text}
           </code>
+        ) : part.kind === 'strong' ? (
+          <strong key={index}>{part.text}</strong>
         ) : (
-          <span key={index}>{part.replace(/\\([!-/:-@[-`{-~])/g, '$1')}</span>
+          <span key={index}>{part.text}</span>
         ),
       )}
     </>
