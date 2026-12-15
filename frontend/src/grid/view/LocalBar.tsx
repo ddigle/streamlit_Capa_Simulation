@@ -1,7 +1,7 @@
 // Purpose: 편집 표 바닥 — 로컬 편집 꾸러미(st.data_editor 짝)의 표 위 막대 · 머리 편집 표지 · 머리 풍선.
 // 지금 st.data_editor 막대 차례 그대로 — 「줄 더하기」(고른 줄이 있으면 그 자리에 「고른 줄 지우기」) · 칸 보이기 · 숨기기 · CSV 내려받기 ·
-// 찾기 · 전체 화면(팝업 밖 표만 — 팝업 안 표는 지금 Streamlit 처럼 없다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다(읽기 표
-// DataTable 과 같은 막대 꼴 `.capa-table-tools`). 단추 이름은 지금 Streamlit 풍선(공용 풍선 — title 아님)으로 보인다.
+// 찾기 · 전체 화면(팝업 밖 표만 — 팝업 안 표는 지금 Streamlit 처럼 없다). 막대는 표에 올리거나 표 안에 초점이 있을 때 표 오른쪽 위에 선다 — 공용
+// 표 도구 막대(ui/kit/TableTools)이고 여기서는 이 표의 줄 · 칸 · 찾기를 이어 준다.
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from 'react'
 import { FindBox } from '../../ui/FindBox.tsx'
 import { FIRST_PINNED_LOCKED } from '../../ui/kit/ColumnPicker.tsx'

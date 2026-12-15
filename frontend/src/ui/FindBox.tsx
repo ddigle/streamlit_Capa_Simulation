@@ -1,4 +1,4 @@
-// Purpose: 표 찾기 상자 — 지금 glide 찾기(gdg-search-bar)처럼 표 오른쪽 위에 뜬 상자(입력 · ↑ ↓ × · 아랫줄 결과 글), 읽기 표(DataTable)와 로컬 편집 표(LocalBar)가 함께 쓴다.
+// Purpose: 표 찾기 상자 — 지금 glide 찾기(gdg-search-bar)처럼 표 오른쪽 위에 뜬 상자(입력 · ↑ ↓ × · 아랫줄 결과 글), 읽기 표(DataTable) · 로컬 편집 표(LocalBar) · Space 층 표(FloorTable)가 함께 쓴다.
 // 잰 값(두 앱 Static Capa 경고 표 · Admin Proc Rename, w12-tables-ui gprobe2): 상자는 표 둘레 안쪽 위 · 오른쪽 7px(표 상자에서 8px), 폭 80% · 최대 19rem ·
 // 최소 6rem, 안쪽 7px 8px, 바탕 앱 바탕 · 테두리 1px(밝게 바탕과 같은 색 · 어둡게 테두리 색) · 둥글기 8px · 그림자(밝게 0 4px 16px 검정 16% · 어둡게
 // 없음 — 칸 판과 같은 꼴). 입력 칸은 앱 바탕 · 테두리 없음 · 안쪽 1px 2px · 글 sm, 단추 셋은 글자색 80% · 아이콘 1rem(glide 그림 그대로),

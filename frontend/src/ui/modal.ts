@@ -187,7 +187,7 @@ function popoverStops(box: HTMLElement, toggle: HTMLElement | null): HTMLElement
 }
 
 /** 판 안 칸에서 판 끝을 넘는 Tab 을 `tab` 꼴로 받는다 — 연 단추 · 판 밖 초점 · 이미 막은 Tab 은 브라우저에 둔다. cycle 은 판 자체에
- *  선 초점(열 때 판에 초점을 두는 읽기 표 · Space 층 표 · 편집 표 막대 칸 판 · 편집 표 「열 n개 숨김」 판 — ui/DataTable usePickMenu)의 Tab 도 판 안 첫 칸 · 끝 칸으로 받는다. */
+ *  선 초점(열 때 판에 초점을 두는 읽기 표 · Space 층 표 · 편집 표 막대 칸 판 · 편집 표 「열 n개 숨김」 판 — ui/kit/ColumnPicker)의 Tab 도 판 안 첫 칸 · 끝 칸으로 받는다. */
 function popoverTab(event: globalThis.KeyboardEvent, tab: PopoverTab, box: HTMLElement | null, toggle: HTMLElement | null): void {
   if (tab === 'free' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return
   const active = document.activeElement
