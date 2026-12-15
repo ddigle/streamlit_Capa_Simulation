@@ -8,6 +8,7 @@ import { syncMe, netInit } from './net.js';
 import { el } from './ui.js';
 import { bindInput } from './input.js';
 import { buildArt } from './art/objects.js';
+import { buildPeople } from './art/people.js';
 import { encFarm } from './rules/farm.js';
 import { encHouse } from './rules/house.js';
 import { SAVE_PREFIX, SAVE_KEY_RE } from './rules/save.js';
@@ -28,7 +29,7 @@ function showOutside() {
 }
 function boot() {
   if (!BRIDGE || !BRIDGE.room) { showOutside(); return; }
-  buildArt(); SC.v = buildVillage(); SC.f = buildFarm(); SC.h = buildHouse();
+  buildArt(); buildPeople(); SC.v = buildVillage(); SC.f = buildFarm(); SC.h = buildHouse();
   syncMe();
   const me = bridgeCall(() => BRIDGE.me(), null);
   S.saveKey = me && typeof me.saveKey === 'string' && SAVE_KEY_RE.test(me.saveKey) ? me.saveKey : null;

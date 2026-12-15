@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 순수 규칙(밭 · 집 · 자라기 · 저장 · 장면 단계 표)과 presence 최악 표본을 본다.
+# Purpose: 텃밭마을 순수 규칙(밭 · 집 · 자라기 · 저장 · 장면 단계 · 사람 상자)과 presence 최악 표본.
 
 """게임 문서의 순수 규칙(`frontend/village/rules/*.js` — DOM · 캔버스 · 다리 0)을 node 에서
 ES 모듈로 들여 벡터와 견준다.
@@ -24,6 +24,9 @@ ES 모듈로 들여 벡터와 견준다.
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
   맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
   한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
+- **사람 상자**(`village_person.json`): 사람 그림 칸(24×36 · 발 점 12, 34)이 옛 칸(18×29 · 발 점 9, 27)을
+  왼 3 · 위 7 여백으로 품는지와 `personBox` — 머리 모양마다 그림의 불투명 상자 · 틀린 모습은 기본 모습 상자.
+  그림과 상자가 실제로 맞는지는 저장소 밖 하네스(`people_px.py` — 모든 모습 × 방향 × 걸음)가 본다.
 - **presence 예산**(`presence_budget.json`): 게임 셈(`net.js` 의 `presBytes` — ASCII 밖 UTF-16
   단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. `reach` 는 화면으로
   닿는 가장 큰 꼴이라 허브 한도 4096 에서 허브가 찍을 몫 · 여유를 뺀 게임 몫(`budget.game`) 안이어야
@@ -76,7 +79,7 @@ async function main() {
   const save = await import(input.urls.save);
   const stages = await import(input.urls.stages);
   ({ PRES_MAX } = await import(input.urls.base));
-  const F = input.farm, H = input.house, P = input.budget, SV = input.save;
+  const F = input.farm, H = input.house, P = input.budget, SV = input.save, PE = input.person;
   // 저장 벡터는 시계를 못박고 돈다 — fixSave · 기본 밭이 오늘(dayNow)을 읽는다
   const realNow = Date.now;
   Date.now = () => SV.clock;
@@ -201,6 +204,8 @@ async function main() {
     }),
     solid: H.solid.map((c) => [...house.houseSolid(named(c.house))].sort((a, b) => a - b)),
     ...saved,
+    person_cell: { ...look.PERSON },
+    person_box: PE.box.map((c) => look.personBox(c.lk, c.lx, c.pose)),
     measure: P.measure.map((c) => presBytes(c.value)),
     unmeasurable: presBytes(cyclic),
     samples: P.samples.map((c) => {
@@ -240,6 +245,7 @@ HOUSE = _read("village_house.json")
 BUDGET = _read("presence_budget.json")
 SAVE = _read("village_save.json")
 STAGES = _read("village_stages.json")
+PERSON = _read("village_person.json")
 
 
 def _pres_bytes_source() -> str:
@@ -261,6 +267,7 @@ def ran() -> dict[str, Any]:
         "house": HOUSE,
         "budget": BUDGET,
         "save": SAVE,
+        "person": PERSON,
     }
     script = _RUNNER.replace("__PRES_BYTES__", _pres_bytes_source())
     got = run_js_json(script, what="village rules", stdin=json.dumps(stdin, ensure_ascii=False))
@@ -577,6 +584,27 @@ def test_the_game_only_reads_the_v1_key() -> None:
         " if (r1) return { from: 'v1', save: fixSave(r1), gen: 0 };",
     ]
     assert [re.sub(r":\d+:", ":", line) for line in found] == allowed, "\n".join(found)
+
+
+def test_the_person_cell_only_moves_the_old_picture(ran: dict[str, Any]) -> None:
+    """사람 칸 24×36 은 옛 칸 18×29 를 양옆 3 · 위 7 여백으로 품고 발 자리는 그대로다 — 그리는 자리
+    (x−12, y−34) 에 놓인 옛 그림이 옛 자리 (x−9, y−27) 와 같은 화면."""
+    cell, old = PERSON["cell"], PERSON["old"]
+    assert ran["person_cell"] == cell
+    assert (cell["w"] - old["w"]) // 2 == 3 and cell["w"] - old["w"] == 6
+    assert cell["h"] - old["h"] == 7
+    assert cell["ox"] - 3 == old["ox"] and cell["oy"] - 7 == old["oy"]
+
+
+def test_person_box_by_look(ran: dict[str, Any]) -> None:
+    """personBox(lk, lx, pose) — 머리 모양마다 그림의 불투명 상자(발 점 기준), up 0. 틀린 모습
+    글자는 기본 모습 상자."""
+    assert not _differ(PERSON["box"], ran["person_box"])
+    cell = PERSON["cell"]
+    for case in PERSON["box"]:
+        box = case["want"]
+        assert -cell["ox"] <= box["x"] and box["x"] + box["w"] <= cell["w"] - cell["ox"], case["why"]
+        assert -cell["oy"] <= box["y"] and box["y"] + box["h"] <= cell["h"] - cell["oy"], case["why"]
 
 
 def test_the_game_never_counts_fewer_bytes_than_the_hub(ran: dict[str, Any]) -> None:

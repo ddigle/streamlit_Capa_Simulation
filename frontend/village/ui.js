@@ -11,7 +11,7 @@ import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
 import { cleanText } from './rules/text.js';
-import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, randomLook, lookShirt } from './rules/look.js';
+import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
 import { CROPS } from './rules/farm.js';
 import { FURN } from './rules/house.js';
 
@@ -176,7 +176,7 @@ UI.avatar = () => UI.open('내 모습', (card) => {
   const look = S.save.look.split('').map(Number); let dir = 0, fr = 0;
   const wrap = el('div', 'av'); const pv = document.createElement('canvas'); pv.width = 30; pv.height = 45; const px = pv.getContext('2d'); px.imageSmoothingEnabled = false;
   const right = el('div'); wrap.append(pv, right); card.append(wrap);
-  const drawPv = () => { px.clearRect(0, 0, 30, 45); px.fillStyle = PAL.blackA13; px.beginPath(); px.ellipse(15, 37, 6, 2, 0, 0, Math.PI * 2); px.fill(); px.drawImage(charSprite(look.join(''), dir, fr), 6, 9); };
+  const drawPv = () => { px.clearRect(0, 0, 30, 45); px.fillStyle = PAL.blackA13; px.beginPath(); px.ellipse(15, 37, 6, 2, 0, 0, Math.PI * 2); px.fill(); px.drawImage(charSprite(look.join(''), dir, fr), 15 - PERSON.ox, 36 - PERSON.oy); };
   const id = el('p', 'field'); id.append(el('span', null, '아이디 '), el('b', null, myName())); right.append(id);
   const rows = [['피부', SKIN.map((c) => ({ c }))], ['머리 모양', HAIRS.map((n) => ({ n }))], ['머리 색', HAIRC.map((c) => ({ c }))], ['윗옷', SHIRT.map((c) => ({ c }))], ['바지', PANTS.map((c) => ({ c }))]];
   const pickers = [];

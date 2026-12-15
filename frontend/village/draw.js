@@ -5,13 +5,14 @@ import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from '.
 import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct } from './scenes.js';
 import { netTick, forgetHeard, nameOf, myName } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
-import { charSprite } from './art/people.js';
+import { personSprite, bakeTurn } from './art/people.js';
 import { fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE } from './rules/stages.js';
+import { PERSON, personBox } from './rules/look.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -48,9 +49,11 @@ export function snapCamera() { if (!S.scene) return; const [x, y] = camTarget();
 const toScreen = (wx, wy) => [(wx - V.camX) * V.S, (wy - V.camY) * V.S];
 function frameOf(e) { return e.m || e.moving ? [1, 0, 2, 0][Math.floor(e.anim || 0) % 4] : 0; }
 const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
+// 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이
+const upOf = (e) => personBox(e ? e.p.lk : S.save.look).up;
 
 function draw(t) {
-  const sc = S.scene; const Sx = V.S;
+  const sc = S.scene; const Sx = V.S; bakeTurn();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = sc.indoor ? PAL.indoorBg : PAL.outdoorBg; ctx.fillRect(0, 0, V.cw, V.ch);
   const ox = Math.round(V.camX * Sx), oy = Math.round(V.camY * Sx);
@@ -102,7 +105,7 @@ function draw(t) {
   for (const p of S.fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
   // 머리 위 감정
-  for (const e of [null, ...people]) { const o = e || S.me; if (o.emo && o.emo.until > t) { const x = Math.round((e ? e.rx : S.me.x) - 8), y = Math.round((e ? e.ry : S.me.y) - 46 - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
+  for (const e of [null, ...people]) { const o = e || S.me; if (o.emo && o.emo.until > t) { const x = Math.round((e ? e.rx : S.me.x) - 8), y = Math.round((e ? e.ry : S.me.y) - 46 - upOf(e) - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
   // 화면 좌표로: 빛 · 비 · 이름 · 말풍선
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawWeatherLight(sc, house, t, rain);
@@ -113,7 +116,7 @@ function drawPerson(e, t) {
   const x = Math.round(me ? S.me.x : e.rx), y = Math.round(me ? S.me.y : e.ry);
   const lk = me ? S.save.look : p.lk, dir = me ? S.me.dir : p.d;
   const fr = me ? frameOf(S.me) : p.m ? [1, 0, 2, 0][Math.floor(t / 120) % 4] : 0;
-  ctx.drawImage(charSprite(lk, dir, fr), x - 9, y - 27);
+  ctx.drawImage(personSprite(lk, dir, fr), x - PERSON.ox, y - PERSON.oy);
   const act = me ? S.me.act : e.act;
   if (act && act.until > t) {
     const k = TOOLS[act.k].k; const ic = ART.icon[k]; const sw = Math.sin(((act.until - t) / 260) * Math.PI) * 3;
@@ -213,21 +216,21 @@ function drawLabels(people, t) {
     ctx.globalAlpha = dim ? 0.8 : 1; ctx.fillStyle = PAL.tagBack; rrect(sx - w / 2, sy - h / 2, w, h, 6 * d); ctx.fill();
     ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
   };
-  for (const e of people) tag(nameOf(e), e.rx, e.ry - 33, PAL.nameTag, false);
-  tag(myName(), S.me.x, S.me.y - 33, PAL.gold, false);
+  for (const e of people) tag(nameOf(e), e.rx, e.ry - 33 - upOf(e), PAL.nameTag, false);
+  tag(myName(), S.me.x, S.me.y - 33 - upOf(null), PAL.gold, false);
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
   // 말풍선
   ctx.font = `${15 * d}px ${FONT}`;
-  const bub = (o, wx, wy) => {
+  const bub = (o, wx, fy, up) => {
     if (!o.bubble || o.bubble.until < t) return;
     const lines = wrapText(o.bubble.m, 170 * d); const lh = 19 * d; let w = 0; for (const l of lines) w = Math.max(w, ctx.measureText(l).width);
-    w += 18 * d; const h = lines.length * lh + 12 * d; const [sx1, sy0] = toScreen(wx, wy);
+    w += 18 * d; const h = lines.length * lh + 12 * d; const [sx1, sy0] = toScreen(wx, fy - 44 - up);
     if (sx1 < -w / 2 || sx1 > V.cw + w / 2 || sy0 < -44 * V.S || sy0 > V.ch + h) return; // 화면 밖 사람의 말풍선은 그리지 않는다(대화창에는 남음)
     const sx = clamp(sx1, w / 2 + 4 * d, V.cw - w / 2 - 4 * d);
     // 위가 모자라면 발밑에 꼬리 없이 — 머리와 이름표를 가리지 않게
-    const below = sy0 - h < 4 * d, sy = below ? sy0 + 52 * V.S : sy0 - h;
+    const below = sy0 - h < 4 * d, sy = below ? sy0 + (52 + up) * V.S : sy0 - h;
     const fade = clamp((o.bubble.until - t) / 400, 0, 1); ctx.globalAlpha = fade;
     ctx.fillStyle = PAL.bubble; ctx.strokeStyle = PAL.outline; ctx.lineWidth = 2 * d; rrect(sx - w / 2, sy, w, h, 9 * d); ctx.fill(); ctx.stroke();
     if (!below) {
@@ -237,8 +240,8 @@ function drawLabels(people, t) {
     ctx.fillStyle = PAL.outline; lines.forEach((l, i) => ctx.fillText(l, sx, sy + 6 * d + lh * i + lh / 2 + d));
     ctx.globalAlpha = 1;
   };
-  for (const e of people) bub(e, e.rx, e.ry - 44);
-  bub(S.me, S.me.x, S.me.y - 44);
+  for (const e of people) bub(e, e.rx, e.ry, upOf(e));
+  bub(S.me, S.me.x, S.me.y, upOf(null));
   // 떠오르는 글
   ctx.font = `700 ${16 * d}px ${FONT}`;
   for (const f of S.floats) { const k = (t - f.t0) / 1300; if (k > 1) continue; const [sx, sy] = toScreen(f.x, f.y - k * 18); ctx.globalAlpha = 1 - k * k; ctx.fillStyle = PAL.outline; ctx.fillText(f.text, sx + d, sy + d); ctx.fillStyle = f.col; ctx.fillText(f.text, sx, sy); }
