@@ -8,6 +8,7 @@ import { Button as KitButton } from '../kit/Button.tsx'
 import { Expander as KitExpander } from '../kit/Expander.tsx'
 import { Radio as KitRadio } from '../kit/Radio.tsx'
 import { Segmented as KitSegmented } from '../kit/Segmented.tsx'
+import { Tabs as KitTabs } from '../kit/Tabs.tsx'
 import { KpiCard } from '../KpiCard.tsx'
 import { usePopoverDismiss } from '../modal.ts'
 import { usePanelPlace } from '../popoverPlace.ts'
@@ -327,44 +328,7 @@ export type TabSpec = { key: string; label: string; icon?: string | null | undef
 
 /** st.tabs — 고른 탭은 바탕색 밑줄 · 글자색. 화살표 · Home · End 로 옮긴다. */
 export function Tabs(props: { tabs: readonly TabSpec[]; value: string; onChange: (key: string) => void; label: string }) {
-  const list = useRef<HTMLDivElement>(null)
-  const move = (step: number | 'home' | 'end') => {
-    const keys = props.tabs.map((tab) => tab.key)
-    const at = keys.indexOf(props.value)
-    const next = step === 'home' ? 0 : step === 'end' ? keys.length - 1 : (at + step + keys.length) % keys.length
-    const key = keys[next]
-    if (key) {
-      props.onChange(key)
-      const buttons = list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-      buttons?.[next]?.focus()
-    }
-  }
-  const steps: Record<string, number | 'home' | 'end'> = { ArrowRight: 1, ArrowLeft: -1, Home: 'home', End: 'end' }
-  return (
-    <div className="stl-tabs" role="tablist" aria-label={props.label} ref={list}>
-      {props.tabs.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          role="tab"
-          className="stl-tab"
-          aria-selected={tab.key === props.value}
-          tabIndex={tab.key === props.value ? 0 : -1}
-          onClick={() => props.onChange(tab.key)}
-          onKeyDown={(event) => {
-            const step = steps[event.key]
-            if (step !== undefined) {
-              event.preventDefault()
-              move(step)
-            }
-          }}
-        >
-          <Icon name={tab.icon} />
-          <span>{tab.label}</span>
-        </button>
-      ))}
-    </div>
-  )
+  return <KitTabs look="stl" label={props.label} items={props.tabs} value={props.value} onChange={props.onChange} />
 }
 
 /** 자리 알림(st.error · st.warning · st.success · st.info) — 입력 곁 거부 · 경고처럼 그 자리에서 고칠 것만. */

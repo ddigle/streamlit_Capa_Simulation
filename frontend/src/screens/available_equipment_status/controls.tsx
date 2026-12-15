@@ -6,6 +6,7 @@ import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
 import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
+import { Tabs as KitTabs } from '../../ui/kit/Tabs.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
@@ -21,23 +22,14 @@ export function ScreenTabs<T extends string>(props: {
   testId: string
 }) {
   return (
-    <div className="eq-tabs" role="tablist" aria-label={props.label} data-testid={props.testId}>
-      {props.items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role="tab"
-          aria-selected={props.value === item.id}
-          className="eq-tab"
-          data-tab={item.id}
-          onClick={() => props.onChange(item.id)}
-        >
-          <Icon name={item.icon} />
-          <span>{item.label}</span>
-          {props.dots?.has(item.id) ? <span className="eq-tab-dot" aria-label="저장하지 않은 편집" /> : null}
-        </button>
-      ))}
-    </div>
+    <KitTabs
+      look="eq"
+      label={props.label}
+      testId={props.testId}
+      items={props.items.map((item) => ({ key: item.id, label: item.label, icon: item.icon, pending: props.dots?.has(item.id) ? '저장하지 않은 편집' : undefined }))}
+      value={props.value}
+      onChange={props.onChange}
+    />
   )
 }
 

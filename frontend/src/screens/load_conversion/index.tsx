@@ -10,7 +10,7 @@ import { draftStore, type DraftMark } from '../../state/draftSource.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-import { Icon } from '../../ui/Icon.tsx'
+import { Tabs } from '../../ui/kit/Tabs.tsx'
 import { useScreenReading } from '../../ui/stale.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { PLAN, SCREEN, YIELD, isNoOfficial, useNoRevisionView, useWorkspace, type ScreenTexts, type WsSummary } from './api.ts'
@@ -119,33 +119,18 @@ export default function LoadConversion() {
         </div>
       ) : null}
       {texts ? (
-        <div
-          className="capa-st-tabs"
-          role="tablist"
-          aria-label={title}
-          data-key="load_conversion_active_tab"
-          data-stale-slow={reading ? 'true' : undefined}
-        >
-          {TAB_IDS.map((id, index) => {
-            const [icon, name] = texts.tabs[index] ?? ['', id]
-            return (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`load_conversion_tab_${id}`}
-                aria-selected={tab === id}
-                aria-controls={`load_conversion_panel_${id}`}
-                className="capa-st-tab"
-                data-pending={pendingTab(id) || undefined}
-                onClick={() => pick(id)}
-              >
-                <Icon name={icon} />
-                <span>{name}</span>
-              </button>
-            )
+        <Tabs
+          look="lc"
+          label={title}
+          name="load_conversion_active_tab"
+          staleSlow={reading ? 'true' : undefined}
+          items={TAB_IDS.map((id, index) => {
+            const [icon, label] = texts.tabs[index] ?? ['', id]
+            return { key: id, id: `load_conversion_tab_${id}`, panel: `load_conversion_panel_${id}`, icon, label, pending: pendingTab(id) ? '적용 전 편집 있음' : undefined }
           })}
-        </div>
+          value={tab}
+          onChange={pick}
+        />
       ) : null}
       {texts && ws
         ? TAB_IDS.filter((id) => mounted.includes(id) || id === tab).map((id) => (

@@ -1,0 +1,66 @@
+/* 공용 탭 줄 규격 겉(K7 — docs/react/kit/k07-tabs.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 줄 아래 선은 줄 칸 안쪽 아래에 그리고(가로로 밀어도
+   제자리) 고른 탭 밑줄이 그 선 위에 겹친다 — 탭이 칸 밖으로 넘치지 않아 세로로 구를 몫이 없다(UI-PRF-03). */
+.kit-tabs {
+  --c-tab-h: var(--t-tab-h);
+  display: flex;
+  flex: none;
+  gap: var(--t-tab-gap);
+  min-width: 0;
+  overflow-x: auto;
+  box-shadow: inset 0 calc(-1 * var(--t-border-w)) 0 var(--t-tab-box-border);
+  scrollbar-width: none;
+}
+/* 붙박은 줄 — 밑으로 구르는 몸이 비치지 않게 바탕을 깐다. */
+.kit-tabs[data-sticky] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--t-layer-1);
+}
+.kit-tab {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--t-sp-2);
+  height: var(--c-tab-h);
+  margin: 0;
+  padding: 0 var(--t-tab-pad-x);
+  border: 0;
+  border-radius: var(--t-tab-radius);
+  background: var(--t-tab-bg);
+  color: var(--t-tab-text);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+  font-weight: var(--t-tab-weight);
+  line-height: var(--t-lh-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-tab .capa-icon {
+  font-size: var(--t-icon-md);
+}
+.kit-tab:hover {
+  background: var(--t-tab-hover-bg);
+}
+.kit-tab[aria-selected='true'] {
+  background: var(--t-tab-selected-bg);
+  box-shadow: inset 0 calc(-1 * var(--t-tab-underline-h)) 0 var(--t-tab-indicator);
+  color: var(--t-tab-selected-text);
+  font-weight: var(--t-tab-selected-weight);
+}
+.kit-tab[aria-selected='true']:hover {
+  background: var(--t-tab-hover-bg);
+}
+.kit-tab:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: calc(-1 * var(--t-focus-w));
+}
+/* 남은 편집이 있는 탭의 점. */
+.kit-tab-dot {
+  flex: none;
+  width: var(--t-sp-3);
+  height: var(--t-sp-3);
+  border-radius: var(--t-radius-pill);
+  background: var(--t-alert-dot);
+}

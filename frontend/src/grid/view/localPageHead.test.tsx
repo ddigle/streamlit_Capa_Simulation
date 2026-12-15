@@ -87,6 +87,6 @@ describe('바깥 그릇이 구르는 로컬 편집 표', () => {
     const grid = fs.readFileSync(`${src}/grid/view/grid.css`, 'utf8')
     const rule = grid.slice(grid.indexOf('.cg-scroll.capa-pagehead-box {'), grid.indexOf('}', grid.indexOf('.cg-scroll.capa-pagehead-box {')))
     expect(rule).toContain('--capa-pagehead-start: max(var(--capa-grid-line-width), 1px);')
-    expect(dialog).toContain('<div ref={tabRow} className="hs-tabs" role="tablist"')
+    expect(dialog).toMatch(/<Tabs\s[^>]*listRef=\{tabRow\}/)
   })
 })

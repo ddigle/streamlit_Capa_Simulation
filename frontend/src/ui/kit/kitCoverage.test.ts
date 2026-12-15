@@ -514,11 +514,30 @@ const SMALL: Record<string, Small> = {
     // 이름 줄과 칩 줄을 묶는 칸.
     drawn: ['screens/space_status/LayerParts.tsx st-pills'],
   },
+  Tabs: {
+    names: 'Tabs',
+    // 탭 한 칸(…-tab)은 앱 탭 줄(틀)의 조각 이름이 많아 줄 이름으로만 본다.
+    roots: 'tabs',
+    wrappers: ['screens/available_equipment_status/controls.tsx ScreenTabs', 'screens/calculation_result/controls.tsx InnerTabs', 'ui/stlike/stlike.tsx Tabs'],
+    // 앱 탭 줄(틀).
+    others: ['shell/PageTabs.tsx PageTabs'],
+    looks: {
+      'screens/home_settings/index.tsx HomeSettingsDialog': 'hs',
+      'screens/load_conversion/index.tsx LoadConversion': 'lc',
+    },
+    css: ['calc-tabs', 'capa-page-tabs', 'capa-st-tabs', 'eq-tabs', 'hs-tabs', 'stl-tabs'],
+    drawn: ['shell/PageTabs.tsx capa-page-tabs'],
+  },
 }
 
 // N3 — 작은 부품이 맡은 요소 · 역할을 화면이 바로 적는 자리. 공용 부품 밖에 남은 것은 부품과 일이 다른 것뿐이다.
 const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
   '밀이 단추(role=switch)': { pattern: /role="switch"/, sites: [] },
+  '탭(role=tab · tablist)': {
+    pattern: /role="tab(?:list)?"/,
+    // 앱 탭 줄(틀) · Admin 왼쪽 세로 목록(면을 고르는 줄 — 밑줄 탭이 아님).
+    sites: ['screens/admin_area/AdminList.tsx', 'shell/PageTabs.tsx'],
+  },
   '펼침(<details>)': { pattern: /<details[\s>]/, sites: [] },
   '라디오(type=radio · role=radio · radiogroup)': {
     pattern: /type="radio"|role="radio(?:group)?"/,

@@ -6,6 +6,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
 import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
+import { Tabs as KitTabs } from '../../ui/kit/Tabs.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
@@ -16,35 +17,15 @@ export function InnerTabs(props: {
   active: string
   onPick: (label: string) => void
 }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([])
   return (
-    <div className="calc-tabs" role="tablist" data-key="calculation_result_active_tab">
-      {props.tabs.map((tab, index) => (
-        <button
-          key={tab.label}
-          ref={(element) => {
-            refs.current[index] = element
-          }}
-          type="button"
-          role="tab"
-          className="calc-tab"
-          aria-selected={tab.label === props.active}
-          tabIndex={tab.label === props.active ? 0 : -1}
-          onClick={() => props.onPick(tab.label)}
-          onKeyDown={(event) => {
-            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-            if (!step) return
-            event.preventDefault()
-            const next = (index + step + props.tabs.length) % props.tabs.length
-            refs.current[next]?.focus()
-            props.onPick(props.tabs[next]?.label ?? tab.label)
-          }}
-        >
-          <Icon name={tab.icon} />
-          <span>{tab.label}</span>
-        </button>
-      ))}
-    </div>
+    <KitTabs
+      look="calc"
+      label="산출 결과"
+      name="calculation_result_active_tab"
+      items={props.tabs.map((tab) => ({ key: tab.label, label: tab.label, icon: tab.icon }))}
+      value={props.active}
+      onChange={props.onPick}
+    />
   )
 }
 

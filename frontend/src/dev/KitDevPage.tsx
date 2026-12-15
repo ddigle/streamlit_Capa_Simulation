@@ -15,6 +15,7 @@ import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Pills } from '../ui/kit/Pills.tsx'
 import { Radio } from '../ui/kit/Radio.tsx'
 import { Segmented } from '../ui/kit/Segmented.tsx'
+import { Tabs } from '../ui/kit/Tabs.tsx'
 import { Toggle } from '../ui/kit/Toggle.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
@@ -49,6 +50,12 @@ const VIEWS = [
   { value: 'value', label: '값' },
   { value: 'diff', label: '차이' },
   { value: 'percent', label: '% 차이' },
+]
+const TAB_ITEMS = [
+  { key: 'upeh', label: 'UPEH', icon: 'speed' },
+  { key: 'count', label: '보유대수', icon: 'table_rows' },
+  { key: 'rate', label: '효율', icon: 'percent', pending: '적용 전 편집 있음' },
+  { key: 'days', label: '일수' },
 ]
 const MONTHS = ['26.11', '26.12', '27.01', '27.02']
 const ROWS: [string, number[]][] = [
@@ -142,7 +149,7 @@ function Density(props: { step: 'work' | 'view' }) {
 export default function KitDevPage() {
   const query = new URLSearchParams(window.location.search)
   const density = query.get('density') === 'view' ? 'view' : 'work'
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState('upeh')
   const [past, setPast] = useState(true)
   const [fold, setFold] = useState(true)
   const [view, setView] = useState('value')
@@ -288,21 +295,7 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K7" title="탭">
-          <div className="kx-tabs" role="tablist" aria-label="탭 견본">
-            {['UPEH', '보유대수', '효율', '일수'].map((label, index) => (
-              <button
-                key={label}
-                type="button"
-                role="tab"
-                aria-selected={tab === index}
-                className="kx-tab"
-                onClick={() => setTab(index)}
-              >
-                {label}
-                {index === 2 ? <span className="kx-dot" aria-label="적용 전 편집 있음" /> : null}
-              </button>
-            ))}
-          </div>
+          <Tabs label="탭 견본" items={TAB_ITEMS} value={tab} onChange={setTab} />
         </Section>
 
         <Section id="K2" title="편집 표(시트 편집기)">

@@ -15,6 +15,7 @@ import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Tabs } from '../../ui/kit/Tabs.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { refusalText, settingsKey, useHomeSettings, useHomeSettingsBox, type SettingsData, type Toggles } from './api.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -146,23 +147,20 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
     >
       {props.open && data ? (
         <>
-          <div ref={tabRow} className="hs-tabs" role="tablist" aria-label={data.texts.title}>
-            {tabs.map((item, index) => (
-              <button
-                key={item.label}
-                type="button"
-                role="tab"
-                className="hs-tab"
-                aria-selected={tab === index}
-                data-key={`home_settings_tab_${index}`}
-                onClick={() => setHomeSettingsTab(index)}
-              >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-                {index === PAST_TAB && hasPastDraft(drafts) ? <span className="hs-tab-dot" aria-label="저장 안 함" /> : null}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            look="hs"
+            listRef={tabRow}
+            label={data.texts.title}
+            items={tabs.map((item, index) => ({
+              key: String(index),
+              name: `home_settings_tab_${index}`,
+              label: item.label,
+              icon: item.icon,
+              pending: index === PAST_TAB && hasPastDraft(drafts) ? '저장 안 함' : undefined,
+            }))}
+            value={String(tab)}
+            onChange={(key) => setHomeSettingsTab(Number(key))}
+          />
           <TabPanel active={tab === 0} label={tabs[0]?.label ?? ''}>
             <CasesTab data={data} />
           </TabPanel>
