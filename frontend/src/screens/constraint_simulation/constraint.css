@@ -126,11 +126,6 @@
   color: var(--capa-text-muted);
   pointer-events: none;
 }
-.cs-two {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
 .cs-number input,
 .cs-date input {
   flex: 1;
@@ -505,7 +500,6 @@
   overflow-wrap: anywhere;
 }
 .cs-field,
-.cs-two > *,
 .cs-number-row > *,
 .cs-select,
 .cs-number,

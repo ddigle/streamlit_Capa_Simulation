@@ -6,9 +6,7 @@ import {
   conditionSearch,
   halfUp,
   handedProcess,
-  pickEnd,
   pickHeld,
-  pickStart,
   pointMonth,
   settleMonth,
 } from './conditions.ts'
@@ -42,12 +40,6 @@ describe('제약 시뮬레이션 조건', () => {
   it('undefined 는 칸을 지워 기본값으로 되돌린다', () => {
     const conditions = applyPatch({ ...EMPTY_CONDITIONS, product: 'P', month: 202701 }, { product: undefined, month: undefined })
     expect(conditions).toEqual(EMPTY_CONDITIONS)
-  })
-
-  it('시작을 끝 뒤로 고르면 끝이 따라오고, 끝을 시작 앞으로 고르면 시작이 따라온다', () => {
-    expect(pickStart(EMPTY_CONDITIONS, 202705, 202703)).toMatchObject({ start: 202705, end: 202705 })
-    expect(pickStart(EMPTY_CONDITIONS, 202702, 202703)).toMatchObject({ start: 202702, end: 202703 })
-    expect(pickEnd(EMPTY_CONDITIONS, 202701, 202703)).toMatchObject({ start: 202701, end: 202701 })
   })
 
   it('누른 달이 보이는 달 밖이라 서버가 「누른 달 아님」 이면 걷는다', () => {

@@ -78,12 +78,11 @@ export function ResetMark(props: { name: string; label: string; reset: ResetSpec
   )
 }
 
-function FieldLabel(props: { id: string; label: string; help?: string | null | undefined; hidden?: boolean | undefined; name?: string; reset?: ResetSpec | null | undefined }) {
+function FieldLabel(props: { id: string; label: string; help?: string | null | undefined; hidden?: boolean | undefined }) {
   return (
     <div className={`cs-label cs-label-end${props.hidden ? ' capa-sr-only' : ''}`}>
       <label htmlFor={props.id}>{props.label}</label>
       <Help text={props.help} />
-      <ResetMark name={props.name ?? props.id} label={props.label} reset={props.reset} />
     </div>
   )
 }
@@ -98,15 +97,12 @@ export function SelectField<T extends string | number>(props: {
   value: T | null
   disabled?: boolean | undefined
   onChange: (value: T) => void
-  /** 기본값을 떠난 칸이면 이름 곁 점 · ↺(개편 grid-31) — 그 칸을 비우는 일 · 풍선 글. 초점은 이 고르기 칸으로 돌아온다. */
-  reset?: { help: string; onReset: () => void } | null | undefined
 }) {
   const id = useId()
   const index = props.options.findIndex((option) => option.value === props.value)
-  const reset = props.reset ? { ...props.reset, focus: () => document.getElementById(id)?.focus() } : null
   return (
     <div className="cs-field" data-key={props.name}>
-      <FieldLabel id={id} label={props.label} help={props.help} name={props.name} reset={reset} />
+      <FieldLabel id={id} label={props.label} help={props.help} />
       <div className="cs-select" data-disabled={props.disabled || undefined}>
         <select
           id={id}
