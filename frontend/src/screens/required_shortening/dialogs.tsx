@@ -2,7 +2,7 @@
 // 쓰기는 서버 창구로 보내고(결정 1 — 지금 저장소 함수), 결과 글 · 알림은 서버가 지은 것을 그린다(결정 4).
 // 겹친 저장 대조 값(그 주에서 본 일수 · 본 목표 version)은 팝업을 열 때 · 주차를 고를 때 · 쓴 뒤에만 잡는다 —
 // 뒤에서 다시 받은 값으로 바꾸지 않는다(남의 저장을 옛 값으로 덮지 않게 — 지금 `_seen_days` · `_seen_goal_version`).
-import { useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import { ForeignAnswerError, LostAnswerError } from '../../api/lostAnswer.ts'
 import type { AlertNote } from '../../api/types.ts'
@@ -621,7 +621,8 @@ export function Downloads(props: { label: string; items: { key: string; label: s
 
 /** 공정 고르기 칸(필요 단축 일정 · 표준 목표 조건 카드) — 한 줄 값 칸(처음 고른 공정 + 「외 n개」)을 누르면 판이 펴진다. 여럿 고른 뒤
  *  「적용」 한 번(고른 차례대로). 「선택 해제」 는 판 안의 고름만 비운다. 「적용」 뒤에도 팝오버는 열린 채다(지금 st.popover 는 판
- *  콜백이 부른 회차 뒤에도 열려 있다 — 적용한 고름 · 잠긴 「적용」 이 보인다). */
+ *  콜백이 부른 회차 뒤에도 열려 있다 — 적용한 고름 · 잠긴 「적용」 이 보인다). 판을 열면 「적용」 줄까지 보이게 사이드바를 굴리고, 키보드로
+ *  적용하면 초점이 값 칸 단추로 돌아온다(「적용」 은 잠겨 초점을 잃는다 — 마우스 누름은 옮기지 않는다, 값 칸 풍선이 판을 덮지 않게). */
 export function ProcessPicker(props: {
   name: string
   empty: string
@@ -656,6 +657,10 @@ function PickerBoard(props: {
 }) {
   const [draft, setDraft] = useState<string[]>([...props.selected])
   const [query, setQuery] = useState('')
+  const actions = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    actions.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
   const same = draft.length === props.selected.length && draft.every((value, index) => value === props.selected[index])
   const shown = props.options.filter((option) => option.label.toLowerCase().includes(query.trim().toLowerCase()))
   return (
@@ -688,7 +693,7 @@ function PickerBoard(props: {
           )
         })}
       </div>
-      <div className="shk-form-row shk-picker-actions">
+      <div ref={actions} className="shk-form-row shk-picker-actions">
         <button type="button" className="capa-button" disabled={!draft.length} onClick={() => setDraft([])}>
           {props.clearLabel}
         </button>
@@ -696,7 +701,10 @@ function PickerBoard(props: {
           type="button"
           className="capa-button capa-button-primary"
           disabled={same}
-          onClick={() => props.onApply(draft)}
+          onClick={(event) => {
+            props.onApply(draft)
+            if (event.detail === 0) event.currentTarget.closest('.shk-popover')?.querySelector<HTMLElement>(':scope > button')?.focus()
+          }}
         >
           적용
         </button>
