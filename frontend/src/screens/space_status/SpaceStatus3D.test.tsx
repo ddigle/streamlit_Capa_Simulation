@@ -526,9 +526,16 @@ describe('도면과 3D 잇기 — 고른 호기로 켜고, 보던 설비로 끈�
     expect(hold.props?.seek).toBeNull()
     look(null)
     await off()
+    // 옛 epoch 의 것은 지금 고른 것도 덮지 않는다.
     choose(OTHER, 'viewer|C1-2F|0')
     await on()
     expect(hold.props?.seek).toBeNull()
+    look(null)
+    await off()
+    choose(FIRST)
+    choose(OTHER, 'viewer|C1-2F|0')
+    await on()
+    expect(hold.props?.seek).toBe(FIRST)
     await settled()
     expect(asked()).toHaveLength(before)
   })
@@ -711,6 +718,29 @@ describe('도면과 3D 잇기 — 고른 호기로 켜고, 보던 설비로 끈�
     await settled()
     expect(asked()).toHaveLength(before)
     expect(readScreenValue('space_status', 'layer.picked', null)).toEqual({ floor: 'C1-2F', unit: OTHER, now: false })
+  })
+
+  it('「필요 단축」 에서 방금 누른 호기로 켰다 답이 오기 전에 꺼도 이번 누름은 그대로다 — 칩을 푸는 답을 놓치지 않는다', async () => {
+    const { calls, choose, on, off, look, asked } = await join('C1-2F', { 'space_status::basis': SHORT })
+    const reply = vi.mocked(fetch).getMockImplementation()
+    if (!reply) throw new Error('흉내 답이 없다')
+    let open: () => void = () => undefined
+    const late = new Promise<void>((resolve) => (open = resolve))
+    vi.mocked(fetch).mockImplementation((input, init) => (String(input).includes('pickedNow=1') ? late.then(() => reply(input, init)) : reply(input, init)))
+    await act(async () => {
+      calls.at(-1)?.setTriggerValue('pick', { epoch: 'viewer|C1-2F|1', id: FIRST })
+      await Promise.resolve()
+    })
+    choose(FIRST)
+    const held = readScreenValue('space_status', 'layer.picked', null)
+    expect(held).toEqual({ floor: 'C1-2F', unit: FIRST, now: true })
+    await on()
+    look(FIRST)
+    expect((await off())?.id).toBe(FIRST)
+    expect(readScreenValue('space_status', 'layer.picked', null)).toBe(held)
+    act(() => open())
+    await waitFor(() => expect(readScreenValue('space_status', 'layer.picked', null)).toEqual({ floor: 'C1-2F', unit: FIRST, now: false }))
+    expect(asked().filter((line) => line.includes('pickedNow=1'))).toHaveLength(1)
   })
 
   it('3D 를 보며 층 아래 칸 목록을 누르면 3D 에서 보던 설비가 아니라 누른 호기가 이긴다', async () => {

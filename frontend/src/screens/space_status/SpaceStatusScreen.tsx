@@ -965,7 +965,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     setArrival3d(unit !== null && target.scope === 'floor' && drawnFloor === target.floor ? { floor: target.floor, from: null, unit } : null)
   }, [callKey, drawnFloor, epoch, setView3d, target])
   // 3D 끄기 — carry 면 보던 설비를 도면에 넘긴다(칸이 서지 못했으면 도면에서 데려가던 것 그대로). 색 기준 「필요 단축」 의 층 칸도 도면에서 그 호기를
-  // 고른 것과 같게 따른다 — 누름이 아니라 보던 것이라 칩은 풀지 않는다(now 거짓). 이미 쥔 호기면 물음이 같아 다시 묻지 않는다.
+  // 고른 것과 같게 따른다 — 누름이 아니라 보던 것이라 칩은 풀지 않는다(now 거짓). 이미 쥔 호기면 그대로 둔다 — 방금 누른 물음의 답이 오기 전이면 칩을 푸는 그 답을 놓치지 않는다.
   const enterUnit = enter3d?.unit ?? null
   const followed = floorLayerMeta?.panel && drawnFloor !== null && target.scope === 'floor' && drawnFloor === target.floor ? drawnFloor : null
   const close3d = useCallback(
@@ -976,9 +976,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       handedCount.current += 1
       setHanded(callKey === null ? null : { key: callKey, id, token: `3d-${handedCount.current}` })
       chosenRef.current = callKey === null || epoch === null ? null : { key: callKey, epoch, id }
-      if (id !== null && followed !== null) setPicked({ floor: followed, unit: id, now: false })
+      if (id !== null && followed !== null && !(picked?.floor === followed && picked.unit === id)) setPicked({ floor: followed, unit: id, now: false })
     },
-    [callKey, enterUnit, epoch, followed, setPicked, setView3d],
+    [callKey, enterUnit, epoch, followed, picked, setPicked, setView3d],
   )
   const off3d = useCallback(
     (text: string) => {
