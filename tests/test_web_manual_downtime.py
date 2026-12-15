@@ -380,6 +380,24 @@ def test_a_default_tab_keeps_its_cells_when_someone_else_publishes_another_value
     assert again["draft_id"] == draft["draft_id"]
 
 
+def test_a_pair_that_moves_to_another_scenario_says_what_was_dropped(world: Any) -> None:
+    """버리기를 묻지 않고 쌍이 다른 시나리오로 옮으면(합쳐지지 않는 쌍을 서버가 옮김) 두 시나리오의
+    값이 같아도 버린 칸 수를 알린다 — 이관 · 복제 바로 뒤에는 값이 늘 같다."""
+    app, repository, _clock = world
+    _scenario_id, eq = _assumption(repository)
+    _typed(app, 4.0, eq)
+    official = f"{OPERATIONS}:{_latest(repository, OPERATIONS)[0]}"
+
+    reopened = _ok(app, "POST", f"/equipment/manual-downtime/draft{PERIOD}", eq=official)
+
+    assert reopened["draft"]["cells"] == []
+    assert reopened["dropped"] == (
+        "설비 시나리오가 「운영 일정」으로 바뀌어 저장하지 않은 입력 비가동 칸 1개를 버렸습니다."
+    )
+    again = _ok(app, "POST", f"/equipment/manual-downtime/draft{PERIOD}", eq=eq)
+    assert again["dropped"] is None
+
+
 def _restore(app: Any, scenario_id: str, revision: str, eq: str) -> dict[str, Any]:
     """「이 리비전으로 되돌리기」 — 확인 글의 값을 그대로 실어 누른다."""
     path = f"/equipment-scenarios/tools?scenario={scenario_id}&revision={revision}"

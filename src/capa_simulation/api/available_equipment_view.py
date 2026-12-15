@@ -1210,6 +1210,10 @@ MANUAL_DROPPED_TEXT: Final = (
     "{place}의 입력 비가동이 고치던 값과 달라져 저장하지 않은 칸 {count}개{particle} 버렸습니다 — "
     "저장본을 다시 그렸습니다."
 )
+MANUAL_DROPPED_SCENARIO_TEXT: Final = (
+    "설비 시나리오가 {place}{direction} 바뀌어 저장하지 않은 입력 비가동 칸 {count}개{particle} "
+    "버렸습니다."
+)
 MANUAL_HISTORY_LIMIT: Final = 20
 
 
@@ -1400,7 +1404,7 @@ def _held_manual_draft(session: EquipmentSession) -> GridDraft | None:
     if item is None or schedule is None:
         return None
     same = (session.scenario_id, schedule.manual_hash)
-    return item if (item.handle.key.target.split("/")[1], item.content_token) == same else None
+    return item if (_draft_scenario(item), item.content_token) == same else None
 
 
 def _two_digits(value: Any) -> str:
@@ -1675,6 +1679,7 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
         manual_tab_processes,
     )
     from capa_simulation.services import edit_grid as eg
+    from capa_simulation.services.korean_particle import direction_particle
     from capa_simulation.services.manual_downtime import manual_downtime_hash, period_months
     from capa_simulation.services.month_columns import month_label
 
@@ -1708,13 +1713,17 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
     key = DraftKey(user=user, tab=tab, family="manual_downtime", target=target)
     slot = (user, tab, MANUAL_TABLE)
     previous_id = grid_drafts.BOOK._slots.get(slot)
-    dropped = 0
+    dropped, dropped_text = 0, MANUAL_DROPPED_TEXT
     if previous_id is not None:
         try:
             previous = grid_drafts.BOOK.get(previous_id, user)
         except grid_drafts.GridDraftError:
             previous = None
-        if previous is not None and previous.content_token != value_hash:
+        # 다른 시나리오의 초안은 값이 같아도 버려진다(이관 · 복제 바로 뒤에는 값이 늘 같다).
+        moved = previous is not None and _draft_scenario(previous) != str(session.scenario_id)
+        if moved:
+            dropped_text = MANUAL_DROPPED_SCENARIO_TEXT
+        if previous is not None and (moved or previous.content_token != value_hash):
             dropped = eg.change_counts(previous.draft)[0]
     source = grid_drafts.TableSource(MANUAL_TABLE, "입력 비가동", None, spec.fmt, "Preference")
 
@@ -1744,14 +1753,23 @@ def _open_manual_draft(query: Mapping[str, str]) -> dict[str, Any]:
         **payload["shell"]["texts"],
         "changesLabel": "저장 전 변경",
     }
+    place = _scenario_place(session)
     payload["dropped"] = (
-        MANUAL_DROPPED_TEXT.format(
-            place=_scenario_place(session), count=dropped, particle=_object(f"{dropped}개")
+        dropped_text.format(
+            place=place,
+            direction=direction_particle(place),
+            count=dropped,
+            particle=_object(f"{dropped}개"),
         )
         if dropped
         else None
     )
     return payload
+
+
+def _draft_scenario(item: GridDraft) -> str:
+    """초안이 선 설비 시나리오 — 열쇠 글의 둘째 마디(`_open_manual_draft`)."""
+    return item.handle.key.target.split("/")[1]
 
 
 def _object(word: str) -> str:
@@ -1773,7 +1791,7 @@ def manual_draft_source(user: str, tab: str) -> tuple[str, str] | None:
     with item.lock:
         if not change_counts(item.draft)[0]:
             return None
-        return item.handle.key.target.split("/")[1], item.revision_id
+        return _draft_scenario(item), item.revision_id
 
 
 def manual_cells_lost(session: EquipmentSession, value_hash: str | None) -> bool:
@@ -1851,7 +1869,7 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
             for month in months:
                 value = merged.iloc[position][str(month)]
                 cells[(process, month)] = None if _blank(value) else float(value)
-        scenario_id = item.handle.key.target.split("/")[1]
+        scenario_id = _draft_scenario(item)
         expected = item.content_token
     if scenario_id != session.scenario_id:
         raise ViewError(409, "stale", grid_drafts.STALE_NOTICE)

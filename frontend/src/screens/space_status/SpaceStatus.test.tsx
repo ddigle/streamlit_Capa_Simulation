@@ -600,7 +600,7 @@ describe('Space 현황 화면', () => {
     fireEvent.pointerLeave(open, { pointerType: 'mouse' })
     fireEvent.click(open)
     await waitFor(() => expect(notices.some((notice) => notice.code === 'SP-SWITCH' && notice.kind === 'success')).toBe(true))
-    expect(requested.some((line) => line.includes('POST') && line.includes('/equipment-scenarios/edits/discard'))).toBe(true)
+    expect(requested.some((line) => line.includes('POST') && line.includes('/equipment-scenarios/edits/discard?scenario=S1'))).toBe(true)
   })
 
   it('배치 편집을 켠 채 그 사이 잠긴 쌍 — 편집기 창구가 잠김 까닭을 실으면 편집을 끄고 보기로 다시 받는다', async () => {
