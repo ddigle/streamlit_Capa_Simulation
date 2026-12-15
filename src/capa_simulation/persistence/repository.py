@@ -1984,16 +1984,27 @@ class DuckDBScenarioRepository:
         견주지 않으므로 옛 리비전을 일부러 불러와도 그때 본 최신이 지금과 같으면 지난다. 내용
         견주기(`skip_unchanged`)보다 먼저다. None 이면 대조하지 않는다(공식버전 자동 갱신 · 시험).
 
-        `skip_unchanged` 면 쓰기 잠금 안에서 그 시나리오의 최신 리비전과 내용을 견줘, 같으면
-        아무것도 쓰지 않고 `RevisionUnchanged` 를 올린다(사이드바 「신규 리비전 저장」 — 2026-11-01
-        개선 I5). 최신이 아닌 옛 리비전을 불러와 그대로 저장해도 최신과 내용이 다르면 새
-        리비전이다(옛 내용을 최신으로 되살리는 저장). 기본은 견주지 않는다 — 공식버전 자동
-        갱신·시험처럼 화면 밖에서 부르는 길은 그대로다.
+        `skip_unchanged` 면 그 시나리오의 최신 리비전과 내용을 견줘, 같으면 아무것도 쓰지 않고
+        `RevisionUnchanged` 를 올린다(사이드바 「신규 리비전 저장」 — 2026-11-01 개선 I5). 최신이
+        아닌 옛 리비전을 불러와 그대로 저장해도 최신과 내용이 다르면 새 리비전이다(옛 내용을
+        최신으로 되살리는 저장). 견주기는 쓰기 잠금 **밖에서** 하고(`_unchanged_verdict`) 잠금
+        안에서는 견준 리비전이 아직 최신인지만 본다 — 그 사이 최신이 바뀌었으면 잠금 안에서 다시
+        견준다. 기본은 견주지 않는다 — 공식버전 자동 갱신·시험처럼 화면 밖에서 부르는 길은 그대로다.
         """
         require_tables(revision_tables, tuple(REVISION_TABLES), "리비전")
         revision_label = required_text(revision_name, "리비전명")
         reference_hash = hash_tables(revision_tables, tuple(REVISION_TABLES))
         revision_id = str(uuid4())
+        verdict = (
+            self._unchanged_verdict(
+                scenario_id,
+                reference_hash=reference_hash,
+                preset=preset,
+                virtual_products=virtual_products,
+            )
+            if skip_unchanged
+            else None
+        )
 
         with self._write_transaction() as connection:
             row = connection.execute(
@@ -2036,13 +2047,16 @@ class DuckDBScenarioRepository:
                     )
             validate_preset_processes(preset, revision_tables["RQ_REQB"])
             if skip_unchanged and active_revision_id:
-                same_no = _same_revision_content(
-                    connection,
-                    str(active_revision_id),
-                    reference_hash=reference_hash,
-                    preset=preset,
-                    virtual_products=virtual_products,
-                )
+                if verdict is not None and verdict[0] == str(active_revision_id):
+                    same_no = verdict[1]
+                else:
+                    same_no = _same_revision_content(
+                        connection,
+                        str(active_revision_id),
+                        reference_hash=reference_hash,
+                        preset=preset,
+                        virtual_products=virtual_products,
+                    )
                 if same_no is not None:
                     raise RevisionUnchanged(same_no)
             self._insert_revision(
@@ -2068,6 +2082,46 @@ class DuckDBScenarioRepository:
             )
 
         return self.load_revision(revision_id)
+
+    def _unchanged_verdict(
+        self,
+        scenario_id: str,
+        *,
+        reference_hash: str,
+        preset: ScenarioPreset,
+        virtual_products: Sequence[Mapping[str, str]],
+    ) -> tuple[str, int | None] | None:
+        """쓰기 잠금 밖에서 지금 최신 리비전과 내용을 견준다 — (견준 리비전 id, 같으면 그 번호).
+
+        견주기는 저장된 지문이 다르면 최신 리비전 14표를 다시 읽고 지문을 짓는다. 잠금 안에서 하면
+        그동안 모든 세션의 저장 · VOC · 동기화 스냅샷이 줄을 선다. 리비전 내용(14표 · 프리셋 · 가상
+        제품 이력)은 쓴 뒤 바뀌지 않으므로, 잠금 안에서는 견준 id 가 지금 최신인지만 대조하면 같은
+        답이다(`save_revision`). 한 읽기 트랜잭션이라 최신 id 와 그 내용이 한 시점이다. 견주지
+        못하면 None 이고 예외를 내지 않는다 — 잠금 안에서 지금처럼 견주어 같은 판정 · 같은 오류를
+        낸다.
+        """
+        try:
+            with self._connect() as connection, transaction(connection):
+                row = connection.execute(
+                    """
+                    SELECT active_revision_id, status
+                    FROM app_meta.scenario
+                    WHERE scenario_id = ?
+                    """,
+                    [scenario_id],
+                ).fetchone()
+                if row is None or row[0] is None or str(row[1]) != "ACTIVE":
+                    return None
+                active = str(row[0])
+                return active, _same_revision_content(
+                    connection,
+                    active,
+                    reference_hash=reference_hash,
+                    preset=preset,
+                    virtual_products=virtual_products,
+                )
+        except Exception:  # noqa: BLE001 — 잠금 안 견주기로 물러선다(같은 판정 · 같은 오류)
+            return None
 
     def list_scenarios(self, *, include_archived: bool = False) -> list[ScenarioSummary]:
         """누적 시나리오 목록. 사용자가 지정한 순서가 있으면 그 순서를 먼저 따른다.
