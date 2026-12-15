@@ -6,6 +6,7 @@ import { useState, type Ref } from 'react'
 import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import type { Fact, ScreenPoint, UnitBox, UnitRing } from './types.ts'
+import { unitName } from './unitFind.ts'
 
 /** 접기 전 보이는 상태 줄 수. */
 export const PANEL_ROWS = 10
@@ -85,7 +86,7 @@ export function panelMarks(unit: Pick<UnitBox, 'pre' | 'exitPlan' | 'stage'>): {
   return marks
 }
 
-/** 설비를 말하는 낱말 — 범례 글 · 단계 · 테 이름 차례. 빈 것 · 거듭된 것은 뺀다(큰 지도 풍선). */
+/** 설비를 말하는 낱말 — 범례 글 · 단계 · 테 이름 차례. 빈 것 · 거듭된 것은 뺀다(큰 지도 풍선 · 화면 읽기 글). */
 export function unitWords(unit: Pick<UnitBox, 'legend' | 'stage' | 'pre' | 'exitPlan'>): string[] {
   const words = [unit.legend ?? '', unit.stage, ...panelMarks(unit).map((mark) => mark.text)].map((word) => word.trim())
   return [...new Set(words)].filter(Boolean)
@@ -119,7 +120,7 @@ export function DataPanel(props: {
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="capa-space3d-panel-head">
-        <strong className="capa-space3d-panel-name">{unit.label || unit.id}</strong>
+        <strong className="capa-space3d-panel-name">{unitName(unit)}</strong>
         {props.distance !== null ? <span className="capa-space3d-panel-distance">{distanceText(props.distance)}</span> : null}
       </div>
       <div className="capa-space3d-panel-tags">

@@ -621,6 +621,7 @@ export type MaterialKit = {
   hatch: THREE.MeshBasicMaterial
   keepOut: THREE.MeshBasicMaterial
   statusRing: THREE.MeshBasicMaterial
+  topRing: THREE.MeshBasicMaterial
   ring: THREE.MeshBasicMaterial
   palette: ScenePalette
   applyTheme(theme: ViewerTheme): void
@@ -720,6 +721,8 @@ export function createMaterialKit(theme: ViewerTheme, anisotropy: number): Mater
     hatch: decalMaterial(DECAL_LAYER.hatch, 0.34, { vertexColors: true, map: hatchTex }),
     keepOut: decalMaterial(DECAL_LAYER.hatch, 0.6, { map: keepTex }),
     statusRing: decalMaterial(DECAL_LAYER.status, 1, { vertexColors: true, toneMapped: false }),
+    // 윗면 테 — 깊이를 적지 않아 뒤이어 그리는 이름판이 늘 그 위에 선다.
+    topRing: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, depthWrite: false }),
     ring: decalMaterial(DECAL_LAYER.ring, 0.95, { color: color(palette.accent), toneMapped: false }),
     applyTheme(next: ViewerTheme) {
       palette = scenePalette(next)

@@ -4,21 +4,21 @@
 // 키는 칸 자체에 초점이 있을 때만 받는다(페이지 단축키 · 머리 조각 입력을 빼앗지 않음 — 통로로 옮긴 새 칸 · 마우스로 바꾼 보는 법은
 // 초점을 칸에 돌린다). 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
-// 큰 지도(「지도」 단추 · M · F)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누르면 닫고 칸에 초점을 돌린다. 걷기는 누른 자리(설비 ·
-// 통로는 그 앞)에 서고, 둘러보기는 보는 법 그대로 보는 곳을 그 자리로 옮겨 간다(lookAtHit). F 는 덮개 안 「설비 찾기」 칸으로 간다 — 거기서 고른 설비는
-// 걷기에서 도면에 누른 설비와 같은 길(goToUnit)로 그 앞에 선다. 찾기 칸 Esc 는 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면
-// 칸으로). 큰 지도를 연 동안 데이터 창 · 조준 점은 걷는다. 큰 지도를 눌러 닫은 뒤 곧바로 온 누름(두 번 누름의 둘째)은 지도 밑에 있던 그림 · 작은 지도를
-// 고르지 않는다.
+// 큰 지도(「지도」 단추 · M · F)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누르면 닫고 칸에 초점을 돌린다. 걷기는 그 앞(빈 바닥은 그 자리)에
+// 서고 둘러보기는 보는 법 그대로 그곳을 본다(lookAtHit). F 는 덮개 안 「설비 찾기」 칸으로 간다 — 거기서 고른 설비도 도면에 누른 설비 · 순회와 같은
+// 길(goToUnit)로 간다. 찾기 칸 Esc 는 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면 칸으로). 큰 지도를 연 동안 데이터 창 ·
+// 조준 점은 걷는다. 큰 지도를 눌러 닫은 뒤 곧바로 온 누름(두 번 누름의 둘째)은 지도 밑에 있던 그림 · 작은 지도를 고르지 않는다.
 // 둘러보기에서는 왼쪽 끌기가 돌리기, 오른쪽 · Shift 끌기가 보는 곳 옮기기이고, 발치 「전체 보기」 · 0 이 처음 맞춤으로 되돌린다(fitView). 옮겨 가기는 그리는
 // 쪽이 셈하고 이 칸의 프레임 고리가 회차마다 잇는다. 조작(머리 조각 · 지도 · 발치)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 · 발치
 // 밖에 서며 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림).
-// 순회 — 「설비 찾기」 로 거른 목록을 차례로 삼아 발치 띠(앞 · 다음 · 끝내기) · N · P · 큰 지도의 번호 설비 누름으로 하나씩 그 앞에 선다(tour.ts 셈).
+// 순회 — 「설비 찾기」 로 거른 목록을 차례로 삼아 발치 띠(앞 · 다음 · 끝내기) · N · P · 큰 지도의 번호 설비 누름으로 하나씩 간다(tour.ts 셈).
 // 층마다 이 모듈이 기억하고(새로고침이면 사라짐), 같은 층 새 답에서 빠진 설비는 차례에 남긴 채 건너뛴다. Esc 로는 끝나지 않는다.
 // 기준일(발치 ‹ 날짜 › 오늘 · `[` `]`)은 화면이 쥔 값 하나다(onAsOf — 도면 페이더와 같은 칸). 날짜 글은 곧바로 따르고, 하루 넘김은 멈춘 뒤
 // DAY_COMMIT_MS 에 마지막 날 한 번 · 날짜 판과 「오늘」 은 곧바로 보낸다. 장면은 그날 답이 오면 다시 걸고(앞 보기 없음) 자세 · 보는 법 · 큰 지도 ·
 // 순회 차례는 그대로다. 층을 옮기거나 칸이 내려가기 전에는 보내지 않은 날을 먼저 보낸다.
 // 화면 읽기 — 칸 안에 늘 서 있는 읽기 구역 한 곳(say)에, 걷기는 바라본 설비가 바뀌고 멈춘 뒤 한 번 · 둘러보기는 고르면 곧바로 이름 · 범례 ·
-// 단계 · 거리(걷기만)를 쓴다.
+// 단계 · 테 이름 · 거리(걷기만)를, 순회를 옮기면 차례와 그 설비를(멈춘 뒤 거듭 읽지 않음), 새 답으로 기준일이 바뀌면 그 날을, 찾은 설비가 없게 되면 그
+// 글을 쓴다.
 // 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-orbit · data-glide · data-drag · data-ready · data-portals · data-rings ·
 // data-units · data-info · data-map · data-asof(보이는 날) · data-asof-wait(고른 날의 답을 기다림) · data-tour(「2/5」) · data-tour-id(지금 차례 설비), 읽기 구역
 // capa-space3d-said, 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · tour — ids 빈 배열이면 끝냄 · look · fit · pan), 찾기 칸 · 목록
@@ -39,7 +39,7 @@ import type { EditorData } from '../space/bridge.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { Segmented, StButton } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
-import { DataPanel, distanceText, PANEL_EDGE_PX, panelPlace, type PanelReserve } from './DataPanel.tsx'
+import { DataPanel, distanceText, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve } from './DataPanel.tsx'
 import { DayStep } from './DayStep.tsx'
 import { floorDays, nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
@@ -48,7 +48,7 @@ import { BigMap, Minimap, PRESS_SLOP_PX } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
 import { arrivalPose, buildScene, sameFloor, unitRing } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
-import { makeTour, presentIds, tourAtId, tourMarks, tourStep, tourView, type Tour } from './tour.ts'
+import { makeTour, presentIds, tourMarks, tourStep, tourView, type Tour } from './tour.ts'
 import { TourBar } from './TourBar.tsx'
 import {
   Space3DUnavailable,
@@ -223,6 +223,7 @@ export default function Space3DView(props: Space3DViewProps) {
   const mapPressRef = useRef(Number.NEGATIVE_INFINITY)
   // 마지막에 읽은 설비 · 멈춤을 재는 읽기 시계.
   const saidIdRef = useRef<string | null>(null)
+  const saidDayRef = useRef(asOf)
   const settleRef = useRef(0)
   const propsRef = useRef(props)
   // 넘긴 날(정본 — want 는 그리기용 사본) · 보내고 답을 기다리는 날 · 하루 넘김을 모으는 시계. 시계와 내려갈 때 정리는 처음 회차의 함수를 쥐므로
@@ -259,8 +260,7 @@ export default function Space3DView(props: Space3DViewProps) {
         saidIdRef.current = id
         const item = id === null ? undefined : sceneRef.current.units.find((held) => held.id === id)
         if (!item) return
-        const words = [...new Set([item.legend, item.stage].map((word) => word?.trim() ?? '').filter(Boolean))]
-        say(SPACE3D_TEXT.said(item.label || item.id, words, hit ? distanceText(hit.distance) : null))
+        say(SPACE3D_TEXT.said(unitName(item), unitWords(item), hit ? distanceText(hit.distance) : null))
       },
       modeRef.current === 'walk' ? SAY_SETTLE_MS : 0,
     )
@@ -410,6 +410,14 @@ export default function Space3DView(props: Space3DViewProps) {
     // oxlint-disable-next-line react/set-state-in-effect -- 답이 온 때 한 번, 넘긴 날을 서버의 날로 바꾼다
     if (dayTimerRef.current === null) setWanted(null)
   }, [data, setWanted])
+
+  // 장면의 기준일이 바뀐 때 그 날을 한 번 읽는다 — 누르는 동안 앞서 가는 날짜 글 · 처음 선 날은 읽지 않는다.
+  useEffect(() => {
+    if (saidDayRef.current === asOf) return
+    saidDayRef.current = asOf
+    // oxlint-disable-next-line react/set-state-in-effect -- 답이 온 때 한 번, 읽기 구역에 그 날을 쓴다
+    if (asOf) say(SPACE3D_TEXT.saidDay(asOf))
+  }, [asOf, say])
 
   // 통로 옮김 — 보내지 않은 기준일을 먼저 보내고(닿은 층이 그 날로 선다), 덮개를 덮고 FADE_MS 뒤 한 번 청한다. 옮기지 않았다고 답하면(거짓)
   // 곧바로, 아니면 새 층이 서지 않은 채 TRAVEL_WAIT_MS 가 지나면 덮개를 걷는다(새 층이 서면 이 칸은 내려가고 새 칸이 선다).
@@ -804,23 +812,43 @@ export default function Space3DView(props: Space3DViewProps) {
     return () => stage.removeEventListener('wheel', onWheel)
   }, [])
 
-  // 걷기로 서기 — 둘러보기였으면 걷기로 바꿔 시선 데이터 창이 서게 하고, 큰 지도를 닫고 칸에 초점을 돌려 곧바로 키로 걷는다(focus 가 거짓이면
-  // 키로 누른 발치 단추에 초점을 둔다).
+  // 둘러보기에서 한 곳(지도 누름 · 찾은 설비 · 순회 설비)으로 가기 — 보는 법 · 방향각 · 고개는 그대로 두고 보는 곳을 설비 · 통로
+  // 가운데(바닥은 누른 자리)로 옮겨 간다. 설비면 둘레가 보일 만큼 다가서고 데이터 창을 세운다(그 밖은 닫음). 내 자리 표지는 걷기로 바꾸면 설 자리로
+  // 옮긴다(설 곳이 없으면 그대로).
+  const lookAtHit = useCallback(
+    (hit: MapHit, at: Vec2): void => {
+      const rect = hit.kind === 'unit' ? hit.unit.rect : null
+      const to = rect ? { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } : hit.kind === 'portal' ? hit.portal.center : at
+      viewerRef.current?.glideOrbit({ kind: 'look', x: to.x, y: to.y, ...(rect ? { close: true } : {}) }, glideMs())
+      setPicked(hit.kind === 'unit' ? hit.unit.id : null)
+      dirtyRef.current = true
+      const pose = mapPickPose(hit, at, poseRef.current, sceneRef.current)
+      if (pose) jump(pose)
+    },
+    [jump],
+  )
+
+  // 걷기에서 그 자리에 서기 — 큰 지도를 닫고 칸에 초점을 돌려 곧바로 키로 걷는다(focus 가 거짓이면 키로 누른 발치 단추에 초점을 둔다).
   const standAt = useCallback(
     (pose: Pose, focus = true) => {
-      if (modeRef.current !== 'walk') changeMode('walk')
       jump(pose)
       showMap(false)
       if (focus) boxRef.current?.focus({ preventScroll: true })
     },
-    [changeMode, jump, showMap],
+    [jump, showMap],
   )
 
-  // 설비로 가기 — 찾기 칸에서 고른 설비 · 도면에서 누른 설비 · 순회가 모두 이 길로 그 앞에 선다. 설 곳이 없으면 옮기지 않고(지도 · 친 글 그대로)
-  // 알림 한 번.
+  // 설비로 가기 — 찾기 칸에서 고른 설비 · 도면에서 누른 설비 · 순회가 모두 이 길로 간다. 둘러보기는 보는 법 그대로 그 설비를 보고, 걷기는 그 앞에
+  // 선다 — 설 곳이 없으면 옮기지 않고(지도 · 친 글 그대로) 알림 한 번.
   const goToUnit = useCallback(
     (target: UnitBox, focus = true): boolean => {
       if (travelRef.current) return false
+      if (modeRef.current === 'orbit') {
+        lookAtHit({ kind: 'unit', unit: target }, { x: target.rect.x + target.rect.w / 2, y: target.rect.y + target.rect.h / 2 })
+        showMap(false)
+        if (focus) boxRef.current?.focus({ preventScroll: true })
+        return true
+      }
       const pose = frontOfUnit(target, poseRef.current, sceneRef.current)
       if (!pose) {
         propsRef.current.onNotice('info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(target)))
@@ -829,7 +857,7 @@ export default function Space3DView(props: Space3DViewProps) {
       standAt(pose, focus)
       return true
     },
-    [standAt],
+    [lookAtHit, showMap, standAt],
   )
 
   const setTour = useCallback((next: Tour | null) => {
@@ -841,7 +869,7 @@ export default function Space3DView(props: Space3DViewProps) {
   }, [])
 
   // 순회의 그 차례로 — 차례를 맞춘 뒤 그 설비로 간다. 설 자리가 없으면 차례만 옮긴다(알림은 goToUnit). 초점은 칸으로 돌리되 발치 단추를 키로 누른
-  // 때만 그 단추에 둔다(「지도」 단추와 같음).
+  // 때만 그 단추에 둔다(「지도」 단추와 같음). 옮길 때마다 차례와 설비를 읽고, 간 설비는 읽은 것으로 적어 멈춘 뒤 거듭 읽지 않는다.
   const goStop = useCallback(
     (index: number) => {
       const held = tourRef.current
@@ -850,9 +878,11 @@ export default function Space3DView(props: Space3DViewProps) {
       if (!target) return
       const focus = pointerPickRef.current || !footRef.current?.contains(document.activeElement)
       setTour({ ...held, at: index })
-      if (!goToUnit(target, focus) && focus) boxRef.current?.focus({ preventScroll: true })
+      if (goToUnit(target, focus)) saidIdRef.current = target.id
+      else if (focus) boxRef.current?.focus({ preventScroll: true })
+      say(SPACE3D_TEXT.saidTour(index + 1, held.ids.length, unitName(target), unitWords(target)))
     },
-    [goToUnit, setTour],
+    [goToUnit, say, setTour],
   )
 
   const stepTour = useCallback(
@@ -990,29 +1020,16 @@ export default function Space3DView(props: Space3DViewProps) {
     [doublePress, jump],
   )
 
-  // 둘러보기에서 지도의 한 곳으로 가기 — 보는 법 · 방향각 · 고개는 그대로 두고 보는 곳을 설비 · 통로 가운데(바닥은 누른 자리)로 옮겨 간다. 설비면
-  // 둘레가 보일 만큼 다가서고 데이터 창을 세운다(그 밖은 닫음). 내 자리 표지는 걷기로 바꾸면 설 자리로 옮긴다(설 곳이 없으면 그대로).
-  const lookAtHit = useCallback(
-    (hit: MapHit, at: Vec2): void => {
-      const rect = hit.kind === 'unit' ? hit.unit.rect : null
-      const to = rect ? { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } : hit.kind === 'portal' ? hit.portal.center : at
-      viewerRef.current?.glideOrbit({ kind: 'look', x: to.x, y: to.y, ...(rect ? { close: true } : {}) }, glideMs())
-      setPicked(hit.kind === 'unit' ? hit.unit.id : null)
-      dirtyRef.current = true
-      const pose = mapPickPose(hit, at, poseRef.current, sceneRef.current)
-      if (pose) jump(pose)
-    },
-    [jump],
-  )
-
-  // 큰 지도 누름 — 순회 설비면 차례를 그 번호로 맞춘다. 둘러보기는 그곳을 보고(lookAtHit), 걷기는 그 자리(설비 · 통로는 그 앞)에 서서 곧바로 키로
-  // 걷는다. 지도를 닫고 칸에 초점을 돌린다. 걷기에서 설 곳이 없으면 지도를 연 채 둔다.
+  // 큰 지도 누름 — 설비는 goToUnit(순회에 든 설비면 그 차례로 — goStop)으로, 통로 · 빈 바닥은 둘러보기면 그곳을 보고(lookAtHit) 걷기면 그 자리(통로는 그
+  // 앞)에 선다. 지도를 닫고 칸에 초점을 돌린다. 걷기에서 설 곳이 없으면 지도를 연 채 둔다.
   const onBigPick = useCallback(
     (x: number, y: number, hit: MapHit) => {
       if (travelRef.current) return
       if (hit.kind === 'unit') {
-        const held = tourRef.current
-        if (held?.ids.includes(hit.unit.id)) setTour(tourAtId(held, hit.unit.id))
+        const at = tourRef.current?.ids.indexOf(hit.unit.id) ?? -1
+        if (at >= 0) goStop(at)
+        else goToUnit(hit.unit)
+        return
       }
       if (modeRef.current === 'orbit') {
         lookAtHit(hit, { x, y })
@@ -1020,17 +1037,13 @@ export default function Space3DView(props: Space3DViewProps) {
         boxRef.current?.focus({ preventScroll: true })
         return
       }
-      if (hit.kind === 'unit') {
-        goToUnit(hit.unit)
-        return
-      }
       const pose = mapPickPose(hit, { x, y }, poseRef.current, sceneRef.current)
       if (pose) standAt(pose)
     },
-    [goToUnit, lookAtHit, setTour, showMap, standAt],
+    [goStop, goToUnit, lookAtHit, showMap, standAt],
   )
 
-  const mapFind = useMemo(() => ({ inputRef: findInputRef, onGo: goToUnit, onTour: startTour }), [goToUnit, startTour])
+  const mapFind = useMemo(() => ({ inputRef: findInputRef, onGo: goToUnit, onTour: startTour, onSay: say }), [goToUnit, say, startTour])
   const present = useMemo(() => presentIds(scene.units), [scene])
   const view = useMemo(() => (tour ? tourView(tour, present) : null), [tour, present])
   const marks = useMemo(() => (tour ? tourMarks(tour, present) : undefined), [tour, present])

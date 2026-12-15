@@ -19,6 +19,8 @@ import {
   RING_GAP_M,
   STATUS_RING_GAP_M,
   STATUS_RING_W_M,
+  TOP_RING_SHARE,
+  TOP_RING_W_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
@@ -70,6 +72,7 @@ import {
   signText,
   statusStrips,
   topOrder,
+  topStrips,
   triggerReach,
   unitSlots,
   walkFov,
@@ -690,6 +693,29 @@ describe('설비 테 · 반입 전 상자', () => {
     expect(outs.pre).toEqual([])
     const grown = (d: number) => (rect.w + d * 2) * (rect.h + d * 2)
     expect(strips.reduce((sum, strip) => sum + area(strip.rect), 0)).toBeCloseTo(grown(far) - grown(STATUS_RING_GAP_M), 9)
+  })
+
+  it('반출/이설 예정의 윗면 테는 상자 안쪽 둘레에 바닥 테와 같은 세 줄로 서고, 짧은 변이 작으면 폭이 준다', () => {
+    const inner = (box: Rect, d: number) => (box.w - d * 2) * (box.h - d * 2)
+    for (const [box, width, gap] of [
+      [{ x: 10, y: 20, w: 6, h: 4 }, TOP_RING_W_M, STATUS_RING_GAP_M],
+      [{ x: 0, y: 0, w: 3, h: 1.2 }, 1.2 * TOP_RING_SHARE, STATUS_RING_GAP_M],
+      [{ x: 0, y: 0, w: 0.1, h: 4 }, 0.1 * TOP_RING_SHARE, 0.1 * 0.05],
+    ] as const) {
+      const strips = topStrips(box, 'exit')
+      for (const { rect: r } of strips) {
+        expect(r.w).toBeGreaterThan(0)
+        expect(r.h).toBeGreaterThan(0)
+        expect(Math.min(r.x - box.x, r.y - box.y, box.x + box.w - r.x - r.w, box.y + box.h - r.y - r.h)).toBeGreaterThanOrEqual(gap - 1e-9)
+      }
+      strips.forEach((a, i) => strips.slice(i + 1).forEach((b) => expect(overlap(a.rect, b.rect)).toBeLessThan(1e-9)))
+      const sum = (tone: string) => strips.filter((strip) => strip.tone === tone).reduce((held, strip) => held + area(strip.rect), 0)
+      expect(sum('exit') + sum('outline')).toBeCloseTo(inner(box, gap) - inner(box, gap + width), 9)
+      expect(sum('exit')).toBeCloseTo(inner(box, gap + width / 6) - inner(box, gap + (width * 5) / 6), 9)
+      expect(sum('exit')).toBeGreaterThan(sum('outline'))
+    }
+    expect(topStrips({ x: 10, y: 20, w: 6, h: 4 }, 'pre')).toEqual([])
+    expect(topStrips({ x: 10, y: 20, w: 6, h: 4 }, null)).toEqual([])
   })
 
   it('반입 전은 네 모서리 칸을 늘 채운 점선이라 띠 넓이보다 좁다', () => {

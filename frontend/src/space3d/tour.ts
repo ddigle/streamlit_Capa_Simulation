@@ -35,12 +35,6 @@ export function tourStep(tour: Tour, present: ReadonlySet<string>, dir: 1 | -1):
   return null
 }
 
-/** 지금 차례를 그 설비로 맞춘 순회 — 차례에 없는 설비면 그대로. */
-export function tourAtId(tour: Tour, id: string): Tour {
-  const at = tour.ids.indexOf(id)
-  return at < 0 || at === tour.at ? tour : { ...tour, at }
-}
-
 /** 순회 띠 값 — 몇 번째(n) / 모두(m) · 지금 차례 설비와 그것이 장면에 없는가(gone) · 없는 설비 이름들 · 앞 · 다음으로 갈 수 있는가. */
 export type TourView = { n: number; m: number; id: string; name: string; gone: boolean; missing: string[]; canPrev: boolean; canNext: boolean }
 

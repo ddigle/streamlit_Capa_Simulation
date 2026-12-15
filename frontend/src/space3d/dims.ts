@@ -121,6 +121,10 @@ export const RING_WIDTH_M = 0.14
 export const STATUS_RING_GAP_M = 0.04
 /** 설비 테 띠 폭 — 반출/이설 예정 두 겹은 짙은 테두리 1/4 · 노랑 1/2 · 짙은 테두리 1/4(0.03 · 0.06 · 0.03)로 나눈다. */
 export const STATUS_RING_W_M = 0.12
+/** 둘러보기에서만 그리는 반출/이설 예정 윗면 테 띠 폭 — 층 전체를 담은 첫 화면에서도 노랑이 보일 만큼 넓고, 짧은 변의 TOP_RING_SHARE 를 넘지 않는다. 짙은
+ * 테두리 1/6 · 노랑 2/3 · 짙은 테두리 1/6 으로 나눈다(임의 값). */
+export const TOP_RING_W_M = 0.72
+export const TOP_RING_SHARE = 0.18
 /** 반입 전 바닥 점선의 마디 · 틈. */
 export const PRE_DASH_M = 0.45
 export const PRE_GAP_M = 0.25

@@ -924,6 +924,34 @@ describe('3D 설비 찾기', () => {
     expect(made.notices).toEqual([])
   })
 
+  it('둘러보기에서 찾아 고르면 보는 법 그대로 그 설비를 보고(다가섬) 데이터 창이 뜨며, 지도를 닫고 칸에 초점을 돌린다 — 설 자리가 없는 설비도 본다', async () => {
+    const made = await ready()
+    const { view, box, notices } = made
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    const glides = () => hold.made[0]?.glides.map(([goal]) => goal)
+    const look = ({ rect }: UnitBox) => ({ kind: 'look', x: rect.x + rect.w / 2, y: rect.y + rect.h / 2, close: true })
+    const input = openMap(made)
+    type(input, '공정')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(box().dataset['map']).toBeUndefined()
+    expect(document.activeElement).toBe(box())
+    expect(glides()).toEqual([look(SECOND)])
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(SECOND.id)
+    expect(box().dataset['pose']).toBe(poseText(frontOfUnit(SECOND, SCENE_1F.spawn, SCENE_1F) as Pose))
+    hold.noStand = FIRST.id
+    const again = openMap(made)
+    type(again, '공정')
+    const row = rows(made)[0]
+    if (!row) throw new Error('후보가 없다')
+    fireEvent.click(row)
+    expect(glides()).toEqual([look(SECOND), look(FIRST)])
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(FIRST.id)
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(notices).toEqual([])
+  })
+
   it('한글 조합 중에 친 Enter · ↓ · Esc 는 고르지도 짚지도 닫지도 않는다', async () => {
     const made = await ready()
     const input = openMap(made)
@@ -1388,14 +1416,31 @@ describe('3D 순회', () => {
     const made = await touring({ onTravel: () => false })
     const { view, box, send } = made
     fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    const glides = () => hold.made[0]?.glides.map(([goal]) => goal)
+    const look = (id: string) => {
+      const { rect } = inScene(id)
+      return { kind: 'look', x: rect.x + rect.w / 2, y: rect.y + rect.h / 2, close: true }
+    }
     key(box(), 'KeyN')
     expect(at(made)[0]).toBe('2/3')
-    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(STOPS[1]))
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(glides()).toEqual([look(STOPS[1])])
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(STOPS[1])
     openMap(made)
     expect(box().dataset['map']).toBe('1')
     key(box(), 'KeyN')
     expect(box().dataset['map']).toBeUndefined()
     expect(at(made)).toEqual(['3/3', STOPS[2]])
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(glides()).toEqual([look(STOPS[1]), look(STOPS[2])])
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(STOPS[2])
+    openMap(made)
+    clickPlan(made, inScene(STOPS[0]))
+    expect(at(made)).toEqual(['1/3', STOPS[0]])
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(glides()?.at(-1)).toEqual(look(STOPS[0]))
+    key(box(), 'KeyN')
+    key(box(), 'KeyN')
     fireEvent.keyDown(box(), { key: 'Escape', code: 'Escape' })
     fireEvent.keyDown(box(), { key: 'Escape', code: 'Escape' })
     expect(at(made)[0]).toBe('3/3')
@@ -2495,6 +2540,8 @@ describe('3D 화면 읽기 · 누름', () => {
 
 describe('3D 보기 도우미', () => {
   it('화면 읽기 글 — 이름 · 낱말들 · 거리를 가운뎃점으로 잇고, 거리가 없으면 끝이 빠진다', () => {
+    expect(SPACE3D_TEXT.saidDay('2026-12-15')).toBe('기준일 2026-12-15')
+    expect(SPACE3D_TEXT.saidTour(2, 5, 'DEMO-EQ-02', ['그룹 A', '가용'])).toBe('순회 2 / 5 · DEMO-EQ-02 · 그룹 A · 가용')
     expect(SPACE3D_TEXT.said('DEMO-EQ-01', ['그룹 A', '가용'], '3 m')).toBe('DEMO-EQ-01 · 그룹 A · 가용 · 3 m')
     expect(SPACE3D_TEXT.said('DEMO-EQ-01', ['그룹 A', '가용'], null)).toBe('DEMO-EQ-01 · 그룹 A · 가용')
   })
@@ -3295,6 +3342,10 @@ describe('3D 기준일', () => {
 })
 
 describe('3D 이음', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   const STOPS = ['DEMO-EQ-01', DEMO_IDS.exitUnit, 'DEMO-EQ-07'] as const
 
   /** 순회가 선 채 큰 지도를 연 칸 — 기준일 칸도 선다. answer 는 같은 층의 새 답이다. */
@@ -3311,15 +3362,109 @@ describe('3D 이음', () => {
     return { ...made, answer, plan }
   }
 
-  it('큰 지도를 연 때 Tab 차례는 「지도」 → 풍선 → 찾기 칸 → 「순회 시작」 → 순회 띠 → 기준일이다', async () => {
+  it('칸에 초점을 둔 채 `]` 로 날을 넘기면 답이 온 뒤 그 날을, N 으로 순회를 옮기면 차례와 설비를 한 번 읽는다 — 멈춘 뒤 거듭 읽지 않고, 같은 설비로 다시 가면 다시 읽는다', async () => {
+    const { view, box, answer, plan } = await mountJoined()
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    act(() => box().focus())
+    const region = view.getByTestId('capa-space3d-said')
+    const line = (index: number, id: string) => SPACE3D_TEXT.saidTour(index, STOPS.length, unitName(unitOf(SCENE_1F, id)), unitWords(unitOf(SCENE_1F, id)))
+    expect(region.textContent).toBe(line(1, STOPS[0]))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+    wait(2 * SAY_SETTLE_MS)
+    expect(region.textContent).toBe(line(1, STOPS[0]))
+
+    fireEvent.keyDown(box(), { code: 'BracketRight', key: ']' })
+    wait(DAY_COMMIT_MS)
+    expect(box().dataset['asof']).toBe('2026-12-15')
+    expect(region.textContent).toBe(line(1, STOPS[0]))
+    answer('2026-12-15')
+    expect(region.textContent).toBe(SPACE3D_TEXT.saidDay('2026-12-15'))
+    wait(2 * SAY_SETTLE_MS)
+    expect(region.textContent).toBe(SPACE3D_TEXT.saidDay('2026-12-15'))
+    fireEvent.keyDown(box(), { code: 'KeyN', key: 'n' })
+    expect(region.textContent).toBe(line(2, STOPS[1]))
+    expect(region.textContent).toBe('순회 2 / 3 · DEMO-EQ-06 · 그룹 B · 가용 · 반출/이설 예정')
+    // 같은 날의 새 답(색 기준)은 읽지 않는다.
+    answer('2026-12-15')
+    wait(2 * SAY_SETTLE_MS)
+    expect(region.textContent).toBe(line(2, STOPS[1]))
+
+    // 큰 지도에서 지금 차례 설비를 다시 누르면 같은 글을 비웠다 다시 쓴다.
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    const { rect } = unitOf(SCENE_1F, STOPS[1])
+    press(plan(), bigMapPoint(SCENE_1F, rect.x + rect.w / 2, rect.y + rect.h / 2))
+    expect(region.textContent).toBe('')
+    wait(0)
+    expect(region.textContent).toBe(line(2, STOPS[1]))
+    wait(2 * SAY_SETTLE_MS)
+    expect(region.textContent).toBe(line(2, STOPS[1]))
+
+    // 둘러보기에서 옮겨도 고른 설비 읽기가 순회 글을 덮지 않는다.
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    wait(2 * SAY_SETTLE_MS)
+    fireEvent.keyDown(box(), { code: 'KeyN', key: 'n' })
+    wait(2 * SAY_SETTLE_MS)
+    expect(region.textContent).toBe(line(3, STOPS[2]))
+    expect(view.getByTestId('capa-space3d-said')).toBe(region)
+  })
+
+  it('설 자리가 없어 차례만 옮긴 순회도 차례를 읽고, 그 설비를 바라본 것으로 치지 않는다', async () => {
+    const { view, box, send } = await mountJoined()
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    const region = view.getByTestId('capa-space3d-said')
+    hold.noStand = STOPS[1]
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+    wait(2 * SAY_SETTLE_MS)
+    fireEvent.keyDown(box(), { code: 'KeyN', key: 'n' })
+    expect(region.textContent).toContain('순회 2 / 3 · DEMO-EQ-06')
+    hold.noStand = null
+    send({ act: 'pose', ...(frontOfUnit(unitOf(SCENE_1F, STOPS[1]), SCENE_1F.spawn, SCENE_1F) as Pose) })
+    wait(SAY_SETTLE_MS)
+    expect(region.textContent).toMatch(/^DEMO-EQ-06 · 그룹 B · 가용 · 반출\/이설 예정 · .+ m$/)
+  })
+
+  it('처음 선 날 · 화면이 숨었다 돌아온 같은 날은 읽지 않고, 찾기 칸에 친 글로 설비가 없게 되면 「결과 없음」 을 한 번 읽는다', async () => {
+    const data = demoFloor1FData()
+    const props: Space3DViewProps = { data, floors: DEMO_FLOORS, theme: 'light', arrivalFrom: null, onTravel: () => undefined, onNotice: () => undefined, onUnavailable: () => undefined, onAsOf: () => undefined }
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <Space3DView {...props} />
+      </Activity>
+    )
+    const view = render(page('visible'))
+    const box = () => view.getByTestId('capa-space3d')
+    const said = () => view.getByTestId('capa-space3d-said').textContent
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    expect(said()).not.toContain('기준일')
+    view.rerender(page('hidden'))
+    view.rerender(page('visible'))
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    expect(said()).not.toContain('기준일')
+
+    fireEvent.keyDown(box(), { code: 'KeyF', key: 'f' })
+    const input = view.getByTestId('capa-space3d-find')
+    fireEvent.change(input, { target: { value: 'EQ-0' } })
+    expect(said()).not.toBe(SPACE3D_TEXT.findNone)
+    fireEvent.change(input, { target: { value: 'EQ-0없음' } })
+    expect(said()).toBe(SPACE3D_TEXT.findNone)
+    // 없는 채로 더 쳐도 다시 비우고 쓰지 않는다.
+    fireEvent.change(input, { target: { value: 'EQ-0없음ㅁ' } })
+    expect(said()).toBe(SPACE3D_TEXT.findNone)
+  })
+
+  it('큰 지도를 연 때 Tab 차례는 「지도」 → 풍선 → 찾기 칸 → 「순회 시작」 → 순회 띠 → 기준일 → 「전체 보기」(둘러보기만)다', async () => {
     const { view, box, answer } = await mountJoined()
     answer('2027-03-01')
-    const stops = [...box().querySelectorAll<HTMLElement>('button, input, [tabindex]')].filter(
-      (node) => !node.closest('dialog') && node.tabIndex >= 0 && !node.matches(':disabled'),
-    )
-    const from = stops.indexOf(view.getByTestId('capa-space3d-map-toggle'))
+    const stops = () => {
+      const all = [...box().querySelectorAll<HTMLElement>('button, input, [tabindex]')].filter(
+        (node) => !node.closest('dialog') && node.tabIndex >= 0 && !node.matches(':disabled'),
+      )
+      return all.slice(all.indexOf(view.getByTestId('capa-space3d-map-toggle')))
+    }
     const bar = view.getByTestId('capa-space3d-tour')
-    expect(stops.slice(from)).toEqual([
+    const walking = [
       view.getByTestId('capa-space3d-map-toggle'),
       box().querySelector('.capa-space3d-head [data-help]'),
       view.getByTestId('capa-space3d-find'),
@@ -3333,7 +3478,10 @@ describe('3D 이음', () => {
       view.getByTestId('capa-space3d-day-field').querySelector('.capa-date-field'),
       view.getByTestId('capa-space3d-day-next'),
       view.getByTestId('capa-space3d-day-today'),
-    ])
+    ]
+    expect(stops()).toEqual(walking)
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    expect(stops()).toEqual([...walking, view.getByTestId('capa-space3d-fit')])
   })
 
   it('큰 지도에 마우스를 멈춰 둔 채 날을 넘기고 순회를 끝내면 풍선의 테 이름 · 차례 번호가 함께 따른다', async () => {

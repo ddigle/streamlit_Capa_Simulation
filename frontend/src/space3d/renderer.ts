@@ -1,6 +1,6 @@
 // Purpose: 3D 보기 그리는 쪽 — 장면 모형(FloorScene)을 three 로 세워 걷기 · 둘러보기 카메라로 그리고, 시선 강조 · 화면 자리 · 누름 고르기 · 풀기를 맡는다(createViewer).
 // 꼴은 반도체 클린룸 라인 디지털 트윈을 본보기로 한다 — 격자 무늬 에폭시 바닥, 판넬 벽과 걸레받이, FFU 천장과 조명 띠, 콘크리트 기둥,
-// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
+// 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테와 둘러보기의 윗면 두 겹 테), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
 // 베이 · 도형 · 글자). 둘러보기는 천장을 걷고 벽을 낮춘 돌하우스다. 정적인 것은 재료마다 한 기하로 묶고(묶음 짓개 Batch — 합친 기하와
 // 같다) 설비는 InstancedMesh 라 그리기 부름 수가 설비 수를 따라 늘지 않는다. 좌표 · 방향 규약은 types.ts · motion.ts 와 같다
 // (X = 도면 x, Z = 도면 y, Y 위, 눈길 = lookDirection). 둘러보기가 보는 곳은 층 가운데에서 바닥 사각 안 어디로든 옮길 수 있다(밀기 ·
@@ -43,6 +43,8 @@ import {
   SLAT_M,
   STATUS_RING_GAP_M,
   STATUS_RING_W_M,
+  TOP_RING_SHARE,
+  TOP_RING_W_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
@@ -83,6 +85,7 @@ import {
   type ViewerTheme,
   type ViewMode,
 } from './types.ts'
+import { unitName } from './unitFind.ts'
 
 /** 프레임이 이 ms 를 넘는 것이 이 수만큼 이어지면 DPR 1 로 낮춘다. 이보다 긴 틈은 멈췄다 돌아온 것이라 세지 않는다. */
 export const SLOW_FRAME_MS = 34
@@ -418,7 +421,7 @@ export function dashSpans(length: number, dash: number, gap: number): Array<[num
 
 export type StatusStrip = { rect: Rect; tone: 'pre' | 'exit' | 'outline' }
 
-/** 상자에서 near ~ far 만큼 떨어진 둘레 띠의 네 조각(가로 둘은 모서리까지, 세로 둘은 그 사이 — 서로 겹치지 않음). */
+/** 상자에서 near ~ far 만큼 떨어진(음수면 상자 안쪽) 둘레 띠의 네 조각(가로 둘은 모서리까지, 세로 둘은 그 사이 — 서로 겹치지 않음). */
 function aroundRect(rect: Rect, near: number, far: number): Rect[] {
   const width = far - near
   const x0 = rect.x - far
@@ -432,6 +435,28 @@ function aroundRect(rect: Rect, near: number, far: number): Rect[] {
   ]
 }
 
+/** 반출/이설 예정의 두 겹 테 — near ~ far 띠를 바깥부터 짙은 테두리(폭 line) · 노랑 · 짙은 테두리(폭 line) 세 줄로 나눈다. */
+function exitRing(rect: Rect, near: number, far: number, line: number): StatusStrip[] {
+  const bands = [
+    ['outline', far - line, far],
+    ['exit', near + line, far - line],
+    ['outline', near, near + line],
+  ] as const
+  return bands.flatMap(([tone, from, to]) => aroundRect(rect, from, to).map((strip) => ({ rect: strip, tone })))
+}
+
+/**
+ * 반출/이설 예정 상자의 윗면 조각 — 윗면 안쪽 둘레에 바닥 테와 같은 두 겹 테(위에서 볼 때 바닥 테는 가늘고 앞줄 상자에 가린다). 모서리 선 · 강조색 선이
+ * 남게 가장자리에서 조금 떼고, 짧은 변이 작은 상자는 폭 · 틈을 함께 줄인다. 다른 설비는 없다(반입 전은 상자 자체가 다르다).
+ */
+export function topStrips(rect: Rect, ring: UnitRing | null): StatusStrip[] {
+  if (ring !== 'exit') return []
+  const short = Math.min(rect.w, rect.h)
+  const gap = Math.min(STATUS_RING_GAP_M, short * 0.05)
+  const width = Math.min(TOP_RING_W_M, short * TOP_RING_SHARE)
+  return exitRing(rect, -gap - width, -gap, width / 6)
+}
+
 /**
  * 설비 테의 바닥 조각 — 상자 변에서 STATUS_RING_GAP_M 떨어진 폭 STATUS_RING_W_M 띠. 반입 전은 네 모서리 칸을 늘 채운 점선 한 겹,
  * 반출/이설 예정은 바깥부터 짙은 테두리 · 노랑 · 짙은 테두리 세 줄(노랑 · 짙은 테두리 두 겹)이다. 조각끼리 겹치지 않는다.
@@ -440,15 +465,7 @@ export function statusStrips(rect: Rect, ring: UnitRing | null): StatusStrip[] {
   if (!ring) return []
   const near = STATUS_RING_GAP_M
   const far = near + STATUS_RING_W_M
-  if (ring === 'exit') {
-    const line = STATUS_RING_W_M / 4
-    const bands = [
-      ['outline', far - line, far],
-      ['exit', near + line, far - line],
-      ['outline', near, near + line],
-    ] as const
-    return bands.flatMap(([tone, from, to]) => aroundRect(rect, from, to).map((strip) => ({ rect: strip, tone })))
-  }
+  if (ring === 'exit') return exitRing(rect, near, far, STATUS_RING_W_M / 4)
   const w = STATUS_RING_W_M
   const left = rect.x - far
   const right = rect.x + rect.w + near
@@ -1121,6 +1138,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     lampsOff.count = towered.length * 2
     lamps.count = towered.length
     const status = new Batch(true)
+    const tops = new Batch(true)
     const statusTone = { pre: linear(palette.ringPre), exit: linear(palette.ringExit), outline: linear(palette.ringExitOutline) }
     const edgePos: number[] = []
     const edgeCol: number[] = []
@@ -1147,6 +1165,9 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
       }
       for (const strip of statusStrips(r, unitRing(u))) {
         status.floor(rectCorners(strip.rect.x, strip.rect.y, strip.rect.x + strip.rect.w, strip.rect.y + strip.rect.h), 0.011, statusTone[strip.tone])
+      }
+      for (const strip of topStrips(r, unitRing(u))) {
+        tops.floor(rectCorners(strip.rect.x, strip.rect.y, strip.rect.x + strip.rect.w, strip.rect.y + strip.rect.h), h + 0.006, statusTone[strip.tone])
       }
       // 모서리 선 — 상자 12 줄(바닥 받침 위부터).
       const e = 0.004
@@ -1217,6 +1238,8 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
     for (const mesh of [poles, lampsOff, lamps]) mesh.visible = towered.length > 0
     for (const mesh of [bodies, ghosts]) if (mesh) pickables.push(mesh)
     addMesh(status, kit.statusRing, root, DECAL_LAYER.status)
+    // 걷기에서는 눈높이보다 낮은 보관 설비의 윗면이 보이므로 둘러보기 묶음에만 둔다. 상자 · 모서리 선 뒤, 이름판 앞에 그린다.
+    addMesh(tops, kit.topRing, orbitOnly, 1)
 
     const edgeGeo = new THREE.BufferGeometry()
     edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePos, 3))
@@ -1231,7 +1254,7 @@ function buildWorld(scene: FloorScene, kit: MaterialKit, maxTexture: number, ani
   }
 
   // 글자판 — 설비 이름판(윗면 + 옆면 넷) · 바닥 글 · 영역 꼬리표.
-  const plateEntries: LabelEntry[] = units.map((u) => ({ text: u.label || u.id, style: 'plate', color: parseHex(u.fill, palette.plateInk) }))
+  const plateEntries: LabelEntry[] = units.map((u) => ({ text: unitName(u), style: 'plate', color: parseHex(u.fill, palette.plateInk) }))
   if (plateEntries.length > 0) {
     const atlas = buildLabelAtlas(plateEntries, maxTexture, palette, anisotropy)
     placeAtlas(atlas, root, disposables, (batch, i, uv) => {

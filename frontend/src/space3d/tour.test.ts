@@ -1,7 +1,7 @@
 // Purpose: 시험 — 3D 점검 순회 셈(tour.ts): 차례 짓기 · 있는 것만 건너뛰는 앞 · 다음 · 띠 값과 없는 설비 · 번호 설비로 맞춤 · 큰 지도 번호 고르기.
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
-import { makeTour, presentIds, tourAtId, tourDots, TOUR_DOT_MIN_PX, TOUR_MIN, tourMarks, tourSpot, tourStep, tourView, type Tour, type TourDot } from './tour.ts'
+import { makeTour, presentIds, tourDots, TOUR_DOT_MIN_PX, TOUR_MIN, tourMarks, tourSpot, tourStep, tourView, type Tour, type TourDot } from './tour.ts'
 import type { UnitBox } from './types.ts'
 
 function unit(id: string, label = id): UnitBox {
@@ -81,11 +81,6 @@ describe('3D 점검 순회 셈', () => {
       { id: 'D', n: 4, current: false },
     ])
     expect(tourMarks(tour(1), new Set(['A'])).some((mark) => mark.current)).toBe(false)
-  })
-
-  it('번호 설비를 누르면 그 차례로 맞추고, 차례에 없는 설비면 그대로 둔다', () => {
-    expect(tourAtId(tour(0), 'C').at).toBe(2)
-    expect(tourAtId(tour(1), 'Z')).toEqual(tour(1))
   })
 
   it('작게 그려진 설비와 이름(제 설비 · 이웃)을 덮는 자리에는 지금 차례 번호만 찍고, 지금 차례를 맨 끝에 둔다', () => {
