@@ -9,10 +9,12 @@
 
 from __future__ import annotations
 
+import random
 from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import pytest
 from test_equipment_layout_overlay_repository import _grouped
 from test_equipment_scenario_repository import _migrated, _request, _seeded, _session
 from test_shortening_progress import LG, _frame, _real
@@ -123,7 +125,7 @@ def test_a_swap_a_chain_and_a_new_unit_under_the_old_name_are_told_apart() -> No
     assert _links(_ledger(A="1", B="2"), _ledger(B="1", C="2")) == {"A": "B", "B": "C"}
     again = unit_lineage(_ledger(A="1"), _ledger(B="1", A="9"))
     assert dict(again.links) == {"A": "B"}
-    assert "A" not in again.heirs, "새 A 는 그때 없던 호기다"
+    assert dict(again.origins) == {"B": "A"}, "새 A 는 그때 없던 호기다"
 
 
 def test_a_key_that_is_gone_leaves_the_name_to_pair_as_before() -> None:
@@ -164,6 +166,21 @@ def test_a_single_unit_split_into_modules_under_its_name_stays_linked() -> None:
     assert dict(unit_lineage(_ledger(APW1="1"), modules).links) == {"APW1": "APW1"}
     renamed: UnitLedger = (("APW2A", "APW2", "1"), ("APW2B", "APW2", "9"))
     assert dict(unit_lineage(_ledger(APW1="1"), renamed).links) == {"APW1": "APW2"}
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_one_unit_now_comes_from_one_unit_then(seed: int) -> None:
+    """묶음이 어떻게 섞여도 지금 호기 하나에 잇는 그때 호기는 하나다 — 뒤집은 지도(`origins`)가 그때
+    이름을 잃지 않는다."""
+    rng = random.Random(seed)
+
+    def ledger() -> UnitLedger:
+        keys = rng.sample(range(14), 10)
+        return tuple((f"M{key}", rng.choice("ABCDE"), str(key)) for key in keys)
+
+    lineage = unit_lineage(ledger(), ledger())
+    assert len(lineage.origins) == len(lineage.links)
+    assert {then: now for now, then in lineage.origins.items()} == dict(lineage.links)
 
 
 def test_without_either_ledger_there_is_nothing_to_link() -> None:

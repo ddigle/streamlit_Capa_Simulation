@@ -672,6 +672,33 @@ def test_swapped_and_chained_names_follow_the_unit_not_the_name() -> None:
     assert (rows["A"]["상태"], rows["A"][BASELINE_UNIT_COLUMN]) == (PROGRESS_NEW, None)
 
 
+def test_a_renamed_unit_that_was_not_pulled_then_still_shows_its_old_name() -> None:
+    """기준선 때는 당기지 않던 호기가 이름이 바뀐 뒤 「신규 필요」 로 섰다 — 그때 있던 호기임을 키로
+    아니 그때 이름을 채운다. 빈 칸은 이름이 그대로인 호기와 그때 없던 호기뿐이고, 요약과 의심 공정은
+    이름을 채우든 아니든 같다."""
+    need, secure = date(2027, 3, 1), date(2027, 3, 11)
+    current = _frame([_real(LG, name, need, secure) for name in ("B", "C", "NEW")])
+    rows = compare_progress(
+        _frame([]),
+        current,
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"A": "1", "C": "3"}, {"B": "1", "C": "3", "NEW": "9"}),
+    )
+    found = _by_unit(rows, LG)
+    assert {row["상태"] for row in found.values()} == {PROGRESS_NEW}
+    assert {unit: row[BASELINE_UNIT_COLUMN] for unit, row in found.items()} == {
+        "B": "A",
+        "C": None,
+        "NEW": None,
+    }
+    frame = progress_export_frame(rows, level=1.1, processes=[LG]).set_index("호기")
+    assert frame.at["B", BASELINE_UNIT_COLUMN] == "A"
+    plain = compare_progress(_frame([]), current, current_processes=[LG], today=TODAY)
+    assert summarize_progress(rows) == summarize_progress(plain)
+    assert rename_suspects(rows) == rename_suspects(plain) == ()
+
+
 def test_a_removed_unit_whose_name_was_taken_keeps_its_own_row() -> None:
     """B 를 지우고 A 를 B 로 바꿨다 — 과거 줄 둘이 같은 이름으로 모여도 하나가 덮이지 않는다."""
     need = date(2027, 3, 1)

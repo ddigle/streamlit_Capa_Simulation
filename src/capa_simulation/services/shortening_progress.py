@@ -113,7 +113,8 @@ PROGRESS_LAPSED = "필요 시점 지남"
 PROGRESS_REBASED = "기준 바뀜"
 
 BASELINE_UNIT_COLUMN = "기준선 호기"
-"""과거 시점의 이름 — 이름이 바뀐 호기를 이은 행만 채운다(그 밖은 None)."""
+"""과거 시점의 이름 — 그때도 있던 호기의 이름이 바뀐 행만 채운다(그때는 당기지 않던 `신규 필요` 도.
+그 밖은 None)."""
 
 KNOWN_UNIT_COLUMN = "같은 호기 확인"
 """과거와 지금 공통 대장에 같은 호기가 있음을 호기 키로 안 행(참/거짓). 이름 바꿈 의심
@@ -441,13 +442,15 @@ def _row(
     assert either is not None
     kind = str(either["구분"])
     shortened = kind == KIND_SHORTENED
-    then = str(past["호기"]) if shortened and past is not None else None
-    if then is None:
-        name = str(either["호기"])
-        known = shortened and name in lineage.heirs
-    else:
-        name = lineage.links.get(then, then)
-        known = then in lineage.links
+    # 그때 줄이 없는 당긴 호기(신규 필요)도 그때 있던 호기면 그때 이름을 안다 — 빈 칸은 「이름이
+    # 그대로」 거나 「같은 호기인지 모름」 이다.
+    then: str | None = None
+    if shortened and past is not None:
+        then = str(past["호기"])
+    elif shortened:
+        then = lineage.origins.get(str(either["호기"]))
+    known = then is not None and then in lineage.links
+    name = str(either["호기"]) if then is None else lineage.links.get(then, then)
     past_need, current_need = _need(past), _need(current)
     past_secure, current_secure = _secure(past), _secure(current)
     past_days, current_days = _days(past), _days(current)

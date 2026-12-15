@@ -29,10 +29,11 @@ import pandas as pd
 import pytest
 import test_web_required_shortening as base
 from asgi_driver import http
+from test_shortening_progress import LG, _frame, _lineage, _real
 from test_web_required_shortening import DAY, VIEW, _blocks, _get
 
 from capa_simulation import settings
-from capa_simulation.api import qual_deadline_tool
+from capa_simulation.api import qual_deadline_tool, shortening_progress_view
 from capa_simulation.components.upeh_assumption_controls import NOT_APPLIED_HELP, NOT_APPLIED_MARK
 from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 from capa_simulation.persistence.equipment_repository import (
@@ -54,6 +55,7 @@ from capa_simulation.services.shortening_baseline import (
     ShorteningBaselineDraft,
     normalize_baseline_units,
 )
+from capa_simulation.services.shortening_progress import compare_progress
 
 TOOL = "/api/v1/tools/qual-deadline"
 
@@ -509,3 +511,27 @@ def test_saving_while_comparing_on_another_basis_freezes_the_shown_plan(host: An
         load_shortening_baseline(database, saved.baseline_id).summary.schedule_basis
         == "설비 마스터"
     )
+
+
+def test_a_renamed_unit_that_is_newly_needed_has_the_mark_too() -> None:
+    """기준선 때는 당기지 않던 호기가 이름이 바뀐 뒤 「신규 필요」 로 섰다 — 표지가 없으면 이름이
+    그대로라는 뜻으로 읽히므로 이 줄도 「이름 바꿈」 과 그때 이름 풍선이 선다."""
+    need, secure = date(2027, 3, 1), date(2027, 3, 11)
+    rows = compare_progress(
+        _frame([]),
+        _frame([_real(LG, "EQ-31", need, secure), _real(LG, "EQ-32", need, secure)]),
+        current_processes=[LG],
+        today=date(2027, 2, 1),
+        lineage=_lineage({"EQ-07": "1", "EQ-32": "2"}, {"EQ-31": "1", "EQ-32": "2"}),
+    )
+    new, same = shortening_progress_view.units(rows, [202702, 202703], today=date(2027, 2, 1))[
+        "rows"
+    ]
+    assert (new["name"], new["badge"]["text"], new["renamed"]) == (
+        "EQ-31",
+        "신규 필요",
+        "이름 바꿈",
+    )
+    assert new["title"].startswith("EQ-31 · 기준선 때 이름 EQ-07 · 상태 신규 필요")
+    assert (same["name"], same["renamed"]) == ("EQ-32", None)
+    assert "기준선 때 이름" not in same["title"]

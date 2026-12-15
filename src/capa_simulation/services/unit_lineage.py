@@ -46,14 +46,15 @@ class UnitLineage:
     """캐시 키에 실을 글 — 두 리비전 id(내용은 불변). 이을 것이 없으면 빈 글."""
 
     @cached_property
-    def heirs(self) -> frozenset[str]:
-        """그때도 있던 지금 호기(이은 쪽)."""
-        return frozenset(self.links.values())
+    def origins(self) -> Mapping[str, str]:
+        """지금 호기 → 그때 이름(`links` 를 뒤집은 것 — 지금 호기 하나에 그때 호기 하나뿐이다).
+        그때도 있던 지금 호기만 든다."""
+        return {now: then for then, now in self.links.items()}
 
     def displaced(self, unit: str) -> bool:
         """이을 근거가 없는 그때 호기인데 그 이름을 지금은 그때의 다른 호기가 쓴다(B 를 지우고 A 를
         B 로 바꿈) — 이름이 같아도 같은 호기가 아니다."""
-        return unit not in self.links and unit in self.heirs
+        return unit not in self.links and unit in self.origins
 
     def covers(self, units: Iterable[str]) -> bool:
         """지금 호기가 모두 이 대장의 것인가 — 다른 리비전으로 낸 표(남이 막 저장한 사이 · 합성
