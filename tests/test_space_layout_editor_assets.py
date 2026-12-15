@@ -1752,3 +1752,99 @@ def test_opening_a_floor_asks_first_while_a_floor_draft_would_be_lost() -> None:
     ask = body.index("window.confirm(OPEN_CONFIRM.replace('{target}', item.link))")
     sent = "setTriggerValue('navigate', { epoch: S.epoch, target: item.link, discard })"
     assert body.index("const discard = Boolean(OPEN_CONFIRM)") < ask < body.index(sent)
+
+
+def _js(start: str, end: str) -> str:
+    """편집기 글에서 `start` 부터 그 뒤 첫 `end` 앞까지."""
+    begin = JS.index(start)
+    return JS[begin : JS.index(end, begin)]
+
+
+def test_a_changed_judgement_reaches_every_place_that_decides_to_repaint() -> None:
+    """색 기준 「설비 상태」 · 「효율 차이」 의 호기 판정(`live`)은 네 자리에 함께 있어야 한다 —
+    받은 값 읽기(`unitLook`) · 바뀌었나(`sameLook`) · 다시 칠할까(`paintUnit` 의 부호) ·
+    풍선(`unitTip`). 하나라도 빠지면 다시 받은 답에 칠이나 풍선이 옛 상태로 남는다. 겹쳐 숨긴 반입
+    예정의 예외(`coveredBy` — `layer`)와는 잇지 않는다."""
+    assert "live: liveOf(raw.live)" in _js("const unitLook = (raw) => ({", "const readUnit")
+    same = _js("const sameLook = (o, n) =>", "\n\n")
+    assert "JSON.stringify(o.live || null) === JSON.stringify(n.live || null)" in same
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    code = next(line for line in paint.splitlines() if "const code = " in line)
+    for part in (
+        "LIVE ?",
+        "item.live.code",
+        "item.live.hatch",
+        "item.live.watch",
+        "item.live.text",
+    ):
+        assert part in code, part
+    assert "item.live.lines" in _js("const unitTip = (item) => {", "const sameGeometry")
+    assert "live" not in _js("function coveredBy(", "// </view-cover>")
+
+
+def test_judgement_parts_are_built_in_one_place_and_the_scale_is_measured_once() -> None:
+    """판정 부품(빗금 길 · 글자)은 `syncLive` 만 만든다 — 다른 색 기준의 도면 · 배치 편집 · 지금
+    앱의 DOM 이 그대로인 까닭이다. `paintUnit` 은 배율을 재지 않는다(큰 층에서 호기마다 화면 배치를
+    다시 셈하지 않게) — `position` 은 이미 잰 값을, `paintUnits` 는 한 번 잰 값을 준다."""
+    sync = _js("function syncLive(group, item, measure) {", "// ---")
+    for made in ("class: 'sle-live-hatch' }", "class: 'sle-live-text' }"):
+        assert sync.count(made) == 1, made
+    # 인쇄는 떠 낸 사본에 다시 짓는다 — 화면 부품이 아니다.
+    screen = JS[: JS.index("function printDrawing(")]
+    assert screen.count("'sle-live-hatch'") == 1 and screen.count("'sle-live-text'") == 1
+    assert "sle-live" not in HTML
+    assert sync.index("return") < sync.index("measure()")
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    assert "syncLive(" not in paint and "unitsPerPx(" not in paint
+    units = _js("function paintUnits(ids) {", "function paintAsOf(")
+    assert "const measure = () => upp || (upp = unitsPerPx())" in units
+    assert "if (wasCode !== group.__paint) syncLive(group, item, measure)" in units
+    assert "syncLive(group, item, () => upp)" in _js(
+        "function position(", "function unitLabelSize("
+    )
+
+
+def test_the_made_up_data_sign_lives_on_the_stage_and_in_the_legend_only() -> None:
+    """「가상 데이터」 표지는 무대 오른쪽 아래 모서리 하나와 범례 첫 줄이다 — 도면만 잘라 찍어도
+    남고, 누름이 지나가 밑의 호기를 고른다. 판정은 보기에서만 읽는다(배치 편집에 잘못 실려도 그리지
+    않는다)."""
+    assert "const LIVE = VIEW && data.live" in JS
+    assert HTML.count("sle-virtual") == 1
+    stage = HTML[
+        HTML.index('<div class="sle-stage">') : HTML.index('<div class="sle-split is-right')
+    ]
+    assert '<b class="sle-virtual" hidden></b>' in stage
+    assert "host.querySelectorAll('.sle-stage > .sle-virtual')" in JS
+    assert "mark.className = 'sle-virtual'" in _js("function drawLegend() {", "// ---")
+    assert "display: none" in _rule(".sle-virtual[hidden]")
+    corner = _rule(".sle-stage > .sle-virtual")
+    for part in ("position: absolute", "right:", "bottom:", "pointer-events: none"):
+        assert part in corner, part
+    assert "position: relative" in _rule(".sle-stage")
+
+
+def test_the_stop_hatch_takes_the_letter_colour_only_under_the_new_bases() -> None:
+    """짙은 면(「고장」 · 「−6% 아래」) 위에서 기본 정지 빗금은 묻힌다 — 새 색 기준에서만 그 상자
+    글자색 무늬를 쓴다. 다른 색 기준은 기본 무늬 그대로이고, 끄면 글자색 무늬를 걷는다."""
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    assert "LIVE && st.stopped ? stopHatch(look.ink) : 'url(#sle-unit-hatch)'" in paint
+    calls = [line.strip() for line in JS.splitlines() if "stopHatch(" in line]
+    assert len(calls) == 3, calls
+    drawing = _js("function printDrawing(", "function printDocument(")
+    used = drawing.index("stopHatch(")
+    assert drawing.rindex("!LIVE) continue", 0, used) < used
+    assert (
+        """if (!LIVE) for (const node of host.querySelectorAll('pattern[id^="sle-unit-hatch-"]'))"""
+        in JS
+    )
+    made = _js("function stopHatch(ink, root = svg) {", "\n  }\n")
+    assert "cloneNode(true)" in made and "style.stroke = ink" in made
+
+
+def test_the_fab_block_tip_marks_only_the_judgement_line_as_made_up() -> None:
+    """FAB 전체 층 블록 풍선은 셋째 줄(「들여다볼 설비 8대」) 뒤에만 「(가상 데이터)」 를 붙인다 —
+    배치 대수 · 점유율은 실제 값이다."""
+    tip = _js("const blockTip = (item) => {", "const hasSize")
+    assert "part === stats.short && LIVE_MARK ? `${part}(${LIVE_MARK})` : part" in tip
+    words = _js("const liveWords = (live) =>", "\n")
+    assert "`${live.name}${LIVE_MARK ? `(${LIVE_MARK})` : ''}`" in words

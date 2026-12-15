@@ -109,6 +109,28 @@ export default function (component) {
   host.classList.toggle('is-pinned', ASOF_PINNED)
   const SHORT_BADGES = ASOF_PINNED && Array.isArray(data.shortBadges) ? data.shortBadges : []
   const SHORT_LAYERS = new Set(['s', 'm', 'l', 'x'])
+  // 색 기준 「설비 상태」 · 「효율 차이」 의 호기 판정(`items[].live` — 파이썬 `_clean_live`) — 면 · 글자색은 `fill` · `ink` 로 온다. 모르는
+  // 부호는 버린다. `layer` 와 따로 둔다 — 겹친 반입 예정 숨김(`coveredBy`)의 예외가 아니다.
+  const LIVE_CODES = new Set(['run', 'idle', 'down', 'pm', 'unknown', 'low2', 'low1', 'mid', 'high1', 'high2', 'none'])
+  const liveOf = (raw) => {
+    if (!raw || typeof raw !== 'object' || !LIVE_CODES.has(raw.code)) return null
+    return {
+      code: raw.code, name: String(raw.name || ''), text: typeof raw.text === 'string' ? raw.text : '', hatch: raw.hatch === true,
+      watch: raw.watch === 'low' || raw.watch === 'high' ? raw.watch : '',
+      lines: (Array.isArray(raw.lines) ? raw.lines : []).filter((line) => Array.isArray(line) && line.length === 2).map(([name, value]) => [String(name), String(value)]),
+    }
+  }
+  // 도면 전체의 판정 머리(`data.live`) — 표지 글(「가상 데이터」, 실제 원천이면 빈 글)과 짧은 줄들. 무대 오른쪽 아래 표지(층 · FAB) ·
+  // 범례 첫 줄 · 풍선 · 인쇄 제목 칸이 이 값 하나를 읽는다.
+  const LIVE = VIEW && data.live && typeof data.live === 'object' ? data.live : null
+  const LIVE_MARK = LIVE && typeof LIVE.mark === 'string' ? LIVE.mark : ''
+  const LIVE_NOTES = LIVE && Array.isArray(LIVE.notes) ? LIVE.notes.filter((note) => typeof note === 'string' && note) : []
+  for (const node of host.querySelectorAll('.sle-stage > .sle-virtual')) {
+    node.hidden = !LIVE_MARK
+    node.textContent = LIVE_MARK
+  }
+  // 새 색 기준을 끈 회차 — 글자색 정지 빗금 무늬(`stopHatch`)를 걷는다. 이 회차에 모든 호기의 면이 바뀌어 기본 무늬로 다시 칠한다.
+  if (!LIVE) for (const node of host.querySelectorAll('pattern[id^="sle-unit-hatch-"]')) node.remove()
   const FADER = VIEW && !FAB && !ASOF_PINNED && Boolean(TODAY && RANGE.min && RANGE.max && RANGE.min <= TODAY && TODAY <= RANGE.max)
   const PINNED = (!VIEW && !FAB) || ASOF_PINNED
   // 키로 옮긴 기준일은 멈춘 뒤 이만큼 지나 한 번 보낸다(누를 때마다 회차를 돌리지 않게).
@@ -222,6 +244,12 @@ export default function (component) {
   const BADGE_SUB_PX = 9.5
   const BADGE_PAD_PX = 5
   const BADGE_GAP_PX = 3
+  // 들여다볼 설비 테의 굵기(화면 px) — 상자 짧은 변의 0.15 배, 2 ~ 4px(좁은 창에서 면을 다 덮지 않게).
+  const WATCH_PX = [2, 4]
+  // 판정 빗금의 선 사이(칸).
+  const LIVE_HATCH_STEP = 1.2
+  // 종이에서 들여다볼 테의 굵기 — 이름이 상자를 거의 채우므로 화면보다 가늘다.
+  const PRINT_WATCH_PX = 2
   // 호기 이름표의 가장 작은 크기(화면 px) — 이보다 작으면 숨긴다(밀집 층, 확대하면 다시 보인다).
   const UNIT_LABEL_MIN_PX = 7
   const fontInk = (item) => (item.fontColor && markColors[item.fontColor] ? `var(--sle-mark-text-${item.fontColor})` : '')
@@ -2550,6 +2578,122 @@ export default function (component) {
     }
   }
 
+  // <live-text>
+  // 상태 · 차이 글자의 자리(화면 px — 상자 왼쪽 위가 0). 이름표가 서 있으면(name > 0) 이름은 그 자리 그대로이고 글자는 이름 아래
+  // 띠에, 이름이 숨은 배율에서는 상자 가운데다. 가운데 글자가 위 모서리 표식(「!」 오른쪽 · 비가동 왼쪽)에 닿으면 옆으로 비킨 자리와
+  // 표식 아래 띠 가운데 글자가 더 커지는 쪽을 쓴다. 7px 아래면 null(면 · 범례 · 풍선이 말한다).
+  const LIVE_MIN_PX = 7
+  const LIVE_MAX_PX = 12
+  function liveSpot({ w, h, em, name, flag, offline, rim, cap }) {
+    const r = Math.min(7, w * 0.3, h * 0.3)
+    const mark = r < 3 ? 0 : r * 2 + 1.5
+    const left = offline ? mark : 0
+    const right = flag ? mark : 0
+    const fit = (x0, x1, y0, y1) => ({
+      px: Math.min((x1 - x0 - 3) / Math.max(em, 0.5), (y1 - y0) * 0.86, h * 0.46, cap, LIVE_MAX_PX), x: (x0 + x1) / 2, y: (y0 + y1) / 2,
+    })
+    const spots = name > 0
+      ? [fit(rim, w - rim, h / 2 + name * 0.6, h - rim)]
+      : left || right
+        ? [fit(rim + left, w - rim - right, rim, h - rim), fit(rim, w - rim, Math.max(mark, rim), h - rim)]
+        : [fit(rim, w - rim, rim, h - rim)]
+    const best = spots.reduce((a, b) => (b.px > a.px + 0.25 ? b : a))
+    return best.px >= LIVE_MIN_PX ? best : null
+  }
+  // 값을 다 믿을 수 없는 상자(상태 모름 · 판정 안 함 · 모델 섞어 견줌)의 빗금 길 — 상자 안에서 자른 선들의 `d`(칸 단위). 정지 중
+  // 빗금(`#sle-unit-hatch`)과 반대로 왼쪽 위에서 오른쪽 아래로 기운다. 가운데 선은 비워 글자(「?」)가 선 위에 서지 않는다.
+  function liveHatch(x0, top0, w0, h0, step) {
+    // 선 굵기만큼 안으로 들인다 — 크게 키웠을 때 선 끝이 상자 밖으로 나오지 않는다.
+    const inset = step * 0.1
+    const [x, top, w, h] = [x0 + inset, top0 + inset, w0 - inset * 2, h0 - inset * 2]
+    const gap = step * Math.SQRT2
+    const mid = x + w / 2 - (top + h / 2)
+    const half = Math.floor((w + h) / 2 / gap + 0.5)
+    const out = []
+    for (let k = -half; k < half; k += 1) {
+      const c = mid + (k + 0.5) * gap
+      const a = Math.max(x, top + c)
+      const b = Math.min(x + w, top + h + c)
+      if (b - a > 0.05) out.push(`M${a.toFixed(3)} ${(a - c).toFixed(3)}L${b.toFixed(3)} ${(b - c).toFixed(3)}`)
+    }
+    return out.join('')
+  }
+  // </live-text>
+
+  // 정지 빗금 무늬 — 새 색 기준의 면 위에서는 그 상자 글자색 선이다(기본 선 색은 짙은 면에 묻힌다). 글자색이 검정 · 흰색뿐이라
+  // 무늬도 둘까지이고 처음 쓸 때 짓는다. root 는 무늬를 둘 도면(인쇄는 떠 낸 사본)이다.
+  function stopHatch(ink, root = svg) {
+    const id = `sle-unit-hatch-${ink.slice(1).toLowerCase()}`
+    if (!root.querySelector(`#${id}`)) {
+      const pattern = root.querySelector('#sle-unit-hatch').cloneNode(true)
+      pattern.id = id
+      pattern.firstElementChild.style.stroke = ink
+      root.querySelector('defs').append(pattern)
+    }
+    return `url(#${id})`
+  }
+  // 판정(`item.live`)의 글자 · 빗금 · 들여다볼 테 굵기를 이 상자에 맞춘다. 부품은 빗금 · 글 · 들여다볼 테가 있는 호기에만 그때 만들고
+  // 그 판정이 걷히면 부품째 걷는다 — 다른 색 기준의 도면은 DOM 이 그대로다. 글자 · 빗금 색은 면의 글자색이고, 빗금 위 글자는 면 색
+  // 테를 둘러 선과 떼어 놓는다. 배율은 부르는 쪽이 재어 준다(`measure`) — 호기마다 다시 재면 그때마다 화면 배치를 새로 셈하게 된다.
+  function syncLive(group, item, measure) {
+    const parts = group.__parts
+    const live = item.live
+    const marked = Boolean(live && (live.hatch || live.text || live.watch))
+    if (!parts || (!marked && !parts.liveText)) return
+    const upp = measure()
+    if (!parts.liveText) {
+      parts.liveHatch = el('path', { class: 'sle-live-hatch' })
+      parts.liveText = el('text', { class: 'sle-live-text' })
+      parts.hatch.before(parts.liveHatch)
+      parts.arrival.after(parts.liveText)
+    }
+    const top = svgTop(item)
+    const hatch = Boolean(live && live.hatch)
+    parts.liveHatch.style.display = hatch ? '' : 'none'
+    group.classList.toggle('is-hatched', hatch)
+    if (hatch) {
+      group.style.setProperty('--live-fill', item.fill)
+      parts.liveHatch.setAttribute('d', liveHatch(item.x, top, item.w, item.h, LIVE_HATCH_STEP))
+      parts.liveHatch.style.stroke = item.ink
+    }
+    const watch = group.classList.contains('is-watch')
+    const ring = Math.min(WATCH_PX[1], Math.max(WATCH_PX[0], (Math.min(item.w, item.h) / upp) * 0.15))
+    if (watch) group.style.setProperty('--watch-w', `${ring.toFixed(2)}px`)
+    else group.style.removeProperty('--watch-w')
+    const exit = group.classList.contains('is-exitplan')
+    // 테는 상자 바깥에 두른다 — 이름이 상자 폭을 거의 채워 안쪽에 두르면 첫 글자 · 끝 글자가 가린다. 노랑 테와 겹치면 가장자리 그대로.
+    const grow = watch && !exit ? (ring / 2) * upp : 0
+    const around = (node, gap) => setBox(node, item.x - gap, top - gap, item.w + gap * 2, item.h + gap * 2)
+    for (const node of [parts.ringOut, parts.ring]) around(node, grow)
+    // 고른 호기 후광 · 필터 테는 굵은 테 밖으로 그만큼 더 띄운다.
+    around(parts.halo, HALO_GAP_PX * upp + grow * 2)
+    const filterRing = group.querySelector('.sle-filter-ring')
+    if (filterRing) around(filterRing, FILTER_GAP_PX * upp + grow * 2)
+    if (!marked) {
+      // 빗금 · 글 · 테가 모두 걷힌 호기 — 테 · 후광 틈을 되돌린 뒤 부품을 치운다.
+      parts.liveHatch.remove()
+      parts.liveText.remove()
+      delete parts.liveHatch
+      delete parts.liveText
+      group.style.removeProperty('--live-fill')
+      return
+    }
+    const label = group.querySelector('.sle-label')
+    const spot = live && live.text ? liveSpot({
+      w: item.w / upp, h: item.h / upp, em: labelEm(live.text) * 1.06,
+      name: label.style.display === 'none' ? 0 : Number(label.getAttribute('font-size')) / upp,
+      flag: group.classList.contains('has-flag'), offline: group.classList.contains('is-offline'),
+      rim: exit ? (watch ? ring / 2 + 2.25 : 2.5) : watch ? 1.25 : 0, cap: 14 * textScale(1 / upp),
+    }) : null
+    parts.liveText.style.display = spot ? '' : 'none'
+    if (!spot) return
+    if (parts.liveText.textContent !== live.text) parts.liveText.textContent = live.text
+    parts.liveText.setAttribute('x', item.x + spot.x * upp)
+    parts.liveText.setAttribute('y', top + spot.y * upp)
+    parts.liveText.setAttribute('font-size', spot.px * upp)
+    parts.liveText.style.fill = item.ink
+  }
+
   // ---------------------------------------------------------------- 공식과 견주기(층 상세 보기, 순수 함수)
   // 파이썬 `services/layout_overlay.layout_compare` 가 낸 재료(`data.compare` — epoch 밖)를 그릴 꼴로 바꾼다(설계 8-3). 점선 상자
   // (`ghosts` — 기준 쪽 자리)는 꼬리표가 없으면 지금 상자(boxOf)와 가운데끼리 가는 선으로 잇고, 꼬리표가 있으면 상자 왼쪽 위에
@@ -3289,6 +3433,8 @@ export default function (component) {
   // 정지만 적힌 「정지 예정」이면 도면 이탈 날짜를 이름에 붙이고, 「정지」·「보관 설비」·「운영 비가동」이면
   // 정지 중·보관·운영 비가동 낱말을 뺀다. 상태 이름은 파이썬이 쥔 기준일(S.dataAsOf)의 것이다 — 페이더로 다른 날을
   // 보는 동안에는 이름 뒤에 「(그날 기준)」을 달고 이름으로 낱말을 빼지 않는다(판정 낱말은 지금 칠한 날의 것).
+  // 판정 한 마디 — 「고장(가상 데이터)」 · 「−14% · 들여다볼 설비(가상 데이터)」(앞의 글은 서버가 다 짓는다). 자세한 줄(`live.lines`)은 풍선에만 선다.
+  const liveWords = (live) => `${live.name}${LIVE_MARK ? `(${LIVE_MARK})` : ''}`
   function unitWords(item) {
     const named = item.stage || ''
     if (!VIEW) return { stage: named, words: '' }
@@ -3296,7 +3442,7 @@ export default function (component) {
     const stage = current ? named : ''
     const st = unitState(item, S.asOf)
     const exitNamed = st.exitPlan && (stage === '반출/이설 예정' || (stage === '정지 예정' && !item.stopOn))
-    const words = []
+    const words = item.live ? [liveWords(item.live)] : []
     if (!st.real) words.push('반입 전(실물 없음)', arrivalTipWords(item.arrivalPlan, item.arrivalDelayed))
     if (st.exitPlan && !exitNamed) words.push(`반출/이설 예정 ${item.exitOn}`)
     if (st.stopped && stage !== '정지') words.push('정지 중')
@@ -3405,12 +3551,13 @@ export default function (component) {
     // 켠 동안은 단축 줄(`stats.short` — 비활성 층에는 오지 않는다)이 붙는다.
     if (blockOff(item)) return [blockHead(item), '비활성', blockOff(item), stats.placed, stats.unplaced, stats.layout].filter(Boolean).join(' · ')
     const parts = [blockHead(item), stats.placed, stats.unplaced, stats.occupancy, stats.short, stats.layout].filter(Boolean)
+      .map((part) => (part === stats.short && LIVE_MARK ? `${part}(${LIVE_MARK})` : part))
     return parts.join(' · ') + (opensFloor(item) ? ' · 누르면 열기' : '')
   }
   const hasSize = (item) => Number.isFinite(item.w) && item.w > 0 && Number.isFinite(item.h) && item.h > 0
   const unitTip = (item) => {
     const { stage, words } = unitWords(item)
-    return `${item.label} · ${stage}${words ? ` · ${words}` : ''}${item.detail ? ` · ${item.detail}` : ''}${item.group ? ` · Main 설비 ${item.group}` : ''}${item.arrived ? ' · 다른 층에서 옴' : ''}`
+    return `${item.label} · ${stage}${words ? ` · ${words}` : ''}${item.detail ? ` · ${item.detail}` : ''}${item.group ? ` · Main 설비 ${item.group}` : ''}${item.arrived ? ' · 다른 층에서 옴' : ''}${item.live ? item.live.lines.filter(([, value]) => value !== item.live.name).map(([name, value]) => `\n${name} ${value}`).join('') : ''}`
   }
   const sameGeometry = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
   const sameNumber = (p, q) => p === q || (Number.isNaN(p) && Number.isNaN(q))
@@ -4344,6 +4491,7 @@ export default function (component) {
         const gap = FILTER_GAP_PX * upp
         setBox(ring, item.x - gap, top - gap, item.w + gap * 2, item.h + gap * 2)
       }
+      syncLive(group, item, () => upp)
     } else {
       drawMark(group, item, top)
     }
@@ -4743,13 +4891,14 @@ export default function (component) {
   // 면·글자 색과 보기 화면의 의미 class 를 기준일로 다시 정한다. 의미 class 는 보기 화면에만 단다 — 편집 화면은
   // 채우기만 같은 규칙이고 테·덧표시를 그리지 않는다. 테는 실물 없음(is-pre)이 반출/이설 예정(is-exitplan)을 이긴다.
   // 판정·색을 한 글자 부호로 모아 지난 칠과 같으면 DOM 을 건드리지 않는다 — 페이더를 끄는 프레임마다 모든 호기를
-  // 부르지만 실제로 바뀐 상자만 고친다.
+  // 부르지만 실제로 바뀐 상자만 고친다. 판정 부품(`syncLive`)은 여기서 만지지 않는다 — 바로 뒤의 `position` 이나 `paintUnits` 가
+  // 맞춘다(화면 배율을 호기마다 재지 않게).
   function paintUnit(group, item) {
     const st = unitState(item, S.asOf)
     const look = unitColors(item, st)
     // 층 상세 보기에서 그날 보이는 호기와 겹친 반입 예정 호기는 숨긴다(`coveredBy`). 숨긴 호기의 몫은 요약 줄에 센다.
     const covered = VIEW && !FAB && coveredAt(item, st)
-    const code = `${look.fill}|${look.ink}|${+st.visible}${+st.real}${+st.exitPlan}${+st.stopped}${+st.flag}${+st.offline}${+covered}|${item.layer || ''}${+Boolean(item.dim)}|${item.arrivalPlan || ''}${+Boolean(item.arrivalDelayed)}`
+    const code = `${look.fill}|${look.ink}|${+st.visible}${+st.real}${+st.exitPlan}${+st.stopped}${+st.flag}${+st.offline}${+covered}|${item.layer || ''}${+Boolean(item.dim)}|${item.arrivalPlan || ''}${+Boolean(item.arrivalDelayed)}|${LIVE ? 'L' : ''}${item.live ? `${item.live.code}${+item.live.hatch}${item.live.watch}${item.live.text}` : ''}`
     group.__visible = st.visible && !covered
     if (covered) S.covered.set(item.id, item.share)
     else S.covered.delete(item.id)
@@ -4763,11 +4912,13 @@ export default function (component) {
     group.classList.toggle('is-pre', !st.real)
     group.classList.toggle('is-exitplan', st.real && st.exitPlan)
     group.classList.toggle('is-stopped', st.stopped)
+    group.__parts.hatch.setAttribute('fill', LIVE && st.stopped ? stopHatch(look.ink) : 'url(#sle-unit-hatch)')
     group.classList.toggle('has-flag', st.flag)
     group.classList.toggle('is-offline', st.offline)
     // 「필요 단축」 — 표시된 호기·흐릴 호기(파이썬이 정해 보낸다 — 공정 칩 논리는 JS 에 없다).
     group.classList.toggle('is-layer', Boolean(item.layer))
     group.classList.toggle('is-dim', Boolean(item.dim))
+    group.classList.toggle('is-watch', st.real && Boolean(item.live && item.live.watch))
     syncArrival(group, item)
   }
 
@@ -5095,6 +5246,9 @@ export default function (component) {
   // 크기(`position`)는 건드리지 않는다. 숨김이 바뀐 때만 겹침을 다시 센다.
   function paintUnits(ids) {
     const flipped = []
+    // 배율은 판정 부품을 맞출 호기가 있을 때 한 번만 잰다.
+    let upp = 0
+    const measure = () => upp || (upp = unitsPerPx())
     // 반입 일정을 쓰는 동안 묶음 모듈의 칠(반입 전 · 후 · 반입 일정)이 바뀌면 묶음 날짜 자리(한 번 · 모듈마다)도 다시 정한다.
     let arrivalTurned = false
     const paintOne = (id) => {
@@ -5104,6 +5258,7 @@ export default function (component) {
       const was = group.__visible
       const wasCode = group.__paint
       paintUnit(group, item)
+      if (wasCode !== group.__paint) syncLive(group, item, measure)
       if (was !== group.__visible) flipped.push(id)
       else if (ARRIVAL_ON && item.group && wasCode !== group.__paint) arrivalTurned = true
     }
@@ -5153,6 +5308,7 @@ export default function (component) {
     && o.fill === n.fill && o.ink === n.ink && Boolean(o.storage) === Boolean(n.storage) && Boolean(o.flag) === Boolean(n.flag)
     && o.realFrom === n.realFrom && o.exitOn === n.exitOn && o.stopOn === n.stopOn && o.share === n.share
     && (o.layer || '') === (n.layer || '') && Boolean(o.dim) === Boolean(n.dim)
+    && JSON.stringify(o.live || null) === JSON.stringify(n.live || null)
     && (o.arrivalPlan || null) === (n.arrivalPlan || null) && Boolean(o.arrivalDelayed) === Boolean(n.arrivalDelayed)
     && sameSpans(o.delays || [], n.delays || []) && sameSpans(o.offline || [], n.offline || [])
 
@@ -7476,7 +7632,7 @@ export default function (component) {
     fill: hexOr(raw.fill), ink: hexOr(raw.ink), storage: Boolean(raw.storage), flag: Boolean(raw.flag),
     realFrom: dayOr(raw.realFrom), exitOn: dayOr(raw.exitOn), stopOn: dayOr(raw.stopOn),
     delays: spansOf(raw.delays), offline: spansOf(raw.offline), share: shareOf(raw.share),
-    layer: SHORT_LAYERS.has(raw.layer) ? raw.layer : '', dim: raw.dim === true,
+    layer: SHORT_LAYERS.has(raw.layer) ? raw.layer : '', dim: raw.dim === true, live: liveOf(raw.live),
     arrivalPlan: dayOr(raw.arrivalPlan), arrivalDelayed: raw.arrivalDelayed === true,
   })
   const readUnit = (raw) => ({
@@ -8906,7 +9062,7 @@ export default function (component) {
   function drawLegend() {
     const legend = data.legend && Array.isArray(data.legend.entries) ? data.legend : null
     legendSection.hidden = !legend
-    const key = legend ? JSON.stringify(legend) : ''
+    const key = legend ? JSON.stringify([legend, LIVE_MARK, LIVE_NOTES]) : ''
     if (S.legendKey === key) return
     S.legendKey = key
     if (!legend) { legendBox.replaceChildren(); return }
@@ -8922,6 +9078,18 @@ export default function (component) {
       row.append(swatch, text)
       return row
     })
+    if (LIVE_MARK) {
+      const mark = document.createElement('b')
+      mark.className = 'sle-virtual'
+      mark.textContent = LIVE_MARK
+      nodes.unshift(mark)
+    }
+    for (const note of LIVE_NOTES) {
+      const line = document.createElement('div')
+      line.className = 'sle-legend-asof'
+      line.textContent = note
+      nodes.push(line)
+    }
     if (legend.asOf) {
       const day = document.createElement('div')
       day.className = 'sle-legend-asof'
@@ -9086,7 +9254,8 @@ export default function (component) {
   // `printTitleCells` 가 짓는다(여기서는 값만 모은다).
   function printTitle() {
     const entries = data.legend && Array.isArray(data.legend.entries) ? data.legend.entries : []
-    const values = { asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption) }
+    const values = { asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption),
+      live: { mark: LIVE_MARK, notes: LIVE_NOTES } }
     return { words: PRINT && PRINT.words, entries, values }
   }
   // 쪽 하나의 제목 칸 칸 — 짜기가 정한 1칸 · 쪽 · 뗀 앞글자를 끼운다.
@@ -9166,7 +9335,7 @@ export default function (component) {
     return parts.join('\n')
   }
   // 범례 견본(제목 칸 SVG, mm) — 화면 범례(테 · 빗금 · 비가동 · 「!」)와 같은 뜻의 모양을 밝은 팔레트 색으로.
-  function printSwatch(look, fill, x, y, size, pal, recolor) {
+  function printSwatch({ look, fill, hatch }, x, y, size, pal, recolor) {
     const s = size
     const top = y - s / 2
     const nodes = []
@@ -9191,7 +9360,12 @@ export default function (component) {
     } else if (look === 'dim') {
       // 「흐림 = 단축 없음」 — 도면의 흐린 호기(`is-dim`)와 같은 비침.
       nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06, opacity: pal['short-dim-opacity'] }))
-    } else nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
+    } else if (look === 'watch') nodes.push(box({ fill: 'none', stroke: pal['short-imminent'], 'stroke-width': s * 0.26 }))
+    else {
+      nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
+      // 판정 빗금 견본 — 도면과 같은 쪽으로 기운 선(화면 범례의 `hatch` 칸).
+      if (hatch) nodes.push(el('path', { d: liveHatch(x, top, s * 1.3, s, s * 0.32), fill: 'none', stroke: pal['unit-default-ink'], 'stroke-opacity': 0.55, 'stroke-width': s * 0.08 }))
+    }
     return nodes
   }
   // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리. 자리는 순수 셈
@@ -9205,7 +9379,7 @@ export default function (component) {
     for (const item of layout.items) {
       const size = item.pt * PRINT_PT_MM
       if (item.swatch) {
-        for (const part of printSwatch(item.swatch.look, item.swatch.fill, item.x, item.y, size, pal, recolor)) node.append(part)
+        for (const part of printSwatch(item.swatch, item.x, item.y, size, pal, recolor)) node.append(part)
       }
       const text = el('text', { x: item.tx, y: item.y, 'font-size': size, 'font-weight': item.weight || 400, 'dominant-baseline': 'central', fill: item.strong ? (pal.accent || pal.text) : pal.text })
       text.textContent = item.text
@@ -9238,6 +9412,12 @@ export default function (component) {
     // 모듈 상자는 걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태)대로
     // `PRINT_BUNDLE_LOOKS` class 를 모두 다시 단다(꼴에 없는 것은 걷는다 — 첫 모듈의 반입 전 점선이 반출 노란 테에 섞이지 않게).
     // 「!」 · 운영 비가동은 모듈 가운데 하나라도 있으면 단다(자리는 아래 표지 다시 놓기).
+    // 새 색 기준에서 한 객체로 묶은 설비의 면 · 글 · 판정 빗금 · 들여다볼 테는 판정이 있는 첫 모듈 것이다(첫 모듈만 멈춘 묶음이 빈
+    // 면으로 남지 않게). 들여다볼 테는 반입 전 점선 테와 섞지 않는다.
+    const faceOf = (id) => {
+      const bundle = LIVE && (plan.merged || []).find((one) => one.lead === id)
+      return (bundle && bundle.ids.map((one) => S.items.get(one)).find((one) => one && one.live)) || S.items.get(id)
+    }
     for (const bundle of plan.merged || []) {
       const units = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node]))
       const lead = units.get(bundle.lead)
@@ -9245,6 +9425,11 @@ export default function (component) {
       if (!lead) continue
       for (const node of lead.querySelectorAll('.sle-rect, .sle-hatch, .sle-ring-out, .sle-ring')) setBox(node, bundle.x, bundle.top, bundle.w, bundle.h)
       for (const look of PRINT_BUNDLE_LOOKS.flat()) lead.classList.toggle(look, (bundle.look || []).includes(look))
+      const face = LIVE && faceOf(bundle.lead)
+      if (face) {
+        lead.querySelector('.sle-rect').style.fill = face.fill
+        lead.classList.toggle('is-watch', Boolean(face.live && face.live.watch) && !lead.classList.contains('is-pre'))
+      }
       const badge = (plan.badges || {})[bundle.lead]
       lead.classList.toggle('has-flag', Boolean(badge && badge.flag))
       lead.classList.toggle('is-offline', Boolean(badge && badge.offline))
@@ -9287,13 +9472,36 @@ export default function (component) {
         offline.removeAttribute('style')
       }
     }
+    // 판정 빗금 · 테 — 모듈 묶음은 감싼 범위로 다시 긋고, 선 색은 밝은 면의 글자색으로, 테는 이름을 덮지 않게 가늘게.
+    const inks = (PRINT && PRINT.inks) || {}
+    const inkOf = (item) => inks[String(item.fill || '').toUpperCase()] || ''
+    for (const group of base.querySelectorAll('.sle-unit')) {
+      const item = faceOf(group.dataset.id)
+      if (!item || !LIVE) continue
+      group.querySelector('.sle-hatch')?.setAttribute('fill', stopHatch(inkOf(item) || item.ink, base))
+      if (!item.live) continue
+      group.style.removeProperty('--live-fill')
+      const box = (plan.merged || []).find((one) => one.lead === group.dataset.id) || { x: item.x, top: svgTop(item), w: item.w, h: item.h }
+      if (group.classList.contains('is-watch')) {
+        const grow = group.classList.contains('is-exitplan') ? 0 : (PRINT_WATCH_PX / 2) * (25.4 / 96 / plan.mpu)
+        group.style.setProperty('--watch-w', `${PRINT_WATCH_PX}px`)
+        for (const node of group.querySelectorAll('.sle-ring-out, .sle-ring')) setBox(node, box.x - grow, box.top - grow, box.w + grow * 2, box.h + grow * 2)
+      }
+      if (!item.live.hatch) continue
+      const lines = group.querySelector('.sle-live-hatch') || el('path', { class: 'sle-live-hatch' })
+      if (!lines.parentNode) group.querySelector('.sle-hatch').before(lines)
+      lines.style.stroke = item.ink
+      lines.setAttribute('d', liveHatch(box.x, box.top, box.w, box.h, LIVE_HATCH_STEP))
+      if (inkOf(item)) lines.style.stroke = inkOf(item)
+    }
     const labels = el('g', { class: 'lp-labels' })
     // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
     for (const label of plan.units || []) {
       const live = S.groups.get(label.id)?.querySelector('.sle-label')
       const size = units(label.pt)
       const text = el('text', { class: 'sle-label', 'font-size': size })
-      const ink = printRecolor(live && live.style.fill, recolor)
+      const unit = faceOf(label.id)
+      const ink = (unit && inkOf(unit)) || printRecolor(live && live.style.fill, recolor)
       if (ink) text.style.fill = ink
       const gap = size * PRINT_SETTINGS.lineGap
       label.lines.forEach((line, k) => {
@@ -9301,7 +9509,23 @@ export default function (component) {
         span.textContent = line
         text.append(span)
       })
+      // 빗금 위 이름 — 밝은 면 색 테를 둘러 선과 떼어 놓는다.
+      if (unit && unit.live && unit.live.hatch) text.setAttribute('style', `${text.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${size * 0.35};stroke-linejoin:round`)
       labels.append(text)
+      // 상태 · 차이 글자 — 이름 아래 남은 자리에. 5pt 아래면 쓰지 않는다(면 · 테 · 범례가 말한다).
+      const bundle = (plan.merged || []).find((one) => one.lead === label.id)
+      const box = bundle || (unit && { x: unit.x, top: svgTop(unit), w: unit.w, h: unit.h })
+      const said = unit && unit.live && unit.live.text
+      const spot = said && box
+        ? printLiveSpot(box, { y: label.y, half: ((label.lines.length - 1) / 2) * gap + size * 0.55 }, em(said, 700), plan.mpu, label.pt)
+        : null
+      if (spot) {
+        const tone = el('text', { class: 'sle-live-text', x: spot.x, y: spot.y, 'font-size': units(spot.pt) })
+        if (ink) tone.style.fill = ink
+        if (unit.live.hatch) tone.setAttribute('style', `${tone.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${units(spot.pt) * 0.35};stroke-linejoin:round`)
+        tone.textContent = said
+        labels.append(tone)
+      }
     }
     // 영역 이름표 — 위 변 안쪽 꼬리표.
     for (const zone of plan.zones || []) {
