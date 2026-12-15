@@ -8,6 +8,7 @@
   남의 것이면 그 농장 구경으로 간다. 지은 장면의 쓸 거리 갈래는 모두 표에 `open` 이 있다.
 - **화단**: 꽃잎 여섯이 날리고 내 감정 「좋아요」 가 presence 로 나간다(이웃에게 보임). 쓴 뒤
   1.5초 안에 또 쓰면 아무 일도 없다.
+- **Space 의 차례**: 게시판과 긴 의자 사이에 서면 안내 글대로 게시판이 열린다.
 - **그네**: 앉은 사람의 그리는 점은 시계대로 앞뒤로 움직이고, 쉬는 발 줄(`y0`) · 내 자리 · 보낸
   칸은 그대로다. 움직임을 줄인 브라우저에서는 흔들리지 않는다.
 
@@ -35,6 +36,7 @@ async function main() {
   const Draw = await import(input.urls.draw);
   const Net = await import(input.urls.net);
   const Sit = await import(input.urls.sit);
+  const Input = await import(input.urls.input);
   const H = await import(input.urls.house);
   const F = await import(input.urls.farm);
   const quiet = ['sit', 'net', 'people', 'where', 'sys', 'log', 'deco', 'hud', 'hotbar'];
@@ -50,7 +52,7 @@ async function main() {
   Date.now = () => wall; globalThis.requestAnimationFrame = () => 0;
   globalThis.matchMedia = (q) => ({ matches: q.includes('reduced-motion') && reduce });
   const put = (patch) => { for (const [k, v] of Object.entries(patch)) room[k] = v; };
-  holdStage(null, null, null, null, {
+  holdStage({ addEventListener() {} }, null, null, null, {
     me: () => ({ peer: 'p-me', by: 'by-me', name: '나', sid: 1 }),
     room: { presence: put, onPeers: (f) => { cb = f; }, onConnection: (f) => { f(true); } },
     onHidden: () => {},
@@ -78,6 +80,24 @@ async function main() {
   out.no_open = [...kinds].filter((k) => !(table[k] && table[k].open));
   const spare = (k) => ![SC.v, SC.f].some((sc) => sc.objs.some((o) => o.kind === k));
   out.no_thing = Object.keys(table).filter((k) => table[k].draw && spare(k));
+  const things = new Set([...SC.v.objs, ...SC.f.objs].map((o) => o.kind).filter(Boolean));
+  out.no_draw = [...things].filter((k) => !(table[k] && table[k].draw)).sort();
+
+  // 게시판과 그 아래 긴 의자 사이 — 의자를 보고 Space
+  village();
+  const down = [];
+  globalThis.addEventListener = (type, f) => { if (type === 'keydown') down.push(f); };
+  globalThis.ResizeObserver = class { observe() {} };
+  Input.bindInput();
+  const space = (x, y, dir) => {
+    Object.assign(S.me, { x: x * 16 + 8, y: y * 16 + 11, dir, po: 0, seat: null });
+    used = []; const said = Scenes.nearestAct(), front = y + (dir ? -1 : 1);
+    down[0]({ code: 'Space', key: ' ', repeat: false, preventDefault() {} });
+    const sat = S.me.seat && [S.me.seat.x, S.me.seat.y];
+    return { used, says: said && said.act.kind, seat_ahead: !!Sit.seatAt(x, front), sat };
+  };
+  out.between = [23, 24].map((x) => space(x, 8, 0));
+  out.below = space(24, 10, 1);
 
   // 화단 — 쓴 때(ms)마다 그때까지의 감정 번호 · 꽃잎 수
   village();
@@ -130,6 +150,7 @@ def ran() -> dict[str, Any]:
     """node 한 번으로 모든 경우를 돌린 값."""
     files = {"state": "state.js", "scenes": "scenes.js", "draw": "draw.js", "net": "net.js"}
     files |= {"sit": "feats/sit.js", "house": "rules/house.js", "farm": "rules/farm.js"}
+    files["input"] = "input.js"
     urls = {name: (GAME_DIR / path).as_uri() for name, path in files.items()}
     stdin = json.dumps({"urls": urls, "times": TIMES}, ensure_ascii=False)
     got = run_js_json(_RUNNER, what="village objects", stdin=stdin)
@@ -155,9 +176,19 @@ def test_a_mailbox_leads_to_its_farm(ran: dict[str, Any]) -> None:
 
 def test_the_table_matches_the_scenes(ran: dict[str, Any]) -> None:
     """지은 장면의 쓸 거리 갈래는 모두 표에 `open` 이 있고, `draw` 를 둔 갈래는 장면에 그
-    물건이 있다."""
+    물건이 있다. 거꾸로 갈래를 단 물건은 구운 그림만 그리는 나무 · 집을 빼고 모두 `draw` 가 있다
+    (그네의 줄 · 표지판의 글이 빠지지 않게)."""
     assert ran["no_open"] == []
     assert ran["no_thing"] == []
+    assert ran["no_draw"] == ["house", "tree"]
+
+
+def test_the_board_comes_before_the_bench_below_it(ran: dict[str, Any]) -> None:
+    """Space 는 쓸 거리가 자리보다 먼저다 — 게시판과 그 아래 긴 의자 사이에서는 의자를 보고 있어도
+    안내 글대로 게시판이 열리고, 의자 아래쪽에서는 앉는다."""
+    board = {"used": [["board", 0]], "says": "board", "seat_ahead": True, "sat": None}
+    assert ran["between"] == [board, board]
+    assert ran["below"] == {"used": [], "says": None, "seat_ahead": True, "sat": [24, 9]}
 
 
 def test_a_flower_bed_sends_a_like(ran: dict[str, Any]) -> None:
