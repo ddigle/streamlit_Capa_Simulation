@@ -129,7 +129,11 @@ from capa_simulation.services.securement_cross_check import (
 )
 from capa_simulation.services.securement_rate import calculate_securement_rate
 from capa_simulation.services.shortening_baseline import ShorteningBaseline
-from capa_simulation.services.shortening_progress import compare_progress, progress_export_frame
+from capa_simulation.services.shortening_progress import (
+    BASELINE_UNIT_COLUMN,
+    compare_progress,
+    progress_export_frame,
+)
 from capa_simulation.services.shortening_watch import unit_qual_status
 from capa_simulation.services.space_unit_state import unit_boundaries
 from capa_simulation.services.standard_target_capacity import (
@@ -2615,25 +2619,34 @@ def get_shortening_progress(
     cache_key: RequiredShorteningCacheKey,
     baseline_id: str,
     level: float,
+    lineage_token: str = "",
+    *,
     _keyed: KeyedShorteningPlan,
     _baseline: ShorteningBaseline,
 ) -> pd.DataFrame:
     """필요 단축 일정 진척 비교 — 고른 목표에서 기준선(과거)과 지금 계획(현재)을 짝지은 행.
 
-    계획은 `get_required_shortening` 이 이미 캐시하므로, 그 키에 기준선 id·목표만 더한다. **기준선은
-    고칠 수 없어** id 가 내용을 정한다(지우고 같은 id 로 다시 생기는 일이 없다 — uuid). `_keyed` 는
-    `cache_key` 로 받은 계획 묶음, `_baseline` 은 그 id 로 읽은 기준선이어야 한다(해시하지 않는다).
+    계획은 `get_required_shortening` 이 이미 캐시하므로, 그 키에 기준선 id·목표와 호기 이름을 잇는
+    지도의 토큰(`UnitLineage.token` — 두 공통 리비전 id)만 더한다. **기준선은 고칠 수 없어** id 가
+    내용을 정한다(지우고 같은 id 로 다시 생기는 일이 없다 — uuid). 계획 키의 마스터 지문은 호기 키를
+    모르므로 토큰이 따로 든다(같은 이름으로 지웠다 다시 넣으면 지문은 같고 지도는 다르다). `_keyed`
+    는 `cache_key` 로 받은 계획 묶음, `_baseline` 은 그 id 로 읽은 기준선이고 지도의 토큰이
+    `lineage_token` 이어야 한다(해시하지 않는다 — 다르면 멈춘다).
     **진척 비교는 늘 공식 계획이다** — UPEH 가정 토큰이 든 키는 받지 않는다(가정 효과가 진척으로
     읽히지 않게). 「비교 안 함」 회차는 이 함수까지 오지 않는다.
     """
     _require_official(shortening_key_token(cache_key), "get_shortening_progress")
     _require_pair(cache_key, _keyed)
+    lineage = _baseline.lineage
+    if lineage.token != lineage_token:
+        raise ValueError("진척 비교의 호기 이름 지도와 캐시 키가 짝이 아닙니다.")
     plan = _keyed.plan
     return compare_progress(
         _baseline.units_at(level),
         plan.at(level).units,
         current_processes=plan.processes,
         today=plan.today,
+        lineage=lineage,
     )
 
 
@@ -2642,11 +2655,15 @@ def shortening_progress(
 ) -> pd.DataFrame:
     """`get_shortening_progress` 를 묶음의 키로 부른다(공식 계획만)."""
     return get_shortening_progress(
-        keyed.key, baseline.summary.baseline_id, float(level), _keyed=keyed, _baseline=baseline
+        keyed.key,
+        baseline.summary.baseline_id,
+        float(level),
+        baseline.lineage.token,
+        _keyed=keyed,
+        _baseline=baseline,
     )
 
 
-@st.cache_data(show_spinner=False, max_entries=16)
 def get_shortening_progress_csv(
     cache_key: RequiredShorteningCacheKey,
     baseline_id: str,
@@ -2658,9 +2675,32 @@ def get_shortening_progress_csv(
 
     필요 단축 일정 CSV 세 벌과 같은 규칙이다 — 키 캐시이고 지연 생성(콜러블)은 쓰지 않는다. `_rows`
     는 같은 계획 키·기준선·목표로 받은 `get_shortening_progress` 의 결과여야 한다(공식 계획만).
+    이름을 이은 짝은 그 셋이 정하지 않아(`lineage_token`) 행에서 읽어 키에 더한다.
     """
     _require_official(shortening_key_token(cache_key), "get_shortening_progress_csv")
-    del baseline_id
+    linked = _rows.loc[_rows[BASELINE_UNIT_COLUMN].notna(), ["공정", BASELINE_UNIT_COLUMN, "호기"]]
+    return _shortening_progress_csv(
+        cache_key,
+        baseline_id,
+        level,
+        processes,
+        tuple((str(process), str(old), str(new)) for process, old, new in linked.to_numpy()),
+        _rows,
+    )
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _shortening_progress_csv(
+    cache_key: RequiredShorteningCacheKey,
+    baseline_id: str,
+    level: float,
+    processes: tuple[str, ...],
+    linked: tuple[tuple[str, str, str], ...],
+    _rows: pd.DataFrame,
+) -> bytes:
+    """`get_shortening_progress_csv` 의 캐시 칸 — `linked` 는 이은 호기의 (공정, 그때 이름, 지금
+    이름)이다."""
+    del cache_key, baseline_id, linked
     return excel_csv_bytes(progress_export_frame(_rows, level=level, processes=processes))
 
 

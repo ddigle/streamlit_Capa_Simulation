@@ -943,8 +943,9 @@ class EquipmentSaveResult:
       발행은 시나리오 관리 › 설비 시나리오에서」).
     - `forced_common` 은 0027 뒤 첫 저장이라 공통이 그대로여도 v4 공통을 함께 썼다는 뜻이다.
     - `new_units`·`removed_units` 는 공통 대장에 새로 든·빠진 설비명(지운 호기는 모든 시나리오에서
-      빠진다 — 설비 마스터 탭 설비명 고침도 지운 + 새 호기다). `removed_elsewhere` 는 지운 호기의
-      일정 행이나 배치 차이 행이 최신에 든 **다른** ACTIVE 설비 시나리오 이름이다(결과 알림 재료).
+      빠진다 — 이름 지도(`renames`) 없이 이름만 달라진 호기도 지운 + 새 호기다).
+      `removed_elsewhere` 는 지운 호기의 일정 행이나 배치 차이 행이 최신에 든 **다른** ACTIVE 설비
+      시나리오 이름이다(결과 알림 재료).
     - `layout_overlay_written` 은 이 저장이 가정 설비 시나리오의 배치 차이를 바꾼 새 리비전을
       만들었는가, `layout_overlay_units` 는 그 리비전의 공식과 다른 호기 수(설비 단위)이고
       `layout_overlay_marks`·`layout_overlay_labels` 는 그 리비전의 도면 요소·Main 설비명 위치

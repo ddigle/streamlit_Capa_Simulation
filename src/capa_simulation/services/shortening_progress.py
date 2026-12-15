@@ -17,7 +17,10 @@ Qual 이 끝난다)이고, 단축일수 = 확보 − 필요다.
 
 공정 안에서만 짝짓는다(공정 이름은 원본이다 — 표시명은 화면 라벨일 뿐).
 
-- 당긴 호기(`단축`)는 **같은 호기**끼리 — 호기는 설비명, 모듈 묶음은 설비키(Main 설비)다.
+- 당긴 호기(`단축`)는 **같은 호기**끼리 — 호기는 설비명, 모듈 묶음은 설비키(Main 설비)다. 기준선을
+  저장한 뒤 이름이 바뀐 호기는 두 공통 대장 리비전의 호기 키로 이은 지도(`unit_lineage`)가 지금
+  이름으로 옮겨 한 줄로 견주고, 그때 이름은 `기준선 호기` 칸에 남긴다. 이을 근거가 없는 호기만
+  이름으로 짝짓는다.
 - 가상 호기 「추가N」(`신규`)은 **공정 안 차례**(추가1, 추가2 …)끼리다. 이름이 그 차례다.
 
 ## 상태
@@ -73,8 +76,11 @@ from capa_simulation.services.required_shortening import (
     level_percent,
     unit_number,
 )
+from capa_simulation.services.unit_lineage import NO_LINEAGE, UnitLineage
 
 __all__ = [
+    "BASELINE_UNIT_COLUMN",
+    "KNOWN_UNIT_COLUMN",
     "PROGRESS_COLUMNS",
     "PROGRESS_EXPORT_COLUMNS",
     "PROGRESS_IMPROVED",
@@ -106,6 +112,13 @@ PROGRESS_OUT_OF_SCOPE = "지금 범위 밖"
 PROGRESS_LAPSED = "필요 시점 지남"
 PROGRESS_REBASED = "기준 바뀜"
 
+BASELINE_UNIT_COLUMN = "기준선 호기"
+"""과거 시점의 이름 — 이름이 바뀐 호기를 이은 행만 채운다(그 밖은 None)."""
+
+KNOWN_UNIT_COLUMN = "같은 호기 확인"
+"""과거와 지금 공통 대장에 같은 호기가 있음을 호기 키로 안 행(참/거짓). 이름 바꿈 의심
+(`rename_suspects`)이 이런 행을 빼려고 읽는다 — 파일에는 싣지 않는다."""
+
 PROGRESS_COLUMNS = (
     "공정",
     "호기",
@@ -121,10 +134,19 @@ PROGRESS_COLUMNS = (
     "필요 시점 이동(일)",
     "확보 시점 이동(일)",
     "모듈 수",
+    BASELINE_UNIT_COLUMN,
+    KNOWN_UNIT_COLUMN,
 )
 """짝지은 행. 시점은 `date`(없으면 None), 일수는 `Int64` 다. 이동은 현재 − 과거(양수가 늦춰짐)."""
 
-PROGRESS_EXPORT_COLUMNS = (LEVEL_COLUMN, *PROGRESS_COLUMNS)
+PROGRESS_EXPORT_COLUMNS = (
+    LEVEL_COLUMN,
+    *(
+        column
+        for column in PROGRESS_COLUMNS
+        if column not in (BASELINE_UNIT_COLUMN, KNOWN_UNIT_COLUMN)
+    ),
+)
 """「진척 비교 CSV」 의 칸. 시점은 `YYYY-MM-DD` 글자다."""
 
 _DATE_COLUMNS = ("과거 필요 시점", "과거 확보 시점", "현재 필요 시점", "현재 확보 시점")
@@ -202,6 +224,7 @@ def compare_progress(
     *,
     current_processes: Iterable[str],
     today: date,
+    lineage: UnitLineage = NO_LINEAGE,
 ) -> pd.DataFrame:
     """같은 목표의 과거·현재 호기 표를 짝지은 행(`PROGRESS_COLUMNS`).
 
@@ -210,7 +233,14 @@ def compare_progress(
     시점이 그보다 앞인 행은 `필요 시점 지남` 이다. 한 시점에서만 남는 호기(확보 시점 없음)인 당긴
     호기는 `기준 바뀜` 이다. 공정은 지금 맞댄 공정 차례, 그 뒤에 범위 밖 공정(기준선 차례)이다.
     공정 안은 당긴 호기를 확보 시점(지금, 없으면 과거) → 호기 번호 차례로, 그 뒤에 가상 호기다.
+
+    `lineage` 는 과거 호기를 지금 이름에 잇는 지도다(모듈 설명 「짝짓기」). 지금 표에 그 대장에 없는
+    호기가 있으면(다른 리비전으로 낸 계획) 걸지 않는다 — 이름으로만 짝짓는다.
     """
+    if not current.empty:
+        pulled = current.loc[current["구분"].eq(KIND_SHORTENED), "호기"]
+        if not lineage.covers(str(unit) for unit in pulled):
+            lineage = NO_LINEAGE
     scope = [str(process) for process in current_processes]
     in_scope = set(scope)
     past_by = _by_process(past)
@@ -226,6 +256,7 @@ def compare_progress(
                 current_by.get(process, []),
                 inside=process in in_scope,
                 today=today,
+                lineage=lineage,
             )
         )
     return _frame(rows)
@@ -262,21 +293,23 @@ def summarize_progress(
 
 
 def rename_suspects(rows: pd.DataFrame, processes: Iterable[str] | None = None) -> tuple[str, ...]:
-    """한 공정 안에 당긴 호기의 `해소` 와 `신규 필요` 가 함께 있는 공정(행 차례).
+    """한 공정 안에 당긴 호기의 `해소` 와 `신규 필요` 가 함께 있는데 같은 호기인지 모르는 공정(행
+    차례).
 
-    기준선은 저장할 때의 설비명으로 굳어 있고 짝짓기는 이름으로만 한다. 그래서 기준선을 저장한 뒤
-    호기 이름을 바꾸면(Space 이름 바꾸기·설비 마스터 탭) 같은 설비가 옛 이름 `해소`·새 이름 `신규
-    필요` 두 줄로 갈린다. 둘을 이어 붙이지는 않는다 — 실제로 다른 호기가 빠지고 들어온 것과 가를
-    근거가 없다(이름 이력 매핑은 사용자 결정). 화면이 그 가능성을 알리게 공정만 돌려준다. 가상
-    호기(추가N)는 이름이 차례라 보지 않는다. `processes` 를 주면 그 공정만 본다(화면 범위).
+    앱 안에서 이름을 바꾼 호기는 호기 키로 이어져 한 행이다. 엑셀 · CSV 로 통째로 바꾼 이름은 지운
+    호기와 새 호기로 들어가 키도 새것이라, 같은 설비가 옛 이름 `해소` · 새 이름 `신규 필요` 두 줄로
+    갈린다 — 실제로 다른 호기가 빠지고 들어온 것과 가를 근거가 없다. 화면이 그 가능성을 알리게
+    공정만 돌려준다. 두 시점에 모두 있던 호기임을 아는 행(`KNOWN_UNIT_COLUMN` — 이름을 바꿨든
+    그대로든)은 이름 바꿈일 수 없어 세지 않는다. 가상 호기(추가N)는 이름이 차례라 보지 않는다.
+    `processes` 를 주면 그 공정만 본다(화면 범위).
     """
     if rows.empty:
         return ()
     if processes is not None:
         rows = rows.loc[rows["공정"].isin(list(processes))]
-    shortened = rows.loc[rows["구분"].eq(KIND_SHORTENED)]
-    resolved = set(shortened.loc[shortened["상태"].eq(PROGRESS_RESOLVED), "공정"])
-    new = set(shortened.loc[shortened["상태"].eq(PROGRESS_NEW), "공정"])
+    unknown = rows.loc[rows["구분"].eq(KIND_SHORTENED) & ~rows[KNOWN_UNIT_COLUMN].eq(True)]
+    resolved = set(unknown.loc[unknown["상태"].eq(PROGRESS_RESOLVED), "공정"])
+    new = set(unknown.loc[unknown["상태"].eq(PROGRESS_NEW), "공정"])
     return tuple(
         str(process) for process in dict.fromkeys(rows["공정"]) if process in resolved & new
     )
@@ -342,21 +375,33 @@ def _process_rows(
     *,
     inside: bool,
     today: date,
+    lineage: UnitLineage,
 ) -> list[dict[str, object]]:
     if not inside:
         return [
-            _row(process, row, None, today=today, out_of_scope=True)
+            _row(process, row, None, today=today, lineage=lineage, out_of_scope=True)
             for row in sorted(past, key=_secure_order)
         ]
-    past_units = {str(row["호기"]): row for row in past if row["구분"] == KIND_SHORTENED}
+    past_units: dict[str, Record] = {}
+    # 그때 이름을 지금은 그때의 다른 호기가 쓰는 과거 호기 — 이름이 같은 지금 행과 짝짓지 않고 홀로
+    # 선다.
+    alone: list[Record] = []
+    for row in past:
+        if row["구분"] != KIND_SHORTENED:
+            continue
+        unit = str(row["호기"])
+        if lineage.displaced(unit):
+            alone.append(row)
+        else:
+            past_units[lineage.links.get(unit, unit)] = row
     current_units = {str(row["호기"]): row for row in current if row["구분"] == KIND_SHORTENED}
-    names = sorted(
-        {*past_units, *current_units},
-        key=lambda name: _secure_order(current_units.get(name) or past_units[name]),
-    )
-    rows = [
-        _row(process, past_units.get(name), current_units.get(name), today=today) for name in names
+    pairs: list[tuple[Record | None, Record | None]] = [
+        (past_units.get(name), current_units.get(name))
+        for name in dict.fromkeys((*past_units, *current_units))
     ]
+    pairs += [(row, None) for row in alone]
+    pairs.sort(key=lambda pair: _secure_order(pair[1] or pair[0] or {}))
+    rows = [_row(process, before, now, today=today, lineage=lineage) for before, now in pairs]
     past_virtual = sorted((row for row in past if row["구분"] == KIND_NEW), key=_virtual_order)
     current_virtual = sorted(
         (row for row in current if row["구분"] == KIND_NEW), key=_virtual_order
@@ -365,9 +410,9 @@ def _process_rows(
     # 않는다) — 홀로 세우고 남은 것끼리 차례로 짝짓는다. 당긴 호기는 같은 실물이라 짝을 지킨다.
     lapsed_virtual = [row for row in past_virtual if (_need(row) or date.max) < today]
     past_virtual = [row for row in past_virtual if (_need(row) or date.max) >= today]
-    rows += [_row(process, row, None, today=today) for row in lapsed_virtual]
+    rows += [_row(process, row, None, today=today, lineage=lineage) for row in lapsed_virtual]
     rows += [
-        _row(process, before, now, today=today)
+        _row(process, before, now, today=today, lineage=lineage)
         for before, now in zip_longest(past_virtual, current_virtual)
     ]
     return rows
@@ -392,12 +437,20 @@ def _row(
     current: Record | None,
     *,
     today: date,
+    lineage: UnitLineage,
     out_of_scope: bool = False,
 ) -> dict[str, object]:
     either = current if current is not None else past
     assert either is not None
     kind = str(either["구분"])
     shortened = kind == KIND_SHORTENED
+    then = str(past["호기"]) if shortened and past is not None else None
+    if then is None:
+        name = str(either["호기"])
+        known = shortened and name in lineage.heirs
+    else:
+        name = lineage.links.get(then, then)
+        known = then in lineage.links
     past_need, current_need = _need(past), _need(current)
     past_secure, current_secure = _secure(past), _secure(current)
     past_days, current_days = _days(past), _days(current)
@@ -437,7 +490,7 @@ def _row(
     delta = (current_days or 0) - (past_days or 0) if compared else None
     return {
         "공정": process,
-        "호기": str(either["호기"]),
+        "호기": name,
         "구분": kind,
         "상태": status,
         "과거 필요 시점": past_need,
@@ -450,6 +503,8 @@ def _row(
         "필요 시점 이동(일)": _shift(past_need, current_need),
         "확보 시점 이동(일)": _shift(past_secure, current_secure),
         "모듈 수": _whole(either["모듈 수"]) or 1,
+        BASELINE_UNIT_COLUMN: then if then is not None and then != name else None,
+        KNOWN_UNIT_COLUMN: known,
     }
 
 

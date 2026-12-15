@@ -37,6 +37,7 @@ from capa_simulation.services.required_shortening import (
     target_preset,
 )
 from capa_simulation.services.static_qual_schedule import BASIS_MASTER, basis_label
+from capa_simulation.services.unit_lineage import NO_LINEAGE, UnitLineage
 
 __all__ = [
     "BASELINE_NAME_MAX_LENGTH",
@@ -176,6 +177,9 @@ class ShorteningBaseline:
     processes: tuple[str, ...]
     cutoff_days: Mapping[str, int]
     units: pd.DataFrame
+    lineage: UnitLineage = NO_LINEAGE
+    """그때 호기 이름을 지금 공통 대장의 이름에 잇는 지도 — 저장하지 않고 캐시 경계
+    (`equipment_cache.load_shortening_baseline`)가 읽을 때 붙인다."""
 
     @staticmethod
     def has_level(level: float) -> bool:

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import random
 from datetime import date, timedelta
 
 import pandas as pd
@@ -17,6 +18,7 @@ from test_required_shortening import JUNE, MAY, _plan, _unit
 from capa_simulation.services.required_shortening import KIND_NEW, KIND_SHORTENED, LEVEL_COLUMN
 from capa_simulation.services.shortening_baseline import freeze_plan
 from capa_simulation.services.shortening_progress import (
+    BASELINE_UNIT_COLUMN,
     PROGRESS_COLUMNS,
     PROGRESS_EXPORT_COLUMNS,
     PROGRESS_IMPROVED,
@@ -35,6 +37,7 @@ from capa_simulation.services.shortening_progress import (
     scope_difference,
     summarize_progress,
 )
+from capa_simulation.services.unit_lineage import NO_LINEAGE, UnitLineage, unit_lineage
 
 LG = "Laser Grooving"
 DA = "DAF Attach"
@@ -554,3 +557,195 @@ def test_a_basis_change_whose_need_date_passed_is_lapsed_first_and_out_of_scope_
     assert (summary.lapsed, summary.lapsed_current_days) == (2, 10)
     assert (summary.rebased, summary.rebased_current_days) == (1, 7)
     assert (summary.past_days, summary.current_days) == (0, 0)
+
+
+# ── 이름을 바꾼 호기 ────────────────────────────────────────────────────────────
+
+
+def _lineage(past: dict[str, str], current: dict[str, str]) -> UnitLineage:
+    """호기 이름 → 호기 키 두 벌로 지은 지도(모두 한 행 호기)."""
+    return unit_lineage(
+        tuple((name, "", key) for name, key in past.items()),
+        tuple((name, "", key) for name, key in current.items()),
+    )
+
+
+def test_a_renamed_unit_is_one_row_under_its_name_now() -> None:
+    """기준선 때 D07 이던 호기를 D31 로 바꿨다 — 지도 없이는 「해소」 · 「신규 필요」 두 줄과 의심
+    공정이고, 지도가 있으면 지금 이름 한 줄 「개선」 이다. 단축일수 합계는 같고 대수 갈래만
+    바뀐다."""
+    need = date(2027, 3, 2)
+    past = _frame([_real(LG, "D07", need, date(2027, 3, 16))])
+    current = _frame([_real(LG, "D31", date(2027, 3, 7), date(2027, 3, 16))])
+
+    apart = compare_progress(past, current, current_processes=[LG], today=TODAY)
+    linked = compare_progress(
+        past,
+        current,
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"D07": "1"}, {"D31": "1"}),
+    )
+
+    assert {unit: row["상태"] for unit, row in _by_unit(apart, LG).items()} == {
+        "D07": PROGRESS_RESOLVED,
+        "D31": PROGRESS_NEW,
+    }
+    assert rename_suspects(apart) == (LG,)
+    (row,) = _by_unit(linked, LG).values()
+    assert (row["호기"], row[BASELINE_UNIT_COLUMN]) == ("D31", "D07")
+    assert (row["상태"], row["과거 단축일수"], row["현재 단축일수"]) == (PROGRESS_IMPROVED, 14, 9)
+    assert (row["필요 시점 이동(일)"], row["확보 시점 이동(일)"]) == (5, 0)
+    assert rename_suspects(linked) == ()
+    before, after = summarize_progress(apart), summarize_progress(linked)
+    assert (before.past_days, before.current_days) == (after.past_days, after.current_days)
+    assert (before.resolved, before.new, after.improved) == (1, 1, 1)
+    assert (after.resolved, after.new) == (0, 0)
+
+
+def test_swapped_and_chained_names_follow_the_unit_not_the_name() -> None:
+    """맞바꾼 A↔B 는 이름이 그대로 둘 있어도 호기를 따라가고, 「A→B 뒤 새 A」 의 새 A 는 신규다."""
+    need = date(2027, 3, 1)
+
+    def secure(days: int) -> date:
+        return need + timedelta(days=days)
+
+    past = _frame([_real(LG, "A", need, secure(10)), _real(LG, "B", need, secure(20))])
+    swapped = compare_progress(
+        past,
+        _frame([_real(LG, "A", need, secure(20)), _real(LG, "B", need, secure(10))]),
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"A": "1", "B": "2"}, {"B": "1", "A": "2"}),
+    )
+    rows = _by_unit(swapped, LG)
+    assert {unit: row["상태"] for unit, row in rows.items()} == {
+        "A": PROGRESS_UNCHANGED,
+        "B": PROGRESS_UNCHANGED,
+    }
+    assert {unit: row[BASELINE_UNIT_COLUMN] for unit, row in rows.items()} == {"A": "B", "B": "A"}
+
+    again = compare_progress(
+        _frame([_real(LG, "A", need, secure(10))]),
+        _frame([_real(LG, "A", need, secure(30)), _real(LG, "B", need, secure(10))]),
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"A": "1"}, {"B": "1", "A": "9"}),
+    )
+    rows = _by_unit(again, LG)
+    assert (rows["B"]["상태"], rows["B"][BASELINE_UNIT_COLUMN]) == (PROGRESS_UNCHANGED, "A")
+    assert (rows["A"]["상태"], rows["A"][BASELINE_UNIT_COLUMN]) == (PROGRESS_NEW, None)
+
+
+def test_a_removed_unit_whose_name_was_taken_keeps_its_own_row() -> None:
+    """B 를 지우고 A 를 B 로 바꿨다 — 과거 줄 둘이 같은 이름으로 모여도 하나가 덮이지 않는다."""
+    need = date(2027, 3, 1)
+    rows = compare_progress(
+        _frame([_real(LG, "A", need, date(2027, 3, 11)), _real(LG, "B", need, date(2027, 3, 21))]),
+        _frame([_real(LG, "B", need, date(2027, 3, 11))]),
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"A": "1", "B": "2"}, {"B": "1"}),
+    )
+    found = {
+        (row["호기"], row["상태"], row["과거 단축일수"], row[BASELINE_UNIT_COLUMN])
+        for row in rows.to_dict("records")
+    }
+    assert found == {("B", PROGRESS_UNCHANGED, 10, "A"), ("B", PROGRESS_RESOLVED, 20, None)}
+    assert summarize_progress(rows).past_days == 30
+
+
+def test_only_units_without_evidence_stay_suspected_renames() -> None:
+    """해소 · 신규 필요가 함께여도 두 호기가 그때도 지금도 있음을 키로 알면 이름 바꿈이 아니다. 키가
+    사라진 해소와 새 키의 신규 필요(엑셀 · CSV 로 통째로 바꾼 꼴)만 의심으로 남는다."""
+    need, secure = date(2027, 3, 1), date(2027, 3, 11)
+    past = _frame([_real(LG, "A", need, secure)])
+    current = _frame([_real(LG, "B", need, secure)])
+
+    def suspects(lineage: UnitLineage) -> tuple[str, ...]:
+        return rename_suspects(
+            compare_progress(past, current, current_processes=[LG], today=TODAY, lineage=lineage)
+        )
+
+    assert suspects(NO_LINEAGE) == (LG,)
+    assert suspects(_lineage({"A": "1", "C": "3"}, {"B": "9", "C": "3"})) == (LG,)
+    assert suspects(_lineage({"A": "1", "B": "2"}, {"A": "1", "B": "2"})) == ()
+    assert suspects(_lineage({"A": "1", "B": "2"}, {"Z": "1", "B": "2"})) == ()
+    assert suspects(_lineage({"A": "1"}, {"A": "1", "B": "9"})) == ()
+
+
+def test_a_resolved_or_out_of_scope_renamed_unit_shows_its_name_now() -> None:
+    """짝이 없는 줄도 지금 이름 · 그때 이름으로 선다 — 설비 마스터에서 찾을 이름이 지금 이름이다."""
+    need, secure = date(2027, 3, 1), date(2027, 3, 11)
+    rows = compare_progress(
+        _frame([_real(LG, "A", need, secure), _real(DA, "C", need, secure)]),
+        _frame([]),
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"A": "1", "C": "3"}, {"A2": "1", "C2": "3"}),
+    )
+    assert [
+        (row["공정"], row["호기"], row["상태"], row[BASELINE_UNIT_COLUMN])
+        for row in rows.to_dict("records")
+    ] == [(LG, "A2", PROGRESS_RESOLVED, "A"), (DA, "C2", PROGRESS_OUT_OF_SCOPE, "C")]
+
+
+def test_a_virtual_unit_is_paired_by_its_number_whatever_the_names_say() -> None:
+    need = date(2027, 3, 1)
+    rows = compare_progress(
+        _frame([_virtual(LG, "추가1", need)]),
+        _frame([_virtual(LG, "추가1", need)]),
+        current_processes=[LG],
+        today=TODAY,
+        lineage=_lineage({"추가1": "1"}, {"EQ-9": "1"}),
+    )
+    (row,) = rows.to_dict("records")
+    assert (row["호기"], row["상태"]) == ("추가1", PROGRESS_KEPT_NEW)
+    assert row[BASELINE_UNIT_COLUMN] is None
+
+
+def test_a_plan_of_another_revision_is_paired_by_name_only() -> None:
+    """남이 막 이름을 바꿔 지도만 새것이면(화면의 계획은 아직 옛 이름) 잇지 않는다 — 걸면 같은 이름
+    으로 잘 맞던 두 줄이 갈린다."""
+    need, secure = date(2027, 3, 1), date(2027, 3, 11)
+    same = _frame([_real(LG, "A", need, secure)])
+    rows = compare_progress(
+        same, same, current_processes=[LG], today=TODAY, lineage=_lineage({"A": "1"}, {"Z": "1"})
+    )
+    (row,) = rows.to_dict("records")
+    assert (row["호기"], row["상태"], row[BASELINE_UNIT_COLUMN]) == ("A", PROGRESS_UNCHANGED, None)
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_linking_moves_units_between_states_but_never_loses_days(seed: int) -> None:
+    """어떤 지도를 걸어도 두 시점의 단축일수 원합은 행에 그대로 남고, 지금 합계 + 뺀 몫(필요 시점
+    지남 · 기준 바뀜)도 같다 — 바뀌는 것은 대수 갈래뿐이다."""
+    rng = random.Random(seed)
+    today = date(2027, 2, 1)
+    past_keys = {f"P{index}": str(index) for index in range(8)}
+    names = [f"P{index}" for index in range(8)] + [f"N{index}" for index in range(4)]
+    current_keys = dict(zip(rng.sample(names, 8), rng.sample(range(12), 8), strict=True))
+    lineage = _lineage(past_keys, {name: str(key) for name, key in current_keys.items()})
+
+    def plan(units: list[str]) -> pd.DataFrame:
+        rows = []
+        for unit in units:
+            need = today + timedelta(days=rng.randint(-20, 60))
+            if rng.random() < 0.2:
+                rows.append(_spare(LG, unit, need))
+            else:
+                rows.append(_real(LG, unit, need, need + timedelta(days=rng.randint(1, 40))))
+        return _frame(rows)
+
+    past = plan(rng.sample(list(past_keys), 6))
+    current = plan(rng.sample(list(current_keys), 6))
+    rows = compare_progress(past, current, current_processes=[LG], today=today, lineage=lineage)
+    assert int(rows["과거 단축일수"].sum()) == int(past["단축일수"].sum())
+    assert int(rows["현재 단축일수"].sum()) == int(current["단축일수"].sum())
+    assert len(rows) == 12 - int(
+        (rows["과거 필요 시점"].notna() & rows["현재 필요 시점"].notna()).sum()
+    )
+    total = summarize_progress(rows)
+    assert total.current_days + total.lapsed_current_days + total.rebased_current_days == int(
+        current["단축일수"].sum()
+    )

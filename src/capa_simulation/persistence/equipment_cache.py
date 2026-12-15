@@ -77,6 +77,7 @@ from capa_simulation.services.shortening_progress_reasons import (
     WeekChange,
     explain_week_changes,
 )
+from capa_simulation.services.unit_lineage import UnitLineage, unit_lineage
 
 
 class _MergedSnapshotPayload(TypedDict):
@@ -207,6 +208,17 @@ def load_unit_ledger(database_path: str, common_revision_id: str | None) -> Unit
         return _unit_ledger(database_path, common_revision_id)
     except KeyError:
         return ()
+
+
+def load_unit_lineage(
+    database_path: str, past_revision_id: str | None, current_revision_id: str | None
+) -> UnitLineage:
+    """두 공통 리비전 사이의 호기 이름 잇기(`unit_lineage`). 어느 쪽이든 모르면 이을 것이 없다."""
+    return unit_lineage(
+        load_unit_ledger(database_path, past_revision_id),
+        load_unit_ledger(database_path, current_revision_id),
+        token=f"{past_revision_id}>{current_revision_id}",
+    )
 
 
 # 요소·이름표 배치 차이 칸 수. 세션 하나는 그리는 쌍 하나의 일정 id 만 보고, 공식 쌍은 차이가 없어
@@ -971,7 +983,10 @@ def _load_shortening_baseline_payload(
 
 def load_shortening_baseline(database_path: str, baseline_id: str) -> ShorteningBaseline:
     """기준선 한 벌. **기준선은 고칠 수 없어** id 만으로 내용이 정해진다 — 키는 id 와, 지우기와 겹친
-    읽기가 지운 한 벌을 되살리지 않게 쓰기 세대다. 없으면 `ValueError`(캐시에 남지 않는다)."""
+    읽기가 지운 한 벌을 되살리지 않게 쓰기 세대다. 없으면 `ValueError`(캐시에 남지 않는다).
+
+    호기 이름을 지금에 잇는 지도(`lineage`)는 캐시에 싣지 않고 부를 때마다 짓는다 — 기준선 머리의
+    공통 리비전과 공통 최신(화면이 늘 보는 공통 대장)을 맞댄 값이라 남이 이름을 바꾸면 따라간다."""
     payload = _load_shortening_baseline_payload(
         database_path, baseline_id, _write_generation("shortening_baseline")
     )
@@ -980,6 +995,11 @@ def load_shortening_baseline(database_path: str, baseline_id: str) -> Shortening
         processes=payload["processes"],
         cutoff_days=payload["cutoff_days"],
         units=payload["units"],
+        lineage=load_unit_lineage(
+            database_path,
+            payload["summary"]["equipment_revision_id"],
+            latest_equipment_revision_id(database_path),
+        ),
     )
 
 
