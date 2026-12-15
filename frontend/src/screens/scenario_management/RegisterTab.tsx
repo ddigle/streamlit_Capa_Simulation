@@ -21,6 +21,7 @@ import { Badge, Caption, Help, Notice as Place, Segmented, Spinner, StButton, Te
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
 import { inspectCsv, useRegisterTab, type Inspected, type Listing, type Picked, type Prefill, type RegisterTexts, type Saved } from './registerApi.ts'
 import { useRevealNotice } from './revealNotice.ts'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 type Form = { code?: string; source_name: string; scenario_name: string; revision_name: string; registered_at: string; note: string }
 
@@ -410,7 +411,7 @@ export function RegisterTab(props: { active: boolean }) {
 
   if (!data || !texts) {
     if (tab.isError) return <Place kind="error">{errorText(tab.error)}</Place>
-    return tab.isPending ? <Spinner text="불러오는 중…" /> : null
+    return tab.isPending ? <LoadingLine /> : null
   }
   const current = texts.routes.includes(route) ? route : (texts.routes[0] ?? '')
   const csvRoute = current === texts.routes[1]

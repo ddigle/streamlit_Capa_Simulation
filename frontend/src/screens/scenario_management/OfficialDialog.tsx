@@ -8,6 +8,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { Caption, Checkbox, Notice as Place, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, splitIcon } from './common.ts'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 export function OfficialDialog(props: {
   target: { scenario: string; revision: string } | null
@@ -33,7 +34,7 @@ export function OfficialDialog(props: {
           onRefused={() => void preview.refetch()}
         />
       ) : preview.isPending ? (
-        <Spinner text="" />
+        <LoadingLine />
       ) : null}
     </Dialog>
   )

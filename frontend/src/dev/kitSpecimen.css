@@ -378,35 +378,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--t-gap-block);
 }
-.kx-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--t-sp-2);
-  min-height: calc(var(--t-control-h) * 2.5);
-  padding: var(--t-sp-3);
-  border: var(--t-border-w) dashed var(--t-border-subtle);
-  border-radius: var(--t-card-radius);
-  color: var(--t-text-2);
-  text-align: center;
-}
-.kx-bone {
-  width: 80%;
-  height: var(--t-sp-4);
-  border-radius: var(--t-radius-sm);
-  background: var(--t-layer-2);
-}
-/* 못 그림 마크 · 거부 글은 판정이 아니라 위험 칠(--t-danger) — 판정 색과 따로. */
-.kx-mark {
-  display: inline-grid;
-  place-items: center;
-  width: var(--t-control-h-sm);
-  height: var(--t-control-h-sm);
-  border-radius: var(--t-radius-sm);
-  background: var(--t-danger);
-  color: var(--t-danger-ink);
-}
+/* 거부 글은 판정이 아니라 위험 칠(--t-danger) — 판정 색과 따로. */
 .kx-refusal {
   grid-column: 1 / -1;
   margin: 0;

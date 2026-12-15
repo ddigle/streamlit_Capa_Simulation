@@ -385,7 +385,25 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
 })
 
 // ---------------------------------------------------------------- 상태(K9)
+// 「불러오는 중…」 글 · 도는 표지가 남은 자리 — 누른 일이 도는 동안(복제 · 파생 저장 · 공식 지정 · 자동 갱신 실행 · 파일 읽기 · 등록 · 조회 · 빠진 수요 셈)과 HOME 공정 필터 팝업. 처음
+// 받는 동안은 공용 뼈대(LoadingLine)다. 줄기만 한다.
+const WAITING_LEFT = [
+  'screens/home/HomeDialogs.tsx',
+  'screens/load_conversion/GridTab.tsx',
+  'screens/scenario_management/AutoUpdateTab.tsx',
+  'screens/scenario_management/ClonePanel.tsx',
+  'screens/scenario_management/DeriveSave.tsx',
+  'screens/scenario_management/OfficialDialog.tsx',
+  'screens/scenario_management/RegisterTab.tsx',
+  'screens/scenario_management/ShiftPanel.tsx',
+]
+
 describe('갈라 쓰기 금지 그물 — 상태', () => {
+  it('처음 받는 동안은 공용 뼈대다 — 도는 표지 · 「불러오는 중…」 글은 장부의 자리에만 남는다', () => {
+    const waiting = files(/\.tsx$/).filter((name) => !/^(?:ui|dev|grid\/demo)\//.test(name) && /<Spinner\b|-spinner\b|>불러오는 중|>…</.test(code(name)))
+    expect(waiting).toEqual(WAITING_LEFT)
+  })
+
   it('빈 결과 한 줄은 공용 상태 줄(EmptyLine)로만 그린다 — 화면이 그 클래스를 손으로 달지 않는다', () => {
     const hand = files(/\.tsx$/).filter((name) => !name.startsWith('ui/kit/') && /["'`\s](?:capa-empty-line|shk-empty)\b/.test(code(name)))
     expect(hand).toEqual([])

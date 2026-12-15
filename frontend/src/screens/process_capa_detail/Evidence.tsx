@@ -6,6 +6,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { useRouteFactors, type EvidenceMonth } from './api.ts'
 import { Badge, Caption, ErrorMark, Expander, PageLink, TertiaryButton } from './Controls.tsx'
 import { SCREEN } from './state.ts'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 const ROUTES_LABEL = '경로별 인자 — 반영 UPEH·환산 UPEH·측정률과 공통 인자'
 
@@ -15,7 +16,7 @@ function RouteFactors(props: { search: string; month: number }) {
   const meta = routes.data?.meta
   return (
     <Expander label={ROUTES_LABEL} icon="table_rows" open={open} dataKey="process_detail_route_factors" onToggle={setOpen}>
-      {routes.isPending ? <p className="pcd-caption">불러오는 중…</p> : null}
+      {routes.isPending ? <LoadingLine /> : null}
       {meta?.upeh ? <Caption icon="science" text={meta.upeh.text.replace(/^:material\/science:\s*/, '')} help={meta.upeh.help} /> : null}
       {meta?.mark ? <ErrorMark text={meta.mark} next={meta.next} /> : null}
       {meta?.empty ? <Caption text={meta.empty} /> : null}

@@ -16,6 +16,7 @@ import { Toggle } from '../../ui/controls.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 import { Caption, Expander, Help, Notice as Place, Spinner, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, asTable, errorText, SCREEN, TITLE } from './common.ts'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 type StatusLine = { label: string; value: string; tone?: 'orange' | 'red'; help?: string; tail?: string }
 type Config = { enabled: boolean; check_time: string; keyword: string; threshold_percent: number }
@@ -136,7 +137,7 @@ export function AutoUpdateTab(props: { active: boolean }) {
 
   if (!data) {
     if (query.isError) return <Place kind="error">{errorText(query.error)}</Place>
-    return query.isPending ? <Spinner text="불러오는 중…" /> : null
+    return query.isPending ? <LoadingLine /> : null
   }
   const settings = data.settings
   const held = draft && draft.version === settings.version ? draft.config : settings.config

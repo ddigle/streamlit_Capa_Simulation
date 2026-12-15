@@ -13,9 +13,10 @@ import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Popover } from '../ui/kit/Popover.tsx'
 import { SmallTable } from '../ui/kit/SmallTable.tsx'
-import { EmptyLine } from '../ui/kit/StateLine.tsx'
+import { EmptyLine, LoadingLine } from '../ui/kit/StateLine.tsx'
 import { TableTools } from '../ui/kit/TableTools.tsx'
 import { SidePane } from '../ui/SidePane.tsx'
+import { StateBox } from '../ui/StateBox.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -345,22 +346,10 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K9" title="빈 칸 · 받는 중 · 못 그림 · 거부 글">
-          <EmptyLine>고른 공정에 값이 없습니다</EmptyLine>
           <div className="kx-states">
-            <div className="kx-state" data-kind="empty">
-              <Icon name="inbox" />
-              <span>고른 공정에 값이 없습니다</span>
-            </div>
-            <div className="kx-state" data-kind="loading" aria-label="받는 중">
-              <span className="kx-bone" />
-              <span className="kx-bone" />
-            </div>
-            <div className="kx-state" data-kind="error">
-              <span className="kx-mark">
-                <Icon name="error" />
-              </span>
-              <span>데이터 Error</span>
-            </div>
+            <EmptyLine>고른 공정에 값이 없습니다</EmptyLine>
+            <LoadingLine />
+            <StateBox state="error" height={44} mark={{ code: 'DEMO', text: '고른 공정의 값을 읽지 못했습니다', next: 'Alarm 확인 필요', dataKey: null }} />
             <p className="kx-refusal" role="alert">
               0 ~ 200 사이 수만 받습니다
             </p>

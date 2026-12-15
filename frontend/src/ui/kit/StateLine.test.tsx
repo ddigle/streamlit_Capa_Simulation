@@ -1,7 +1,7 @@
-// Purpose: 공용 상태 줄(규격 K9) 시험 — 빈 결과 한 줄이 옛 겉마다 그 자리 지금 태그 · 클래스 · 이름 그대로이고, 못 읽은 까닭은 읽기 도구가 곧바로 읽는다.
+// Purpose: 공용 상태 줄(규격 K9) 시험 — 빈 결과 한 줄이 옛 겉마다 그 자리 지금 태그 · 클래스 · 이름 그대로이고, 못 읽은 까닭은 읽기 도구가 곧바로 읽는다. 처음 받는 동안은 글 · 도는 표지 없이 뼈대 두 줄이다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { EmptyLine } from './StateLine.tsx'
+import { EmptyLine, LoadingLine } from './StateLine.tsx'
 
 afterEach(cleanup)
 
@@ -32,5 +32,22 @@ describe('빈 결과 한 줄', () => {
       </EmptyLine>,
     )
     expect(view.getByRole('alert').textContent).toBe('서버에 닿지 않았습니다')
+  })
+})
+
+describe('처음 받는 중', () => {
+  it('뼈대 두 줄 — 보이는 글 · 도는 표지가 없고, 무엇을 기다리는지는 읽기 도구 이름으로', () => {
+    const view = render(
+      <>
+        <LoadingLine />
+        <LoadingLine label="추가 공정을 합치는 중" />
+      </>,
+    )
+    const lines = view.getAllByRole('status')
+    expect(lines.map((line) => [line.getAttribute('aria-label'), line.getAttribute('aria-busy'), line.textContent, line.childElementCount])).toEqual([
+      ['불러오는 중', 'true', '', 2],
+      ['추가 공정을 합치는 중', 'true', '', 2],
+    ])
+    expect(view.container.querySelector('[class*=spin]')).toBeNull()
   })
 })

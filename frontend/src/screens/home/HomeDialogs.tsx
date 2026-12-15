@@ -15,6 +15,7 @@ import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 // 팝업은 공용 팝업 부품(옛 겉 home) — HOME 뿌리의 낡음 흐림(data-stale='parts')을 받지 않고(capa-stale-keep — 맏칸 팝업은 흐리지 않음 그대로),
 // 안의 제 표지 칸(다시 여는 프리셋 목록)만 제대로 흐린다.
@@ -197,7 +198,7 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
       {query.isError ? (
         <p className="capa-caption">프리셋 목록을 받지 못했습니다.</p>
       ) : !presets ? (
-        <p className="capa-caption">불러오는 중…</p>
+        <LoadingLine />
       ) : (
         <div
           className="capa-home-radio"

@@ -19,11 +19,12 @@ import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
-import { Caption, Help, Notice as Place, Spinner, StButton } from '../../ui/stlike/stlike.tsx'
+import { Caption, Help, Notice as Place, StButton } from '../../ui/stlike/stlike.tsx'
 import { needsDiscard, useScenarioEdits } from '../../api/scenarioEdits.ts'
 import { asTable, DISCARD_REFUSAL, errorText, goToScreen, loadRevision, SCREEN } from './common.ts'
 import { ListGrid } from './ListGrid.tsx'
 import { rowsOf } from './ListManagement.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 type Calcs = Readonly<Record<string, { text: string; tone: string }>>
 
@@ -133,7 +134,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
         tones={tones}
         onSelect={(id) => setDraft({ ...draft, opened: owner, picked: id })}
       />
-      {check.isFetching && !data ? <Spinner text={texts.check_spinner ?? ''} /> : null}
+      {check.isFetching && !data ? <LoadingLine label={texts.check_spinner} /> : null}
       {check.isError ? <Place kind="error">{errorText(check.error)}</Place> : null}
       {data ? (
         <div className="smg-check-body">
@@ -248,7 +249,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
         ) : wideView.isError ? (
           <Place kind="error">{errorText(wideView.error)}</Place>
         ) : (
-          <Spinner text="" />
+          <LoadingLine />
         )}
       </Dialog>
     </div>
