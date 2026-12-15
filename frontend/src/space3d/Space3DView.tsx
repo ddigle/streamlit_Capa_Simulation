@@ -851,9 +851,9 @@ export default function Space3DView(props: Space3DViewProps) {
       onPointerDownCapture={() => {
         pointerPickRef.current = true
       }}
-      // 안쪽이 키를 받아 일하기 전에 적는다(날짜 판의 「고른 자리에서 Enter」 는 그 키 안에서 적용된다).
-      onKeyDownCapture={() => {
-        pointerPickRef.current = false
+      // 안쪽이 키를 받아 일하기 전에 적는다(날짜 판의 「고른 자리에서 Enter」 는 그 키 안에서 적용된다). 누르고 있는 키의 되풀이는 새 누름이 아니다.
+      onKeyDownCapture={(event) => {
+        if (!event.repeat) pointerPickRef.current = false
       }}
       onKeyUp={(event) => keysRef.current.delete(event.code)}
       onBlur={(event) => {

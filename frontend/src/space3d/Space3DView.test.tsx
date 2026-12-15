@@ -1428,4 +1428,54 @@ describe('3D 기준일', () => {
     const wide = await mountDay()
     expect(wide.button('today').textContent).toBe(SPACE3D_TEXT.today)
   })
+
+  it('큰 지도에 마우스를 멈춰 둔 채 날을 넘기면 그 자리를 그날 장면으로 다시 짚는다 — 반입 전 글이 걷히고, 사라진 설비는 쥐지 않고, 돌아오면 다시 짚는다', async () => {
+    const { view, answer, key, pass, tip } = await mountDay()
+    key('KeyM')
+    const plan = view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
+    const at = (unit: UnitBox) => bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2)
+    const pre = unitOf(SCENE_1F, DEMO_IDS.preUnit)
+    fireEvent.pointerEnter(plan)
+    fireEvent.pointerMove(plan, at(pre))
+    pass(1100)
+    expect(tip()).toEqual([expect.stringContaining(SPACE3D_TEXT.ring.pre)])
+    answer('2027-01-15')
+    expect(plan.dataset['hover']).toBe(pre.id)
+    expect(tip()).toEqual([expect.stringContaining(pre.label)])
+    expect(tip()[0]).not.toContain(SPACE3D_TEXT.ring.pre)
+
+    const exit = unitOf(SCENE_1F, DEMO_IDS.exitUnit)
+    fireEvent.pointerMove(plan, at(exit))
+    expect(plan.dataset['hover']).toBe(exit.id)
+    answer('2027-03-01')
+    expect(plan.dataset['hover']).toBe('')
+    expect(tip()).toEqual([])
+    answer('2027-01-15')
+    expect(plan.dataset['hover']).toBe(exit.id)
+    expect(tip()).toEqual([expect.stringContaining(exit.label)])
+
+    // 지도를 벗어난 뒤의 새 답은 아무것도 짚지 않는다.
+    fireEvent.pointerLeave(plan)
+    answer('2027-01-16')
+    expect(plan.dataset['hover']).toBe('')
+    expect(tip()).toEqual([])
+  })
+
+  it.each([
+    ['KeyW', 'w'],
+    ['ShiftLeft', 'Shift'],
+  ])('%s 를 누르고 있는 채 › 를 마우스로 눌러도 초점이 칸으로 돌아온다 — 되풀이 키는 새 누름이 아니다', async (code, name) => {
+    const { box, button, key, enter } = await mountDay()
+    const next = button('next')
+    act(() => box().focus())
+    key(code, { key: name })
+    fireEvent.pointerDown(next)
+    act(() => next.focus())
+    key(code, { key: name, repeat: true }, next)
+    fireEvent.click(next)
+    expect(document.activeElement).toBe(box())
+    // 키로 누른 때는 그대로 단추에 남는다.
+    enter(next)
+    expect(document.activeElement).toBe(next)
+  })
 })

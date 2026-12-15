@@ -318,8 +318,11 @@ function useMapCanvas(
   }, [canvasRef, scene, theme, fit, big, drawRef, poseRef, hoverRef])
 }
 
+/** 지도 위 한 자리 — 그 캔버스와 창 px. */
+type MapPoint = Pick<ReactPointerEvent<HTMLCanvasElement>, 'currentTarget' | 'clientX' | 'clientY'>
+
 /** 누른 · 올린 자리 — 내용 칸(테두리 안쪽) 기준 px 와 도면 m(잰 내용 칸에 대한 몫 — 시험 창처럼 못 재면 fit 크기). */
-function pointerAt(event: ReactPointerEvent<HTMLCanvasElement>, size: { w: number; h: number }, fit: Fit): { at: { x: number; y: number }; floor: { x: number; y: number } } {
+function pointerAt(event: MapPoint, size: { w: number; h: number }, fit: Fit): { at: { x: number; y: number }; floor: { x: number; y: number } } {
   const canvas = event.currentTarget
   const rect = canvas.getBoundingClientRect()
   const at = { x: event.clientX - rect.left - canvas.clientLeft, y: event.clientY - rect.top - canvas.clientTop }
@@ -389,7 +392,10 @@ export function BigMap(
   // 따라간다. 자리는 마우스 곁(아래 감싼 칸)이다.
   const tip = useTip('start', { kind: 'plot' })
 
-  const hitAt = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+  /** 지도 위 마우스 — 지도 밖이면 없음. */
+  const mouseRef = useRef<MapPoint | null>(null)
+  const hitAt = (event: MapPoint) => {
+    mouseRef.current = { currentTarget: event.currentTarget, clientX: event.clientX, clientY: event.clientY }
     const { at, floor } = pointerAt(event, scene.size, fit)
     return { at, floor, hit: mapHit(floor.x, floor.y, scene, MAP_HIT_PAD_PX / fit.scale) }
   }
@@ -407,6 +413,19 @@ export function BigMap(
     const top = (canvas?.offsetTop ?? 0) + (canvas?.clientTop ?? 0)
     setHover(key ? { key, text: mapHitText(hit), ...tagPlace({ x: left + at.x, y: top + at.y }, room) } : null)
   }
+
+  // 지도가 새로 지어지면(기준일을 넘긴 답 · 칸 크기) 멈춘 마우스 아래를 다시 짚는다 — 그날 사라진 설비나 지난 테 글을 쥐지 않는다.
+  const builtRef = useRef({ scene, fit })
+  useLayoutEffect(() => {
+    if (builtRef.current.scene === scene && builtRef.current.fit === fit) return
+    builtRef.current = { scene, fit }
+    if (!mouseRef.current) return
+    hoverRef.current = null
+    if (canvasRef.current) canvasRef.current.dataset['hover'] = ''
+    drawRef.current?.(poseRef.current)
+    const { at, hit } = hitAt(mouseRef.current)
+    showHover(hit, at)
+  })
 
   return (
     // 덮개 누름은 칸의 둘러보기 · 마우스 잡기로 번지지 않는다 — 도면 밖 덮개를 누르면 닫는다.
@@ -433,6 +452,7 @@ export function BigMap(
         }}
         onPointerLeave={(event) => {
           tip.handlers.onPointerLeave(event)
+          mouseRef.current = null
           setHover(null)
           if (hoverRef.current) {
             hoverRef.current = null
