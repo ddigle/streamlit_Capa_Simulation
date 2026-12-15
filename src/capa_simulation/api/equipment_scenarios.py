@@ -516,7 +516,7 @@ def activation_route(request: Request) -> Response:
     """「불러오기」 전 확인 — 고른 쌍이 지금 공통 대장과 합쳐지는가(`select_equipment_scenario` 의
     검증 차례). 통과하면 쌍과 성공 글을 돌려준다(쓰기 없음)."""
     from capa_simulation.alerts import plain_text
-    from capa_simulation.api import app
+    from capa_simulation.api import app, pair_move
     from capa_simulation.components.literal_markdown import quoted
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import (
@@ -548,6 +548,8 @@ def activation_route(request: Request) -> Response:
                 404, "no_revision", "그 리비전을 찾을 수 없습니다 — 목록을 다시 보세요."
             ) from error
         no = snapshot.schedule.revision_no if snapshot.schedule is not None else None
+    # 사람이 다시 고른 쌍 — 이 탭이 그 쌍에서 옮긴 기록으로 다시 옮기지 않는다.
+    pair_move.settled((scenario_id, revision_id))
     title = f"r{no}" if no is not None else ""
     # 알림창은 평문이다 — 이름의 물결표 · 별표를 막은 역빗금을 푼다(지금 알림창도 평문).
     message = plain_text(

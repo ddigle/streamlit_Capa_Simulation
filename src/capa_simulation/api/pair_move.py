@@ -21,13 +21,18 @@
 같은 탭의 다른 요청이 같은 옛 쌍으로 먼저 들어와 있으면 같은 옮김(같은 쌍 · 같은 글 · 같은 id)을
 다시 쓴다 — 버리기는 그 탭 편집본이 옛 쌍의 것일 때만이라 옮긴 쌍에서 새로 고친 편집을 버리지
 않는다. 옮김 기록은 탭마다 마지막 하나(메모리 — 한 프로세스 전제)다.
+
+표지 id 는 **옮김마다 새 값**이다 — 쌍으로 지으면 안 된다. 옛 쌍은 다시 열릴 수 있고(보관 →
+되살리기 → 다시 불러오기) 거기서 같은 공식 쌍으로 또 옮길 때 화면이 이미 본 id 로 거르면, 화면은 옛
+쌍에 남은 채 서버만 공식을 읽어 그 탭의 저장이 공식에 들어간다. 그래서 그 쌍이 다시 열리면
+(`settled` — 요청이 그 쌍을 열거나 사람이 다시 고름) 옮김 기록도 걷는다.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import threading
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -240,17 +245,15 @@ def leave_missing(catalog: EquipmentScenarioCatalog, pair: Pair) -> Pair | None:
     return target
 
 
-def _note(
-    old: Pair, new: Pair, message: str, tab: str, cause: str = NOTICE_CAUSE
-) -> dict[str, Any]:
-    """SB-14 사건 표지 — id 는 (탭, 옛 쌍, 옮긴 쌍)에서 지어 같은 옮김이면 화면이 한 번만 띄운다."""
+def _note(message: str, cause: str) -> dict[str, Any]:
+    """SB-14 사건 표지 — id 는 이 옮김만의 값이라, 같은 옮김을 실은 여러 답은 화면이 한 번만
+    띄운다."""
     from capa_simulation import alerts
 
-    seed = f"{tab}|{old[0]}:{old[1] or ''}|{new[0]}:{new[1] or ''}"
     entry = alerts.spec(NOTICE_CODE)
     # 세션 칸 없이 짓는다(화면 · 주소 없음 — `draft_life.notice` 와 같은 꼴).
     return {
-        "id": "move-" + hashlib.sha1(seed.encode("utf-8")).hexdigest()[:16],
+        "id": f"move-{uuid.uuid4().hex[:16]}",
         "code": NOTICE_CODE,
         "kind": entry.kind,
         "level": entry.level,
@@ -318,4 +321,4 @@ def _remember(old: Pair, new: Pair, words: Callable[[str, str], str], cause: str
             return
         message = words(user, tab)
         with _LOCK:
-            _MOVES[(user, tab)] = Move(old, new, _note(old, new, message, tab, cause))
+            _MOVES[(user, tab)] = Move(old, new, _note(message, cause))

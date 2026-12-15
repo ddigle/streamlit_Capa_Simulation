@@ -309,6 +309,30 @@ def test_a_tab_on_a_gone_scenario_moves_to_the_official_one_and_is_told_once(
     assert (again, second["id"], second["full"]) == (moved, note["id"], note["full"])
 
 
+@pytest.mark.parametrize("opened", [True, False])
+def test_a_scenario_archived_again_moves_and_tells_the_tab_again(setup: Any, opened: bool) -> None:
+    """보관 → 되살리기 → 다시 불러오기 → 다시 보관. 옛 쌍 · 옮긴 쌍이 첫 번과 같아도 다른 옮김이다 —
+    같은 id 면 화면이 이미 본 것으로 거르고 옛 쌍에 남아, 그 탭의 저장이 공식에 들어간다.
+    `opened` 가 거짓이면 다시 불러온 쌍으로 아무것도 읽기 전에 남이 또 보관한 때다."""
+    app, repository, scenario = setup
+    held = _pair(repository, scenario)
+    _archive(app, scenario)
+    moved, first = _moved(app, "/equipment-scenarios/unsaved", held)
+    _status, _answer = _post(app, "/equipment-scenarios/unarchive", {"scenario_id": scenario})
+    picked = held.split(":")[1]
+    _get(app, f"/equipment-scenarios/activation?scenario={scenario}&revision={picked}", moved)
+    if opened:
+        assert _moved(app, "/equipment-scenarios/unsaved", held) == (None, {})
+    _archive(app, scenario)
+
+    again, second = _moved(app, "/equipment-scenarios/unsaved", held)
+
+    assert again == moved == _pair(repository, OPERATIONS)
+    assert second["full"] == first["full"] and second["id"] != first["id"]
+    # 그 옮김을 실은 다른 답은 같은 id 다 — 화면은 한 번만 알린다.
+    assert _moved(app, "/space/stamp", held)[1]["id"] == second["id"]
+
+
 def test_a_tab_that_never_held_the_gone_scenario_stays_where_it_was(setup: Any) -> None:
     app, repository, scenario = setup
     repository.archive_equipment_scenario(scenario)
