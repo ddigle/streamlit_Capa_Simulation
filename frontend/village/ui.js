@@ -16,6 +16,7 @@ import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
 import { CROPS } from './rules/farm.js';
 import { FURN } from './rules/house.js';
+import { stampInit, stampBoard } from './feats/stamp.js';
 
 // ---- 화면 둘레: 머리 띠 · 알림 · 대화 · 도구 · 창 ------------------------------------
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -270,6 +271,7 @@ UI.bin = () => UI.open('출하 상자', (card) => {
   redraw();
 });
 UI.board = () => UI.open('마을 게시판', (card) => {
+  stampBoard(card);
   card.append(el('h3', null, '날씨'));
   const w = el('div', 'board'); const d0 = dayNow();
   for (let k = 0; k < 4; k++) { const d = d0 + k; w.append(el('p', null, (k === 0 ? '오늘' : k === 1 ? '내일' : k + '일 뒤') + ' · ' + dayLabel(d) + '일 · ' + WEATHER_KO[weatherOf(d)])); }
@@ -314,6 +316,7 @@ UI.help = () => UI.open('도움말', (card) => {
   card.append(el('p', null, '하루는 실제 5분이에요(06:00 ~ 02:00). 물 준 날이나 비 온 날 지나면 작물이 한 단계 자라요. 모든 사람이 같은 시계 · 같은 날씨를 봐요.'));
 });
 UI.init = () => {
+  stampInit();
   $('#bPeople').onclick = () => toggleSide();
   $('#bMe').onclick = () => UI.avatar();
   // 아이디는 커뮤니티 화면의 아이디 폼이 바꾼다

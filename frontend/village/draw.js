@@ -16,6 +16,9 @@ import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.j
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
+import { stampSaved, stampTick } from './feats/stamp.js';
+import { daysAhead } from './rules/econ.js';
+import { today } from './base.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -316,16 +319,16 @@ function stepFx(dt) {
 // 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다. 판정은 rules/save.js(saveStep · pullStep)
 export function loadSave() {
   const held = S.srv ? bridgeCall(() => S.srv.read(), null) : null;
-  if (held) { S.save = fixSave(held); return false; }
+  if (held) { S.save = fixSave(held); if (daysAhead(held, today())) markQuiet(); return false; }
   const o = S.saveKey ? openSave((k) => store.get(k), S.saveKey) : { from: 'none', save: fixSave(null), gen: 0 };
-  S.save = o.save; S.saveGen = o.gen;
+  S.save = o.save; S.saveGen = o.gen; if (o.ahead) markQuiet();
   if (o.from === 'v1' || (S.srv && o.from === 'v2')) markDirty();
   if (S.srv && S.name && o.from === 'none') S.save.look = lookFrom(S.name);
   return o.from === 'none';
 }
 // 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
 function storedSave() { return parseSave(store.get(SAVE_PREFIX + S.saveKey), 2); }
-const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
+export const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
 // 들고 있는 가구는 저장할 때 제자리(또는 창고)에 있는 것으로 친다 — 화면을 닫아도 잃지 않게
 function saveView() {
   const h = S.deco.hold; if (!h) return S.save;
@@ -363,6 +366,7 @@ function takeSave(raw, note) {
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
   if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); }
   if (UI.modalOpen()) UI.close();
+  if (daysAhead(raw, today())) markQuiet(); stampSaved();
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true; dmSaved();
   if (note) UI.toast(note);
 }
@@ -384,7 +388,7 @@ export function watchSave() {
   }
   addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
 }
-// 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 고쳐 적기)
+// 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 · 앞날로 적힌 보상 · 출석의 날을 오늘로 고쳐 적기)
 export function markDirty() { S.dirty = true; S.hand = true; }
 export function markQuiet() { S.dirty = true; }
 export function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
@@ -426,6 +430,7 @@ function slowTick() {
     else if (!S.ownerGone) S.ownerGone = now;
     else if (now - S.ownerGone > 5000) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', ...VILLAGE.fromFarm, true); }
   }
+  stampTick(now);
   if (S.dirty && now - (S.savedAt || 0) > 2000) { S.savedAt = now; writeSave(); }
 }
 // 화면이 숨으면(다른 탭 · 다른 화면) 그리기 · 타이머를 멈추고 저장한다. 다시 보이면 숨은 동안 다른 창이 쓴 판을 먼저 불러오고(사건을 못 들었어도) 잇는다

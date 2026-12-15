@@ -215,8 +215,8 @@ export function bindInput() {
     else if (/^Digit[1-6]$/.test(k)) setTool(+k.slice(5) - 1);
     else if (k === 'KeyR' && S.deco.hold) S.deco.hold.r ^= 1;
     else if ((k === 'Delete' || k === 'Backspace') && S.deco.hold) { ev.preventDefault(); stow(); }
-    // Esc 는 맨 위 하나만 — 사람 카드 → 들기 취소 → 꾸미기 끔. 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
-    else if (k === 'Escape') { if (UI.cardOpen()) { ev.preventDefault(); UI.cardClose(true); } else if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } }
+    // Esc 는 맨 위 하나만 — 사람 카드 → 들기 취소 → 꾸미기 끔 → 출석 카드. 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
+    else if (k === 'Escape') { if (UI.cardOpen()) { ev.preventDefault(); UI.cardClose(true); } else if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } else if (UI.stampEsc && UI.stampEsc()) ev.preventDefault(); }
   });
   addEventListener('keyup', (ev) => keys.delete(ev.code));
   addEventListener('blur', () => keys.clear());
