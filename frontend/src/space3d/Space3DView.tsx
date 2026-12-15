@@ -73,6 +73,11 @@ function unit(value: unknown): number {
   return Math.max(-1, Math.min(1, finite(value, 0)))
 }
 
+/** 글자를 받는 칸인가 — 글 칸 · 고르기 상자(글자로 고름). 라디오 · 켜기 · 단추는 아니다. */
+function takesLetters(target: EventTarget): boolean {
+  return target instanceof HTMLElement && target.matches("input:not([type='radio'], [type='checkbox'], [type='button'], [type='range']), textarea, select, [contenteditable='true']")
+}
+
 export type Space3DViewProps = {
   data: EditorData
   floors: readonly FloorRef[]
@@ -133,7 +138,6 @@ export default function Space3DView(props: Space3DViewProps) {
   // 칸 안을 마우스로 누른 뒤 아직 키를 치지 않았다 — 보는 법 두 칸을 마우스로 바꾸면 초점을 칸으로 돌려 곧바로 걷게 한다(키로 고른
   // 것은 그 자리에 둔다).
   const pointerPickRef = useRef(false)
-  const mapButtonRef = useRef<HTMLButtonElement>(null)
   const propsRef = useRef(props)
   useLayoutEffect(() => {
     propsRef.current = props
@@ -651,8 +655,9 @@ export default function Space3DView(props: Space3DViewProps) {
       if (!headRef.current?.contains(event.target as Node)) boxRef.current?.focus({ preventScroll: true })
       return
     }
-    // M — 칸 · 「지도」 단추에 초점이 있을 때 큰 지도를 열고 닫는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과 상관없음).
-    if (event.code === 'KeyM' && (event.target === event.currentTarget || event.target === mapButtonRef.current)) {
+    // M — 칸 안(머리 조각의 보는 법 · 「지도」 · ⓘ 포함)에 초점이 있으면 큰 지도를 열고 닫는다(글쇠 자리로 읽음 — 한글 입력기 · 자판 배열과
+    // 상관없음). 글을 치거나 글자로 고르는 칸(화면이 머리에 끼운 조각)에서는 받지 않는다.
+    if (event.code === 'KeyM' && !takesLetters(event.target)) {
       if (event.ctrlKey || event.metaKey || event.altKey) return
       event.preventDefault()
       if (!event.repeat) showMap(!mapOpenRef.current)
@@ -767,7 +772,6 @@ export default function Space3DView(props: Space3DViewProps) {
           name="space3d-mode"
         />
         <button
-          ref={mapButtonRef}
           type="button"
           className="capa-space3d-mapbtn"
           data-testid="capa-space3d-map-toggle"

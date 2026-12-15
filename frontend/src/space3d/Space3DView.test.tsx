@@ -623,6 +623,19 @@ describe('3D 보기 화면', () => {
     expect(document.activeElement).toBe(box())
   })
 
+  it('M 은 초점이 머리 조각(보는 법)에 있어도 큰 지도를 열고 닫는다 — 머리에 끼운 글 칸에 친 m 은 글자로 둔다', async () => {
+    const { view, box } = mount({ lead: <input aria-label="DEMO 글 칸" /> })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const radio = view.getByLabelText(SPACE3D_TEXT.orbit)
+    act(() => radio.focus())
+    fireEvent.keyDown(radio, { code: 'KeyM', key: 'm' })
+    expect(view.getByTestId('capa-space3d-map')).toBeTruthy()
+    fireEvent.keyDown(radio, { code: 'KeyM', key: 'm' })
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+    fireEvent.keyDown(view.getByLabelText('DEMO 글 칸'), { code: 'KeyM', key: 'm' })
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+  })
+
   it('큰 지도에서 설비를 누르면 그 앞에 서서(둘러보기였으면 걷기로) 시선 데이터 창이 뜨고, 지도를 닫고 칸에 초점을 돌린다', async () => {
     const { view, box } = mount()
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
