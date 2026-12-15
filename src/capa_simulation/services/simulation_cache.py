@@ -44,6 +44,11 @@ from capa_simulation.services.equipment_availability import (
     inactive_equipment_rows,
 )
 from capa_simulation.services.equipment_contract import EQUIPMENT_COLUMNS
+from capa_simulation.services.equipment_scenario_compare import (
+    ComparedSnapshot,
+    ScenarioComparison,
+    compare_equipment_scenarios,
+)
 from capa_simulation.services.equipment_validation import (
     floors_outside_canvas,
     prepare_downtime_for_prepared_equipment,
@@ -70,6 +75,7 @@ from capa_simulation.services.load_calculator import (
 from capa_simulation.services.manual_downtime import (
     ManualDowntime,
     ManualDowntimeKey,
+    ManualRow,
     manual_downtime_key,
     manual_rows_for_process,
 )
@@ -2836,6 +2842,56 @@ def get_monthly_equipment_contributions(
     _, _, _, months, _ = cache_key
     return build_monthly_equipment_contributions(
         _spans, _baseline, _cutoff, months, conversion_ratios=_conversion_ratios
+    )
+
+
+# (기준 한 벌 · 견줄 한 벌의 토큰, 두 리비전의 입력 비가동 칸, Cut-off 내용 지문, 달)
+EquipmentComparisonCacheKey = tuple[
+    str, str, ManualDowntimeKey, ManualDowntimeKey, str, tuple[int, ...]
+]
+
+
+def equipment_comparison_cache_key(
+    base_token: str,
+    other_token: str,
+    *,
+    base_manual: Sequence[ManualRow],
+    other_manual: Sequence[ManualRow],
+    cutoff: pd.DataFrame,
+    months: Sequence[int],
+) -> EquipmentComparisonCacheKey:
+    """`get_equipment_scenario_comparison` 의 키. 토큰(`EquipmentSnapshot.token`)은 공통 리비전과
+    일정 쪽 내용의 이름이라 표를 해시하지 않는다 — 두 리비전 내용은 불변이다. 입력 비가동은 토큰에
+    들지 않아 계산할 달로 좁힌 칸을 따로 싣는다."""
+    return (
+        base_token,
+        other_token,
+        manual_downtime_key(base_manual, months),
+        manual_downtime_key(other_manual, months),
+        frame_digest(cutoff),
+        tuple(int(month) for month in months),
+    )
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def get_equipment_scenario_comparison(
+    cache_key: EquipmentComparisonCacheKey,
+    _base: ComparedSnapshot,
+    _other: ComparedSnapshot,
+    _cutoff: pd.DataFrame,
+) -> ScenarioComparison:
+    """두 설비 시나리오 리비전의 일정 · 가용 차이(`compare_equipment_scenarios`).
+
+    호기 구간과 월별 가용을 두 번 내는 셈이라 같은 두 리비전을 거듭 볼 때(표 셋 · CSV · 엑셀) 다시
+    돌지 않게 담는다. 두 한 벌과 Cut-off 는 키를 만든 바로 그 값이어야 한다."""
+    _, _, base_manual, other_manual, _, months = cache_key
+    return compare_equipment_scenarios(
+        _base,
+        _other,
+        base_manual=base_manual,
+        other_manual=other_manual,
+        cutoff=_cutoff,
+        months=months,
     )
 
 
