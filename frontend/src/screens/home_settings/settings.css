@@ -460,7 +460,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: var(--capa-control-h-lg);
+  min-height: var(--st-min-element-height);
   padding: 4px 8px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
@@ -491,7 +491,7 @@
 .hs-chip-add {
   flex: 1 1 140px;
   min-width: 0;
-  min-height: 30px;
+  min-height: calc(var(--st-min-element-height) - 2 * 4px - 2 * 1px);
   border: 0;
   background: transparent;
   font-size: 14px;
