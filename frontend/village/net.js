@@ -70,11 +70,15 @@ export function netTick() {
 }
 // 들은 말 열쇠 — 보낸 게임이 지은 번호 · 시각 · 글(허브는 고치지 않는다). 사람 열쇠(by)는 서버가 다시 뜨면 바뀌므로 쓰지 않는다
 const heardKey = (s) => s.i + '|' + s.t + '|' + s.m;
-// 구경하던 집 · 농장 주인이 떠난 뒤 같은 아이디가 곧 다시 오면(서버가 다시 떠 by 가 바뀜) 그 사람으로 장면 주인을 옮긴다
+// 구경하던 집 · 농장 주인은 사람 열쇠로만 안다. 서버가 다시 떠 열쇠가 모두 바뀌었을 때만 — 내 열쇠가 그가 떠날 때의 것(S.sid — 이어진 뒤에야 새로 읽는다)과
+// 다르면 — 곧 같은 아이디로 온 사람에게 장면 주인을 옮긴다. 같은 서버에서 그 아이디로 온 사람은 놓은 아이디를 이어 가진 남이다.
+// 연결이 끊긴 사이 떠났으면 떠난 때는 끊긴 때다(cutAt — 이어져 있으면 null). 1:1 대화(rules/dm.js 의 seeTalks)와 같은 규칙이다
 const OWNER_BACK_MS = 15000;
+let cutAt = null;
 function followOwner(e) {
   const gone = NET.ownerLeft;
   if (!gone || !S.owner || S.owner === S.sid || e.key === S.owner || !e.name || e.name !== gone.name) return;
+  const me = bridgeCall(() => BRIDGE.me(), null); if (!me || typeof me.by !== 'string' || me.by === gone.hub) return;
   if (performance.now() - gone.at > OWNER_BACK_MS) { NET.ownerLeft = null; return; }
   NET.ownerLeft = null; S.owner = e.key; S.sceneKey = S.sceneKey[0] + ':' + e.key; S.ownerGone = 0; S.peopleDirty = true; UI.where();
 }
@@ -83,7 +87,7 @@ function onPeers(ch) {
   for (const p of Array.isArray(ch.left) ? ch.left : []) {
     if (!p || typeof p.peer !== 'string') continue;
     const gone = NET.peers.get(p.peer);
-    if (gone && S.owner && S.owner !== S.sid && gone.key === S.owner && gone.name) NET.ownerLeft = { name: gone.name, at: performance.now() };
+    if (gone && S.owner && S.owner !== S.sid && gone.key === S.owner && gone.name) NET.ownerLeft = { name: gone.name, at: cutAt ?? performance.now(), hub: S.sid };
     NET.peers.delete(p.peer);
   }
   const seen = [...(Array.isArray(ch.joined) ? ch.joined : []), ...(Array.isArray(ch.updated) ? ch.updated : [])];
@@ -158,7 +162,7 @@ function readFeatures() {
 function onConnection(v) {
   NET.connected = !!v;
   // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다. 앉아 있던 자리에 그사이 누가 앉았으면 일어선 상태로 보낸다(통로는 사람들을 먼저 준다)
-  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); dmLinked(); playLinked(); } else { dmCut(); playCut(); }
+  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); dmLinked(); playLinked(); cutAt = null; } else { if (cutAt === null) cutAt = performance.now(); dmCut(); playCut(); }
   UI.net();
 }
 export function netInit() {
