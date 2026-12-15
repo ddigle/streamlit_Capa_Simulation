@@ -30,6 +30,7 @@ from capa_simulation.components.equipment_data_workspace import (
     PENDING_RENAMES_KEY,
     SELECTION_KEY,
 )
+from capa_simulation.components.page_guide import GUIDE_DIR
 from capa_simulation.components.table_view_controls import filter_widget_key
 from capa_simulation.services.equipment_bulk_delete import BASELINE_TARGET, DOWNTIME_TARGET
 from capa_simulation.services.space_layout_edit import (
@@ -405,3 +406,13 @@ def test_the_master_tab_lists_the_unsaved_renames_made_in_space(tmp_path: Path) 
         item.value == NAME_CHANGES_MARK and item.proto.help == NAME_CHANGES_CAPTION
         for item in app.caption
     )
+
+
+def test_the_rename_tip_tells_the_past_revisions_from_the_progress_comparison() -> None:
+    """이름을 바꾸는 자리의 풍선 — 옛 이름으로 남는 것은 지난 리비전뿐이고 진척 비교는 이어 본다.
+    묶음은 통째로 옮겨 갔을 때만 잇는다고 같은 글이 말한다(Space Guide 도 같은 말)."""
+    guide = " ".join((GUIDE_DIR / "space_status.md").read_text(encoding="utf-8").split())
+    assert "지난 리비전은 옛 이름 그대로이고" in NAME_CHANGES_CAPTION
+    assert "기준선은 옛 이름" not in NAME_CHANGES_CAPTION
+    for text in (NAME_CHANGES_CAPTION, guide):
+        assert "지금 이름 한 줄로 이어 봅니다(모듈 묶음은 그때 모듈이 모두" in text
