@@ -8,7 +8,8 @@
 **일정 리비전이 든 값**(설비 `0039`)은 넣기만 한다 — 리비전 내용은 고치지 않는다. 지문
 (`manual_downtime_hash`)이 NULL 인 리비전은 0039 를 모르는 코드(앞 판으로 되돌린 동안)가 쓴 것이라
 값이 없다는 뜻이 아니다 — 같은 설비 시나리오의 가장 가까운 앞 리비전, 없으면 복제 출처, 그것도
-없으면 공용 표의 값을 잇는다(`manual_source_revision`).
+없으면 공용 표의 값을 잇는다(`manual_source_revision`). 그 출처 시나리오를 영구 삭제할 때만 이어
+읽던 값을 그 리비전에 적어 둔다(`settle_inherited_manual` — 보이는 값은 그대로다).
 
 **공용 표**(0032) 쓰기는 **바뀐 칸만** 고친다 — 비운 칸은 DELETE, 값만 바꾼 칸은 키 아닌 칸 UPDATE,
 새 칸은 INSERT 다. 칸마다 셋 가운데 하나만 내므로 한 트랜잭션에서 같은 키(공정, 달)를 지웠다 다시
@@ -28,6 +29,7 @@ from capa_simulation.services.manual_downtime import (
     ManualDowntimeSave,
     ManualRow,
     changed_cell_count,
+    manual_downtime_hash,
 )
 
 __all__ = [
@@ -37,6 +39,7 @@ __all__ = [
     "read_manual_downtime",
     "read_manual_downtime_saves",
     "read_schedule_manual",
+    "settle_inherited_manual",
     "write_manual_downtime",
 ]
 
@@ -123,6 +126,49 @@ def insert_schedule_manual(
             }
         ),
     )
+
+
+def settle_inherited_manual(
+    connection: duckdb.DuckDBPyConnection, equipment_scenario_id: str
+) -> int:
+    """지울 설비 시나리오의 리비전에서 입력 비가동을 이어 읽는 복제본의 첫 리비전에 그 값과 지문을
+    적고, 그런 복제본 수를 돌려준다.
+
+    지문이 NULL 인 첫 리비전(앞 판이 복제한 시나리오)은 값이 출처 리비전에 있다 — 그대로 지우면 그
+    복제본의 값이 말없이 공용 표 값으로 바뀐다. 적는 값은 지금 읽히는 값이라 그 리비전의 내용은
+    그대로이고(리비전 id 를 키로 든 캐시도 맞는다), 뒤 리비전은 첫 리비전에서 잇는다."""
+    first_revisions = connection.execute(
+        """
+        SELECT r.schedule_revision_id
+        FROM equipment_ops.equipment_scenario c
+        JOIN equipment_ops.equipment_schedule_revision r
+          ON r.equipment_scenario_id = c.equipment_scenario_id
+        JOIN equipment_ops.equipment_schedule_revision s
+          ON s.schedule_revision_id = c.source_schedule_revision_id
+        WHERE s.equipment_scenario_id = ? AND c.equipment_scenario_id <> ?
+        QUALIFY row_number() OVER (
+            PARTITION BY c.equipment_scenario_id ORDER BY r.revision_no
+        ) = 1
+        """,
+        [equipment_scenario_id, equipment_scenario_id],
+    ).fetchall()
+    settled = 0
+    for (revision_id,) in first_revisions:
+        source = manual_source_revision(connection, str(revision_id))
+        if source is None or source == str(revision_id):
+            continue
+        rows = read_schedule_manual(connection, str(revision_id))
+        insert_schedule_manual(connection, str(revision_id), rows)
+        connection.execute(
+            """
+            UPDATE equipment_ops.equipment_schedule_revision
+            SET manual_downtime_hash = ?
+            WHERE schedule_revision_id = ? AND manual_downtime_hash IS NULL
+            """,
+            [manual_downtime_hash(rows), str(revision_id)],
+        )
+        settled += 1
+    return settled
 
 
 def read_manual_downtime(connection: duckdb.DuckDBPyConnection) -> ManualDowntime:

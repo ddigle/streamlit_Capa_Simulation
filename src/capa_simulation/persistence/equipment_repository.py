@@ -57,6 +57,7 @@ from capa_simulation.persistence.manual_downtime_store import (
     read_manual_downtime,
     read_manual_downtime_saves,
     read_schedule_manual,
+    settle_inherited_manual,
     write_manual_downtime,
 )
 from capa_simulation.persistence.shortening_baseline_store import (
@@ -416,24 +417,61 @@ class EquipmentRelease:
 
 
 @dataclass(frozen=True)
+class EquipmentScenarioExtent:
+    """설비 시나리오 하나를 영구 삭제하면 지워지는 양 — 누르기 전에 보이는 수이자 지운 수다
+    (같은 조건으로 세고 지운다). 이관 리비전의 일정은 공통 대장의 옛 표라 세지 않는다."""
+
+    revisions: int = 0
+    schedule_rows: int = 0
+    downtime_rows: int = 0
+    layout_units: int = 0
+    layout_marks: int = 0
+    layout_labels: int = 0
+    manual_cells: int = 0
+    releases: int = 0
+
+    @property
+    def layout_rows(self) -> int:
+        """배치 차이 행 — 호기 · 도면 요소 · Main 설비명 위치를 더한 수."""
+        return self.layout_units + self.layout_marks + self.layout_labels
+
+
+@dataclass(frozen=True)
 class EquipmentScenarioCatalog:
     """설비 시나리오 목록 한 벌 — 바뀔 수 있는 것(이름·발행·각 최신·흔적)만 모은다.
 
     리비전 내용은 불변이라 본문 캐시는 (공통 id, 일정 id) 쌍 키로 두고, 이 목록은 쓰기 세대·파일
     stat·TTL 로 따로 캐시한다(`equipment_cache.load_equipment_scenario_catalog`). 캐시에 실리는
     모델이라 필드에 기본값을 둔다.
+
+    `scenarios` 는 쓰는(ACTIVE) 시나리오뿐이다 — 목록·고르기·세션 쌍이 모두 이것을 읽으므로 보관본은
+    여기서 한 번 빠진다. 보관본은 `archived` 로 따로 낸다(새 화면 「보관함」 과, 사라진 쌍의 까닭).
     """
 
     scenarios: tuple[EquipmentScenarioSummary, ...] = ()
     latest_release: EquipmentRelease | None = None
     legacy_trace_count: int = 0
+    archived: tuple[EquipmentScenarioSummary, ...] = ()
 
     def scenario(self, equipment_scenario_id: str | None) -> EquipmentScenarioSummary | None:
-        """id 로 시나리오 한 줄. 없으면 None."""
+        """id 로 쓰는 시나리오 한 줄. 없으면(보관·영구 삭제 포함) None."""
         return next(
             (
                 summary
                 for summary in self.scenarios
+                if summary.equipment_scenario_id == equipment_scenario_id
+            ),
+            None,
+        )
+
+    def archived_scenario(
+        self, equipment_scenario_id: str | None
+    ) -> EquipmentScenarioSummary | None:
+        """id 로 보관한 시나리오 한 줄. 없으면 None."""
+        return next(
+            (
+                summary
+                for summary in self.archived
                 if summary.equipment_scenario_id == equipment_scenario_id
             ),
             None,
@@ -698,6 +736,18 @@ class EquipmentScenarioNameMoved(ValueError):
     def __init__(self, current: str) -> None:
         super().__init__(scenario_name_moved_message(current))
         self.current = current
+
+
+class EquipmentScenarioIsOfficial(ValueError):
+    """지금 공식인 설비 시나리오는 보관하거나 지우지 않는다 — 모든 설비 화면이 보는 일정이다.
+    아무것도 쓰지 않았다."""
+
+    def __init__(self, scenario_name: str, verb: str) -> None:
+        super().__init__(
+            f"{with_topic_particle(f'「{scenario_name}」')} 지금 공식이라 {verb} 수 없습니다 — "
+            "다른 설비 시나리오를 공식으로 지정한 뒤 하세요."
+        )
+        self.scenario_name = scenario_name
 
 
 class EquipmentLayoutRoleChanged(ValueError):
@@ -1905,6 +1955,93 @@ class DuckDBEquipmentRepository:
             renamed = _require_scenario_summary(connection, equipment_scenario_id)
         return renamed
 
+    @audited("data_equipment_scenario_archive", work_audit.equipment_scenario)
+    def archive_equipment_scenario(self, equipment_scenario_id: str) -> EquipmentScenarioSummary:
+        """설비 시나리오를 목록 · 고르기에서 치운다(E8 「보관」). 리비전 · 공식 지정 이력은 그대로
+        남고 `unarchive_equipment_scenario` 로 되살린다.
+
+        지금 공식(발행이 없으면 공식으로 보는 시나리오)은 `EquipmentScenarioIsOfficial` 로 막는다.
+        보관한 동안은 함께 넣기를 받지 않고 저장의 교차 검증에서도 빠진다 — 보관본 하나가 모두의
+        저장을 막지 않게. 그 몫은 되살릴 때 본다.
+        """
+        outcome = _WriteOutcome(wrote=False)
+        with self._write_transaction(outcome) as connection:
+            scenario = _require_scenario_summary(connection, equipment_scenario_id)
+            _require_not_official(connection, scenario, "보관할")
+            if scenario.status != "ACTIVE":
+                raise ValueError(f"「{scenario.scenario_name}」 — 이미 보관한 설비 시나리오입니다.")
+            scenario_store.set_scenario_status(connection, equipment_scenario_id, "ARCHIVED")
+            outcome.wrote = True
+            archived = _require_scenario_summary(connection, equipment_scenario_id)
+        return archived
+
+    @audited("data_equipment_scenario_restore", work_audit.equipment_scenario)
+    def unarchive_equipment_scenario(self, equipment_scenario_id: str) -> EquipmentScenarioSummary:
+        """보관한 설비 시나리오를 되살린다(이름은 「이 리비전으로 되돌리기」 의 `restore` 와
+        가른다).
+
+        쓰는 시나리오의 최신에 저장이 늘 지키는 것을 먼저 본다 — 지금 공통 대장과 합쳐져 읽기
+        검증을 지나고(`EquipmentScenarioIncompatible`), 가정 배치 요소가 지금 층 캔버스 안이다.
+        하나라도 어긋나면 되살리지 않는다: 되살린 시나리오 하나가 모두의 공통 저장 · 캔버스 저장을
+        막는다. 보관한 사이 공통 대장에 든 호기는 그 시나리오에서 「일정 없음」 이다.
+        """
+        outcome = _WriteOutcome(wrote=False)
+        with self._write_transaction(outcome) as connection:
+            scenario = _require_scenario_summary(connection, equipment_scenario_id)
+            if scenario.status == "ACTIVE":
+                raise ValueError(f"「{scenario.scenario_name}」 — 보관한 설비 시나리오가 아닙니다.")
+            newest, common = scenario.latest_schedule_revision_id, _latest_revision(connection)
+            if newest is not None and common is not None:
+                read_merged(connection, common[0], newest)
+                _require_overlay_within_canvases(connection, scenario.scenario_name, newest)
+            scenario_store.set_scenario_status(connection, equipment_scenario_id, "ACTIVE")
+            outcome.wrote = True
+            restored = _require_scenario_summary(connection, equipment_scenario_id)
+        return restored
+
+    def equipment_scenario_extent(self, equipment_scenario_id: str) -> EquipmentScenarioExtent:
+        """영구 삭제하면 지워지는 양(읽기만 — 누르기 전에 보인다)."""
+        with self._connect() as connection:
+            _require_scenario_summary(connection, equipment_scenario_id)
+            return _scenario_extent(connection, equipment_scenario_id)
+
+    @audited("data_equipment_scenario_delete", work_audit.equipment_scenario_delete)
+    def purge_equipment_scenario(
+        self,
+        equipment_scenario_id: str,
+        *,
+        typed_name: str,
+        expected: EquipmentScenarioExtent | None = None,
+    ) -> EquipmentScenarioExtent:
+        """보관한 설비 시나리오와 그것이 가진 행을 모두 지우고 지운 양을 돌려준다 — 되돌릴 수 없다.
+
+        일정 리비전의 내용(일정 · 비가동 · 배치 차이 · 입력 비가동) → 일정 리비전 · 공식 지정 이력 →
+        시나리오 차례로 한 트랜잭션에서 지운다. 공통 호기 대장과 다른 시나리오는 그대로다 — 이
+        시나리오에서 입력 비가동을 이어 읽던 복제본에는 그 값을 먼저 적어 둔다
+        (`settle_inherited_manual`). 지난 공식 번호(「공식 vN」)에는 빈자리가 생긴다.
+
+        지금 공식이면 `EquipmentScenarioIsOfficial`. 보관본만, 적은 이름(`typed_name` — 앞뒤 공백을
+        뗌)이 지금 이름과 같을 때만, `expected`(화면이 보인 양)를 주면 그 양이 지금과 같을 때만
+        지운다.
+        """
+        outcome = _WriteOutcome(wrote=False)
+        with self._write_transaction(outcome) as connection:
+            scenario = _require_scenario_summary(connection, equipment_scenario_id)
+            _require_not_official(connection, scenario, "영구 삭제할")
+            if scenario.status != "ARCHIVED":
+                raise ValueError(
+                    f"「{scenario.scenario_name}」 — 보관한 설비 시나리오만 영구 삭제합니다."
+                )
+            if typed_name.strip() != scenario.scenario_name:
+                raise ValueError("지울 설비 시나리오의 이름을 그대로 적어야 영구 삭제합니다.")
+            extent = _scenario_extent(connection, equipment_scenario_id)
+            if expected is not None and expected != extent:
+                raise ValueError("확인한 뒤 지울 양이 바뀌었습니다 — 다시 보고 지우세요.")
+            settle_inherited_manual(connection, equipment_scenario_id)
+            scenario_store.delete_scenario(connection, equipment_scenario_id)
+            outcome.wrote = True
+        return extent
+
     @audited("data_equipment_publish", work_audit.equipment_publish)
     def publish_equipment_release(
         self,
@@ -2395,7 +2532,8 @@ class DuckDBEquipmentRepository:
         return LayoutOverlayExtent(marks=tuple(marks), units=tuple(units))
 
     def list_equipment_scenarios(self) -> list[EquipmentScenarioSummary]:
-        """설비 시나리오 목록(`list_order` 다음 이름 차례) — 각 최신·리비전 수와 함께."""
+        """설비 시나리오 모두(보관본 포함, `list_order` 다음 이름 차례) — 각 최신·리비전 수와 함께.
+        화면 목록은 `load_scenario_catalog` 다."""
         with self._connect() as connection:
             return [_scenario_summary(row) for row in scenario_store.scenario_rows(connection)]
 
@@ -2425,16 +2563,16 @@ class DuckDBEquipmentRepository:
         return _schedule_revision_summary(row) if row is not None else None
 
     def load_scenario_catalog(self) -> EquipmentScenarioCatalog:
-        """설비 시나리오 목록·최신 공식 발행·옛 배포 흔적 수를 **연결 하나**로 읽는다(목록
-        캐시용)."""
+        """설비 시나리오 목록(쓰는 것 · 보관한 것)·최신 공식 발행·옛 배포 흔적 수를 **연결
+        하나**로 읽는다(목록 캐시용)."""
         with self._connect() as connection:
             release = scenario_store.latest_release_row(connection)
+            summaries = [_scenario_summary(row) for row in scenario_store.scenario_rows(connection)]
             return EquipmentScenarioCatalog(
-                scenarios=tuple(
-                    _scenario_summary(row) for row in scenario_store.scenario_rows(connection)
-                ),
+                scenarios=tuple(item for item in summaries if item.status == "ACTIVE"),
                 latest_release=_release(release) if release is not None else None,
                 legacy_trace_count=legacy_trace_count(connection),
+                archived=tuple(item for item in summaries if item.status != "ACTIVE"),
             )
 
     def official_scenario_id(self) -> str | None:
@@ -3890,6 +4028,50 @@ def _require_scenario_summary(
         if str(row["equipment_scenario_id"]) == equipment_scenario_id:
             return _scenario_summary(row)
     raise ValueError(f"설비 시나리오를 찾을 수 없습니다: {equipment_scenario_id}")
+
+
+def _require_not_official(
+    connection: duckdb.DuckDBPyConnection, scenario: EquipmentScenarioSummary, verb: str
+) -> None:
+    """지금 공식(발행이 없으면 공식으로 보는 시나리오)이면 `EquipmentScenarioIsOfficial`."""
+    if scenario.equipment_scenario_id == scenario_store.official_scenario_id(connection):
+        raise EquipmentScenarioIsOfficial(scenario.scenario_name, verb)
+
+
+def _require_overlay_within_canvases(
+    connection: duckdb.DuckDBPyConnection, scenario_name: str, schedule_revision_id: str
+) -> None:
+    """그 리비전의 가정 배치 요소가 **지금** 층 캔버스 안인가. 쓰는 시나리오의 최신은 캔버스를
+    줄이는 저장이 지키지만(`_require_overlay_marks_fit`) 보관한 동안은 아무도 보지 않는다."""
+    overlay = read_layout_overlay(connection, schedule_revision_id)
+    canvases = _stored_floor_canvases(connection)
+    for key in overlay.floors:
+        canvas = canvases.get(key, (DEFAULT_CANVAS_WIDTH, DEFAULT_CANVAS_HEIGHT))
+        outside = scenario_store.layout_marks_outside(
+            connection, [schedule_revision_id], *key, *canvas
+        )
+        if outside:
+            raise ValueError(
+                f"「{scenario_name}」 의 가정 배치에서 {key[0]} {key[1]} 요소 "
+                f"{outside[schedule_revision_id]}개가 지금 층 캔버스 밖입니다 — Space 현황에서 그 "
+                "층 캔버스를 넓힌 뒤 되살리세요."
+            )
+
+
+def _scenario_extent(
+    connection: duckdb.DuckDBPyConnection, equipment_scenario_id: str
+) -> EquipmentScenarioExtent:
+    counts = scenario_store.scenario_row_counts(connection, equipment_scenario_id)
+    return EquipmentScenarioExtent(
+        revisions=counts["equipment_schedule_revision"],
+        schedule_rows=counts["equipment_schedule_snapshot"],
+        downtime_rows=counts["equipment_schedule_downtime_snapshot"],
+        layout_units=counts["equipment_schedule_layout_unit"],
+        layout_marks=counts["equipment_schedule_layout_mark"],
+        layout_labels=counts["equipment_schedule_layout_label"],
+        manual_cells=counts["equipment_schedule_manual_downtime"],
+        releases=counts["equipment_official_release"],
+    )
 
 
 def _rows_for(frame: pd.DataFrame, keys: Iterable[str]) -> pd.DataFrame:

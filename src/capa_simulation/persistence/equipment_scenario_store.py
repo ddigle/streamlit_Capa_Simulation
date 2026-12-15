@@ -11,7 +11,8 @@
 
 일정 리비전의 **내용**(일정·비가동·배치 차이 세 표·입력 비가동)은 넣기만 한다 — 이 모듈에 그 표들의
 UPDATE 가 없다(설비 0031 불변식 I1 — 합친 본문 캐시가 (공통, 일정) 쌍 키를 믿는 근거다). 고치는 것은
-이름표(시나리오 이름·리비전명)뿐이다. 입력 비가동(설비 0039) 칸의 SQL 은 `manual_downtime_store` 다.
+이름표(시나리오 이름·리비전명)와 보관 상태뿐이고, 지우는 것은 시나리오째 영구 삭제
+(`delete_scenario`)뿐이다. 입력 비가동(설비 0039) 칸의 SQL 은 `manual_downtime_store` 다.
 
 **일정이 같은 리비전 무리** — 출처가 `manual` 인 리비전은 바로 앞 리비전의 일정·비가동·배치 차이를
 그대로 들고 입력 비가동만 다르다. 리비전 줄의 `content_revision_id` 는 그런 리비전을 걷어 낸 바닥
@@ -88,7 +89,7 @@ SCHEDULE_DOWNTIME_DB_COLUMNS: Mapping[str, str] = MappingProxyType(
 )
 
 # 일정 리비전 하나가 소유하는 내용 표(소유 칸 `schedule_revision_id`) — 일정·비가동(0027)과 배치
-# 차이 셋(0031), 입력 비가동(0039). 영구 삭제(2단계 E8)가 자식 먼저 지울 목록이고, 시험이
+# 차이 셋(0031), 입력 비가동(0039). 영구 삭제(`delete_scenario`)가 자식 먼저 지울 목록이고, 시험이
 # `information_schema` 로 소유 칸을 가진 표를 모두 찾아 이 목록과 견준다.
 SCHEDULE_REVISION_OWNED_TABLES = (
     "equipment_schedule_snapshot",
@@ -98,6 +99,9 @@ SCHEDULE_REVISION_OWNED_TABLES = (
     "equipment_schedule_layout_label",
     "equipment_schedule_manual_downtime",
 )
+# 설비 시나리오 하나가 가지는 머리 표(소유 칸 `equipment_scenario_id`) — 일정 리비전과 공식 지정
+# 이력. 영구 삭제가 위 내용 표 다음에 이 차례로 지운다. 시험이 같은 꼴로 견준다.
+SCENARIO_OWNED_TABLES = ("equipment_schedule_revision", "equipment_official_release")
 
 # 이관(0027)이 넣는 「운영 일정」 시나리오의 결정적 id. 동기화로 받은 DB 를 다른 PC 가 다시 이관해도
 # 같은 행이 나온다.
@@ -386,11 +390,12 @@ def legacy_trace_count(connection: duckdb.DuckDBPyConnection) -> int:
 
 def official_scenario_id(connection: duckdb.DuckDBPyConnection) -> str | None:
     """공식 설비 시나리오 — 최신 발행의 시나리오. 발행이 없으면 「운영 일정」(있으면), 그것도
-    없으면 목록 첫 시나리오. 시나리오가 하나도 없으면 None."""
+    없으면 목록 첫 시나리오. 시나리오가 하나도 없으면 None. 보관본은 보지 않는다(목록 쪽 같은 판정
+    `EquipmentScenarioCatalog.effective_official_scenario_id` 와 맞는다)."""
     release = latest_release_row(connection)
     if release is not None:
         return str(release["equipment_scenario_id"])
-    rows = scenario_rows(connection)
+    rows = [row for row in scenario_rows(connection) if row["status"] == "ACTIVE"]
     ids = [str(row["equipment_scenario_id"]) for row in rows]
     if OPERATIONS_SCENARIO_ID in ids:
         return OPERATIONS_SCENARIO_ID
@@ -465,6 +470,61 @@ def rename_scenario(
         WHERE equipment_scenario_id = ?
         """,
         [name, equipment_scenario_id],
+    )
+
+
+def set_scenario_status(
+    connection: duckdb.DuckDBPyConnection, equipment_scenario_id: str, status: str
+) -> None:
+    """시나리오의 상태 칸(`ACTIVE`·`ARCHIVED`)만 바꾼다 — 리비전·발행 행은 그대로다."""
+    connection.execute(
+        """
+        UPDATE equipment_ops.equipment_scenario
+        SET status = ?, updated_at = current_timestamp
+        WHERE equipment_scenario_id = ?
+        """,
+        [status, equipment_scenario_id],
+    )
+
+
+# 그 시나리오의 행만 고르는 조건 — 지울 양 세기(`scenario_row_counts`)와 지우기(`delete_scenario`)가
+# 같은 글을 쓴다(미리 보인 양이 곧 지울 양이다).
+_OWNED_BY_REVISION = """schedule_revision_id IN (
+    SELECT schedule_revision_id FROM equipment_ops.equipment_schedule_revision
+    WHERE equipment_scenario_id = ?
+)"""
+_OWNED_BY_SCENARIO = "equipment_scenario_id = ?"
+_PURGE_ORDER = (
+    *((table, _OWNED_BY_REVISION) for table in SCHEDULE_REVISION_OWNED_TABLES),
+    *((table, _OWNED_BY_SCENARIO) for table in SCENARIO_OWNED_TABLES),
+)
+
+
+def scenario_row_counts(
+    connection: duckdb.DuckDBPyConnection, equipment_scenario_id: str
+) -> dict[str, int]:
+    """영구 삭제가 지울 행 수 — 표 이름 → 수. 이관 리비전의 일정은 공통 대장의 옛 표를 가리킬 뿐이라
+    세지 않는다(지우지도 않는다)."""
+    counts: dict[str, int] = {}
+    for table, owned in _PURGE_ORDER:
+        row = connection.execute(
+            f"SELECT COUNT(*) FROM equipment_ops.{table} WHERE {owned}", [equipment_scenario_id]
+        ).fetchone()
+        counts[table] = int(row[0]) if row is not None else 0
+    return counts
+
+
+def delete_scenario(connection: duckdb.DuckDBPyConnection, equipment_scenario_id: str) -> None:
+    """시나리오 한 줄과 그것이 가진 행을 자식부터 모두 지운다. 공통 대장·다른 시나리오의 행은
+    건드리지 않는다. 지워도 되는지(보관본·공식 아님·이름)와, 지울 리비전에서 값을 잇는 복제본
+    챙기기(`manual_downtime_store.settle_inherited_manual`)는 부르는 쪽 몫이다."""
+    for table, owned in _PURGE_ORDER:
+        connection.execute(
+            f"DELETE FROM equipment_ops.{table} WHERE {owned}", [equipment_scenario_id]
+        )
+    connection.execute(
+        "DELETE FROM equipment_ops.equipment_scenario WHERE equipment_scenario_id = ?",
+        [equipment_scenario_id],
     )
 
 
