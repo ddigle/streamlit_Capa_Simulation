@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 순수 규칙(밭 · 집 부호 · 놓기 · 자라기)과 presence 예산 최악 표본을 벡터로 본다.
+# Purpose: 텃밭마을 순수 규칙(밭 · 집 부호 · 놓기 · 자라기 · 저장)과 presence 최악 표본을 본다.
 
 """게임 문서의 순수 규칙(`frontend/village/rules/*.js` — DOM · 캔버스 · 다리 0)을 node 에서
 ES 모듈로 들여 벡터와 견준다.
@@ -11,6 +11,10 @@ ES 모듈로 들여 벡터와 견준다.
 - **밭**(`village_farm.json`): 칸 비트 · 밭 부호 · 받은 부호 거름 · 하루 자라기.
 - **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 규칙에 안 맞는 가구만
   뺌) · 놓기 판정 · 다시 맞추기 · 누른 칸의 가구 · 부딪힘 칸.
+- **저장**(`village_save.json`): gen 읽기 · 다음 gen · 쓰기 · 불러오기 판정(밀린 창 · 다른 창이
+  쓴 더 새 판) · 옛 판 탭이 gen 을 한 번 지운 뒤 같은 열쇠 창 둘의 차례 · `fixSave` 가 싣는 칸
+  (gen · 모르는 칸은 싣지 않음). 창 둘 · storage 사건 · 다리 status 를 실제로 도는 몫은 저장소 밖
+  하네스(`save_race.py`)다.
 - **presence 예산**(`presence_budget.json`): 게임 셈(`net.js` 의 `presBytes` — ASCII 밖 UTF-16
   단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. `reach` 는 화면으로
   닿는 가장 큰 꼴이라 허브 한도 4096 에서 허브가 찍을 몫 · 여유를 뺀 게임 몫(`budget.game`) 안이어야
@@ -53,8 +57,9 @@ async function main() {
   const house = await import(input.urls.house);
   const look = await import(input.urls.look);
   const text = await import(input.urls.text);
+  const save = await import(input.urls.save);
   ({ PRES_MAX } = await import(input.urls.base));
-  const F = input.farm, H = input.house, P = input.budget;
+  const F = input.farm, H = input.house, P = input.budget, SV = input.save;
   const tiles = (cells) => {
     const t = new Array(farm.FN).fill(0);
     for (const [i, v] of cells) t[i] = v;
@@ -108,6 +113,12 @@ async function main() {
       return it === null ? null : h.items.indexOf(it);
     }),
     solid: H.solid.map((c) => [...house.houseSolid(named(c.house))].sort((a, b) => a - b)),
+    gen_of: SV.gen_of.map((c) => save.genOf(c.raw)),
+    next_gen: SV.next_gen.map((c) => save.nextGen(c.gen, c.now)),
+    save_step: SV.save_step.map((c) => save.saveStep(c.moved, c.stored, c.mine)),
+    pull_step: SV.pull_step.map((c) => save.pullStep(c.moved, c.dirty, c.stored, c.mine)),
+    order: SV.order.map((c) => save.saveStep(false, save.nextGen(0, c.now), c.stale)),
+    fix_save: SV.fix_save.map((c) => save.fixSave(c.raw)),
     measure: P.measure.map((c) => presBytes(c.value)),
     unmeasurable: presBytes(cyclic),
     samples: P.samples.map((c) => {
@@ -145,6 +156,7 @@ def _read(name: str) -> dict[str, Any]:
 FARM = _read("village_farm.json")
 HOUSE = _read("village_house.json")
 BUDGET = _read("presence_budget.json")
+SAVE = _read("village_save.json")
 
 
 def _pres_bytes_source() -> str:
@@ -156,7 +168,8 @@ def _pres_bytes_source() -> str:
 @pytest.fixture(scope="module")
 def ran() -> dict[str, Any]:
     """node 한 번으로 모든 벡터를 지금 규칙에 돌린 값."""
-    urls = {name: (RULES / f"{name}.js").as_uri() for name in ("farm", "house", "look", "text")}
+    names = ("farm", "house", "look", "text", "save")
+    urls = {name: (RULES / f"{name}.js").as_uri() for name in names}
     urls["base"] = (GAME_DIR / "base.js").as_uri()
     stdin = {
         "urls": urls,
@@ -164,6 +177,7 @@ def ran() -> dict[str, Any]:
         "farm": FARM,
         "house": HOUSE,
         "budget": BUDGET,
+        "save": SAVE,
     }
     script = _RUNNER.replace("__PRES_BYTES__", _pres_bytes_source())
     got = run_js_json(script, what="village rules", stdin=json.dumps(stdin, ensure_ascii=False))
@@ -247,6 +261,39 @@ def test_house_settles_in_order(ran: dict[str, Any]) -> None:
 def test_house_item_at_and_solid_cells(ran: dict[str, Any]) -> None:
     assert not _differ(HOUSE["item_at"], ran["item_at"])
     assert not _differ(HOUSE["solid"], ran["solid"])
+
+
+def test_save_gen_is_read_strictly(ran: dict[str, Any]) -> None:
+    """저장된 gen — 없거나 틀리면(음수 · 소수 · 글자 · 안전 정수 밖 · v 다름 · 물건 아님)
+    0."""
+    assert not _differ(SAVE["gen_of"], ran["gen_of"])
+
+
+def test_save_gen_counts_up_and_restarts_from_the_clock(ran: dict[str, Any]) -> None:
+    """쓸 때마다 하나 늘리고, 0(처음 · 옛 판 탭이 gen 을 지운 판을 읽음)이면 시계 ms 에서
+    다시 센다."""
+    assert not _differ(SAVE["next_gen"], ran["next_gen"])
+
+
+def test_save_write_and_pull_decisions(ran: dict[str, Any]) -> None:
+    """밀린 창은 쓰지 않고, 저장된 gen 이 쥔 것보다 크면 불러온다. 밀린 창은 손댄 채여도
+    따라 읽는다."""
+    assert not _differ(SAVE["save_step"], ran["save_step"])
+    assert not _differ(SAVE["pull_step"], ran["pull_step"])
+
+
+def test_an_old_tab_write_keeps_the_order_of_two_windows(ran: dict[str, Any]) -> None:
+    """옛 판 탭이 gen 을 한 번 지운 뒤에도 — 그 판을 다시 연 창이 처음 쓴 판을, 앞 gen 을
+    쥔 낡은 창이 덮지 않고 불러온다."""
+    assert not _differ(SAVE["order"], ran["order"])
+
+
+def test_fix_save_keeps_only_the_v1_fields(ran: dict[str, Any]) -> None:
+    """fixSave 는 v1 칸 여덟만 다시 맞춘다 — gen · 모르는 맨 위 칸은 싣지 않는다(gen 은
+    쓸 때 새로 붙임)."""
+    for case, got in zip(SAVE["fix_save"], ran["fix_save"], strict=True):
+        assert sorted(got) == SAVE["keys"], case["why"]
+        assert {key: got[key] for key in case["want"]} == case["want"], case["why"]
 
 
 def test_the_game_never_counts_fewer_bytes_than_the_hub(ran: dict[str, Any]) -> None:

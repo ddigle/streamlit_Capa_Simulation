@@ -10,7 +10,7 @@ import { fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
-import { fixSave, SAVE_PREFIX, genOf } from './rules/save.js';
+import { fixSave, SAVE_PREFIX, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -251,9 +251,10 @@ function stepFx(dt) {
 
 // ---- 저장: 이 브라우저에 남기기 · 다른 창이 쓴 판 불러오기 ----------------------------
 // 저장은 이 브라우저에 사람별 열쇠로(앞사람의 농장이 뜨지 않게). 열쇠는 부모가 신원에서 지은 saveKey.
-// 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 하나 늘리고, 다른 창에서 들어와 밀린 창(표지 moved)은 쓰지 않는다.
+// 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 늘리고(nextGen), 다른 창에서 들어와 밀린 창(표지 moved)은 쓰지 않는다.
 // 쓰기 전에 저장된 gen 이 내가 마지막으로 읽거나 쓴 것보다 크면 그사이 다른 창이 쓴 것이다 — 덮지 않고 그 판을 불러온다(잠든 옛 창이 깨어나도).
-// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없으면 0 으로 친다(그 판은 불러오지 않고 내 다음 쓰기가 내 gen 에서 이어 센다).
+// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없으면 0 으로 쳐서 그 판은 불러오지 않는다. 0 을 쥔 창은 다음 쓰기에서 gen 을 시계에서
+// 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다. 판정은 rules/save.js(saveStep · pullStep)
 export function loadSave() {
   let raw = null;
   if (S.saveKey) { try { raw = JSON.parse(store.get(SAVE_PREFIX + S.saveKey) || 'null'); } catch { raw = null; } }
@@ -276,10 +277,10 @@ function saveView() {
 // gen 비교가 막는다)
 export function writeSave() {
   if (!S.saveKey || !store.ok) { S.dirty = false; return; }
-  if (movedAway()) return;
-  const cur = storedSave();
-  if (genOf(cur) > S.saveGen) { takeSave(cur, true); return; }
-  const gen = S.saveGen + 1;
+  const cur = storedSave(), step = saveStep(movedAway(), genOf(cur), S.saveGen);
+  if (step === 'stay') return;
+  if (step === 'take') { takeSave(cur, true); return; }
+  const gen = nextGen(S.saveGen, Date.now());
   store.set(SAVE_PREFIX + S.saveKey, JSON.stringify(Object.assign({}, saveView(), { gen })));
   if (store.ok) S.saveGen = gen;
   S.dirty = false;
@@ -294,10 +295,12 @@ function takeSave(raw, note) {
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true;
   if (note) UI.toast('다른 창에서 바뀐 것을 불러왔어요');
 }
-// 손대지 않은 동안 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 밀린 창에서는 알림 없이
+// 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 손대지 않은 동안만, 밀린 창은 손댄 채여도(어차피 쓰지 않고, 날 넘김이
+// 날마다 손댄다 — 막으면 낡은 판을 쥔 채 다시 들어와 이웃에게 먼저 보낸다). 밀린 창에서는 알림 없이
 function pullSave() {
-  if (!S.saveKey || !store.ok || S.dirty) return;
-  const cur = storedSave(); if (genOf(cur) > S.saveGen) takeSave(cur, !movedAway());
+  if (!S.saveKey || !store.ok) return;
+  const moved = movedAway(), cur = storedSave();
+  if (pullStep(moved, S.dirty, genOf(cur), S.saveGen)) takeSave(cur, !moved);
 }
 export function watchSave() {
   addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });

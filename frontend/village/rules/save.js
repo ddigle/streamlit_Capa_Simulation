@@ -1,4 +1,4 @@
-// Purpose: 저장 규칙 — 저장 열쇠 꼴 · gen 읽기 · 기본 판 · 저장된 판을 하나씩 다시 맞추기(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 저장 규칙 — 저장 열쇠 꼴 · gen 읽기 · 다음 gen · 쓰기 · 불러오기 판정 · 기본 판 · 저장된 판을 하나씩 다시 맞추기(순수 — DOM · 캔버스 · 다리 0).
 import { dayNow } from '../base.js';
 import { validLook, randomLook } from './look.js';
 import { FN, encFarm, decFarm, defaultFarm } from './farm.js';
@@ -32,4 +32,13 @@ function fixHouse(h, inv) {
 function encFarmSafe(t) { try { return t.length === FN && t.every((v) => Number.isInteger(v) && v >= 0 && v < 128) ? encFarm(t) : ''; } catch { return ''; } }
 export const SAVE_PREFIX = 'tbm.save.v1:';
 export const SAVE_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
-export const genOf = (r) => (r && typeof r === 'object' && r.v === 1 && Number.isInteger(r.gen) && r.gen >= 0 ? r.gen : 0);
+// 같은 사람의 창 둘은 한 열쇠를 함께 쓴다 — 쓸 때마다 gen 을 늘려, 쓰기 전에 저장된 gen 이 쥔 것보다 크면 그사이 다른 창이 쓴 것으로 본다.
+// 옛 판 게임은 gen 을 모르는 칸이라 지우고 쓴다 — 없거나 틀리면(안전 정수 밖 포함) 0.
+export const genOf = (r) => (r && typeof r === 'object' && r.v === 1 && Number.isSafeInteger(r.gen) && r.gen >= 0 ? r.gen : 0);
+// 다음에 쓸 gen — 쥔 gen 이 있으면 하나 늘린다. 0(처음 · 옛 판 탭이 지운 판을 읽음)이면 시계 ms 에서 다시 센다 — 0 부터 세면 앞 gen 을 쥔
+// 낡은 창이 더 새 판을 덮는다. 같은 브라우저의 창끼리는 시계가 같고, 2초 저장으로 하나씩 느는 수는 시계보다 한참 느리다
+export const nextGen = (gen, now) => (gen > 0 ? gen + 1 : Number.isFinite(now) ? Math.max(1, Math.floor(now)) : 1);
+// 쓰기 판정 — 'stay' 밀린 창(다른 창에서 들어옴)은 쓰지 않는다 · 'take' 저장된 판이 더 새것이면 덮지 않고 불러온다 · 'write'
+export function saveStep(moved, storedGen, myGen) { return moved ? 'stay' : storedGen > myGen ? 'take' : 'write'; }
+// 불러오기 판정(storage 사건 · 다시 보일 때) — 손대지 않은 창, 또는 밀린 창은 손댄 채여도(어차피 쓰지 않는다) 더 새 판을 불러온다
+export function pullStep(moved, dirty, storedGen, myGen) { return (!dirty || moved) && storedGen > myGen; }
