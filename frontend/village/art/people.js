@@ -21,7 +21,7 @@ const wornOf = (lx) => Object.fromEntries(readLx(lx).map((n, i) => [LX[i], n]));
 // 온다. 위 · 아래에서 생기는 빛 · 그늘(정수리 · 앞머리 밑 · 턱 · 밑단)은 그대로다
 function tonesOf(lk, lx, flip) {
   const w = wornOf(lx), hs = hairUnder(lk, lx), [shoe, shoeL] = LOOK_X.shoes[w.shoes] || [PAL.brown02, shade(PAL.brown02, 0.4)];
-  const sk = SKIN[+lk[0]], hc = LOOK_X.hair[w.hairc] || HAIRC[+lk[2]], sh = SHIRT[+lk[3]], pa = PANTS[+lk[4]], cap = shade(sh, -0.35);
+  const sk = SKIN[+lk[0]], hc = LOOK_X.hair[w.hairc] || HAIRC[+lk[2]], sh = SHIRT[+lk[3]], pa = PANTS[+lk[4]], capC = shade(sh, -0.35);
   const st = sh === PAL.green24 ? PAL.blue06 : PAL.cream14;
   return {
     ...w, more: Math.max(0, hs - HAIRS.length + 1), rest: hatRest(w.hat), st: w.top === STRIPE ? st : '', stD: shade(st, -0.14),
@@ -29,7 +29,7 @@ function tonesOf(lk, lx, flip) {
     hc, hcG: shade(hc, 0.6), hcL: shade(hc, 0.28), hcM: shade(hc, 0.14), hcD: shade(hc, -0.14), hcDD: shade(hc, -0.28),
     sh, shG: shade(sh, 0.35), shL: shade(sh, 0.22), shD: shade(sh, -0.24), shDD: shade(sh, -0.4),
     pa, paL: shade(pa, 0.24), paD: shade(pa, -0.28), paDD: shade(pa, -0.45),
-    cap, capG: PAL.white, capL: shade(cap, 0.35), capD: shade(cap, -0.2), shoe, shoeL,
+    cap: capC, capG: PAL.white, capL: shade(capC, 0.35), capD: shade(capC, -0.2), shoe, shoeL,
   };
 }
 function charCanvas(lk, dir, fr, po, flip, lx) {

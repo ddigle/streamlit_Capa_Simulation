@@ -157,7 +157,7 @@ function limbsOf(B, a, leg, v, flip) {
   return { v, put, tail, egg, skin: a.bare ? bare : same, hand: egg ? furry : same, stand: () => put(bx, 12, rows), sit: (y) => put(bx, y, rows.slice(4, 11)) };
 }
 // 걸음 — 앞 · 뒤는 발을 번갈아 들고 팔은 반대로, 꼬리는 좌우로. 옆은 다리를 앞뒤로 벌리고 꼬리가 한 점 들린다
-function walkBody({ v, put, tail, egg, skin, hand, stand }, fr) {
+function walkBody({ v, put, tail, egg, skin, stand }, fr) {
   const l = fr === 1 ? -1 : 0, r = fr === 2 ? -1 : 0, s = l - r, arm = egg ? FLIPPER : ARM;
   if (v < 2) {
     if (!v) tail(0, fr ? -1 : 0);

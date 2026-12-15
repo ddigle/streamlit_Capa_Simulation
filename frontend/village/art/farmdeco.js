@@ -74,7 +74,7 @@ function deckTile(k, m, v) {
     const Y = n * 4, h = Math.min(4, end - Y), t = (n * 3 + v) % 4 === 1 ? 1 : 2; if (h <= 0) continue;
     k.P(0, Y, 16, h, W[t]); k.P(0, Y, 16, 1, W[t + 1]); if (Y + 3 < end) k.P(0, Y + 3, 16, 1, W[0]);
     const cut = [4, 12, 8, 1][(n + v * 2) % 4]; k.P(cut, Y, 1, Math.min(3, h), W[0]); k.px(cut + 1, Y, W[4]); k.px((cut + 2) & 15, Y + 1, W[0]);
-    k.P((cut + 5) & 15 > 11 ? 5 : (cut + 5) & 15, Y + 2, 4, 1, W[t - 1]);
+    const knot = (cut + 5) & 15; k.P(knot > 11 ? 5 : knot, Y + 2, 4, 1, W[t - 1]);
   }
   if (!(m & 4)) { k.P(0, 0, 16, 1, W[4]); k.P(0, 1, 16, 1, W[3]); }
   if (low) { k.P(0, 12, 16, 1, W[3]); k.P(0, 13, 16, 2, B[2]); k.P(0, 13, 16, 1, B[1]); k.P(0, 15, 16, 1, B[0]); for (const X of [3, 11]) { k.P(X, 13, 2, 3, B[0]); k.px(X, 13, B[2]); } }

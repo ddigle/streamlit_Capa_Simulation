@@ -58,7 +58,6 @@ export function pFloor(x, px, py, tx, ty, st) {
   // 벽 바로 아래 — 걸레받이가 드리운 그늘
   if (ty === 2) { R(x, px, py, 16, 2, PAL.blackA20); for (let i = 0; i < 16; i += 2) R(x, px + i, py + 2, 1, 1, PAL.blackA20); }
 }
-const BRICK = [0, 8, 3, 11];
 // 벽지 무늬(16×32 — 두 줄을 한 장으로 본다). y 는 벽 맨 위에서 센 줄
 function paper(st, i, y, tx, t) {
   if (st === 0 || st === 4) {
@@ -133,9 +132,10 @@ function brush(x, W, r) {
   const grain = (list, col) => { for (const [X, Y, w] of list) P(X, Y, w, 1, col); };
   return { x, W, r, at, raw, P, px, step, fill, D, box, well, grad, post, disc, orb, puff, dots, sides, grain, late: [], under: [] };
 }
-// 바닥 그늘 — 맨 아래 zone 줄에 선 것의 오른쪽 · 아래 빈칸에 두 점 폭으로, 다리 사이(under)는 짙게. 벽 물건은 통째로 벽에 드리운다
+// 바닥 그늘 — 맨 아래 zone 줄에 선 것의 오른쪽 · 아래 빈칸에 두 점 폭으로, 다리 사이(under)는 짙게. 벽 물건은 통째로 벽에 드리운다.
+// 테두리를 두르며 이미 한 번 읽은 캔버스라 새 본에 옮겨 읽는다(한 캔버스를 두 번 읽으면 브라우저가 느리다고 알린다)
 function ground(c, zone, under) {
-  const w = c.width, h = c.height, a = c.getContext('2d').getImageData(0, 0, w, h).data, [n, x] = mk(w, h);
+  const w = c.width, h = c.height, [n, x] = mk(w, h); x.drawImage(c, 0, 0); const a = x.getImageData(0, 0, w, h).data;
   const full = (X, Y) => X >= 0 && Y >= h - zone && X < w && Y < h && a[(Y * w + X) * 4 + 3] > 0;
   const deep = (X, Y) => under.some(([X0, Y0, uw, uh]) => X >= X0 && Y >= Y0 && X < X0 + uw && Y < Y0 + uh);
   for (let Y = 0; Y < h; Y++) for (let X = 0; X < w; X++) {
@@ -143,7 +143,7 @@ function ground(c, zone, under) {
     const near = full(X - 1, Y - 1) || full(X, Y - 1), far = full(X - 2, Y - 1) || full(X - 1, Y - 2) || full(X - 2, Y - 2);
     if (deep(X, Y)) R(x, X, Y, 1, 1, PAL.blackA33); else if (near || (far && chk(X, Y))) R(x, X, Y, 1, 1, PAL.blackA20);
   }
-  x.drawImage(c, 0, 0); return n;
+  return n;
 }
 
 // 짠 천 — 한 줄씩 번갈아 여린 결
