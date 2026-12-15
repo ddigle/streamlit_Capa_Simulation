@@ -1,6 +1,6 @@
 // Purpose: 텃밭마을 게임 문서의 입구 — 꼴 변수 · 캔버스 · 부모 다리 · 자기 파일 이름을 맨 위에서 잡아 넘기고 게임을 세운다(부팅).
 import { CSS_VARS } from './palette.js';
-import { $, bridgeCall } from './base.js';
+import { $, bridgeCall, holdClock } from './base.js';
 import { holdStage, NET, S, SC, UI, store } from './state.js';
 import { buildVillage, buildFarm, buildHouse, enter, refreshMail } from './scenes.js';
 import { resize, loadSave, watchSave, checkDay, startLoops } from './draw.js';
@@ -38,6 +38,8 @@ function boot() {
   if (!S.saveKey) store.ok = false;
   try { localStorage.setItem(SAVE_PREFIX + 'probe', '1'); localStorage.removeItem(SAVE_PREFIX + 'probe'); } catch { store.ok = false; }
   if (typeof BRIDGE.store === 'function') S.srv = bridgeCall(() => BRIDGE.store(), null) || null;
+  // 판을 다시 맞출 때부터 서버의 오늘로 — PC 시계가 늦은 사람의 오늘 도장이 어제로 잘리지 않게
+  holdClock(() => (typeof BRIDGE.now === 'function' ? BRIDGE.now() : null));
   const fresh = loadSave();
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
   UI.init(); bindInput(); refreshMail();
