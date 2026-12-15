@@ -1,4 +1,4 @@
-# Purpose: 모듈 점검의 정적 규칙(M02 ~ M14·M18 ~ M21)을 모듈 폴더의 파일과 AST 로 본다.
+# Purpose: 모듈 점검의 정적 규칙(M02 ~ M14·M18 ~ M22)을 모듈 폴더의 파일과 AST 로 본다.
 
 """모듈 정적 규칙 — `scripts/check_module.py` 가 부른다(사람이 직접 칠 일은 없다).
 
@@ -53,6 +53,7 @@ RULES: Final[Mapping[str, str]] = {
     "M19": "폐기 예정 Streamlit 인자",
     "M20": "닫을 수 없는 팝업",
     "M21": "자격 · 비밀",
+    "M22": "화면을 옮기면 풀리는 조건",
 }
 # 이 규칙 가운데 하나라도 오류면 자기 시험(M17)을 돌리지 않는다 — 코어 데이터 자리·코어 내부·배경
 # 실행·프로세스 전역·자격 · 밖과의 통신을 건드리는 코드를 실행하지 않는다.
@@ -342,6 +343,23 @@ _DEPRECATED_KEYWORDS: Final[Mapping[str, str]] = {
 # 닫을 수 없게 연 팝업(M20 경고) — 처음 들어온 사람에게는 입장 화면이 먼저 덮이는데, 그 밑에 숨은
 # 팝업이 앱 화면을 묶어 누름 · Enter · Esc 가 모두 보이지 않는 팝업에 닿는다(새로고침해도 같다).
 _DIALOG: Final = "streamlit.dialog"
+# 조건 위젯(M22 경고) — 고르기 · 보기 방식 · 기간 칸. 앱은 화면을 옮길 때 그 화면에 그려지지 않은
+# 위젯 값을 버리므로 `persist_state` 가 없으면 다른 화면에 갔다 오면 처음 값이다. 글 · 수 입력 칸과
+# 체크 칸은 입력 초안 · 확인 칸이 흔해 보지 않는다. `persist_state=` 를 적었으면 값이 무엇이든
+# (일부러 뺀 `None` 포함) 넘긴다.
+_CONDITION_WIDGETS: Final = frozenset(
+    {
+        "selectbox",
+        "multiselect",
+        "radio",
+        "segmented_control",
+        "pills",
+        "toggle",
+        "select_slider",
+        "slider",
+        "date_input",
+    }
+)
 
 # CD 는 Linux 다 — 요구 파일의 환경 표지를 이 값으로 따진다.
 LINUX_MARKER_VALUES: Final[Mapping[str, str]] = {
@@ -1333,6 +1351,7 @@ def _check_calls(tree: ast.Module, names: _Names, context: _FileContext) -> None
                 )
         if not context.is_test:
             _check_root_logger(node, names, context)
+            _check_condition_persist(node, resolved, context)
         _check_file_write(node, names, context)
 
 
@@ -1348,6 +1367,32 @@ def _check_dialog(node: ast.Call, context: _FileContext) -> None:
         dismissible,
         f"`st.dialog(dismissible={shown})` — 닫을 수 없는 팝업은 처음 들어온 사람의 입장 화면 밑에 "
         "숨어 앱을 묶습니다. dismissible 을 빼고 단추를 눌렀을 때만 엽니다",
+    )
+
+
+def _check_condition_persist(node: ast.Call, resolved: str | None, context: _FileContext) -> None:
+    """조건 위젯(`st.selectbox` · 열 칸의 `col.radio` 등)에 `persist_state=` 가 없다.
+
+    `st.sidebar.*` 는 M04 오류라 거듭 달지 않는다. `**인자` 로 넘기면 판정할 수 없어 넘긴다.
+    """
+    if resolved is not None:
+        widget = resolved[len("streamlit.") :] if resolved.startswith("streamlit.") else None
+    elif isinstance(node.func, ast.Attribute):
+        widget = node.func.attr
+    else:
+        widget = None
+    if widget not in _CONDITION_WIDGETS:
+        return
+    if any(item.arg in (None, "persist_state") for item in node.keywords):
+        return
+    context.add(
+        "M22",
+        "warning",
+        node,
+        f"`{_short(ast.unparse(node.func))}(…)` 에 `persist_state` 가 없습니다 — 조건이면 다른 "
+        '화면에 갔다 오는 순간 처음 값으로 돌아갑니다. `key=ctx.key("…")` 와 '
+        '`persist_state="session"` 을 답니다(입력 초안 · 확인 칸이면 `persist_state=None` 을 '
+        "적습니다)",
     )
 
 
@@ -2651,7 +2696,7 @@ def check_module_folder(
     environment: PackageEnvironment,
     git: GitView | None,
 ) -> StaticResult:
-    """모듈 폴더 하나의 정적 규칙(M02 ~ M14·M18 ~ M21) 전부."""
+    """모듈 폴더 하나의 정적 규칙(M02 ~ M14·M18 ~ M22) 전부."""
     files = module_files(folder)
     page_files = frozenset(pages)
     local_names = local_import_names(folder)

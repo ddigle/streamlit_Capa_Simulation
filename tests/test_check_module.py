@@ -1356,6 +1356,77 @@ def test_m20_is_a_warning_that_keeps_the_module_passing(
     assert _summary(out).endswith("ng 없음")
 
 
+# ------------------------------------------------------------------ M22
+
+# 화면을 옮기면 처음 값으로 돌아가는 조건 — 본문 조건 위젯에 persist_state 가 없다.
+LOOSE_CONDITION = """import streamlit as st
+
+from capa_simulation import module_api as api
+
+ctx = api.context(__file__)
+region = st.selectbox("지역", ["전체", "DEMO-A"], key=ctx.key("region"))
+"""
+CONDITION_HEAD = (
+    "import streamlit as st\n\nfrom capa_simulation import module_api as api\n\n"
+    "ctx = api.context(__file__)\n"
+)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        LOOSE_CONDITION,
+        CONDITION_HEAD
+        + 'left, right = st.columns(2)\nleft.radio("보기", ["표"], key=ctx.key("v"))\n',
+        CONDITION_HEAD + 'st.toggle("0 숨기기", key=ctx.key("hide"))\n',
+        CONDITION_HEAD + 'st.date_input("기간", key=ctx.key("period"))\n',
+        CONDITION_HEAD + 'st.segmented_control("단위", ["대"], key=ctx.key("u"))\n',
+    ],
+)
+def test_m22_warns_about_a_condition_that_resets_across_screens(tmp_path: Path, body: str) -> None:
+    assert _page_rules(tmp_path, body) == {("M22", "warning")}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        CONDITION_HEAD
+        + 'st.selectbox("지역", ["전체"], key=ctx.key("r"), persist_state="session")\n',
+        CONDITION_HEAD + 'st.selectbox("종류", ["A"], key=ctx.key("k"), persist_state=None)\n',
+        CONDITION_HEAD
+        + 'kept = {"persist_state": "session"}\nst.pills("x", ["A"], key=ctx.key("x"), **kept)\n',
+        CONDITION_HEAD
+        + 'st.text_input("내용", key=ctx.key("t"))\nst.checkbox("정말", key=ctx.key("c"))\n',
+        CONDITION_HEAD + 'st.number_input("수", key=ctx.key("n"))\n',
+    ],
+)
+def test_m22_passes_a_kept_condition_a_chosen_opt_out_and_inputs(tmp_path: Path, body: str) -> None:
+    assert _page_rules(tmp_path, body) == set()
+
+
+def test_m22_leaves_the_sidebar_to_m04_and_does_not_look_at_module_tests(tmp_path: Path) -> None:
+    sidebar = CONDITION_HEAD + 'st.sidebar.selectbox("지역", ["전체"], key=ctx.key("r"))\n'
+
+    assert _page_rules(tmp_path / "side", sidebar) == {("M04", "error")}
+    assert _page_rules(tmp_path / "test", LOOSE_CONDITION, rel="tests/test_demo_x_more.py") == set()
+
+
+def test_m22_is_a_warning_that_keeps_the_module_passing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "modules"
+    _module(root, "demo_cond", {"page.py": "# Purpose: 데모 조건 화면.\n\n" + LOOSE_CONDITION})
+
+    code, out = _run(["demo_cond", "--root", str(root), "--no-ruff", "--no-tests"], capsys)
+
+    assert code == 0, out
+    assert "- m1 demo_cond 통과 · L0 · API 1.0 · 화면 1 · 오류 0 · 경고 1 · " in out
+    detail = next(line for line in out.splitlines() if " M22 " in line)
+    assert detail.startswith("  m1 demo_cond 경고 M22 page.py:8 `st.selectbox(…)`")
+    assert 'persist_state="session"' in detail and "persist_state=None" in detail
+    assert _summary(out).endswith("ng 없음")
+
+
 # ------------------------------------------------------------------ M21
 
 
@@ -1895,8 +1966,8 @@ def test_the_output_option_writes_the_same_block(
     assert target.read_text(encoding="utf-8") == out
 
 
-def test_the_rule_table_lists_m01_to_m21() -> None:
-    assert list(rules.RULES) == [f"M{number:02d}" for number in range(1, 22)]
+def test_the_rule_table_lists_m01_to_m22() -> None:
+    assert list(rules.RULES) == [f"M{number:02d}" for number in range(1, 23)]
     assert rules.BLOCKING_RULES == {"M01", "M06", "M07", "M10", "M11", "M21"}
 
 
