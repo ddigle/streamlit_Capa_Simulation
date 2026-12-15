@@ -510,6 +510,43 @@ def test_the_restore_stands_only_while_the_file_is_gone_and_writes_the_list_back
     assert body["data"]["level"] == "success", "다시 만든 파일 위에 그 사이 바뀜 없이 저장된다"
 
 
+def test_the_restore_does_not_write_the_grade_file_back(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """등급 파일도 함께 사라진 버킷 — 다시 만들기는 명단 파일만 쓴다(풍선 · Guide 가 그렇게 말한다).
+    재시작 뒤 실무자는 열람이고, 등급 파일의 표지까지 지우고 「다시 읽기」 해야 등급을 다시
+    정한다."""
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    _gone(bucket)
+    del bucket.objects[grade_store.object_key(cfg)]
+    _send(host, "POST", "/admin/access-list/reread", {})
+    assert "등급 파일은 쓰지 않습니다" in _section(host)["restore"]["help"]
+
+    _, body = _send(host, "POST", "/admin/access-list/restore", {})
+
+    assert body["data"]["saved"] is True
+    assert cfg.access_object_key in bucket.objects
+    assert grade_store.object_key(cfg) not in bucket.objects
+    assert grade_store.read_problem(cfg) is not None, "등급 파일 알림은 남는다"
+    assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.EDITOR, "기억한 등급으로 잇는다"
+
+    runtime.publish_access_source(AccessSource(access=cfg.access))
+    runtime.publish_grade_source(grade_store.GradeSource())
+    access_store.read_at_start(cfg)
+    grade_store.read_at_start(cfg)
+    assert runtime.current_access(cfg).allows(DEMO_EDITOR), "명단은 되살아났다"
+    assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.VIEWER
+    developer = _identity(DEMO_DEVELOPER)
+    with pytest.raises(grade_store.GradeUnreadError):
+        grade_store.change_grades(cfg, developer, {DEMO_EDITOR: grades.EDITOR})
+
+    del bucket.objects[grade_store.mark_key(cfg)]
+    assert grade_store.reread(cfg, developer) == (None, None)
+    grade_store.change_grades(cfg, developer, {DEMO_EDITOR: grades.EDITOR})
+    assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.EDITOR
+
+
 def test_a_file_that_is_there_is_not_overwritten_by_the_restore(
     host: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
