@@ -44,7 +44,7 @@ export function failureOf(screen: string, error: unknown, componentStack: string
   return { screen, kind, message, frames }
 }
 
-function CopyButton(props: { text: string; label: string; title: string; copied: string; manual: string }) {
+export function CopyButton(props: { text: string; label: string; title: string; copied: string; manual: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle')
   const area = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {

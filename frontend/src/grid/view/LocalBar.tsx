@@ -35,7 +35,7 @@ export function EditMark() {
 }
 
 /** 막대 단추 — 이름은 공용 풍선(지금 Streamlit 막대 단추 풍선). */
-function BarButton({
+export function BarButton({
   ref,
   dataKey,
   ...props
