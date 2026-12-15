@@ -276,8 +276,10 @@ input.stl-input[type='time'] {
 .stl-number .stl-input {
   border-radius: var(--st-base-radius) 0 0 var(--st-base-radius);
 }
+/* 늘리기 · 줄이기 단추 — 옆 글 칸 높이(보통)와 같은 폭의 네모(글 칸 몫으로 줄지 않는다). */
 .stl-number-step {
-  width: 38px;
+  flex: none;
+  width: var(--st-min-element-height);
   border: 1px solid var(--st-border-color);
   border-left: 0;
   background: var(--st-secondary-background-color);
