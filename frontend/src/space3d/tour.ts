@@ -35,18 +35,33 @@ export function tourStep(tour: Tour, present: ReadonlySet<string>, dir: 1 | -1):
   return null
 }
 
-/** 순회 띠 값 — 몇 번째(n) / 모두(m) · 지금 차례 설비와 그것이 장면에 없는가(gone) · 없는 설비 이름들 · 앞 · 다음으로 갈 수 있는가. */
-export type TourView = { n: number; m: number; id: string; name: string; gone: boolean; missing: string[]; canPrev: boolean; canNext: boolean }
+/** 순회 띠 값 — 몇 번째(n) / 모두(m) · 지금 차례 설비와 그것이 장면에 없는가(gone) · 없는 설비 이름들(모두 missing · 지금 차례 앞 before · 뒤 after) · 앞 · 다음으로 갈 수
+ * 있는가. */
+export type TourView = {
+  n: number
+  m: number
+  id: string
+  name: string
+  gone: boolean
+  missing: string[]
+  before: string[]
+  after: string[]
+  canPrev: boolean
+  canNext: boolean
+}
 
 export function tourView(tour: Tour, present: ReadonlySet<string>): TourView {
   const id = tour.ids[tour.at] ?? ''
+  const lost = (from: number, to: number) => tour.names.filter((_name, index) => index >= from && index < to && !present.has(tour.ids[index] ?? ''))
   return {
     n: tour.at + 1,
     m: tour.ids.length,
     id,
     name: tour.names[tour.at] ?? id,
     gone: !present.has(id),
-    missing: tour.names.filter((_name, index) => !present.has(tour.ids[index] ?? '')),
+    missing: lost(0, tour.ids.length),
+    before: lost(0, tour.at),
+    after: lost(tour.at + 1, tour.ids.length),
     canPrev: tourStep(tour, present, -1) !== null,
     canNext: tourStep(tour, present, 1) !== null,
   }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { shortDay } from '../ui/stlike/dateRange.ts'
 import { tipDelayMs, TIP_CHAIN_MS } from '../ui/Tip.tsx'
-import { distanceText, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
+import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
 import { nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS, SNAP_RADIUS_M } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
@@ -48,6 +48,8 @@ type FakeViewer = {
   /** 둘러보기 지금 자리(data-orbit 로 나간다) · 옮겨 가기 청함 · 밀기 · 가는 중 · 카메라가 더 움직일 회차 수. */
   orbit: OrbitPose
   glides: [OrbitGoal, number][]
+  /** 그림 내리기 청함(설비 · 윗면이 와야 하는 높이). */
+  lowered: [string, number][]
   pans: [number, number][]
   gliding: boolean
   moving: number
@@ -77,6 +79,7 @@ vi.mock('./renderer.ts', () => ({
       orbits: [],
       orbit: { x: 30, y: 20, az: 1.5708, el: 0.95, dist: 60 },
       glides: [],
+      lowered: [],
       pans: [],
       gliding: false,
       moving: 0,
@@ -93,6 +96,7 @@ vi.mock('./renderer.ts', () => ({
       orbit: (dx: number, dy: number, zoom: number) => void fake.orbits.push([dx, dy, zoom]),
       orbitPose: () => fake.orbit,
       glideOrbit: (goal: OrbitGoal, ms: number) => void fake.glides.push([goal, ms]),
+      lowerOrbit: (id: string, topPx: number) => void fake.lowered.push([id, topPx]),
       pan: (dx: number, dy: number) => void fake.pans.push([dx, dy]),
       step: () => {
         if (fake.moving <= 0) return false
@@ -218,6 +222,15 @@ function press(node: Element, init: Record<string, unknown>): void {
   const hand = { pointerId: 9, button: 0, ...init }
   fireEvent.pointerDown(node, hand)
   fireEvent.pointerUp(node, hand)
+}
+
+/** 브라우저의 누름 한 번 — mousedown 이 막히지 않았을 때만 눌린 것에 초점을 주고, 같은 자리에서 떼면 누름(click)이 온다. */
+function pressBy(node: HTMLElement, pointerType: 'mouse' | 'touch'): void {
+  fireEvent.pointerDown(node, { button: 0, pointerId: 3, pointerType })
+  const free = fireEvent.mouseDown(node, { button: 0 })
+  if (free) act(() => node.focus())
+  fireEvent.pointerUp(node, { button: 0, pointerId: 3, pointerType })
+  fireEvent.click(node)
 }
 
 describe('3D 보기 화면', () => {
@@ -475,6 +488,13 @@ describe('3D 보기 화면', () => {
     fireEvent.click(orbit)
     expect(box().dataset['mode']).toBe('orbit')
     expect(document.activeElement).toBe(orbit)
+    // 이미 고른 칸을 다시 눌러도(값이 그대로라 바뀜 사건이 없음) 마우스면 칸으로 돌아오고, 키면 그 칸에 둔다.
+    fireEvent.keyDown(orbit, { code: 'Space', key: ' ' })
+    fireEvent.click(orbit)
+    expect(document.activeElement).toBe(orbit)
+    pressBy(orbit, 'mouse')
+    expect(box().dataset['mode']).toBe('orbit')
+    expect(document.activeElement).toBe(box())
   })
 
   it('덮개 도중 화면이 숨었다 돌아오면(Activity) 덮개를 걷고 다시 걷는다 — 옮김은 띠를 벗어났다 다시 들 때 청한다', async () => {
@@ -1368,6 +1388,53 @@ describe('3D 순회', () => {
     expect(made.box().dataset['pose']).toBe(pose)
   })
 
+  it('그 쪽 설비가 모두 지금 도면에 없어 잠긴 「앞」 · 「다음」 은 첫 · 마지막이라 하지 않고 없는 설비를 말한다', async () => {
+    const gone = SPACE3D_TEXT.tourMissingHelp([unitName(inScene(STOPS[0]))])
+    const full = await touring()
+    key(full.box(), 'KeyN')
+    expect(at(full)).toEqual(['2/3', STOPS[1]])
+    full.view.rerender(<Space3DView {...full.props} data={without(STOPS[0], STOPS[2])} />)
+    expect([locked(button(full, 'prev')), locked(button(full, 'next'))]).toEqual([true, true])
+    expect(tipOf(button(full, 'prev'))).toBe(gone)
+    expect(tipOf(button(full, 'next'))).toBe(SPACE3D_TEXT.tourMissingHelp([unitName(inScene(STOPS[2]))]))
+    // 다시 생기면 키 안내로 돌아온다.
+    full.view.rerender(<Space3DView {...full.props} data={demoFloor1FData()} />)
+    expect([tipOf(button(full, 'prev')), tipOf(button(full, 'next'))]).toEqual([SPACE3D_TEXT.tourPrevHelp, SPACE3D_TEXT.tourNextHelp])
+  })
+
+  it('「끝내기」 를 마우스로 두 번 누르면 둘째 누름은 띠 밑 그림을 고르지도 마우스를 잡지도 않고, 잠시 뒤 · 키로 끝낸 뒤의 누름은 그대로 받는다', async () => {
+    let late = 0
+    const clock = performance.now.bind(performance)
+    vi.spyOn(performance, 'now').mockImplementation(() => clock() + late)
+    const made = await touring()
+    const { view, box, send } = made
+    const stage = box().querySelector('.capa-space3d-stage') as HTMLElement
+    const grabs: number[] = []
+    Object.assign(stage, { requestPointerLock: () => void grabs.push(1) })
+    clickBy(button(made, 'end'))
+    press(stage, { pointerType: 'mouse' })
+    expect(grabs).toEqual([])
+    expect(document.activeElement).toBe(box())
+    late += 600
+    press(stage, { pointerType: 'mouse' })
+    expect(grabs).toEqual([1])
+
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    hold.pick = DEMO_IDS.centerUnit
+    const picks = () => hold.made[0]?.picks.length
+    send({ act: 'tour', ids: STOPS })
+    const before = picks()
+    clickBy(button(made, 'end'))
+    press(stage, { pointerType: 'mouse' })
+    expect(picks()).toBe(before)
+    send({ act: 'tour', ids: STOPS })
+    enter(button(made, 'end'))
+    late += 600
+    const held = picks() ?? 0
+    press(stage, { pointerType: 'mouse' })
+    expect(picks()).toBe(held + 1)
+  })
+
   it('띠 단추를 마우스로 누르면 초점이 칸으로 돌아와 곧바로 키로 걷는다', async () => {
     const made = await touring()
     const { box } = made
@@ -1385,29 +1452,21 @@ describe('3D 순회', () => {
   it('잠긴 띠 단추 · 설비명도 마우스로 누르면 초점이 칸에 있어 곧바로 키로 걷고, 키 · 손가락으로 누르면 그 자리에 둔다', async () => {
     const made = await touring()
     const { box } = made
-    /** 누름 — 브라우저는 mousedown 이 막히지 않았을 때만 눌린 것에 초점을 준다. */
-    const down = (node: HTMLElement, pointerType: string) => {
-      fireEvent.pointerDown(node, { button: 0, pointerId: 3, pointerType })
-      const free = fireEvent.mouseDown(node, { button: 0 })
-      if (free) act(() => node.focus())
-      fireEvent.pointerUp(node, { button: 0, pointerId: 3, pointerType })
-      fireEvent.click(node)
-    }
     const prev = button(made, 'prev')
     expect(locked(prev)).toBe(true)
     const name = named(made)
     if (!name) throw new Error('띠 글이 없다')
     for (const node of [prev, name]) {
       act(() => (document.activeElement as HTMLElement | null)?.blur())
-      down(node, 'mouse')
+      pressBy(node, 'mouse')
       expect(document.activeElement).toBe(box())
-      down(node, 'touch')
+      pressBy(node, 'touch')
       expect(document.activeElement).toBe(node)
     }
     enter(prev)
     expect(document.activeElement).toBe(prev)
     expect(at(made)[0]).toBe('1/3')
-    down(button(made, 'next'), 'mouse')
+    pressBy(button(made, 'next'), 'mouse')
     expect(at(made)[0]).toBe('2/3')
     expect(document.activeElement).toBe(box())
   })
@@ -1961,6 +2020,55 @@ describe('3D 보는 점', () => {
     fireEvent.keyDown(box(), { code: 'Escape', key: 'Escape' })
     press(stage, at)
     expect(viewer.picks).toHaveLength(picks + 1)
+  })
+
+  it('걷기에서 큰 지도를 두 번 누르면 둘째 누름은 마우스를 잡지 않고, 잠시 뒤의 누름은 잡는다', async () => {
+    const { view, box } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    let late = 0
+    const clock = performance.now.bind(performance)
+    vi.spyOn(performance, 'now').mockImplementation(() => clock() + late)
+    const stage = box().querySelector('.capa-space3d-stage') as HTMLElement
+    const grabs: number[] = []
+    Object.assign(stage, { requestPointerLock: () => void grabs.push(1) })
+    fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
+    const free = farFree(SCENE_1F, SCENE_1F.size.w * 0.5, SCENE_1F.size.h * 0.6)
+    const at = { pointerType: 'mouse', ...bigMapPoint(SCENE_1F, free.x, free.y) }
+    press(view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' }), at)
+    expect(box().dataset['map']).toBeUndefined()
+    press(stage, at)
+    expect(grabs).toEqual([])
+    late += 600
+    press(stage, at)
+    expect(grabs).toEqual([1])
+  })
+
+  it('둘러보기로 데려온 설비는 데이터 창이 선 때 한 번, 창 밑에 보일 높이를 청한다 — 그림에서 직접 고른 설비에는 청하지 않는다', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-stage') ? 500 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-panel') ? 260 : this.classList.contains('capa-space3d-head') ? 40 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-head') ? 8 : 0
+    })
+    const { view, box, viewer, stage, openMap } = await inOrbit()
+    const at = middleOf(storage.rect)
+    press(openMap(), bigMapPoint(SCENE_1F, at.x, at.y))
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(storage.id)
+    const top = panelClear(260, { w: 0, h: 500 }, { top: 8 + 40 + PANEL_EDGE_PX })
+    expect(viewer.lowered).toEqual([[storage.id, top]])
+    // 창 자리를 다시 잡아도(큰 지도 열고 닫기) 거듭 청하지 않는다.
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    expect(viewer.lowered).toHaveLength(1)
+    const now = performance.now.bind(performance)
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + 600)
+    hold.pick = DEMO_IDS.centerUnit
+    press(stage, { clientX: 100, clientY: 100 })
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(DEMO_IDS.centerUnit)
+    expect(viewer.lowered).toHaveLength(1)
   })
 
   it('움직임 줄이기 설정이면 0 · 지도 누름이 곧바로(0 ms) 간다', async () => {
@@ -2572,6 +2680,13 @@ describe('3D 보기 도우미', () => {
     // 겹치지 않으면 그대로.
     expect(panelPlace({ x: 300, y: 300, visible: true }, panel, box, { top: 70, corner })).toEqual({ x: 200, y: 188, edge: false })
     // 위 · 왼쪽 어디에도 들지 않으면 상자를 건너뛴다(값은 늘 칸 안 · 수).
+    // 설비를 덮지 않으려면 윗면이 와야 하는 높이 — 카드가 위 띠 바로 아래에 섰을 때의 아래 끝 + 틈. 이름판이 발치 · 칸 아래 끝 밑으로 들지 않는 데서 멈춘다.
+    expect(panelClear(100, box)).toBe(PANEL_EDGE_PX + 100 + PANEL_LIFT_PX + 1)
+    expect(panelClear(260, box, { top: 70 })).toBe(70 + 260 + PANEL_LIFT_PX + 1)
+    expect(panelPlace({ x: 300, y: panelClear(100, box, { top: 70 }), visible: true }, panel, box, { top: 70 })).toMatchObject({ y: 71, edge: false })
+    expect(panelClear(560, box, { top: 70 })).toBe(box.h - PANEL_EDGE_PX - PANEL_PLATE_PX)
+    expect(panelClear(560, box, { top: 70, foot: { w: 420, h: 50 } })).toBe(box.h - 50 - PANEL_PLATE_PX)
+    expect(panelClear(560, box, { top: 70, foot: { w: 300, h: 50 } })).toBe(box.h - PANEL_EDGE_PX - PANEL_PLATE_PX)
     const tight = panelPlace({ x: 150, y: 200, visible: true }, panel, { w: 260, h: 220 }, { top: 70, corner: { w: 200, h: 200 } })
     expect(tight.x).toBeGreaterThanOrEqual(PANEL_EDGE_PX)
     expect(tight.y).toBeGreaterThanOrEqual(PANEL_EDGE_PX)
@@ -2835,15 +2950,17 @@ describe('3D 기준일', () => {
   }
 
   beforeEach(() => {
-    // happy-dom 의 창은 초점을 옮기지 않는다 — 브라우저처럼 닫힐 때 연 단추로 돌린다.
+    // happy-dom 의 창은 초점을 옮기지 않는다 — 브라우저처럼 닫힐 때 연 단추로 돌리고 닫힘 사건(올라오지 않음)을 낸다.
     const openers = new WeakMap<HTMLDialogElement, HTMLElement>()
     vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(function (this: HTMLDialogElement) {
       if (document.activeElement instanceof HTMLElement) openers.set(this, document.activeElement)
       this.setAttribute('open', '')
     })
     vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (this: HTMLDialogElement) {
+      if (!this.hasAttribute('open')) return
       this.removeAttribute('open')
       openers.get(this)?.focus()
+      this.dispatchEvent(new Event('close'))
     })
   })
 
@@ -3044,6 +3161,89 @@ describe('3D 기준일', () => {
     fireEvent.keyDown(dayCell('2026-12-11'), { key: 'Enter', code: 'Enter' })
     expect(sent.at(-1)).toBe('2026-12-11')
     expect(document.activeElement).toBe(field())
+  })
+
+  it('날짜 판을 고르지 않고 닫아도 마우스로 다뤘으면(✕ · 판 밖 · Esc) 초점이 칸에 있어 곧바로 걷고, 키로 열거나 닫았으면 날짜 칸에 둔다', async () => {
+    const { box, sent, field, tap, enter, dayCell } = await mountDay()
+    const dialog = () => box().querySelector('dialog') as HTMLDialogElement
+    const cross = () => dialog().querySelector('.capa-date-close') as HTMLButtonElement
+    const escape = (node: Element) => fireEvent.keyDown(node, { code: 'Escape', key: 'Escape' })
+    tap(field())
+    tap(cross())
+    expect([dialog().open, document.activeElement]).toEqual([false, box()])
+    tap(field())
+    fireEvent.pointerDown(dialog())
+    fireEvent.click(dialog())
+    expect([dialog().open, document.activeElement]).toEqual([false, box()])
+    tap(field())
+    tap(dayCell('2026-12-20'))
+    escape(dayCell('2026-12-20'))
+    expect([dialog().open, document.activeElement]).toEqual([false, box()])
+    const before = box().dataset['pose']
+    fireEvent.keyDown(box(), { code: 'KeyW', key: 'w' })
+    await vi.waitFor(() => expect(box().dataset['pose']).not.toBe(before))
+    fireEvent.keyUp(box(), { code: 'KeyW', key: 'w' })
+
+    enter(field())
+    escape(dayCell('2026-12-20'))
+    expect([dialog().open, document.activeElement]).toEqual([false, field()])
+    enter(field())
+    enter(cross())
+    expect([dialog().open, document.activeElement]).toEqual([false, field()])
+    // 마우스로 열었어도 판 안을 키로 다뤘으면 키로 닫은 것이다.
+    tap(field())
+    fireEvent.keyDown(dayCell('2026-12-20'), { code: 'ArrowRight', key: 'ArrowRight' })
+    escape(dayCell('2026-12-20'))
+    expect([dialog().open, document.activeElement]).toEqual([false, field()])
+    expect(sent).toEqual([])
+  })
+
+  it('잠긴 ‹ · › · 「오늘」 도 마우스로 누르면 초점이 칸에 있고, 키 · 손가락으로 누르면 그 단추에 둔다 — 날짜 칸 누름은 막지 않는다', async () => {
+    const { box, sent, pass, answer, button, field, enter } = await mountDay({ asOf: RANGE.min })
+    const tries = (node: HTMLElement) => {
+      expect(node.getAttribute('aria-disabled')).toBe('true')
+      act(() => (document.activeElement as HTMLElement | null)?.blur())
+      pressBy(node, 'mouse')
+      expect(document.activeElement).toBe(box())
+      pressBy(node, 'touch')
+      expect(document.activeElement).toBe(node)
+      enter(node)
+      expect(document.activeElement).toBe(node)
+    }
+    tries(button('prev'))
+    answer(RANGE.max)
+    tries(button('next'))
+    answer(TODAY)
+    tries(button('today'))
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([])
+    fireEvent.pointerDown(field(), { button: 0, pointerId: 3, pointerType: 'mouse' })
+    expect(fireEvent.mouseDown(field())).toBe(true)
+    expect((box().querySelector('dialog') as HTMLDialogElement).open).toBe(false)
+  })
+
+  it('이미 물어 놓고 답을 기다리는 날을 받으면 그 날을 쥐고 서서 거듭 보내지 않고, 답이 오면 그 날로 선다', async () => {
+    const { view, props, sent, pass, button, tap, asOf, waits, field } = await mountDay({}, { asked: '2026-12-20' })
+    expect([asOf(), waits(), field().textContent]).toEqual(['2026-12-20', '1', shortDay('2026-12-20')])
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([])
+    tap(button('next'))
+    expect(asOf()).toBe('2026-12-21')
+    tap(button('prev'))
+    pass(DAY_COMMIT_MS)
+    expect(sent).toEqual([])
+    view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), asOf: '2026-12-20' }} asked={null} />)
+    expect([asOf(), waits()]).toEqual(['2026-12-20', undefined])
+    view.unmount()
+    vi.useRealTimers()
+
+    // 물은 날이 이미 답의 날이거나 기다리는 날이 없으면 답의 날이다.
+    for (const asked of [TODAY, null]) {
+      const plain = await mountDay({}, { asked })
+      expect([plain.asOf(), plain.waits()]).toEqual([TODAY, undefined])
+      plain.view.unmount()
+      vi.useRealTimers()
+    }
   })
 
   it('답을 기다리는 동안 › 를 누르면 고른 날에서 이어 간다', async () => {
@@ -3260,6 +3460,10 @@ describe('3D 기준일', () => {
     fireEvent.pointerEnter(spot)
     pass(1100)
     expect(tip()).toEqual([why])
+    pressBy(spot, 'mouse')
+    expect(document.activeElement).toBe(box())
+    pressBy(spot, 'touch')
+    expect(document.activeElement).toBe(spot)
 
     // 모으는 중에 고정 답이 와도 값 칸은 서버의 오늘이고, 고른 날은 화면이 쥔다.
     answer(TODAY, { asOfPinned: null })

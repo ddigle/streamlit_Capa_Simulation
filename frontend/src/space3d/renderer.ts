@@ -203,8 +203,14 @@ export function blendOrbit(a: OrbitPose, b: OrbitPose, t: number): OrbitPose {
   return { x: mix(a.x, b.x), y: mix(a.y, b.y), az: a.az + turn * t, el: mix(a.el, b.el), dist: mix(a.dist, b.dist) }
 }
 
-/** 옮겨 가기 하나 — to 가 null 이면 처음 맞춤으로(가는 동안 크기가 바뀌면 그 크기의 맞춤을 따라간다). */
-type OrbitGlide = { from: OrbitPose; to: OrbitPose | null; start: number; ms: number }
+/** 보는 곳 위 riseM 높이의 점이 화면에 서는 세로 자리(캔버스 위에서 px — 그림을 내리지 않은 때). */
+export function orbitRiseY(state: OrbitState, riseM: number, viewH: number): number {
+  const deep = state.dist - riseM * Math.sin(state.el)
+  return (viewH / 2) * (1 - (riseM * Math.cos(state.el)) / (Math.max(deep, 1e-3) * Math.tan((ORBIT_FOV_DEG * Math.PI) / 360)))
+}
+
+/** 옮겨 가기 하나 — to 가 null 이면 처음 맞춤으로(가는 동안 크기가 바뀌면 그 크기의 맞춤을 따라간다). lowFrom · lowTo 는 그림을 내린 px 의 처음 · 끝. */
+type OrbitGlide = { from: OrbitPose; to: OrbitPose | null; start: number; ms: number; lowFrom: number; lowTo: number }
 
 /**
  * 둘러보기 카메라 자리 — 사용자가 끌거나 바퀴를 돌리거나 보는 곳을 옮기기 전에는 층 · 캔버스 크기가 바뀔 때마다 첫 화면(initialOrbit)을 다시
@@ -217,6 +223,8 @@ export class OrbitView {
   private target: Vec2 | null = null
   private moved = false
   private glide: OrbitGlide | null = null
+  /** 그림을 아래로 내린 px — 보는 곳이 서는 화면 높이만 바꾼다(데려온 설비가 데이터 창 밑에 들지 않게). */
+  low = 0
 
   constructor(size: { w: number; h: number }, aspect: number) {
     this.state = initialOrbit(size, aspect)
@@ -263,8 +271,19 @@ export class OrbitView {
     if (goal.kind === 'look') {
       to = { ...clampTarget(goal, size), az: from.az, el: from.el, dist: goal.close ? Math.min(from.dist, ORBIT_FOCUS_M) : from.dist }
     }
-    this.glide = { from, to, start: now, ms }
+    this.glide = { from, to, start: now, ms, lowFrom: this.low, lowTo: 0 }
     if (!(ms > 0)) this.finish(size, aspect)
+  }
+
+  /** 한 곳을 보러 가는 끝 자리(가는 중이 아니면 지금 자리)에서 그림을 px 만큼 내려 둔다 — 처음 맞춤으로 가는 중에는 받지 않는다. */
+  lower(px: number): void {
+    if (!this.glide) this.low = px
+    else if (this.glide.to) this.glide.lowTo = px
+  }
+
+  /** 옮겨 가는 끝 자리(가는 중이 아니면 지금 자리). */
+  goalState(): OrbitState {
+    return this.glide?.to ?? this.state
   }
 
   /** 옮겨 가기 한 회차 — 자리가 움직였으면 참(닿은 회차 포함). */
@@ -276,7 +295,9 @@ export class OrbitView {
       this.finish(size, aspect)
       return true
     }
-    this.place(blendOrbit(glide.from, glide.to ?? this.fitPose(size, aspect), easeOutQuad(t)))
+    const eased = easeOutQuad(t)
+    this.place(blendOrbit(glide.from, glide.to ?? this.fitPose(size, aspect), eased))
+    this.low = glide.lowFrom + (glide.lowTo - glide.lowFrom) * eased
     return true
   }
 
@@ -286,6 +307,7 @@ export class OrbitView {
     if (!glide) return
     if (glide.to) {
       this.place(glide.to)
+      this.low = glide.lowTo
       this.hold()
     } else this.fit(size, aspect)
   }
@@ -295,6 +317,7 @@ export class OrbitView {
     this.target = null
     this.moved = false
     this.glide = null
+    this.low = 0
     this.state = initialOrbit(size, aspect)
   }
 
@@ -1496,6 +1519,11 @@ function ringGeometry(rect: Rect): THREE.BufferGeometry | null {
   return batch.build()
 }
 
+/** 데이터 창을 붙이는 점의 높이 — 설비 상자 윗면 조금 위. */
+function panelSpotM(unit: Pick<UnitBox, 'height'>): number {
+  return Math.max(PLINTH_M + 0.2, unit.height) + 0.3
+}
+
 // ── 그리는 쪽 ───────────────────────────────────────────────────────────────
 
 function openContext(canvas: HTMLCanvasElement): WebGL2RenderingContext {
@@ -1598,7 +1626,9 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       for (const sprite of built?.sprites ?? []) sprite.scale.set(k * 4, k, 1)
     }
     camera.aspect = cssW / cssH
-    camera.updateProjectionMatrix()
+    // 내린 만큼 그림 창을 위로 민다(둘 다 투영 행렬을 새로 셈한다 — 누른 설비 고르기 · 화면 자리 셈도 이 행렬을 따른다).
+    if (mode === 'orbit' && orbit.low > 0) camera.setViewOffset(cssW, cssH, 0, -orbit.low, cssW, cssH)
+    else camera.clearViewOffset()
   }
 
   function applyMode(): void {
@@ -1756,6 +1786,12 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       orbit.pan(dxPx, dyPx, floorSize(), cssH)
       if (mode === 'orbit') updateCamera()
     },
+    lowerOrbit(unitId: string, topPx: number) {
+      const unit = built?.scene.units.find((item) => item.id === unitId)
+      if (disposed || !unit) return
+      orbit.lower(Math.max(0, topPx - orbitRiseY(orbit.goalState(), panelSpotM(unit) - ORBIT_TARGET_M, cssH)))
+      if (mode === 'orbit') updateCamera()
+    },
     step(now: number): boolean {
       if (disposed || !orbit.step(now, floorSize(), cssW / cssH)) return false
       if (mode === 'orbit') updateCamera()
@@ -1772,7 +1808,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       if (!built) return null
       const unit = built.scene.units.find((u) => u.id === unitId)
       if (!unit) return null
-      const v = new THREE.Vector3(unit.rect.x + unit.rect.w / 2, Math.max(PLINTH_M + 0.2, unit.height) + 0.3, unit.rect.y + unit.rect.h / 2)
+      const v = new THREE.Vector3(unit.rect.x + unit.rect.w / 2, panelSpotM(unit), unit.rect.y + unit.rect.h / 2)
       const view = v.clone().applyMatrix4(camera.matrixWorldInverse)
       const behind = view.z > -camera.near
       v.project(camera)
@@ -1793,8 +1829,10 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     },
     resize(widthPx: number, heightPx: number) {
       if (disposed) return
+      const beforeH = cssH
       cssW = Math.max(1, Math.round(widthPx))
       cssH = Math.max(1, Math.round(heightPx))
+      orbit.low *= cssH / beforeH
       renderer.setPixelRatio(dpr)
       renderer.setSize(cssW, cssH, false)
       orbit.refit(floorSize(), cssW / cssH)

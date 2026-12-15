@@ -488,9 +488,11 @@
   background: var(--capa-surface);
 }
 
-/* 순회 띠 — 발치 맨 위 줄(틀은 발치 아래 줄과 같은 값). 칸이 좁으면 줄을 바꾸지 않고 설비명만 말줄임으로 준다. */
+/* 순회 띠 — 발치 맨 위 줄(틀은 발치 아래 줄과 같은 값). 폭은 늘 발치 폭 상한이고 남는 폭을 설비명 칸이 쓴다 — 설비명 · 「없음 n대」 가 바뀌어도 단추가 자리를 지켜, 잇달아
+   누르던 「다음」 자리에 「끝내기」 가 오지 않는다. 줄은 바꾸지 않고 설비명만 말줄임으로 준다. */
 .capa-space3d-tour {
   flex-wrap: nowrap;
+  width: 410px;
 }
 
 .capa-space3d-tour > .stl-tipwrap {
@@ -499,7 +501,7 @@
 
 .capa-space3d-tour-at {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 0;
   align-items: baseline;
   gap: 8px;
   min-width: 0;

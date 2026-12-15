@@ -1,4 +1,4 @@
-// Purpose: 시험 — Space 현황의 「3D 보기」 잇기(3D 칸은 흉내): 켜기 잠김 셋 · 섬 자리에 섬 · 「배치 편집」 켜기 자리 · 통로 옮김 · 쓸 수 없음 → 끔 + 알림 · 도면 전용 토글 잠김 · 도면 자리로 가는 길은 3D 를 끔 · 3D 에서 넘긴 기준일로 다시 물음 · 칸이 멈추면 끔.
+// Purpose: 시험 — Space 현황의 「3D 보기」 잇기(3D 칸은 흉내): 켜기 잠김 셋 · 섬 자리에 섬 · 「배치 편집」 켜기 자리 · 통로 옮김 · 쓸 수 없음 → 끔 + 알림 · 도면 전용 토글 잠김 · 도면 자리로 가는 길은 3D 를 끔 · 3D 에서 넘긴 기준일로 다시 물음 · 답을 기다리는 날 넘기기 · 칸이 멈추면 끔.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -331,6 +331,29 @@ describe('Space 현황 「3D 보기」', () => {
     await waitFor(() => expect(asked('/space/floors/C1-1F/view?')).toBe(1))
     await waitFor(() => expect(asked('/views/space-status?')).toBe(1))
     expect(view.getByTestId('capa-space3d').dataset['floor']).toBe('C1 1F')
+    expect(hold.mounts).toBe(1)
+  })
+
+  it('도면 페이더로 고른 날의 답을 기다리는 동안 3D 를 켜면 그 날을 함께 넘기고, 답이 오면 걷는다', async () => {
+    const { view, toggle, calls } = setup('C1-1F')
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    const answer = vi.mocked(fetch).getMockImplementation()
+    if (!answer) throw new Error('흉내 답이 없다')
+    let open: () => void = () => undefined
+    const late = new Promise<void>((resolve) => (open = resolve))
+    const held: string[] = []
+    vi.mocked(fetch).mockImplementation((input, init) => {
+      if (!String(input).includes('asOf=2027-01-31')) return answer(input, init)
+      held.push(String(input))
+      return late.then(() => answer(input, init))
+    })
+    act(() => calls.at(-1)?.setStateValue('asOf', '2027-01-31'))
+    await waitFor(() => expect(held.some((url) => url.includes('/space/floors/C1-1F/view'))).toBe(true))
+    fireEvent.click(toggle())
+    await waitFor(() => expect(view.getByTestId('capa-space3d')).toBeTruthy())
+    expect(hold.props?.asked).toBe('2027-01-31')
+    act(() => open())
+    await waitFor(() => expect(hold.props?.asked).toBeNull())
     expect(hold.mounts).toBe(1)
   })
 

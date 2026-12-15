@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -61,6 +61,7 @@ import {
   openingFrame,
   orbitBy,
   orbitEye,
+  orbitRiseY,
   orbitFitDistance,
   orbitTarget,
   panTarget,
@@ -576,6 +577,51 @@ describe('둘러보기 보는 곳 — 밀기 · 옮겨 가기', () => {
     const ndc = new THREE.Vector3(30, ORBIT_TARGET_M, 10).project(camera)
     expect(Math.abs(ndc.x)).toBeLessThan(1e-9)
     expect(Math.abs(ndc.y)).toBeLessThan(1e-9)
+  })
+
+  it('그림을 내리면 보는 곳 · 방향각 · 고개 · 거리는 그대로이고, 옮겨 가는 동안 함께 이어져 끝에서 청한 px 에 닿는다', () => {
+    const view = new OrbitView(size, ASPECT)
+    const goal = { kind: 'look', x: 150, y: 90, close: true } as const
+    view.glideTo(goal, size, ASPECT, 0, ORBIT_GLIDE_MS)
+    expect(view.goalState()).toMatchObject({ az: ORBIT_START_AZ, el: ORBIT_PITCH_RAD, dist: ORBIT_FOCUS_M })
+    view.lower(120)
+    expect(view.low).toBe(0)
+    view.step(ORBIT_GLIDE_MS / 2, size, ASPECT)
+    expect(view.low).toBeGreaterThan(0)
+    expect(view.low).toBeLessThan(120)
+    view.step(ORBIT_GLIDE_MS, size, ASPECT)
+    expect(view.low).toBe(120)
+    expect(view.pose(size)).toEqual({ x: 150, y: 90, az: ORBIT_START_AZ, el: ORBIT_PITCH_RAD, dist: ORBIT_FOCUS_M })
+    // 손은 내린 만큼을 바꾸지 않고, 다른 곳을 보러 가면 걷힌다.
+    view.pan(10, 0, size, 600)
+    view.move(20, 0, 0, size, ASPECT)
+    expect(view.low).toBe(120)
+    view.glideTo({ kind: 'look', x: 20, y: 20 }, size, ASPECT, 0, ORBIT_GLIDE_MS)
+    view.finish(size, ASPECT)
+    expect(view.low).toBe(0)
+    // 움직임 줄이기(0 ms)는 닿은 자리에서 곧바로, 처음 맞춤으로 가는 중에는 받지 않는다.
+    view.glideTo(goal, size, ASPECT, 0, 0)
+    view.lower(80)
+    expect(view.low).toBe(80)
+    view.glideTo({ kind: 'fit' }, size, ASPECT, 0, ORBIT_GLIDE_MS)
+    view.lower(60)
+    view.step(ORBIT_GLIDE_MS, size, ASPECT)
+    expect([view.low, view.gliding]).toEqual([0, false])
+  })
+
+  it('보는 곳 위 높이가 서는 화면 자리 셈은 카메라 투영과 같고, 그림을 내리면 꼭 그 px 만큼 아래에 선다', () => {
+    const viewH = 480
+    const viewW = viewH * ASPECT
+    const state = { az: 0.7, el: ORBIT_PITCH_RAD, dist: ORBIT_FOCUS_M }
+    const target = { x: 30, y: ORBIT_TARGET_M, z: 10 }
+    const camera = new THREE.PerspectiveCamera(ORBIT_FOV_DEG, ASPECT, 0.1, 1000)
+    placeOrbitCamera(camera, target, state)
+    const spotY = (rise: number) => ((1 - new THREE.Vector3(30, ORBIT_TARGET_M + rise, 10).project(camera).y) / 2) * viewH
+    camera.updateProjectionMatrix()
+    for (const rise of [0, 0.5, 2.1, 5]) expect(orbitRiseY(state, rise, viewH)).toBeCloseTo(spotY(rise), 6)
+    const before = spotY(2.1)
+    camera.setViewOffset(viewW, viewH, 0, -110, viewW, viewH)
+    expect(spotY(2.1)).toBeCloseTo(before + 110, 6)
   })
 })
 

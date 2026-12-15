@@ -7,10 +7,12 @@
 // 큰 지도(「지도」 단추 · M · F)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누르면 닫고 칸에 초점을 돌린다. 걷기는 그 앞(빈 바닥은 그 자리)에
 // 서고 둘러보기는 보는 법 그대로 그곳을 본다(lookAtHit). F 는 덮개 안 「설비 찾기」 칸으로 간다 — 거기서 고른 설비도 도면에 누른 설비 · 순회와 같은
 // 길(goToUnit)로 간다. 찾기 칸 Esc 는 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면 칸으로). 큰 지도를 연 동안 데이터 창 ·
-// 조준 점은 걷는다. 큰 지도를 눌러 닫은 뒤 곧바로 온 누름(두 번 누름의 둘째)은 지도 밑에 있던 그림 · 작은 지도를 고르지 않는다.
+// 조준 점은 걷는다. 큰 지도를 눌러 닫거나 순회 띠 「끝내기」 를 누른 뒤 곧바로 온 누름(두 번 누름의 둘째)은 밑에 있던 그림 · 작은 지도를 고르지도 마우스를 잡지도 않는다.
 // 둘러보기에서는 왼쪽 끌기가 돌리기, 오른쪽 · Shift 끌기가 보는 곳 옮기기이고, 발치 「전체 보기」 · 0 이 처음 맞춤으로 되돌린다(fitView). 옮겨 가기는 그리는
 // 쪽이 셈하고 이 칸의 프레임 고리가 회차마다 잇는다. 조작(머리 조각 · 지도 · 발치)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 · 발치
-// 밖에 서며 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림).
+// 밖에 서며 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 둘러보기로 데려온 설비는 데이터 창이 그 위에 다 들지 못하는 낮은 · 좁은 칸이면 모자란 만큼 그림을
+// 내려 창 밑에 보이게 한다(보는 곳은 그 설비 그대로 — lowerOrbit).
+// 발치는 마우스 누름을 초점으로 쥐지 않고 칸에 넘긴다(잠긴 단추 · 값 칸이 쥐면 걷기 키가 말없이 멎음 — 손가락 · 날짜 칸은 그대로).
 // 순회 — 「설비 찾기」 로 거른 목록을 차례로 삼아 발치 띠(앞 · 다음 · 끝내기) · N · P · 큰 지도의 번호 설비 누름으로 하나씩 간다(tour.ts 셈).
 // 층마다 이 모듈이 기억하고(새로고침이면 사라짐), 같은 층 새 답에서 빠진 설비는 차례에 남긴 채 건너뛴다. Esc 로는 끝나지 않는다.
 // 기준일(발치 ‹ 날짜 › 오늘 · `[` `]`)은 화면이 쥔 값 하나다(onAsOf — 도면 페이더와 같은 칸). 날짜 글은 곧바로 따르고, 하루 넘김은 멈춘 뒤
@@ -39,7 +41,7 @@ import type { EditorData } from '../space/bridge.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { Segmented, StButton } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
-import { DataPanel, distanceText, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve } from './DataPanel.tsx'
+import { DataPanel, distanceText, panelClear, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve } from './DataPanel.tsx'
 import { DayStep } from './DayStep.tsx'
 import { floorDays, nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
@@ -77,7 +79,7 @@ const TRAVEL_WAIT_MS = 8000
 export const SAY_SETTLE_MS = 700
 /** 오른쪽 밀기를 뗀 뒤 브라우저 오른쪽 누름 메뉴를 막고 있는 시간(ms) — 메뉴가 누를 때가 아니라 뗀 뒤 그 자리에 오는 브라우저가 있다. */
 const MENU_GUARD_MS = 300
-/** 큰 지도를 눌러 닫은 뒤 두 번 누름의 둘째로 치는 시간(ms). */
+/** 큰 지도를 눌러 닫은 뒤 · 「끝내기」 를 누른 뒤 두 번 누름의 둘째로 치는 시간(ms). */
 const DOUBLE_PRESS_MS = 500
 /** 칸 폭이 이보다 좁으면 작은 지도를 걷는다(「지도」 단추는 남음) — UI-ACC-02 문턱 640 · 900 · 1024 · 1400 가운데 가장 좁은 것. */
 export const MINIMAP_NARROW_PX = 640
@@ -140,6 +142,8 @@ export type Space3DViewProps = {
   onUnavailable: (text: string) => void
   /** 기준일을 바꿔 다시 묻는다(도면 페이더와 같은 칸) — 없으면 기준일 칸 · `[` `]` 가 없다. */
   onAsOf?: (day: string) => void
+  /** 이미 물어 놓고 답을 기다리는 날(도면 페이더로 고른 뒤 답이 오기 전에 3D 를 켬) — 칸이 설 때 그 날을 넘긴 날로 쥔다. */
+  asked?: string | null
   /** 머리 조각 맨 앞에 비칠 것(「배치 편집」 켜기 — 섬 보기 첫 줄 lead 와 같은 자리). */
   lead?: ReactNode
 }
@@ -165,7 +169,7 @@ export default function Space3DView(props: Space3DViewProps) {
   const canMoveDay = props.onAsOf !== undefined
   const days = useMemo(() => (canMoveDay ? floorDays(data) : null), [canMoveDay, data])
   const asOf = typeof data['asOf'] === 'string' ? data['asOf'] : (days?.today ?? '')
-  const [want, setWant] = useState<string | null>(null)
+  const [want, setWant] = useState<string | null>(() => (props.asked && props.asked !== asOf ? props.asked : null))
   const [mode, setMode] = useState<ViewMode>(lastMode)
   const [gaze, setGaze] = useState<Gaze | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
@@ -200,8 +204,8 @@ export default function Space3DView(props: Space3DViewProps) {
   const travelRef = useRef(false)
   const dirtyRef = useRef(true)
   const lockedRef = useRef(false)
-  // 칸 끌기 — pan 은 누를 때 한 번 정한다(둘러보기의 오른쪽 · Shift+왼쪽 끌기 = 보는 곳 옮기기). echo 는 큰 지도를 두 번 누른 둘째 누름 —
-  // 설비를 고르지 않는다.
+  // 칸 끌기 — pan 은 누를 때 한 번 정한다(둘러보기의 오른쪽 · Shift+왼쪽 끌기 = 보는 곳 옮기기). echo 는 큰 지도 · 「끝내기」 를 두 번 누른 둘째 누름 —
+  // 설비를 고르지도 마우스를 잡지도 않는다.
   const dragRef = useRef<{ id: number; x: number; y: number; moved: number; pan: boolean; echo: boolean } | null>(null)
   // 오른쪽 밀기가 건 메뉴 막기 듣개를 걷는 함수.
   const menuGuardRef = useRef<(() => void) | null>(null)
@@ -211,6 +215,8 @@ export default function Space3DView(props: Space3DViewProps) {
   // 칸 안을 마우스로 누른 뒤 아직 키를 치지 않았다 — 보는 법 두 칸을 마우스로 바꾸면 초점을 칸으로 돌려 곧바로 걷게 한다(키로 고른
   // 것은 그 자리에 둔다).
   const pointerPickRef = useRef(false)
+  // 발치를 누른 것이 손가락이 아니다.
+  const footMouseRef = useRef(false)
   const mapButtonRef = useRef<HTMLButtonElement>(null)
   const findInputRef = useRef<HTMLInputElement>(null)
   // 큰 지도가 서면 찾기 칸에 초점을 둔다(F 로 연 때 한 번).
@@ -219,8 +225,10 @@ export default function Space3DView(props: Space3DViewProps) {
   const findKeyRef = useRef(false)
   // 칸 안에서 초점을 쥔 조각 — 그리는 회차에 걷힌 조각도 남는다(React 는 그 회차의 초점 잃음을 알리지 않음).
   const focusedRef = useRef<Element | null>(null)
-  // 큰 지도가 누름으로 닫힌 때(performance.now 시계).
-  const mapPressRef = useRef(Number.NEGATIVE_INFINITY)
+  // 큰 지도 · 순회 띠가 누름으로 걷힌 때(performance.now 시계).
+  const clearedRef = useRef(Number.NEGATIVE_INFINITY)
+  // 둘러보기로 막 데려온 설비 — 데이터 창이 서면 한 번, 창에 덮이지 않게 그림을 내린다.
+  const broughtRef = useRef<string | null>(null)
   // 마지막에 읽은 설비 · 멈춤을 재는 읽기 시계.
   const saidIdRef = useRef<string | null>(null)
   const saidDayRef = useRef(asOf)
@@ -229,8 +237,8 @@ export default function Space3DView(props: Space3DViewProps) {
   // 넘긴 날(정본 — want 는 그리기용 사본) · 보내고 답을 기다리는 날 · 하루 넘김을 모으는 시계. 시계와 내려갈 때 정리는 처음 회차의 함수를 쥐므로
   // 서버가 답한 날 · 범위는 dayRef 로 읽는다.
   const dayRef = useRef({ asOf, days })
-  const wantRef = useRef<string | null>(null)
-  const sentRef = useRef<string | null>(null)
+  const wantRef = useRef<string | null>(want)
+  const sentRef = useRef<string | null>(want)
   const dayTimerRef = useRef<number | null>(null)
   const dayDataRef = useRef(data)
   useLayoutEffect(() => {
@@ -307,7 +315,12 @@ export default function Space3DView(props: Space3DViewProps) {
           ? { w: foot.offsetLeft + foot.offsetWidth + PANEL_EDGE_PX, h: stage.clientHeight - foot.offsetTop + PANEL_EDGE_PX }
           : null,
     }
-    const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, { w: stage.clientWidth, h: stage.clientHeight }, reserve)
+    const pane = { w: stage.clientWidth, h: stage.clientHeight }
+    if (broughtRef.current === id) {
+      broughtRef.current = null
+      viewer?.lowerOrbit(id, panelClear(panel.offsetHeight, pane, reserve))
+    }
+    const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, pane, reserve)
     panel.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
     panel.dataset['edge'] = place.edge ? '1' : ''
   }, [])
@@ -703,6 +716,17 @@ export default function Space3DView(props: Space3DViewProps) {
     else boxRef.current?.focus({ preventScroll: true })
   })
 
+  // 날짜 판이 닫히면(적용 · ✕ · 판 밖 · Esc — 닫힘 사건은 올라오지 않아 잡기 단계에서 듣는다) 브라우저가 날짜 칸에 돌린 초점을, 판을 마우스로 다뤘으면 칸으로 옮긴다.
+  useEffect(() => {
+    const foot = footRef.current
+    if (!foot) return
+    const onClose = () => {
+      if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
+    }
+    foot.addEventListener('close', onClose, true)
+    return () => foot.removeEventListener('close', onClose, true)
+  }, [])
+
   // 프레임 고리 — 문서가 숨거나 칸이 화면 밖이면 멈춘다(관찰자가 없거나 알리지 않으면 보이는 것으로 친다).
   useEffect(() => {
     const box = boxRef.current
@@ -821,6 +845,7 @@ export default function Space3DView(props: Space3DViewProps) {
       const to = rect ? { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } : hit.kind === 'portal' ? hit.portal.center : at
       viewerRef.current?.glideOrbit({ kind: 'look', x: to.x, y: to.y, ...(rect ? { close: true } : {}) }, glideMs())
       setPicked(hit.kind === 'unit' ? hit.unit.id : null)
+      broughtRef.current = hit.kind === 'unit' ? hit.unit.id : null
       dirtyRef.current = true
       const pose = mapPickPose(hit, at, poseRef.current, sceneRef.current)
       if (pose) jump(pose)
@@ -905,9 +930,10 @@ export default function Space3DView(props: Space3DViewProps) {
     [goStop, setTour],
   )
 
-  // 끝내면 띠가 걷힌다 — 누른 단추가 사라지므로 초점은 늘 칸으로 돌린다.
+  // 끝내면 띠가 걷힌다 — 누른 단추가 사라지므로 초점은 늘 칸으로 돌리고, 누름이면 그때를 적어 두 번 누름의 둘째가 띠 밑 그림에 닿지 않게 한다.
   const endTour = useCallback(() => {
     setTour(null)
+    if (pointerPickRef.current) clearedRef.current = performance.now()
     boxRef.current?.focus({ preventScroll: true })
   }, [setTour])
 
@@ -987,7 +1013,7 @@ export default function Space3DView(props: Space3DViewProps) {
   // 누름으로 닫혔으면 그때를 적는다 — 같은 자리를 두 번 누르면 둘째 누름이 지도 밑에 있던 그림 · 작은 지도에 닿는다.
   useLayoutEffect(() => {
     if (mapOpen) return
-    if (pointerPickRef.current) mapPressRef.current = performance.now()
+    if (pointerPickRef.current) clearedRef.current = performance.now()
     placePanel()
     waitToSay()
   }, [mapOpen, placePanel, waitToSay])
@@ -1004,7 +1030,7 @@ export default function Space3DView(props: Space3DViewProps) {
     return () => observer.disconnect()
   }, [panelId, placePanel])
 
-  const doublePress = useCallback(() => performance.now() - mapPressRef.current < DOUBLE_PRESS_MS, [])
+  const doublePress = useCallback(() => performance.now() - clearedRef.current < DOUBLE_PRESS_MS, [])
 
   // 작은 지도 누름 — 빈 자리면 거기로 옮긴다. 둘러보기에서는 무엇을 눌렀든 보는 곳이 그 자리로 옮겨 가고(설비는 고르지 않음) 데이터 창을 닫는다.
   const onMapPick = useCallback(
@@ -1047,8 +1073,6 @@ export default function Space3DView(props: Space3DViewProps) {
   const present = useMemo(() => presentIds(scene.units), [scene])
   const view = useMemo(() => (tour ? tourView(tour, present) : null), [tour, present])
   const marks = useMemo(() => (tour ? tourMarks(tour, present) : undefined), [tour, present])
-
-  const focusPane = () => boxRef.current?.focus({ preventScroll: true })
 
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const target = event.target as Element
@@ -1128,7 +1152,7 @@ export default function Space3DView(props: Space3DViewProps) {
     keysRef.current.add(event.code)
   }
 
-  // 발치 기준일 칸 — 마우스로 누른 것은 초점을 칸으로 돌려 곧바로 걷기 · `[` `]` 를 받는다(키로 누른 것은 그 자리에 둔다).
+  // 마우스로 누른 것(보는 법 두 칸 · 발치 기준일 칸)은 초점을 칸으로 돌려 곧바로 걷기 · `[` `]` 를 받는다(키로 누른 것은 그 자리에 둔다).
   const backToPane = () => {
     if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
   }
@@ -1158,11 +1182,12 @@ export default function Space3DView(props: Space3DViewProps) {
     const pan = modeRef.current === 'orbit' && (event.button === 2 || (event.button === 0 && event.shiftKey))
     if (event.button !== 0 && !pan) return
     boxRef.current?.focus({ preventScroll: true })
-    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, pan, echo: doublePress() }
+    const echo = doublePress()
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0, pan, echo }
     if (pan && boxRef.current) boxRef.current.dataset['drag'] = 'pan'
     if (event.button === 2) guardMenu()
     const stage = event.currentTarget
-    if (modeRef.current === 'walk' && !travelRef.current && typeof stage.requestPointerLock === 'function') {
+    if (modeRef.current === 'walk' && !travelRef.current && !echo && typeof stage.requestPointerLock === 'function') {
       try {
         // 잡지 못하는 창(권한 · 틀 안)은 끌기로 둘러본다 — 거절은 조용히 둔다.
         const asked: unknown = stage.requestPointerLock()
@@ -1227,9 +1252,11 @@ export default function Space3DView(props: Space3DViewProps) {
       onPointerDownCapture={() => {
         pointerPickRef.current = true
       }}
-      // 안쪽이 키를 받아 일하기 전에 적는다(날짜 판의 「고른 자리에서 Enter」 는 그 키 안에서 적용된다). 누르고 있는 키의 되풀이는 새 누름이 아니다.
+      // 안쪽이 키를 받아 일하기 전에 적는다(날짜 판의 「고른 자리에서 Enter」 는 그 키 안에서 적용된다). 누르고 있는 키의 되풀이는 새 누름이 아니고, 고르지 않고 날짜 판을 닫는 Esc 는
+      // 판을 다룬 길(마우스 · 키)을 바꾸지 않는다.
       onKeyDownCapture={(event) => {
-        if (!event.repeat) pointerPickRef.current = false
+        if (event.repeat || (event.key === 'Escape' && (event.target as Element).closest('dialog'))) return
+        pointerPickRef.current = false
       }}
       onKeyUp={(event) => keysRef.current.delete(event.code)}
       onFocus={(event) => {
@@ -1269,7 +1296,15 @@ export default function Space3DView(props: Space3DViewProps) {
           />
         ) : null}
       </div>
-      <div ref={headRef} className="capa-space3d-head st-widgets">
+      {/* 보는 법 두 칸은 이미 고른 칸을 다시 눌러도(값이 그대로라 onChange 가 없음) 초점을 칸으로 돌린다 — 라디오가 쥐면 걷기 키가 멎고 ↑ ↓ 가 보는 법을 바꾼다. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- 누름을 받는 조작이 아니라 안의 두 칸이 초점을 쥐지 않게만 한다(키로 고른 것은 그대로) */}
+      <div
+        ref={headRef}
+        className="capa-space3d-head st-widgets"
+        onClick={(event) => {
+          if ((event.target as Element).closest('.stl-segmented')) backToPane()
+        }}
+      >
         {props.lead ? <span className="capa-space3d-lead">{props.lead}</span> : null}
         <span className="capa-space3d-floor">{scene.floorLabel}</span>
         <Segmented
@@ -1278,10 +1313,7 @@ export default function Space3DView(props: Space3DViewProps) {
           compact
           options={[SPACE3D_TEXT.walk, SPACE3D_TEXT.orbit]}
           value={mode === 'walk' ? SPACE3D_TEXT.walk : SPACE3D_TEXT.orbit}
-          onChange={(label) => {
-            changeMode(label === SPACE3D_TEXT.walk ? 'walk' : 'orbit')
-            if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
-          }}
+          onChange={(label) => changeMode(label === SPACE3D_TEXT.walk ? 'walk' : 'orbit')}
           name="space3d-mode"
         />
         <button
@@ -1318,8 +1350,23 @@ export default function Space3DView(props: Space3DViewProps) {
       ) : narrow ? null : (
         <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} poseRef={poseRef} mapRef={minimapRef} onPick={onMapPick} />
       )}
-      <div ref={footRef} className="capa-space3d-foot st-widgets" data-testid="capa-space3d-foot">
-        {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} onMousePress={focusPane} /> : null}
+      {/* 마우스 누름은 발치 어디서든 초점을 쥐지 않고 칸에 넘긴다 — 잠긴 단추 · 값 칸 · 글이 쥐면 걷기 키가 말없이 멎는다. 손가락 누름은 초점으로 풍선을 열고, 날짜 칸은 제 판이 초점을
+          받으므로 그대로 둔다. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- 누름을 받는 조작이 아니라 안의 단추 · 글이 초점을 쥐지 않게만 한다 */}
+      <div
+        ref={footRef}
+        className="capa-space3d-foot st-widgets"
+        data-testid="capa-space3d-foot"
+        onPointerDown={(event) => {
+          footMouseRef.current = event.pointerType !== 'touch'
+        }}
+        onMouseDown={(event) => {
+          if (!footMouseRef.current || (event.target as Element).closest('.capa-date-root')) return
+          event.preventDefault()
+          boxRef.current?.focus({ preventScroll: true })
+        }}
+      >
+        {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} /> : null}
         <div className="capa-space3d-foot-row">
           {days ? (
             <DayStep

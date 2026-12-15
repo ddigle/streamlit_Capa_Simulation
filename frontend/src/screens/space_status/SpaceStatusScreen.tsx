@@ -1184,6 +1184,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
               onNotice={notice3d}
               onUnavailable={off3d}
               onAsOf={asOf3d}
+              asked={drawing.isPlaceholderData ? asOf : null}
               lead={rowShown || editing ? null : editToggle}
             />
           </Suspense>

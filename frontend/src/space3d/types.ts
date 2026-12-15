@@ -133,6 +133,9 @@ export interface Viewer {
   glideOrbit(goal: OrbitGoal, ms: number): void
   /** 둘러보기 보는 곳을 끈 px 만큼 바닥 위에서 민다(잡은 바닥이 마우스를 따라옴). 옮겨 가던 것은 그 자리에서 멈춘다. */
   pan(dxPx: number, dyPx: number): void
+  /** 둘러보기로 데려온 설비의 윗면 자리(project)가 옮겨 간 끝에 캔버스 위에서 topPx 보다 높으면, 모자란 만큼 그림을 내린다 — 보는 곳 · 방향각 · 고개 · 거리는 그대로이고,
+   * 다른 곳을 보러 가거나 처음 맞춤으로 돌아가면 걷힌다. */
+  lowerOrbit(unitId: string, topPx: number): void
   /** 옮겨 가기 한 회차(now 는 performance.now 시계) — 이 회차에 카메라가 움직였는가(닿은 회차 포함). */
   step(now: number): boolean
   /** 옮겨 가는 중인가. */

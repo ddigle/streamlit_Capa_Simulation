@@ -59,10 +59,11 @@ export const SPACE3D_TEXT = {
   tourEndHelp: '순회 끝내기',
   tourFirst: '첫 설비입니다.',
   tourLast: '마지막 설비입니다.',
-  /** 순회 띠 값 — 지금 차례 / 모두, 그 날 도면에 없는 설비 표지 · 풍선, 지금 차례 설비가 없을 때의 이름. */
+  /** 순회 띠 값 — 지금 차례 / 모두, 지금 도면에 없는 설비(그 날 없거나 공정 조건에 걸러진 것) 표지 · 풍선(그 쪽 설비가 모두 없어 잠긴 「앞」 · 「다음」 의 까닭도 이 글), 지금
+   * 차례 설비가 없을 때의 이름. */
   tourCount: (index: number, count: number) => `${index} / ${count}`,
   tourMissing: (count: number) => `없음 ${count}대`,
-  tourMissingHelp: (names: readonly string[]) => `그 날 도면에 없는 설비 — ${names.join(' · ')}. 차례에서 건너뜁니다.`,
+  tourMissingHelp: (names: readonly string[]) => `지금 도면에 없는 설비 — ${names.join(' · ')}. 차례에서 건너뜁니다.`,
   tourGone: (name: string) => `${name}(없음)`,
   /** 큰 지도 풍선에서 설비 이름 뒤에 붙는 차례 번호. */
   tourMark: (index: number) => `순회 ${index}`,

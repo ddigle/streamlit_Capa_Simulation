@@ -61,16 +61,16 @@ describe('3D 점검 순회 셈', () => {
     expect(presentIds([unit('A'), unit('C')])).toEqual(new Set(['A', 'C']))
   })
 
-  it('띠 값 — 숫자는 고른 차례 그대로이고, 없는 설비 이름을 따로 내며, 앞 · 다음은 있는 설비가 있을 때만 켠다', () => {
-    expect(tourView(tour(2), ALL)).toEqual({ n: 3, m: 4, id: 'C', name: '다', gone: false, missing: [], canPrev: true, canNext: true })
-    expect(tourView(tour(2), new Set(['A', 'C']))).toMatchObject({ n: 3, m: 4, missing: ['나', '라'], canPrev: true, canNext: false })
+  it('띠 값 — 숫자는 고른 차례 그대로이고, 없는 설비 이름을 따로(모두 · 지금 차례 앞 · 뒤) 내며, 앞 · 다음은 있는 설비가 있을 때만 켠다', () => {
+    expect(tourView(tour(2), ALL)).toEqual({ n: 3, m: 4, id: 'C', name: '다', gone: false, missing: [], before: [], after: [], canPrev: true, canNext: true })
+    expect(tourView(tour(2), new Set(['A', 'C']))).toMatchObject({ n: 3, m: 4, missing: ['나', '라'], before: ['나'], after: ['라'], canPrev: true, canNext: false })
     expect(tourView(tour(0), ALL)).toMatchObject({ canPrev: false, canNext: true })
     expect(tourView(tour(3), ALL)).toMatchObject({ canPrev: true, canNext: false })
-    expect(tourView(tour(1), new Set())).toMatchObject({ n: 2, gone: true, missing: ['가', '나', '다', '라'], canPrev: false, canNext: false })
+    expect(tourView(tour(1), new Set())).toMatchObject({ n: 2, gone: true, missing: ['가', '나', '다', '라'], before: ['가'], after: ['다', '라'], canPrev: false, canNext: false })
   })
 
   it('지금 차례 설비가 빠지면 차례 수는 그대로 두고 없음으로 알리며, 다시 생기면 그대로 다시 든다', () => {
-    expect(tourView(tour(1), new Set(['A', 'C', 'D']))).toEqual({ n: 2, m: 4, id: 'B', name: '나', gone: true, missing: ['나'], canPrev: true, canNext: true })
+    expect(tourView(tour(1), new Set(['A', 'C', 'D']))).toEqual({ n: 2, m: 4, id: 'B', name: '나', gone: true, missing: ['나'], before: [], after: [], canPrev: true, canNext: true })
     expect(tourView(tour(1), ALL)).toMatchObject({ n: 2, gone: false, missing: [] })
   })
 

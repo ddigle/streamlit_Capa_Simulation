@@ -13,6 +13,8 @@ export const PANEL_ROWS = 10
 /** 카드와 칸 가장자리 사이 · 카드와 설비 윗면 자리 사이(px). */
 export const PANEL_EDGE_PX = 8
 export const PANEL_LIFT_PX = 12
+/** 설비 윗면 자리 아래로 이름판이 드는 만큼(px) — 둘러보기로 데려온 설비를 내려 세울 때 발치 위에 남긴다. */
+export const PANEL_PLATE_PX = 24
 
 /** 거리 글 — 10 m 아래는 소수 한 자리, 그 위는 정수. */
 export function distanceText(meters: number): string {
@@ -66,6 +68,17 @@ export function panelPlace(
     y = best.y
   }
   return { x, y, edge: !point.visible || x !== wantX || y !== wantY }
+}
+
+/**
+ * 카드가 설비를 덮지 않으려면 설비 윗면 자리가 와야 하는 높이(칸 위에서 px) — 카드가 위 띠 바로 아래에 섰을 때의 아래 끝 + 틈이다. 칸 가운데 줄에 선 설비의 이름판이
+ * 발치 상자(가운데까지 올 때만) · 칸 아래 끝 밑으로 들지 않는 데서 멈춘다.
+ */
+export function panelClear(panelH: number, box: { w: number; h: number }, reserve: PanelReserve = {}): number {
+  const { foot } = reserve
+  const floor = foot && foot.w > box.w / 2 ? box.h - foot.h : box.h - PANEL_EDGE_PX
+  // 1 은 화면 자리 셈의 반올림 몫 — 카드가 띠에 닿자마자 눌린 것으로 치지 않게.
+  return Math.min(Math.max(reserve.top ?? 0, PANEL_EDGE_PX) + panelH + PANEL_LIFT_PX + 1, floor - PANEL_PLATE_PX)
 }
 
 /** 머리 단계 칩과 겹치는 상태 줄 이름(장면 facts 의 칸 이름). */
