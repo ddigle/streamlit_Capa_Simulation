@@ -134,13 +134,15 @@
 /* 경로 글 한 줄 — 「첫 기록 … →」 은 목표 글 곁에 다 들 때만 서고, 모자라면 통째로 숨는다(11-20 결정 · Guide — 말줄임으로 반만 보이지
    않게). 차례를 뒤집고 줄 넘김을 켜 목표 글을 먼저 놓으므로 「첫 기록」 이 다 들지 못하면 둘째 줄로 넘어가고, 칸 높이가 한 줄이라 그 줄은
    잘려 보이지 않는다. 보이는 차례(「첫 기록」 → 목표)와 글 차례는 그대로이고 온 글은 풍선(title)이다. 줄 높이는 지금 글꼴 기본(Noto Sans
-   KR normal ≈ 1.45 — 12px 에서 약 17px)을 박아 한 줄 칸(1lh)이 글 줄과 꼭 맞는다(normal 이면 1lh 가 1.2 로 셈돼 글 아래가 잘림). */
+   KR normal ≈ 1.45 — 12px 에서 약 17px)을 박아 한 줄 칸(1lh)이 글 줄과 꼭 맞는다(normal 이면 1lh 가 1.2 로 셈돼 글 아래가 잘림). lh 를
+   모르는 브라우저는 바로 앞 1.45em(= 줄 높이 1.45 × 글 12px)을 쓴다 — 칸이 auto 높이로 풀려 넘어간 「첫 기록」 줄이 보이지 않게. */
 .shk-cum-route-text {
   display: flex;
   flex-flow: row-reverse wrap;
   justify-content: flex-end;
   column-gap: 4px;
   line-height: 1.45;
+  height: 1.45em;
   height: 1lh;
   overflow: hidden;
   min-width: 0;

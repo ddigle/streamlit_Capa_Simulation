@@ -32,6 +32,8 @@ describe('누적 진척 띠 경로 글', () => {
       overflow: 'hidden',
       'white-space': 'nowrap',
     })
+    // lh 를 모르는 브라우저는 1lh 선언을 버린다 — 바로 앞 같은 높이(줄 높이 1.45 × 글 12px)가 남아 칸이 한 줄로 선다.
+    expect(CSS).toMatch(/\.shk-cum-route-text\s*\{[^}]*line-height:\s*1\.45;\s*height:\s*1\.45em;\s*height:\s*1lh;[^}]*font-size:\s*12px;/)
   })
 
   it('「첫 기록」 은 줄지 않고(말줄임 없음) 목표 글 뒤 차례로 놓인다 — 보이는 차례는 왼쪽', () => {
