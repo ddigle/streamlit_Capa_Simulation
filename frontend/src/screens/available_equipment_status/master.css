@@ -642,7 +642,7 @@
   box-shadow: 0 6px 18px var(--capa-nav-shadow);
 }
 .eqm-pop-panel select {
-  min-height: 30px;
+  min-height: var(--capa-control-h-sm);
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
   background: var(--capa-surface);
@@ -692,7 +692,7 @@
 }
 .eqm-input {
   min-width: 0;
-  min-height: 30px;
+  min-height: var(--st-min-element-height);
   padding: 2px 8px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -703,6 +703,10 @@
 }
 .eqm-input:disabled {
   color: var(--capa-text-muted);
+}
+/* 값 넣기 · 일정 밀기 띄운 판 안 칸 — 같은 줄 작은 단추 · 고르기 상자와 한 높이(작은). */
+.eqm-pop-panel .eqm-input {
+  min-height: var(--capa-control-h-sm);
 }
 
 /* 오른쪽 칸 본문 */

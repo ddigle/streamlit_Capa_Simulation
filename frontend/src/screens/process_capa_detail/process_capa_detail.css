@@ -627,7 +627,7 @@
 .pcd-select,
 .pcd-multiselect-box {
   width: 100%;
-  min-height: 36px;
+  min-height: var(--st-min-element-height);
   padding: 4px 10px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: 8px;

@@ -100,7 +100,7 @@
 .adm-select,
 .adm-textarea {
   box-sizing: border-box;
-  min-height: 38px;
+  min-height: var(--st-min-element-height);
   padding: 6px 10px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-base-radius);

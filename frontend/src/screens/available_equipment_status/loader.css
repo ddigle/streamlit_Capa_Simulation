@@ -54,9 +54,10 @@
   min-width: 0;
 }
 
-/* 단추 — emg-btn(34px · 6px 모서리 · 진한 테) */
+/* 단추 — emg-btn 꼴(6px 모서리 · 진한 테). 높이는 보통 단계 이름 — 작은 꼴(찾기 칸 안 「불러오기」 · 조건 줄 단추)도 같은 줄 경보 단추 ·
+   「엑셀·CSV」 와 한 높이로 보통을 읽는다. */
 .eql-btn {
-  height: 34px;
+  height: var(--st-min-element-height);
   padding: 0 12px;
   border: 1px solid var(--capa-border-strong);
   border-radius: 6px;
@@ -71,7 +72,7 @@
   background: var(--capa-surface-subtle);
 }
 .eql-btn.eql-btn-small {
-  height: 30px;
+  height: var(--st-min-element-height);
   padding: 0 10px;
   font-size: 12.5px;
 }
@@ -245,7 +246,7 @@
   white-space: nowrap;
 }
 .eql-input {
-  height: 34px;
+  height: var(--st-min-element-height);
   min-width: 0;
   padding: 0 8px;
   border: 1px solid var(--capa-border-strong);
@@ -308,8 +309,8 @@
 }
 /* 여는 단추만(> 로 좁힘) — 팝오버 몸 안 단추는 지금 st.popover 안 단추 꼴(sm) 그대로(공용 토큰 R1). */
 .eql-tools > .stl-popover > .stl-button {
-  height: 34px;
-  min-height: 34px;
+  height: var(--st-min-element-height);
+  min-height: var(--st-min-element-height);
   padding: 0 12px;
   gap: 6px;
   border-color: var(--capa-border-strong);

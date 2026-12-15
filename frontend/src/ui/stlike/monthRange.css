@@ -38,8 +38,8 @@
 .capa-month-step {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: var(--capa-control-h-lg);
+  height: var(--capa-control-h-lg);
   padding: 0;
   border: 1px solid var(--capa-month-line);
   border-radius: 10px;
@@ -177,7 +177,7 @@
 }
 
 .capa-month-chip {
-  height: 30px;
+  height: var(--capa-control-h-sm);
   padding: 0 12px;
   border: 1px solid var(--capa-month-line);
   border-radius: 999px;
@@ -246,7 +246,7 @@
 /* Streamlit primary 단추와 같은 결 — 면은 강조색, 글은 바탕색. 고칠 것이 없으면 잠긴 테두리 단추다. */
 .capa-month-apply {
   flex-shrink: 0;
-  height: 40px;
+  height: var(--capa-control-h-lg);
   padding: 0 22px;
   border: 1px solid var(--st-primary-color);
   border-radius: 8px;

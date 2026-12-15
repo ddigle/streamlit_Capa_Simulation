@@ -340,7 +340,7 @@
 }
 .calc-select select {
   width: 100%;
-  min-height: 40px;
+  min-height: var(--capa-control-h-lg);
   padding: 6px 32px 6px 12px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);
@@ -423,7 +423,7 @@
   align-items: center;
   gap: 4px;
   width: 100%;
-  min-height: 40px;
+  min-height: var(--capa-control-h-lg);
   padding: 4px 56px 4px 8px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);

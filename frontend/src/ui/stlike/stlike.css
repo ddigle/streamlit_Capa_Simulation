@@ -132,7 +132,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 38px;
+  min-height: var(--st-min-element-height);
   margin-left: -1px;
   padding: 4px 14px;
   border: 1px solid var(--st-border-color);
@@ -248,7 +248,7 @@
 /* ---------------------------------------------------------------- 글 칸 · 숫자 칸 · 고르기 상자 */
 .stl-input {
   width: 100%;
-  min-height: 38px;
+  min-height: var(--st-min-element-height);
   padding: 6px 10px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
@@ -256,6 +256,11 @@
   color: var(--st-text-color);
   font: inherit;
   font-size: var(--st-font-sizes-sm);
+}
+/* 시각 칸은 브라우저 안쪽 칸이 글 줄보다 높아 위아래 안 여백을 더하면 단계 높이를 넘는다 — 위아래 안 여백 없이 최소 높이에 선다(글은 가운데 그대로). */
+input.stl-input[type='time'] {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .stl-input:focus {
   outline: none;

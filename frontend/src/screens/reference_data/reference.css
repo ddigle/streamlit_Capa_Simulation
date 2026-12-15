@@ -175,7 +175,7 @@
 .capa-select {
   box-sizing: border-box;
   width: 100%;
-  min-height: 36px;
+  min-height: var(--st-min-element-height);
   padding: 6px 10px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);
@@ -212,7 +212,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  min-height: 36px;
+  min-height: var(--st-min-element-height);
   padding: 4px 8px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-button-radius);

@@ -107,7 +107,7 @@
 }
 .cs-select select {
   width: 100%;
-  min-height: 38px;
+  min-height: calc(var(--st-min-element-height) - 2 * var(--capa-bar-outline-width));
   padding: 0 34px 0 12px;
   border: 0;
   background: transparent;
@@ -135,7 +135,7 @@
 .cs-date input {
   flex: 1;
   min-width: 0;
-  height: 38px;
+  height: calc(var(--st-min-element-height) - 2 * var(--capa-bar-outline-width));
   padding: 0 12px;
   border: 0;
   background: transparent;
@@ -151,7 +151,7 @@
   display: grid;
   place-items: center;
   width: 32px;
-  height: 38px;
+  height: calc(var(--st-min-element-height) - 2 * var(--capa-bar-outline-width));
   border: 0;
   border-left: var(--capa-bar-outline-width) solid var(--st-border-color);
   background: transparent;
@@ -202,7 +202,7 @@
   gap: 6px;
 }
 .cs-pill {
-  min-height: 30px;
+  min-height: var(--capa-control-h-sm);
   padding: 0 11px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: 999px;
