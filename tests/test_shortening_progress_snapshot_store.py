@@ -14,7 +14,9 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 import pytest
+from test_equipment_scenario_repository import _seeded, _session
 from test_shortening_progress_reasons import NEED, _day, _draft, _real, _virtual
+from test_unit_lineage import _rename
 
 from capa_simulation.persistence import equipment_cache, equipment_repository
 from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
@@ -274,3 +276,80 @@ def test_the_cached_reasons_equal_the_direct_count_and_skip_the_snapshots_on_a_h
     assert again.change == change.change - 3 and again.balanced
     assert (TAG_MANUAL, -3) in [(item.tag, item.days) for item in again.items]
     equipment_cache.clear_shortening_progress_cache()
+
+
+def test_a_unit_renamed_between_two_fills_is_linked_from_the_stored_revisions(
+    tmp_path: Path,
+) -> None:
+    """넣기 스냅숏 머리의 공통 리비전으로 이름 대장을 붙인다 — 두 넣기 사이에 화면에서 이름을 바꾼
+    호기(호기 키 그대로)는 「주차별」 까닭이 한 항목이다."""
+    repository = _seeded(tmp_path)
+    old_id = _session(repository).revision.revision_id
+    new_id = _rename(repository, "EQ-01", "EQ-31")
+    for week, unit, days, revision_id in ((W46, "EQ-01", 14, old_id), (W47, "EQ-31", 9, new_id)):
+        draft = _draft(
+            [_real("PRC-01", unit, NEED, _day(days))],
+            provenance=BaselineProvenance(equipment_revision_id=revision_id),
+        )
+        repository.save_shortening_progress_entry(
+            week, draft.days, expected_days=None, snapshot=draft
+        )
+    path = str(repository.database_path)
+    equipment_cache.clear_equipment_repository()
+
+    snapshots = equipment_cache.load_shortening_progress_snapshots(path)
+    assert snapshots[W46].ledger == repository.load_unit_ledger(old_id)
+    change = equipment_cache.load_shortening_progress_reasons(path)[W47]
+    assert [(item.tag, item.days) for item in change.items] == [(TAG_QUAL_EARLIER, -5)]
+    assert change.renamed == () and change.drawn() == change.items
+    equipment_cache.clear_equipment_repository()
+
+
+def test_years_of_snapshots_read_their_name_ledgers_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """기록 주는 해마다 는다 — 주마다 공통 리비전이 달라도 이름 대장은 처음에 한 연결로 모두 읽고,
+    그 뒤 스냅숏 읽기(본문 회차마다)와 까닭 셈은 DB 를 열지 않는다. 모르는 리비전의 주는 빈 대장이고
+    그 때문에 다시 읽지 않는다."""
+    repository = _seeded(tmp_path)
+    old_id = _session(repository).revision.revision_id
+    new_id = _rename(repository, "EQ-01", "EQ-31")
+    draft = _week_draft(30)
+    repository.save_shortening_progress_entry(W46, draft.days, expected_days=None, snapshot=draft)
+    path = str(repository.database_path)
+    equipment_cache.clear_equipment_repository()
+    (row,) = equipment_cache._load_shortening_progress_snapshots_payload(
+        path, equipment_cache.database_stamp(path), ("shortening_progress", 0)
+    )
+
+    def week(year: int, number: int, revision_id: str) -> dict[str, object]:
+        provenance = {**row["provenance"], "equipment_revision_id": revision_id}
+        return {**row, "week": (year, number), "provenance": provenance}
+
+    revisions = [old_id, new_id, *(f"없는-{index}" for index in range(154))]
+    weeks = [
+        week(2024 + index // 52, index % 52 + 1, revision_id)
+        for index, revision_id in enumerate(revisions)
+    ]
+    opened: list[int] = []
+    connect = DuckDBEquipmentRepository._connect
+
+    def counted(self: DuckDBEquipmentRepository) -> duckdb.DuckDBPyConnection:
+        opened.append(1)
+        return connect(self)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            equipment_cache, "_load_shortening_progress_snapshots_payload", lambda *_: weeks
+        )
+        patch.setattr(DuckDBEquipmentRepository, "_connect", counted)
+        first = equipment_cache.load_shortening_progress_snapshots(path)
+        assert len(first) == len(revisions) and len(opened) == 1
+        again = equipment_cache.load_shortening_progress_snapshots(path)
+        assert len(opened) == 1
+
+    assert first[ProgressWeek(2024, 1)].ledger == repository.load_unit_ledger(old_id) != ()
+    assert first[ProgressWeek(2024, 2)].ledger == repository.load_unit_ledger(new_id) != ()
+    assert first[ProgressWeek(2024, 3)].ledger == ()
+    assert all(again[key].ledger is first[key].ledger for key in first)
+    equipment_cache.clear_equipment_repository()

@@ -38,6 +38,8 @@ if TYPE_CHECKING:
 
 PROGRESS_CSV: Final = "equipment_shortening_progress_csv"
 PROGRESS_CSV_LABEL: Final = "진척 비교 CSV"
+# 기준선 뒤에 이름이 바뀐 호기 줄의 표지 — 그때 이름은 줄 풍선이 말한다(설계 규칙 UI-TXT-01 · 04).
+RENAMED_BADGE: Final = "이름 바꿈"
 _MAX_AXIS_LABELS: Final = 12
 
 
@@ -251,7 +253,8 @@ def _lane_text(
 def _unit(
     row: Mapping[str, Any], axis: Any, today: date, *, late: bool, manager: str | None
 ) -> dict[str, Any]:
-    """`_unit_markup` 의 값 — 호기 하나의 두 줄."""
+    """`_unit_markup` 의 값 — 호기 하나의 두 줄. 기준선 뒤에 이름이 바뀐 호기는 표지 `renamed` 와
+    풍선 「기준선 때 이름 …」 이 더 선다(지금 화면 카드에는 없는 값)."""
     from capa_simulation.components.shortening_progress_panel import (
         _DELAYED,
         _badge,
@@ -261,8 +264,10 @@ def _unit(
         _whole,
     )
     from capa_simulation.design import tokens
+    from capa_simulation.services.frame_contracts import blank_cell
     from capa_simulation.services.required_shortening import KIND_NEW
     from capa_simulation.services.shortening_progress import (
+        BASELINE_UNIT_COLUMN,
         PROGRESS_NEW,
         PROGRESS_OUT_OF_SCOPE,
         PROGRESS_REBASED,
@@ -308,7 +313,9 @@ def _unit(
         else _lane_text(past_need, past_secure, past_days, virtual=virtual, today=today)
     )
     name = str(row["호기"])
-    details = [name, f"상태 {badge}"]
+    then = row[BASELINE_UNIT_COLUMN]
+    renamed = not blank_cell(then)
+    details = [name, *([f"기준선 때 이름 {then}"] if renamed else []), f"상태 {badge}"]
     for tag, need, secure, days in (
         ("과거", past_need, past_secure, past_days),
         ("현재", now_need, now_secure, now_days),
@@ -329,6 +336,7 @@ def _unit(
         "name": name,
         "title": " · ".join(details),
         "badge": {"text": badge, "tone": _tone(badge_color)},
+        "renamed": RENAMED_BADGE if renamed else None,
         "late": _DELAYED if late else None,
         "movement": movement or None,
         "manager": f"담당 {manager}" if manager else None,
@@ -343,13 +351,15 @@ def units(
     months: Sequence[int],
     *,
     today: date,
-    delayed: frozenset[str] = frozenset(),
+    delayed: Any = None,
     managers: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """`_units_markup` 의 값 — 같은 달 축(화면의 모든 카드가 함께 쓴다) · 격자선 · 오늘 · 호기
-    두 줄."""
+    두 줄. `delayed` 는 행마다 이행 지연인가(`delayed_rows`)다 — 지금 화면은 호기 이름으로 찾아,
+    이름이 같은 두 행(지운 호기의 이름을 다른 호기가 씀)을 가르지 못한다. 담당자도 행으로 찾는다."""
     from capa_simulation.components.shortening_timeline import timeline_axis, timeline_position
     from capa_simulation.services.month_columns import month_label
+    from capa_simulation.services.shortening_watch import row_manager
 
     if rows.empty or not months:
         return {
@@ -375,10 +385,10 @@ def units(
             {str(key): value for key, value in record.items()},
             axis,
             today,
-            late=str(record["호기"]) in delayed,
-            manager=(managers or {}).get(str(record["호기"])),
+            late=delayed is not None and bool(delayed.at[label]),
+            manager=row_manager(record, managers or {}),
         )
-        for record in rows.to_dict("records")
+        for label, record in zip(rows.index, rows.to_dict("records"), strict=True)
     ]
     return {"axis": labels, "lines": lines, "today": today_left, "rows": out, "empty": None}
 
@@ -391,7 +401,7 @@ def card(
     *,
     today: date,
     outside: bool = False,
-    delayed: frozenset[str] = frozenset(),
+    delayed: Any = None,
     managers: Mapping[str, str] | None = None,
     highlight: str | None = None,
 ) -> dict[str, Any]:
@@ -422,11 +432,11 @@ def card(
         )
         return out
     change, color = _change_text(total.change)
-    shown_late = delayed & {str(unit) for unit in rows["호기"]}
+    shown_late = 0 if delayed is None else int(delayed.loc[rows.index].sum())
     out.update(
         {
             "highlight": highlight,
-            "late": f"{_DELAYED} {len(shown_late)}대" if shown_late else None,
+            "late": f"{_DELAYED} {shown_late}대" if shown_late else None,
             "past": f"과거 {total.past_days:,}일 → ",
             "current": f"현재 {total.current_days:,}일",
             "change": {"text": change, "tone": _tone(color), "help": _withheld_help(total)},
@@ -529,7 +539,11 @@ def build(
     from capa_simulation.components.shortening_progress_panel import progress_view, scope_note
     from capa_simulation.components.shortening_report_workbook import ProgressPart
     from capa_simulation.services import simulation_cache
-    from capa_simulation.services.shortening_watch import delayed_units, unit_managers
+    from capa_simulation.services.shortening_watch import (
+        delayed_rows,
+        delayed_units,
+        unit_managers,
+    )
 
     keyed, baseline = chosen.keyed, chosen.baseline
     plan = keyed.plan
@@ -589,10 +603,7 @@ def build(
         ranked = [highlight, *[p for p in order if p != highlight]]
         if highlight not in process_set:
             ranked = ranked[1:]
-    by_process: dict[str, frozenset[str]] = {}
-    if not delayed.empty:
-        for process, unit_frame in delayed.groupby("공정")["호기"]:
-            by_process[str(process)] = frozenset(str(unit) for unit in unit_frame)
+    late = delayed_rows(view.rows, status, today=plan.today, processes=scope)
     cards = [
         card(
             process,
@@ -600,7 +611,7 @@ def build(
             plan.cutoff_days.get(process),
             view,
             today=plan.today,
-            delayed=by_process.get(process, frozenset()),
+            delayed=late,
             managers=managers,
             highlight=highlight_badge if process == highlight else None,
         )

@@ -46,7 +46,11 @@ from capa_simulation.design import tokens
 from capa_simulation.io.xlsx_small import Sheet, column_letter
 from capa_simulation.services.required_shortening import KIND_NEW, KIND_SHORTENED
 from capa_simulation.services.shortening_baseline import ShorteningBaselineSummary
-from capa_simulation.services.shortening_progress import compare_progress, summarize_progress
+from capa_simulation.services.shortening_progress import (
+    NAME_TAKEN_COLUMN,
+    compare_progress,
+    summarize_progress,
+)
 from capa_simulation.services.shortening_progress_log import (
     ProgressEntry,
     ProgressGoal,
@@ -539,6 +543,28 @@ def test_a_process_with_resolved_and_new_units_is_flagged_as_a_possible_rename()
     assert "이름 바꿈 의심" not in _heading(plain)
 
 
+def test_a_unit_renamed_between_the_two_weeks_is_one_line_in_both_tables() -> None:
+    """두 주의 이름 대장이 같은 호기 키를 보이면(앱 안에서 바꾼 이름) 까닭 표와 호기 표가 같은
+    지도로 한 줄이다 — 지금 이름 · 「Qual 당김」 −10일, 이름 바꿈 의심 줄이 없다."""
+    renamed = _draft(
+        [
+            _real("PRC-01", "EQ-31", NEED, date(2027, 3, 21)),
+            _real("PRC-02", "EQ-03", NEED, date(2027, 3, 11)),
+        ]
+    )
+    log = ProgressLog(entries=(ProgressEntry(W44, PAST.days), ProgressEntry(W45, renamed.days)))
+    snapshots = {
+        W44: ProgressSnapshot(W44, PAST, ledger=(("EQ-01", "", "k1"), ("EQ-03", "", "k3"))),
+        W45: ProgressSnapshot(W45, renamed, ledger=(("EQ-31", "", "k1"), ("EQ-03", "", "k3"))),
+    }
+    (_, sheet) = report_sheets(_request(log=log, snapshots=snapshots))
+    assert "이름 바꿈 의심" not in _heading(sheet)
+    (line,) = _table(sheet, "공정")[1:]
+    assert line[:3] == ["DEMO 표시 01", "EQ-31", TAG_QUAL_EARLIER]
+    (reason, _total) = _table(sheet, "까닭")[1:]
+    assert reason[:4] == [TAG_QUAL_EARLIER, "DEMO 표시 01", 1, -10]
+
+
 def test_reasons_that_do_not_add_up_to_the_record_change_are_one_line() -> None:
     """항목 합이 두 기록의 차이와 맞지 않으면(넣기 화면 합계가 호기 표 합과 다름 — 손 고침 −3일이
     더해져 −8일) 항목을 싣지 않고 한 줄로 알린다(설계 규칙 UI-DAT-07)."""
@@ -576,6 +602,33 @@ def test_the_progress_sheets_carry_the_received_day_and_conditions() -> None:
     assert first["과거 필요 시점"] == "2027-03-01"
     assert lines["EQ-05"]["상태"] == "필요 시점 지남" and lines["추가1"]["구분"] == KIND_NEW
     assert lines["추가1"]["현재 단축일수"] is None
+    # 끝 칸은 이름이 바뀐 호기만 채운다.
+    assert PROGRESS_TABLE_COLUMNS[-1] == "기준선 호기"
+    assert {line["기준선 호기"] for line in lines.values()} == {None}
+    part = _progress_part()
+    linked = part.rows.copy()
+    linked.loc[linked["호기"].eq("EQ-01"), "기준선 호기"] = "EQ-00"
+    (again,) = [
+        sheet
+        for sheet in report_sheets(_request(progress=replace(part, rows=linked)))
+        if sheet.name == PROGRESS_SHEET
+    ]
+    assert {line[1]: line[-1] for line in _table(again, "공정")[1:]} == {
+        "EQ-05": None,
+        "EQ-01": "EQ-00",
+        "추가1": None,
+    }
+    # 지운 호기의 이름을 지금 다른 호기가 쓰면 그 담당자를 적지 않는다.
+    taken = part.rows.copy()
+    taken.loc[taken["호기"].eq("EQ-01"), NAME_TAKEN_COLUMN] = True
+    (gone,) = [
+        sheet
+        for sheet in report_sheets(_request(progress=replace(part, rows=taken)))
+        if sheet.name == PROGRESS_SHEET
+    ]
+    assert {line[PROGRESS_TABLE_COLUMNS.index("담당자")] for line in _table(gone, "공정")[1:]} == {
+        None
+    }
     rows = _table(delayed, "공정")
     assert rows[0] == list(DELAYED_TABLE_COLUMNS) == [*DELAYED_COLUMNS, "조치 상태", "메모"]
     line = dict(zip(DELAYED_TABLE_COLUMNS, rows[1], strict=True))

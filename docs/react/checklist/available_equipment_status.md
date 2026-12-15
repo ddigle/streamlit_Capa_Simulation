@@ -364,7 +364,7 @@
   - 같음 「입력 비가동 · Preference」 차례 — value · dataframe
 - [ ] Space 편집기에서 바꾼 저장 안 한 이름 — 설비 마스터 탭 알림 칸이 Space 상자와 같은 꼴 (「이름 바꿈 n건」 · 표 · `NAME_CHANGES_CAPTION`)으로 보인다. — `tests/test_unit_rename_shared.py::test_the_master_tab_lists_the_unsaved_renames_made_in_space` · 확신 상 · 규칙 UI-TXT-01
   - 같음 「:material/badge: 같은 호기 · 저장하면 새 이름」 — value · caption
-  - 같음 「이름 바꾸기는 같은 호기입니다 — 저장하면 새 리비전부터 새 이름이고, 모든 설비 시나리오의 일정·비가동이 새 이름을 따라갑니다. 지난 리비전과 필요 단축 일정 진척 비교 기준선은 옛 이름 그대로이고, 설비 마스터를 바깥 Excel 에서 붙여넣어 관리하면 그 Excel 의 이름도 바꿔야 합니다.」 — help · caption
+  - 같음 「이름 바꾸기는 같은 호기입니다 — 저장하면 새 리비전부터 새 이름이고, 모든 설비 시나리오의 일정·비가동이 새 이름을 따라갑니다. 지난 리비전은 옛 이름 그대로이고, 필요 단축 일정 진척 비교는 지금 이름 한 줄로 이어 봅니다(모듈 묶음은 그때 모듈이 모두 지금 한 묶음에 있을 때만). 설비 마스터를 바깥 Excel 에서 붙여넣어 관리하면 그 Excel 의 이름도 바꿔야 합니다.」 — help · caption
 
 ## UI-TXT-04 · 자리 글은 값 · 표지만, 내역 · 설명은 옮긴다
 

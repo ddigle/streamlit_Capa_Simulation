@@ -1663,9 +1663,10 @@
     「발행하지 않은 리비전」 둘, `equipment_scenario_status.baseline_equipment_refusal`).
 - `src/capa_simulation/services/shortening_progress.py` — 기준선과 지금 계획의 같은 목표 호기 표를 짝지어 시점·단축일수
   변동과 상태를 낸다(`compare_progress`·`summarize_progress`·`progress_export_frame`).
-  - 짝짓기는 공정 안에서만 — 당긴 호기는 설비명끼리, 「추가N」은 차례끼리다. 지금 범위에 없는 기준선 공정은
+  - 짝짓기는 공정 안에서만 — 당긴 호기는 같은 호기끼리(이름이 바뀌면 `unit_lineage` 로 잇고 그때 이름은 `기준선 호기`), 「추가N」은
+    차례끼리다. 지금 범위에 없는 기준선 공정은
     `지금 범위 밖`(해소 아님), 오늘보다 앞선 과거 필요 시점은 `필요 시점 지남` 으로 양쪽 증감에서 뺀다.
-  - **기준 바뀜**(2026-11-20 결과 보드 여쭘-4 a — 규칙집 6-38): 두 시점 모두 있는 당긴 호기 가운데 한 시점만 Static 기준의 남는
+  - **기준 바뀜**: 두 시점 모두 있는 당긴 호기 가운데 한 시점만 Static 기준의 남는
     호기(확보 시점 · 단축일수 빈칸 — 현재 일정 없음)인 것은 진척이 아니라 범위 바뀜이라 `기준 바뀜` 으로 따로 세고 증감 · 양쪽
     합계 · 개선/악화 대수에서 뺀다(`ProgressSummary.rebased` · `rebased_current_days`). 차례는 범위 밖 → 필요 시점 지남 → 기준
     바뀜이다(필요 시점이 지난 호기는 날짜를 받았어도 지남). 두 시점 모두 남는 호기면 양쪽 0일 `변동 없음`, 한쪽에만 있으면 `신규
@@ -1673,6 +1674,7 @@
     화면은 늘 기준선과 같은 기준의 계획과 견준다. 공정 진척 보드의 기준선 대비(`shortening_watch.progress_trend`)도 같은 셈이고,
     「해소」 는 기준선에 단축일수 · 추가N 이 있었고 지금 계획에 그 공정의 호기가 하나도 없을 때만이다 — 기준 바뀜 · 남는 호기(변동
     없음 · 신규 필요) · 필요 시점 지남 호기가 지금 계획에 남은 공정은 일수가 0 이어도 「해소」 가 아니다.
+- `src/capa_simulation/services/unit_lineage.py` — 호기 키로 그때 호기를 지금 이름에 잇는다.
 - `src/capa_simulation/services/shortening_progress_log.py` — 필요 단축 일정 「누적 진척」(설비 DB `0036`)의 모델과 값 규칙.
   기록 한 줄 = ISO 주차(`ProgressWeek` — 해 · 주를 함께, 글은 앱 주차 도우미 `iso_week_calendar.weeknum_label` 의 `YY-W##`, 해 넘김
   차례가 (해, 주)로 맞음) 하나의 단축 필요일수(사람이 적은 0 이상 정수 — 화면 계산과 잇지 않는다), 최종 목표는 일수 · 주차 하나
@@ -1682,8 +1684,7 @@
   같으면 진척 비교 요약의 지금 합계 + 필요 시점 지남 몫 + 기준 바뀜 몫과 같다(그런 기준선이면 어느 것과 견주든 — 시험이 맞댄다).
   기준이 다른 기준선이면 진척 비교는 그 기준의 계획(`_Plan.plan_for`)과 견주고 화면 합계는 전환 쪽 계획이라 맞지 않는다.
   Streamlit · DB 를 모른다.
-- `src/capa_simulation/services/shortening_progress_reasons.py` — 누적 진척 「주차별」 오르내림 까닭(2026-11-20 · 21 보드 답
-  — 규칙집 6-43). 넣기 스냅숏 모델(`ProgressSnapshotDraft` · `ProgressSnapshot` — 범위 공정의 당긴 호기 · 추가N 행
+- `src/capa_simulation/services/shortening_progress_reasons.py` — 누적 진척 「주차별」 오르내림 까닭. 넣기 스냅숏 모델(`ProgressSnapshotDraft` · `ProgressSnapshot` — 범위 공정의 당긴 호기 · 추가N 행
   `SNAPSHOT_UNIT_COLUMNS`, 범위 공정 · Cut-off · 기준 · 목표 · 그날 오늘 · 조회 달 · 출처 · 구성 글 `snapshot_digest`)과
   `snapshot_draft`(합은 `screen_shortening_days` 와 같다). `explain_week_changes` 는 기록마다 바로 앞 기록 주와 짝짓고 두 주 모두 그
   기록과 같은 쓰기의 스냅숏이 있을 때만 `WeekChange` 를 낸다(저장하지 않고 그릴 때 센다). 두 주의 가름은 `explain_pair`(이웃이
@@ -1691,15 +1692,15 @@
   이고 꼬리표는 둘 다 `_unit_tag` 하나가 고른다. 짝짓기는 진척 비교의 `compare_progress` 그대로, 꼬리표는 열하나 — Qual 당김 · Qual
   밀림 · 필요 늦춰짐 · 필요 당겨짐(확보 몫 · 필요 몫 가운데 |몫| 이 큰 쪽, 양은 단축일수 차이) · 신규 필요 · 해소 · 범위 바뀜 · 기준
   바뀜(기준 · 목표가 다르면 호기별로 가르지 않는 한 항목이 첫 자리) · 기한 지남 · 손 고침 · 그 밖. 항목 합 = 지난 기록 대비가
-  맞아야 `balanced` 이고 그때만 글을 싣는다. 그림 꼬리표(`drawn`)는 같은 쪽 · 둘째는 변동의 1/4 이상 · 둘까지이고 이름 바뀜
+  맞아야 `balanced` 이고 그때만 글을 싣는다. 그림 꼬리표(`drawn`)는 같은 쪽 · 둘째는 변동의 1/4 이상 · 둘까지이고 이름 바꿈
   의심(`rename_suspects`) 공정의 해소 · 신규 필요는 그림에 올리지 않는다. 추가N 대수와 입력 바뀜(조회 달 · Cut-off
   `WeekChange.cutoffs` · 리비전)은 합 밖 덧말이다. Streamlit · DB 를 모른다.
 - `src/capa_simulation/services/shortening_watch.py` — 필요 단축 일정의 공정 진척 보드(`process_board`)·카드 차례
   (`board_order`)·기한 임박(`imminent_units`)·이행 지연(`delayed_units`)과 설비키마다 Qual 실적·상태·담당자
-  (`unit_qual_status` — 캐시 래퍼 `get_unit_qual_status`). Streamlit·DB 를 모르고 쓰지 않는다. 카드 상세 링크 숫자는
-  `detail_numbers` 가 두 표를 한 번씩 묶어 공정 전부를 낸다(`first_shortage_month` · `process_counts` 를 공정마다 부른 값과 같다).
+  (`unit_qual_status` — 캐시 래퍼 `get_unit_qual_status`). Streamlit·DB 를 모른다. 카드 상세 링크 숫자는
+  `detail_numbers` 가 두 표를 한 번씩 묶어 공정 전부를 낸다(`first_shortage_month` · `process_counts` 와 같은 값).
   - 이행 지연 = 기준선 목표 Qual(과거 필요 시점) < 오늘인데 마스터 Qual실적이 비었거나 Qual상태가 「완료」 아닌 당긴 호기
-    (모듈 하나라도 미완료면 미완료, 마스터에 없으면 지연). 가상 호기는 보지 않는다.
+    (모듈 하나라도 미완료면 미완료, 마스터에 없으면 지연 — `master_unit`). 가상 호기는 보지 않는다.
 - `src/capa_simulation/services/monthly_equipment_availability.py` — 호기 생애주기 구간을 W/D 구간에 일수로 안분해
   월별·공정별·분류별 기여 대수를 만든다. 어느 DB 도 열지 않는다.
   - 상태는 바뀐 다음 날부터 기여하고 정지·반출/이설로 가용을 잃는 날만 당일부터 빠진다. 가용 소계는 `기존보유`·`가용`
@@ -2713,13 +2714,13 @@
   - 쓰기에 성공한 콜백은 표지를 남기고 `consume_baseline_write` 가 거둔다. 카드는 달 축 하나를 같이 쓴다. 확보 시점이 없는 줄(◌)의
     오른쪽 글 · 풍선은 추가N 이면 「신규」, Static 기준의 남는 호기(확보 시점 없이 당긴 「단축」 줄)면 본문 호기 줄과 같은 「남는 호기」 다
     (`_lane_text` · `_detail` — 설계 규칙 UI-CON-02).
-  - 「기준 바뀜」(결과 보드 여쭘-4 a — 남는 호기 ↔ 날짜 호기)은 카드 배지 · 요약 「호기 변동」 의 「기준 바뀜 n」(있을 때만)이고, 합계 칸에
+  - 「기준 바뀜」(남는 호기 ↔ 날짜 호기)은 카드 배지 · 요약 「호기 변동」 의 「기준 바뀜 n」(있을 때만)이고, 합계 칸에
     「필요 시점 지남」 과 같은 꼴의 몫 줄 「기준 바뀜 n대(현재 n일) 빼고 견줌」 을 단다(합계에서 빠진 몫 — UI-DAT-07). 배지는 `TEXT_MUTED`,
     현재 줄은 좋고 나쁨을 말하지 않는 `TEXT` 다. 까닭은 줄 풍선(과거 · 현재 두 시점)과 Guide 다 — 카드 위 표지 줄은 더하지 않았다.
     공정 카드 머리(「과거 n일 → 현재 n일」 · 증감)도 같은 셈이라 두 상태를 빼고, 그 공정의 몫은 증감 글(`.shk-prog-delta`)의 풍선이다 —
     합계 칸 몫 줄과 같은 글 「필요 시점 지난 n대(현재 n일) · 기준 바뀜 n대(현재 n일) 빼고 견줌」(있는 것만 — 한 함수
-    `_withheld_shares`), 없으면 풍선 없음. 화면 글은 늘지 않고, 그런 호기만 있는 공정의 「변동 없음」 도 같은 풍선이다(2026-11-21
-    확인 보드 q-blank-head b — UI-DAT-07 · UI-CON-03).
+    `_withheld_shares`), 없으면 풍선 없음. 화면 글은 늘지 않고, 그런 호기만 있는 공정의 「변동 없음」 도 같은 풍선이다(UI-DAT-07 ·
+    UI-CON-03).
   - 합계 칸 라벨은 「단축 필요일수 합계 (목표 n%)」 — 고른 목표(`level`)를 값으로 싣는 진척 비교 본문의 목표 % 자리다(비교 안 함
     화면 카드 표 머리 「과부족 (목표 n%)」 와 같은 꼴, 2026-11-20 사용자 답 「나」 — 규칙집 6-39). 무엇의 합인지는 Guide 「진척 비교」.
     괄호는 한 덩이(`.shk-prog-target`)이고 합계 칸이 제 폭을 재는 컨테이너(`shk-prog-total`)라, 칸 안쪽 폭이 480px 보다 좁으면

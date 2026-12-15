@@ -46,7 +46,10 @@ from capa_simulation.persistence.equipment_cache import (
     clear_equipment_repository,
     clear_shortening_baseline_cache,
 )
-from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepository
+from capa_simulation.persistence.equipment_repository import (
+    DuckDBEquipmentRepository,
+    EquipmentSaveRequest,
+)
 from capa_simulation.services.equipment_contract import (
     empty_downtime_schedule,
     empty_equipment_baseline,
@@ -443,9 +446,9 @@ def test_the_same_name_refusal_shows_the_name_as_written(tmp_path: Path, name: s
 def test_a_unit_renamed_after_the_baseline_is_flagged_as_a_possible_rename(
     tmp_path: Path,
 ) -> None:
-    """기준선을 저장한 뒤 당긴 호기 하나의 설비명을 바꿨다. 짝짓기는 이름으로만 하므로 옛 이름 줄은
-    「해소」, 새 이름 줄은 「신규 필요」로 갈린다 — 진척 비교가 그 가능성을 한 줄로 알려야 한다
-    (근본 처리인 이름 이력 매핑은 사용자 결정)."""
+    """기준선을 저장한 뒤 당긴 호기 하나의 설비명을 **통째 저장**(엑셀 · CSV 처럼 이름 지도 없이)
+    으로 바꿨다. 지운 호기와 새 호기로 들어가 호기 키가 새것이라 이을 근거가 없다 — 옛 이름 줄은
+    「해소」, 새 이름 줄은 「신규 필요」로 갈리고, 진척 비교가 그 가능성을 한 줄로 알려야 한다."""
     database_path, master = _saved_database(tmp_path)
     app = _run(database_path)
     _, units = _csv(app, "equipment_shortening_units_csv")
@@ -469,16 +472,71 @@ def test_a_unit_renamed_after_the_baseline_is_flagged_as_a_possible_rename(
     assert rows.at[f"{old_name}-NEW", "상태"] == PROGRESS_NEW
     # 자리에는 표지(이름 바꿈 의심 공정 수)만, 이름 · 까닭은 그 줄의 풍선이다(설계 규칙 UI-TXT-01).
     (flagged,) = [item for item in app.caption if "이름 바꿈 의심 공정 1개" in str(item.value)]
-    assert "이름을 바꿨다면" in flagged.proto.help and process in flagged.proto.help
-    assert not any("이름을 바꿨다면" in str(item.value) for item in app.caption)
+    assert "이름을 바꿨거나" in flagged.proto.help and process in flagged.proto.help
+    assert not any("이름을 바꿨거나" in str(item.value) for item in app.caption)
+    # 앱 안에서 바꿔도 잇지 못하는 묶음이 있다 — 까닭을 엑셀 · CSV 하나로 좁히지 않는다.
+    assert "모듈 묶음이 갈라지거나" in flagged.proto.help
+    assert "한 줄로 잇습니다" not in flagged.proto.help
     # 「진척 보고」 진척 비교 · 이행 지연 머리 「기준선과 견줌」 — 화면 표지와 풍선 글을 한
     # 칸에(아이콘 · 마크다운 줄바꿈 없이).
     data = app.session_state["captured_downloads"][REPORT_XLSX_KEY]["data"]
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         strings = archive.read("xl/sharedStrings.xml").decode("utf-8")
     (line,) = re.findall(r"<t[^>]*>(이름 바꿈 의심 공정 1개[^<]*)</t>", strings)
-    assert "기준선과 견줌" in strings and process in line and "이름을 바꿨다면" in line
+    assert "기준선과 견줌" in strings and process in line and "이름을 바꿨거나" in line
     assert ":material/" not in strings
+    clear_equipment_repository()
+
+
+def test_a_unit_renamed_in_the_app_after_the_baseline_stays_one_row(tmp_path: Path) -> None:
+    """기준선을 저장한 뒤 화면의 이름 바꾸기(이름 지도를 실은 저장 — 호기 키가 그대로)로 바꾼 호기는
+    지금 이름 한 줄이고 CSV 끝 칸과 「진척 보고」 가 그때 이름을 싣는다. 줄 수와 일수는 바꾸기 전과
+    같고 이름 바꿈 의심 표지가 서지 않는다."""
+    database_path, _ = _saved_database(tmp_path)
+    app = _run(database_path)
+    _, units = _csv(app, "equipment_shortening_units_csv")
+    singles = units.loc[units["구분"].eq(KIND_SHORTENED) & units["모듈 수"].eq("1")]
+    old_name = str(singles["호기"].iloc[0])
+    new_name = f"{old_name}-NEW"
+    app = _save_button(app).click().run()
+    repository = DuckDBEquipmentRepository(database_path)
+    (stored,) = repository.list_shortening_baselines()
+    app = app.selectbox(key=SHORTENING_COMPARE_KEY).set_value(stored.baseline_id).run()
+    before = _progress_csv(app).set_index("호기")
+
+    session = repository.load_official_snapshot()
+    assert session is not None and session.schedule is not None
+    repository.save_equipment(
+        EquipmentSaveRequest(
+            baseline=session.baseline,
+            equipment=session.equipment.replace({"설비명": {old_name: new_name}}),
+            downtime=session.downtime.replace({"설비명": {old_name: new_name}}),
+            equipment_scenario_id=session.schedule.equipment_scenario_id,
+            base_common_revision_id=session.revision.revision_id,
+            base_schedule_revision_id=session.schedule.schedule_revision_id,
+            renames={new_name: old_name},
+        )
+    )
+    _follow_official(app, database_path)
+    app = app.run()
+
+    assert not app.exception, [element.message for element in app.exception]
+    rows = _progress_csv(app).set_index("호기")
+    assert old_name not in rows.index
+    assert rows.at[new_name, "상태"] == before.at[old_name, "상태"]
+    assert len(rows) == len(before)
+    for column in ("과거 단축일수", "현재 단축일수", "필요 시점 이동(일)", "확보 시점 이동(일)"):
+        assert rows.at[new_name, column] == before.at[old_name, column], column
+        assert sorted(rows[column]) == sorted(before[column]), column
+    assert not any("이름 바꿈 의심" in str(item.value) for item in app.caption)
+    named = rows["기준선 호기"]
+    assert named[new_name] == old_name and set(named.drop(new_name)) == {""}
+    assert set(before["기준선 호기"]) == {""}
+    data = app.session_state["captured_downloads"][REPORT_XLSX_KEY]["data"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        strings = archive.read("xl/sharedStrings.xml").decode("utf-8")
+    texts = re.findall(r"<t[^>]*>([^<]*)</t>", strings)
+    assert "기준선 호기" in texts and old_name in texts and new_name in texts
     clear_equipment_repository()
 
 

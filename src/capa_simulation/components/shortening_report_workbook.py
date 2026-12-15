@@ -16,11 +16,14 @@
   건너뜀 — `shortening_progress_reasons.snapshot_weeks`). 까닭 항목은 「주차별」 꼬리표와 같은
   가름(`explain_pair`)이고 항목 합 = 두 기록의 차이가 맞을 때만 싣는다(UI-DAT-07). 호기 줄은
   `unit_changes`(Qual 당김 · 밀림 · 필요 늦춰짐 · 당겨짐 · 신규 필요 · 해소 …)다. 현재 일정 기준 ·
-  목표가 다르면 호기별로 가르지 않는다. 한 공정에 해소 · 신규 필요가 함께면 머리 「이름 바꿈
-  의심」(「주차별」 풍선과 같은 글). 견준 앞 주 뒤의 손으로 적은 주는 「비교 없음(손으로 적음)」
+  목표가 다르면 호기별로 가르지 않는다. 두 주 사이에 이름을 바꾼 호기는 지금 이름 한 줄이고, 같은
+  호기인지 모르는 해소 · 신규 필요가 한 공정에 함께면 머리 「이름 바꿈 의심」(「주차별」 풍선과 같은
+  글). 견준 앞 주 뒤의 손으로 적은 주는 「비교 없음(손으로 적음)」
   한 줄씩이다.
 - **진척 비교 · 이행 지연** — 화면에서 기준선을 골랐을 때만 선다. 기준선과 받은 날의 계획을 견준
-  값이라(얼린 진척 비교는 없다 — 0037 은 호기 표만 남긴다) 머리에 받은 날을 적는다. 이행 지연은
+  값이라(얼린 진척 비교는 없다 — 0037 은 호기 표만 남긴다) 머리에 받은 날을 적는다. 호기는 지금
+  이름이고, 기준선 뒤에 이름이 바뀐 호기는 끝 칸 「기준선 호기」 에 그때 이름을 적는다(풍선을 볼 수
+  없는 받은 사람이 기준선 때 이름으로 찾게). 이행 지연은
   화면 표 차례 끝에 빈 칸 조치 상태 · 메모를 더한다(받은 사람이 적는다).
 
 시트 맨 위는 제목 한 줄과 (이름, 값) 머리 줄이고 첫 줄이 「바탕」 — 그 시트의 숫자가 무엇인지(남긴
@@ -62,6 +65,7 @@ from capa_simulation.io.xlsx_small import (
 from capa_simulation.services.month_columns import month_label
 from capa_simulation.services.shortening_baseline import ShorteningBaselineSummary
 from capa_simulation.services.shortening_progress import (
+    BASELINE_UNIT_COLUMN,
     PROGRESS_IMPROVED,
     PROGRESS_NEW,
     PROGRESS_REBASED,
@@ -85,10 +89,15 @@ from capa_simulation.services.shortening_progress_reasons import (
     ProgressSnapshotDraft,
     WeekChange,
     explain_pair,
+    snapshot_lineage,
     snapshot_weeks,
     unit_changes,
 )
-from capa_simulation.services.shortening_watch import DELAYED_COLUMNS, MANAGER_COLUMN
+from capa_simulation.services.shortening_watch import (
+    DELAYED_COLUMNS,
+    MANAGER_COLUMN,
+    row_manager,
+)
 
 __all__ = [
     "CUMULATIVE_SHEET",
@@ -115,7 +124,7 @@ WEEK_SHEET: Final = "지난 주 대비"
 PROGRESS_SHEET: Final = "진척 비교"
 DELAYED_SHEET: Final = "이행 지연"
 # 시트 꼴 판 — 꼴(칸 · 차례 · 머리 줄 · 차트)을 바꾸면 올린다. 화면의 기억 키에 든다.
-REPORT_SCHEMA_VERSION: Final = 4
+REPORT_SCHEMA_VERSION: Final = 5
 FILE_STEM: Final = "required_shortening_report"
 # 기록 방식 칸 값 — 넣기 스냅숏이 그 기록 줄과 함께 남은 주 / 손으로만 적은 주.
 FILLED: Final = "넣기"
@@ -164,7 +173,8 @@ CHART_GAP_COLUMNS: Final = 1
 CHART_HEIGHT_ROWS: Final = 18
 CHART_BELOW_COLUMNS: Final = 6
 CHART_WIDTH_COLUMNS: Final = 8
-# 진척 비교 표 칸 — 「진척 비교 CSV」 와 같은 차례(목표 칸은 머리 줄로) · 끝에 담당자.
+# 진척 비교 표 칸 — 「진척 비교 CSV」 와 같은 차례(목표 칸은 머리 줄로) · 담당자 · 끝에 이름을 바꾼
+# 호기만 채우는 기준선 때 이름.
 PROGRESS_TABLE_COLUMNS: Final = (
     "공정",
     "호기",
@@ -181,6 +191,7 @@ PROGRESS_TABLE_COLUMNS: Final = (
     "확보 시점 이동(일)",
     "모듈 수",
     MANAGER_COLUMN,
+    BASELINE_UNIT_COLUMN,
 )
 # 이행 지연 표 칸 — 화면 표(`shortening_watch.DELAYED_COLUMNS`) 차례 끝에 받은 사람이 적을 빈 칸 둘.
 ACTION_COLUMN: Final = "조치 상태"
@@ -451,8 +462,17 @@ def _week_sheet(request: ReportRequest) -> Sheet:
     else:
         older, newer = pair
         past, current = request.snapshots[older].draft, request.snapshots[newer].draft
-        change = explain_pair(older, entries[older].days, past, newer, entries[newer].days, current)
-        units = unit_changes(past, current)
+        lineage = snapshot_lineage(request.snapshots[older], request.snapshots[newer])
+        change = explain_pair(
+            older,
+            entries[older].days,
+            past,
+            newer,
+            entries[newer].days,
+            current,
+            lineage=lineage,
+        )
+        units = unit_changes(past, current, lineage=lineage)
         between = change.weeks_between
         heading.append(
             (
@@ -665,7 +685,7 @@ def _progress_sheet(request: ReportRequest, part: ProgressPart) -> Sheet:
             if column == "공정":
                 line.append(_body_cell(request.label(str(record["공정"])), None))
             elif column == MANAGER_COLUMN:
-                line.append(_body_cell(part.managers.get(str(record["호기"])), None))
+                line.append(_body_cell(row_manager(record, part.managers), None))
             elif column == "상태":
                 status = str(record["상태"])
                 line.append(_body_cell(status, None, color=_status_color(status)))
@@ -673,6 +693,8 @@ def _progress_sheet(request: ReportRequest, part: ProgressPart) -> Sheet:
                 line.append(_body_cell(_iso(record[column]), None))
             elif column in ("호기", "구분"):
                 line.append(_body_cell(str(record[column]), None))
+            elif column == BASELINE_UNIT_COLUMN:
+                line.append(_body_cell(_text(record[column]), None))
             else:
                 number_format = SIGNED_FORMAT if column in _SIGNED_COLUMNS else DAYS_FORMAT
                 line.append(_body_cell(_whole(record[column]), number_format))

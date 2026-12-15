@@ -13,9 +13,10 @@
 **까닭 항목**(`explain_week_changes`)은 저장하지 않고 그릴 때 센다 — 기록을 차례로 보며 바로 앞
 기록 주와만 짝짓고(건너뛴 주는 그 사이 전체가 한 구간), 두 주 모두 스냅숏이 있을 때만 낸다
 (하나라도 없으면 항목 없음 — 0 이 아니다, 설계 규칙 UI-DAT-06). 짝짓기는 진척 비교와 같은
-`compare_progress` 다. 「진척 보고」 엑셀 「지난 주 대비」 는 스냅숏이 있는 가장 가까운 두 기록
-주(`snapshot_weeks` — 손으로 적은 주를 건너뜀)를 같은 가름(`explain_pair`)으로 견주고, 호기 줄은
-`unit_changes` 다 — 꼬리표는 항목과 한 함수(`_unit_tag`)가 고른다.
+`compare_progress` 이고, 두 주 사이에 이름을 바꾼 호기는 두 스냅숏의 공통 대장 리비전을 호기 키로
+맞댄 지도(`snapshot_lineage`)로 한 항목이 된다. 「진척 보고」 엑셀 「지난 주 대비」 는 스냅숏이 있는
+가장 가까운 두 기록 주(`snapshot_weeks` — 손으로 적은 주를 건너뜀)를 같은 가름(`explain_pair`)과
+같은 지도로 견주고, 호기 줄은 `unit_changes` 다 — 꼬리표는 항목과 한 함수(`_unit_tag`)가 고른다.
 
 - **조건 먼저** — 두 스냅숏의 현재 일정 기준이나 목표 확보율이 다르면 호기별로 가르지 않고
   「기준 바뀜」 한 항목(스냅숏 합 차이)이다(진척 비교 Q14 (가)와 같은 까닭 — 기준 차이가 진척으로
@@ -24,9 +25,9 @@
   꼬리표에 그 호기의 단축일수 증감 전체를 싣는다(같으면 확보 쪽) — 「Qual 당김」 · 「Qual 밀림」 ·
   「필요 늦춰짐」 · 「필요 당겨짐」. 몫은 꼬리표를 고르는 데만 쓰고 양은 늘 `단축일수` 차이다.
 - **한쪽에만** — 이 주에만 있는 당긴 호기는 「신규 필요」(+이 주 일수), 앞 주에만 있는 것은
-  「해소」(−앞 일수). 한쪽 범위에만 있는 공정의 호기는 「범위 바뀜」 한 항목이다. 한 공정에 해소와
-  신규 필요가 함께면(호기 이름이 바뀌었을 수 있음 — `rename_suspects`) 둘 다 항목으로 두되 그림
-  꼬리표에는 올리지 않는다(`WeekChange.drawn` — 풍선만).
+  「해소」(−앞 일수). 한쪽 범위에만 있는 공정의 호기는 「범위 바뀜」 한 항목이다. 같은 호기인지
+  모르는 해소와 신규 필요가 한 공정에 함께면(엑셀 · CSV 로 바꾼 이름일 수 있음 — `rename_suspects`)
+  둘 다 항목으로 두되 그림 꼬리표에는 올리지 않는다(`WeekChange.drawn` — 풍선만).
 - **진척 아님** — 앞 주 필요 시점이 이 주 오늘보다 앞이면 「기한 지남」, 한 시점에만 현재 일정이
   없는 호기(Static 의 남는 호기)는 「기준 바뀜」(진척 비교의 같은 이름 상태)이다.
 - **손 고침** — (이 주 기록 − 이 주 스냅숏 합) − (앞 기록 − 앞 스냅숏 합). 넣기 뒤 수를 고쳤거나
@@ -53,6 +54,7 @@ from typing import Any
 
 import pandas as pd
 
+from capa_simulation.services.equipment_scenario import UnitLedger
 from capa_simulation.services.frame_contracts import blank_cell
 from capa_simulation.services.month_columns import month_label
 from capa_simulation.services.required_shortening import KIND_NEW, KIND_SHORTENED
@@ -68,6 +70,7 @@ from capa_simulation.services.shortening_progress import (
     scope_difference,
 )
 from capa_simulation.services.shortening_progress_log import ProgressLog, ProgressWeek
+from capa_simulation.services.unit_lineage import NO_LINEAGE, UnitLineage, unit_lineage
 
 __all__ = [
     "DRAWN_ITEMS_MAX",
@@ -96,6 +99,7 @@ __all__ = [
     "explain_week_changes",
     "snapshot_digest",
     "snapshot_draft",
+    "snapshot_lineage",
     "snapshot_units_total",
     "snapshot_weeks",
     "unit_changes",
@@ -179,6 +183,9 @@ class ProgressSnapshot:
     log_updated_at: datetime | None = None
     captured_at: datetime | None = None
     captured_by: str = ""
+    ledger: UnitLedger = ()
+    """그때 공통 대장의 호기 이름 대장 — 저장하지 않고 캐시 경계
+    (`equipment_cache.load_shortening_progress_snapshots`)가 머리의 공통 리비전으로 붙인다."""
 
 
 @dataclass(frozen=True)
@@ -212,7 +219,8 @@ class WeekChange:
     items: tuple[ReasonItem, ...]
     balanced: bool
     renamed: tuple[str, ...] = ()
-    """당긴 호기의 해소와 신규 필요가 함께 있는 공정 — 호기 이름이 바뀌었을 수 있다(합에는 든다)."""
+    """같은 호기인지 모르는 해소와 신규 필요가 함께 있는 공정 — 호기 이름이 바뀌었을 수 있다(합에는
+    든다)."""
     virtual: tuple[int, int] | None = None
     """추가N 대수(앞 주, 이 주) — 다를 때만. 일수가 없어 합 밖이다."""
     inputs: tuple[str, ...] = ()
@@ -338,9 +346,21 @@ def explain_week_changes(
         if not _fresh(past, before.updated_at) or not _fresh(current, after.updated_at):
             continue
         out[after.week] = explain_pair(
-            before.week, before.days, past.draft, after.week, after.days, current.draft
+            before.week,
+            before.days,
+            past.draft,
+            after.week,
+            after.days,
+            current.draft,
+            lineage=snapshot_lineage(past, current),
         )
     return out
+
+
+def snapshot_lineage(past: ProgressSnapshot, current: ProgressSnapshot) -> UnitLineage:
+    """앞 스냅숏의 호기를 뒤 스냅숏 때의 이름에 잇는 지도 — 까닭 항목(`explain_pair`)과 호기 줄
+    (`unit_changes`)이 같은 지도를 받는다. 이름 대장을 모르는 스냅숏이면 이을 것이 없다."""
+    return unit_lineage(past.ledger, current.ledger)
 
 
 def snapshot_weeks(
@@ -356,13 +376,22 @@ def snapshot_weeks(
     )
 
 
-def unit_changes(past: ProgressSnapshotDraft, current: ProgressSnapshotDraft) -> pd.DataFrame:
+def unit_changes(
+    past: ProgressSnapshotDraft,
+    current: ProgressSnapshotDraft,
+    *,
+    lineage: UnitLineage = NO_LINEAGE,
+) -> pd.DataFrame:
     """두 스냅숏의 짝지은 당긴 호기 가운데 단축일수가 바뀐 행 — `compare_progress` 칸
     (`PROGRESS_COLUMNS`)에 꼬리표 칸 `UNIT_CHANGE_COLUMN` 을 더한다. 꼬리표는 `explain_pair` 의
     항목과 같은 가름이다(`_unit_tag`). 두 스냅숏의 현재 일정 기준이나 목표 확보율이 다르면 호기별로
     가르지 않으므로 빈 표다(그 차이는 항목 「기준 바뀜」 하나). 추가N 은 일수가 없어 들지 않는다."""
     rows = compare_progress(
-        past.units, current.units, current_processes=current.processes, today=current.today
+        past.units,
+        current.units,
+        current_processes=current.processes,
+        today=current.today,
+        lineage=lineage,
     )
     columns = [*rows.columns, UNIT_CHANGE_COLUMN]
     if _condition_notes(past, current) or rows.empty:
@@ -384,6 +413,8 @@ def explain_pair(
     week: ProgressWeek,
     days: int,
     current: ProgressSnapshotDraft,
+    *,
+    lineage: UnitLineage = NO_LINEAGE,
 ) -> WeekChange:
     """두 기록 주(앞 · 이 주의 기록 일수와 넣기 스냅숏)의 까닭 — 이웃한 기록 주가 아니어도 된다(사이
     주는 한 구간). 항목 합은 두 기록의 차이와 맞춰 본다(`WeekChange.balanced`)."""
@@ -407,6 +438,7 @@ def explain_pair(
             current.units,
             current_processes=current.processes,
             today=current.today,
+            lineage=lineage,
         )
         items.extend(_unit_items(rows, set(past.processes), order))
         common = [process for process in current.processes if process in set(past.processes)]

@@ -25,13 +25,22 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import pandas as pd
 import pytest
 import test_web_required_shortening as base
 from asgi_driver import http
+from test_shortening_progress import LG, _frame, _lineage, _real
 from test_web_required_shortening import DAY, VIEW, _blocks, _get
 
-from capa_simulation.api import qual_deadline_tool
+from capa_simulation import settings
+from capa_simulation.api import qual_deadline_tool, shortening_progress_view
+from capa_simulation.components.shortening_progress_panel import progress_view
 from capa_simulation.components.upeh_assumption_controls import NOT_APPLIED_HELP, NOT_APPLIED_MARK
+from capa_simulation.persistence.equipment_cache import clear_equipment_repository
+from capa_simulation.persistence.equipment_repository import (
+    DuckDBEquipmentRepository,
+    EquipmentSaveRequest,
+)
 from capa_simulation.services.korean_particle import topic_particle
 from capa_simulation.services.qual_deadline import (
     EXAMPLE_MONTHS,
@@ -39,6 +48,19 @@ from capa_simulation.services.qual_deadline import (
     compute_qual_deadlines,
     example_input,
     unit_table_rows,
+)
+from capa_simulation.services.required_shortening import KIND_SHORTENED, LEVEL_COLUMN
+from capa_simulation.services.shortening_baseline import (
+    BASELINE_UNIT_COLUMNS,
+    BaselineProvenance,
+    ShorteningBaselineDraft,
+    normalize_baseline_units,
+)
+from capa_simulation.services.shortening_progress import compare_progress
+from capa_simulation.services.shortening_watch import (
+    UNIT_STATUS_COLUMNS,
+    delayed_rows,
+    unit_managers,
 )
 
 TOOL = "/api/v1/tools/qual-deadline"
@@ -332,6 +354,110 @@ def test_a_chosen_baseline_draws_the_progress_view_and_its_files(host: Any) -> N
     assert response.status == 409
 
 
+def _freeze_one_unit(path: Path, baseline_id: str) -> tuple[str, str]:
+    """맞댄 공정의 한 행 호기 하나가 110% 에서 14일 당길 호기였던 기준선을 새로 저장한다 — (기준선
+    id, 호기). 시드 표본은 모자란 달이 서지 않아 화면이 저장한 기준선에는 호기 줄이 없다."""
+    repository = DuckDBEquipmentRepository(path)
+    shown = repository.load_shortening_baseline(baseline_id)
+    session = repository.load_official_snapshot()
+    assert session is not None
+    master = session.equipment
+    single = master.loc[
+        master["공정소분류"].isin(list(shown.processes)) & master["Main 설비"].isna()
+    ].iloc[0]
+    unit = str(single["설비명"])
+    units = pd.DataFrame(
+        [
+            {
+                LEVEL_COLUMN: 110,
+                "공정": single["공정소분류"],
+                "호기": unit,
+                "구분": KIND_SHORTENED,
+                "설비명": unit,
+                "모듈 수": 1,
+                "환산비": 1.0,
+                "기존 Qual": date(2026, 4, 15),
+                "목표 Qual": date(2026, 4, 1),
+                "단축일수": 14,
+                "늘어난 환산대수": 1.0,
+                "대상 월": 202604,
+                "해소 기여 월": "",
+            }
+        ],
+        columns=list(BASELINE_UNIT_COLUMNS),
+    )
+    summary = shown.summary
+    saved = repository.save_shortening_baseline(
+        ShorteningBaselineDraft(
+            name="기준선 N",
+            plan_today=summary.plan_today,
+            start_month=summary.start_month,
+            end_month=summary.end_month,
+            processes=shown.processes,
+            cutoff_days=shown.cutoff_days,
+            units=normalize_baseline_units(units),
+            provenance=BaselineProvenance(equipment_revision_id=session.revision.revision_id),
+            schedule_basis=summary.schedule_basis,
+        )
+    )
+    return saved.baseline_id, unit
+
+
+def _rename_in_the_app(path: Path, old: str, new: str) -> None:
+    """화면의 이름 바꾸기와 같은 저장(이름 지도 — 호기 키 그대로)."""
+    repository = DuckDBEquipmentRepository(path)
+    session = repository.load_official_snapshot()
+    assert session is not None and session.schedule is not None
+    repository.save_equipment(
+        EquipmentSaveRequest(
+            baseline=session.baseline,
+            equipment=session.equipment.replace({"설비명": {old: new}}),
+            downtime=session.downtime.replace({"설비명": {old: new}}),
+            equipment_scenario_id=session.schedule.equipment_scenario_id,
+            base_common_revision_id=session.revision.revision_id,
+            base_schedule_revision_id=session.schedule.schedule_revision_id,
+            renames={new: old},
+        )
+    )
+
+
+def test_a_renamed_unit_keeps_one_row_with_a_mark_and_its_old_name_only_in_the_tip(
+    host: Any,
+) -> None:
+    """기준선 뒤에 화면에서 이름을 바꾼 호기 — 카드 줄은 지금 이름에 표지 「이름 바꿈」 이고 그때
+    이름은 풍선에만 있다(설계 규칙 UI-TXT-01 · 04). 바꾸기 전에는 표지도 풍선 글도 없다. CSV 끝 칸이
+    그때 이름이다."""
+    path = settings.EQUIPMENT_DUCKDB_PATH
+    baseline_id, old = _freeze_one_unit(path, _save_baseline(host, "기준선 P"))
+    clear_equipment_repository()
+
+    def rows() -> list[dict[str, Any]]:
+        blocks = _blocks(host, f"compare={baseline_id}")
+        cards = blocks["required_shortening/progress.cards"]
+        return [row for card in cards["items"] for row in card["units"]["rows"]]
+
+    (before,) = rows()
+    assert (before["name"], before["badge"]["text"], before["renamed"]) == (old, "해소", None)
+    assert "기준선 때 이름" not in before["title"]
+
+    _rename_in_the_app(path, old, f"{old}-NEW")
+    clear_equipment_repository()
+    (after,) = rows()
+    assert (after["name"], after["badge"]["text"]) == (f"{old}-NEW", "해소")
+    assert after["renamed"] == "이름 바꿈"
+    assert after["title"].startswith(f"{old}-NEW · 기준선 때 이름 {old} · 상태 해소")
+    assert (after["past"], after["now"], after["lanes"]) == (
+        before["past"],
+        before["now"],
+        before["lanes"],
+    )
+    response = http(
+        host, "GET", f"{VIEW}/files/equipment_shortening_progress_csv?{DAY}&compare={baseline_id}"
+    )
+    header, line = response.body.decode("utf-8-sig").splitlines()
+    assert header.endswith(",모듈 수,기준선 호기") and line.endswith(f",1,{old}")
+
+
 def test_a_target_the_baseline_did_not_freeze_says_so_instead_of_comparing(host: Any) -> None:
     baseline_id = _save_baseline(host, "기준선 L")
     blocks = _blocks(host, f"compare={baseline_id}&level=115")
@@ -391,3 +517,59 @@ def test_saving_while_comparing_on_another_basis_freezes_the_shown_plan(host: An
         load_shortening_baseline(database, saved.baseline_id).summary.schedule_basis
         == "설비 마스터"
     )
+
+
+def test_a_renamed_unit_that_is_newly_needed_has_the_mark_too() -> None:
+    """기준선 때는 당기지 않던 호기가 이름이 바뀐 뒤 「신규 필요」 로 섰다 — 표지가 없으면 이름이
+    그대로라는 뜻으로 읽히므로 이 줄도 「이름 바꿈」 과 그때 이름 풍선이 선다."""
+    need, secure = date(2027, 3, 1), date(2027, 3, 11)
+    rows = compare_progress(
+        _frame([]),
+        _frame([_real(LG, "EQ-31", need, secure), _real(LG, "EQ-32", need, secure)]),
+        current_processes=[LG],
+        today=date(2027, 2, 1),
+        lineage=_lineage({"EQ-07": "1", "EQ-32": "2"}, {"EQ-31": "1", "EQ-32": "2"}),
+    )
+    new, same = shortening_progress_view.units(rows, [202702, 202703], today=date(2027, 2, 1))[
+        "rows"
+    ]
+    assert (new["name"], new["badge"]["text"], new["renamed"]) == (
+        "EQ-31",
+        "신규 필요",
+        "이름 바꿈",
+    )
+    assert new["title"].startswith("EQ-31 · 기준선 때 이름 EQ-07 · 상태 신규 필요")
+    assert (same["name"], same["renamed"]) == ("EQ-32", None)
+    assert "기준선 때 이름" not in same["title"]
+
+
+def test_two_rows_of_one_name_keep_their_own_late_mark_and_manager() -> None:
+    """B 를 지우고 A 를 B 로 바꿨고 지금 B 는 Qual 을 마쳤다 — 카드에 「B」 줄이 둘이어도 지연
+    표지는 지운 옛 B 하나에만 서고(머리 1대), 담당자는 지금 B 에만 선다."""
+    secure, today = date(2027, 3, 20), date(2027, 3, 10)
+    rows = compare_progress(
+        _frame(
+            [_real(LG, "A", date(2027, 3, 1), secure), _real(LG, "B", date(2027, 2, 20), secure)]
+        ),
+        _frame([_real(LG, "B", date(2027, 3, 12), secure)]),
+        current_processes=[LG],
+        today=today,
+        lineage=_lineage({"A": "1", "B": "2"}, {"B": "1"}),
+    )
+    status = pd.DataFrame(
+        [{"호기": "B", "담당자": "DEMO 담당 A", "완료": True}], columns=list(UNIT_STATUS_COLUMNS)
+    )
+    view = progress_view(rows, ordered=[LG], scope=[LG], selected=False, months=[202702, 202703])
+    card = shortening_progress_view.card(
+        LG,
+        LG,
+        10,
+        view,
+        today=today,
+        delayed=delayed_rows(view.rows, status, today=today, processes=[LG]),
+        managers=unit_managers(status),
+    )
+    assert card["late"] == "지연 1대"
+    assert [
+        (row["name"], row["renamed"], row["late"], row["manager"]) for row in card["units"]["rows"]
+    ] == [("B", "이름 바꿈", None, "담당 DEMO 담당 A"), ("B", None, "지연", None)]

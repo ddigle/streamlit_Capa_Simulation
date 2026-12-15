@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 import pandas as pd
 import pytest
 
+from capa_simulation.services.equipment_scenario import UnitLedger
 from capa_simulation.services.required_shortening import KIND_NEW, KIND_SHORTENED
 from capa_simulation.services.shortening_baseline import BaselineProvenance
 from capa_simulation.services.shortening_progress_log import (
@@ -521,3 +522,32 @@ def test_the_items_always_sum_to_the_record_change(seed: int) -> None:
         assert change.total == change.change == days[1] - days[0]
         assert all(item.days != 0 for item in change.items), "0 항목은 버린다"
         assert sum(item.days for item in change.listed()) == change.change
+
+
+def test_a_unit_renamed_between_two_weeks_is_one_drawn_item() -> None:
+    """두 주 사이에 이름을 바꾼 호기는 해소 · 신규 필요 두 항목이 아니라 한 항목이고 그림에도 선다 —
+    까닭 합은 그대로다. 이름 대장이 없거나(0037 앞 · 저장본 없던 때) 키가 새것이면 전처럼 두 항목에
+    풍선만이다."""
+    past = _draft([_real("PRC-07", "EQ-D07", NEED, NEED + timedelta(days=14))])
+    current = _draft([_real("PRC-07", "EQ-D31", NEED, NEED + timedelta(days=9))])
+
+    def explain(before: UnitLedger, after: UnitLedger) -> WeekChange:
+        log = ProgressLog(entries=(ProgressEntry(W40, past.days), ProgressEntry(W41, current.days)))
+        snapshots = {
+            W40: ProgressSnapshot(W40, past, ledger=before),
+            W41: ProgressSnapshot(W41, current, ledger=after),
+        }
+        return explain_week_changes(log, snapshots)[W41]
+
+    linked = explain((("EQ-D07", "", "k1"),), (("EQ-D31", "", "k1"),))
+    assert _tags(linked) == [(TAG_QUAL_EARLIER, -5, 1, "PRC-07")]
+    assert linked.drawn() == linked.items and linked.renamed == () and linked.balanced
+
+    for after in ((), (("EQ-D31", "", "k9"),)):
+        apart = explain((("EQ-D07", "", "k1"),), after)
+        assert _tags(apart) == [
+            (TAG_RESOLVED, -14, 1, "PRC-07"),
+            (TAG_NEW, 9, 1, "PRC-07"),
+        ]
+        assert apart.drawn() == () and apart.renamed == ("PRC-07",) and apart.balanced
+        assert apart.change == linked.change == -5

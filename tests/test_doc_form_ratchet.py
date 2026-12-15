@@ -51,16 +51,16 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/05-state-cache-invariants.md": {
-        "날짜": 37,
-        "사용자 결정": 7,
+        "날짜": 36,
+        "사용자 결정": 6,
         "가지 이름": 0,
         "보드 답": 3,
     },
     "docs/rules/06-core-calculation.md": {
-        "날짜": 61,
+        "날짜": 60,
         "사용자 결정": 41,
         "가지 이름": 0,
-        "보드 답": 7,
+        "보드 답": 6,
     },
     "docs/rules/07-join-validation.md": {
         "날짜": 14,
@@ -130,10 +130,10 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 27,
     },
     "docs/reference/files/components.md": {
-        "날짜": 238,
+        "날짜": 235,
         "사용자 결정": 41,
         "가지 이름": 0,
-        "보드 답": 11,
+        "보드 답": 10,
     },
     "docs/reference/files/input-and-state.md": {
         "날짜": 34,
@@ -142,7 +142,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 2,
     },
     "docs/reference/files/persistence.md": {
-        "날짜": 1,
+        "날짜": 0,
         "사용자 결정": 0,
         "가지 이름": 0,
         "보드 답": 0,

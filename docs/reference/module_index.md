@@ -557,6 +557,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/services/top5_band.py`
 - `src/capa_simulation/services/undated_equipment.py`
 - `src/capa_simulation/services/unit_capacity.py`
+- `src/capa_simulation/services/unit_lineage.py`
 - `src/capa_simulation/services/upeh_assumption.py`
 - `src/capa_simulation/services/usage_basis.py`
 - `src/capa_simulation/services/virtual_product.py`

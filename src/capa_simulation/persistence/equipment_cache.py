@@ -47,7 +47,7 @@ from capa_simulation.services.equipment_csv import (
     downtime_csv_bytes,
     equipment_csv_bytes,
 )
-from capa_simulation.services.equipment_scenario import ScheduleRestorePreview
+from capa_simulation.services.equipment_scenario import ScheduleRestorePreview, UnitLedger
 from capa_simulation.services.fab_layout import FabLayoutMark, FabLayoutProfile
 from capa_simulation.services.floor_layout_mark import FloorLayoutMark
 from capa_simulation.services.floor_layout_profile import (
@@ -83,6 +83,7 @@ from capa_simulation.services.shortening_progress_reasons import (
     WeekChange,
     explain_week_changes,
 )
+from capa_simulation.services.unit_lineage import UnitLineage, unit_lineage
 
 
 class _MergedSnapshotPayload(TypedDict):
@@ -189,6 +190,51 @@ def load_merged_equipment_snapshot(
         layout_official_places=payload["layout_official_places"],
         layout_orphans=payload["layout_orphans"],
         layout_regrouped=payload["layout_regrouped"],
+    )
+
+
+# 호기 이름 대장 칸 수 — 견주는 기준선과 지금 공통 대장이 하나씩 쓴다. 누적 진척 넣기 스냅숏의
+# 대장은 주마다 늘어 이 칸을 쓰지 않는다(`_snapshot_unit_ledgers`).
+UNIT_LEDGER_CACHE_ENTRIES = 16
+
+
+@st.cache_resource(show_spinner=False, max_entries=UNIT_LEDGER_CACHE_ENTRIES)
+def _unit_ledger(database_path: str, common_revision_id: str) -> UnitLedger:
+    """공통 리비전 하나의 호기 이름 대장 — 리비전 내용은 불변이라 쓰기 세대가 없다. 값이 고칠 수
+    없는 글 튜플이라 한 벌을 나눠 쓴다."""
+    return get_equipment_repository(database_path).load_unit_ledger(common_revision_id)
+
+
+@st.cache_resource(show_spinner=False, max_entries=4)
+def _snapshot_unit_ledgers(
+    database_path: str, common_revision_ids: tuple[str, ...]
+) -> dict[str, UnitLedger]:
+    """넣기 스냅숏이 가리키는 공통 리비전 모두의 이름 대장 — **모두가 한 칸**이다. 기록 주는 해마다
+    늘므로 리비전마다 한 칸이면 칸 수를 넘는 주부터 회차마다 주 수만큼 DB 를 다시 연다. 내용은
+    불변이라 리비전 모음이 곧 키이고, 새 공통 리비전으로 넣을 때만 한 연결에서 다시 읽는다. 읽는
+    쪽은 고치지 않는다."""
+    return get_equipment_repository(database_path).load_unit_ledgers(common_revision_ids)
+
+
+def load_unit_ledger(database_path: str, common_revision_id: str | None) -> UnitLedger:
+    """공통 리비전 하나의 (설비명, Main 설비, 호기 키). 리비전을 모르거나(None — 저장본이 없던
+    때의 기준선 · 스냅숏) 이 DB 에 없으면 빈 대장이다 — 이름을 이을 근거가 없을 뿐 오류가 아니다."""
+    if common_revision_id is None:
+        return ()
+    try:
+        return _unit_ledger(database_path, common_revision_id)
+    except KeyError:
+        return ()
+
+
+def load_unit_lineage(
+    database_path: str, past_revision_id: str | None, current_revision_id: str | None
+) -> UnitLineage:
+    """두 공통 리비전 사이의 호기 이름 잇기(`unit_lineage`). 어느 쪽이든 모르면 이을 것이 없다."""
+    return unit_lineage(
+        load_unit_ledger(database_path, past_revision_id),
+        load_unit_ledger(database_path, current_revision_id),
+        token=f"{past_revision_id}>{current_revision_id}",
     )
 
 
@@ -957,7 +1003,10 @@ def _load_shortening_baseline_payload(
 
 def load_shortening_baseline(database_path: str, baseline_id: str) -> ShorteningBaseline:
     """기준선 한 벌. **기준선은 고칠 수 없어** id 만으로 내용이 정해진다 — 키는 id 와, 지우기와 겹친
-    읽기가 지운 한 벌을 되살리지 않게 쓰기 세대다. 없으면 `ValueError`(캐시에 남지 않는다)."""
+    읽기가 지운 한 벌을 되살리지 않게 쓰기 세대다. 없으면 `ValueError`(캐시에 남지 않는다).
+
+    호기 이름을 지금에 잇는 지도(`lineage`)는 캐시에 싣지 않고 부를 때마다 짓는다 — 기준선 머리의
+    공통 리비전과 공통 최신(화면이 늘 보는 공통 대장)을 맞댄 값이라 남이 이름을 바꾸면 따라간다."""
     payload = _load_shortening_baseline_payload(
         database_path, baseline_id, _write_generation("shortening_baseline")
     )
@@ -966,6 +1015,11 @@ def load_shortening_baseline(database_path: str, baseline_id: str) -> Shortening
         processes=payload["processes"],
         cutoff_days=payload["cutoff_days"],
         units=payload["units"],
+        lineage=load_unit_lineage(
+            database_path,
+            payload["summary"]["equipment_revision_id"],
+            latest_equipment_revision_id(database_path),
+        ),
     )
 
 
@@ -1219,11 +1273,14 @@ def load_shortening_progress_snapshots(database_path: str) -> dict[ProgressWeek,
 
     기록과 같은 쓰기 세대(`shortening_progress`)에 묶여 `clear_shortening_progress_cache` 가 함께
     비운다. 값은 평범한 dict 로 싣고 지금 클래스로 다시 세운다(`load_shortening_progress_log` 와
-    같은 까닭). 호기 표는 읽는 쪽이 고치지 않는다(까닭 셈은 새 표를 만든다).
+    같은 까닭). 호기 표는 읽는 쪽이 고치지 않는다(까닭 셈은 새 표를 만든다). 호기 이름 대장은 이
+    캐시에 싣지 않고 모든 주가 나눠 쓰는 한 벌(`_snapshot_unit_ledgers`)을 붙인다.
     """
     payload = _load_shortening_progress_snapshots_payload(
         database_path, database_stamp(database_path), _write_generation("shortening_progress")
     )
+    revisions = {row["provenance"]["equipment_revision_id"] for row in payload} - {None}
+    ledgers = _snapshot_unit_ledgers(database_path, tuple(sorted(revisions))) if revisions else {}
     out: dict[ProgressWeek, ProgressSnapshot] = {}
     for row in payload:
         week = ProgressWeek(*row["week"])
@@ -1245,6 +1302,7 @@ def load_shortening_progress_snapshots(database_path: str) -> dict[ProgressWeek,
             log_updated_at=row["log_updated_at"],
             captured_at=row["captured_at"],
             captured_by=row["captured_by"],
+            ledger=ledgers.get(row["provenance"]["equipment_revision_id"], ()),
         )
     return out
 
@@ -1337,4 +1395,6 @@ def clear_equipment_repository() -> None:
     clear_floor_state_cache()
     clear_manual_downtime_cache()
     clear_shortening_progress_cache()
+    _unit_ledger.clear()
+    _snapshot_unit_ledgers.clear()
     get_equipment_repository.clear()

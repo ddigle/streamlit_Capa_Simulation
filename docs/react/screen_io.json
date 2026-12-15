@@ -10728,6 +10728,12 @@
     {
      "layer": "서비스",
      "module": "services.shortening_progress_reasons",
+     "function": "snapshot_lineage",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_progress_reasons",
      "function": "snapshot_weeks",
      "sites": 2
     },
@@ -10777,6 +10783,12 @@
      "layer": "서비스",
      "module": "services.shortening_watch",
      "function": "process_counts",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_watch",
+     "function": "row_manager",
      "sites": 1
     },
     {
@@ -17133,6 +17145,12 @@
     {
      "layer": "서비스",
      "module": "services.shortening_progress_reasons",
+     "function": "snapshot_lineage",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_progress_reasons",
      "function": "snapshot_weeks",
      "sites": 2
     },
@@ -17182,6 +17200,12 @@
      "layer": "서비스",
      "module": "services.shortening_watch",
      "function": "process_counts",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.shortening_watch",
+     "function": "row_manager",
      "sites": 1
     },
     {

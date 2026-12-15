@@ -49,6 +49,7 @@ def test_edit_lists_belong_to_guides_and_parse_into_pairs() -> None:
         "calculation_result",
         "home",
         "reference_data",
+        "required_shortening",
         "space_status",
         "standard_target_capa",
     ]

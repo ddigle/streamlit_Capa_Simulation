@@ -52,6 +52,10 @@ SCHEDULE_DOWNTIME_COLUMNS = (UNIT_KEY_COLUMN, *DOWNTIME_VALUE_COLUMNS)
 
 _DOWNTIME_DATE_COLUMNS = ("시작일", "종료일")
 
+UnitLedger = tuple[tuple[str, str, str], ...]
+"""공통 대장 리비전 하나의 (설비명, Main 설비, 호기 키) — 행 차례. Main 설비가 없으면 빈 글이다. 두
+리비전 사이에 같은 호기를 맞대는 재료다(`unit_lineage`)."""
+
 
 def legacy_unit_key(name: str) -> str:
     """옛 리비전 호기의 키. SQL `'n' || md5(equipment_id)` 와 같은 값이어야 한다(UTF-8 바이트)."""
@@ -76,7 +80,8 @@ def assign_unit_keys(
     2. 남은 호기는 그 이름이 저장본에 있고 그 키가 아직 쓰이지 않았을 때만 그 키를 잇는다(1·2 는
        `inherited_unit_names`).
     3. 그 밖은 새 키다. 「A→B 이름 바꿈 + 새 A」 에서 B 가 A 의 키를 잇고 새 A 는 새 키를 받는다.
-       설비 마스터 탭에서 설비명을 고친 호기도 지도가 없으므로 새 키다(지운 호기 + 새 호기).
+       Space · 설비 마스터(표 칸 · 호기 상세)의 이름 바꾸기는 지도에 실려 키를 잇고, 붙여넣기 ·
+       CSV 로 바꾼 이름은 지도가 없어 새 키다(새 호기).
     4. 결과 키가 겹치면(두 호기가 한 저장본 이름을 이었다) `ValueError` — 한 호기의 일정이 두 호기로
        갈라지지 않게.
     """

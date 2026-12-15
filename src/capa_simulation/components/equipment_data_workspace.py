@@ -345,8 +345,9 @@ NAME_CHANGES_EXPANDER_KEY = "equipment_workspace_name_changes_v1"
 NAME_CHANGES_MARK = ":material/badge: 같은 호기 · 저장하면 새 이름"
 NAME_CHANGES_CAPTION = (
     "이름 바꾸기는 같은 호기입니다 — 저장하면 새 리비전부터 새 이름이고, 모든 설비 시나리오의 "
-    "일정·비가동이 새 이름을 따라갑니다. 지난 리비전과 필요 단축 일정 진척 비교 기준선은 옛 이름 "
-    "그대로이고, 설비 마스터를 바깥 Excel 에서 붙여넣어 관리하면 그 Excel 의 이름도 바꿔야 합니다."
+    "일정·비가동이 새 이름을 따라갑니다. 지난 리비전은 옛 이름 그대로이고, 필요 단축 일정 진척 "
+    "비교는 지금 이름 한 줄로 이어 봅니다(모듈 묶음은 그때 모듈이 모두 지금 한 묶음에 있을 때만). "
+    "설비 마스터를 바깥 Excel 에서 붙여넣어 관리하면 그 Excel 의 이름도 바꿔야 합니다."
 )
 # Space 배치 편집기가 적용한 모듈 묶음의 적용 뒤 모양(Main 설비 → `ModuleLayout`). 저장 검사
 # (`module_layout_violations`)가 이 모양 그대로인 묶음을 편집기 결과로 보고 통과시킨다 — 그 뒤에

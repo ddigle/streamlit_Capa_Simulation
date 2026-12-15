@@ -229,8 +229,9 @@ class ProgressView:
     """비교 화면에 세울 카드. 지금 범위의 공정(화면 차례)과 기준선에만 있던 공정.
 
     `axis_months` 는 모든 카드가 함께 쓰는 달 축이다 — 지금 조회 달을 카드 두 시점의 날짜가 모두
-    들도록 앞뒤로 넓힌 것(`timeline_months_covering`). `renamed` 는 지금 범위에서 `해소`·`신규 필요`
-    가 한 공정에 함께 있는 공정이다(이름을 바꾼 호기일 수 있다 — `rename_suspects`).
+    들도록 앞뒤로 넓힌 것(`timeline_months_covering`). `renamed` 는 지금 범위에서 같은 호기인지
+    모르는 `해소`·`신규 필요` 가 한 공정에 함께 있는 공정이다(이름을 바꾼 호기일 수 있다 —
+    `rename_suspects`).
     """
 
     rows: pd.DataFrame
@@ -756,8 +757,9 @@ def scope_note(
         marks.append(f"이름 바꿈 의심 공정 {len(renamed)}개")
         parts.append(
             f"「해소」와 「신규 필요」 호기가 함께 있는 공정 {_names(list(renamed), labels)} — "
-            "기준선을 저장한 뒤 호기 이름을 바꿨다면 같은 설비가 옛 이름 「해소」·새 이름 「신규 "
-            "필요」 두 줄로 갈려 보입니다(기준선은 저장할 때의 설비명으로 짝짓습니다)."
+            "기준선을 저장한 뒤 엑셀 · CSV 로 호기 이름을 바꿨거나, 이름이 바뀌면서 모듈 묶음이 "
+            "갈라지거나 합쳐지거나 모듈이 빠졌다면 이을 근거가 없어 같은 설비가 옛 이름 「해소」·"
+            "새 이름 「신규 필요」 두 줄로 갈려 보입니다."
         )
     if not parts:
         return None

@@ -25,9 +25,10 @@ Streamlit·DB 를 모르는 순수 함수다. 입력은 이미 캐시된 계획(
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 import pandas as pd
 
@@ -44,7 +45,7 @@ from capa_simulation.services.required_shortening import (
     KIND_SHORTENED,
     LevelPlan,
 )
-from capa_simulation.services.shortening_progress import summarize_progress
+from capa_simulation.services.shortening_progress import master_unit, summarize_progress
 
 __all__ = [
     "BOARD_COLUMNS",
@@ -64,6 +65,7 @@ __all__ = [
     "UNIT_STATUS_COLUMNS",
     "ProgressTrend",
     "board_order",
+    "delayed_rows",
     "delayed_units",
     "detail_numbers",
     "first_shortage_month",
@@ -71,6 +73,7 @@ __all__ = [
     "process_board",
     "process_counts",
     "progress_trend",
+    "row_manager",
     "unit_managers",
     "unit_qual_status",
 ]
@@ -482,6 +485,13 @@ def unit_managers(*frames: pd.DataFrame) -> dict[str, str]:
     return managers
 
 
+def row_manager(row: Mapping[Hashable, Any], managers: Mapping[str, str]) -> str | None:
+    """짝지은 행 하나의 담당자 — 지운 호기의 이름을 지금 다른 호기가 쓰면 그 담당자가 아니다
+    (`master_unit`)."""
+    unit = master_unit(row)
+    return None if unit is None else managers.get(unit)
+
+
 def _blank(value: object) -> bool:
     if value is None or value is pd.NA or value is pd.NaT:
         return True
@@ -550,6 +560,35 @@ def imminent_units(
     return frame
 
 
+def delayed_rows(
+    progress_rows: pd.DataFrame,
+    status: pd.DataFrame,
+    *,
+    today: date,
+    processes: Iterable[str],
+) -> pd.Series:
+    """짝지은 행마다 이행 지연인가(행 이름표 → 참/거짓) — 기준선 목표 Qual 이 오늘보다 앞인데 마스터
+    Qual 이 끝나지 않은 당긴 호기. 이름이 같은 행이 둘일 수 있어(지운 호기의 이름을 다른 호기가 씀)
+    카드는 호기 이름이 아니라 이 행 표지로 「지연」 을 단다.
+
+    끝났다 = 모든 모듈 행에 `Qual실적` 이 있고 `Qual상태` 가 「완료」. 가상 호기(추가N)는 마스터에
+    없어 보지 않는다. 마스터에 없는 호기는 실적이 없으므로 지연이다."""
+    wanted = {str(process) for process in processes}
+    by_unit = _status_by_unit(status)
+
+    def late(record: Mapping[Hashable, Any]) -> bool:
+        if str(record["공정"]) not in wanted or record["구분"] != KIND_SHORTENED:
+            return False
+        need = _as_date(record["과거 필요 시점"])
+        if need is None or not need < today:
+            return False
+        master = _master_row(record, by_unit)
+        return master is None or not bool(master["완료"])
+
+    marks = [late(record) for record in progress_rows.to_dict("records")]
+    return pd.Series(marks, index=progress_rows.index, dtype=bool)
+
+
 def delayed_units(
     progress_rows: pd.DataFrame,
     status: pd.DataFrame,
@@ -557,45 +596,34 @@ def delayed_units(
     today: date,
     processes: Iterable[str],
 ) -> pd.DataFrame:
-    """기준선 목표 Qual 이 오늘보다 앞인데 마스터 Qual 이 끝나지 않은 당긴 호기(`DELAYED_COLUMNS`).
+    """이행 지연 호기의 표(`DELAYED_COLUMNS`) — 고르는 것은 `delayed_rows` 다.
 
-    끝났다 = 모든 모듈 행에 `Qual실적` 이 있고 `Qual상태` 가 「완료」. 가상 호기(추가N)는 마스터에
-    없어 보지 않는다. 마스터에 없는 호기는 실적이 없으므로 지연이고 `Qual상태` 에 「마스터에 없음」
-    을 적는다. 지난 일수가 긴 차례, 같으면 공정·호기 차례다.
+    마스터에 없는 호기(지운 호기 — 그 이름을 지금 다른 호기가 써도)는 `Qual상태` 에 「마스터에
+    없음」 을 적는다. 지난 일수가 긴 차례, 같으면 공정·호기 차례다.
     """
-    wanted = {str(process) for process in processes}
-    by_unit = (
-        {str(record["호기"]): record for record in status.to_dict("records")}
-        if not status.empty
-        else {}
-    )
+    by_unit = _status_by_unit(status)
+    chosen = progress_rows.loc[
+        delayed_rows(progress_rows, status, today=today, processes=processes)
+    ]
     rows: list[dict[str, object]] = []
-    if not progress_rows.empty:
-        for record in progress_rows.to_dict("records"):
-            process = str(record["공정"])
-            if process not in wanted or record["구분"] != KIND_SHORTENED:
-                continue
-            need = _as_date(record["과거 필요 시점"])
-            if need is None or not need < today:
-                continue
-            unit = str(record["호기"])
-            master = by_unit.get(unit)
-            if master is not None and bool(master["완료"]):
-                continue
-            rows.append(
-                {
-                    "공정": process,
-                    "호기": unit,
-                    "기준선 목표 Qual": need,
-                    "지난 일수": (today - need).days,
-                    QUAL_DATE_COLUMN: None if master is None else master[QUAL_DATE_COLUMN],
-                    QUAL_ACTUAL_COLUMN: None if master is None else master[QUAL_ACTUAL_COLUMN],
-                    QUAL_STATUS_COLUMN: (
-                        MASTER_MISSING if master is None else master[QUAL_STATUS_COLUMN]
-                    ),
-                    MANAGER_COLUMN: None if master is None else master[MANAGER_COLUMN],
-                }
-            )
+    for record in chosen.to_dict("records"):
+        need = _as_date(record["과거 필요 시점"])
+        assert need is not None
+        master = _master_row(record, by_unit)
+        rows.append(
+            {
+                "공정": str(record["공정"]),
+                "호기": str(record["호기"]),
+                "기준선 목표 Qual": need,
+                "지난 일수": (today - need).days,
+                QUAL_DATE_COLUMN: None if master is None else master[QUAL_DATE_COLUMN],
+                QUAL_ACTUAL_COLUMN: None if master is None else master[QUAL_ACTUAL_COLUMN],
+                QUAL_STATUS_COLUMN: (
+                    MASTER_MISSING if master is None else master[QUAL_STATUS_COLUMN]
+                ),
+                MANAGER_COLUMN: None if master is None else master[MANAGER_COLUMN],
+            }
+        )
     frame = pd.DataFrame(rows, columns=list(DELAYED_COLUMNS))
     if frame.empty:
         return frame
@@ -604,3 +632,16 @@ def delayed_units(
     ).reset_index(drop=True)
     frame["지난 일수"] = pd.array(frame["지난 일수"].tolist(), dtype="Int64")
     return frame
+
+
+def _status_by_unit(status: pd.DataFrame) -> dict[str, dict[Hashable, Any]]:
+    if status.empty:
+        return {}
+    return {str(record["호기"]): record for record in status.to_dict("records")}
+
+
+def _master_row(
+    record: Mapping[Hashable, Any], by_unit: Mapping[str, dict[Hashable, Any]]
+) -> dict[Hashable, Any] | None:
+    unit = master_unit(record)
+    return None if unit is None else by_unit.get(unit)

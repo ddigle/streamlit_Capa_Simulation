@@ -19,7 +19,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from datetime import date
+from dataclasses import replace
+from datetime import date, datetime
 from typing import Any, cast
 
 import pandas as pd
@@ -29,11 +30,18 @@ from test_required_shortening import PROCESS, _baseline, _cutoff, _downtime, _ma
 import capa_simulation.services.simulation_cache as simulation_cache
 from capa_simulation.services.manual_downtime import ManualDowntime
 from capa_simulation.services.required_shortening import (
+    KIND_SHORTENED,
     MonthlyTarget,
     ShorteningPlan,
     plan_required_shortening,
 )
 from capa_simulation.services.securement_rate import calculate_securement_rate
+from capa_simulation.services.shortening_baseline import (
+    ShorteningBaseline,
+    ShorteningBaselineSummary,
+    freeze_plan,
+)
+from capa_simulation.services.unit_lineage import unit_lineage
 from capa_simulation.services.upeh_assumption import UpehToken, scale_required_equipment
 
 MAY, JUNE = 202605, 202606
@@ -249,6 +257,47 @@ def test_mismatched_keys_and_plans_are_refused() -> None:
     with pytest.raises(ValueError, match="짝이 아닙니다"):
         simulation_cache.get_shortening_progress(
             official.key, "baseline", 1.1, _keyed=assumed, _baseline=cast(Any, None)
+        )
+
+
+def test_the_progress_cells_tell_linked_units_apart_under_the_same_plan_and_baseline() -> None:
+    """계획 키의 마스터 지문은 호기 키를 모른다 — 같은 이름으로 지웠다 다시 넣으면 지문 · 기준선 ·
+    목표가 같아도 이을 호기가 다르다. 진척 비교는 지도의 토큰으로, CSV 는 이은 줄로 칸을 가른다.
+    지도와 토큰이 짝이 아니면 멈춘다."""
+    equipment, *_, required = _inputs()
+    keyed = _load(_key(), _Loader(required))
+    plan = freeze_plan(keyed.plan, name="A")
+    units = keyed.plan.at(1.1).units
+    unit = str(units.loc[units["구분"].eq(KIND_SHORTENED), "호기"].iloc[0])
+    summary = ShorteningBaselineSummary(
+        baseline_id="baseline-linked",
+        name="A",
+        saved_at=datetime(2026, 4, 1),
+        plan_today=TODAY,
+        start_month=MAY,
+        end_month=JUNE,
+    )
+    renamed = plan.units.assign(호기=plan.units["호기"].replace({unit: "OLD"}))
+    frozen = ShorteningBaseline(summary, plan.processes, plan.cutoff_days, renamed)
+    names = [str(name) for name in equipment["설비명"]]
+    now = tuple((name, "", f"key-{name}") for name in names)
+    then = tuple(("OLD" if name == unit else name, "", f"key-{name}") for name in names)
+    linked = replace(frozen, lineage=unit_lineage(then, now, token="r1>r2"))
+
+    apart = simulation_cache.shortening_progress(keyed, frozen, 1.1)
+    joined = simulation_cache.shortening_progress(keyed, linked, 1.1)
+    assert apart["기준선 호기"].isna().all()
+    assert joined.set_index("호기").at[unit, "기준선 호기"] == "OLD"
+    texts = [
+        simulation_cache.get_shortening_progress_csv(
+            keyed.key, "baseline-linked", 1.1, (PROCESS,), _rows=rows
+        ).decode("utf-8-sig")
+        for rows in (apart, joined)
+    ]
+    assert len(texts[0].splitlines()) == len(texts[1].splitlines()) + 1
+    with pytest.raises(ValueError, match="짝이 아닙니다"):
+        simulation_cache.get_shortening_progress(
+            keyed.key, "baseline-linked", 1.1, _keyed=keyed, _baseline=linked
         )
 
 
