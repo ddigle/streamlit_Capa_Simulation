@@ -89,7 +89,9 @@ REBUILT_MESSAGE: Final = (
 # 저장해 내 설비 편집을 버렸습니다」).
 REBUILT_SHORT: Final = "다른 사용자가 {number} 저장해 내 설비 편집을 버렸습니다"
 # 고치던 일정을 새 저장본 위에 다시 얹었을 때의 짧은 글 — 버린 것이 없을 때 · 일정 밖 편집은 버렸을
-# 때 · 남이 지운 호기의 편집만 있었을 때 · 지운 호기의 몫이 섞였을 때(일정 밖 편집은 전문이 말한다).
+# 때 · 남이 지운 호기의 편집만 있었을 때 · 지운 호기의 몫이 섞였을 때 · 함께 들어온 같은 비가동을 내
+# 값이 대신했을 때. 둘이 겹치면 지운 호기 → 같은 비가동 → 일정 밖 편집 차례로 하나만 말하고 전문이
+# 모두 말한다.
 CARRIED_SHORT: Final = "{cause} 편집본을 새로 세웠습니다 — 일정 편집 {count:,}건은 다시 얹었습니다"
 CARRIED_REST_SHORT: Final = (
     "{cause} 일정 밖 편집을 버렸습니다 — 일정 편집 {count:,}건은 다시 얹었습니다"
@@ -97,6 +99,9 @@ CARRIED_REST_SHORT: Final = (
 GONE_SHORT: Final = "{cause} 지운 호기의 일정 편집 {count:,}건을 버렸습니다"
 CARRIED_GONE_SHORT: Final = (
     "{cause} 일정 편집 {count:,}건은 다시 얹고 지운 호기의 {gone:,}건은 버렸습니다"
+)
+CARRIED_OVER_SHORT: Final = (
+    "{cause} 일정 편집 {count:,}건을 다시 얹었습니다 — 같은 비가동 {over:,}건은 내 값입니다"
 )
 # 남의 저장을 처음 알아챈 저장 누름의 거절(세 저장 창구) — 고치던 일정을 다시 얹었을 때.
 CARRIED_REFUSAL: Final = (
@@ -638,11 +643,12 @@ def _rebuild(context: Any, held: SpaceDraft, user: str, tab: str) -> SpaceDraft 
 @dataclass(frozen=True)
 class _Carried:
     """고치던 일정을 다시 얹은 결과 — 남은 편집 수(칸 · 비가동 줄 · 못 읽은 칸), 남이 지운 호기라
-    버린 수와 그 설비명."""
+    버린 수와 그 설비명, 내 비가동이 대신한 남의 같은 비가동 수."""
 
     kept: int
     dropped: int
     units: tuple[str, ...]
+    replaced: int
 
 
 def _master_kept(held: SpaceDraft, snapshot: EquipmentSnapshot) -> bool:
@@ -680,7 +686,7 @@ def _carry_schedule(
         _move_rest(held, fresh)
         fresh.frames = (held.frames[0], done.equipment, done.downtime)
         fresh.generation += 1
-        return _Carried(done.applied, 0, ())
+        return _Carried(done.applied, 0, (), done.replaced)
     if done.applied:
         fresh.frames = (fresh.frames[0], done.equipment, done.downtime)
         fresh.overlay = dict(done.unread)
@@ -691,7 +697,7 @@ def _carry_schedule(
             if name in done.names and column in SCENARIO_SCHEDULE_COLUMNS
         )
         fresh.generation += 1
-    return _Carried(done.applied, done.dropped, done.dropped_units)
+    return _Carried(done.applied, done.dropped, done.dropped_units, done.replaced)
 
 
 def _move_rest(held: SpaceDraft, fresh: SpaceDraft) -> None:
@@ -756,7 +762,8 @@ def _carried_cause(number: str, snapshot: EquipmentSnapshot, *, whole: bool) -> 
 
 
 def _carried_short(cause: str, carried: _Carried, *, dropped: bool, number: str) -> str:
-    """다시 얹은 알림의 알림창 짧은 글 — 남은 수 · 버린 것이 있었나 · 지운 호기의 몫."""
+    """다시 얹은 알림의 알림창 짧은 글 — 남은 수 · 버린 것이 있었나 · 지운 호기의 몫 · 내 값이
+    대신한 같은 비가동."""
     if not carried.kept:
         return (
             _dropped_short(number)
@@ -765,6 +772,8 @@ def _carried_short(cause: str, carried: _Carried, *, dropped: bool, number: str)
         )
     if carried.dropped:
         return CARRIED_GONE_SHORT.format(cause=cause, count=carried.kept, gone=carried.dropped)
+    if carried.replaced:
+        return CARRIED_OVER_SHORT.format(cause=cause, count=carried.kept, over=carried.replaced)
     text = CARRIED_REST_SHORT if dropped else CARRIED_SHORT
     return text.format(cause=cause, count=carried.kept)
 
@@ -789,6 +798,11 @@ def _carried_note(
     if laid:
         topic = "은" if carried.kept else "는"
         text += f" 저장하지 않은 {' · '.join(laid)}{topic} 그 위에 다시 얹었습니다."
+    if carried.replaced:
+        text += (
+            f" 그 사이 들어온 비가동 {carried.replaced:,}건은 호기 · 유형 · 시작일이 같아 내 값으로"
+            " 남겼습니다."
+        )
     gone = tuple(dict.fromkeys((*carried.units, *(reapplied.dropped if reapplied else ()))))
     if gone:
         names = ", ".join(gone[:3]) + (" 외" if len(gone) > 3 else "")

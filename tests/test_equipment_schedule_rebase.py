@@ -168,6 +168,7 @@ def test_downtime_added_by_someone_else_survives_my_downtime_edits() -> None:
 
     done = _rebase(old, _book(downtime=theirs), downtime=mine)
     assert done.applied == 2  # 바뀐 줄은 많은 쪽 하나로 센다 — 넣음 둘 · 뺌 둘
+    assert done.replaced == 0  # 내가 고친 · 지운 줄은 남의 것이 아니다
     assert [(row[0], row[1], row[2], row[3]) for row in _events(done.downtime)] == [
         ("EQ-01", "고장", "2026-08-10", "2026-08-25"),
         ("EQ-01", "개조", "2026-11-01", "2026-11-03"),
@@ -179,18 +180,18 @@ def test_downtime_added_by_someone_else_survives_my_downtime_edits() -> None:
 
 def test_the_same_downtime_added_on_both_sides_stands_once_with_my_values() -> None:
     """남과 내가 같은 (호기, 유형, 시작일) 비가동을 더했으면 한 줄이고 내 값이다 — 두 줄이면 저장이
-    겹침으로 막힌다. 값까지 같으면 남은 편집이 없다."""
+    겹침으로 막힌다. 내 값이 대신한 남의 줄은 센다. 값까지 같으면 남은 편집도 대신한 줄도 없다."""
     old = _book()
     theirs = _with_downtime(_downtime(), "EQ-02", "개조", "2026-10-01", end="2026-10-05")
     mine = prepare_downtime_schedule(
         _with_downtime(_downtime(), "EQ-02", "개조", "2026-10-01", end="2026-10-09")
     )
     done = _rebase(old, _book(downtime=theirs), downtime=mine)
-    assert done.applied == 1 and len(done.downtime) == 2
+    assert (done.applied, done.replaced) == (1, 1) and len(done.downtime) == 2
     assert _events(prepare_downtime_schedule(done.downtime))[1][3] == "2026-10-09"
 
     same = _rebase(old, _book(downtime=theirs), downtime=prepare_downtime_schedule(theirs))
-    assert same.applied == 0 and len(same.downtime) == 2
+    assert (same.applied, same.replaced) == (0, 0) and len(same.downtime) == 2
 
 
 def test_downtime_of_units_i_added_or_deleted_is_not_a_schedule_edit() -> None:

@@ -13,8 +13,8 @@
   칸에 고친 값이 함께 있으면 한 칸으로 센다.
 - 비가동은 줄마다 세 갈래로 맞춘다 — 새 저장본 줄에서 내가 지운(고치기 앞) 줄을 빼고 내가
   더한(고친 뒤) 줄을 넣는다. 통째로 갈아 끼우면 「함께 넣기」 가 막 더한 비가동이 사라진다. 같은
-  (호기, 유형, 시작일) 줄을 그 사이 남도 더했으면 내 줄이 그 자리에 선다(저장은 그 셋이 겹치면
-  거부한다).
+  (호기, 유형, 시작일) 줄을 그 사이 남도 더했으면 내 줄이 그 자리에 서고(저장은 그 셋이 겹치면
+  거부한다) 대신한 남의 줄 수를 돌려준다 — 저장하면 남의 종료일·사유가 이 시나리오에서 사라진다.
 - 공통 쪽 편집(공통 칸·이름·새 호기·지운 호기)은 일정 편집이 아니다. 내가 지운 호기·새 호기에 딸린
   비가동 줄도 세지 않는다. 남았는지는 `common_edits_left` 가 말한다.
 - 「바뀐 칸」·「바뀐 줄」 은 설비 마스터 표와 같은 견줌이다(`equipment_grid.cell_text` — 날짜 시각
@@ -74,6 +74,7 @@ class RebasedSchedule:
     - `equipment`·`downtime` — 다시 얹은 편집본 두 표.
     - `applied` — 다시 얹어 남은 일정 편집 수(새 저장본과 다른 일정 칸 + 바뀐 비가동 줄).
     - `dropped`·`dropped_units` — 남이 지운 호기라 버린 편집 수와 그 편집본 설비명(자연 정렬).
+    - `replaced` — 값이 다른 내 비가동 줄이 대신한 남의 새 줄 수(같은 호기·유형·시작일).
     - `names` — 이어진 저장본 호기의 편집본 설비명 → 다시 얹은 표의 설비명.
     - `unread` — 새 저장본 줄로 옮긴 일정 칸의 못 읽은 글(`overlay_key` → 친 글).
     """
@@ -83,6 +84,7 @@ class RebasedSchedule:
     applied: int = 0
     dropped: int = 0
     dropped_units: tuple[str, ...] = ()
+    replaced: int = 0
     names: Mapping[str, str] = field(default_factory=dict)
     unread: Mapping[str, str] = field(default_factory=dict)
 
@@ -267,7 +269,7 @@ def rebase_schedule_edits(
     base = equipment if keep_common else onto if onto is not None else new.equipment
     result = base.reset_index(drop=True).copy()
     applied, dropped, gone = _lay_cells(edits, equipment, result, new, targets, keep_common)
-    events, applied_rows, dropped_rows, gone_rows = _lay_downtime(
+    events, applied_rows, dropped_rows, gone_rows, replaced = _lay_downtime(
         edits, old, downtime, new, targets, keep_own=keep_common
     )
     return RebasedSchedule(
@@ -276,6 +278,7 @@ def rebase_schedule_edits(
         applied=applied + applied_rows,
         dropped=dropped + dropped_rows,
         dropped_units=tuple(sorted(gone | gone_rows, key=natural_name_key)),
+        replaced=replaced,
         names={name: targets[key] for key, name in edits.names.items() if key in targets},
         unread={
             overlay_key(SAVED_PREFIX + new_names[edit.key], column): text
@@ -332,8 +335,9 @@ def _lay_downtime(
     targets: Mapping[str, str],
     *,
     keep_own: bool,
-) -> tuple[pd.DataFrame, int, int, set[str]]:
-    """새 저장본 비가동에 내 줄 편집을 얹는다 — (표, 바뀐 줄 수, 버린 줄 수, 버린 호기)."""
+) -> tuple[pd.DataFrame, int, int, set[str], int]:
+    """새 저장본 비가동에 내 줄 편집을 얹는다 — (표, 바뀐 줄 수, 버린 줄 수, 버린 호기, 내 줄이
+    대신한 남의 줄 수)."""
     old_keys = {str(name): str(key) for name, key in old.unit_key_pairs}
     new_keys = {str(name): str(key) for name, key in new.unit_key_pairs}
     alive = set(new_keys.values())
@@ -347,6 +351,7 @@ def _lay_downtime(
     order: list[tuple[int, str]] = []
     before: Counter[Event] = Counter()
     after: Counter[Event] = Counter()
+    replaced = 0
 
     def place(spot: tuple[Event, int]) -> None:
         event, position = spot
@@ -361,7 +366,9 @@ def _lay_downtime(
         mine = waiting.get(_identity(event))
         if removed[event] > 0:
             removed[event] -= 1
-        elif not (mine and event not in known):
+        elif mine and event not in known:
+            replaced += int(mine[0][0] != event)
+        else:
             order.append((position, targets[key]))
             after[event] += 1
             continue
@@ -384,6 +391,7 @@ def _lay_downtime(
         _changed(after - before, before - after),
         _changed(lost_added, lost_removed),
         gone,
+        replaced,
     )
 
 

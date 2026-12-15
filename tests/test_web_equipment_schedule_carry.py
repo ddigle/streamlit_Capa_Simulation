@@ -78,23 +78,37 @@ def _save(app: Any, draft_id: str, eq: str | None) -> dict[str, Any]:
     return dict(answer["data"])
 
 
-def _edit_downtime(app: Any, draft_id: str, eq: str | None, reason: str) -> None:
-    """비가동 일정 첫 줄의 상세사유를 바꿔 「편집본에 적용」."""
+def _put_downtime(app: Any, draft_id: str, eq: str | None, change: Any) -> None:
+    """비가동 일정 줄을 `change`(지금 줄들 → 새 줄들)로 바꿔 「편집본에 적용」."""
     status, table, _ = _call(app, "GET", f"/equipment/drafts/{draft_id}/tables/downtime", eq=eq)
     assert status == 200, table
     payload = table["data"]["table"]
     rows: list[dict[str, Any]] = [
         {"at": index, "cells": list(row)} for index, row in enumerate(payload["rows"])
     ]
-    rows[0]["cells"][4] = reason
     status, done, _ = _call(
         app,
         "PUT",
         f"/equipment/drafts/{draft_id}/tables/downtime",
-        {"rows": rows, "version": payload["version"]},
+        {"rows": change(rows), "version": payload["version"]},
         eq=eq,
     )
     assert status == 200 and done["data"]["changed"] is True, done
+
+
+def _edit_downtime(app: Any, draft_id: str, eq: str | None, reason: str) -> None:
+    """비가동 일정 첫 줄의 상세사유를 바꿔 「편집본에 적용」."""
+
+    def change(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        rows[0]["cells"][4] = reason
+        return rows
+
+    _put_downtime(app, draft_id, eq, change)
+
+
+def _added(*lines: list[str]) -> Any:
+    """비가동 일정 끝에 줄을 더하는 `_put_downtime` 의 `change`."""
+    return lambda rows: [*rows, *({"at": None, "cells": line} for line in lines)]
 
 
 def _their_master(repository: DuckDBEquipmentRepository, scenario: str, change: Any) -> None:
@@ -446,6 +460,44 @@ def test_downtime_spread_from_another_scenario_keeps_every_edit(world: Any) -> N
     assert _stored(repository, chosen, "EQ-01", "담당자") == "A 담당"
     stored = _session(repository, chosen).downtime
     assert stored["상세사유"].fillna("").tolist() == ["당겨 봄", ""]
+
+
+@pytest.mark.parametrize("with_unit", [False, True])
+def test_my_downtime_standing_over_theirs_is_told(world: Any, with_unit: bool) -> None:  # noqa: F811
+    """함께 들어온 비가동과 내가 넣은 비가동의 (호기 · 유형 · 시작일)이 같으면 내 값으로 한 줄이
+    선다 — 저장하면 이 시나리오에서 남의 종료일 · 사유가 사라지므로 알림이 그 수를 말한다(새
+    비가동만 들어왔든 새 호기와 함께든)."""
+    app, repository = world
+    chosen = _clone(repository, "셋업 실무")
+    old = _pair(repository, chosen)
+    draft_id = str(_open(app, old)["draft_id"])
+    mine = ["EQ-02", "개조", "2026-10-01", "2026-10-05", "내 것", ""]
+    _put_downtime(app, draft_id, old, _added(mine))
+
+    def change(master: Any, downtime: Any) -> dict[str, Any]:
+        events = _with_downtime(downtime, "EQ-02", "개조", "2026-10-01", end="2026-12-31")
+        return {
+            "downtime": events,
+            "equipment": _with_unit(master, "EQ-03", 50.0) if with_unit else master,
+        }
+
+    _their_master(repository, OPERATIONS, change)
+    again = _open(app, old)
+    cause = (
+        "다른 사용자가 공통 대장 r2를 저장해"
+        if with_unit
+        else "다른 시나리오의 「함께 넣기」 r2가 들어와"
+    )
+    assert again["noticeShort"] == (
+        f"{cause} 일정 편집 1건을 다시 얹었습니다 — 같은 비가동 1건은 내 값입니다"
+    )
+    assert (
+        "그 사이 들어온 비가동 1건은 호기 · 유형 · 시작일이 같아 내 값으로 남겼습니다"
+        in again["notice"]
+    )
+    events = _held().frames[2]
+    assert events["상세사유"].fillna("").tolist() == ["부품 교체", "내 것"]
+    assert cell_text(events["종료일"].iloc[1]) == "2026-10-05"
 
 
 def test_the_default_tab_follows_the_new_official_with_its_edits(world: Any) -> None:  # noqa: F811
