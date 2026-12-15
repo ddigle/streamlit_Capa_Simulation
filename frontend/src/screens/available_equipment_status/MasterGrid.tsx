@@ -30,6 +30,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { keepGridView, takeGridView, type GridView } from './gridCarry.ts'
 import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
 import { GridTip } from './GridTip.tsx'
+import { SelectionBand } from '../../ui/SelectionBand.tsx'
 
 // 줄 높이는 넉넉 단계(토큰 rowSteps.relaxed 34px — 아래 선 포함, UI-ACC-01). 머리는 두 줄 머리(「동 / 배치」)라 42px 그대로 —
 // 지금 grid.js ensureVisible headH 42 · cells.css .emg-head 42px(34 이면 첫 줄 글이 범위 띠에 닿는다).
@@ -617,7 +618,7 @@ export function MasterGrid(props: {
     // 글자 언어 ko — 지금 설비 마스터 표 부품 뿌리(grid.html <div class="emg" lang="ko">)와 같다(문서는 en).
     <div className="eqm-gridbox" lang="ko">
       {picked.length ? (
-        <SelectionBand
+        <PickedBand
           grid={grid}
           rows={picked}
           readOnly={readOnly}
@@ -913,7 +914,7 @@ const FOOT_LEGEND: readonly (readonly [string, string])[] = [
 ]
 
 /** 고른 줄 띠 — 「선택 n대 · 값 넣기 ▾ · 일정 밀기 ▾ · 선택 n대 지우기 · 선택 풀기」. 열람 등급은 편집 도구 없이 수 · 풀기만. */
-function SelectionBand(props: {
+function PickedBand(props: {
   grid: GridPayload
   rows: MasterRow[]
   readOnly: boolean
@@ -930,8 +931,7 @@ function SelectionBand(props: {
   const missing = rows.filter((row) => row.schedule === 'none')
   const stale = grid.lockReasons['stale']
   return (
-    <div className="eqm-band" data-testid="equipment_grid_selection">
-      <span className="eqm-band-count">선택 {rows.length.toLocaleString()}대</span>
+    <SelectionBand look="master" countText={`선택 ${rows.length.toLocaleString()}대`} clearLabel="선택 해제" onClear={props.onClear}>
       {!props.readOnly ? (
         <>
           <div className="eqm-pop">
@@ -973,10 +973,7 @@ function SelectionBand(props: {
           </button>
         </>
       ) : null}
-      <button type="button" className="capa-button capa-button-small capa-button-ghost" onClick={props.onClear}>
-        선택 해제
-      </button>
-    </div>
+    </SelectionBand>
   )
 }
 
