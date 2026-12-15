@@ -26,10 +26,16 @@ read-modify-write 지점이고, 두 사람이 같은 파일을 각자 갱신할 
 
 **세대 지킴 표지**(`KEEP_PREFIX`)는 포인터 밖의 작은 객체다. 키에 지킬 seq 와 기한이 실려 정리가
 목록 한 번으로 그 세대를 남긴다. 포인터 꼴은 그대로라 표지를 모르는 코드도 같은 버킷을 읽는다.
+
+**미게시 세대 사본**(`UNPUBLISHED_PREFIX`)도 포인터 밖의 작은 객체다. 스냅샷은 올렸는데 포인터를
+게시하지 못한 세대의 포인터 본문 · 까닭 · 그 세대가 담은 DB 이름을 든다 — 로컬 게시 상태 파일에만
+두면 디스크가 사라지는 서버에서 그 세대를 되찾을 길이 없다. 포인터 키 꼴이 아니라 HEAD 고르기 ·
+갈라짐 판정 · 받기 · 정리가 보지 않는다.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections import Counter
@@ -51,6 +57,10 @@ KEY_DIGITS: Final = 12
 HEAD_PREFIX: Final = "generations/heads/"
 # 세대 지킴 표지 자리. `HEAD_PREFIX` 밖이라 HEAD 고르기 · 갈라짐 판정 · 받기가 보지 않는다.
 KEEP_PREFIX: Final = "generations/keep/"
+# 미게시 세대 사본 자리. `HEAD_PREFIX` · `PRUNE_PREFIXES` · `KEEP_PREFIX` 밖이라 HEAD 고르기 ·
+# 갈라짐 판정 · 받기 · 정리가 보지 않는다 — 이 접두를 모르는 코드도 같은 버킷을 그대로 읽는다.
+UNPUBLISHED_PREFIX: Final = "generations/unpublished/"
+UNPUBLISHED_COPY_SCHEMA: Final = 1
 # 정리가 지울 수 있는 접두사의 전부. 접속 명단(`access/`)은 이 밖이라 어떤 경로로도 지우지 못한다.
 # 지킴 표지(`KEEP_PREFIX`)도 이 밖이다 — 정리는 그 목록을 읽기만 한다.
 PRUNE_PREFIXES: Final = (HEAD_PREFIX, "simulation/snapshots/", "equipment/snapshots/")
@@ -160,6 +170,19 @@ class Pointer:
 
 
 @dataclass(frozen=True)
+class UnpublishedCopy:
+    """버킷에 남긴 미게시 세대 하나(`unpublished_copy_from_json`). `own` 은 그 세대가 담은 변경의
+    DB 다 — 승격은 이 DB 의 멤버만 내 것으로 적는다(이어 적은 · 다시 떠서 올린 멤버는 번호로 못
+    가른다)."""
+
+    key: str
+    pointer: Pointer
+    pointer_json: str
+    reason: str
+    own: tuple[DatasetName, ...]
+
+
+@dataclass(frozen=True)
 class WriterMark:
     """어느 PC 가 앱을 켰는지 알리는 조언적 표시. 아무것도 막지 않는다."""
 
@@ -246,6 +269,60 @@ class PinMarker:
     until: date
     token: str
     key: str
+
+
+def unpublished_copy_key(pointer_json: str) -> str:
+    """미게시 세대 사본 키 — `<seq>__s<시뮬 멤버 seq>__e<설비 멤버 seq>__<본문 sha256 8자리>.json`
+    (seq 는 모두 12자리).
+
+    포인터 본문만으로 짓는다. 로컬 게시 상태 파일은 미게시 세대의 포인터 키(꼬리)를 들지 않으므로,
+    다음 회차가 사본이 있는지 볼 때도 같은 키를 다시 지을 수 있어야 한다. 멤버 seq 를 키에 실어 목록
+    한 번으로 어느 스냅샷을 가리키는지 안다(포인터 키와 같은 까닭).
+    """
+    pointer = pointer_from_json(pointer_json, pointer_key=UNPUBLISHED_PREFIX)
+    _require_sequence(pointer.seq)
+    digest = hashlib.sha256(pointer_json.encode("utf-8")).hexdigest()[:8]
+    return (
+        f"{UNPUBLISHED_PREFIX}{pointer.seq:0{KEY_DIGITS}d}"
+        f"__s{pointer.members['simulation'].seq:0{KEY_DIGITS}d}"
+        f"__e{pointer.members['equipment'].seq:0{KEY_DIGITS}d}__{digest}.json"
+    )
+
+
+def unpublished_copy_to_json(pointer_json: str, *, reason: str, own: Sequence[DatasetName]) -> str:
+    """미게시 세대 사본 본문. 포인터 본문은 글 그대로 싣는다 — 키의 지문이 그 글에서 나온다."""
+    payload = {
+        "schema": UNPUBLISHED_COPY_SCHEMA,
+        "reason": reason,
+        "own": sorted(own),
+        "pointer": pointer_json,
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=1, sort_keys=True)
+
+
+def unpublished_copy_from_json(text: str, *, key: str) -> UnpublishedCopy:
+    """미게시 세대 사본을 읽는다. 스키마 · 꼴이 다르거나 키가 본문과 맞지 않으면 거절한다."""
+    try:
+        payload: Any = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"미게시 세대 사본을 읽지 못했습니다: {key}") from exc
+    if not isinstance(payload, dict) or payload.get("schema") != UNPUBLISHED_COPY_SCHEMA:
+        raise ValueError(f"미게시 세대 사본 꼴이 아닙니다: {key}")
+    pointer_json = payload.get("pointer")
+    own = payload.get("own")
+    if not isinstance(pointer_json, str) or not isinstance(own, list):
+        raise ValueError(f"미게시 세대 사본 꼴이 아닙니다: {key}")
+    if any(name not in DATASET_NAMES for name in own):
+        raise ValueError(f"미게시 세대 사본의 DB 이름이 올바르지 않습니다: {key}")
+    if unpublished_copy_key(pointer_json) != key:
+        raise ValueError(f"미게시 세대 사본의 키가 본문과 맞지 않습니다: {key}")
+    return UnpublishedCopy(
+        key=key,
+        pointer=pointer_from_json(pointer_json, pointer_key=key),
+        pointer_json=pointer_json,
+        reason=str(payload.get("reason", "")),
+        own=tuple(name for name in DATASET_NAMES if name in own),
+    )
 
 
 def pin_marker_key(seq: int, *, until: date, token: str) -> str:

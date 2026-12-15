@@ -1,0 +1,337 @@
+# Purpose: 미게시 세대가 버킷 사본으로도 남고 사본이 판정 · 정리 · 회차 결과를 바꾸지 않는다.
+
+"""미게시 세대의 버킷 사본(`generations/unpublished/`).
+
+운영 서버는 디스크가 없다. 스냅샷은 올렸는데 포인터를 게시하지 못한 세대(남이 앞섬 · 갈라짐)가
+로컬 게시 상태 파일에만 있으면, 그 서버가 내려가는 순간 그 세대를 가리키는 것이 아무것도 남지
+않는다(올린 스냅샷은 고아로 남지만 어느 것이 그 세대인지 모른다). 그래서 미게시로 옮길 때 버킷에도
+사본을 남긴다.
+
+- 사본은 덤이다 — 못 올려도 회차 결과(멈춤 · 막힘)는 그대로이고, 막힌 동안 다시 판정마다 있는지 보고
+  없으면 다시 올린다. `dry_run` 은 올리지 않는다.
+- 담은 저장이 없는 펜스는 미게시로 옮기지 않으므로 사본도 없다.
+- 사본은 포인터 키 꼴이 아니라 HEAD 고르기 · 갈라짐 판정 · 받기가 보지 않고, 정리 접두 밖이라 하루
+  한 번 정리가 지우지 않는다. 고아를 지키는 기본 정리는 그 세대의 스냅샷도 지킨다.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from object_store_fakes import Failure, seed_pair
+from test_object_sync_engine import (
+    _another_writer_publishes,
+    _publish,
+    _save,
+    _state,
+    _wipe_disk,
+    rig,  # noqa: F401 — 임시 자리의 두 DB + 가짜 저장소 + 첫 세대
+)
+
+from capa_simulation import object_sync_engine as engine
+from capa_simulation.io.object_storage import ObjectStorageError
+from capa_simulation.object_sync_engine import PublishStop
+from capa_simulation.object_sync_worker import ObjectSyncWorker
+from capa_simulation.persistence import sync_state
+from capa_simulation.services import object_storage_manifest as manifest
+from capa_simulation.services.object_storage_manifest import PushDecision
+
+PREFIX = manifest.UNPUBLISHED_PREFIX
+
+
+def _park_on_a_moved_head(rig: SimpleNamespace) -> engine.PublishOutcome:  # noqa: F811
+    """스냅샷을 올린 뒤 남이 먼저 세대를 낸다 — 포인터를 게시하지 않고 미게시로 남는다."""
+    _save(rig)
+    moved: list[str] = []
+
+    def move_after_snapshot(operation: str, key: str) -> None:
+        if operation == "list-objects-v2" and rig.store.puts("simulation/snapshots/000000000002"):
+            if not moved:
+                moved.append(_another_writer_publishes(rig))
+
+    rig.store.before = move_after_snapshot
+    outcome = _publish(rig)
+    rig.store.before = None
+    assert outcome.stop is PublishStop.REMOTE_MOVED
+    return outcome
+
+
+def _copy(rig: SimpleNamespace) -> manifest.UnpublishedCopy:  # noqa: F811
+    (key,) = rig.store.keys(PREFIX)
+    return manifest.unpublished_copy_from_json(rig.store.objects[key].decode("utf-8"), key=key)
+
+
+def test_a_generation_parked_on_a_moved_head_leaves_its_copy_in_the_bucket(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    outcome = _park_on_a_moved_head(rig)
+
+    parked = _state(rig).unpublished
+    assert parked is not None
+    copy = _copy(rig)
+    assert outcome.unpublished_copy == engine.ParkedCopy(key=copy.key, stored=True)
+    assert copy.reason == engine.UNPUBLISHED_MOVED
+    assert copy.own == ("simulation",)
+    assert copy.pointer_json == parked.pointer_json
+    assert copy.pointer.members["simulation"].seq == 2
+    assert copy.pointer.members["simulation"].snapshot_key in rig.store.objects
+    # 1.0 꼴 포인터 키도 지킴 표지도 아니다 — 다음 받기 · 정리가 보지 않는다.
+    assert manifest.select_head_key([copy.key]) is None
+    assert manifest.read_pin_markers([copy.key]) == ()
+
+
+def test_a_fork_found_after_the_pointer_leaves_its_copy_too(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    _save(rig)
+
+    def fork_on_pointer(operation: str, key: str) -> None:
+        if operation == "put-object" and key.startswith(manifest.HEAD_PREFIX):
+            _another_writer_publishes(rig)
+
+    rig.store.before = fork_on_pointer
+    outcome = _publish(rig)
+    rig.store.before = None
+
+    assert outcome.stop is PublishStop.FORKED
+    assert outcome.unpublished_copy is not None and outcome.unpublished_copy.stored
+    assert _copy(rig).reason == engine.UNPUBLISHED_FORKED
+
+
+def test_a_failed_copy_keeps_the_parked_outcome_and_the_blocked_recheck_puts_it(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """사본을 못 올려도 미게시는 로컬에 그대로이고 회차는 지금처럼 멈춤이다. 다음 판정이 올린다."""
+    rig.store.failures.append(Failure("put-object", PREFIX, times=3))
+
+    outcome = _park_on_a_moved_head(rig)
+
+    assert outcome.unpublished_copy is not None
+    assert outcome.unpublished_copy.stored is False
+    assert outcome.unpublished_copy.failure == manifest.FAILURE_TIMEOUT
+    assert _state(rig).unpublished is not None
+    assert rig.store.keys(PREFIX) == []
+
+    recheck = _publish(rig)
+
+    assert recheck.decision is PushDecision.BLOCKED_UNPUBLISHED
+    assert recheck.unpublished_copy is not None and recheck.unpublished_copy.stored
+    assert rig.store.keys(PREFIX) == [recheck.unpublished_copy.key]
+
+
+def test_a_copy_already_there_is_not_written_again_and_one_removed_by_hand_comes_back(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    first = _park_on_a_moved_head(rig).unpublished_copy
+    assert first is not None
+    rig.store.calls.clear()
+
+    again = _publish(rig)
+
+    assert again.unpublished_copy == first
+    assert rig.store.puts(PREFIX) == []
+
+    del rig.store.objects[first.key]
+    restored = _publish(rig)
+
+    assert restored.unpublished_copy == first
+    assert rig.store.keys(PREFIX) == [first.key]
+
+
+def test_an_unclear_head_check_writes_the_same_bytes_again(rig: SimpleNamespace) -> None:  # noqa: F811
+    first = _park_on_a_moved_head(rig).unpublished_copy
+    assert first is not None
+    before = rig.store.objects[first.key]
+    rig.store.failures.append(Failure("head-object", PREFIX, times=3))
+
+    recheck = _publish(rig)
+
+    assert recheck.unpublished_copy == first
+    assert rig.store.objects[first.key] == before
+
+
+def test_a_dry_run_never_writes_the_copy(rig: SimpleNamespace) -> None:  # noqa: F811
+    first = _park_on_a_moved_head(rig).unpublished_copy
+    assert first is not None
+    del rig.store.objects[first.key]
+
+    outcome = engine.publish_generation(
+        rig.client, rig.paths, exporter=rig.exporter, origin="app", note="앱 저장", dry_run=True
+    )
+
+    assert outcome.decision is PushDecision.BLOCKED_UNPUBLISHED
+    assert outcome.unpublished_copy is None
+    assert rig.store.keys(PREFIX) == []
+
+
+def test_nothing_parked_means_no_copy_and_no_extra_call(rig: SimpleNamespace) -> None:  # noqa: F811
+    _save(rig)
+    rig.store.calls.clear()
+
+    outcome = _publish(rig)
+
+    assert outcome.published and outcome.unpublished_copy is None
+    assert not [key for _op, key in rig.store.operations() if key.startswith(PREFIX)]
+
+
+def test_a_dropped_fence_leaves_no_copy(rig: SimpleNamespace) -> None:  # noqa: F811
+    """펜스는 담은 저장이 없어 미게시로 옮기지 않는다 — 사본도 없다."""
+    _wipe_disk(rig)
+    rig.store.failures.append(Failure("put-object", manifest.HEAD_PREFIX, stored=False))
+    assert not engine.boot_pull(rig.client, rig.paths).ok
+    rig.store.failures.clear()
+    _another_writer_publishes(rig)
+
+    assert engine.boot_pull(rig.client, rig.paths).ok
+    assert rig.store.keys(PREFIX) == []
+
+
+def test_a_generation_parked_at_boot_leaves_its_copy(rig: SimpleNamespace) -> None:  # noqa: F811
+    """같은 디스크로 다시 뜬 자리 — 앞 회차가 답을 못 받은 포인터를 시작 받기가 미게시로 옮긴다."""
+    _save(rig)
+    rig.store.failures.append(Failure("put-object", manifest.HEAD_PREFIX, stored=False))
+    with pytest.raises(ObjectStorageError):
+        _publish(rig)
+    rig.store.failures.clear()
+    _another_writer_publishes(rig)
+
+    outcome = engine.boot_pull(rig.client, rig.paths)
+
+    assert outcome.kind == manifest.FAILURE_DIVERGED
+    assert _copy(rig).own == ("simulation",)
+
+
+def test_a_failed_copy_at_boot_does_not_change_the_boot_outcome(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    _save(rig)
+    rig.store.failures.append(Failure("put-object", manifest.HEAD_PREFIX, stored=False))
+    with pytest.raises(ObjectStorageError):
+        _publish(rig)
+    rig.store.failures.clear()
+    _another_writer_publishes(rig)
+    rig.store.failures.append(Failure("put-object", PREFIX, times=3))
+
+    outcome = engine.boot_pull(rig.client, rig.paths)
+
+    assert outcome.kind == manifest.FAILURE_DIVERGED
+    assert _state(rig).unpublished is not None
+    assert rig.store.keys(PREFIX) == []
+
+
+def test_the_copy_is_invisible_to_the_head_and_survives_the_daily_prune(
+    rig: SimpleNamespace,  # noqa: F811
+) -> None:
+    """하루 한 번 정리(기본 — 고아는 지킴)는 사본을 나열 · 삭제하지 않고 그 세대의 스냅샷도
+    남긴다."""
+    copy = _park_on_a_moved_head(rig).unpublished_copy
+    assert copy is not None
+    head = rig.store.pointer_keys()[0]
+    assert engine.read_remote_head(rig.client).head_key == head
+    assert engine.read_remote_head(rig.client).forked == ()
+    for _ in range(6):
+        _another_writer_publishes(rig)
+    for key in rig.store.keys():
+        rig.store.modified[key] = "2026-10-01T00:00:00+00:00"
+    rig.store.modified[rig.store.pointer_keys()[0]] = rig.store.now
+    parked = _copy(rig).pointer.members["simulation"].snapshot_key
+    rig.store.calls.clear()
+
+    engine.prune(rig.client)
+
+    assert not [key for _op, key in rig.store.operations() if key.startswith(PREFIX)]
+    assert rig.store.keys(PREFIX) == [copy.key]
+    assert parked in rig.store.objects
+
+
+def test_the_copy_body_names_the_databases_the_generation_holds() -> None:
+    pointer = manifest.next_pointer(
+        None,
+        members={
+            name: manifest.Member(
+                seq=1,
+                snapshot_key=f"{name}/snapshots/000000000001__20261107T000000Z__abcdef01.duckdb",
+                sha256="ab" * 32,
+                md5_base64="",
+                size_bytes=10,
+                source_db_bytes=10,
+                migration_version=1,
+            )
+            for name in manifest.DATASET_NAMES
+        },
+        origin="app",
+        token="abcdef01",
+        app_version="demo",
+        author="demo@pc",
+        created_at_utc="2026-11-07T00:00:00Z",
+        note="",
+    )
+    pointer_json = manifest.pointer_to_json(pointer)
+    key = manifest.unpublished_copy_key(pointer_json)
+    body = manifest.unpublished_copy_to_json(pointer_json, reason="moved", own=("equipment",))
+
+    assert key.startswith(PREFIX)
+    assert key == manifest.unpublished_copy_key(pointer_json)
+    assert key.removeprefix(PREFIX).startswith("000000000001__s000000000001__e000000000001__")
+    assert json.loads(body)["own"] == ["equipment"]
+    read = manifest.unpublished_copy_from_json(body, key=key)
+    assert read.own == ("equipment",) and read.pointer.members == pointer.members
+    with pytest.raises(ValueError):
+        manifest.unpublished_copy_from_json(body, key=key.replace(PREFIX, PREFIX + "x"))
+    with pytest.raises(ValueError):
+        manifest.unpublished_copy_from_json(body.replace('"equipment"', '"other"'), key=key)
+
+
+def test_the_copy_prefix_is_outside_every_prefix_the_engine_lists_or_deletes() -> None:
+    assert not PREFIX.startswith(manifest.HEAD_PREFIX)
+    assert not PREFIX.startswith(manifest.KEEP_PREFIX)
+    assert not any(PREFIX.startswith(prefix) for prefix in manifest.PRUNE_PREFIXES)
+    assert not any(prefix.startswith(PREFIX) for prefix in manifest.PRUNE_PREFIXES)
+
+
+@pytest.mark.parametrize("stored", [True, False])
+def test_the_worker_still_blocks_and_logs_only_a_copy_it_could_not_leave(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, stored: bool
+) -> None:
+    """일꾼은 사본 결과로 막힘 판정을 바꾸지 않는다. 못 남긴 사본만 서버 로그 한 줄(갈래
+    낱말)이다."""
+    from test_object_sync_worker import FakeClock, FakeEngine
+
+    sync_state.clear_all()
+    clock = FakeClock()
+    monkeypatch.setattr(sync_state, "_monotonic", clock)
+    paths = seed_pair(tmp_path)
+    sync_state.enable(paths.registry)
+    for name, path in paths.databases.items():
+        sync_state.adopt_clean(path, dataset=name)
+    fake = FakeEngine(paths)
+    worker = ObjectSyncWorker(fake, clock=clock)
+    try:
+        worker.tick()
+        copy = engine.ParkedCopy(
+            key=f"{PREFIX}x.json",
+            stored=stored,
+            failure=None if stored else manifest.FAILURE_TIMEOUT,
+        )
+        fake.results.append(
+            engine.PublishOutcome(
+                decision=PushDecision.PUBLISH,
+                stop=PublishStop.REMOTE_MOVED,
+                unpublished_copy=copy,
+            )
+        )
+        sync_state.request_upload()
+        with caplog.at_level(logging.WARNING, logger="capa_simulation.object_sync_worker"):
+            worker.tick()
+    finally:
+        sync_state.clear_all()
+
+    assert worker.status().blocked == PushDecision.BLOCKED_UNPUBLISHED.value
+    lines = [
+        record.getMessage() for record in caplog.records if "미게시 세대" in record.getMessage()
+    ]
+    assert lines == ([] if stored else ["미게시 세대를 버킷에 남기지 못했습니다 — timeout"])

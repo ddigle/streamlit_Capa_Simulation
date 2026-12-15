@@ -23,6 +23,11 @@
 들어갔는데 답이 끊겼으면 `pending` 이 그 사실을 들고 있어 다음 회차가 자기 포인터를 남의 것으로
 읽지 않는다.
 
+게시하지 못한 세대(미게시)는 로컬 게시 상태 파일에 더해 버킷 `generations/unpublished/` 에도 사본을
+남긴다(`_keep_unpublished_copy`). 디스크가 사라지는 서버에서는 로컬 파일만으로 그 세대를 되찾지
+못한다. 사본은 덤이다 — 못 올려도 회차 결과는 그대로이고, 막힌 동안의 다시 판정(일꾼 300초)마다
+있는지 보고 없으면 다시 올린다.
+
 print 도 종료 코드도 내지 않는다. 결과를 값으로 돌려주고, 사람이 읽을 글은 부르는 쪽이 그 결과로
 찍는다. 진행 중에 찍어야 하는 줄(스냅샷을 떴다·올렸다)은 `report` 로 구조화된 사건을 넘긴다.
 Streamlit 을 import 하지 않고 `subprocess` 도 직접 부르지 않는다 — 앱의 `subprocess` 자리는
@@ -207,6 +212,16 @@ Report: TypeAlias = Callable[[PublishProgress], None]
 
 
 @dataclass(frozen=True)
+class ParkedCopy:
+    """미게시 세대를 버킷에 남긴 결과. `stored` 면 이 회차에 올렸거나 이미 있음을 봤다. 못 올렸으면
+    `failure` 가 실패 갈래 낱말이다(서버 글은 싣지 않는다)."""
+
+    key: str
+    stored: bool
+    failure: str | None = None
+
+
+@dataclass(frozen=True)
 class PublishOutcome:
     """회차 하나의 결과."""
 
@@ -229,6 +244,8 @@ class PublishOutcome:
     # 바뀌지 않았는데 앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 뜨기로 한 DB(올렸으면
     # `uploaded` 에도 든다).
     restored: tuple[DatasetName, ...] = ()
+    # 이 회차가 끝날 때 미게시 세대가 있으면 그 버킷 사본을 남긴 결과(`dry_run` 은 늘 None).
+    unpublished_copy: ParkedCopy | None = None
 
     @property
     def seq(self) -> int | None:
@@ -281,6 +298,33 @@ def _park_pending(paths: SyncPaths, state: GenerationState, reason: str) -> Gene
     updated = replace(state, pending=None, unpublished=unpublished)
     sync_state.write_generation(paths.generation, updated)
     return updated
+
+
+def _keep_unpublished_copy(
+    client: ObjectStorageClient, state: GenerationState, *, scratch_dir: Path
+) -> ParkedCopy | None:
+    """미게시 세대가 있으면 버킷 사본(`generations/unpublished/`)이 있는지 보고 없으면 올린다.
+
+    예외를 내지 않는다 — 로컬 미게시가 정본이고 사본은 덤이다. 확인이 애매하면(없는 객체에 403 을
+    주는 저장소 등) 같은 바이트를 다시 올린다. 펜스는 미게시로 옮기지 않으므로 사본도 없다.
+    """
+    parked = state.unpublished
+    if parked is None:
+        return None
+    key = manifest.unpublished_copy_key(parked.pointer_json)
+    try:
+        if client.head(key) is not None:
+            return ParkedCopy(key=key, stored=True)
+    except (ObjectStorageError, ValueError):
+        pass
+    body = manifest.unpublished_copy_to_json(
+        parked.pointer_json, reason=parked.reason, own=tuple(parked.observed)
+    )
+    try:
+        client.put_text(key, body, scratch_dir=scratch_dir)
+    except (ObjectStorageError, OSError) as exc:
+        return ParkedCopy(key=key, stored=False, failure=classify_failure(exc))
+    return ParkedCopy(key=key, stored=True)
 
 
 def _settle_pending(
@@ -390,6 +434,9 @@ def publish_generation(
             head_seq=remote.head_seq,
             settled=settled,
             elapsed_seconds=_since(started),
+            unpublished_copy=(
+                None if dry_run else _keep_unpublished_copy(client, state, scratch_dir=scratch)
+            ),
         )
     parent = _base_pointer(state)
     if parent is None:
@@ -413,6 +460,12 @@ def publish_generation(
         scratch=scratch,
         started=started,
     )
+    if outcome.stop is PublishStop.REMOTE_MOVED or outcome.stop is PublishStop.FORKED:
+        parked = sync_state.read_generation(paths.generation)
+        outcome = replace(
+            outcome,
+            unpublished_copy=_keep_unpublished_copy(client, parked, scratch_dir=scratch),
+        )
     return replace(outcome, settled=settled)
 
 
@@ -455,6 +508,11 @@ def init_generation(
             head_seq=remote.head_seq,
             settled=settled,
             elapsed_seconds=_since(started),
+            unpublished_copy=(
+                _keep_unpublished_copy(client, state, scratch_dir=scratch)
+                if settle is _Settle.PARKED
+                else None
+            ),
         )
     outcome = _publish_members(
         client,
@@ -1023,6 +1081,8 @@ def _boot_once(
         )
         if settle is _Settle.UNCONFIRMED:
             return None
+        if settle is _Settle.PARKED:
+            _keep_unpublished_copy(client, state, scratch_dir=scratch)
     decision = manifest.decide_boot(
         head_key=remote.head_key,
         forked=bool(remote.forked),
