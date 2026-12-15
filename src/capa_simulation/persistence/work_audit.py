@@ -260,6 +260,20 @@ def rows_of(argument: str, *, claimed: str | None = None) -> Describe:
     return describe
 
 
+def manual_downtime_save(args: Mapping[str, Any], result: Any) -> WorkNote:
+    """한 설비 시나리오의 입력 비가동 저장 — 새 일정 리비전과 이 저장이 낸 공식 발행 번호(없으면
+    싣지 않음)까지. 실무자부터라 그 사람의 저장이 공식 발행을 냈는지를 이 줄로 가른다."""
+    return WorkNote(
+        tgt=_target("equipment_scenario", args.get("equipment_scenario_id")),
+        det={
+            "rows": _rows(args.get("edited")),
+            "schedule_revision": _text(_get(result, "schedule", "schedule_revision_id")),
+            "release_no": _get(result, "release_no"),
+        },
+        claimed=_text(args.get("saved_by")),
+    )
+
+
 def shortening_filter(field: str, rows_argument: str | None = None) -> Describe:
     """필요 단축 공용 기본 조회 조건 저장 — 바꾼 칸(기간 · 공정)과 공정 수만(값 없이)."""
 

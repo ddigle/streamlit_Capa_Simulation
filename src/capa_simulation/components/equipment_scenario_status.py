@@ -340,7 +340,8 @@ def equipment_status_badge(session: EquipmentSession, *, unsaved: bool) -> str:
 
     미저장이면서 낡았으면 둘을 한 배지에 잇는다(「미저장 변경 · 최신 r5 있음」) — 미저장이 먼저라
     낡음이 가려지면 그 편집을 저장하려 할 때에야 남이 먼저 저장해 거절된다는 것을 안다(공식 발행
-    쌍이어도 낡으면 저장은 같은 까닭으로 거절된다)."""
+    쌍이어도 낡으면 저장은 같은 까닭으로 거절된다). 낡음은 일정이나 입력 비가동이 다른 더 새
+    리비전이 있다는 뜻이다(`EquipmentSession.newer`)."""
     if unsaved:
         return f":orange-badge[{unsaved_status(session)}]"
     if session.scenario is None:
@@ -349,7 +350,7 @@ def equipment_status_badge(session: EquipmentSession, *, unsaved: bool) -> str:
         return f":red-badge[{UNMERGED_STATUS}]"
     if session.is_official_pair and session.release_no is not None:
         return f":green-badge[공식 v{session.release_no}]"
-    if session.stale and session.latest_revision_no is not None:
+    if session.newer and session.latest_revision_no is not None:
         return f":orange-badge[{STATUS_NEWER.format(revision_no=session.latest_revision_no)}]"
     if session.layout_differs:
         return f":violet-badge[{LAYOUT_BADGE}]"
@@ -359,7 +360,7 @@ def equipment_status_badge(session: EquipmentSession, *, unsaved: bool) -> str:
 def unsaved_status(session: EquipmentSession) -> str:
     """미저장 배지 글 — 낡은 세션이면 「미저장 변경 · 최신 rM 있음」, 아니면 「미저장 변경」.
     머리 띠 꼬리(`equipment_header_suffix`)도 라벨 dict 로 같은 글을 낸다."""
-    if session.stale and session.latest_revision_no is not None:
+    if session.newer and session.latest_revision_no is not None:
         return f"{STATUS_UNSAVED} · {STATUS_NEWER.format(revision_no=session.latest_revision_no)}"
     return STATUS_UNSAVED
 

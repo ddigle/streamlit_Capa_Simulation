@@ -713,3 +713,34 @@ def test_window_check_memos_without_a_draft_go_with_the_closed_tab(space_world: 
     assert ("", TAB) not in draft_life.BOOK.tabs
     assert ("", TAB) not in STORE._sheet_memos
     assert ("", OTHER) in STORE._sheet_memos
+
+
+def test_a_manual_downtime_release_by_someone_else_leaves_an_equipment_edit_in_place(
+    world: Any,
+) -> None:
+    """쌍 없이(새 세션 기본값) 고친 탭 — 남의 입력 비가동 저장이 공식 발행을 내 기본값이 옮아도 설비
+    편집본을 다시 세우지 않고(EQ-05 없음) 옛 쌍에 묶지도 않는다. 그 편집은 그대로 저장되고 새
+    리비전이 남이 저장한 입력 비가동을 잇는다."""
+    app, repository, _clock = world
+    opened = _master_edit(app, None)
+    cell = ("Process-A", 202608)
+    saved = repository.save_schedule_manual_downtime(
+        OPERATIONS, {cell: 2.0}, processes=[cell[0]], months=[cell[1]], expected_hash=None
+    )
+    assert saved is not None and saved.release_no is not None
+    clear_equipment_scenario_cache()
+
+    assert _status(app)["drafts"]["equipment_pair"] is None
+    again = _ok(app, "POST", "/equipment/drafts")
+    assert (again["draft_id"], again["created"]) == (opened["draft_id"], False)
+    assert again["summary"]["cells"] == 1 and not again.get("discarded")
+    reply = _ok(
+        app,
+        "PUT",
+        f"/equipment/drafts/{opened['draft_id']}/save",
+        {"note": "담당자", "saved_by": None},
+    )
+
+    assert "저장" in json.dumps(reply, ensure_ascii=False)
+    latest = repository.list_schedule_revisions(OPERATIONS)[0]
+    assert repository.load_schedule_manual_downtime(latest.schedule_revision_id) == ((*cell, 2.0),)

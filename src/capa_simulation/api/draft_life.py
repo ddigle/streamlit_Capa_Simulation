@@ -474,6 +474,23 @@ def _default_selection() -> Pair | None:
         return None
 
 
+def _same_schedule(pair: Pair, default: Pair | None) -> bool:
+    """옮은 기본값이 `pair` 와 일정 쪽 내용이 같은가 — 그 사이 공식 발행이 입력 비가동만 바꾼 것이면
+    설비 편집본은 새 기본값에서도 같은 저장본 위의 고침이다(쌍 토큰이 같다). 설비 DB 를 못 열면
+    아니다."""
+    if default is None or pair[0] != default[0] or pair[1] is None or default[1] is None:
+        return False
+    from capa_simulation.api import space_editor
+    from capa_simulation.persistence.equipment_cache import get_equipment_repository
+
+    try:
+        repository = get_equipment_repository(str(space_editor.equipment_database()))
+        found = [repository.schedule_revision_summary(item) for item in (pair[1], default[1])]
+    except Exception:  # noqa: BLE001 — 판정 못 하면 그 편집이 선 쌍으로 읽는다.
+        return False
+    return None not in found and len({item.content_id for item in found if item is not None}) == 1
+
+
 def _default_pin(user: str, tab: str) -> Pair | None:
     """쌍 머리 없는 고침이 선 쌍 — 그 탭 설비 편집본을 세운 기본값(시나리오, 일정 리비전). 저장 안
     한 설비 편집이 있을 때만이다(제 저장 뒤 FAB 대기분만 남긴 편집본은 옛 저장본을 든 채라 그 쌍을
@@ -490,8 +507,8 @@ def _default_pin(user: str, tab: str) -> Pair | None:
 
 def _resume_pair(key: Key) -> tuple[Pair | None, bool]:
     """그 탭이 이어 쓸 설비 시나리오 쌍 — 마지막 설비 고침의 쌍이 기본값이 아니고 저장 안 한 설비
-    편집이 아직 있을 때만(쌍 머리 없이 고친 쌍은 기본값이 옮았을 때만). 없어졌으면 쌍 기록을
-    지운다(다음 요청이 다시 보지 않게). 둘째 값은 쌍 머리 없는 고침에서 적은 쌍인가."""
+    편집이 아직 있을 때만(쌍 머리 없이 고친 쌍은 기본값이 다른 일정으로 옮았을 때만). 없어졌으면 쌍
+    기록을 지운다(다음 요청이 다시 보지 않게). 둘째 값은 쌍 머리 없는 고침에서 적은 쌍인가."""
     with BOOK.lock:
         entry = BOOK.tabs.get(key)
         pair = None if entry is None else entry.pair
@@ -499,8 +516,10 @@ def _resume_pair(key: Key) -> tuple[Pair | None, bool]:
     if pair is None:
         return None, False
     if _equipment_work(*key):
-        if from_default and pair == _default_selection():
-            return None, False
+        if from_default:
+            default = _default_selection()
+            if pair == default or _same_schedule(pair, default):
+                return None, False
         return pair, from_default
     with BOOK.lock:
         if entry is not None and entry.pair == pair:

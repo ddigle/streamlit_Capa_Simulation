@@ -428,6 +428,9 @@ class ScheduleRestorePreview:
     `current_effective_layout_digest` — 빈 차이는 None). 정규화는 층 현행값을 보므로 확인 재료
     캐시는 불변 리비전 id 셋에 층 현행값 쓰기 세대를 더한다(공식 발행 확인과 같다). 「공식
     시나리오라 배치 차이를 버림」 은 바뀌는 입력이라 캐시 밖에서 붙인다(`restore_writes_nothing`).
+
+    입력 비가동(설비 0039): `manual_changed_cells` 는 지금 최신과 고른 리비전의 값이 다른 (공정, 달)
+    수다 — 되돌리면 고른 리비전의 값이 선다.
     """
 
     changed_units: int = 0
@@ -450,6 +453,12 @@ class ScheduleRestorePreview:
     restored_layout_label_rows: int = 0
     restored_layout_digest: str | None = None
     current_effective_layout_digest: str | None = None
+    manual_changed_cells: int = 0
+
+    @property
+    def schedule_same(self) -> bool:
+        """일정·비가동·입력 비가동이 모두 같다(배치는 따로 본다)."""
+        return self.changed_units == 0 and self.manual_changed_cells == 0
 
     @property
     def layout_identical(self) -> bool:
@@ -466,20 +475,21 @@ class ScheduleRestorePreview:
 
     @property
     def identical(self) -> bool:
-        """일정·비가동이 모든 호기에서 같고 배치 차이도 같다(역할을 모르는 값 — 되돌리기가 쓸지는
-        `restore_writes_nothing` 이 역할과 함께 정한다)."""
-        return self.changed_units == 0 and self.layout_identical
+        """일정·비가동이 모든 호기에서 같고 입력 비가동·배치 차이도 같다(역할을 모르는 값 —
+        되돌리기가 쓸지는 `restore_writes_nothing` 이 역할과 함께 정한다)."""
+        return self.schedule_same and self.layout_identical
 
 
 def restore_writes_nothing(preview: ScheduleRestorePreview, *, official_scenario: bool) -> bool:
     """「이 리비전으로 되돌리기」 가 새 리비전을 만들지 않는가 — 확인 화면(단추를 세울지)과 저장소
     (쓰기 잠금 안의 판정)가 **같이** 쓴다(설계 6-6 — 확인 글과 실제 쓰기가 갈리지 않게).
 
-    공식 설비 시나리오로 되돌리면 그 리비전의 배치 차이는 버리므로(I2) 일정·비가동만 보고, 가정
+    공식 설비 시나리오로 되돌리면 그 리비전의 배치 차이는 버리므로(I2) 일정·비가동·입력 비가동만
+    보고, 가정
     시나리오면 되돌리기가 쓸 차이(정규화 — 그 뒤 지운 호기·공식과 같아진 행이 빠진다)가 지금 최신의
     차이와 같아야 쓸 것이 없다(`restored_layout_same` — 원시 지문만 보면 지운 호기의 차이 때문에
     바뀐 것이 없는 리비전을 만든다). 역할은 바뀌는 입력이라 확인 재료 캐시 밖에서 넘긴다."""
-    return preview.changed_units == 0 and (official_scenario or preview.restored_layout_same)
+    return preview.schedule_same and (official_scenario or preview.restored_layout_same)
 
 
 def schedule_restore_preview(

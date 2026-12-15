@@ -2,12 +2,14 @@
 
 """입력 비가동 대수 — 호기에 잇지 않고 공정 × 달로 넣는 비가동(2026-10-27 사용자 결정).
 
-저장은 설비 DB 의 `equipment_ops.manual_downtime_profile`·`manual_downtime`·`manual_downtime_save`
-(설비 `0032`)이고 SQL 은 `persistence/manual_downtime_store.py` 가 갖는다. 이 모듈은 Streamlit·DB 를
-모르는 규칙만 둔다.
+저장은 설비 시나리오 **일정 리비전이 소유하는 칸**(설비 `0039`
+`equipment_schedule_manual_downtime`)이고 SQL 은 `persistence/manual_downtime_store.py` 가 갖는다.
+이 모듈은 Streamlit·DB 를 모르는 규칙만 둔다.
 
-- **공용 프로필 하나**다 — 모든 설비 시나리오가 같이 쓴다(결정 2). 시나리오별로 두는 것은
-  다음 몫이다.
+- **설비 시나리오마다 따로**다 — 일정 리비전이 일정·비가동·배치 차이와 함께 들고, 저장은 그
+  시나리오 최신 위의 새 리비전이다. 복제·되돌리기·공식 지정은 리비전을 따라간다.
+- **겹친 저장은 값으로 가른다** — 편집을 시작할 때 본 칸의 지문(`manual_downtime_hash`)이 그
+  시나리오 최신의 지문과 같으면 그 사이 남이 일정을 저장했어도 받는다.
 - **값은 환산 대수**이고 소수를 받는다(0 이상). 빈칸은 0 이고 0 칸은 저장하지 않는다(행 없음 = 0).
   공정은 원본 공정명(설비 마스터 `공정소분류` = 시나리오 `공정`), 달은 `YYYYMM` 생산월(Cut-off W/D
   월 — 공정 Capa 상세와 같은 달)이다. 표시명(Proc Rename)은 닿지 않는다.

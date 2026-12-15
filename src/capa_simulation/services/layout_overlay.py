@@ -70,7 +70,8 @@ LAYOUT_ROLES: Final = ("official", "overlay")
 # 리비전이거나 0031 을 모르는 코드가 쓴 리비전이다.
 EMPTY_LAYOUT_DIGEST: Final = "empty"
 # 일정 리비전 출처(`origin`)의 허용값 — 0027 DDL 주석의 다섯에 「배치 차이 모두 지우기」·공식 발행
-# 정리(`layout_clear`)를 더한다. DuckDB 는 CHECK 를 고칠 수 없어 서비스가 본다.
+# 정리(`layout_clear`)와 입력 비가동 저장(`manual` — 일정·비가동·배치 차이는 바로 앞 리비전
+# 그대로)을 더한다. DuckDB 는 CHECK 를 고칠 수 없어 서비스가 본다.
 SCHEDULE_REVISION_ORIGINS: Final = (
     "legacy",
     "save",
@@ -78,6 +79,7 @@ SCHEDULE_REVISION_ORIGINS: Final = (
     "propagate",
     "restore",
     "layout_clear",
+    "manual",
 )
 _UNKNOWN_FLOOR: Final = "미정"
 

@@ -1491,3 +1491,66 @@ def test_a_hypothetical_popup_save_publishes_only_when_it_reaches_the_official(
     after = repository.latest_equipment_release()
     assert after is not None
     assert after.release_no == before.release_no + (1 if downtime else 0)
+
+
+def _manual(repository: DuckDBEquipmentRepository, scenario_id: str, units: float) -> str:
+    """입력 비가동만 바꾼 새 리비전 하나 — 그 id."""
+    saved = repository.save_schedule_manual_downtime(
+        scenario_id,
+        {("Process-A", 202608): units},
+        processes=["Process-A"],
+        months=[202608],
+        expected_hash=None,
+    )
+    assert saved is not None
+    return saved.schedule.schedule_revision_id
+
+
+def test_a_manual_downtime_release_keeps_the_session_official(tmp_path: Path) -> None:
+    """공식을 보던 세션 — 남이 입력 비가동만 저장해 공식 번호가 올라도 그 발행 쌍으로
+    따라가고(기준선 저장이 막히지 않는다) 토큰이 같아 편집본이 산다."""
+    repository = _seeded(tmp_path)
+    app = _app(repository).run()
+    before = _seen(app)
+    newest = _manual(repository, OPERATIONS, 2.0)
+
+    after = _seen(app.run())
+
+    assert (after["revision_no"], after["latest_no"], after["release_no"]) == (2, 2, 2)
+    assert after["official_pair"] and not after["stale"]
+    assert after["token"] == before["token"]
+    assert app.session_state[SELECTION_KEY]["schedule_revision_id"] == newest
+
+
+def test_a_manual_downtime_save_does_not_lock_the_schedule_of_an_assumption(
+    tmp_path: Path,
+) -> None:
+    """가정 시나리오에 고정한 세션 — 남의 입력 비가동 저장은 일정 칸을 잠그지 않고(낡음 아님), 값이
+    다른 더 새 리비전이 있다는 것은 배지가 말한다. 남의 일정 저장은 지금처럼 낡음이다."""
+    from capa_simulation.api.equipment_scenarios import open_session
+
+    repository = _seeded(tmp_path)
+    clone = _clone(repository)
+    pair = (clone.equipment_scenario_id, clone.latest_schedule_revision_id)
+    database = str(repository.database_path)
+    _manual(repository, clone.equipment_scenario_id, 2.0)
+
+    session = open_session(database, pair)
+
+    assert (session.stale, session.manual_stale, session.newer) == (False, True, True)
+    basis = session.save_basis()
+    assert basis is not None and not basis.stale
+    assert "최신 r2 있음" in equipment_status_badge(session, unsaved=False)
+    # 일정만 저장하면 반대다 — 그 사이 입력 비가동이 되돌아와 지문이 같으면 Preference 는 열려 있다.
+    _manual(repository, clone.equipment_scenario_id, 0.0)
+    current = _session(repository, clone.equipment_scenario_id)
+    repository.save_equipment(
+        _request(
+            current,
+            clone.equipment_scenario_id,
+            equipment=_set(current.equipment, "EQ-01", "Qual일정", "2026-08-20"),
+        )
+    )
+    clear_equipment_repository()
+    session = open_session(database, pair)
+    assert (session.stale, session.manual_stale) == (True, False)

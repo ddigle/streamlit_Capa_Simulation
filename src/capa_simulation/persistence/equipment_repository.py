@@ -54,6 +54,7 @@ from capa_simulation.persistence.floor_state_store import (
 from capa_simulation.persistence.manual_downtime_store import (
     read_manual_downtime,
     read_manual_downtime_saves,
+    read_schedule_manual,
     write_manual_downtime,
 )
 from capa_simulation.persistence.shortening_baseline_store import (
@@ -202,6 +203,9 @@ from capa_simulation.services.layout_overlay import (
 from capa_simulation.services.manual_downtime import (
     ManualDowntime,
     ManualDowntimeSave,
+    ManualRow,
+    changed_cell_count,
+    manual_downtime_hash,
     merge_visible_cells,
 )
 from capa_simulation.services.process_cutoff import (
@@ -295,6 +299,11 @@ class EquipmentScheduleRevisionSummary:
     `layout_hash`(0031 뒤 코드가 늘 적는다 — NULL 은 이관·옛 코드 리비전)로 싣는다. 실효(공식과
     실제로 다른 것)는 그 리비전을 지금 공식과 견줘야 알 수 있어 여기 없다. `origin` 에는
     `layout_clear`(「배치 차이 모두 지우기」·공식 발행 정리)가 더해진다.
+
+    입력 비가동(설비 0039): `manual_hash` 는 이 리비전이 든 값의 지문, `manual_shared_version` 은
+    이관이 복사해 온 공용 version(이관한 리비전만)이다. 출처 `manual`(입력 비가동 저장)은 바로 앞
+    리비전의 일정·비가동·배치 차이를 그대로 든다 — 그런 리비전을 걷어 낸 바닥이
+    `content_revision_id` 이고, 둘이 같으면 일정 쪽 내용이 같다.
     """
 
     schedule_revision_id: str
@@ -316,11 +325,19 @@ class EquipmentScheduleRevisionSummary:
     # 함께 본 공통 대장의 번호(화면 「공통 rN」). 공통 리비전 번호는 불변이라 합친 본문 캐시에도
     # 실어도 된다. 모르면(공통 없음·옛 캐시 값) None — 화면은 공통 이력 목록에서 찾는다.
     common_revision_no: int | None = None
+    manual_hash: str | None = None
+    manual_shared_version: int | None = None
+    content_revision_id: str | None = None
 
     @property
     def layout_digest(self) -> str:
         """배치 차이 지문 — NULL(이관·옛 코드 리비전)은 빈 차이로 읽는다."""
         return self.layout_hash or EMPTY_LAYOUT_DIGEST
+
+    @property
+    def content_id(self) -> str:
+        """일정 쪽 내용(일정·비가동·배치 차이)의 이름 — 같으면 두 리비전의 일정 쪽이 같다."""
+        return self.content_revision_id or self.schedule_revision_id
 
 
 @dataclass(frozen=True)
@@ -332,6 +349,9 @@ class EquipmentScenarioSummary:
     **저장된** 호기·도면 요소·Main 설비명 위치 차이 행 수(실효 아님 — 목록 표의 「저장된 배치
     차이」), `latest_layout_hash` 는 최신의 배치 지문(배치 빨리 감기 판정), `layout_trace_count` 는
     옛 코드 흔적(차이가 있는 리비전 뒤에 지문 없이 저장된 리비전 수)이다.
+
+    `latest_manual_hash` 는 최신이 든 입력 비가동의 지문, `latest_content_revision_id` 는 최신의
+    일정 쪽 내용 이름(`EquipmentScheduleRevisionSummary.content_id`)이다.
     """
 
     equipment_scenario_id: str
@@ -346,6 +366,13 @@ class EquipmentScenarioSummary:
     layout_trace_count: int = 0
     latest_layout_mark_count: int = 0
     latest_layout_label_count: int = 0
+    latest_manual_hash: str | None = None
+    latest_content_revision_id: str | None = None
+
+    @property
+    def latest_content_id(self) -> str | None:
+        """최신의 일정 쪽 내용 이름. 리비전이 없으면 None."""
+        return self.latest_content_revision_id or self.latest_schedule_revision_id
 
     @property
     def latest_layout_rows(self) -> tuple[int, int, int]:
@@ -363,7 +390,8 @@ class EquipmentRelease:
 
     `revision_no` 는 발행한 일정 리비전의 그 시나리오 안 번호(「rN」)다 — 리비전 목록이 최근 n
     줄까지라 공식이 그 밖에 있어도 「지금 공식 v3 · 「운영 일정」 r5」 를 적게 발행 줄이 함께
-    읽는다(리비전 번호는 불변). 모르면(옛 캐시 값) None.
+    읽는다(리비전 번호는 불변). 모르면(옛 캐시 값) None. `content_revision_id` 는 그 리비전의 일정
+    쪽 내용 이름이다(`EquipmentScheduleRevisionSummary.content_id`).
     """
 
     release_no: int
@@ -373,6 +401,12 @@ class EquipmentRelease:
     released_by: str | None = None
     note: str | None = None
     revision_no: int | None = None
+    content_revision_id: str | None = None
+
+    @property
+    def content_id(self) -> str:
+        """발행한 리비전의 일정 쪽 내용 이름."""
+        return self.content_revision_id or self.schedule_revision_id
 
 
 @dataclass(frozen=True)
@@ -455,8 +489,11 @@ class EquipmentSnapshot:
 
     @property
     def token(self) -> str:
-        """(공통 리비전, 일정 리비전) 쌍 토큰. 두 리비전 내용은 불변이라 토큰이 같으면 값이 같다."""
-        schedule_id = self.schedule.schedule_revision_id if self.schedule is not None else "-"
+        """(공통 리비전, 일정 쪽 내용) 쌍 토큰. 두 리비전 내용은 불변이라 토큰이 같으면 이 한 벌의
+        값이 같다. 일정 쪽은 리비전 id 가 아니라 내용 이름(`content_id`)이라, 남이 입력 비가동만
+        저장해 새 리비전이 서도 토큰이 그대로다 — 설비 편집본이 버려지지 않는다. 입력 비가동은 이 한
+        벌에 없다 (리비전 id 로 따로 읽고, 계산 캐시 키도 그 칸을 따로 싣는다)."""
+        schedule_id = self.schedule.content_id if self.schedule is not None else "-"
         return f"{self.revision.revision_id}|{schedule_id}"
 
     @property
@@ -555,6 +592,32 @@ class EquipmentReleaseMoved(ValueError):
         )
         self.expected = expected
         self.current = current
+
+
+class ManualDowntimeConflict(ValueError):
+    """편집을 시작한 뒤 다른 사용자가 이 설비 시나리오의 입력 비가동을 먼저 저장했다. 아무것도 쓰지
+    않았다. 남이 일정만 저장한 것은 겹침이 아니다(값 지문으로 견준다)."""
+
+    def __init__(self, scenario_name: str, revision_no: int | None) -> None:
+        newest = f"r{revision_no}" if revision_no is not None else "최신"
+        super().__init__(
+            f"다른 사용자가 먼저 「{scenario_name}」 {newest}에 입력 비가동을 저장해 저장하지 "
+            f"않았습니다. 최신 {with_object_particle(newest)} 불러온 뒤 다시 고치세요."
+        )
+        self.revision_no = revision_no
+
+
+class ManualDowntimeRoleChanged(ValueError):
+    """저장을 누른 화면이 본 역할(공식 · 가정)이 그 사이 바뀌었다 — 가정 값으로 알고 공식을 바꾸지
+    않게 멈춘다. 아무것도 쓰지 않았다."""
+
+    def __init__(self, scenario_name: str, official: bool) -> None:
+        now = "공식이 됐습니다" if official else "공식에서 내려왔습니다"
+        super().__init__(
+            f"그 사이 「{scenario_name}」 시나리오가 {now} — 저장하지 않았습니다. 확인한 뒤 다시 "
+            "저장하세요."
+        )
+        self.official = official
 
 
 class EquipmentLegacyTraceError(ValueError):
@@ -704,8 +767,8 @@ class LayoutPublishPreview:
     - `orphan_units`·`newest_orphan_units` — 저장된 호기 차이 행 가운데 공통 대장에서 지운 호기의 행
       수(정규화가 버린다 — 설계 5-1). 정리·막힘 글이 그 행을 「공식과 같아진」 행으로 세지 않는다.
     - `restore_same_schedule`·`restore_same_layout` — 막힌 옛 리비전(`is_newest` 거짓)을 그
-      시나리오 최신 자리에 되돌리면 일정·비가동이 모두 같은가, 되돌릴 가정 배치가 최신과 같은가
-      (`_restore_preview` 의 `changed_units == 0`·`restored_layout_same` — 되돌리기 쓰기와 같은
+      시나리오 최신 자리에 되돌리면 일정·비가동·입력 비가동이 모두 같은가, 되돌릴 가정 배치가 최신과
+      같은가(`_restore_preview` 의 `schedule_same`·`restored_layout_same` — 되돌리기 쓰기와 같은
       재료). 역할(공식 시나리오인가)은 바뀌는 입력이라 `block(official=)` 이
       `restore_writes_nothing` 과 같은 규칙으로 합친다. 막힘 글이 단추가 서지 않는 되돌리기를
       안내하지 않게 한다(E2E r5).
@@ -910,6 +973,20 @@ class EquipmentSaveRequest:
     floor_stacks: Mapping[FloorKey, FloorStack] | None = None
     group_renames: Mapping[str, str] = MappingProxyType({})
     expected_layout_role: str | None = None
+
+
+@dataclass(frozen=True)
+class ManualDowntimeSaveResult:
+    """입력 비가동 저장 한 번이 만든 새 일정 리비전과 공식 발행.
+
+    `release_no` 는 이 저장이 낸 공식 번호(공식 시나리오가 아니거나 미뤘으면 None),
+    `release_withheld` 는 공식 시나리오에 발행 안 한 더 새 리비전이 있어 발행을 미뤘다는 뜻이다(설비
+    저장과 같은 규칙).
+    """
+
+    schedule: EquipmentScheduleRevisionSummary
+    release_no: int | None = None
+    release_withheld: bool = False
 
 
 @dataclass(frozen=True)
@@ -1469,6 +1546,10 @@ class DuckDBEquipmentRepository:
             else:
                 write_common = write_schedule = True
             schedule_rows, downtime_rows = edit.schedule, edit.downtime
+            # 그 사이 리비전이 입력 비가동만 바꾼 것이면(일정 쪽 내용이 출발과 같음) 겹친 저장이
+            # 아니다 — 편집본이 그대로 최신 위의 고침이고, 새 리비전은 최신의 입력 비가동을 잇는다.
+            if base_summary is not None and base_summary.content_id == scenario.latest_content_id:
+                base_schedule_id = scenario.latest_schedule_revision_id
             if write_schedule and scenario.latest_schedule_revision_id != base_schedule_id:
                 # 배치 빨리 감기(설계 6-1) — 가정 배치만 바꾼 저장은 그 시나리오 최신의 배치 지문이
                 # 출발과 같으면(남이 일정만 저장했거나 함께 넣기가 새 리비전을 만들었음) 최신의
@@ -1516,6 +1597,7 @@ class DuckDBEquipmentRepository:
                 if write_schedule
                 else []
             )
+            manual = read_schedule_manual(connection, scenario.latest_schedule_revision_id)
             publish = _plan_publish(
                 scenarios,
                 release,
@@ -1525,7 +1607,7 @@ class DuckDBEquipmentRepository:
                     plan.scenario.equipment_scenario_id for plan in propagations if plan.writes
                 },
                 publish_official=request.publish_official,
-                expected_release_no=request.expected_release_no,
+                expected_release_no=_release_seen(connection, release, request.expected_release_no),
                 force_publish=force_publish,
             )
             if publish.scenario_id is not None:
@@ -1587,6 +1669,7 @@ class DuckDBEquipmentRepository:
                     schedule=schedule_rows,
                     downtime=downtime_rows,
                     layout=layout,
+                    manual=manual,
                 )
             propagated: list[PropagatedRevision] = []
             created = {scenario.equipment_scenario_id: schedule_id} if write_schedule else {}
@@ -1603,6 +1686,9 @@ class DuckDBEquipmentRepository:
                         schedule=plan.schedule,
                         downtime=plan.downtime,
                         layout=plan.layout,
+                        manual=read_schedule_manual(
+                            connection, plan.scenario.latest_schedule_revision_id
+                        ),
                     )
                     created[plan.scenario.equipment_scenario_id] = plan_id
                     revision_no = _require_schedule_revision(connection, plan_id).revision_no
@@ -1620,7 +1706,7 @@ class DuckDBEquipmentRepository:
             if publish.scenario_id is not None:
                 released = created.get(publish.scenario_id)
                 if released is not None:
-                    release_no = scenario_store.insert_release(
+                    release_no = _publish_revision(
                         connection,
                         equipment_scenario_id=publish.scenario_id,
                         schedule_revision_id=released,
@@ -1716,11 +1802,12 @@ class DuckDBEquipmentRepository:
         출처는 그 시나리오의 **어느 일정 리비전이든** 된다(「여기서 새 시나리오」). 새 r1 은 SQL
         사본이 아니라 `read_merged` 로 읽은 출처(지금 공통 대장과 합친 것)의 일정 일곱
         칸·비가동이다 — 이관 리비전의 Qual 자리표·계약 v2 변환·레거시 비가동 중복 제거가 원본과
-        같게 걸린다. 출처의 일정 없음 호기(그 리비전 뒤에 공통 대장에 든 호기 포함)는 복제본에서도
-        일정 없음이다. 출처 리비전의 **배치 차이**(가정 배치안)도 지금 공식으로 정규화해 옮긴다
-        (설계 6-6 — 그 사이 공통에서 지운 호기의 차이는 빠진다). 지금 공통 대장과 합칠 수 없는 옛
-        리비전은 `EquipmentScenarioIncompatible` 로 막는다 — 최신·공식 발행은 저장 때 교차 검증이 늘
-        합쳐지게 지키지만 그 밖은 아니다. 이름은 보관본까지 겹칠 수 없다.
+        같게 걸린다. 입력 비가동은 출처 리비전의 값 그대로다. 출처의 일정 없음 호기(그 리비전 뒤에
+        공통 대장에 든 호기 포함)는 복제본에서도 일정 없음이다. 출처 리비전의 **배치 차이**(가정
+        배치안)도 지금 공식으로 정규화해 옮긴다 (설계 6-6 — 그 사이 공통에서 지운 호기의 차이는
+        빠진다). 지금 공통 대장과 합칠 수 없는 옛 리비전은 `EquipmentScenarioIncompatible` 로 막는다
+        — 최신·공식 발행은 저장 때 교차 검증이 늘 합쳐지게 지키지만 그 밖은 아니다. 이름은
+        보관본까지 겹칠 수 없다.
         """
         clean_name = _required_scenario_name(name)
         creator = _clean_text(created_by)
@@ -1766,6 +1853,7 @@ class DuckDBEquipmentRepository:
                 schedule=schedule,
                 downtime=downtime,
                 layout=layout,
+                manual=read_schedule_manual(connection, source.schedule_revision_id),
             )
             outcome.wrote = True
             created = _require_scenario_summary(connection, new_id)
@@ -1851,7 +1939,7 @@ class DuckDBEquipmentRepository:
                 common_revision_id=latest[0],
                 saved_by=_clean_text(released_by),
             )
-            scenario_store.insert_release(
+            _publish_revision(
                 connection,
                 equipment_scenario_id=target.equipment_scenario_id,
                 schedule_revision_id=publish_id,
@@ -1947,13 +2035,14 @@ class DuckDBEquipmentRepository:
            합친 것(복제와 같은 길 — `read_merged`). 그 리비전 뒤에 공통 대장에 든 호기는 그 리비전에
            일정 행이 없어 「일정 없음」 이 된다(F4). 그 뒤 지운 호기의 옛 일정은 합칠 때 버려진다.
            합칠 수 없으면 `EquipmentScenarioIncompatible`.
+           입력 비가동은 고른 리비전의 값 그대로다(공정 × 달 값이라 공통 대장과 합칠 것이 없다).
         3. 새 리비전의 **배치 차이** = 고른 리비전의 차이를 지금 공통·층 현행값으로 정규화한 것
            (가정 배치안을 되살린다 — 설계 6-6). 그 시나리오가 공식이면 차이를 버린다(I2).
            `expected_layout_role`(확인 글을 보인 때의 역할 "official"·"overlay")이 쓰기 잠금 안의
            역할과 다르면 `EquipmentLayoutRoleChanged` — 확인 글과 실제 쓰기가 갈리지 않게.
         4. 쓸 것이 없으면 쓰지 않는다(`schedule=None` — 빈 리비전을 만들지 않는다). 판정은 확인
-           화면과 같은 `restore_writes_nothing` 이다 — 공식 시나리오면 일정·비가동이 모두 같을 때,
-           가정이면 저장된 배치 차이(원시 지문)까지 같을 때.
+           화면과 같은 `restore_writes_nothing` 이다 — 공식 시나리오면 일정·비가동·입력 비가동이
+           모두 같을 때, 가정이면 저장된 배치 차이(원시 지문)까지 같을 때.
         5. 공식 발행은 설비 마스터 저장과 같은 규칙(`_plan_publish`)이다 — 공식 시나리오에서
            되돌렸고 `publish_official` 이며 저장 전 최신 발행이 그 시나리오 최신이었을 때만 새
            리비전을 발행한다(발행 안 한 더 새 리비전이 있었으면 `release_withheld`). 발행할 때만
@@ -1997,7 +2086,7 @@ class DuckDBEquipmentRepository:
                 connection, latest[0], scenario.latest_schedule_revision_id, target
             )
             # 「쓸 것 없음」 판정은 확인 화면과 같은 함수다(설계 6-6 — 확인 글과 실제 쓰기가 갈리지
-            # 않게): 공식이면 차이를 버리니 일정·비가동만, 가정이면 쓸 차이(정규화)까지 본다.
+            # 않게): 공식이면 차이를 버리니 일정 쪽만, 가정이면 쓸 차이(정규화)까지 본다.
             if restore_writes_nothing(preview, official_scenario=role == "official"):
                 return ScheduleRestoreResult(schedule=None, preview=preview)
             official_layout = _official_layout(restored)
@@ -2033,11 +2122,12 @@ class DuckDBEquipmentRepository:
                 schedule=schedule,
                 downtime=downtime,
                 layout=layout,
+                manual=read_schedule_manual(connection, target.schedule_revision_id),
                 revision_name=label,
             )
             release_no: int | None = None
             if publish.scenario_id is not None:
-                release_no = scenario_store.insert_release(
+                release_no = _publish_revision(
                     connection,
                     equipment_scenario_id=publish.scenario_id,
                     schedule_revision_id=new_id,
@@ -2063,9 +2153,9 @@ class DuckDBEquipmentRepository:
         saved_by: str | None = None,
         note: str | None = None,
     ) -> EquipmentScheduleRevisionSummary | None:
-        """「배치 차이 모두 지우기」(설계 6-6) — 그 시나리오 최신의 일정·비가동을 그대로 두고 배치
-        차이만 비운 새 리비전(`origin='layout_clear'`, 메모 「배치 차이 모두 지움 — 공식 배치로」)을
-        쓴다. 지울 차이가 없으면(공식 시나리오 포함) 쓰지 않고 None.
+        """「배치 차이 모두 지우기」(설계 6-6) — 그 시나리오 최신의 일정·비가동·입력 비가동을 그대로
+        두고 배치 차이만 비운 새 리비전(`origin='layout_clear'`, 메모 「배치 차이 모두 지움 — 공식
+        배치로」)을 쓴다. 지울 차이가 없으면(공식 시나리오 포함) 쓰지 않고 None.
 
         막기는 저장과 같다 — 옛 배포 흔적, 보관한 시나리오, 확인을 보인 뒤 그 시나리오 최신이 바뀜
         (`EquipmentRevisionConflict`). 공통·층 현행값·발행은 건드리지 않는다. 캐시는 호출부가
@@ -2106,6 +2196,7 @@ class DuckDBEquipmentRepository:
                 schedule=schedule,
                 downtime=downtime,
                 layout=LayoutOverlay(),
+                manual=read_schedule_manual(connection, newest.schedule_revision_id),
             )
             _require_final_read(connection, scenario, latest[0], new_id)
             outcome.wrote = True
@@ -2488,6 +2579,74 @@ class DuckDBEquipmentRepository:
             write_floor_states(connection, current, rows, source=source)
             outcome.wrote = True
         return current.version + 1
+
+    def load_schedule_manual_downtime(
+        self, schedule_revision_id: str | None
+    ) -> tuple[ManualRow, ...]:
+        """일정 리비전 하나가 든 입력 비가동 칸(0039). 리비전 내용이라 불변이다. 일정 리비전이
+        하나도 없는 DB 는 None 을 준다 — 첫 리비전이 싣고 태어날 공용 표의 칸이다."""
+        with self._connect() as connection:
+            return read_schedule_manual(connection, schedule_revision_id)
+
+    @audited("data_downtime_save", work_audit.manual_downtime_save)
+    def save_schedule_manual_downtime(
+        self,
+        equipment_scenario_id: str,
+        edited: Mapping[tuple[str, int], object],
+        *,
+        processes: Sequence[str],
+        months: Sequence[int],
+        expected_hash: str | None,
+        expected_official: bool | None = None,
+        saved_by: str = "",
+        note: str = "",
+    ) -> ManualDowntimeSaveResult | None:
+        """한 설비 시나리오의 입력 비가동을 저장한다 — 그 시나리오 최신 위에 일정·비가동·배치 차이는
+        그대로이고 입력 비가동만 다른 새 일정 리비전(`origin='manual'`)을 만든다. 다른 시나리오의
+        값은 건드리지 않는다.
+
+        화면이 보인 범위(`processes` × `months`)의 칸만 갈아 쓰고 그 밖은 최신 그대로다
+        (`merge_visible_cells`). 같은 값이면 쓰지 않고 None.
+
+        - `expected_hash` 는 편집을 시작할 때 본 값의 지문(`manual_downtime_hash`)이다. 쓰기 잠금
+          안의 최신 지문과 다르면 `ManualDowntimeConflict` — 그 사이 남이 **일정만** 저장했으면
+          지문이 같아 받는다(None 은 대조하지 않는다 — 시험·스크립트).
+        - `expected_official` 은 저장을 누른 화면이 본 역할(공식 시나리오인가)이다. 다르면
+          `ManualDowntimeRoleChanged`.
+        - 공식 시나리오면 설비 저장과 같은 규칙(`_plan_publish`)으로 바로 공식 발행한다 — 발행 안 한
+          더 새 리비전이 있었으면 미룬다(`release_withheld`).
+
+        공통 대장·층 값을 쓰지 않고 일정을 바꾸지 않으므로 교차 검증이 없다. 옛 배포 흔적이 있으면
+        설비 저장처럼 막는다(`EquipmentLegacyTraceError`).
+        """
+        outcome = _WriteOutcome(wrote=False)
+        with self._write_transaction(outcome) as connection:
+            traces = legacy_trace_count(connection)
+            if traces:
+                raise EquipmentLegacyTraceError(traces)
+            scenarios = _scenario_map(connection)
+            scenario = _require_active_scenario(scenarios, equipment_scenario_id)
+            official = equipment_scenario_id == scenario_store.official_scenario_id(connection)
+            if expected_official is not None and expected_official != official:
+                raise ManualDowntimeRoleChanged(scenario.scenario_name, official)
+            current = read_schedule_manual(connection, scenario.latest_schedule_revision_id)
+            if expected_hash is not None and manual_downtime_hash(current) != expected_hash:
+                raise ManualDowntimeConflict(scenario.scenario_name, scenario.latest_revision_no)
+            rows = merge_visible_cells(current, edited, processes=processes, months=months)
+            if rows == current:
+                return None
+            result = _save_manual_revision(
+                connection,
+                scenarios,
+                scenario,
+                current=current,
+                rows=rows,
+                saved_by=_clean_text(saved_by),
+                note=_clean_text(note),
+            )
+            outcome.wrote = True
+            outcome.published = result.release_no is not None
+        return result
 
     def load_manual_downtime(self) -> ManualDowntime:
         """입력 비가동 대수(0032). 저장한 적이 없으면 `version` 0 의 빈 값(모든 칸 0)."""
@@ -3703,6 +3862,10 @@ def _restore_preview(
             restored_layout_label_rows=layout.label_count,
             restored_layout_digest=effective(layout),
             current_effective_layout_digest=effective(effective_now),
+            manual_changed_cells=changed_cell_count(
+                read_schedule_manual(connection, current_schedule_revision_id),
+                read_schedule_manual(connection, target.schedule_revision_id),
+            ),
         ),
         restored,
         layout,
@@ -3777,7 +3940,7 @@ def _layout_publish_preview(
     )
     return replace(
         blocked,
-        restore_same_schedule=restore.changed_units == 0,
+        restore_same_schedule=restore.schedule_same,
         restore_same_layout=restore.restored_layout_same,
     )
 
@@ -3821,6 +3984,7 @@ def _layout_publishable(
             schedule=schedule,
             downtime=downtime,
             layout=LayoutOverlay(),
+            manual=read_schedule_manual(connection, target.schedule_revision_id),
         )
     release = scenario_store.latest_release_row(connection)
     official = release is not None and (
@@ -4462,12 +4626,15 @@ def _insert_schedule(
     schedule: pd.DataFrame,
     downtime: pd.DataFrame,
     layout: LayoutOverlay,
+    manual: tuple[ManualRow, ...],
     revision_name: str | None = None,
 ) -> str:
     """일정 리비전 하나를 넣는다 — 일정 행은 키 차례, 감사 해시는 넣는 값 그대로.
 
-    `layout` 은 **기본값 없는** 키워드다 — 빠뜨린 호출이 배치안을 말없이 버리지 않게 mypy 가 잡는다
-    (설계 6-6). 부르는 곳은 모두 정규화한 값을 넘기고(공식 시나리오는 빈 것), 지문은 늘 적힌다.
+    `layout` 과 `manual` 은 **기본값 없는** 키워드다 — 빠뜨린 호출이 배치안이나 입력 비가동을 말없이
+    버리지 않게 mypy 가 잡는다(설계 6-6). 배치는 부르는 곳이 모두 정규화한 값을 넘기고(공식
+    시나리오는 빈 것), 입력 비가동은 그 시나리오 최신(저장·함께 넣기·배치 정리) · 출처(복제) · 고른
+    리비전(되돌리기)의 값이다. 두 지문은 늘 적힌다.
     `origin` 은 `SCHEDULE_REVISION_ORIGINS` 가운데 하나여야 한다."""
     if origin not in SCHEDULE_REVISION_ORIGINS:
         raise ValueError(f"일정 리비전 출처를 알 수 없습니다: {origin!r}")
@@ -4489,7 +4656,116 @@ def _insert_schedule(
         schedule_hash=hash_frame(rows),
         downtime_hash=hash_frame(events),
         layout=layout,
+        manual=manual,
         revision_name=revision_name,
+    )
+
+
+def _save_manual_revision(
+    connection: duckdb.DuckDBPyConnection,
+    scenarios: Mapping[str, EquipmentScenarioSummary],
+    scenario: EquipmentScenarioSummary,
+    *,
+    current: tuple[ManualRow, ...],
+    rows: tuple[ManualRow, ...],
+    saved_by: str | None,
+    note: str | None,
+) -> ManualDowntimeSaveResult:
+    """`scenario` 최신 위에 입력 비가동만 `rows` 로 바꾼 새 일정 리비전을 쓰고, 공식이면 발행한다.
+
+    일정·비가동·배치 차이는 최신의 **저장된 값 그대로** 옮긴다(배치 차이를 다시 정규화하지 않는다 —
+    `content_revision_id` 가 「일정 쪽이 같다」 고 말하는 근거이고, 배치 지문이 바뀌면 남의 배치
+    편집이 막힌다). 메모가 없으면 바뀐 칸 수를 적는다 — 리비전 목록에서 무엇을 한 저장인지
+    보이게."""
+    latest_id = scenario.latest_schedule_revision_id
+    if latest_id is None:
+        raise ValueError(
+            f"「{scenario.scenario_name}」 에 저장한 일정이 없어 입력 비가동을 저장할 수 없습니다 "
+            "— 설비 마스터를 먼저 저장하세요."
+        )
+    frames = read_schedule(connection, latest_id)
+    layout = read_layout_overlay(connection, frames.revision)
+    latest_common = _latest_revision(connection)
+    release_row = scenario_store.latest_release_row(connection)
+    publish = _plan_publish(
+        scenarios,
+        _release(release_row) if release_row is not None else None,
+        target=scenario,
+        write_schedule=True,
+        propagated_ids=(),
+        publish_official=True,
+        expected_release_no=None,
+        force_publish=False,
+    )
+    if publish.scenario_id is not None and layout:
+        raise EquipmentLayoutPublishBlocked(
+            scenario.scenario_name,
+            (scenario.latest_revision_no or 0) + 1,
+            len(layout.units),
+            layout.mark_count,
+            layout.label_count,
+        )
+    new_id = _insert_schedule(
+        connection,
+        equipment_scenario_id=scenario.equipment_scenario_id,
+        origin="manual",
+        common_revision_id=latest_common[0] if latest_common is not None else None,
+        note=note or f"입력 비가동 {changed_cell_count(current, rows)}칸",
+        saved_by=saved_by,
+        schedule=frames.schedule,
+        downtime=frames.downtime,
+        layout=layout,
+        manual=rows,
+    )
+    release_no: int | None = None
+    if publish.scenario_id is not None:
+        release_no = _publish_revision(
+            connection,
+            equipment_scenario_id=publish.scenario_id,
+            schedule_revision_id=new_id,
+            released_by=saved_by,
+            note="입력 비가동 저장과 함께 발행",
+        )
+    return ManualDowntimeSaveResult(
+        schedule=_require_schedule_revision(connection, new_id),
+        release_no=release_no,
+        release_withheld=publish.withheld,
+    )
+
+
+def _release_seen(
+    connection: duckdb.DuckDBPyConnection, release: EquipmentRelease | None, expected: int | None
+) -> int | None:
+    """설비 저장이 대조할 공식 번호 — 화면이 본 발행과 지금 발행 사이가 입력 비가동만 바꾼 발행이면
+    (같은 시나리오이고 일정 쪽 내용이 같음) 지금 번호를 본 것으로 친다. 남의 입력 비가동 저장이 공식
+    번호를 올려 설비 저장을 막지 않게 한다. 그 밖은 화면이 본 번호 그대로다(대조가 거부한다)."""
+    if expected is None or release is None or release.release_no == expected:
+        return expected
+    row = scenario_store.release_row(connection, expected)
+    seen = _release(row) if row is not None else None
+    same = (
+        seen is not None
+        and seen.equipment_scenario_id == release.equipment_scenario_id
+        and seen.content_id == release.content_id
+    )
+    return release.release_no if same else expected
+
+
+def _publish_revision(
+    connection: duckdb.DuckDBPyConnection,
+    *,
+    equipment_scenario_id: str,
+    schedule_revision_id: str,
+    released_by: str | None,
+    note: str | None,
+) -> int:
+    """공식 발행 한 행을 넣고 그 번호를 돌려준다. 공식 발행은 모두 이 함수로 한다."""
+    return scenario_store.insert_release(
+        connection,
+        equipment_scenario_id=equipment_scenario_id,
+        schedule_revision_id=schedule_revision_id,
+        released_by=released_by,
+        note=note,
     )
 
 
@@ -4539,6 +4815,11 @@ def _schedule_revision_summary(row: Mapping[str, object]) -> EquipmentScheduleRe
         layout_unit_count=as_int(row["layout_unit_count"], "배치 차이 호기 행 수"),
         layout_mark_count=as_int(row["layout_mark_count"], "배치 차이 요소 행 수"),
         layout_label_count=as_int(row["layout_label_count"], "배치 차이 이름표 행 수"),
+        manual_hash=_optional_str(row["manual_hash"]),
+        manual_shared_version=None
+        if row["manual_shared_version"] is None
+        else as_int(row["manual_shared_version"], "이관한 공용 입력 비가동 version"),
+        content_revision_id=_optional_str(row["content_revision_id"]),
     )
 
 
@@ -4555,6 +4836,8 @@ def _scenario_summary(row: Mapping[str, object]) -> EquipmentScenarioSummary:
         revision_count=as_int(row["revision_count"], "리비전 수"),
         latest_layout_unit_count=as_int(row["latest_layout_unit_count"], "최신 배치 차이 행 수"),
         latest_layout_hash=_optional_str(row["latest_layout_hash"]),
+        latest_manual_hash=_optional_str(row["latest_manual_hash"]),
+        latest_content_revision_id=_optional_str(row["latest_content_revision_id"]),
         layout_trace_count=as_int(row["layout_trace_count"], "배치 옛 코드 흔적 수"),
         latest_layout_mark_count=as_int(row["latest_layout_mark_count"], "최신 배치 요소 차이 수"),
         latest_layout_label_count=as_int(
@@ -4576,6 +4859,7 @@ def _release(row: Mapping[str, object]) -> EquipmentRelease:
             if row.get("revision_no") is not None
             else None
         ),
+        content_revision_id=_optional_str(row["content_revision_id"]),
     )
 
 
