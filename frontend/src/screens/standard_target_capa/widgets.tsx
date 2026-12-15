@@ -6,6 +6,7 @@
 import { useId, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 import type { Option } from './api.ts'
@@ -36,24 +37,7 @@ export function Segmented(props: {
   value: string
   onChange: (value: string) => void
 }) {
-  return (
-    <fieldset className="stc-segmented" aria-label={props.label} data-testid="stc-output">
-      {props.options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={option === props.value}
-          className="stc-segment"
-          data-selected={option === props.value || undefined}
-          onClick={() => {
-            if (option !== props.value) props.onChange(option)
-          }}
-        >
-          {option}
-        </button>
-      ))}
-    </fieldset>
-  )
+  return <KitSegmented look="stc" {...props} options={props.options.map((option) => ({ value: option, label: option }))} testId="stc-output" />
 }
 
 /** 토글(`st.toggle`). */

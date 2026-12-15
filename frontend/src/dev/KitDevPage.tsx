@@ -12,6 +12,9 @@ import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { Expander } from '../ui/kit/Expander.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
+import { Pills } from '../ui/kit/Pills.tsx'
+import { Radio } from '../ui/kit/Radio.tsx'
+import { Segmented } from '../ui/kit/Segmented.tsx'
 import { Toggle } from '../ui/kit/Toggle.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
@@ -42,6 +45,11 @@ function Field(props: { label: string; value: string; num?: boolean; trail?: str
   )
 }
 
+const VIEWS = [
+  { value: 'value', label: '값' },
+  { value: 'diff', label: '차이' },
+  { value: 'percent', label: '% 차이' },
+]
 const MONTHS = ['26.11', '26.12', '27.01', '27.02']
 const ROWS: [string, number[]][] = [
   ['DEMO-PROC-A', [104.2, 98.7, 96.1, 101.3]],
@@ -137,6 +145,9 @@ export default function KitDevPage() {
   const [tab, setTab] = useState(0)
   const [past, setPast] = useState(true)
   const [fold, setFold] = useState(true)
+  const [view, setView] = useState('value')
+  const [picked, setPicked] = useState(['a'])
+  const [revision, setRevision] = useState('r3')
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', query.get('theme') === 'dark' ? 'dark' : 'light')
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -234,13 +245,40 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K6" title="고르기 · 입력 칸">
-          <fieldset className="kx-seg" aria-label="보기">
-            {['값', '차이', '% 차이'].map((label, index) => (
-              <button key={label} type="button" aria-pressed={index === 0} className="kx-seg-item">
-                {label}
-              </button>
-            ))}
-          </fieldset>
+          <div className="kx-chips">
+            <Segmented label="보기" options={VIEWS} value={view} onChange={setView} />
+            <Segmented
+              label="종류"
+              size="sm"
+              options={[
+                { value: 'upeh', label: 'UPEH', pending: true },
+                { value: 'count', label: '보유대수' },
+                { value: 'rate', label: '효율', why: '고른 리비전에 효율이 없습니다' },
+              ]}
+              value="count"
+              onChange={shut}
+            />
+            <Pills
+              label="표시"
+              options={[
+                { value: 'a', label: 'DEMO-A' },
+                { value: 'b', label: 'DEMO-B' },
+                { value: 'c', label: 'DEMO-C', disabled: true },
+              ]}
+              selected={picked}
+              onPress={(value) => setPicked(picked.includes(value) ? picked.filter((item) => item !== value) : [...picked, value])}
+            />
+          </div>
+          <Radio
+            label="리비전"
+            options={[
+              { value: 'r3', label: 'r3', caption: '11월 정기 확정' },
+              { value: 'r2', label: 'r2', caption: '가용 보정' },
+              { value: 'r1', label: 'r1', why: '보관된 리비전입니다' },
+            ]}
+            value={revision}
+            onChange={setRevision}
+          />
           <div className="kx-fields">
             <Field label="공정" value="DEMO-PROC-A 외 3" trail="expand_more" />
             <Field label="UPEH" value="1,240.5" num />

@@ -5,6 +5,7 @@ import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
@@ -74,19 +75,7 @@ export function Segmented(props: {
   return (
     <div className="calc-field" data-key={props.name}>
       <Label id={id} text={props.label} help={props.help} />
-      <fieldset className="calc-segmented" aria-labelledby={id}>
-        {props.options.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={option === props.value}
-            className="calc-segment"
-            onClick={() => props.onPick(option)}
-          >
-            {option}
-          </button>
-        ))}
-      </fieldset>
+      <KitSegmented look="calc" label={props.label} labelledBy={id} options={props.options.map((option) => ({ value: option, label: option }))} value={props.value} onChange={props.onPick} />
     </div>
   )
 }

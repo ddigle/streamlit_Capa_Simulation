@@ -23,6 +23,7 @@ import { ValueBand } from '../../ui/ValueBand.tsx'
 import { RailFrame } from '../../ui/SectionRail.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { useSharedScrollX } from '../../ui/sharedScrollX.ts'
@@ -537,6 +538,20 @@ export default function RequiredShortening() {
   }
 }
 
+/** 「현재 일정 기준」 전환 — 카드가 선 회차와 멈춘 회차가 같은 자리에 같은 것을 둔다. */
+function BasisPick(props: { bases: readonly string[]; basis: string | undefined; onPick: (basis: string) => void }) {
+  return (
+    <Segmented
+      look="shk"
+      label="현재 일정 기준"
+      name="equipment_shortening_basis_v1"
+      options={props.bases.map((value) => ({ value, label: value }))}
+      value={props.basis ?? null}
+      onChange={props.onPick}
+    />
+  )
+}
+
 export function ConditionsBody(props: {
   card: CardValues | undefined
   baselines: Baselines | undefined
@@ -559,13 +574,7 @@ export function ConditionsBody(props: {
         {card.bases ? (
           <div className="shk-dialog-section">
             <div className="shk-row-inline">
-              <fieldset className="shk-segmented" aria-label="현재 일정 기준" data-key="equipment_shortening_basis_v1">
-                {card.bases.map((value) => (
-                  <button key={value} type="button" aria-pressed={card.basis === value} onClick={() => props.patch({ basis: value })}>
-                    {value}
-                  </button>
-                ))}
-              </fieldset>
+              <BasisPick bases={card.bases} basis={card.basis} onPick={(basis) => props.patch({ basis })} />
               <Help text={card.basisHelp ?? null} />
             </div>
           </div>
@@ -579,13 +588,7 @@ export function ConditionsBody(props: {
   return (
     <div className="shk-dialog-section">
       <div className="shk-row-inline">
-        <fieldset className="shk-segmented" aria-label="현재 일정 기준" data-key="equipment_shortening_basis_v1">
-          {card.bases.map((value) => (
-            <button key={value} type="button" aria-pressed={card.basis === value} onClick={() => props.patch({ basis: value })}>
-              {value}
-            </button>
-          ))}
-        </fieldset>
+        <BasisPick bases={card.bases} basis={card.basis} onPick={(basis) => props.patch({ basis })} />
         <Help text={card.basisHelp} />
       </div>
       {baselines ? (

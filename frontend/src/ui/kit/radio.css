@@ -1,0 +1,71 @@
+/* 공용 라디오 규격 겉(K6 — docs/react/kit/k06-fields.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 라디오 칸은 눈에서만 걷고
+   초점 · 누름 · 화살표 키는 브라우저 그대로다. */
+.kit-radio {
+  --c-radio-dot: var(--t-icon-md);
+  min-width: 0;
+  color: var(--t-text);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+}
+.kit-radio-label {
+  display: flex;
+  align-items: center;
+  gap: var(--t-sp-2);
+  margin-bottom: var(--t-sp-1);
+  color: var(--t-text-2);
+  font-size: var(--t-type-small-size);
+  line-height: var(--t-type-small-lh);
+}
+.kit-radio-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--t-sp-2);
+}
+.kit-radio[data-row] .kit-radio-list {
+  flex-flow: row wrap;
+  gap: var(--t-sp-2) var(--t-sp-5);
+}
+.kit-radio-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--t-sp-3);
+  cursor: pointer;
+}
+.kit-radio-input {
+  position: absolute;
+  width: var(--t-border-w);
+  height: var(--t-border-w);
+  margin: 0;
+  opacity: 0;
+}
+.kit-radio-dot {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--c-radio-dot);
+  height: var(--c-radio-dot);
+  border: var(--t-border-w) solid var(--t-border-strong);
+  border-radius: var(--t-radius-pill);
+  background: var(--t-field);
+}
+.kit-radio-input:checked + .kit-radio-dot {
+  border-color: var(--t-brand);
+  background: var(--t-brand);
+  box-shadow: inset 0 0 0 var(--t-sp-2) var(--t-layer-1);
+}
+.kit-radio-input:focus-visible + .kit-radio-dot {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+.kit-radio-text {
+  display: grid;
+  min-width: 0;
+}
+.kit-radio-caption {
+  color: var(--t-text-2);
+  font-size: var(--t-type-small-size);
+}
+.kit-radio-item[data-disabled] {
+  color: var(--t-text-3);
+  cursor: not-allowed;
+}

@@ -11,6 +11,7 @@ import { homeCellLink, PlotlyFigure, processDetailHref, useFigureHeadStyle, type
 import { mayOpen } from '../../shell/navigate.ts'
 import type { TableView } from '../../state/home.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 import { thumbOf } from './monthScroll.ts'
 import { filled } from './slots.tsx'
@@ -70,24 +71,14 @@ export function ViewSwitch(props: {
 }) {
   const { block } = props
   const row = (
-    <fieldset className="capa-segmented capa-home-view-switch" aria-label={props.label} data-key={props.name}>
-      {block.options.map((option) => {
-        const active = option.value === props.value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            className="capa-segment"
-            aria-pressed={active}
-            data-active={active || undefined}
-            disabled={block.locked && option.value !== 'value'}
-            onClick={() => props.onChange(option.value)}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </fieldset>
+    <Segmented
+      look="homeview"
+      label={props.label}
+      name={props.name}
+      options={block.options.map((option) => ({ ...option, disabled: block.locked && option.value !== 'value' }))}
+      value={props.value}
+      onChange={props.onChange}
+    />
   )
   if (!block.locked || !block.help) return row
   return (

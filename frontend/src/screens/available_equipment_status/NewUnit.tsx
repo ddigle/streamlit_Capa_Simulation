@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Pills } from '../../ui/kit/Pills.tsx'
 import { send } from './api.ts'
 import { DATE_PLACEHOLDER, MT, SCOPE_LABELS, type MasterColumn, type NewDraft, type NewUnitPayload } from './masterTypes.ts'
 import './card.css'
@@ -294,14 +295,14 @@ function NewField(props: {
         ) : null}
       </label>
       {column.kind === 'choice' && !props.lock ? (
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 고르는 칸 낱말 칩 묶음
-        <div className="eqm-chips" role="group" aria-label={column.name} id={id}>
-          {choiceOptions(props.columns, column, (j) => values[j], value).map((option) => (
-            <button key={option || '(비움)'} type="button" className="eqm-chip" aria-pressed={option === value} onClick={() => props.onCommit(option)}>
-              {option || '(비움)'}
-            </button>
-          ))}
-        </div>
+        <Pills
+          look="eqm"
+          id={id}
+          label={column.name}
+          options={choiceOptions(props.columns, column, (j) => values[j], value).map((option) => ({ value: option, label: option || '(비움)' }))}
+          selected={[value]}
+          onPress={(option) => props.onCommit(option)}
+        />
       ) : (
         <input
           id={id}

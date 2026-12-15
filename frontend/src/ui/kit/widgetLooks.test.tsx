@@ -1,20 +1,29 @@
-// Purpose: 화면의 작은 부품(배지 · 칩 · 토글 · 펼침)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
+// Purpose: 화면의 작은 부품(배지 · 칩 · 토글 · 펼침 · 고르기 묶음 · 라디오 · 칩 고르기)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
 import { cleanup, render } from '@testing-library/react'
 import { createElement, type ReactElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Expander as AdminExpander } from '../../screens/admin_area/parts.tsx'
-import { Expander as CalcExpander, Toggle as CalcToggle } from '../../screens/calculation_result/controls.tsx'
-import { Toggle as ConstraintToggle } from '../../screens/constraint_simulation/widgets.tsx'
+import { Segmented as EquipmentSegmented } from '../../screens/available_equipment_status/controls.tsx'
+import { Expander as CalcExpander, Segmented as CalcSegmented, Toggle as CalcToggle } from '../../screens/calculation_result/controls.tsx'
+import { Segmented as ConstraintSegmented, Toggle as ConstraintToggle } from '../../screens/constraint_simulation/widgets.tsx'
+import { ViewSwitch } from '../../screens/home/HomeBoard.tsx'
 import { Expander as HomeExpander } from '../../screens/home/index.tsx'
-import { Badge as DetailBadge, Expander as DetailExpander, Toggle as DetailToggle } from '../../screens/process_capa_detail/Controls.tsx'
+import { LobChartSwitch, type LobChartBlock } from '../../screens/home/LobChartSwitch.tsx'
+import type { TableViewsBlock } from '../../screens/home/types.ts'
+import { Badge as DetailBadge, Expander as DetailExpander, Pills as DetailPills, Segmented as DetailSegmented, Toggle as DetailToggle } from '../../screens/process_capa_detail/Controls.tsx'
 import { Expander as ShorteningExpander } from '../../screens/required_shortening/parts.tsx'
-import { StExpander, StToggle } from '../../screens/space_status/widgets.tsx'
-import { Expander as TargetExpander, Toggle as TargetToggle } from '../../screens/standard_target_capa/widgets.tsx'
+import { StPills, StSegmented } from '../../screens/space_status/LayerParts.tsx'
+import { StExpander, StRadio, StToggle } from '../../screens/space_status/widgets.tsx'
+import { Expander as TargetExpander, Segmented as TargetSegmented, Toggle as TargetToggle } from '../../screens/standard_target_capa/widgets.tsx'
+import { homeStore } from '../../state/home.ts'
 import { Badge as WidgetBadge, Expander as WidgetExpander, Toggle as WidgetToggle } from '../controls.tsx'
-import { Badge as LikeBadge, Expander as LikeExpander } from '../stlike/stlike.tsx'
+import { Badge as LikeBadge, Expander as LikeExpander, Radio as LikeRadio, Segmented as LikeSegmented } from '../stlike/stlike.tsx'
 import { Badge, BADGE_LOOKS } from './Badge.tsx'
 import { Chip, CHIP_LOOKS } from './Chip.tsx'
 import { Expander, EXPANDER_LOOKS } from './Expander.tsx'
+import { Pills, PILLS_LOOKS } from './Pills.tsx'
+import { Radio, RADIO_LOOKS } from './Radio.tsx'
+import { Segmented, SEGMENTED_LOOKS } from './Segmented.tsx'
 import { Toggle, TOGGLE_LOOKS } from './Toggle.tsx'
 import { WIDGET_LOOKS } from './widgetLooks.table.ts'
 
@@ -22,6 +31,33 @@ afterEach(cleanup)
 
 const press = () => undefined
 const body = <p>본문</p>
+const AB = ['A', 'B']
+const OPTIONS = AB.map((value) => ({ value, label: value }))
+const LETTERS: [string, string][] = [
+  ['a', 'A'],
+  ['b', 'B'],
+]
+const TEXTS = LETTERS.map(([value, text]) => ({ value, text }))
+const views = (locked: boolean): TableViewsBlock => ({
+  options: [
+    { value: 'value', label: '값' },
+    { value: 'diff', label: '차이' },
+  ],
+  lob: 'value',
+  plan: 'value',
+  locked,
+  help: locked ? '비교 시나리오가 없습니다' : null,
+  stopped: false,
+})
+const lob = (locked: boolean): LobChartBlock => ({
+  options: [
+    { value: 'secure', label: '확보 현황' },
+    { value: 'gap', label: '과부족' },
+  ] as unknown as LobChartBlock['options'],
+  value: 'secure' as LobChartBlock['value'],
+  locked,
+})
+const box = { x: 0, y: 0, w: 10, h: 10 }
 
 /** 갈래마다 — 옛 겉 이름 목록과, 장면 이름(첫 낱말이 겉) → 그림. 화면의 감싸개가 있으면 감싸개로, 화면이 바로 부르면 공용 부품으로 그린다. */
 const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, ReactElement> }> = {
@@ -210,6 +246,78 @@ const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, Re
         <Expander look="cs" label="달마다 보기" open onToggle={press}>
           {body}
         </Expander>
+      ),
+    },
+  },
+  segmented: {
+    looks: SEGMENTED_LOOKS,
+    cases: {
+      'stl 이름 보임': <LikeSegmented label="보기" options={AB} value="A" onChange={press} name="demo" />,
+      'stl 이름 숨김 · 그림 · 촘촘': <LikeSegmented label="보기" labelHidden compact icons={{ B: 'edit' }} options={AB} value="B" onChange={press} />,
+      'calc 풍선': <CalcSegmented label="표시 방식" help="풍선 글" options={AB} value="A" onPick={press} name="demo" />,
+      'eq 못 세는 갈래': <EquipmentSegmented label="보기" options={AB} value="A" onChange={press} disabled={new Set(['B'])} testId="demo-id" />,
+      'stc 보통': <TargetSegmented label="보기" options={AB} value="A" onChange={press} />,
+      'pcd 보통': <DetailSegmented label="보기" options={LETTERS} value="a" dataKey="demo" onChange={press} />,
+      'cs 풍선': <ConstraintSegmented name="demo" label="보기" help="풍선 글" options={TEXTS} value="a" onChange={press} />,
+      'cs 잠김': <ConstraintSegmented name="demo" label="보기" disabled options={TEXTS} value="a" onChange={press} />,
+      'home 이름 보임': <Segmented look="home" label="제품 비중 기준" labelShown name="demo" options={OPTIONS} value="A" onChange={press} />,
+      'homeview 보통': <ViewSwitch block={views(false)} value="value" name="demo" label="표 보기" onChange={press} />,
+      'homeview 잠김 · 까닭': <ViewSwitch block={views(true)} value="value" name="demo" label="표 보기" onChange={press} />,
+      'homeview LOB': <LobChartSwitch block={lob(false)} box={box} store={homeStore} />,
+      'homeview LOB 잠김': <LobChartSwitch block={lob(true)} box={box} store={homeStore} />,
+      'kinds 적용 전 점': (
+        <Segmented look="kinds" label="기준 정보 종류" name="demo" options={OPTIONS.map((option) => ({ ...option, pending: option.value === 'B' }))} value="A" onChange={press} />
+      ),
+      'lc 잠김': <Segmented look="lc" label="집계" name="demo" disabled options={OPTIONS} value="A" onChange={press} />,
+      'shk 보통': <Segmented look="shk" label="현재 일정 기준" name="demo" options={OPTIONS} value="A" onChange={press} />,
+      'space 풍선': <StSegmented label="현재 일정 기준" help="풍선 글" options={AB} value="A" onChange={press} testId="demo-id" />,
+      'space 이름 보임': <Segmented look="space" label="C1" labelShown options={OPTIONS} value="A" onChange={press} />,
+      'eqm 풍선': <Segmented look="eqm" label="볼 칸 묶음" testId="demo-id" options={OPTIONS.map((option) => ({ ...option, tip: '풍선 글' }))} value="A" onChange={press} />,
+      'alarm 보통': <Segmented look="alarm" label="등급" options={OPTIONS} value="A" onChange={press} />,
+    },
+  },
+  radio: {
+    looks: RADIO_LOOKS,
+    cases: {
+      'stl 이름 · 곁글': (
+        <LikeRadio
+          label="리비전"
+          options={[
+            { value: 'a', label: 'r1', caption: '곁글' },
+            { value: 'b', label: 'r2' },
+          ]}
+          value="a"
+          onChange={press}
+          name="demo"
+        />
+      ),
+      'stlbare 보통': <Radio look="stlbare" label="등급" name="demo" options={OPTIONS} value="A" onChange={press} />,
+      'space 풍선 · 잠긴 갈래': <StRadio label="색 기준" help="풍선 글" options={AB} value="A" onChange={press} disabledOptions={{ B: '까닭' }} testId="demo-id" />,
+      'shk 보통': <Radio look="shk" label="목표 확보율" options={OPTIONS} value="A" onChange={press} />,
+      'home 곁글': <Radio look="home" label="프리셋" name="demo" options={OPTIONS.map((option) => ({ ...option, caption: 'DEMO_P01' }))} value="A" onChange={press} />,
+    },
+  },
+  pills: {
+    looks: PILLS_LOOKS,
+    cases: {
+      'pcd 여럿': <DetailPills label="표시" options={LETTERS} selected={['a']} dataKey="demo" onToggle={press} />,
+      'space 하나': <StPills label="이 층 공정" help="풍선 글" options={TEXTS} value="a" onChange={press} testId="demo-id" />,
+      'cs 보통': <Pills look="cs" tone="plain" label="UPEH" options={OPTIONS} selected={['A']} onPress={press} />,
+      'cs 잠김': <Pills look="cs" tone="plain" label="UPEH" options={OPTIONS} selected={['A']} disabled onPress={press} />,
+      'eqm 보통': <Pills look="eqm" id="x" label="단계" options={OPTIONS} selected={['A']} onPress={press} />,
+      'home 칠함 · 점선 · 잠김': (
+        <Pills
+          look="home"
+          label="주요 Case"
+          name="demo"
+          columns={2}
+          options={[
+            { value: 'a', name: 'p1', label: 'A', help: '풍선 글' },
+            { value: 'b', name: 'p2', label: 'B', dashed: true, disabled: true, help: null },
+          ]}
+          selected={['a']}
+          onPress={press}
+        />
       ),
     },
   },

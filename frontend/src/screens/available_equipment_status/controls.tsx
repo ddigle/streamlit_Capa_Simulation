@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
@@ -50,21 +51,14 @@ export function Segmented(props: {
   testId: string
 }) {
   return (
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 단추 묶음(st.segmented_control)의 접근성 이름
-    <div className="eq-segmented" role="group" aria-label={props.label} data-testid={props.testId}>
-      {props.options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={props.value === option}
-          className="eq-segment"
-          onClick={() => props.onChange(option)}
-          data-pending={props.disabled?.has(option) || undefined}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
+    <KitSegmented
+      look="eq"
+      label={props.label}
+      options={props.options.map((option) => ({ value: option, label: option, pending: props.disabled?.has(option) }))}
+      value={props.value}
+      onChange={props.onChange}
+      testId={props.testId}
+    />
   )
 }
 

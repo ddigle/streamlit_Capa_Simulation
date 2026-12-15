@@ -354,13 +354,6 @@ const SMALL: Record<string, Small> = {
       'st-chip',
     ],
     drawn: [
-      // 설비 마스터의 낱말 칩 고르기 셋(K6 칩 고르기).
-      'screens/available_equipment_status/MasterGrid.tsx eqm-chip',
-      'screens/available_equipment_status/MasterGrid.tsx eqm-chips',
-      'screens/available_equipment_status/NewUnit.tsx eqm-chip',
-      'screens/available_equipment_status/NewUnit.tsx eqm-chips',
-      'screens/available_equipment_status/UnitDetail.tsx eqm-chip',
-      'screens/available_equipment_status/UnitDetail.tsx eqm-chips',
       // 그림 범례의 색 네모(K4 범례 자리) · 그림 위 값 글.
       'screens/home/HomeBoard.tsx capa-status-legend-chip',
       'screens/home/LegendChips.tsx capa-home-legend-chip',
@@ -414,8 +407,6 @@ const SMALL: Record<string, Small> = {
       'stc-toggle',
     ],
     drawn: [
-      'screens/home/HomeBoard.tsx capa-home-view-switch',
-      'screens/home/LobChartSwitch.tsx capa-home-view-switch',
       // 토글과 ⓘ 를 묶는 칸.
       'screens/scenario_management/AutoUpdateTab.tsx smg-au-toggle',
     ],
@@ -441,6 +432,123 @@ const SMALL: Record<string, Small> = {
     },
     css: ['adm-expander', 'calc-expander', 'capa-home-expander', 'cs-expander'],
     drawn: [],
+  },
+  Segmented: {
+    names: 'Segmented|Segments',
+    roots: 'segmented|segments?|seg',
+    wrappers: [
+      'screens/available_equipment_status/controls.tsx Segmented',
+      'screens/calculation_result/controls.tsx Segmented',
+      'screens/constraint_simulation/widgets.tsx Segmented',
+      'screens/process_capa_detail/Controls.tsx Segmented',
+      'screens/space_status/LayerParts.tsx StSegmented',
+      'screens/standard_target_capa/widgets.tsx Segmented',
+      'ui/stlike/stlike.tsx Segmented',
+    ],
+    others: [],
+    looks: {
+      'screens/available_equipment_status/MasterGrid.tsx MasterGrid': 'eqm',
+      'screens/home/HomeBoard.tsx ViewSwitch': 'homeview',
+      'screens/home/HomeSidebar.tsx HomeViewCard': 'home',
+      'screens/home/LobChartSwitch.tsx LobChartSwitch': 'homeview',
+      'screens/load_conversion/ConversionTab.tsx ConversionTab': 'lc',
+      'screens/reference_data/index.tsx ReferenceData': 'kinds',
+      'screens/required_shortening/index.tsx BasisPick': 'shk',
+      'screens/space_status/FloorList.tsx Buildings': 'space',
+      'shell/AlertCenter.tsx AlarmPanel': 'alarm',
+    },
+    css: [
+      'calc-segment',
+      'calc-segmented',
+      'capa-alarm-seg',
+      'capa-segment',
+      'capa-segmented',
+      'capa-segments',
+      'capa-st-segment',
+      'capa-st-segmented',
+      'cs-segment',
+      'cs-segmented',
+      'eq-segment',
+      'eq-segmented',
+      'eqm-seg',
+      'pcd-segment',
+      'pcd-segmented',
+      'shk-segmented',
+      'st-segmented',
+      'stc-segment',
+      'stc-segmented',
+      'stl-segment',
+      'stl-segmented',
+    ],
+    // 「STEP 추가·삭제」 팝업의 작업 고르기 — 그 팝업을 고치는 갈래와 함께 옮긴다.
+    drawn: ['screens/reference_data/StepDialog.tsx capa-segment', 'screens/reference_data/StepDialog.tsx capa-segments'],
+  },
+  Radio: {
+    names: 'Radio',
+    roots: 'radios?',
+    wrappers: ['screens/space_status/widgets.tsx StRadio', 'ui/stlike/stlike.tsx Radio'],
+    others: [],
+    looks: {
+      'screens/admin_area/GradePreview.tsx GradePreviewPopover': 'stlbare',
+      'screens/home/HomeDialogs.tsx KeyProcessDialog': 'home',
+      'screens/required_shortening/dialogs.tsx LevelBody': 'shk',
+    },
+    css: ['capa-home-radio', 'shk-radios', 'stl-radio'],
+    drawn: [],
+  },
+  Pills: {
+    names: 'Pills?',
+    roots: 'pills?',
+    wrappers: ['screens/process_capa_detail/Controls.tsx Pills', 'screens/space_status/LayerParts.tsx StPills'],
+    others: [],
+    looks: {
+      'screens/available_equipment_status/MasterGrid.tsx BulkSet': 'eqm',
+      'screens/available_equipment_status/NewUnit.tsx NewField': 'eqm',
+      'screens/available_equipment_status/UnitDetail.tsx DetailField': 'eqm',
+      'screens/constraint_simulation/widgets.tsx PresetNumber': 'cs',
+      'screens/home/HomeSidebar.tsx Chips': 'home',
+      'screens/home/HomeSidebar.tsx LineClassRow': 'home',
+    },
+    css: ['capa-pill', 'cs-pill', 'cs-pills', 'pcd-pill', 'pcd-pills', 'st-pill'],
+    // 이름 줄과 칩 줄을 묶는 칸.
+    drawn: ['screens/space_status/LayerParts.tsx st-pills'],
+  },
+}
+
+// N3 — 작은 부품이 맡은 요소 · 역할을 화면이 바로 적는 자리. 공용 부품 밖에 남은 것은 부품과 일이 다른 것뿐이다.
+const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
+  '밀이 단추(role=switch)': { pattern: /role="switch"/, sites: [] },
+  // 진척 비교의 「지금 범위 밖 공정」 접은 상자.
+  '펼침(<details>)': { pattern: /<details[\s>]/, sites: ['screens/required_shortening/progress.tsx'] },
+  '라디오(type=radio · role=radio · radiogroup)': {
+    pattern: /type="radio"|role="radio(?:group)?"/,
+    // 「STEP 추가·삭제」 팝업의 작업 고르기(위 Segmented 장부와 같은 자리).
+    sites: ['screens/reference_data/StepDialog.tsx'],
+  },
+  '켜고 끄는 단추(aria-pressed)': {
+    pattern: /aria-pressed=/,
+    sites: [
+      // 편집 표 막대의 도구(전체 화면 · 변경 목록 · 조회 범위 밖).
+      'grid/view/GridToolbar.tsx',
+      // 공정 고르기 판의 타일 · 목록(판을 하나로 모을 때 함께).
+      'screens/home/HomeDialogs.tsx',
+      'screens/reference_data/pickers.tsx',
+      'screens/required_shortening/dialogs.tsx',
+      // 그림 범례 · 그림 위 막대 단추(그림 틀 몫).
+      'screens/home/LegendChips.tsx',
+      'screens/home/ShareFocus.tsx',
+      // 고르기 상자의 펼친 목록 한 줄.
+      'screens/space_status/widgets.tsx',
+      'ui/controls.tsx',
+      // 앱 틀 — 테마 단추 · 탭 고정.
+      'shell/HeaderBand.tsx',
+      'shell/PageTabs.tsx',
+      // 도면 편집기 섬 안쪽.
+      'space/SpaceScreen.tsx',
+      // 날짜 · 달 판의 칸과 빠른 선택.
+      'ui/stlike/DateRangeField.tsx',
+      'ui/stlike/MonthRangePicker.tsx',
+    ],
   },
 }
 
@@ -500,5 +608,9 @@ describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
       ),
     )
     expect([...drawn].sort()).toEqual([...small.drawn].sort())
+  })
+
+  it.each(Object.entries(ELEMENTS))('%s 을 바로 적는 화면은 장부뿐이다(N3)', (_name, { pattern, sites }) => {
+    expect(outside(/\.tsx$/).filter((name) => pattern.test(code(name)))).toEqual([...sites].sort())
   })
 })

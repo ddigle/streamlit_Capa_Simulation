@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Radio as KitRadio } from '../../ui/kit/Radio.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
@@ -79,34 +80,8 @@ export function StRadio(props: {
   disabledOptions?: Readonly<Record<string, string>> | undefined
   testId?: string | undefined
 }) {
-  const name = useId()
-  return (
-    <div className="st-radio" role="radiogroup" aria-label={props.label} data-testid={props.testId}>
-      <div className="st-widget-label">
-        <span>{props.label}</span>
-        <Help text={props.help} />
-      </div>
-      <div className="st-radio-options">
-        {props.options.map((option) => {
-          const locked = props.disabledOptions?.[option]
-          return (
-            <label key={option} className="st-radio-option" data-disabled={locked ? true : undefined} title={locked}>
-              <input
-                type="radio"
-                name={name}
-                value={option}
-                checked={props.value === option}
-                disabled={Boolean(locked)}
-                onChange={() => props.onChange(option)}
-              />
-              <span className="st-radio-dot" aria-hidden="true" />
-              <span>{option}</span>
-            </label>
-          )
-        })}
-      </div>
-    </div>
-  )
+  const { options, disabledOptions, ...rest } = props
+  return <KitRadio look="space" {...rest} options={options.map((option) => ({ value: option, label: option, why: disabledOptions?.[option] }))} />
 }
 
 /** 고르기 칸 — 지금 Streamlit selectbox 꼴(칸을 누르면 목록, 글자를 치면 기본 퍼지 거름 · 맞음 점수 차례). 이름 줄은

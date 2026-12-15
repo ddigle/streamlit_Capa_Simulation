@@ -6,6 +6,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { choiceOptions } from '../../grid/core/equip/choice.ts'
+import { Pills } from '../../ui/kit/Pills.tsx'
 import { send } from './api.ts'
 import { lockOf } from './MasterGrid.tsx'
 import { DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type DetailPayload, type DetailUnit, type MasterColumn } from './masterTypes.ts'
@@ -193,14 +194,14 @@ function DetailField(props: { data: DetailPayload; unit: DetailUnit; column: Mas
         ) : null}
       </label>
       {column.kind === 'choice' && !lock ? (
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 고르는 칸 낱말 칩 묶음
-        <div className="eqm-chips" role="group" aria-label={column.name} id={id}>
-          {choiceOptions(data.columns, column, (j) => unit.values[j], shown).map((value) => (
-            <button key={value || '(비움)'} type="button" className="eqm-chip" aria-pressed={value === shown} onClick={() => commit(value, true)}>
-              {value || '(비움)'}
-            </button>
-          ))}
-        </div>
+        <Pills
+          look="eqm"
+          id={id}
+          label={column.name}
+          options={choiceOptions(data.columns, column, (j) => unit.values[j], shown).map((value) => ({ value, label: value || '(비움)' }))}
+          selected={[shown]}
+          onPress={(value) => commit(value, true)}
+        />
       ) : (
         <input
           id={id}

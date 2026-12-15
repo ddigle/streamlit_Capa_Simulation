@@ -5,6 +5,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'rea
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
 import { Chip } from '../../ui/kit/Chip.tsx'
+import { Pills } from '../../ui/kit/Pills.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
@@ -143,24 +145,14 @@ export function Segmented(props: {
 }) {
   return (
     <div className="cs-segmented-row" data-key={props.name}>
-      <fieldset className="cs-segmented" disabled={props.disabled}>
-        <legend className="capa-sr-only">{props.label}</legend>
-        {props.options.map((option) => {
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={props.value === option.value}
-              className="cs-segment"
-              onClick={() => {
-                if (!props.disabled && option.value !== props.value) props.onChange(option.value)
-              }}
-            >
-              {option.text}
-            </button>
-          )
-        })}
-      </fieldset>
+      <KitSegmented
+        look="cs"
+        label={props.label}
+        disabled={props.disabled}
+        options={props.options.map((option) => ({ value: option.value, label: option.text }))}
+        value={props.value}
+        onChange={props.onChange}
+      />
       <Help text={props.help} />
     </div>
   )
@@ -284,21 +276,15 @@ export function PresetNumber(props: {
         <Help text={field.help} />
         <ResetMark name={props.name} label={field.label} reset={reset} disabled={field.disabled} />
       </div>
-      <fieldset className="cs-pills" data-tone={field.tone}>
-        <legend className="capa-sr-only">{field.label}</legend>
-        {field.presets.map((preset) => (
-          <button
-            key={String(preset)}
-            type="button"
-            className="cs-pill"
-            aria-pressed={field.value === preset}
-            disabled={field.disabled}
-            onClick={() => props.onChange(preset)}
-          >
-            {label(preset)}
-          </button>
-        ))}
-      </fieldset>
+      <Pills
+        look="cs"
+        tone={field.tone}
+        label={field.label}
+        options={field.presets.map((preset) => ({ value: String(preset), label: label(preset) }))}
+        selected={[String(field.value)]}
+        disabled={field.disabled}
+        onPress={(_value, index) => props.onChange(field.presets[index] ?? null)}
+      />
       <div className="cs-number-row">
         <NumberField
           name={`${props.name}_input`}

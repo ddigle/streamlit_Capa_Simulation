@@ -6,6 +6,8 @@ import { Icon } from '../Icon.tsx'
 import { Badge as KitBadge } from '../kit/Badge.tsx'
 import { Button as KitButton } from '../kit/Button.tsx'
 import { Expander as KitExpander } from '../kit/Expander.tsx'
+import { Radio as KitRadio } from '../kit/Radio.tsx'
+import { Segmented as KitSegmented } from '../kit/Segmented.tsx'
 import { KpiCard } from '../KpiCard.tsx'
 import { usePopoverDismiss } from '../modal.ts'
 import { usePanelPlace } from '../popoverPlace.ts'
@@ -50,26 +52,15 @@ export function Segmented<T extends string>(props: {
   icons?: Partial<Record<T, string>> | undefined
   compact?: boolean | undefined
 }) {
-  const group = useId()
+  const { options, labelHidden, icons, compact, ...rest } = props
   return (
-    <fieldset className="stl-field stl-fieldset" data-key={props.name}>
-      <legend className={props.labelHidden ? 'capa-sr-only' : 'stl-label'}>{props.label}</legend>
-      <div className="stl-segmented" data-compact={props.compact || undefined}>
-        {props.options.map((option) => (
-          <label key={option} className="stl-segment" data-checked={option === props.value || undefined}>
-            <input
-              type="radio"
-              name={group}
-              value={option}
-              checked={option === props.value}
-              onChange={() => props.onChange(option)}
-            />
-            <Icon name={props.icons?.[option]} />
-            <span>{option}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <KitSegmented
+      look="stl"
+      {...rest}
+      labelShown={!labelHidden}
+      size={compact ? 'sm' : undefined}
+      options={options.map((option) => ({ value: option, label: option, icon: icons?.[option] }))}
+    />
   )
 }
 
@@ -255,29 +246,7 @@ export function Radio(props: {
   onChange: (value: string) => void
   name?: string | undefined
 }) {
-  const group = useId()
-  return (
-    <div className="stl-field" data-key={props.name} role="radiogroup" aria-label={props.label}>
-      <div className="stl-label">{props.label}</div>
-      <div className="stl-radio-list">
-        {props.options.map((option) => (
-          <label key={option.value} className="stl-radio">
-            <input
-              type="radio"
-              name={group}
-              checked={option.value === props.value}
-              onChange={() => props.onChange(option.value)}
-            />
-            <span className="stl-radio-dot" aria-hidden="true" />
-            <span className="stl-radio-text">
-              <span>{option.label}</span>
-              {option.caption ? <span className="stl-caption">{option.caption}</span> : null}
-            </span>
-          </label>
-        ))}
-      </div>
-    </div>
-  )
+  return <KitRadio look="stl" {...props} />
 }
 
 /** st.popover — 단추 아래 떠 있는 칸. 바깥 누름 · Esc 로 닫는다. */

@@ -12,6 +12,7 @@ import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Help as TipHelp, TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Radio } from '../../ui/kit/Radio.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type PickerItem, type Presets, type ProcessFilter } from './types.ts'
@@ -199,35 +200,20 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
       ) : !presets ? (
         <p className="capa-caption">불러오는 중…</p>
       ) : (
-        <div
-          className="capa-home-radio"
-          role="radiogroup"
-          aria-label="프리셋"
-          aria-busy={stale ? true : undefined}
-          data-key="home_key_process_preset_pick"
-          data-stale={stale}
-        >
-          {presets.items.map((item) => (
-            <label key={item.name} className="capa-home-radio-item">
-              <input
-                type="radio"
-                name="home_key_process_preset_pick"
-                aria-label={item.name}
-                checked={item.name === presets.applied}
-                onChange={() => {
-                  // 고르면 곧바로 적용하고 닫힌다 — 흐린 앞 목록은 받지 않는다(받은 뒤 새 이름으로).
-                  if (stale) return
-                  if (item.name !== presets.applied) homeStore.getState().setPreset(item.name)
-                  homeStore.getState().close()
-                }}
-              />
-              <span className="capa-home-radio-text">
-                <span>{item.name}</span>
-                <span className="capa-caption">{item.preview}</span>
-              </span>
-            </label>
-          ))}
-        </div>
+        <Radio
+          look="home"
+          label="프리셋"
+          name="home_key_process_preset_pick"
+          options={presets.items.map((item) => ({ value: item.name, label: item.name, caption: item.preview }))}
+          value={presets.applied}
+          stale={stale}
+          onChange={(name) => {
+            // 고르면 곧바로 적용하고 닫힌다 — 흐린 앞 목록은 받지 않는다(받은 뒤 새 이름으로).
+            if (stale) return
+            if (name !== presets.applied) homeStore.getState().setPreset(name)
+            homeStore.getState().close()
+          }}
+        />
       )}
     </Dialog>
   )

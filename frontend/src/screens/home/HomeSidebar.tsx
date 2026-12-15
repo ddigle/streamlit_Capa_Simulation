@@ -1,13 +1,15 @@
 // Purpose: HOME 사이드바 몫 — 조회 조건 패널 안 칸 둘(공정 필터 · 주요공정 히트맵, 지금 page_condition_slot 0 · 1)과 「LOB 표시 조건」 카드(주요 Case 칩 · 라인 그룹 줄 · 토글 여섯 · 계획 세부수량 거르기 둘 · 제품별 비중 단위).
 // 글 · 잠금 · 칠함은 서버 덩이 그대로이고, 누르면 브라우저 값만
 // 바꾼다(토글 · 판정 대상 · 리비전) — 화면이 그 값으로 다시 받는다. 「HOME 설정」 상자와 팝업은 설정 갈래 몫이다.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { SidebarCard, SidebarPageCondition } from '../../shell/slots.tsx'
 import { homeStore, useHome } from '../../state/home.ts'
 import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Pills } from '../../ui/kit/Pills.tsx'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
-import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
+import { Tipped } from '../../ui/Tip.tsx'
 import {
   applyDialogSelection,
   SCREEN,
@@ -61,37 +63,6 @@ export function HomeConditionFields(props: { fields: PageField[]; locked: boolea
   )
 }
 
-/** 칩 단추 하나 — 풍선은 공용 풍선 부품(지금 st.button(help=) 풍선 — 마우스 1초 · 초점 0.8초, 맨 글). 꺼진 칩도 마우스는 받는다. */
-function Pill(props: {
-  dataKey: string
-  painted: boolean
-  dashed?: boolean | undefined
-  disabled: boolean
-  help: string | null | undefined
-  onClick: () => void
-  children: ReactNode
-}) {
-  const tip = useTip('center')
-  return (
-    <>
-      <button
-        type="button"
-        className="capa-pill"
-        data-key={props.dataKey}
-        data-kind={props.painted ? 'primary' : 'secondary'}
-        data-dashed={props.dashed || undefined}
-        disabled={props.disabled}
-        aria-describedby={props.help ? tip.id : undefined}
-        onClick={props.onClick}
-        {...(props.help ? tip.handlers : {})}
-      >
-        {props.children}
-      </button>
-      {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
-    </>
-  )
-}
-
 function Chips(props: { field: ChipField; onPress: (index: number, chip: Chip) => void }) {
   return (
     <div className="capa-pill-field" data-key="home_main_case_field">
@@ -99,22 +70,18 @@ function Chips(props: { field: ChipField; onPress: (index: number, chip: Chip) =
         <span>{props.field.name}</span>
         {props.field.status ? <span className="capa-pill-status">{props.field.status}</span> : null}
       </div>
-      <div className="capa-pill-row" data-key="home_main_case_chips">
-        {props.field.items.map((chip, index) => (
-          <Pill
-            key={chip.key}
-            dataKey={chip.key}
-            painted={chip.painted}
-            dashed={chip.dashed}
-            disabled={chip.disabled}
-            help={chip.help}
-            // 누르면 화면이 서버에 그린 짝을 다시 견주게 한다(지금 칩 콜백 — 낡은 칩 · 보관된 시나리오 · 새 공식버전 · 막힌 리비전).
-            onClick={() => props.onPress(index, chip)}
-          >
-            {chip.text}
-          </Pill>
-        ))}
-      </div>
+      <Pills
+        look="home"
+        label={props.field.name}
+        name="home_main_case_chips"
+        options={props.field.items.map((chip) => ({ value: chip.key, name: chip.key, label: chip.text, dashed: chip.dashed, disabled: chip.disabled, help: chip.help }))}
+        selected={props.field.items.filter((chip) => chip.painted).map((chip) => chip.key)}
+        // 누르면 화면이 서버에 그린 짝을 다시 견주게 한다(지금 칩 콜백 — 낡은 칩 · 보관된 시나리오 · 새 공식버전 · 막힌 리비전).
+        onPress={(_key, index) => {
+          const chip = props.field.items[index]
+          if (chip) props.onPress(index, chip)
+        }}
+      />
     </div>
   )
 }
@@ -157,20 +124,15 @@ function LineClassRow(props: { row: LineClass }) {
       <div className="capa-pill-name" data-key="condition_name_line_class">
         <span>{row.name}</span>
       </div>
-      <div className="capa-pill-row" data-key="home_line_class_row" data-columns={row.columns ?? undefined}>
-        {row.items.map((item, index) => (
-          <Pill
-            key={item.group}
-            dataKey={`home_line_class_group_${index}`}
-            painted={item.painted}
-            disabled={item.disabled}
-            help={item.help}
-            onClick={() => press(index)}
-          >
-            {item.group}
-          </Pill>
-        ))}
-      </div>
+      <Pills
+        look="home"
+        label={row.name}
+        name="home_line_class_row"
+        columns={row.columns ?? undefined}
+        options={row.items.map((item, index) => ({ value: item.group, name: `home_line_class_group_${index}`, label: item.group, disabled: item.disabled, help: item.help }))}
+        selected={row.items.filter((item) => item.painted).map((item) => item.group)}
+        onPress={(_group, index) => press(index)}
+      />
     </div>
   )
 }
@@ -266,23 +228,15 @@ export function HomeViewCard(props: { card: ViewCard; onCase: (index: number, ch
           />
         ))}
         {card.toggles.filters ? <PlanFilterRows block={card.toggles.filters} /> : null}
-        <fieldset className="capa-segmented-field" data-key="home_product_share_basis">
-          <legend className="capa-segmented-label">{card.toggles.basis.label}</legend>
-          <div className="capa-segmented">
-            {card.toggles.basis.options.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={option === chosen}
-                className="capa-segment"
-                data-active={option === chosen || undefined}
-                onClick={() => homeStore.getState().setBasis(option)}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <Segmented
+          look="home"
+          label={card.toggles.basis.label}
+          labelShown
+          name="home_product_share_basis"
+          options={card.toggles.basis.options.map((option) => ({ value: option, label: option }))}
+          value={chosen}
+          onChange={(option) => homeStore.getState().setBasis(option)}
+        />
       </div>
     </SidebarCard>
   )

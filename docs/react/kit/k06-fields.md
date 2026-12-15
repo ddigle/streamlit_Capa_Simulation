@@ -2,13 +2,23 @@
 
 > 공통 부품 규격(머리 문서 [`docs/react/kit.md`](../kit.md)) 갈래 K6 — 세 층 · 맞춤 원칙 · 그물 · 견본은 머리 문서에 있다.
 
-`Segmented`(하나 고름 — 잠긴 갈래 까닭 풍선 늘) · `Select` · `MultiSelect` · `NumberField`(오른쪽 맞춤 · 고른 폭 숫자) ·
-`TextField` · `DateRange` · `MonthRange` · `FindBox` · `Field`(이름표 위 · 도움 ⓘ 자리 한 벌). 칸 바탕 `--t-field`, 높이는 단추와 같은 단.
-고르기 묶음 키보드는 단추마다 Tab · Space/Enter. 지금 벌: 고르기 묶음 열셋 · 고르기 열넷 · 숫자 칸 여섯 · 날짜 일곱 · 찾기 넷.
+고르는 일로 부품을 가른다 — 보기 · 종류를 늘 하나 고르면 `Segmented`, 이름이 길거나 곁글이 붙는 하나는 `Radio`, 여럿을 켜거나 다시 눌러 비우면 `Pills`, 보기 하나를 켜고
+끄면 `Toggle`. 높이는 단추와 같은 단이다.
 
-- **`Toggle`**: 보기 하나를 켜고 끈다 — 밀이 단추 + 이름(이름 글을 눌러도 바뀜). `disabled` · `help`(이름 곁 ⓘ — 뜻이나 잠긴 까닭) · `labelHidden`(바로 곁에 같은
-  글이 있을 때만). Tab 으로 닿고 Space 로 바꾸며 밀이 단추라고 말한다(role=switch). 높이는 단추와 같은 단, 크기 값 `--c-toggle-*`.
-  화면 토글 여덟은 이름만 남은 감싸개(옛 겉 `TOGGLE_LOOKS`)다.
+- **`Segmented`**: 붙은 단추 가운데 하나. `size` sm · md, 갈래마다 `icon` · `tip`(뜻) · `why`(잠긴 까닭 — 그 갈래만 잠그고 풍선이 말함) · `pending`(적용 전 점), 묶음째
+  `disabled`(까닭은 곁 ⓘ). 단추마다 Tab 으로 닿고 Enter · Space 로 고른다 — 화살표 키로 옮기지 않는다. 고른 것을 다시 누르면 아무 일도 없다.
+  이름표를 보이면(`labelShown`) 위에 선다. 값 `--c-seg-h`.
+- **`Radio`**: 동그라미 목록(`row` 면 옆으로). 갈래마다 `caption` · `why`. 브라우저 라디오라 묶음에 한 번 닿고 화살표 키로 옮긴다. 값 `--c-radio-dot`.
+- **`Pills`**: 떨어진 칩. 무엇이 켜졌는지(`selected`)와 누른 뒤 일(`onPress`)은 부르는 쪽이 쥔다. 칩마다 `help` · `disabled` · `dashed`. 켬은 칩(K13)과 같은
+  겉이고 `aria-pressed` 로 말한다. 값 `--c-pill-h`.
+- **`Toggle`**: 밀이 단추 + 이름(이름 글을 눌러도 바뀜). `disabled` · `help`(이름 곁 ⓘ — 뜻이나 잠긴 까닭) · `labelHidden`(바로 곁에 같은 글이 있을 때만). Tab 으로
+  닿고 Space 로 바꾸며 밀이 단추라고 말한다(role=switch). 값 `--c-toggle-*`.
 - **`MonthRange`**(지금 자리 `ui/stlike/MonthRangeField` — 날짜 칸 `DateRangeField` 의 짝): 이름 줄 + 값 칸 「26.11 → 27.12」, 누르면 조회기간과 같은 달 판.
   시작 · 끝은 늘 한 벌이고 「적용」 만 두 달을 함께 넘긴다(같은 범위면 잠김). 고를 달 목록 중간이 비면 빠진 달은 잠기고 빠른 선택의 끝은 안쪽
   가까운 달로 당긴다. 고를 달이 없으면 「고를 달 없음」 으로 잠그고 까닭은 풍선. 값을 어디에 두나(화면 값 · 세션)는 부르는 쪽 몫.
+- **아직 견본 짜임**: `Select` · `MultiSelect` · `NumberField`(오른쪽 맞춤 · 고른 폭 숫자) · `TextField` · `DateRange` · `FindBox` · `Field`(이름표 위 · 도움 ⓘ 자리
+  한 벌) · 체크. 칸 바탕 `--t-field`.
+- **안 되는 맞춤**: 화면 CSS 로 높이 · 켬 색, 화면이 제 고르기 부품 짓기, 잠근 채 까닭을 말하지 않기.
+- **지금 벌**: 옛 겉 이름이 부품마다 있다 — 묶음 열넷(`SEGMENTED_LOOKS`) · 라디오 다섯 · 칩 고르기 다섯 · 토글 여덟. 「지금 앱 꼴」(`stl`) · 공정 Capa 상세(`pcd`) 묶음은 숨은
+  라디오라 화살표 키로도 옮긴다. 부품 밖에 남은 것은 장부(`kitCoverage` 의 요소 자리) — 공정 고르기 판의 타일 · 목록, 「STEP 추가·삭제」 의 작업 고르기, 날짜 · 달 판의 칸. 고르기 상자 열넷 · 숫자 칸 여섯 ·
+  날짜 일곱 · 찾기 넷은 아직 화면마다다.

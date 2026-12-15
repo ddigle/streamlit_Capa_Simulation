@@ -120,4 +120,72 @@ export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
     'cs 펼침':
       '<details class="cs-expander" open=""><summary>달마다 보기</summary><p>본문</p></details>',
   },
+  segmented: {
+    'stl 이름 보임':
+      '<fieldset class="stl-field stl-fieldset" data-key="demo"><legend class="stl-label">보기</legend><div class="stl-segmented"><label class="stl-segment" data-checked="true"><input type="radio" value="A" checked="" name="ID"><span>A</span></label><label class="stl-segment"><input type="radio" value="B" name="ID"><span>B</span></label></div></fieldset>',
+    'stl 이름 숨김 · 그림 · 촘촘':
+      '<fieldset class="stl-field stl-fieldset"><legend class="capa-sr-only">보기</legend><div class="stl-segmented" data-compact="true"><label class="stl-segment"><input type="radio" value="A" name="ID"><span>A</span></label><label class="stl-segment" data-checked="true"><input type="radio" value="B" checked="" name="ID"><span class="capa-icon" aria-hidden="true">edit</span><span>B</span></label></div></fieldset>',
+    'calc 풍선':
+      '<div class="calc-field" data-key="demo"><div class="calc-label" id="ID"><span>표시 방식</span><button type="button" class="calc-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></div><fieldset class="calc-segmented" aria-labelledby="ID"><button type="button" aria-pressed="true" class="calc-segment">A</button><button type="button" aria-pressed="false" class="calc-segment">B</button></fieldset></div>',
+    'eq 못 세는 갈래':
+      '<div class="eq-segmented" role="group" aria-label="보기" data-testid="demo-id"><button type="button" aria-pressed="true" class="eq-segment">A</button><button type="button" aria-pressed="false" class="eq-segment" data-pending="true">B</button></div>',
+    'stc 보통':
+      '<fieldset class="stc-segmented" aria-label="보기" data-testid="stc-output"><button type="button" aria-pressed="true" class="stc-segment" data-selected="true">A</button><button type="button" aria-pressed="false" class="stc-segment">B</button></fieldset>',
+    'pcd 보통':
+      '<fieldset class="pcd-segmented" data-key="demo"><legend class="capa-sr-only">보기</legend><label class="pcd-segment" data-on="true"><input type="radio" value="a" checked="" name="ID"><span>A</span></label><label class="pcd-segment"><input type="radio" value="b" name="ID"><span>B</span></label></fieldset>',
+    'cs 풍선':
+      '<div class="cs-segmented-row" data-key="demo"><fieldset class="cs-segmented"><legend class="capa-sr-only">보기</legend><button type="button" aria-pressed="true" class="cs-segment">A</button><button type="button" aria-pressed="false" class="cs-segment">B</button></fieldset><button type="button" class="cs-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></div>',
+    'cs 잠김':
+      '<div class="cs-segmented-row" data-key="demo"><fieldset class="cs-segmented" disabled=""><legend class="capa-sr-only">보기</legend><button type="button" aria-pressed="true" class="cs-segment">A</button><button type="button" aria-pressed="false" class="cs-segment">B</button></fieldset></div>',
+    'home 이름 보임':
+      '<fieldset class="capa-segmented-field" data-key="demo"><legend class="capa-segmented-label">제품 비중 기준</legend><div class="capa-segmented"><button type="button" aria-pressed="true" class="capa-segment" data-active="true">A</button><button type="button" aria-pressed="false" class="capa-segment">B</button></div></fieldset>',
+    'homeview 보통':
+      '<fieldset class="capa-segmented capa-home-view-switch" aria-label="표 보기" data-key="demo"><button type="button" class="capa-segment" aria-pressed="true" data-active="true">값</button><button type="button" class="capa-segment" aria-pressed="false">차이</button></fieldset>',
+    'homeview 잠김 · 까닭':
+      '<span class="capa-home-view-switch-tip" tabindex="0" aria-describedby="ID"><fieldset class="capa-segmented capa-home-view-switch" aria-label="표 보기" data-key="demo"><button type="button" class="capa-segment" aria-pressed="true" data-active="true">값</button><button type="button" class="capa-segment" aria-pressed="false" disabled="">차이</button></fieldset><span class="capa-tip" role="tooltip" id="ID" hidden="">비교 시나리오가 없습니다</span></span>',
+    'homeview LOB':
+      '<div class="capa-home-lob-chart" style="left: 0px; top: 5px; width: 10px; height: 5px;"><fieldset class="capa-segmented capa-home-view-switch" aria-label="생산계획 LOB 보기" data-key="home_lob_chart"><button type="button" class="capa-segment" aria-pressed="false">확보 현황</button><button type="button" class="capa-segment" aria-pressed="false">과부족</button></fieldset></div>',
+    'homeview LOB 잠김':
+      '<div class="capa-home-lob-chart" style="left: 0px; top: 5px; width: 10px; height: 5px;"><fieldset class="capa-segmented capa-home-view-switch" aria-label="생산계획 LOB 보기" data-key="home_lob_chart"><button type="button" class="capa-segment" aria-pressed="true" data-active="true">확보 현황</button><button type="button" class="capa-segment" aria-pressed="false" disabled="">과부족</button></fieldset></div>',
+    'kinds 적용 전 점':
+      '<div class="capa-segments" role="radiogroup" aria-label="기준 정보 종류" data-key="demo"><button type="button" role="radio" aria-checked="true" class="capa-segment" data-active="true" data-value="A">A</button><button type="button" role="radio" aria-checked="false" class="capa-segment" data-pending="true" data-value="B">B<span class="capa-segment-dot" aria-hidden="true"></span></button></div>',
+    'lc 잠김':
+      '<fieldset class="capa-st-segmented" aria-label="집계" data-key="demo"><button type="button" aria-pressed="true" disabled="" class="capa-st-segment">A</button><button type="button" aria-pressed="false" disabled="" class="capa-st-segment">B</button></fieldset>',
+    'shk 보통':
+      '<fieldset class="shk-segmented" aria-label="현재 일정 기준" data-key="demo"><button type="button" aria-pressed="true">A</button><button type="button" aria-pressed="false">B</button></fieldset>',
+    'space 풍선':
+      '<div class="capa-space-row capa-space-segmented-row"><fieldset class="st-segmented" aria-label="현재 일정 기준" data-testid="demo-id"><div class="st-segmented-options"><button type="button" aria-pressed="true">A</button><button type="button" aria-pressed="false">B</button></div></fieldset><button type="button" class="st-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></div>',
+    'space 이름 보임':
+      '<fieldset class="st-segmented"><legend class="st-widget-label">C1</legend><div class="st-segmented-options"><button type="button" aria-pressed="true">A</button><button type="button" aria-pressed="false">B</button></div></fieldset>',
+    'eqm 풍선':
+      '<div class="eqm-seg" role="group" aria-label="볼 칸 묶음" data-testid="demo-id"><button type="button" title="풍선 글" aria-pressed="true">A</button><button type="button" title="풍선 글" aria-pressed="false">B</button></div>',
+    'alarm 보통':
+      '<fieldset class="capa-alarm-seg" aria-label="등급"><button type="button" data-value="A" aria-pressed="true">A</button><button type="button" data-value="B" aria-pressed="false">B</button></fieldset>',
+  },
+  radio: {
+    'stl 이름 · 곁글':
+      '<div class="stl-field" data-key="demo" role="radiogroup" aria-label="리비전"><div class="stl-label">리비전</div><div class="stl-radio-list"><label class="stl-radio"><input type="radio" checked="" name="ID"><span class="stl-radio-dot" aria-hidden="true"></span><span class="stl-radio-text"><span>r1</span><span class="stl-caption">곁글</span></span></label><label class="stl-radio"><input type="radio" name="ID"><span class="stl-radio-dot" aria-hidden="true"></span><span class="stl-radio-text"><span>r2</span></span></label></div></div>',
+    'stlbare 보통':
+      '<div class="stl-radio-list" role="radiogroup" aria-label="등급" data-key="demo"><label class="stl-radio"><input type="radio" value="A" checked="" name="ID"><span class="stl-radio-dot" aria-hidden="true"></span><span class="stl-radio-text">A</span></label><label class="stl-radio"><input type="radio" value="B" name="ID"><span class="stl-radio-dot" aria-hidden="true"></span><span class="stl-radio-text">B</span></label></div>',
+    'space 풍선 · 잠긴 갈래':
+      '<div class="st-radio" role="radiogroup" aria-label="색 기준" data-testid="demo-id"><div class="st-widget-label"><span>색 기준</span><button type="button" class="st-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></div><div class="st-radio-options"><label class="st-radio-option"><input type="radio" value="A" checked="" name="ID"><span class="st-radio-dot" aria-hidden="true"></span><span>A</span></label><label class="st-radio-option" data-disabled="true" title="까닭"><input disabled="" type="radio" value="B" name="ID"><span class="st-radio-dot" aria-hidden="true"></span><span>B</span></label></div></div>',
+    'shk 보통':
+      '<div class="shk-radios" role="radiogroup" aria-label="목표 확보율"><label><input type="radio" checked="" name="ID">A</label><label><input type="radio" name="ID">B</label></div>',
+    'home 곁글':
+      '<div class="capa-home-radio" role="radiogroup" aria-label="프리셋" data-key="demo"><label class="capa-home-radio-item"><input aria-label="A" type="radio" checked="" name="ID"><span class="capa-home-radio-text"><span>A</span><span class="capa-caption">DEMO_P01</span></span></label><label class="capa-home-radio-item"><input aria-label="B" type="radio" name="ID"><span class="capa-home-radio-text"><span>B</span><span class="capa-caption">DEMO_P01</span></span></label></div>',
+  },
+  pills: {
+    'pcd 여럿':
+      '<fieldset class="pcd-pills" data-key="demo"><legend class="capa-sr-only">표시</legend><button type="button" class="pcd-pill" aria-pressed="true" data-on="true">A</button><button type="button" class="pcd-pill" aria-pressed="false">B</button></fieldset>',
+    'space 하나':
+      '<div class="st-pills" data-testid="demo-id"><div class="st-widget-label"><span>이 층 공정</span><button type="button" class="st-help" aria-label="도움말" data-help=""><span class="capa-icon" aria-hidden="true">help</span></button></div><fieldset class="st-pills-options" aria-label="이 층 공정"><button type="button" aria-pressed="true" class="st-pill" data-selected="true">A</button><button type="button" aria-pressed="false" class="st-pill">B</button></fieldset></div>',
+    'cs 보통':
+      '<fieldset class="cs-pills" data-tone="plain"><legend class="capa-sr-only">UPEH</legend><button type="button" class="cs-pill" aria-pressed="true">A</button><button type="button" class="cs-pill" aria-pressed="false">B</button></fieldset>',
+    'cs 잠김':
+      '<fieldset class="cs-pills" data-tone="plain"><legend class="capa-sr-only">UPEH</legend><button type="button" class="cs-pill" aria-pressed="true" disabled="">A</button><button type="button" class="cs-pill" aria-pressed="false" disabled="">B</button></fieldset>',
+    'eqm 보통':
+      '<div class="eqm-chips" role="group" aria-label="단계" id="ID"><button type="button" class="eqm-chip" aria-pressed="true">A</button><button type="button" class="eqm-chip" aria-pressed="false">B</button></div>',
+    'home 칠함 · 점선 · 잠김':
+      '<div class="capa-pill-row" data-key="demo" data-columns="2"><button type="button" class="capa-pill" data-key="p1" data-kind="primary" aria-describedby="ID">A</button><span class="capa-tip" role="tooltip" id="ID" hidden="">풍선 글</span><button type="button" class="capa-pill" data-key="p2" data-kind="secondary" data-dashed="true" disabled="">B</button></div>',
+  },
 }

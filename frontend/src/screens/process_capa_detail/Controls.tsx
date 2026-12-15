@@ -1,11 +1,13 @@
 // Purpose: 공정 Capa 상세가 쓰는 작은 조작 부품 — 지금 Streamlit 위젯 꼴(tertiary 단추 · pills · segmented_control · toggle · 팝오버 메뉴 · 접는 상자 · 캡션 풍선 ⓘ · 배지)을 이 화면 안에서 같은 모습으로 짓는다(결정 9).
 // 글은 서버가 준다.
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Pills as KitPills } from '../../ui/kit/Pills.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
 import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
@@ -79,37 +81,14 @@ export function PageLink(props: { label: string; icon?: string; href: string; di
 /** st.pills(selection_mode="multi") — 라벨은 숨기고(접근 이름만) 칩 여럿. */
 export function Pills(props: { label: string; options: [string, string][]; selected: readonly string[]; dataKey: string; onToggle: (value: string) => void }) {
   return (
-    <fieldset className="pcd-pills" data-key={props.dataKey}>
-      <legend className="capa-sr-only">{props.label}</legend>
-      {props.options.map(([value, text]) => {
-        const on = props.selected.includes(value)
-        return (
-          <button key={value} type="button" className="pcd-pill" aria-pressed={on} data-on={on || undefined} onClick={() => props.onToggle(value)}>
-            {text}
-          </button>
-        )
-      })}
-    </fieldset>
+    <KitPills look="pcd" label={props.label} options={props.options.map(([value, label]) => ({ value, label }))} selected={props.selected} onPress={props.onToggle} name={props.dataKey} />
   )
 }
 
 /** st.segmented_control(required) — 붙은 단추 하나 고름(라디오). */
 export function Segmented(props: { label: string; options: [string, string][]; value: string; dataKey: string; onChange: (value: string) => void }) {
-  const name = useId()
-  return (
-    <fieldset className="pcd-segmented" data-key={props.dataKey}>
-      <legend className="capa-sr-only">{props.label}</legend>
-      {props.options.map(([value, text]) => {
-        const on = props.value === value
-        return (
-          <label key={value} className="pcd-segment" data-on={on || undefined}>
-            <input type="radio" name={name} value={value} checked={on} onChange={() => props.onChange(value)} />
-            <span>{text}</span>
-          </label>
-        )
-      })}
-    </fieldset>
-  )
+  const { options, dataKey, ...rest } = props
+  return <KitSegmented look="pcd" {...rest} options={options.map(([value, label]) => ({ value, label }))} name={dataKey} />
 }
 
 /** st.toggle — 스위치 + 글 + 풍선. */
