@@ -8,6 +8,7 @@ import { Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
+import { usePanelPlace } from '../../ui/popoverPlace.ts'
 import { usePageHead } from '../../ui/pageHead.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { SCROLL_X_ATTR } from '../../ui/sharedScrollX.ts'
@@ -466,11 +467,13 @@ export function Popover(props: {
   const panelId = useId()
   const box = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   // 단추 풍선(지금 st.popover(help=)) — 공용 풍선 부품(Streamlit 풍선 모습 · 마우스 1초 · Esc 닫힘).
   const tip = useTip('center')
   const close = useCallback(() => setOpen(false), [])
   // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
   usePopoverDismiss(open, close, box, toggle)
+  usePanelPlace(open, panel, toggle)
   return (
     <div ref={box} className={props.wide ? 'shk-popover shk-popover-wide' : 'shk-popover'} data-key={props.name}>
       <button
@@ -489,7 +492,7 @@ export function Popover(props: {
       </button>
       {props.title ? <TipBubble tip={tip} text={props.title} /> : null}
       {open ? (
-        <div className="shk-popover-panel" id={panelId}>
+        <div ref={panel} className="shk-popover-panel" id={panelId}>
           {props.children(() => setOpen(false))}
         </div>
       ) : null}
