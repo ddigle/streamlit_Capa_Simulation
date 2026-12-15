@@ -3,7 +3,6 @@
      조각(원문에 꼭 한 번 — tests/test_web_guide_react.py), 그 뒤 「>>>>」 앞 줄까지가 새 화면 글이다. 원문 그 자리를 고치면 이 짝도
      같은 변경에서 고친다. 이 파일은 Guide 가 아니다(화면이 그대로 읽지 않는다). -->
 
-<!-- 일정 없음 호기 넣기 — 새 화면에만 있다(services/equipment_grid.py `_include_op`) -->
 <!-- 남이 먼저 저장해도 고치던 일정을 남긴다 — 새 서버만(api/space_draft.py `_rebuild` · api/pair_move.py `advance`) -->
 <<<< 원문
   - 다른 사용자가 공통 대장을 저장하면 다음 조작 때 편집본을 최신 저장본으로 다시 엽니다. 저장하지 않은 내 편집이 있었으면 버렸다는
