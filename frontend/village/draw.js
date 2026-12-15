@@ -11,11 +11,15 @@ import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
+import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
+import { stampSaved, stampTick } from './feats/stamp.js';
+import { daysAhead } from './rules/econ.js';
+import { today } from './base.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -32,6 +36,8 @@ export function measureInsets() {
   const st = $('#stage').getBoundingClientRect(); let top = st.bottom, right = st.left;
   for (const id of ['#hotbar', '#sayForm']) { const r = $(id).getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
   $('#stage').style.setProperty('--botH', Math.max(0, st.bottom - top) + 'px');
+  // 좁은 화면에서 펼친 놀이 판은 아래 띠 자리에 붙는다(띠는 걷힌다)
+  const p = $('#play'); if (!p.hidden && matchMedia('(max-width:700px)').matches) top = Math.min(top, p.getBoundingClientRect().top);
   // 좁은 화면에서 펼친 꾸미기 판은 아래 띠 위에 붙고(그만큼 위로), 넓으면 왼쪽에 선다(그만큼 오른쪽으로)
   const d = $('#deco');
   if (!d.hidden && d.classList.contains('open')) { const r = d.getBoundingClientRect(); if (matchMedia('(max-width:760px)').matches) top = Math.min(top, r.top); else right = Math.max(right, r.right + 8); }
@@ -270,6 +276,8 @@ function drawLabels(people, t, at) {
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
+  // 놀이 탁자에 마주 앉았으면 내 이름표 위에
+  if (tableMate()) tag('같이 놀기 · Space', my.x, my.y - 45 - upOf(null, my.po), PAL.white, false);
   // 말풍선
   ctx.font = `${15 * d}px ${FONT}`;
   const bub = (o, wx, fy, up) => {
@@ -316,16 +324,16 @@ function stepFx(dt) {
 // 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다. 판정은 rules/save.js(saveStep · pullStep)
 export function loadSave() {
   const held = S.srv ? bridgeCall(() => S.srv.read(), null) : null;
-  if (held) { S.save = fixSave(held); return false; }
+  if (held) { S.save = fixSave(held); if (daysAhead(held, today())) markQuiet(); return false; }
   const o = S.saveKey ? openSave((k) => store.get(k), S.saveKey) : { from: 'none', save: fixSave(null), gen: 0 };
-  S.save = o.save; S.saveGen = o.gen;
+  S.save = o.save; S.saveGen = o.gen; if (o.ahead) markQuiet();
   if (o.from === 'v1' || (S.srv && o.from === 'v2')) markDirty();
   if (S.srv && S.name && o.from === 'none') S.save.look = lookFrom(S.name);
   return o.from === 'none';
 }
 // 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
 function storedSave() { return parseSave(store.get(SAVE_PREFIX + S.saveKey), 2); }
-const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
+export const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
 // 들고 있는 가구는 저장할 때 제자리(또는 창고)에 있는 것으로 친다 — 화면을 닫아도 잃지 않게
 function saveView() {
   const h = S.deco.hold; if (!h) return S.save;
@@ -363,7 +371,9 @@ function takeSave(raw, note) {
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
   if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); }
   if (UI.modalOpen()) UI.close();
+  if (daysAhead(raw, today())) markQuiet(); stampSaved();
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true; dmSaved();
+  playSaved();
   if (note) UI.toast(note);
 }
 // 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 손대지 않은 동안만, 밀린 창은 손댄 채여도(어차피 쓰지 않고, 날 넘김이
@@ -384,7 +394,7 @@ export function watchSave() {
   }
   addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
 }
-// 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 고쳐 적기)
+// 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 · 앞날로 적힌 보상 · 출석의 날을 오늘로 고쳐 적기)
 export function markDirty() { S.dirty = true; S.hand = true; }
 export function markQuiet() { S.dirty = true; }
 export function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
@@ -409,6 +419,7 @@ function update(dt) {
   const [cx, cy] = camTarget(); const ck = 1 - Math.exp(-dt * 9); V.camX += (cx - V.camX) * ck; V.camY += (cy - V.camY) * ck;
   if (Math.abs(cx - V.camX) < 0.05) V.camX = cx; if (Math.abs(cy - V.camY) < 0.05) V.camY = cy;
   UI.cardTick();
+  playFrame(performance.now());
   stepFx(dt); netTick();
 }
 function frame(t) {
@@ -420,12 +431,14 @@ function frame(t) {
 function slowTick() {
   const now = performance.now();
   UI.hud(); UI.net(); UI.peopleTick(); checkDay(); measureInsets(); forgetHeard(); dmTick();
+  playTick(now);
   // 주인이 5초 넘게 안 보이면 마을로(다시 붙는 몇 초는 기다린다)
   if (S.owner && S.owner !== S.sid) {
     if (ownerEntry(S.owner)) S.ownerGone = 0;
     else if (!S.ownerGone) S.ownerGone = now;
     else if (now - S.ownerGone > 5000) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', ...VILLAGE.fromFarm, true); }
   }
+  stampTick(now);
   if (S.dirty && now - (S.savedAt || 0) > 2000) { S.savedAt = now; writeSave(); }
 }
 // 화면이 숨으면(다른 탭 · 다른 화면) 그리기 · 타이머를 멈추고 저장한다. 다시 보이면 숨은 동안 다른 창이 쓴 판을 먼저 불러오고(사건을 못 들었어도) 잇는다

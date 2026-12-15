@@ -6,7 +6,8 @@
 - 다리에 서버 저장이 없으면(`store` 없음 · null) 앞처럼 이 브라우저의 v2 열쇠에 쓴다.
 - 있으면 이 브라우저의 열쇠에는 쓰지도 지우지도 않는다. 서버에 판이 없을 때만 v2 · v1 을 읽어
   옮기고(손댄 것으로 친다), 그것도 없으면 손대기 전에는 어디에도 적지 않는다.
-- 날 넘김은 손댄 것이 아니다 — 열어만 둔 PC 가 다른 PC 의 농장을 덮지 않게 하는 갈래가 이것이다.
+- 날 넘김 · 앞날로 적힌 출석을 오늘로 고치기는 손댄 것이 아니다 — 열어만 둔 PC 가 다른 PC 의 농장을
+  덮지 않게 하는 갈래가 이것이다.
 - 새 사람의 첫 모습은 이웃에게 나가므로 이웃이 이미 아는 별명에서만 나온다.
 - 앞뒤로 가기에 쥐인 문서는 되살아날 수 있어 다른 곳의 판을 계속 듣는다.
 
@@ -155,6 +156,14 @@ async function main() {
     out.pages[persisted] = { writes: r.writes.length, coins: S.save.coins };
   }
 
+  // 앞날로 적힌 출석 — 열 때도 다른 곳의 판이 들어올 때도 오늘로 고쳐 적고, 손댄 것은 아니다
+  { const ahead = (d) => Object.assign(game(10), { att: { n: 4, d: Base.today() + d, s: 0 } });
+    const r = rig(ahead(900)); Draw.loadSave(); const opened = flags(); Draw.writeSave();
+    Draw.watchSave(); r.load(ahead(30)); const came = flags(); Draw.writeSave(); Net.netClose();
+    const plain = rig(ahead(0)); Draw.loadSave();
+    out.ahead = { opened, came, plain: [flags(), plain.writes.length],
+      writes: r.writes.map((w) => [w.save.att.n, w.save.att.d - Base.today(), w.hand]) }; }
+
   // 다른 곳의 판이 온다 — 들고 있던 가구는 손만 놓는다
   { const r = rig(game(10)); Draw.loadSave(); Draw.watchSave();
     S.deco.hold = { t: 'chair', r: 0, from: 'inv' }; Draw.markDirty(); r.load(game(999));
@@ -221,6 +230,14 @@ def test_a_new_day_is_not_a_hand(ran: dict[str, Any]) -> None:
         assert got[name] == [True, True], name
     assert got["hands"] == [False, True, True, True]
     assert got["days"] == [0, 0, 0, 0]
+
+
+def test_a_stamp_day_ahead_is_written_back_but_not_as_a_hand(ran: dict[str, Any]) -> None:
+    """고친 날은 그 PC 의 판에 남고, 열어만 본 PC 가 다른 PC 의 몫을 덮지 않는다."""
+    got = ran["ahead"]
+    assert (got["opened"], got["came"]) == ([True, False], [True, False])
+    assert got["writes"] == [[4, 0, False], [4, 0, False]]
+    assert got["plain"] == [[False, False], 0]
 
 
 def test_a_refused_write_keeps_the_marks(ran: dict[str, Any]) -> None:

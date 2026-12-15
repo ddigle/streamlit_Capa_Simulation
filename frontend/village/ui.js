@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판 · 사람 카드 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
+// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판(놀이 판과 한 번에 하나) · 사람 카드 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
 import { PAL } from './palette.js';
 import { $, clamp, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
 import { ART, BRIDGE, NET, S, TOOLS, cv, V, UI, store } from './state.js';
@@ -11,11 +11,13 @@ import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
 import { dmInit, dmOn, dmAway, hearsDm, isBlocked, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
+import { askPlay, hearsPlay, playFold, playInit, playOn } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
 import { CROPS } from './rules/farm.js';
 import { FURN } from './rules/house.js';
+import { stampInit, stampBoard } from './feats/stamp.js';
 
 // ---- 화면 둘레: 머리 띠 · 알림 · 대화 · 도구 · 창 ------------------------------------
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -61,8 +63,8 @@ UI.net = () => {
 UI.people = () => { S.peopleDirty = true; };
 function realPeers() { return [...NET.peers.values()].filter((e) => e.p); }
 function peopleSig() {
-  const r = realPeers().map((e) => e.peer + '|' + nameOf(e) + '|' + e.p.sc + '|' + e.sid + (e.farm ? 1 : 0) + (hearsDm(e) ? 1 : 0) + (isBlocked(e) ? 1 : 0)).join('#');
-  return r + '#' + dmOn() + '#' + S.sceneKey + '#' + myName() + '#' + S.sidNum;
+  const r = realPeers().map((e) => e.peer + '|' + nameOf(e) + '|' + e.p.sc + '|' + e.sid + (e.farm ? 1 : 0) + (hearsDm(e) ? 1 : 0) + (hearsPlay(e) ? 1 : 0) + (isBlocked(e) ? 1 : 0)).join('#');
+  return r + '#' + dmOn() + playOn() + '#' + S.sceneKey + '#' + myName() + '#' + S.sidNum;
 }
 UI.peopleTick = () => {
   if (!S.peopleDirty) return; S.peopleDirty = false;
@@ -117,12 +119,12 @@ UI.hud = () => {
   $('#hCoin').textContent = S.save.coins.toLocaleString('ko-KR') + '원';
 };
 UI.where = () => { const visit = S.owner && S.owner !== S.sid; $('#hWhere').textContent = sceneLabelOf(S.sceneKey) + (visit ? ' · 구경 중' : ''); };
-// 사람들 판 열고 닫기 — 닫으면 보던 1:1 대화도 닫혀, 단추로 다시 열면 사람들 쪽이다
+// 사람들 판 열고 닫기 — 닫으면 보던 1:1 대화도 닫혀, 단추로 다시 열면 사람들 쪽이다. 열면 펼친 놀이 판은 접힌다(곁 판은 한 번에 하나)
 export function showSide(open) {
   const side = $('#side'); if (side.hidden === !open) return; side.hidden = !open;
   if (!open) { if (CARD.at === 'side') UI.cardClose(); dmAway(); }
   $('#bPeople').classList.toggle('on', open); $('#bPeople').setAttribute('aria-pressed', String(open));
-  if (open) { S.peopleSig = ''; S.peopleDirty = true; UI.peopleTick(); renderWho(); dmPaint(); }
+  if (open) { playFold(); S.peopleSig = ''; S.peopleDirty = true; UI.peopleTick(); renderWho(); dmPaint(); }
 }
 export function toggleSide() { showSide($('#side').hidden); }
 
@@ -134,13 +136,16 @@ const CARD = { el: null, k: null, at: null, sc: '', t: 0, w: 0, h: 0, vw: 0, lef
 const cardPeer = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
 const pickBtn = (k) => [...document.querySelectorAll('#whoList [data-card-for]')].find((b) => b.dataset.cardFor === k) || null;
 function markPicked() { for (const b of document.querySelectorAll('#whoList [data-card-for]')) { const on = CARD.at === 'side' && b.dataset.cardFor === CARD.k; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } }
-// 단추 [표지, 글, 하는 일, 끈 까닭] — 이웃: 찾아가기 · 농장 구경 · 집 구경, 1:1 이 되는 허브면 말 걸기 · 막기(풀기)까지, 나: 바닥 앉기 · 일어서기(감정 띠 끝 「앉기」 단추를 눌러 같은 동작을 한다) · 내 모습
+// 단추 [표지, 글, 하는 일, 끈 까닭] — 이웃: 찾아가기 · 농장 구경 · 집 구경, 1:1 이 되는 허브면 말 걸기 · 막기(풀기)까지, 놀이가 되는 허브이고 그 사람 화면도 알면 같이 놀기, 나: 바닥 앉기 · 일어서기(감정 띠 끝 「앉기」 단추를 눌러 같은 동작을 한다) · 내 모습
 const sitLabel = () => (S.me.po ? '일어서기' : '앉기');
 function cardActs(k) {
   if (k === 'me') return [['sit', sitLabel(), () => $('#bSit').click()], ['look', '내 모습', () => UI.avatar()]];
   const e = cardPeer(k);
   const acts = [['go', '찾아가기', () => goToPeer(e)], ['farm', '농장 구경', () => visitFarm(e.key, e)], ['house', '집 구경', () => visitHouse(e.key, e)]];
-  if (dmOn() && e.by && e.name) acts.push(['talk', '말 걸기', () => talkTo(e), hearsDm(e) ? '' : '상대 화면이 옛 판이에요'], isBlocked(e) ? ['free', '풀기', () => unblock(e.name)] : ['block', '막기', () => block(e.by, e.name)]);
+  if (!e.by || !e.name) return acts;
+  if (dmOn()) acts.push(['talk', '말 걸기', () => talkTo(e), hearsDm(e) ? '' : '상대 화면이 옛 판이에요']);
+  if (playOn() && hearsPlay(e)) acts.push(['play', '같이 놀기', () => askPlay(e)]);
+  if (dmOn()) acts.push(isBlocked(e) ? ['free', '풀기', () => unblock(e.name)] : ['block', '막기', () => block(e.by, e.name)]);
   return acts;
 }
 function fillCard(k) {
@@ -221,13 +226,13 @@ UI.open = (title, build) => {
 };
 // 닫으면 연 단추로 초점을 돌려준다(없으면 게임 화면)
 // 창이 열린 동안 뒤의 단추들은 누를 수도 Tab 으로 갈 수도 없게
-function setInert(on) { for (const q of ['header.top', '.bottom', '#side', '#deco', '#cv']) { const e = $(q); if (e) e.inert = on; } }
+function setInert(on) { for (const q of ['header.top', '.bottom', '#side', '#deco', '#cv', '#play', '#playChip', '#stampCard']) { const e = $(q); if (e) e.inert = on; } }
 UI.close = () => { $('#modal').classList.remove('on'); setInert(false); const r = S.modalRet; S.modalRet = null; (r && r.isConnected && r !== document.body && !r.closest('#modal') ? r : cv).focus({ preventScroll: true }); };
-// 창이 열려 있는 동안 Tab 은 창 안에서만 돈다
+// 창이 열려 있는 동안 Tab 은 놀이 청하기 카드(창 위에 떠도 누를 수 있다 — 문서 차례도 창보다 앞)와 창 안에서만 돈다
 UI.trapTab = (ev) => {
-  const card = $('#card'); const list = [...card.querySelectorAll('button:not([disabled]),input,[tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent);
+  const card = $('#card'); const list = ['#ask', '#card'].flatMap((q) => [...$(q).querySelectorAll('button:not([disabled]),input,[tabindex]:not([tabindex="-1"])')]).filter((x) => x.offsetParent);
   if (!list.length) return; const first = list[0], last = list[list.length - 1], a = document.activeElement;
-  if (!card.contains(a)) { ev.preventDefault(); first.focus(); }
+  if (!card.contains(a) && !$('#ask').contains(a)) { ev.preventDefault(); first.focus(); }
   else if (ev.shiftKey && a === first) { ev.preventDefault(); last.focus(); }
   else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus(); }
 };
@@ -270,6 +275,7 @@ UI.bin = () => UI.open('출하 상자', (card) => {
   redraw();
 });
 UI.board = () => UI.open('마을 게시판', (card) => {
+  stampBoard(card);
   card.append(el('h3', null, '날씨'));
   const w = el('div', 'board'); const d0 = dayNow();
   for (let k = 0; k < 4; k++) { const d = d0 + k; w.append(el('p', null, (k === 0 ? '오늘' : k === 1 ? '내일' : k + '일 뒤') + ' · ' + dayLabel(d) + '일 · ' + WEATHER_KO[weatherOf(d)])); }
@@ -302,7 +308,7 @@ UI.avatar = () => UI.open('내 모습', (card) => {
 });
 UI.help = () => UI.open('도움말', (card) => {
   const k = el('div', 'keys');
-  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기 · 집 꾸미는 동안은 앞 가구 집기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'], ['Enter', '말하기(말풍선 · 대화창) · 1:1 을 펼쳐 두면 1:1 로'], ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
+  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기(놀이 탁자에 마주 앉았으면 같이 놀기) · 집 꾸미는 동안은 앞 가구 집기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'], ['Enter', '말하기(말풍선 · 대화창) · 1:1 이나 놀이 판을 펼쳐 두면 1:1 로'], ['1 ~ 9 · 0 · Space', '같이 놀기에서 내 차례면: 손(1 가위 · 2 바위 · 3 보) · 구슬 수(0 은 열 개) · 홀 1 · 짝 2 · 신발은 Space 두 번'], ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
     .forEach(([a, b]) => { const kb = el('kbd', null, a); k.append(kb, el('span', null, b)); });
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));
@@ -310,10 +316,12 @@ UI.help = () => UI.open('도움말', (card) => {
     S.srv ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈과 아이디는 서버에 저장돼서 다른 PC 에서도 이어져요.' : store.ok ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈은 이 브라우저에만 남아요.' : '말은 어디에도 남지 않아요. 이 브라우저에서는 농장 · 집 · 돈도 저장이 안 돼서 화면을 닫으면 처음부터 다시 시작해요.'])
     card.append(el('p', null, s));
   if (dmOn()) card.append(el('p', null, '사람 카드의 「말 걸기」 로 둘이서만 말할 수 있어요(1:1). 「막기」 를 누른 사람의 1:1 과 말은 보이지 않아요.'));
+  if (playOn()) card.append(el('p', null, '사람 카드의 「같이 놀기」 로 오목 · 가위바위보 · 홀짝 · 신발 멀리 던지기를 둘이 할 수 있어요. 이기면 동전을 받고, 져도 잃는 것은 없어요.'));
   card.append(el('h3', null, '하루'));
   card.append(el('p', null, '하루는 실제 5분이에요(06:00 ~ 02:00). 물 준 날이나 비 온 날 지나면 작물이 한 단계 자라요. 모든 사람이 같은 시계 · 같은 날씨를 봐요.'));
 });
 UI.init = () => {
+  stampInit();
   $('#bPeople').onclick = () => toggleSide();
   $('#bMe').onclick = () => UI.avatar();
   // 아이디는 커뮤니티 화면의 아이디 폼이 바꾼다
@@ -340,6 +348,7 @@ UI.init = () => {
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
   dmInit();
+  playInit();
   UI.hotbar(); UI.emotes(); UI.net(); UI.hud();
 };
 function sendSay() {

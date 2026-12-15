@@ -13,7 +13,8 @@ node 에서 ES 모듈로 들여 벡터(`tests/fixtures/community/village_wide.js
   나눌 것이 없으면 받은 물건 그대로라 저장 글이 한 글자도 안 바뀐다.
 - **앞 판 왕복**: 나눈 판을 얼린 두 사본으로 열고(`openSave`) 손대고 쓴 뒤(`saveText`) 다시 붙여
   밭 · 벽지 · 가구 · 창고가 맞는지 — 그대로 · 벽지 바꿈 · 가구 놓기 · 물 주기 · 여드레 · 그 뒤
-  이레 · 시계 뒤로. 나누지 않고 그대로 늘리면 잃는다는 것도 함께 못박는다.
+  이레 · 시계 뒤로. 보상 · 전적 · 출석과 모르는 칸도 그대로다. 나누지 않고 그대로 늘리면 잃는다는
+  것도 함께 못박는다.
 - **깨진 저장**: 나누지 않고 적힌 밭 · 단계 값이 깨진 밭은 칸 수가 말하는 단계로 열려 심은 것이
   남고, 자리가 깨진 가구는 창고로 간다.
 - **이웃 칸**: 보낸 `fa` · `ho` 를 얼린 앞 판의 풀이가 읽고(보이는 가구는 부분집합), `readFarm` ·
@@ -425,7 +426,9 @@ def _game(name: str) -> dict[str, Any]:
             "z": g["farm_z"], "day": DAY, "t": _field(g["farm_z"], salt),
             "deco": {"k": "AAB", "o": "CDEF"},
         },
-        "blk": [], "off": {"dm": 1}, "win": {}, "gs": {}, "zz": {"a": [1, "둘"]},
+        "blk": [], "off": {"dm": 1}, "win": {"d": 20700, "sum": 60, "ids": ["a1"]},
+        "gs": {game: [3, 1, 2] for game in ("om", "rp", "ho", "sh")},
+        "att": {"n": 7, "d": 20700, "s": 20701}, "zz": {"a": [1, "둘"]},
     }  # fmt: skip
 
 
@@ -663,7 +666,7 @@ def test_the_frozen_copies_are_the_earlier_games(ran: dict[str, Any]) -> None:
     밭으로 되돌리며 단계 0 방 밖 가구를 창고로 보낸다(그래서 나눠 둔다)."""
     for name, extra in (
         ("village_rules_p1.json", set()),
-        ("village_rules_p2.json", {"rules/dm.js"}),
+        ("village_rules_p2.json", {"rules/dm.js", "rules/econ.js"}),
     ):
         frozen = _read(name)
         base = {"base.js", "palette.js"} | {
@@ -863,7 +866,8 @@ def test_a_round_trip_through_the_earlier_game(
         assert save["farm"]["z"] == g["farm_z"] and save["house"]["z"] == g["house_z"]
         assert save["house"]["items"] == placed, way
         assert (save["house"]["w"], save["house"]["f"]) == (papers["wall"], papers["floor"]), way
-        assert "wide" not in save and save["zz"] == game["zz"]
+        kept = ("win", "gs", "att", "zz")
+        assert "wide" not in save and [save[key] for key in kept] == [game[key] for key in kept]
         assert save["inv"] == dict(inv), way
         assert _bag(save["house"]["items"], save["inv"]) == _bag(g["items"], game["inv"]), way
     assert got["kept"], "받은 판을 고침"
@@ -908,7 +912,8 @@ def test_a_field_saved_whole_or_with_a_broken_stage_is_kept(ran: dict[str, Any])
 
 def test_a_lost_old_field_keeps_the_rest(ran: dict[str, Any]) -> None:
     """밭 칸이 통째로 깨지면 옛 84칸만 첫 밭이고, 넓힌 단계와 나머지 칸은 남는다."""
-    first = _read("village_save.json")["fix_save"][6]["want"]["farm"]["t"]
+    cases = _read("village_save.json")["fix_save"]
+    first = next(case["want"]["farm"]["t"] for case in cases if case["raw"]["farm"]["t"] == [])
     rows = ran["saved"][-len(NO_FARM) :]
     assert [got["farm"]["t"] for got in rows] == [_joined(first, [1] * 60, 2)] * len(NO_FARM)
     assert [got["farm"]["z"] for got in rows] == [2] * len(NO_FARM)

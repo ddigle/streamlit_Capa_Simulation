@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 걸상 · 그네 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 감정 띠 끝 「앉기」 단추를 맡는다.
+// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 걸상 · 그네 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 놀이 탁자 맞은편에 앉은 이웃, 감정 띠 끝 「앉기」 단추를 맡는다.
 import { $ } from '../base.js';
 import { S, SC, UI, cv } from '../state.js';
 import { blockedIn, everyoneHere, meTile, viewedHouse } from '../scenes.js';
@@ -60,6 +60,12 @@ export function spotsOf(people) {
   for (const e of people) { const r = poses.get(e); out.set(e, spot(r.po, r.seat, ...(r.seat ? seatFoot(r.seat) : [e.rx, e.ry]))); }
   const me = spot(S.me.po, S.me.seat, S.me.x, S.me.y);
   return (e) => (e ? out.get(e) : me);
+}
+// 놀이 탁자에 앉은 나의 맞은편(같은 탁자 번호의 다른 자리)에 앉아 보이는 이웃 — 없거나 내가 탁자에 앉지 않았으면 null
+export function acrossFrom() {
+  const s = S.me.seat; if (!s || !s.table) return null;
+  for (const [e, r] of posesHere(everyoneHere())) if (r.seat && r.seat !== s && r.seat.table === s.table) return e;
+  return null;
 }
 // 내 화면에 이웃이 앉아 보이는 자리 열쇠들 — 그 자리에는 앉을 수 없다(누르면 앉은 사람의 카드가 뜬다)
 function takenHere() {

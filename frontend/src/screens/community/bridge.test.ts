@@ -125,6 +125,13 @@ describe('다리 — window.capaVillage 꼴', () => {
     socket.onopen?.({})
     socket.receive({ t: 'welcome', instance: 'i1', me: peer('me'), v: 1, peers: [], caps: ['delta', 'dm'], build: 'village-Demo_1.js' })
     expect(r.village.bridge.features()).toEqual({ delta: true, dm: true, play: false, build: 'village-Demo_1.js' })
+    // 놀이는 이 화면도 이름표를 낸다(CAPS) — 허브도 알 때만 참
+    r.transport.leave()
+    r.transport.enter('감자')
+    const next = r.sockets.at(-1) as FakeSocket
+    next.onopen?.({})
+    next.receive({ t: 'welcome', instance: 'i1', me: peer('me'), v: 1, peers: [], caps: ['delta', 'dm', 'play'], build: 'village-Demo_1.js' })
+    expect(r.village.bridge.features()).toEqual({ delta: true, dm: true, play: true, build: 'village-Demo_1.js' })
     const held = r.village.bridge.features()
     held.build = 'changed'
     expect(r.village.bridge.features().build).toBe('village-Demo_1.js')

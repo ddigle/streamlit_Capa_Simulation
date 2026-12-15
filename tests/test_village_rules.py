@@ -332,15 +332,18 @@ PERSON = _read("village_person.json")
 # ---- 저장의 새 칸 셋 ----------------------------------------------------------------
 DAY_MS, EPOCH_MS = 5 * 60 * 1000, 1767225600000
 TODAY = (SAVE["clock"] - EPOCH_MS) // DAY_MS
+# 실제 날(한국 0시에 바뀜) — 보상 · 출석의 날
+REAL_DAY = (SAVE["clock"] + 9 * 3_600_000) // 86_400_000
 Parts = dict[str, Any]
 # 저장에 없어야 할 칸
 GONE = object()
 
 
 def _save(**cells: Any) -> Parts:
-    """단계 0 의 맞는 판에 칸 몇 개를 바꿔 얹은 것."""
-    base = json.loads(json.dumps(SAVE["fix_save"][0]["raw"]))
-    return {**base, "inv": {"chair": 1}, **cells}
+    """단계 0 의 맞는 판에 칸 몇 개를 바꿔 얹은 것 — 보상 · 전적 · 출석은 이미 맞춰진 빈 판이다."""
+    base, fixed = json.loads(json.dumps([SAVE["fix_save"][0][key] for key in ("raw", "want")]))
+    empty = {key: fixed[key] for key in ("win", "gs", "att")}
+    return {**base, **empty, "inv": {"chair": 1}, **cells}
 
 
 def _land(z: int, day: int = TODAY - 3) -> Parts:
@@ -479,8 +482,9 @@ def _code(*numbers: int) -> str:
 
 
 def _full_game() -> Parts:
-    """가장 넓은 단계의 밭 · 집 · 꾸밈 · 가축 · 차림 · 동물 둘 · 창고 · 막은 사람을 한도까지 채운
-    판. 꾸밈은 밭 아래 빈 다섯 줄과 북쪽 두 줄에 두고, 글자마다 그 자리의 끝 번호를 고른다."""
+    """가장 넓은 단계의 밭 · 집 · 꾸밈 · 가축 · 차림 · 동물 둘 · 창고 · 막은 사람 · 받은 보상 번호 ·
+    전적 · 출석을 한도까지 채운 판. 꾸밈은 밭 아래 빈 다섯 줄과 북쪽 두 줄에 두고, 글자마다 그
+    자리의 끝 번호를 고른다."""
     farm, house = STAGES["table"]["FARM_STAGES"][2], BUDGET["full_house"]
     yard = [(x, y) for y in range(18, 23) for x in range(1, farm["w"] - 1)]
     north = [(x, y) for y in (1, 2) for x in range(2, 22)]
@@ -519,6 +523,9 @@ def _full_game() -> Parts:
         blk=names,
         blkBy={"me": "f" * 16, "of": [[f"{n:016x}", names[n % 50]] for n in range(100)]},
         off={"dm": 1},
+        win={"d": REAL_DAY, "sum": 200, "ids": [f"{n:040d}" for n in range(30)]},
+        gs={game: [99_999] * 3 for game in ("om", "rp", "ho", "sh")},
+        att={"n": 99_999, "d": REAL_DAY, "s": REAL_DAY},
     )
 
 

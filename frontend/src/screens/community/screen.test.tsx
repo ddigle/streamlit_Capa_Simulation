@@ -7,7 +7,7 @@ import { FakeSocket as PlainSocket } from './fakeSocket.ts'
 import { identityOf, NAME_KEY_PREFIX } from './identity.ts'
 import { CommunityScreen, VILLAGE_PATH } from './index.tsx'
 import { COMMUNITY_TEXT } from './texts.ts'
-import type { TransportDeps } from './transport.ts'
+import { CAPS, type TransportDeps } from './transport.ts'
 
 const API = { 'X-Capa-Api': '1', 'Content-Type': 'application/json' }
 const ME = {
@@ -121,7 +121,7 @@ describe('커뮤니티 화면', () => {
     expect(sockets).toHaveLength(1)
     expect(screen.getByRole('button', { name: COMMUNITY_TEXT.enter }).getAttribute('aria-busy')).toBe('true')
     welcome(sockets[0] as FakeSocket, '감자')
-    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta', 'dm'] })
+    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: [...CAPS] })
     const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
     expect(frame.getAttribute('src')).toBe(VILLAGE_PATH)
     expect(VILLAGE_PATH).toBe('/village.html')

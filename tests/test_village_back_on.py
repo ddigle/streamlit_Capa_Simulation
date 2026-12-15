@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을이 다시 이어질 때 옛 자리를 내주는지, 판이 다르면 한 번 알리는지 본다.
+# Purpose: 텃밭마을이 다시 이어질 때 옛 자리 · 구경하던 집 주인 · 판 알림을 바르게 다루는지 본다.
 
 """게임 문서의 통로(`frontend/village/net.js` 의 `onConnection`)를 node 에서 그대로 들여, 부모
 다리를 흉내 내 이웃을 먼저 넣고 이어짐을 나중에 알린다 — 실제 통로(`transport.ts`)가 다시 붙을 때와
@@ -7,6 +7,9 @@
 - **옛 자리**: 다른 화면에 다녀오거나 끊겼다 붙은 사람의 자리는 그사이 비어 있던 것이다. 이웃이
   거기 앉아 보이면 같은 자리 다툼의 hash 를 보지 않고 돌아온 쪽이 일어서고, 아무도 없으면 앉은 채
   그 자리를 다시 보낸다.
+- **구경하던 집 주인**: 주인이 떠난 뒤 같은 아이디로 온 사람은 서버가 다시 떠 사람 열쇠가 모두
+  바뀌었을 때만(떠난 지 — 끊긴 사이 떠났으면 끊긴 지 — 15초 안) 그 주인이다. 같은 서버면 아이디를
+  이어 가진 남이라 잇지 않는다.
 - **판 알림**: 결과물 게임인데 바깥 틀이 이름표를 모르거나(다리에 `features` 없음 — 탭이 옛 판)
   허브가 아는 게임 파일이 다르면 새로 고치라고 한 번만 알린다. 새 판 · 되돌린 판을 가리지 않는다.
 
@@ -39,8 +42,19 @@ NOTICES: dict[str, list[Any]] = {
     "dev-document": [None, False, 0],
 }
 
+# 구경하던 집 주인(감자)이 떠난 뒤 온 사람 — [끊겼나, 서버가 다시 떴나, 지난 ms, 온 아이디, 잇나]
+OWNERS: dict[str, list[Any]] = {
+    "restart": [True, True, 3_000, "감자", True],
+    "restart-late": [True, True, 15_100, "감자", False],
+    "restart-other-name": [True, True, 3_000, "무", False],
+    "same-hub-watching": [False, False, 3_000, "감자", False],
+    "same-hub-came-back": [True, False, 3_000, "감자", False],
+}
+
 _RUNNER = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+let ahead = 0; const real = performance.now.bind(performance);
+performance.now = () => real() + ahead;
 async function main() {
   const { ART, S, SC, NET, UI, holdStage } = await import(input.urls.state);
   const Scenes = await import(input.urls.scenes);
@@ -51,8 +65,9 @@ async function main() {
   for (const k of quiet) UI[k] = () => {};
   let told = [], toasts = [], sent = [], onPeers = null, onConnection = null;
   UI.sys = (m) => told.push(m); UI.toast = (m) => toasts.push(m);
+  const me = { peer: 'p-me', by: 'by-me', name: '나', sid: 1 };
   const bridge = (features) => ({
-    me: () => ({ peer: 'p-me', by: 'by-me', name: '나', sid: 1 }),
+    me: () => me,
     room: {
       presence: (patch) => sent.push(patch),
       onPeers: (f) => { onPeers = f; }, onConnection: (f) => { onConnection = f; },
@@ -89,6 +104,23 @@ async function main() {
   };
   const out = { seat: { wins: back(by.wins), loses: back(by.loses), nobody: back(null) } };
 
+  // 구경하던 집 주인 — 경우마다 누구 집에 서 있나. 통로는 다시 이어질 때 사람들을 먼저, 이어짐을
+  // 나중에 알린다
+  const still = { v: 1, lk: '00000', sc: 'v', x: 1, y: 1, d: 0, m: 0, fa: '', ho: '' };
+  const guest = (by, name) => ({ peer: 'p-' + by, by, name, sid: 3, presence: still });
+  out.owner = {};
+  for (const [why, [cut, restart, gap, name]] of Object.entries(input.owners)) {
+    me.by = 'by-me'; onConnection(true); const host = guest('host-1', '감자');
+    onPeers({ joined: [host], updated: [], left: [] }); S.owner = 'host-1'; S.sceneKey = 'h:host-1';
+    if (cut) onConnection(false); else onPeers({ joined: [], updated: [], left: [host] });
+    ahead += gap; if (restart) me.by = 'by-me-2';
+    const next = guest('host-2', name), left = cut ? [host] : [];
+    onPeers({ joined: [next], updated: [], left }); if (cut) onConnection(true);
+    out.owner[why] = [S.owner, S.sceneKey];
+    onPeers({ joined: [], updated: [], left: [next] }); S.owner = null; S.sceneKey = 'v';
+  }
+  me.by = 'by-me';
+
   // 판 알림 — 이어질 때마다 보되 한 번만
   out.notices = {};
   for (const [why, [build, features]] of Object.entries(input.notices)) {
@@ -112,6 +144,7 @@ def ran() -> dict[str, Any]:
     files |= {"sit": "feats/sit.js", "pose": "rules/pose.js"}
     urls = {name: (GAME_DIR / path).as_uri() for name, path in files.items()}
     data = {"urls": urls, "bench": BENCH, "same": SAME, "notices": NOTICES}
+    data["owners"] = {why: row[:4] for why, row in OWNERS.items()}
     got = run_js_json(_RUNNER, what="village back on", stdin=json.dumps(data, ensure_ascii=False))
     assert isinstance(got, dict)
     return got
@@ -132,6 +165,16 @@ def test_a_seat_nobody_took_is_kept(ran: dict[str, Any]) -> None:
     got = ran["seat"]["nobody"]
     assert (got["po"], got["tile"], got["toasts"]) == (2, BENCH, [])
     assert (got["first"]["po"], got["first"]["se"]) == (2, BENCH)
+
+
+@pytest.mark.parametrize("why", OWNERS)
+def test_only_a_restarted_hub_hands_the_visit_to_the_same_name(
+    ran: dict[str, Any], why: str
+) -> None:
+    """구경하던 사람이 남의 집을 그 주인 집으로 알고 서 있지 않는다 — 열쇠가 모두 바뀐 때에만
+    아이디로 잇는다."""
+    key = "host-2" if OWNERS[why][4] else "host-1"
+    assert ran["owner"][why] == [key, f"h:{key}"]
 
 
 @pytest.mark.parametrize("why", NOTICES)
