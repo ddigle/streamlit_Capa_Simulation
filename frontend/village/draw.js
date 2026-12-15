@@ -343,6 +343,7 @@ function update(dt) {
   for (const e of NET.peers.values()) if (e.p) { e.rx += (e.p.x - e.rx) * k; e.ry += (e.p.y - e.ry) * k; }
   const [cx, cy] = camTarget(); const ck = 1 - Math.exp(-dt * 9); V.camX += (cx - V.camX) * ck; V.camY += (cy - V.camY) * ck;
   if (Math.abs(cx - V.camX) < 0.05) V.camX = cx; if (Math.abs(cy - V.camY) < 0.05) V.camY = cy;
+  UI.cardTick();
   stepFx(dt); netTick();
 }
 function frame(t) {

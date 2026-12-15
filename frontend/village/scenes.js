@@ -298,7 +298,9 @@ export function takeExit(ex) {
   if (!ok) S.exitFail = ex;
 }
 function closeSideNarrow() { if (matchMedia('(max-width:700px)').matches && !$('#side').hidden) toggleSide(); }
-function visitFarm(owner, ent) { if (UI.modalOpen()) UI.close(); if (enter('f:' + owner, ...FARM_WAYS.fromVillage, false, ent)) closeSideNarrow(); }
+// 구경 — 장면 열쇠가 사람 열쇠(by)라 우편함이 없는 사람(번호 −1)에게도 간다
+export function visitFarm(owner, ent) { if (UI.modalOpen()) UI.close(); if (enter('f:' + owner, ...FARM_WAYS.fromVillage, false, ent)) closeSideNarrow(); }
+export function visitHouse(owner, ent) { if (enter('h:' + owner, ...DOOR_FRONT[0], 1, false, ent)) closeSideNarrow(); }
 export function goToPeer(e) {
   if (!e.p) return; const tx = Math.floor(e.p.x / 16), ty = Math.floor((e.p.y - 4) / 16);
   // 그 이웃이 자기 농장 · 집에 있으면 그 사람으로 묶고, 남의 곳에 가 있으면 그곳 주인을 찾는다

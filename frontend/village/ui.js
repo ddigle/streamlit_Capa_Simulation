@@ -1,8 +1,8 @@
-// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창 · 사람들 판 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
+// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창 · 사람들 판 · 사람 카드 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
 import { PAL } from './palette.js';
-import { $, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
-import { ART, BRIDGE, NET, S, TOOLS, cv, UI, store } from './state.js';
-import { sceneLabelOf, goToPeer, refreshMail } from './scenes.js';
+import { $, clamp, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
+import { ART, BRIDGE, NET, S, TOOLS, cv, V, UI, store } from './state.js';
+import { sceneLabelOf, goToPeer, visitFarm, visitHouse, refreshMail } from './scenes.js';
 import { burst, float, markDirty } from './draw.js';
 import { netTick, nameOf, myName, say, emote } from './net.js';
 import { keys, setTool } from './input.js';
@@ -67,10 +67,23 @@ function whoRow(list, col, name, at, button) {
   const d = el('span', 'dot'); d.style.background = col; const nm = el('span', 'nm', name); nm.append(el('span', 'at', at));
   list.append(d, nm, button || el('span'));
 }
+// 이웃 줄의 「고르기」 는 그 줄 바로 아래에 사람 카드를 펼친다(다시 누르면 접음) — 키보드만으로 Tab → 고르기 → 찾아가기.
+// 목록을 다시 지어도 펼친 카드는 그 사람 줄 아래에 다시 두고, 카드 안에 있던 초점은 같은 단추로 돌려준다
 function renderWho() {
-  const L = $('#whoList'); L.textContent = '';
+  const L = $('#whoList'), c = CARD.el, side = CARD.at === 'side';
+  const focusAct = side && c.contains(document.activeElement) ? document.activeElement.dataset.act : null;
+  L.textContent = '';
   whoRow(L, lookShirt(S.save.look), myName() + ' · 나', sceneLabelOf(S.sceneKey), btn('내 모습', 'ghost', () => UI.avatar()));
-  for (const e of realPeers()) whoRow(L, lookShirt(e.p.lk), nameOf(e), sceneLabelOf(e.p.sc), btn('찾아가기', '', () => goToPeer(e)));
+  for (const e of realPeers()) {
+    const b = btn('고르기', '', () => (CARD.at === 'side' && CARD.k === e.peer ? UI.cardClose(true) : UI.card(e.peer, 'side', b)));
+    b.dataset.cardFor = e.peer; b.setAttribute('aria-controls', 'pmenu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', nameOf(e) + ' 고르기');
+    whoRow(L, lookShirt(e.p.lk), nameOf(e), sceneLabelOf(e.p.sc), b);
+  }
+  if (!side) return;
+  const at = pickBtn(CARD.k);
+  if (!at) { UI.cardClose(); if (focusAct) cv.focus({ preventScroll: true }); return; }
+  fillCard(CARD.k); at.after(c); markPicked();
+  const f = focusAct && [...c.querySelectorAll('button')].find((x) => x.dataset.act === focusAct); if (f) f.focus({ preventScroll: true });
 }
 UI.hotbar = () => {
   const hb = $('#hotbar'); hb.textContent = '';
@@ -97,13 +110,87 @@ UI.where = () => { const visit = S.owner && S.owner !== S.sid; $('#hWhere').text
 // 사람들 판 열고 닫기
 export function toggleSide() {
   const side = $('#side'), open = side.hidden; side.hidden = !open;
+  if (!open && CARD.at === 'side') UI.cardClose();
   $('#bPeople').classList.toggle('on', open); $('#bPeople').setAttribute('aria-pressed', String(open));
   if (open) { S.peopleSig = ''; S.peopleDirty = true; UI.peopleTick(); renderWho(); }
 }
 
+// ---- 사람 카드(#pmenu) ---------------------------------------------------------------
+// 사람을 누르거나 「사람들」 판 줄에서 고르면 뜨는 카드 하나 — 창(모달)이 아니라 걷기 · 그리기는 그대로 돈다. 자리는 둘이다:
+// stage(캔버스에서 누름 — 그 사람 곁에 띄우고 무대 안으로 당김, 사람을 따라 옮김) · side(사람들 판 줄의 「고르기」 — 그 줄 바로 아래에 펼침).
+// 열쇠 k 는 이웃의 peer 또는 'me'. 닫힘 — Esc · 다른 곳 누르기 · 걷기 · 창 열기 · 상대가 장면을 떠남(stage) · 상대가 마을을 떠남(side) · 사람들 판 닫기
+const CARD = { el: null, k: null, at: null, sc: '', t: 0, w: 0, h: 0, vw: 0, left: NaN, top: NaN };
+const cardPeer = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
+const pickBtn = (k) => [...document.querySelectorAll('#whoList [data-card-for]')].find((b) => b.dataset.cardFor === k) || null;
+function markPicked() { for (const b of document.querySelectorAll('#whoList [data-card-for]')) { const on = CARD.at === 'side' && b.dataset.cardFor === CARD.k; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } }
+// 단추 [표지, 글, 하는 일] — 이웃: 찾아가기 · 농장 구경 · 집 구경, 나: (앉기 이음이 있으면) 앉기 · 일어서기 · 내 모습
+function cardActs(k) {
+  if (k === 'me') {
+    const out = [];
+    // 바닥 앉기 · 일어서기는 앉기 이음이 감정 띠 끝에 「앉기」 단추(#bSit)를 둔 판에서만 — 그 단추를 눌러 같은 동작을 하고, 글은 그 단추의 눌림 표지로
+    const sit = $('#bSit');
+    if (sit) out.push(['sit', sit.getAttribute('aria-pressed') === 'true' ? '일어서기' : '앉기', () => sit.click()]);
+    out.push(['look', '내 모습', () => UI.avatar()]);
+    return out;
+  }
+  const e = cardPeer(k);
+  return [['go', '찾아가기', () => goToPeer(e)], ['farm', '농장 구경', () => visitFarm(e.key, e)], ['house', '집 구경', () => visitHouse(e.key, e)]];
+}
+function fillCard(k) {
+  const c = CARD.el, e = cardPeer(k), name = k === 'me' ? myName() : nameOf(e);
+  c.textContent = '';
+  const head = el('p', 'pn', k === 'me' ? name + ' · 나' : name); head.append(el('span', 'at', sceneLabelOf(k === 'me' ? S.sceneKey : e.p.sc)));
+  const acts = el('div', 'acts');
+  for (const [a, label, run] of cardActs(k)) { const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b); }
+  c.append(head, acts); c.setAttribute('aria-label', name + ' 사람 카드');
+}
+UI.cardOpen = () => CARD.k !== null;
+// at 'stage' 는 누른 사람 곁에, 'side' 는 from(그 줄의 「고르기」) 바로 뒤에 — 고르면 첫 단추로 초점을 옮긴다
+UI.card = (k, at, from) => {
+  const e = cardPeer(k); if (k !== 'me' && !(e && e.p)) return;
+  const c = CARD.el;
+  Object.assign(CARD, { k, at, sc: S.sceneKey, left: NaN, top: NaN });
+  // 터치 · 펜으로 누른 사람이 카드를 띄웠을 때는 손가락을 뗄 때 오는 click 이 카드 단추 위에 떨어질 수 있다 — 연 직후 잠깐은 버린다(창과 같은 길)
+  CARD.t = at === 'stage' && S.ptrType && S.ptrType !== 'mouse' && performance.now() - (S.ptrT || 0) < 150 ? performance.now() : 0;
+  fillCard(k); c.hidden = false;
+  if (at === 'side') { from.after(c); markPicked(); const first = c.querySelector('button'); if (first) first.focus({ preventScroll: true }); return; }
+  $('#stage').append(c); markPicked(); S.me.path = null; S.me.pending = null;
+  measureCard(); placeCard();
+};
+// back(Esc)이면 초점을 연 자리로 — 사람들 판 줄의 「고르기」, 캔버스에서 띄운 것은 캔버스. 그 밖에 카드 안에 있던 초점은 캔버스로
+UI.cardClose = (back) => {
+  if (CARD.k === null) return;
+  const c = CARD.el, had = c.contains(document.activeElement), at = CARD.at, k = CARD.k;
+  CARD.k = null; CARD.at = null; c.hidden = true; markPicked();
+  if (had) ((back && at === 'side' && pickBtn(k)) || cv).focus({ preventScroll: true });
+};
+function measureCard() { const c = CARD.el; CARD.w = c.offsetWidth; CARD.h = c.offsetHeight; CARD.vw = V.cw; }
+// 그 사람 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다
+function placeCard() {
+  if (CARD.vw !== V.cw) measureCard();
+  const e = cardPeer(CARD.k), fx = e ? e.rx : S.me.x, fy = e ? e.ry : S.me.y;
+  const W = V.cw / V.dpr, H = V.ch / V.dpr, bot = (V.insB * V.S) / V.dpr;
+  const sx = (wx) => (wx * V.S - Math.round(V.camX * V.S)) / V.dpr, sy = (wy) => (wy * V.S - Math.round(V.camY * V.S)) / V.dpr;
+  let left = sx(fx + 10) + 6; if (left + CARD.w > W - 8) left = sx(fx - 10) - 6 - CARD.w;
+  left = Math.round(clamp(left, 8, Math.max(8, W - CARD.w - 8)));
+  const top = Math.round(clamp(sy(fy - 20) - CARD.h / 2, 8, Math.max(8, H - bot - CARD.h - 8)));
+  if (left === CARD.left && top === CARD.top) return;
+  CARD.left = left; CARD.top = top; CARD.el.style.left = left + 'px'; CARD.el.style.top = top + 'px';
+}
+// 그리기 돌림이 프레임마다 — 상대가 떠났거나(장면 · 마을) 내가 장면을 옮겼으면 닫고, 아니면 사람을 따라 옮긴다
+UI.cardTick = () => {
+  if (CARD.k === null) return;
+  const e = cardPeer(CARD.k);
+  if (CARD.k !== 'me' && (!e || !e.p || (CARD.at === 'stage' && e.p.sc !== S.sceneKey))) { UI.cardClose(); return; }
+  if (CARD.at !== 'stage') return;
+  if (S.sceneKey !== CARD.sc || UI.modalOpen()) { UI.cardClose(); return; }
+  placeCard();
+};
+
 // ---- 창 ---------------------------------------------------------------------
 UI.modalOpen = () => $('#modal').classList.contains('on');
 UI.open = (title, build) => {
+  UI.cardClose();
   if (!UI.modalOpen()) S.modalRet = document.activeElement;
   // 터치 · 펜으로 방금 누른 것이 창을 열었을 때만 잠깐 click 을 버린다(마우스 click 은 창에 떨어지지 않는다)
   S.modalT = S.ptrType && S.ptrType !== 'mouse' && performance.now() - (S.ptrT || 0) < 150 ? performance.now() : 0;
@@ -201,7 +288,7 @@ UI.help = () => UI.open('도움말', (card) => {
     .forEach(([a, b]) => { const kb = el('kbd', null, a); k.append(kb, el('span', null, b)); });
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));
-  for (const s of ['마을에 들어온 사람끼리 위치 · 말 · 감정 표현이 바로 오가요. 우편함이나 「찾아가기」로 이웃의 농장과 집을 구경할 수 있어요.',
+  for (const s of ['마을에 들어온 사람끼리 위치 · 말 · 감정 표현이 바로 오가요. 우편함이나 사람 카드(사람을 누르거나 「사람들」 판에서 고르기)로 이웃을 찾아가고 농장과 집을 구경할 수 있어요.',
     store.ok ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈은 이 브라우저에만 남아요.' : '말은 어디에도 남지 않아요. 이 브라우저에서는 농장 · 집 · 돈도 저장이 안 돼서 화면을 닫으면 처음부터 다시 시작해요.'])
     card.append(el('p', null, s));
   card.append(el('h3', null, '하루'));
@@ -213,6 +300,10 @@ UI.init = () => {
   // 아이디는 커뮤니티 화면의 아이디 폼이 바꾼다
   $('#bRename').onclick = () => bridgeCall(() => BRIDGE.rename());
   $('#bHelp').onclick = () => UI.help();
+  // 사람 카드 — 터치로 띄운 직후의 click 은 버리고(UI.card), 카드 밖을 누르면 닫는다(사람을 누른 것이면 캔버스가 곧바로 다시 띄운다 · 「고르기」 는 스스로 접고 편다)
+  const card = el('div', 'pmenu panel'); card.id = 'pmenu'; card.hidden = true; card.setAttribute('role', 'group'); CARD.el = card; $('#stage').append(card);
+  card.addEventListener('click', (ev) => { if (CARD.t && performance.now() - CARD.t < 450) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);
+  document.addEventListener('pointerdown', (ev) => { const t = ev.target; if (CARD.k !== null && !card.contains(t) && !(t instanceof Element && t.closest('[data-card-for]'))) UI.cardClose(); }, true);
   // 바깥을 눌러 닫기는 click 에서 — pointerdown 이면 그 뒤 브라우저가 초점을 body 로 옮겨 버린다
   // 터치로 연 창은 손가락을 뗄 때 오는 click 이 창 위에 떨어진다 — 연 직후 잠깐은 그 click 을 버린다(바로 닫힘 · 단추 눌림 막기)
   $('#modal').addEventListener('click', (ev) => { if (S.modalT && performance.now() - S.modalT < 450) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true);

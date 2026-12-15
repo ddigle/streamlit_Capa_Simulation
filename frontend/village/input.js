@@ -1,8 +1,8 @@
-// Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기 · 키와 조작 모드 차례(꾸미기 > 앉음 > 걷기)를 맡는다.
+// Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기(사람 누르기 포함) · 키와 조작 모드 차례(꾸미기 > 앉음 > 걷기)를 맡는다.
 import { PAL } from './palette.js';
 import { $, clamp, bridgeCall } from './base.js';
 import { BRIDGE, S, TOOLS, SC, cv, V, UI } from './state.js';
-import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit, freeNear, takeExit, actDist, nearestAct, actAt, openAct } from './scenes.js';
+import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit, freeNear, takeExit, actDist, nearestAct, actAt, openAct, everyoneHere } from './scenes.js';
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
@@ -10,6 +10,7 @@ import { seatAt, sitSeat, sitFront, standUp, toggleSit } from './feats/sit.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
 import { DOOR_FRONT } from './rules/house.js';
 import { PO } from './rules/pose.js';
+import { pickPerson } from './rules/hit.js';
 
 // ---- 걷기 -------------------------------------------------------------------
 export const keys = new Set();
@@ -77,7 +78,7 @@ export function moveMe(dt) {
   if (UI.modalOpen()) { S.me.moving = false; return; }
   let ix = 0, iy = 0;
   if (!typing()) for (const k of keys) { const v = MOVE[k]; if (v) { ix += v[0]; iy += v[1]; } }
-  if (ix || iy) { S.me.path = null; S.me.pending = null; if (S.me.po) standUp(); }
+  if (ix || iy) { S.me.path = null; S.me.pending = null; UI.cardClose(); if (S.me.po) standUp(); }
   let vx = ix, vy = iy;
   if (!ix && !iy && S.me.path) {
     if (!S.me.path.length) { S.me.path = null; arrive(); }
@@ -154,6 +155,14 @@ function toWorld(ev) {
   const r = cv.getBoundingClientRect();
   return [((ev.clientX - r.left) * V.dpr + Math.round(V.camX * V.S)) / V.S, ((ev.clientY - r.top) * V.dpr + Math.round(V.camY * V.S)) / V.S];
 }
+// 누르기 판정에 넣는 사람 — 그리기와 같은 차례(이 장면 이웃들 · 맨 끝에 나)와 같은 발 점(이웃은 따라 그리는 자리 rx · ry).
+// 자세 po 는 앉기가 싣는 칸이다(없으면 서 있음 — rules/look.js personBox)
+function peopleHere() {
+  const out = everyoneHere().map((e) => ({ k: e.peer, x: e.rx, y: e.ry, lk: e.p.lk, lx: null, po: e.p.po }));
+  out.push({ k: 'me', x: S.me.x, y: S.me.y, lk: S.save.look, lx: null, po: S.me.po });
+  return out;
+}
+// 차례 — 꾸미기 · 밭 다음에 사람(사람 카드), 그다음 장면 안 쓸 거리 · 걷기
 function clickWorld(wx, wy) {
   const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
   if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty); return; }
@@ -167,6 +176,8 @@ function clickWorld(wx, wy) {
     if (reachTile(tx, ty)) { doTool(tx, ty); return; }
     walkTo(around(tx, ty, 1, 1), { tile: [tx, ty] }); return;
   }
+  const who = pickPerson(peopleHere(), wx, wy);
+  if (who) { UI.card(who, 'stage'); return; }
   const a = actAt(tx, ty);
   if (a) { const [mx, my] = meTile(); if (actDist(a, mx, my) <= 1) openAct(a); else walkTo(around(a.x, a.y, a.w, a.h), { act: a }); return; }
   // 자리를 누르면 — 닿으면 바로 앉고, 멀면 일어설 칸(없으면 둘레)으로 걸어가 앉는다
@@ -196,8 +207,8 @@ export function bindInput() {
     else if (/^Digit[1-6]$/.test(k)) setTool(+k.slice(5) - 1);
     else if (k === 'KeyR' && S.deco.hold) S.deco.hold.r ^= 1;
     else if ((k === 'Delete' || k === 'Backspace') && S.deco.hold) { ev.preventDefault(); stow(); }
-    // 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
-    else if (k === 'Escape') { if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } }
+    // Esc 는 맨 위 하나만 — 사람 카드 → 들기 취소 → 꾸미기 끔. 쓴 Esc 만 막는다 — 닫을 것이 없을 때의 Esc 는 바깥 틀이 받아 떠 있는 판을 닫는다
+    else if (k === 'Escape') { if (UI.cardOpen()) { ev.preventDefault(); UI.cardClose(true); } else if (S.deco.hold) { ev.preventDefault(); cancelHold(); UI.deco(); } else if (S.deco.on) { ev.preventDefault(); setDeco(false); } }
   });
   addEventListener('keyup', (ev) => keys.delete(ev.code));
   addEventListener('blur', () => keys.clear());
