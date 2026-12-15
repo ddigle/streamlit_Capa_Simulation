@@ -744,7 +744,14 @@ def test_the_loaded_cell_names_the_sessions_revision() -> None:
         catalog=catalog,
         scenario=catalog.scenarios[0],
         schedule_revision_id="s12",
-        snapshot=cast(EquipmentSnapshot, SimpleNamespace(schedule=SimpleNamespace(revision_no=12))),
+        snapshot=cast(
+            EquipmentSnapshot,
+            SimpleNamespace(
+                schedule=SimpleNamespace(
+                    schedule_revision_id="s12", content_id="s12", manual_hash=None, revision_no=12
+                )
+            ),
+        ),
     )
     assert stale.stale and loaded_cell(stale) == "● r12 · 최신 아님"
 

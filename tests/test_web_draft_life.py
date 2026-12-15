@@ -736,7 +736,7 @@ def test_a_manual_downtime_release_by_someone_else_leaves_an_equipment_edit_in_p
     assert again["summary"]["cells"] == 1 and not again.get("discarded")
     reply = _ok(
         app,
-        "PUT",
+        "POST",
         f"/equipment/drafts/{opened['draft_id']}/save",
         {"note": "담당자", "saved_by": None},
     )
