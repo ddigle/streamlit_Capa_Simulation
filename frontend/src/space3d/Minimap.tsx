@@ -3,7 +3,8 @@
 // 곧바로 한 번 그림). 도면은 그림 버퍼를, 버퍼는 캔버스 내용 칸(테두리 안 — content-box 라 style 크기와 같음)을 꽉 채운다 — 누른 자리는
 // 잰 내용 칸에 대한 몫으로 m 를 셈하므로(mapToFloor) 그린 자리 · 짚는 자리가 늘 같다. 큰 지도는 화면에서 이름이 들 만큼 큰 설비에만 이름을, 통로마다 「→ 층」 을 적고(UI-ACC-04 — 덮을 바에는 숨김),
 // 마우스를 올린 설비 · 통로를 테두리로 짚어 이름 · 갈 층을 풍선으로 보인다(지도에 처음 들 때만 앱 풍선 지연 뒤 — 그 안에서 옮기면 곧바로
-// 따라감, UI-NAV-04). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린 회차에 칸에서 읽음 — UI-ACC-01)만 쓴다.
+// 따라감, UI-NAV-04). 누름은 두 지도 모두 같은 도우미(usePress)로 받는다 — 덜 움직이고 뗄 때 뗀 자리로 고르고, 끌거나 취소된 누름은 고르지
+// 않는다(손가락으로 쓸어도 자리가 옮겨지지 않음). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린 회차에 칸에서 읽음 — UI-ACC-01)만 쓴다.
 import { useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from 'react'
 import { TipBubble, useTip } from '../ui/Tip.tsx'
 import { PORTAL_DEPTH_M } from './dims.ts'
@@ -21,6 +22,8 @@ export const BIG_MAP_FALLBACK = { w: 960, h: 600 } as const
 export const MAP_LABEL_PX = 11
 export const MAP_HIT_PAD_PX = 4
 const TAG_GAP_PX = 14
+/** 누름으로 칠 만큼 덜 움직인 끌기(px) — 두 지도와 둘러보기 칸이 함께 쓴다. */
+export const PRESS_SLOP_PX = 4
 /** 내 자리 부채꼴 — 반지름(m) · 반각(라디안). */
 const FAN_M = 4
 const FAN_HALF_RAD = 0.5
@@ -255,6 +258,42 @@ function pointerAt(event: ReactPointerEvent<HTMLCanvasElement>, size: { w: numbe
   return { at, floor: mapToFloor(at.x, at.y, size, box) }
 }
 
+type PressEvent = ReactPointerEvent<HTMLCanvasElement>
+
+/** 누름 확정 — 누를 때는 쥐기만 하고, 같은 손이 PRESS_SLOP_PX 아래로 움직인 채 뗄 때 뗀 자리로 알린다(취소 · 끌기 · 누르기만은 버림). */
+function usePress(onPress: (event: PressEvent) => void) {
+  const heldRef = useRef<{ id: number; x: number; y: number; moved: number } | null>(null)
+  return {
+    onPointerDown: (event: PressEvent) => {
+      event.stopPropagation()
+      if (event.button !== 0) return
+      heldRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 }
+      try {
+        // 지도 밖에서 떼도 이 누름을 놓치지 않게 잡는다.
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+      } catch {
+        // 잡지 못해도 지도 안에서는 이어진다.
+      }
+    },
+    onPointerMove: (event: PressEvent) => {
+      const held = heldRef.current
+      if (!held || held.id !== event.pointerId) return
+      held.moved += Math.abs(event.clientX - held.x) + Math.abs(event.clientY - held.y)
+      held.x = event.clientX
+      held.y = event.clientY
+    },
+    onPointerUp: (event: PressEvent) => {
+      const held = heldRef.current
+      if (!held || held.id !== event.pointerId) return
+      heldRef.current = null
+      if (held.moved < PRESS_SLOP_PX) onPress(event)
+    },
+    onPointerCancel: (event: PressEvent) => {
+      if (heldRef.current?.id === event.pointerId) heldRef.current = null
+    },
+  }
+}
+
 type MapProps = {
   scene: FloorScene
   theme: ViewerTheme
@@ -278,6 +317,10 @@ export function Minimap(props: MapProps & { onPick: (x: number, y: number) => vo
       if (mapRef.current === canvas) mapRef.current = null
     }
   }, [mapRef])
+  const press = usePress((event) => {
+    const { floor } = pointerAt(event, scene.size, fit)
+    onPick(floor.x, floor.y)
+  })
 
   return (
     <canvas
@@ -286,18 +329,14 @@ export function Minimap(props: MapProps & { onPick: (x: number, y: number) => vo
       data-testid="capa-space3d-minimap"
       aria-label={props.label}
       style={{ width: `${fit.w}px`, height: `${fit.h}px` }}
-      onPointerDown={(event) => {
-        event.stopPropagation()
-        const { floor } = pointerAt(event, scene.size, fit)
-        onPick(floor.x, floor.y)
-      }}
+      {...press}
     />
   )
 }
 
 /**
- * 큰 지도 — 3D 칸 위 덮개 가운데(머리 조각 띠 아래)에 도면을 크게 그린다. 도면을 누르면 그 자리 · 그 위의 것(mapHit)을 알리고, 도면
- * 밖 덮개를 누르면 닫힘을 청한다. 마우스를 올린 설비 · 통로는 테두리로 짚고 이름 · 갈 층 풍선을 단다.
+ * 큰 지도 — 3D 칸 위 덮개 가운데(머리 조각 띠 아래)에 도면을 크게 그린다. 도면을 눌렀다 떼면 그 자리 · 그 위의 것(mapHit)을 알리고,
+ * 도면 밖 덮개를 누르면 닫힘을 청한다. 마우스를 올린 설비 · 통로는 테두리로 짚고 이름 · 갈 층 풍선을 단다.
  */
 export function BigMap(
   props: MapProps & {
@@ -338,6 +377,11 @@ export function BigMap(
     setHover(next)
   }
 
+  const press = usePress((event) => {
+    const { floor, hit } = hitAt(event)
+    if (hit) onPick(floor.x, floor.y, hit)
+  })
+
   return (
     // 덮개 누름은 칸의 둘러보기 · 마우스 잡기로 번지지 않는다 — 도면 밖 덮개를 누르면 닫는다.
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- 덮개 바깥 누름 닫기(키보드 대안은 「지도」 단추 · M · Esc)
@@ -357,7 +401,12 @@ export function BigMap(
         style={{ width: `${fit.w}px`, height: `${fit.h}px` }}
         aria-describedby={tip.open && hover ? tip.id : undefined}
         onPointerEnter={tip.handlers.onPointerEnter}
+        {...press}
         onPointerMove={(event) => {
+          // 움직임도 들어옴으로 친다(걸린 지연은 밀리지 않음) — 마우스 아래 있던 데이터 창이 지도를 열며 걷히면 브라우저가 나감을 보내지 않아
+          // React 가 들어옴을 버린다.
+          tip.handlers.onPointerEnter(event)
+          press.onPointerMove(event)
           const { at, hit } = hitAt(event)
           showHover(hit, at)
         }}
@@ -369,12 +418,6 @@ export function BigMap(
             if (canvasRef.current) canvasRef.current.dataset['hover'] = ''
             drawRef.current?.(poseRef.current)
           }
-        }}
-        onPointerDown={(event) => {
-          event.stopPropagation()
-          if (event.button !== 0) return
-          const { floor, hit } = hitAt(event)
-          if (hit) onPick(floor.x, floor.y, hit)
         }}
       />
       {hover ? (

@@ -1,4 +1,4 @@
-// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 좁은 칸 · 쓸 수 없음 · 둘러보기 보는 점(밀기 · 옮겨 가기 · 전체 보기).
+// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 좁은 칸 · 쓸 수 없음 · 둘러보기 보는 점(밀기 · 옮겨 가기 · 전체 보기) · 화면 읽기 · 누름 확정 · 데이터 창 높이.
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,10 +6,11 @@ import { distanceText, panelFacts, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PAN
 import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
 import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
-import { bigMapSize, bufferStretch, mapHitText, mapToFloor, minimapSize } from './Minimap.tsx'
+import { bigMapSize, bufferStretch, mapHitText, mapToFloor, minimapSize, PRESS_SLOP_PX } from './Minimap.tsx'
 import { gazeTarget, isFree } from './motion.ts'
 import { arrivalPose, buildScene } from './scene.ts'
-import Space3DView, { forgetSpace3DPoses, MINIMAP_NARROW_PX, poseText, SPACE3D_COMMAND, type Space3DViewProps } from './Space3DView.tsx'
+import Space3DView, { forgetSpace3DPoses, MINIMAP_NARROW_PX, poseText, SAY_SETTLE_MS, SPACE3D_COMMAND, type Space3DViewProps } from './Space3DView.tsx'
+import { tipDelayMs } from '../ui/Tip.tsx'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { Space3DUnavailable, type FloorScene, type OrbitGoal, type OrbitPose, type Pose, type ScreenPoint, type ViewMode } from './types.ts'
 
@@ -121,15 +122,15 @@ function facing(portalCenter: { x: number; y: number }, normal: { x: number; y: 
   return { x: portalCenter.x + normal.x * d, y: portalCenter.y + normal.y * d, yaw: Math.atan2(-normal.y, -normal.x), pitch: 0 }
 }
 
-/** 설비 하나를 3 m 앞에서 바라보는 빈 자리(네 쪽 가운데 처음 빈 곳). */
-function lookingAt(scene: FloorScene): { id: string; pose: Pose } {
+/** 설비 하나를 d m(기본 3 m) 앞에서 바라보는 빈 자리(네 쪽 가운데 처음 빈 곳). */
+function lookingAt(scene: FloorScene, d = 3): { id: string; pose: Pose } {
   for (const unit of scene.units) {
     const { x, y, w, h } = unit.rect
     const tries: Pose[] = [
-      { x: x + w / 2, y: y - 3, yaw: Math.PI / 2, pitch: 0 },
-      { x: x + w / 2, y: y + h + 3, yaw: -Math.PI / 2, pitch: 0 },
-      { x: x - 3, y: y + h / 2, yaw: 0, pitch: 0 },
-      { x: x + w + 3, y: y + h / 2, yaw: Math.PI, pitch: 0 },
+      { x: x + w / 2, y: y - d, yaw: Math.PI / 2, pitch: 0 },
+      { x: x + w / 2, y: y + h + d, yaw: -Math.PI / 2, pitch: 0 },
+      { x: x - d, y: y + h / 2, yaw: 0, pitch: 0 },
+      { x: x + w + d, y: y + h / 2, yaw: Math.PI, pitch: 0 },
     ]
     const pose = tries.find((item) => isFree(item.x, item.y, scene))
     if (pose) return { id: unit.id, pose }
@@ -478,18 +479,54 @@ describe('3D 보기 화면', () => {
     await waitFor(() => expect(travels).toEqual([open.targetParam]))
   })
 
-  it('작은 지도를 누르면 빈 자리로 옮기고, 설비 위는 옮기지 않는다', async () => {
+  it('작은 지도 — 누르고 뗀 자리로 옮기고, 끈 누름 · 취소된 누름 · 누르기만 · 다른 손 · 오른쪽 단추는 옮기지 않으며, 설비 위는 옮기지 않는다', async () => {
     const { view, box } = mount()
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
     const map = view.getByTestId('capa-space3d-minimap')
     const fit = minimapSize(SCENE_1F.size)
     const free = lookingAt(SCENE_1F).pose
-    fireEvent.pointerDown(map, fitPoint(SCENE_1F, fit, free.x, free.y))
-    await waitFor(() => expect(box().dataset['pose']?.startsWith(`${free.x.toFixed(2)},${free.y.toFixed(2)},`)).toBe(true))
+    const at = fitPoint(SCENE_1F, fit, free.x, free.y)
+    const start = box().dataset['pose']
+    const down = (init: Record<string, unknown> = {}) => fireEvent.pointerDown(map, { pointerId: 1, button: 0, ...at, ...init })
+    const move = (dx: number) => fireEvent.pointerMove(map, { pointerId: 1, clientX: at.clientX + dx, clientY: at.clientY })
+    const up = (init: Record<string, unknown> = {}) => fireEvent.pointerUp(map, { pointerId: 1, button: 0, ...at, ...init })
+
+    // 누르기만 — 떼기 전에는 그대로다.
+    down()
+    expect(box().dataset['pose']).toBe(start)
+    // 끌면(오간 거리를 더해 문턱 이상) 제자리로 돌아와 떼도 고르지 않는다.
+    move(10)
+    move(0)
+    up()
+    expect(box().dataset['pose']).toBe(start)
+    down()
+    move(PRESS_SLOP_PX / 2)
+    move(0)
+    up()
+    expect(box().dataset['pose']).toBe(start)
+    // 취소된 누름(손가락으로 쓸면 브라우저가 페이지를 굴리며 낸다)은 뒤따라온 뗌으로도 고르지 않는다.
+    down()
+    fireEvent.pointerCancel(map, { pointerId: 1 })
+    up()
+    expect(box().dataset['pose']).toBe(start)
+    // 다른 손의 뗌 · 오른쪽 단추.
+    down()
+    up({ pointerId: 2 })
+    expect(box().dataset['pose']).toBe(start)
+    fireEvent.pointerCancel(map, { pointerId: 1 })
+    down({ button: 2 })
+    up({ button: 2 })
+    expect(box().dataset['pose']).toBe(start)
+    // 문턱 아래로 움직인 누름은 뗀 자리로 간다.
+    down({ clientX: at.clientX - PRESS_SLOP_PX + 1 })
+    fireEvent.pointerMove(map, { pointerId: 1, ...at })
+    up()
+    expect(box().dataset['pose']?.startsWith(`${free.x.toFixed(2)},${free.y.toFixed(2)},`)).toBe(true)
+
     const busy = SCENE_1F.units[0]
     if (!busy) throw new Error('설비가 없다')
     const before = box().dataset['pose']
-    fireEvent.pointerDown(map, fitPoint(SCENE_1F, fit, busy.rect.x + busy.rect.w / 2, busy.rect.y + busy.rect.h / 2))
+    press(map, fitPoint(SCENE_1F, fit, busy.rect.x + busy.rect.w / 2, busy.rect.y + busy.rect.h / 2))
     expect(box().dataset['pose']).toBe(before)
   })
 
@@ -531,14 +568,14 @@ describe('3D 보기 화면', () => {
     const { view, box, send } = mount()
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
     const mini = view.getByTestId('capa-space3d-minimap')
-    fireEvent.pointerDown(mini, aim(mini, corner.x, corner.y))
+    press(mini, aim(mini, corner.x, corner.y))
     await waitFor(() => expect(near(box().dataset['pose'], corner.x, corner.y)).toBeLessThan(0.01))
 
     const middle = farFree(SCENE_1F, SCENE_1F.size.w * 0.5, SCENE_1F.size.h * 0.5)
     send({ act: 'pose', x: middle.x, y: middle.y, yaw: 0.4, pitch: 0 })
     fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
     const plan = view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
-    fireEvent.pointerDown(plan, { button: 0, ...aim(plan, corner.x, corner.y) })
+    press(plan, aim(plan, corner.x, corner.y))
     await waitFor(() => expect(near(box().dataset['pose'], corner.x, corner.y)).toBeLessThan(0.01))
     expect(view.queryByTestId('capa-space3d-map')).toBeNull()
   })
@@ -1050,7 +1087,394 @@ describe('3D 보는 점', () => {
   })
 })
 
+describe('3D 화면 읽기 · 누름', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const only = (id: string, scene: FloorScene = SCENE_1F): FloorScene => {
+    const units = scene.units.filter((item) => item.id === id)
+    if (!units.length) throw new Error(`합성 층에 ${id} 가 없다`)
+    return { ...scene, units }
+  }
+  const UNIT_A = 'DEMO-EQ-01'
+  const UNIT_B = 'DEMO-EQ-04'
+  /** 설비 하나를 d m 앞에서 바라보는 자세 — 그 시선이 정말 그 설비인지까지 본다. */
+  const seeing = (id: string, d = 3): Pose => {
+    const { pose } = lookingAt(only(id), d)
+    const hit = gazeTarget(pose, SCENE_1F)
+    if (hit?.id !== id || Math.abs(hit.distance - d) > 0.01) throw new Error(`${id} 를 ${d} m 에서 바라볼 자리가 없다`)
+    return pose
+  }
+  /** 바라보는 설비가 없는 자세. */
+  const seeingNothing = (): Pose => {
+    for (let y = 1; y < SCENE_1F.size.h; y += 1) {
+      for (let x = 1; x < SCENE_1F.size.w; x += 1) {
+        for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+          const pose = { x, y, yaw, pitch: 0 }
+          if (isFree(x, y, SCENE_1F) && gazeTarget(pose, SCENE_1F) === null) return pose
+        }
+      }
+    }
+    throw new Error('설비가 보이지 않는 자리가 없다')
+  }
+
+  /** 3D 가 선 뒤 시계만 가짜로 바꾼 칸. */
+  async function quiet(overrides: Partial<Space3DViewProps> = {}) {
+    const held = mount(overrides)
+    const region = held.view.getByTestId('capa-space3d-said')
+    expect(region.textContent).toBe('')
+    await waitFor(() => expect(held.box().dataset['ready']).toBe('1'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const said = () => held.view.getByTestId('capa-space3d-said').textContent
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+    const key = (code: string, name: string) => fireEvent.keyDown(held.box(), { code, key: name })
+    return { ...held, region, said, wait, key }
+  }
+
+  it('화면 읽기 — 바라본 설비는 멈춘 뒤 한 번 읽고, 걷는 동안 · 큰 지도 연 동안 · 같은 설비는 다시 읽지 않는다', async () => {
+    const { view, box, send, region, said, wait, key } = await quiet()
+    expect(region.getAttribute('aria-live')).toBe('polite')
+    expect(region.getAttribute('aria-atomic')).toBe('true')
+    expect(region.className).toBe('capa-sr-only')
+    expect(box().contains(region)).toBe(true)
+    const a = SPACE3D_TEXT.said(UNIT_A, ['그룹 A', '가용'], '3 m')
+    const b = SPACE3D_TEXT.said(UNIT_B, ['그룹 B', '가용'], '3 m')
+
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    wait(SAY_SETTLE_MS - 1)
+    expect(said()).toBe('')
+    wait(1)
+    expect(said()).toBe(a)
+    // 데이터 창에는 읽기 표지를 달지 않는다(거리가 걸음마다 바뀐다).
+    expect(view.getByTestId('capa-space3d-panel').closest('[aria-live]')).toBeNull()
+
+    // 같은 설비를 본 채 다가서도 다시 읽지 않는다.
+    send({ act: 'pose', ...seeing(UNIT_A, 2.5) })
+    wait(2 * SAY_SETTLE_MS)
+    expect(said()).toBe(a)
+
+    // 걷는 중 — 멈출 때까지 미룬다.
+    for (const d of [4, 3.5, 3]) {
+      send({ act: 'pose', ...seeing(UNIT_B, d) })
+      wait(300)
+      expect(said()).toBe(a)
+    }
+    wait(SAY_SETTLE_MS - 301)
+    expect(said()).toBe(a)
+    wait(1)
+    expect(said()).toBe(b)
+
+    // 큰 지도를 연 동안은 쉬고, 닫고 멈추면 읽는다.
+    key('KeyM', 'm')
+    expect(box().dataset['map']).toBe('1')
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    wait(2 * SAY_SETTLE_MS)
+    expect(said()).toBe(b)
+    key('KeyM', 'm')
+    wait(SAY_SETTLE_MS - 1)
+    expect(said()).toBe(b)
+    wait(1)
+    expect(said()).toBe(a)
+
+    // 잠깐 다른 곳을 스친 것으로는 다시 읽지 않고, 설비를 잃은 채 멈췄다 돌아오면 다시 읽는다(같은 글이면 비운 뒤 다음 틱에 쓴다).
+    send({ act: 'pose', ...seeingNothing() })
+    wait(SAY_SETTLE_MS - 1)
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    wait(SAY_SETTLE_MS)
+    expect(said()).toBe(a)
+    send({ act: 'pose', ...seeingNothing() })
+    wait(SAY_SETTLE_MS)
+    expect(said()).toBe(a)
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    wait(SAY_SETTLE_MS)
+    expect(said()).toBe('')
+    wait(0)
+    expect(said()).toBe(a)
+
+    // 거리는 멈춘 자리에서 잰다 — 시계가 도는 동안 다가서면 다가선 거리다.
+    send({ act: 'pose', ...seeingNothing() })
+    wait(SAY_SETTLE_MS)
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    wait(400)
+    send({ act: 'pose', ...seeing(UNIT_A, 2) })
+    wait(SAY_SETTLE_MS)
+    expect(said()).toBe(SPACE3D_TEXT.said(UNIT_A, ['그룹 A', '가용'], '2 m'))
+    // 구역은 다시 서지 않는다(처음부터 있던 그 구역이라야 더한 글이 읽힌다).
+    expect(view.getByTestId('capa-space3d-said')).toBe(region)
+  })
+
+  it('둘러보기 누름은 곧바로 거리 없이 읽는다 — 큰 지도로 골라도 같고, 닫는 것은 읽지 않는다', async () => {
+    const { view, box, send, said, wait, key } = await quiet()
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    const a = SPACE3D_TEXT.said(UNIT_A, ['그룹 A', '가용'], null)
+    expect(a).toBe('DEMO-EQ-01 · 그룹 A · 가용')
+    send({ act: 'pick', id: UNIT_A })
+    wait(0)
+    expect(said()).toBe(a)
+    key('Escape', 'Escape')
+    expect(view.queryByTestId('capa-space3d-panel')).toBeNull()
+    wait(2 * SAY_SETTLE_MS)
+    expect(said()).toBe(a)
+    // 닫았다 같은 설비를 다시 고르면 다시 읽는다.
+    hold.pick = UNIT_A
+    press(box().querySelector('.capa-space3d-stage') as HTMLElement, { clientX: 50, clientY: 60 })
+    wait(0)
+    expect(said()).toBe('')
+    wait(0)
+    expect(said()).toBe(a)
+
+    const unit = SCENE_1F.units.find((item) => item.id === UNIT_B)
+    if (!unit) throw new Error('설비가 없다')
+    key('KeyM', 'm')
+    wait(2 * SAY_SETTLE_MS)
+    expect(said()).toBe(a)
+    press(view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' }), bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2))
+    expect(view.queryByTestId('capa-space3d-map')).toBeNull()
+    wait(0)
+    expect(said()).toBe(SPACE3D_TEXT.said(UNIT_B, ['그룹 B', '가용'], null))
+  })
+
+  it('화면 읽기 글은 범례와 단계가 같으면 한 번만 말하고, 범례가 없으면 뺀다', async () => {
+    const data = demoFloor1FData()
+    const entries = (data['legend'] as { entries: Record<string, unknown>[] }).entries
+    const first = entries.find((item) => item['label'] === '그룹 A 2대')
+    if (!first) throw new Error('범례 칸이 없다')
+    first['label'] = '가용 2대'
+    const { view, send, said, wait, props } = await quiet({ data })
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    wait(SAY_SETTLE_MS)
+    expect(said()).toBe('DEMO-EQ-01 · 가용 · 3 m')
+    const bare = { ...demoFloor1FData(), epoch: 'demo-c1-1f|2', legend: { entries: [], asOf: '' } }
+    view.rerender(<Space3DView {...props} data={bare} />)
+    send({ act: 'pose', ...seeing(UNIT_B) })
+    wait(SAY_SETTLE_MS)
+    expect(said()).toBe('DEMO-EQ-04 · 가용 · 3 m')
+  })
+
+  it('통로로 닿은 도착은 읽지 않는다 — 다른 설비를 보고 멈추면 읽고, 다른 길로 연 같은 자리면 읽는다', async () => {
+    // 2F 도착 자리 앞에 설비를 세운다(합성 층 그대로면 도착 자리에서 보이는 설비가 없다).
+    const data = demoFloor2FData()
+    const item = (data['items'] as Record<string, unknown>[]).find((row) => row['id'] === 'DEMO-EQ-22')
+    if (!item) throw new Error('옮길 설비가 없다')
+    Object.assign(item, { x: 17, y: 8 })
+    data['marks'] = (data['marks'] as Record<string, unknown>[]).filter((row) => row['kind'] !== 'column')
+    const scene = buildScene({ data, floors: DEMO_FLOORS })
+    const pose = arrivalPose(scene, 'C1 1F')
+    const hit = gazeTarget(pose, scene)
+    expect(hit?.id).toBe('DEMO-EQ-22')
+    const line = SPACE3D_TEXT.said('DEMO-EQ-22', ['그룹 A', '셋업 진행중'], distanceText(hit?.distance ?? 0))
+
+    const arrived = await quiet({ data, arrivalFrom: 'C1 1F' })
+    expect(arrived.box().dataset['gaze']).toBe('DEMO-EQ-22')
+    arrived.send({ act: 'pose', ...pose })
+    arrived.wait(2 * SAY_SETTLE_MS)
+    expect(arrived.said()).toBe('')
+    const other = lookingAt(only('DEMO-EQ-21', scene))
+    arrived.send({ act: 'pose', ...other.pose })
+    arrived.wait(SAY_SETTLE_MS)
+    expect(arrived.said()).toContain('DEMO-EQ-21')
+    // 내려가면 걸어 둔 읽기 시계도 걷힌다.
+    arrived.send({ act: 'pose', ...pose })
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    arrived.view.unmount()
+    expect(vi.getTimerCount()).toBe(0)
+    vi.useRealTimers()
+
+    const opened = await quiet({ data })
+    expect(opened.box().dataset['pose']).toBe(poseText(pose))
+    opened.send({ act: 'pose', ...pose })
+    opened.wait(SAY_SETTLE_MS)
+    expect(opened.said()).toBe(line)
+  })
+
+  it('큰 지도 — 설비 위에서 눌러 20px 끌고 떼거나 취소되면 지도는 연 채 자리 그대로이고, 떼지 않은 누름도 고르지 않는다', async () => {
+    const { view, box } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
+    const plan = view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
+    const unit = SCENE_1F.units.find((item) => item.id === UNIT_A)
+    if (!unit) throw new Error('설비가 없다')
+    const at = bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2)
+    const before = box().dataset['pose']
+    const same = () => {
+      expect(box().dataset['map']).toBe('1')
+      expect(box().dataset['pose']).toBe(before)
+    }
+    const hand = { pointerId: 4, button: 0 }
+    fireEvent.pointerDown(plan, { ...hand, ...at })
+    same()
+    for (const dx of [10, 20]) fireEvent.pointerMove(plan, { ...hand, clientX: at.clientX + dx, clientY: at.clientY })
+    fireEvent.pointerUp(plan, { ...hand, clientX: at.clientX + 20, clientY: at.clientY })
+    same()
+    fireEvent.pointerDown(plan, { ...hand, ...at })
+    fireEvent.pointerCancel(plan, hand)
+    fireEvent.pointerUp(plan, { ...hand, ...at })
+    same()
+    // 끌고 난 뒤의 짚기는 그대로 따라간다.
+    fireEvent.pointerMove(plan, { ...hand, ...at })
+    expect(plan.dataset['hover']).toBe(UNIT_A)
+    press(plan, at)
+    expect(box().dataset['map']).toBeUndefined()
+    expect(box().dataset['pose']).not.toBe(before)
+  })
+
+  it('큰 지도를 연 동안 데이터 창 · 조준 점이 서지 않고, 닫으면 같은 창이 제자리에 다시 선다', async () => {
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const panel = () => view.queryByTestId('capa-space3d-panel')
+    const aim = () => box().querySelector('.capa-space3d-aim')
+    const toggle = () => fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    expect(panel()?.dataset['unit']).toBe(UNIT_A)
+    expect(aim()).toBeTruthy()
+    const placed = panel()?.style.transform
+    expect(placed).toMatch(/^translate\(/)
+    toggle()
+    expect(panel()).toBeNull()
+    expect(aim()).toBeNull()
+    // 고른 것 · 시선은 그대로 쥔다.
+    expect(box().dataset['gaze']).toBe(UNIT_A)
+    // 닫힌 그 회차에 이미 제자리다(다음 프레임을 기다리지 않는다).
+    fireEvent.keyDown(box(), { code: 'Escape', key: 'Escape' })
+    expect(panel()?.dataset['unit']).toBe(UNIT_A)
+    expect(panel()?.style.transform).toBe(placed)
+    expect(aim()).toBeTruthy()
+
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    send({ act: 'pick', id: UNIT_B })
+    expect(panel()?.dataset['unit']).toBe(UNIT_B)
+    toggle()
+    expect(panel()).toBeNull()
+    toggle()
+    expect(panel()?.dataset['unit']).toBe(UNIT_B)
+    expect(panel()?.style.transform).toMatch(/^translate\(/)
+    expect(aim()).toBeNull()
+  })
+
+  it('마우스 아래 있던 데이터 창이 지도를 열며 걷혀 들어옴을 못 받아도, 도면 위에서 움직이면 풍선이 지연 뒤 한 번 선다', async () => {
+    const { view, send, wait, key } = await quiet()
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(UNIT_A)
+    key('KeyM', 'm')
+    const plan = view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
+    const unit = SCENE_1F.units[0]
+    if (!unit) throw new Error('설비가 없다')
+    const at = bigMapPoint(SCENE_1F, unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2)
+    // 걷힌 요소에서 넘어온 들어옴 — 브라우저는 나감 없이 이것만 보내고 React 는 버린다.
+    const over = () => fireEvent.pointerOver(plan, { ...at, relatedTarget: plan.ownerDocument.querySelector('.capa-space3d-stage') })
+    over()
+    wait(2 * tipDelayMs())
+    expect(view.queryByRole('tooltip')).toBeNull()
+    // 움직이는 동안 지연을 거듭 다시 재지 않는다.
+    fireEvent.pointerMove(plan, at)
+    wait(tipDelayMs() - 1)
+    expect(view.queryByRole('tooltip')).toBeNull()
+    fireEvent.pointerMove(plan, at)
+    wait(1)
+    expect(view.getByRole('tooltip').textContent).toBe(unit.label || unit.id)
+    // 나갔다 다시 들면 다시 지연부터다.
+    fireEvent.pointerLeave(plan)
+    expect(view.queryByRole('tooltip')).toBeNull()
+    over()
+    fireEvent.pointerMove(plan, at)
+    wait(tipDelayMs() - 1)
+    expect(view.queryByRole('tooltip')).toBeNull()
+    wait(1)
+    expect(view.getByRole('tooltip')).toBeTruthy()
+  })
+
+  it('데이터 창은 칸에 드는 높이로 묶이고, 창 위 휠은 둘러보기를 다가서게 하지 않는다', async () => {
+    // 칸 높이 500 · 머리 조각 아래 끝 100(8 + 92) · 발치 높이 42(아래 틈 8) 를 흉내 낸다.
+    const isFoot = (node: Element) => node.classList.contains('capa-space3d-foot') && node.querySelector('button') !== null
+    const isHead = (node: Element) => node.classList.contains('capa-space3d-head')
+    const sizes = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-stage') ? 500 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return isHead(this) ? 92 : isFoot(this) ? 42 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return isHead(this) ? 8 : isFoot(this) ? 450 : 0
+    })
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const panel = () => view.getByTestId('capa-space3d-panel')
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    expect(panel().style.maxHeight).toBe(`${500 - 100 - 16}px`)
+    expect(fireEvent.wheel(panel(), { deltaY: 120 })).toBe(true)
+
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.orbit))
+    send({ act: 'pick', id: UNIT_A })
+    // 발치 줄이 선 것은 칸 조각 관찰자가 알린다 — 시험 창에는 없어, 다시 재는 다른 길(큰 지도 열기)로 잰다.
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    expect(panel().style.maxHeight).toBe(`${500 - 100 - 50 - 16}px`)
+    const viewer = hold.made[0]
+    const count = viewer?.orbits.length ?? 0
+    const name = panel().querySelector('.capa-space3d-panel-name') as HTMLElement
+    for (const node of [panel(), name]) expect(fireEvent.wheel(node, { deltaY: 120 })).toBe(true)
+    expect(viewer?.orbits).toHaveLength(count)
+    expect(fireEvent.wheel(box().querySelector('.capa-space3d-host') as HTMLElement, { deltaY: 120 })).toBe(false)
+    expect(viewer?.orbits.slice(count)).toEqual([[0, 0, -1]])
+    view.unmount()
+
+    // 못 잰 칸이면 묶지 않는다.
+    sizes.mockImplementation(() => 0)
+    forgetSpace3DPoses()
+    const bare = mount()
+    await waitFor(() => expect(bare.box().dataset['ready']).toBe('1'))
+    bare.send({ act: 'pose', ...seeing(UNIT_A) })
+    expect(bare.view.getByTestId('capa-space3d-panel').style.maxHeight).toBe('')
+  })
+
+  it('데이터 창 크기가 바뀌면(줄을 펴고 접음) 선 채로도 곧바로 자리를 다시 잡는다', async () => {
+    const watched = new Map<Element, ResizeObserverCallback>()
+    class FakeResizeObserver {
+      private readonly run: ResizeObserverCallback
+      private readonly mine: Element[] = []
+      constructor(run: ResizeObserverCallback) {
+        this.run = run
+      }
+      observe(target: Element) {
+        this.mine.push(target)
+        watched.set(target, this.run)
+      }
+      unobserve() {}
+      disconnect() {
+        for (const target of this.mine) watched.delete(target)
+      }
+    }
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    let tall = 40
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-panel') ? tall : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-stage') ? 500 : 0
+    })
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    send({ act: 'pose', ...seeing(UNIT_A) })
+    const panel = view.getByTestId('capa-space3d-panel')
+    const top = () => Number(/translate\([^,]+, (-?\d+)px\)/.exec(panel.style.transform)?.[1])
+    expect(top()).toBe(150 - 40 - PANEL_LIFT_PX)
+    tall = 120
+    act(() => watched.get(panel)?.([], {} as ResizeObserver))
+    expect(top()).toBe(150 - 120 - PANEL_LIFT_PX)
+    // 창이 걷히면 관찰도 걷는다.
+    fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
+    expect(watched.has(panel)).toBe(false)
+  })
+})
+
 describe('3D 보기 도우미', () => {
+  it('화면 읽기 글 — 이름 · 낱말들 · 거리를 가운뎃점으로 잇고, 거리가 없으면 끝이 빠진다', () => {
+    expect(SPACE3D_TEXT.said('DEMO-EQ-01', ['그룹 A', '가용'], '3 m')).toBe('DEMO-EQ-01 · 그룹 A · 가용 · 3 m')
+    expect(SPACE3D_TEXT.said('DEMO-EQ-01', ['그룹 A', '가용'], null)).toBe('DEMO-EQ-01 · 그룹 A · 가용')
+  })
+
   it('데이터 창 자리 — 설비 위 가운데, 칸 밖이면 가장자리 안으로 당긴다', () => {
     expect(panelPlace({ x: 300, y: 200, visible: true }, { w: 200, h: 100 }, { w: 800, h: 600 })).toEqual({ x: 200, y: 88, edge: false })
     const left = panelPlace({ x: -50, y: 20, visible: false }, { w: 200, h: 100 }, { w: 800, h: 600 })

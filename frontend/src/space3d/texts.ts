@@ -43,4 +43,6 @@ export const SPACE3D_TEXT = {
   /** 발치 「전체 보기」 단추(둘러보기) · 그 풍선. */
   fit: '전체 보기',
   fitHelp: '층 전체 보기 · 0',
+  /** 화면 읽기 프로그램이 설비 앞에 멈춘 뒤 한 번 읽는 글(보이지 않음) — 이름 · 범례 · 단계 · 거리(둘러보기는 거리 없음). */
+  said: (name: string, words: readonly string[], distance: string | null) => [name, ...words, ...(distance ? [distance] : [])].join(' · '),
 } as const

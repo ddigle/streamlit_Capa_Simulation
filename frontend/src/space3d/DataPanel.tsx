@@ -1,6 +1,7 @@
 // Purpose: 3D 보기 데이터 창 — 시선이 향한(걷기) · 누른(둘러보기) 설비 위에 붙는 작은 카드(이름 · 범례 · 단계 · 상태 줄 · 거리)와 그 자리 셈.
 // 줄은 장면이 지은 차례 그대로(호기 정보 창 칸 · 지연 · 비가동 — 단계 칩과 같은 「단계」 줄만 거름)이고 PANEL_ROWS 줄까지 보인 뒤 나머지는 접는다. 자리는 부르는 쪽이
-// 그림 자리(project)를 따라 transform 으로 옮긴다 — 카드는 다시 그리지 않는다.
+// 그림 자리(project)를 따라 transform 으로 옮긴다 — 카드는 다시 그리지 않는다. 높이 상한(maxH)도 부르는 쪽이 잰 칸에서 주고, 넘치면 카드 안에서
+// 굴린다.
 import { useState, type Ref } from 'react'
 import { SPACE3D_TEXT } from './texts.ts'
 import type { Fact, ScreenPoint, UnitBox } from './types.ts'
@@ -75,7 +76,13 @@ export function panelFacts(unit: Pick<UnitBox, 'facts' | 'stage'>): readonly Fac
   return unit.facts.filter((fact) => !(fact.name === STAGE_FACT && fact.value.trim() === stage))
 }
 
-export function DataPanel(props: { unit: UnitBox; distance: number | null; ref?: Ref<HTMLDivElement> | undefined }) {
+export function DataPanel(props: {
+  unit: UnitBox
+  distance: number | null
+  /** 카드의 가장 큰 높이(px) — 칸을 못 쟀으면 주지 않는다. */
+  maxH?: number | undefined
+  ref?: Ref<HTMLDivElement> | undefined
+}) {
   const { unit, ref } = props
   const [open, setOpen] = useState(false)
   const facts = panelFacts(unit)
@@ -88,6 +95,7 @@ export function DataPanel(props: { unit: UnitBox; distance: number | null; ref?:
       className="capa-space3d-panel"
       data-testid="capa-space3d-panel"
       data-unit={unit.id}
+      style={props.maxH === undefined ? undefined : { maxHeight: `${props.maxH}px` }}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className="capa-space3d-panel-head">

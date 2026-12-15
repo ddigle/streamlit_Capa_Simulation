@@ -7,9 +7,12 @@
 // 큰 지도(「지도」 단추 · M)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누르면 닫고 칸에 초점을 돌린다. 걷기는 누른 자리(설비 ·
 // 통로는 그 앞)에 서고, 둘러보기는 보는 법 그대로 보는 곳을 그 자리로 옮겨 간다(lookAtHit). Esc 는 큰 지도부터 닫는다. 둘러보기에서는 왼쪽
 // 끌기가 돌리기, 오른쪽 · Shift 끌기가 보는 곳 옮기기이고, 발치 「전체 보기」 · 0 이 처음 맞춤으로 되돌린다(fitView). 옮겨 가기는 그리는 쪽이 셈하고
-// 이 칸의 프레임 고리가 회차마다 잇는다. 조작(머리 조각 · 발치 · 지도)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 밖에 선다.
+// 이 칸의 프레임 고리가 회차마다 잇는다. 조작(머리 조각 · 발치 · 지도)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 밖에 서며
+// 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 큰 지도를 연 동안 데이터 창 · 조준 점은 걷는다.
+// 화면 읽기 — 칸 안에 늘 서 있는 읽기 구역 한 곳(say)에, 걷기는 바라본 설비가 바뀌고 멈춘 뒤 한 번 · 둘러보기는 고르면 곧바로 이름 · 범례 ·
+// 단계 · 거리(걷기만)를 쓴다.
 // 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-orbit · data-glide · data-drag · data-ready · data-portals ·
-// data-info · data-map 과 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · look · fit · pan).
+// data-info · data-map 과 읽기 구역 capa-space3d-said, 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · look · fit · pan).
 import {
   useCallback,
   useEffect,
@@ -25,10 +28,10 @@ import type { EditorData } from '../space/bridge.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { Segmented, StButton } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
-import { DataPanel, PANEL_EDGE_PX, panelPlace, type PanelReserve } from './DataPanel.tsx'
+import { DataPanel, distanceText, PANEL_EDGE_PX, panelPlace, type PanelReserve } from './DataPanel.tsx'
 import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
 import { mapPickPose, type MapHit } from './mapPick.ts'
-import { BigMap, Minimap } from './Minimap.tsx'
+import { BigMap, Minimap, PRESS_SLOP_PX } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
 import { arrivalPose, buildScene, sameFloor } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
@@ -53,8 +56,8 @@ const STEP_S = 1 / 60
 const MAX_STEPS = 6000
 /** 옮김을 받은 뒤 새 층이 서지 않으면 덮개를 걷는 시간(ms) — 답이 늦는 동안 옛 층이 다시 보이지 않게 넉넉히 둔다. */
 const TRAVEL_WAIT_MS = 8000
-/** 둘러보기에서 누름으로 칠 만큼 덜 움직인 끌기(px). */
-const CLICK_SLOP_PX = 4
+/** 걷기에서 바라본 설비를 읽기 전에 멈춰 있는 시간(ms) — 걷는 동안 지나치는 설비를 잇달아 읽지 않게. */
+export const SAY_SETTLE_MS = 700
 /** 오른쪽 밀기를 뗀 뒤 브라우저 오른쪽 누름 메뉴를 막고 있는 시간(ms) — 메뉴가 누를 때가 아니라 뗀 뒤 그 자리에 오는 브라우저가 있다. */
 const MENU_GUARD_MS = 300
 /** 칸 폭이 이보다 좁으면 작은 지도를 걷는다(「지도」 단추는 남음) — UI-ACC-02 문턱 640 · 900 · 1024 · 1400 가운데 가장 좁은 것. */
@@ -117,6 +120,9 @@ export type Space3DViewProps = {
 
 type Gaze = { id: string; distance: number }
 
+/** 읽기 구역의 글 — next 가 있으면 구역을 비운 회차이고 다음 틱에 그 글을 쓴다(같은 글은 비웠다 써야 다시 읽힌다). */
+type Said = { text: string; next: string | null }
+
 /** 칸 크기와 머리 조각 아래 끝(px) — 못 잰 동안(0)은 넓은 칸으로 본다. */
 type Room = { w: number; h: number; top: number; bottom: number }
 
@@ -131,6 +137,7 @@ export default function Space3DView(props: Space3DViewProps) {
   const [ready, setReady] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   const [room, setRoom] = useState<Room>({ w: 0, h: 0, top: 0, bottom: 0 })
+  const [said, setSaid] = useState<Said>({ text: '', next: null })
 
   const boxRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -165,10 +172,43 @@ export default function Space3DView(props: Space3DViewProps) {
   // 것은 그 자리에 둔다).
   const pointerPickRef = useRef(false)
   const mapButtonRef = useRef<HTMLButtonElement>(null)
+  // 마지막에 읽은 설비 · 멈춤을 재는 읽기 시계.
+  const saidIdRef = useRef<string | null>(null)
+  const settleRef = useRef(0)
   const propsRef = useRef(props)
   useLayoutEffect(() => {
     propsRef.current = props
   })
+
+  // 화면 읽기 글 한 줄을 쓴다 — 지금 글과 같으면 비운 뒤 다음 틱에 다시 쓴다.
+  const say = useCallback((text: string) => setSaid((held) => (held.text === text ? { text: '', next: text } : { text, next: null })), [])
+  useEffect(() => {
+    const next = said.next
+    if (next === null) return
+    const id = window.setTimeout(() => setSaid({ text: next, next: null }), 0)
+    return () => window.clearTimeout(id)
+  }, [said])
+
+  // 보이는 설비를 읽을 시계를 다시 건다 — 자세 · 보이는 설비가 바뀔 때와 큰 지도를 닫을 때마다 부른다. 걷기는 멈춘 뒤 멈춘 자리의 거리로,
+  // 둘러보기는 일부러 고른 것이라 곧바로 읽는다. 큰 지도를 연 동안 · 층을 옮기는 동안은 쉬고, 설비를 잃은 채 멈추면 읽은 설비를 잊는다.
+  const waitToSay = useCallback(() => {
+    window.clearTimeout(settleRef.current)
+    const turn = window.setTimeout(
+      () => {
+        if (settleRef.current !== turn || mapOpenRef.current || travelRef.current) return
+        const hit = modeRef.current === 'walk' ? gazeTarget(poseRef.current, sceneRef.current) : null
+        const id = modeRef.current === 'walk' ? (hit?.id ?? null) : shownRef.current
+        if (id === saidIdRef.current) return
+        saidIdRef.current = id
+        const item = id === null ? undefined : sceneRef.current.units.find((held) => held.id === id)
+        if (!item) return
+        const words = [...new Set([item.legend, item.stage].map((word) => word?.trim() ?? '').filter(Boolean))]
+        say(SPACE3D_TEXT.said(item.label || item.id, words, hit ? distanceText(hit.distance) : null))
+      },
+      modeRef.current === 'walk' ? SAY_SETTLE_MS : 0,
+    )
+    settleRef.current = turn
+  }, [say])
 
   const writeMarks = useCallback(() => {
     const box = boxRef.current
@@ -238,11 +278,15 @@ export default function Space3DView(props: Space3DViewProps) {
     [placePanel, writeMarks],
   )
 
-  const placePose = useCallback((pose: Pose) => {
-    poseRef.current = pose
-    lastPoses.set(sceneRef.current.floorLabel, pose)
-    dirtyRef.current = true
-  }, [])
+  const placePose = useCallback(
+    (pose: Pose) => {
+      poseRef.current = pose
+      lastPoses.set(sceneRef.current.floorLabel, pose)
+      dirtyRef.current = true
+      waitToSay()
+    },
+    [waitToSay],
+  )
 
   // 걷기에서 시선이 향한 설비 — 바뀐 때만 다시 그린다(거리는 데이터 창 글의 자릿수로).
   const updateGaze = useCallback(() => {
@@ -369,6 +413,8 @@ export default function Space3DView(props: Space3DViewProps) {
     placePose(pose)
     // 처음 자리에서 띠를 쥔다 — 기억한 자리가 띠 안이어도 벗어났다 다시 들 때까지 옮기지 않는다.
     insideRef.current = portalAt(pose, scene.portals)?.markId ?? null
+    // 통로로 닿은 도착은 읽지 않는다 — 그 자리에서 곧바로 보이는 설비는 읽은 것으로 친다.
+    if (changed && propsRef.current.arrivalFrom) saidIdRef.current = gazeTarget(pose, scene)?.id ?? null
     viewerRef.current?.setScene(scene)
     highlightRef.current = undefined
     updateGaze()
@@ -492,6 +538,9 @@ export default function Space3DView(props: Space3DViewProps) {
   }, [measure])
 
   const narrow = room.w > 0 && room.w < MINIMAP_NARROW_PX
+  // 데이터 창의 가장 큰 높이 — 머리 조각 아래 끝 ~ 발치 위 끝에서 위아래 틈을 뺀 값(못 잰 칸이면 묶지 않음).
+  const panelRoom = room.h - room.top - room.bottom - PANEL_EDGE_PX * 2
+  const panelMaxH = room.h > 0 && panelRoom > 0 ? panelRoom : undefined
 
   // 큰 지도 열기 · 닫기 — 옮기는 동안은 열지 않는다. 열면 누른 걷기 키를 놓고 마우스 잡기를 풀어 지도를 누를 수 있게 한다.
   const showMap = useCallback(
@@ -567,6 +616,8 @@ export default function Space3DView(props: Space3DViewProps) {
     () => () => {
       for (const id of timersRef.current) window.clearTimeout(id)
       timersRef.current = []
+      window.clearTimeout(settleRef.current)
+      settleRef.current = 0
       menuGuardRef.current?.()
       menuGuardRef.current = null
       if (travelRef.current) {
@@ -599,11 +650,12 @@ export default function Space3DView(props: Space3DViewProps) {
     }
   }, [])
 
-  // 둘러보기 휠 — 가깝게 · 멀게(걷기에서는 페이지가 그대로 구른다).
+  // 둘러보기 휠 — 가깝게 · 멀게(걷기에서는 페이지가 그대로 구른다). 데이터 창 위의 휠은 창의 것이다(긴 창을 굴림).
   useEffect(() => {
     const stage = stageRef.current
     if (!stage) return
     const onWheel = (event: WheelEvent) => {
+      if ((event.target as Element).closest('.capa-space3d-panel')) return
       if (modeRef.current !== 'orbit') return
       event.preventDefault()
       if (event.deltaY) viewerRef.current?.orbit(0, 0, -Math.sign(event.deltaY))
@@ -678,7 +730,27 @@ export default function Space3DView(props: Space3DViewProps) {
     shownRef.current = shownUnit?.id ?? null
     dirtyRef.current = true
     paint()
-  }, [shownUnit, paint])
+    waitToSay()
+  }, [shownUnit, paint, waitToSay])
+
+  // 큰 지도가 닫힌 회차 — 다시 선 데이터 창을 그리기 전에 제자리에 놓고(왼쪽 위에 한 프레임 비치지 않게), 쉬던 읽기 시계를 다시 건다.
+  useLayoutEffect(() => {
+    if (mapOpen) return
+    placePanel()
+    waitToSay()
+  }, [mapOpen, placePanel, waitToSay])
+
+  // 데이터 창 크기가 바뀌면(「n줄 더 보기」 로 펴고 접음 · 높이 상한이 바뀜) 곧바로 다시 놓는다 — 자리는 잰 크기로 셈하고, 선 채로는 다시 그릴
+  // 까닭이 없어 편 창이 칸 아래로 잘린 채 남기 때문이다.
+  const panelUnit = mapOpen ? null : shownUnit
+  const panelId = panelUnit?.id ?? null
+  useEffect(() => {
+    const panel = panelRef.current
+    if (panelId === null || !panel || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => placePanel())
+    observer.observe(panel)
+    return () => observer.disconnect()
+  }, [panelId, placePanel])
 
   // 작은 지도 누름 — 빈 자리면 거기로 옮긴다. 둘러보기에서는 무엇을 눌렀든 보는 곳이 그 자리로 옮겨 가고(설비는 고르지 않음) 데이터 창을 닫는다.
   const onMapPick = useCallback(
@@ -836,7 +908,7 @@ export default function Space3DView(props: Space3DViewProps) {
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const held = dropDrag()
     if (!held || held.id !== event.pointerId || held.pan) return
-    if (modeRef.current === 'orbit' && held.moved < CLICK_SLOP_PX) setPicked(viewerRef.current?.pickAt(event.clientX, event.clientY) ?? null)
+    if (modeRef.current === 'orbit' && held.moved < PRESS_SLOP_PX) setPicked(viewerRef.current?.pickAt(event.clientX, event.clientY) ?? null)
   }
 
   return (
@@ -875,9 +947,9 @@ export default function Space3DView(props: Space3DViewProps) {
         }}
       >
         <div ref={hostRef} className="capa-space3d-host" />
-        {mode === 'walk' ? <span className="capa-space3d-aim" aria-hidden="true" /> : null}
-        {shownUnit ? (
-          <DataPanel key={shownUnit.id} unit={shownUnit} distance={mode === 'walk' ? (gaze?.distance ?? null) : null} ref={panelRef} />
+        {mode === 'walk' && !mapOpen ? <span className="capa-space3d-aim" aria-hidden="true" /> : null}
+        {panelUnit ? (
+          <DataPanel key={panelUnit.id} unit={panelUnit} distance={mode === 'walk' ? (gaze?.distance ?? null) : null} maxH={panelMaxH} ref={panelRef} />
         ) : null}
       </div>
       <div ref={headRef} className="capa-space3d-head st-widgets">
@@ -944,6 +1016,9 @@ export default function Space3DView(props: Space3DViewProps) {
           ) : null}
         </div>
       </div>
+      <output className="capa-sr-only" aria-live="polite" aria-atomic="true" data-testid="capa-space3d-said">
+        {said.text}
+      </output>
       <div className="capa-space3d-fade" data-on={fading || !ready ? '1' : undefined} aria-hidden="true" />
     </div>
   )
