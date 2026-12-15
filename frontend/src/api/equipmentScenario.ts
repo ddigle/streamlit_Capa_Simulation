@@ -137,6 +137,8 @@ export type WriteReply = {
   notices: Notice[]
   follow: { scenario_id: string; schedule_revision_id: string } | null
   pick_revision: string | null
+  /** 탭의 고르기에 둘 설비 시나리오(되살리기). */
+  pick_scenario?: string
   gone?: boolean
   name?: string
   created?: string
@@ -236,6 +238,8 @@ export function noteEquipmentEdits(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: [...UNSAVED_KEY] })
   // 시나리오 관리 · Space 의 「변경을 버리고 불러오기」 판정(…/edits)도 같은 미저장 셈이다.
   void queryClient.invalidateQueries({ queryKey: ['scenario_management', 'equipment-edits'] })
+  // 보관 잠금(저장하지 않은 편집이 든 시나리오)도 같은 셈이다 — api/equipmentArchive.ts ARCHIVE_KEY.
+  void queryClient.invalidateQueries({ queryKey: ['scenario_management', 'equipment-archive'] })
 }
 
 // 쌍을 바꿔도 다시 받지 않는 질의(신원 · 가이드).

@@ -72,6 +72,6 @@ def test_process_labels_follow_the_shown_names_and_other_columns_are_ignored() -
 
 def test_pair_move_note_has_no_processes() -> None:
     """쌍 옮김 사건 표지(SB-14)는 딸린 표가 없어 processes 가 빈 칸이다."""
-    note = pair_move._note(("A", None), ("B", None), "DEMO 쌍을 옮겼습니다.", "tab-1")
+    note = pair_move._note("DEMO 쌍을 옮겼습니다.", pair_move.NOTICE_CAUSE)
     assert alert_capture.note_processes(note) == []
     assert "processes" not in note

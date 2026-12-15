@@ -41,7 +41,7 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.stl-button:hover:not(:disabled) {
+.stl-button:hover:not(:disabled, [aria-disabled='true']) {
   border-color: var(--st-primary-color);
   color: var(--st-primary-color);
 }
@@ -54,7 +54,7 @@
   background: var(--st-primary-color);
   color: var(--capa-accent-text);
 }
-.stl-button-primary:hover:not(:disabled) {
+.stl-button-primary:hover:not(:disabled, [aria-disabled='true']) {
   filter: brightness(0.95);
   color: var(--capa-accent-text);
 }
@@ -64,7 +64,7 @@
   border-width: 0;
   background: transparent;
 }
-.stl-button-tertiary:hover:not(:disabled) {
+.stl-button-tertiary:hover:not(:disabled, [aria-disabled='true']) {
   border-color: transparent;
 }
 .stl-button[data-danger] {

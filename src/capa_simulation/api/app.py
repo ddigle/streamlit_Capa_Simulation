@@ -410,6 +410,7 @@ def api_app() -> ASGIApp:
         equipment_drafts,
         equipment_loader,  # 설비 마스터 불러오기 줄 재료(읽기 — 지문 덩이)
         equipment_main_view,  # 가용설비 현황 › Summary › Main 호기 현황 · 비가동 호기
+        equipment_scenario_archive,  # 설비 시나리오 보관 · 되살리기 · 영구 삭제
         equipment_scenario_compare,  # 시나리오 관리 › 설비 시나리오 › 견주기
         equipment_scenario_tools,
         equipment_tables,  # 설비 마스터 비가동 일정 작은 편집표 · 엑셀·CSV 넣기 · 양식
@@ -472,6 +473,7 @@ def api_app() -> ASGIApp:
         *intro_view.routes(),
         # 설비 시나리오 쓰기 · 사이드바 설비 시나리오 팝업 · 미저장 표지(3차 eq-scenario).
         *equipment_scenario_tools.routes(),
+        *equipment_scenario_archive.routes(),
         *equipment_scenario_compare.routes(),
         # 읽기 표 도구 막대 CSV — 화면 값 창구를 같은 머리로 다시 불러 그 표의 원본 프레임을 잡는다.
         *table_csv.ROUTES,

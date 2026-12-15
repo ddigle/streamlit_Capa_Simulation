@@ -489,7 +489,16 @@ def state_notes(context: SpaceContext, draft: Any = None) -> list[dict[str, Any]
         report_canvas_outside(session, outside, context.floor_canvases)
         report_layout_warnings(session, warnings, doubled)
     # 재지 못한 회차(`warnings` None)는 빈 표지라 싣지 않는다 — 앞 회차의 Alarm 줄이 그대로다.
-    return [dict(note) for note in bucket]
+    notes = [dict(note) for note in bucket]
+    # 일정 없는 호기를 넣는 길은 새 화면의 단추다 — 가용설비 현황과 같은 글이라야 어느 화면이 먼저
+    # 내도 Alarm 줄이 같다.
+    from capa_simulation.api.available_equipment_view import unscheduled_note
+
+    for note in notes:
+        if note["code"] == "EQ-04" and note.get("active"):
+            mine = unscheduled_note(session)
+            note.update({name: mine[name] for name in ("short", "full")})
+    return notes
 
 
 def draft_notes(context: SpaceContext, draft: Any) -> list[dict[str, Any]]:

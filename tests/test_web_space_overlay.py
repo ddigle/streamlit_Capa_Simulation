@@ -602,6 +602,20 @@ def test_the_one_step_load_waits_while_other_equipment_edits_remain(tmp_path: Pa
     assert api.get(f"/equipment/drafts/{draft_id}")["summary"]["pending"] >= 1
 
 
+def test_a_unit_waiting_to_be_included_keeps_the_one_step_load_away(tmp_path: Path) -> None:
+    """「이 시나리오에 넣기」 로 넣은 호기도 불러오기가 함께 버릴 편집이다 — 칸이 하나도 안 바뀌어
+    다른 셈에는 잡히지 않는다."""
+    api, _, _ = _api_lock(tmp_path)
+    assert "loadLatest" in api.get("/space/draft")
+    (held,) = STORE._by_key.values()
+    held.included = frozenset({"EQ-01"})
+    held.bump()
+    summary = api.get("/space/draft")
+    assert summary["layoutLocked"] is True and "loadLatest" not in summary
+    _, answer = api.post("/space/draft/discard", {"scope": "layout_latest"})
+    assert answer["load"] is None and held.included == {"EQ-01"}
+
+
 def test_a_rename_keeps_the_one_step_load_away_like_the_page(tmp_path: Path) -> None:
     """이름 바꿈이 함께 남은 잠김 — 불러오기가 이름 바꿈까지 버리므로 한 단계 단추가 없다(지금
     화면 `names.empty` 조건)."""

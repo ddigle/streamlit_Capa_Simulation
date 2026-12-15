@@ -107,6 +107,7 @@ class _CatalogPayload(TypedDict):
     scenarios: list[dict[str, Any]]
     latest_release: dict[str, Any] | None
     legacy_trace_count: int
+    archived: list[dict[str, Any]]
 
 
 def _payload(model: object, cls: type[Any]) -> dict[str, Any]:
@@ -367,14 +368,16 @@ def _load_scenario_catalog_payload(
             else None
         ),
         "legacy_trace_count": int(catalog.legacy_trace_count),
+        "archived": [_payload(summary, EquipmentScenarioSummary) for summary in catalog.archived],
     }
 
 
 def load_equipment_scenario_catalog(database_path: str) -> EquipmentScenarioCatalog:
-    """설비 시나리오 목록(이름·상태·각 최신 id·번호·리비전 수)·최신 공식 발행·옛 배포 흔적 수.
+    """설비 시나리오 목록(이름·상태·각 최신 id·번호·리비전 수 — 쓰는 것과 보관한 것 따로)·최신 공식
+    발행·옛 배포 흔적 수.
 
-    바뀔 수 있는 값이라 공통 최신 id 와 같은 세 장치로 지킨다 — 이 앱의 쓰기(저장·복제·이름·발행·
-    이어 쓰기)가 비우고 세대(`"equipment_scenario"`)를 올리는 것이 1차, DB·WAL stat 이 2차,
+    바뀔 수 있는 값이라 공통 최신 id 와 같은 세 장치로 지킨다 — 이 앱의 쓰기(저장·복제·이름·보관·
+    발행·이어 쓰기)가 비우고 세대(`"equipment_scenario"`)를 올리는 것이 1차, DB·WAL stat 이 2차,
     `CURRENT_READ_TTL_SECONDS` 가 한도다. 발행만 바뀌어도 여기서 새 쌍이 나와 다른 본문 키로 간다.
     """
     payload = _load_scenario_catalog_payload(
@@ -385,6 +388,7 @@ def load_equipment_scenario_catalog(database_path: str) -> EquipmentScenarioCata
         scenarios=tuple(EquipmentScenarioSummary(**item) for item in payload["scenarios"]),
         latest_release=EquipmentRelease(**release) if release is not None else None,
         legacy_trace_count=payload["legacy_trace_count"],
+        archived=tuple(EquipmentScenarioSummary(**item) for item in payload["archived"]),
     )
 
 

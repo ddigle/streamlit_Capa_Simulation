@@ -163,7 +163,8 @@ def _moved_sender(send: Send, pair: tuple[str, str | None] | None) -> Send:
 
 
 def open_session(database: str, pair: tuple[str, str | None] | None) -> EquipmentSession:
-    """고른 쌍(없으면 새 세션 기본값)의 설비 세션 — 세션 칸을 읽지도 쓰지도 않는다.
+    """고른 쌍(없으면 새 세션 기본값)의 설비 세션 — 세션 칸을 읽지도 쓰지도 않는다. 고른
+    시나리오가 목록에 없으면(보관 · 영구 삭제) 공식으로 옮겨 연다(`pair_move.leave_missing`).
 
     옛 배포 흔적(경계 뒤 계약 v3 공통)이 옮길 곳(그 시나리오 최신 → 공식)과도 합쳐지지 않으면
     멈추지 않고 공통만 읽어 **일정 없이** 연다(`unmerged` — 지금 `resolve_equipment_session` 의 그
@@ -184,7 +185,10 @@ def open_session(database: str, pair: tuple[str, str | None] | None) -> Equipmen
     if selection is not None:
         scenario = catalog.scenario(selection[0])
         if scenario is None:
-            selection = None
+            # 남이 그 시나리오를 보관하거나 지웠다 — 공식으로 옮기고 그 탭에 알린다.
+            from capa_simulation.api import pair_move
+
+            selection = pair_move.leave_missing(catalog, selection)
         elif selection[1] is None:
             selection = (scenario.equipment_scenario_id, scenario.latest_schedule_revision_id)
     if selection is None:
@@ -512,7 +516,7 @@ def activation_route(request: Request) -> Response:
     """「불러오기」 전 확인 — 고른 쌍이 지금 공통 대장과 합쳐지는가(`select_equipment_scenario` 의
     검증 차례). 통과하면 쌍과 성공 글을 돌려준다(쓰기 없음)."""
     from capa_simulation.alerts import plain_text
-    from capa_simulation.api import app
+    from capa_simulation.api import app, pair_move
     from capa_simulation.components.literal_markdown import quoted
     from capa_simulation.page_bootstrap import bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import (
@@ -544,6 +548,8 @@ def activation_route(request: Request) -> Response:
                 404, "no_revision", "그 리비전을 찾을 수 없습니다 — 목록을 다시 보세요."
             ) from error
         no = snapshot.schedule.revision_no if snapshot.schedule is not None else None
+    # 사람이 다시 고른 쌍 — 이 탭이 그 쌍에서 옮긴 기록으로 다시 옮기지 않는다.
+    pair_move.settled((scenario_id, revision_id))
     title = f"r{no}" if no is not None else ""
     # 알림창은 평문이다 — 이름의 물결표 · 별표를 막은 역빗금을 푼다(지금 알림창도 평문).
     message = plain_text(

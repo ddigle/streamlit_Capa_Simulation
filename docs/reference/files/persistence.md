@@ -78,7 +78,8 @@
   않는다). 읽기는 30개 층 밖 행을 버리고 머리 없는 층 행은 version 0 으로 싣고 빈 사유는 `UNUSED` 로 읽는다(DB 행은
   고치지 않는다 — 같은 내용 저장은 쓰지 않는다).
 - `src/capa_simulation/persistence/manual_downtime_store.py` — 입력 비가동대수의 읽기·쓰기 SQL. 일정 리비전이 든 칸(설비 `0039`)은
-  넣기만 하고, 지문이 NULL 인 리비전(앞 판이 쓴 것)은 앞 리비전 → 복제 출처 → 공용 표의 값을 잇는다(`manual_source_revision`).
+  넣기만 하고, 지문이 NULL 인 리비전(앞 판이 쓴 것)은 앞 리비전 → 복제 출처 → 공용 표의 값을 잇는다(`manual_source_revision` —
+  출처를 영구 삭제하면 그 값을 먼저 적어 둔다, `settle_inherited_manual`).
   시나리오마다의 이력(`read_manual_changes`)은 지문이 바뀐 리비전들이다. 공용 표(`0032`)는 공식 값의 거울이라 바뀐 칸만 고친다.
   대조·같은 값이면 쓰지 않기는 저장소(`save_schedule_manual_downtime` · 공식만 다루는 옛 길 `save_manual_downtime`) 몫이다.
 - `src/capa_simulation/persistence/equipment_scenario_store.py` — 설비 DB `0027` 의 새 표 여섯(설비 시나리오·일정 리비전·일정
@@ -90,9 +91,9 @@
   - 배치 차이 세 표(설비 `0031`)도 여기다 — 일정 리비전을 넣을 때(`insert_schedule_revision(layout=)` — 기본값 없음) 지문
     `layout_hash` 와 함께 넣고(빈 차이도, 입력 비가동 `manual=` 도 같다), `layout_overlay` 가 읽는다. 리비전 투영은 지문과 원시 행 수 셋, 시나리오 목록은 최신의
     원시 호기 차이 행 수·지문·**옛 코드 흔적 수**(차이가 있는 리비전보다 번호가 큰데 지문이 NULL 인 리비전 — 0031 을 모르는
-    코드가 저장해 배치안이 빠졌다)를 낸다. `layout_marks_outside` 는 캔버스를 줄일 때 가정 요소를 센다. 일정 리비전 내용 표
-    (일정·비가동·배치 차이 셋)에는 **UPDATE·DELETE 가 없다**(I1 — 시험이 소스를 훑는다). 그 소유 표 목록은
-    `SCHEDULE_REVISION_OWNED_TABLES`(시험이 `information_schema` 와 견준다).
+    코드가 저장해 배치안이 빠졌다)를 낸다. `layout_marks_outside` 는 캔버스 밖 가정 요소를 센다. 일정 리비전 내용 표는
+    넣기만 하고(I1 — 시험이 소스를 훑는다), 지우는 것은 시나리오째 영구 삭제(`delete_scenario` — 세는 조건과 지우는 조건이 한 글)뿐이다.
+    소유 표 목록 `SCHEDULE_REVISION_OWNED_TABLES` · `SCENARIO_OWNED_TABLES` 는 시험이 `information_schema` 와 견준다.
 - `src/capa_simulation/persistence/past_data_store.py` — 공용 과거 구간 프로필 세 표의 조회·교체 SQL.
 - `src/capa_simulation/persistence/summaries.py` — 조회 행을 요약 모델로 바꾸고, 요약 SELECT 투영
   (`SCENARIO_SUMMARY_SELECT` 등)을 매퍼 옆에 두어 열 순서와 row 인덱스가 짝을 이룬다.
@@ -235,7 +236,7 @@
     읽기(`preview_layout_publish(..., common_revision_id=, newest_schedule_revision_id=)` → `LayoutPublishPreview` action
     `publish`·`clean`·`blocked`, 저장된 행·`is_newest`·발행할 리비전과 그 시나리오 최신의 실효 수를 따로 — S4)가 같이 쓰고,
     막힘 글도 한 곳(`LayoutPublishPreview.block` → `layout_publish_blocked_words`)이라 발행 쓰기 거부(`EquipmentLayoutPublishBlocked(...,
-    message=)`)가 확인 팝업과 같은 글을 낸다. 캔버스 검사·미리 보임이 보는 리비전도 한 곳
+    message=)`)가 확인 팝업과 같은 글을 낸다. 캔버스 검사가 보는 리비전도 한 곳
     (`_overlay_check_targets` — `_require_overlay_marks_fit`·`layout_overlay_extent` → `LayoutOverlayExtent`)이다. 목록 투영은
     최신의 저장된 요소·이름표 차이 행 수(`latest_layout_mark_count`·`latest_layout_label_count`)도 싣는다.
     공식 발행 정리로 쓰는 `layout_clear` 리비전의 저장자는 그 발행을 한 사람(`released_by`)이다.
@@ -244,26 +245,27 @@
     `EquipmentScenarioIncompatible`. 출처 리비전의 배치 차이도 지금 공식으로 정규화해 옮긴다)·이름(`rename_equipment_scenario` — 보관본까지 중복 금지(호기 이름처럼 대소문자·앞뒤 공백만 다른 이름도 같은
     이름 — `scenario_name_taken`, 복제도 같다. 제 이름의 대소문자만 바꾸기는 된다), `expected_name` 대조 →
     `EquipmentScenarioNameMoved`)·발행(`publish_equipment_release` — append-only)·이어 쓰기(`acknowledge_legacy_trace` — 흔적 수
-    대조 뒤 경계 행 하나)가 1단계 관리 쓰기다.
-    이미 대소문자 · 앞뒤 공백만 다르게 갈려 있는 두 설비 시나리오 이름은 그대로 두고 새로 만들거나 바꿀 때만 막는다(`scenario_name_taken`). 시뮬레이션 시나리오 이름은 이 규칙을 넓히지 않고 완전 일치로 가른다(`repository._require_unique_scenario_name`).
+    대조 뒤 경계 행 하나)가 관리 쓰기다.
+    시뮬레이션 시나리오 이름은 완전 일치로 가른다(`repository._require_unique_scenario_name`).
+  - **치우기**: 보관(`archive_equipment_scenario`) · 되살리기(`unarchive_equipment_scenario` — 지금 공통 대장 · 층 캔버스와 맞을 때만) ·
+    영구 삭제(`purge_equipment_scenario` — 보관본만, 이름과 본 양(`EquipmentScenarioExtent`) 대조). 지금 공식은 보관 · 삭제가 안 된다
+    (`EquipmentScenarioIsOfficial`). 목록(`load_scenario_catalog`)의 `scenarios` 는 쓰는 것뿐이고 보관본은 `archived` 다.
+    보관본에는 이름도 쓰지 않는다.
   - **E7 리비전 도구**: 리비전명(`rename_schedule_revision` — 이름표 한 칸만 UPDATE, 비우면 NULL, 비교 후 쓰기 →
-    `EquipmentScheduleRevisionNameMoved`, 같은 이름이면 쓰지 않음 — 화면은 성공 대신 「바뀐 것이 없습니다」(개선 I5), 보관
-    시나리오 거절)과 되돌리기(`restore_schedule_revision` —
+    `EquipmentScheduleRevisionNameMoved`, 같은 이름이면 쓰지 않음)과 되돌리기(`restore_schedule_revision` —
     고른 리비전을 **지금 공통 대장**과 합친 일정·비가동으로 같은 시나리오에 새 리비전 `origin='restore'`, 메모 「rK 일정으로
     되돌림」. 옛 배포 흔적이면 `EquipmentLegacyTraceError`, 확인 때 본 공통 최신·시나리오 최신이 바뀌었으면
     `EquipmentRevisionConflict`, 지금 최신과 같으면 쓰지 않음(`schedule=None`), 발행은 저장과 같은 `_plan_publish`, 공통을 쓰지
     않아 교차 검증 없음). 되돌리기는 그 리비전의 **배치 차이**도 지금 공통·층 현행값으로 정규화해 되살린다 — 대상이 공식
     시나리오면 차이를 버린다(I2). 「쓸 것 없음」 은 확인 화면과 같은 `restore_writes_nothing(preview, official_scenario=)` —
     공식이면 일정·비가동만, 가정이면 **쓸 차이**(고른 리비전 차이를 지금 공통·층 현행값으로 정규화 — 그 뒤 지운 호기·공식과
-    같아진 행이 빠진다)가 지금 최신 차이(같은 기준 정규화)와도 같을 때다(`restored_layout_same` — 원시 지문만 보면 지운 호기의
-    차이를 「되살립니다」 라 하고 바뀐 것이 없는 리비전을 만들었다, E2E r2). 쓰기는 확인 재료와 같은 `_restore_preview` 가 낸
+    같아진 행이 빠진다)가 지금 최신 차이(같은 기준 정규화)와도 같을 때다(`restored_layout_same`). 쓰기는 확인 재료와 같은 `_restore_preview` 가 낸
     정규화 차이를 그대로 쓴다. 확인 화면은 그 판정으로 단추를 세우고 확인 글을 정한
     역할을 `expected_layout_role` 로 넘긴다 — 잠금 안의 역할과 다르면 `EquipmentLayoutRoleChanged`(확인 글과 실제 쓰기가 갈리지
-    않게). 확인 글·결과 글은 배치 차이를 되살리는지·버리는지를 한 줄로 적는다(`restore_layout_sentence` — 되살릴 수는 쓸 차이로, 빠지는 행이 있으면 그것도). 리비전명은 둘 다 앞뒤 공백을 뗀 뒤 `SCHEDULE_REVISION_NAME_MAX_CHARS`(40)자까지이고 넘으면 쓰기 전에
-    `ValueError` 다(자르지 않는다 — 화면 칸 `max_chars` 도 이 수). 확인 재료는 `preview_schedule_restore`(읽기만 — 쓰기도 잠금
+    않게). 리비전명은 둘 다 앞뒤 공백을 뗀 뒤 `SCHEDULE_REVISION_NAME_MAX_CHARS`(40)자까지이고 넘으면 쓰기 전에
+    `ValueError` 다(화면 칸도 이 수). 확인 재료는 `preview_schedule_restore`(읽기만 — 쓰기도 잠금
     안에서 같은 `_restore_preview` 로 다시 잰다). 「그 리비전 뒤에 공통 대장에 든 호기」 는 그 리비전이 함께 본
     공통(`common_revision_id`)에 키가 없는 호기다.
-    보관한 시나리오에서는 되돌리기도 거절한다(리비전명과 같다). 옛 배포 흔적 · 확인 뒤 바뀜과 함께 쓰기 전에 막는다.
   - 옛 배포 흔적은 설비 마스터 저장과 되돌리기를 막는다(복제·이름·리비전명·발행은 막지 않는다). 이어 쓰기는 옛 배포 리비전이 ACTIVE
     시나리오마다의 최신·최신 공식 발행과 합쳐질 때만 쓴다(아니면 `EquipmentLegacyTraceUnmergeable` — 굳히면 그 일정을 다시 못
     읽는다). 탭은 `legacy_trace_review()`(흔적 수·빠지는 호기 수·합쳐지지 않는 까닭)로 확인 체크 글을 쓴다. 흔적이 공식과도
@@ -271,8 +273,8 @@
     발행 쌍이 아니고, 공식을 따로 읽는 자리(공정 Capa 상세 HOME 방문·가정 세션 미확인)는 `official_snapshot_for` 로 같은 한 벌을
     쓴다).
   - **비가동 「새 비가동」 판정**(`new_downtime_rows`): 이번 저장에서 같은 호기의 행이 사라졌거나 같은 (유형, 시작일) 이 다른
-    호기에서 사라졌으면(지운 호기째 빠진 것은 빼고) 고침이라 퍼뜨리지 않는다 — 유형·시작일을 함께 고치거나 설비명만 옮긴 행이
-    다른 시나리오에 겹친 공사로 남지 않게.
+    호기에서 사라졌으면(지운 호기째 빠진 것은 빼고) 고침이라 퍼뜨리지 않는다(다른 시나리오에 겹친 공사로
+    남지 않게). 공식에서 복사해 넣은 행도 새것이 아니다.
   - **붙여넣기 병합**(`services/equipment_csv._merge_by_keys`)은 같은 키 행을 제자리에서 바꾸고 새 키만 끝에 잇는다 — 행 차례가
     공통 대장 내용(`_common_digest`)이라 끝으로 옮기면 일정만 고친 붙여넣기가 공통 rN 까지 만들고 다른 세션의 미저장 편집을 버린다.
   - **발행이 하나도 없으면** 일정 리비전을 만드는 첫 저장이 `publish_official` 과 무관하게 공식 v1 이다(결과 알림이 「공식 v1 지정」 을 적는다).

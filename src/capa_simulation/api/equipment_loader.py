@@ -156,13 +156,21 @@ def view_loader(
 
 
 def loader_payload(item: EquipmentDraft) -> dict[str, Any]:
-    """편집본의 불러오기 재료 — 열기 · op · 불러오기 · 되돌리기 응답이 함께 쓴다."""
-    return view_loader(
-        item.view,
-        item.state.loaded,
-        missing=item.missing,
-        first_data=item.session.snapshot is None,
-    )
+    """편집본의 불러오기 재료 — 열기 · op · 불러오기 · 되돌리기 응답이 함께 쓴다. 이 시나리오에
+    일정이 없는 호기(표지가 선 줄 — 이미 넣은 것은 뺀다)도 「일정 확인」 처럼 한 번에 불러오게
+    싣는다."""
+    from capa_simulation.services.equipment_grid import SCHEDULE_NONE
+
+    marks = item.view.schedules
+    return {
+        **view_loader(
+            item.view,
+            item.state.loaded,
+            missing=item.missing,
+            first_data=item.session.snapshot is None,
+        ),
+        "unscheduledIds": [row_id for row_id in marks if marks[row_id] == SCHEDULE_NONE],
+    }
 
 
 # --------------------------------------------------------------------------- 불러오기

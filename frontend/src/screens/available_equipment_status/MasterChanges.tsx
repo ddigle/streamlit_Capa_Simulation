@@ -9,13 +9,15 @@
 import { Icon } from '../../ui/Icon.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
-import { SCOPE_SHORT, type ChangesPayload, type FlashKind, type LoadLatest } from './masterTypes.ts'
+import { MT, SCOPE_SHORT, type ChangesPayload, type FlashKind, type LoadLatest } from './masterTypes.ts'
 
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
+// 「넣을 호기」 는 「이 시나리오에 넣기」 로 넣은 호기가 있을 때만 선다.
 const COUNTS: [keyof ChangesPayload['counts'], string][] = [
   ['cells', '고친 칸'],
   ['new', '새 호기'],
+  ['included', '넣을 호기'],
   ['deleted', '지울 호기'],
   ['errors', '오류'],
 ]
@@ -49,10 +51,10 @@ export function MasterChanges(props: {
     <div className="eqm-side" data-testid="equipment_master_side">
       {changes ? (
         <>
-          <div className="eqm-sum" data-testid="equipment_master_change_counts">
-            {COUNTS.map(([key, label]) => (
+          <div className="eqm-sum" data-included={changes.counts.included ? true : undefined} data-testid="equipment_master_change_counts">
+            {COUNTS.filter(([key]) => changes.counts[key] !== undefined).map(([key, label]) => (
               <div key={key} data-error={key === 'errors' || undefined}>
-                <b>{changes.counts[key].toLocaleString()}</b>
+                <b>{(changes.counts[key] ?? 0).toLocaleString()}</b>
                 <span className="eqm-muted">{label}</span>
               </div>
             ))}
@@ -85,6 +87,7 @@ export function MasterChanges(props: {
                     </button>
                     {unit.tag === 'new' ? <span className="eqm-tag" data-tag="new">새 호기</span> : null}
                     {unit.tag === 'deleted' ? <span className="eqm-tag" data-tag="deleted">지움</span> : null}
+                    {unit.tag === 'included' ? <span className="eqm-tag" data-tag="included" title={MT.includedTip}>{MT.includedTag}</span> : null}
                     <span className="eqm-grow" />
                     <button type="button" className="eqm-link" onClick={() => onOps([{ op: 'revert', id: unit.id, col: null }])}>
                       이 호기 되돌리기

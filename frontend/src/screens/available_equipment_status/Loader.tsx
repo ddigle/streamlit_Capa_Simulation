@@ -73,6 +73,13 @@ const LT = {
   alertsLoad: (count: number) => `일정 확인 ${count.toLocaleString()}대 불러오기`,
 } as const
 
+/** 새 화면에만 있는 「일정 없음 n대」 글 — 위 `LT` 는 지금 표 글을 옮긴 표라 섞지 않는다. */
+const UNSCHEDULED = {
+  button: (count: number) => `일정 없음 ${count.toLocaleString()}대`,
+  tip: '이 설비 시나리오에 일정이 없는 호기를 불러옵니다 — 「이 시나리오에 넣기」 로 넣습니다',
+  label: '일정 없음',
+} as const
+
 function SearchGlyph() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -446,6 +453,7 @@ export function Loader(props: {
 
   const loaded = useMemo(() => new Set(loader?.loaded ?? []), [loader])
   const alertIds = loader?.alertIds ?? []
+  const unscheduledIds = loader?.unscheduledIds ?? []
   const total = loader?.total ?? 0
   const listed = loader?.loaded.length ?? 0
   // 불러온 수는 전체(살아 있는 호기)와 같은 기준 — 지울 목록에 든 호기는 표에 남아도 세지 않는다.
@@ -457,6 +465,8 @@ export function Loader(props: {
     onLoad(body)
   }
   const loadAlerts = () => load({ kind: 'alerts', ids: [...alertIds], missing: [], label: LT.alertsLabel })
+  // 갈래는 조건으로 고른 호기와 같다 — 서버 불러오기는 받은 행 id 와 이름만 본다.
+  const loadUnscheduled = () => load({ kind: 'conditions', ids: [...unscheduledIds], missing: [], label: UNSCHEDULED.label })
   const loadAll = () => load({ kind: 'all', ids: [], missing: [], label: LT.allLabel })
   const allLock = loadAllLockText(shown, total)
 
@@ -513,6 +523,11 @@ export function Loader(props: {
           <button type="button" className="eql-btn eql-btn-warn" disabled={off || !alertIds.length} title={LT.alertsTip} onClick={loadAlerts} data-testid="equipment_loader_alerts">
             {LT.alerts(alertIds.length)}
           </button>
+          {unscheduledIds.length ? (
+            <button type="button" className="eql-btn eql-btn-warn" disabled={off} title={UNSCHEDULED.tip} onClick={loadUnscheduled} data-testid="equipment_loader_unscheduled">
+              {UNSCHEDULED.button(unscheduledIds.length)}
+            </button>
+          ) : null}
         </div>
       </div>
       {props.menu ? (

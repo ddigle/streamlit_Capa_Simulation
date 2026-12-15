@@ -219,6 +219,28 @@ def equipment_rename(args: Mapping[str, Any], result: Any) -> WorkNote:
     )
 
 
+def equipment_scenario(args: Mapping[str, Any], result: Any) -> WorkNote:
+    """설비 시나리오 보관 · 되살리기 — 대상은 그 시나리오(이름은 쓴 뒤에만 안다)."""
+    return WorkNote(
+        tgt=_target(
+            "equipment_scenario",
+            args.get("equipment_scenario_id"),
+            _get(result, "scenario_name"),
+        )
+    )
+
+
+def equipment_scenario_delete(args: Mapping[str, Any], result: Any) -> WorkNote:
+    """설비 시나리오 영구 삭제 — 지운 뒤에는 이름을 읽을 곳이 없어 적은 이름을 이름표로 남기고 지운
+    일정 리비전 수를 싣는다."""
+    return WorkNote(
+        tgt=_target(
+            "equipment_scenario", args.get("equipment_scenario_id"), args.get("typed_name")
+        ),
+        det={"rows": _get(result, "revisions")},
+    )
+
+
 def equipment_publish(args: Mapping[str, Any], result: Any) -> WorkNote:
     return WorkNote(
         tgt=_target("equipment_release", _get(result, "release_no") or ""),

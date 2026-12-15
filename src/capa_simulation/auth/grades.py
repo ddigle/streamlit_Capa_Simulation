@@ -148,6 +148,9 @@ EVENT_FLOORS: Final[Mapping[str, str]] = _floors(
         (
             "data_equipment_scenario_clone",
             "data_equipment_scenario_rename",
+            "data_equipment_scenario_archive",
+            "data_equipment_scenario_restore",
+            "data_equipment_scenario_delete",
             "data_schedule_rename",
             "data_schedule_restore",
             "data_layout_overlay_clear",

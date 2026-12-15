@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from capa_simulation.api.space_editor import SpaceContext
     from capa_simulation.equipment_scenario_activation import EquipmentSession
     from capa_simulation.persistence.equipment_repository import EquipmentSnapshot
+    from capa_simulation.services.equipment_grid import CopiedDowntime
     from capa_simulation.services.fab_layout import FabLayoutMark
     from capa_simulation.services.floor_layout_mark import FloorLayoutMark
     from capa_simulation.services.floor_layout_profile import FloorKey
@@ -72,6 +73,10 @@ FAB_DISCARD_HINT: Final = (
     " FAB 대기분만 버리려면 Space 현황의 「저장 안 한 배치 변경」 › 「버리기」 › "
     "「FAB 배치만 버리기」 를 누르세요."
 )
+# 「이 시나리오에 넣기」 로 넣은 호기의 저장 결과 문장(새 화면에만 있는 조작이라 지금 앱 글이 없다).
+INCLUDED_SENTENCE: Final = " 일정 없음 호기 {count:,}대를 이 시나리오에 넣었습니다."
+# 저장 안 한 배치 변경 상자의 그 조각 — 「배치 저장」 이 함께 넣는다.
+INCLUDED_PART: Final = "이 시나리오에 넣을 호기 {count:,}대"
 REBUILT_MESSAGE: Final = (
     "다른 사용자가 설비 데이터를 저장해 저장하지 않은 배치 편집을 버렸습니다 — 최신 저장본으로 "
     "다시 세웠습니다."
@@ -152,6 +157,12 @@ class SpaceDraft:
     # n건」 으로 세고 「설비 마스터 다른 편집」 셈에서 뺀다. 편집본과 함께 버려지고(다시 세움 · 모두
     # 버리기 · 저장), 「배치 변경만 버리기」 는 남긴다(지금 `discard_layout_edits`).
     sheet_cells: frozenset[tuple[str, str]] = frozenset()
+    # 「이 시나리오에 넣기」 로 넣은 일정 없음 호기 — 저장본 설비명(호기 키는 `unit_keys` 가
+    # 잇는다). 공식에도 일정이 없는 호기는 세 표가 그대로라 이 목록이 유일한 고침이다. 저장 요청이
+    # 싣는다.
+    included: frozenset[str] = frozenset()
+    # 그때 끼운 공식 비가동(`equipment_grid.GridState.copied`) — `included` 와 늘 함께 다닌다.
+    copied: frozenset[CopiedDowntime] = frozenset()
 
     # ------------------------------------------------------------------ 읽기
     def pending_renames(self) -> PendingRenames:
@@ -165,7 +176,9 @@ class SpaceDraft:
     def frames_changed(self) -> bool:
         from capa_simulation.services.space_layout_edit import buffer_matches_saved
 
-        return not buffer_matches_saved(self.saved, self.frames, self.pending_renames())
+        return bool(self.included) or not buffer_matches_saved(
+            self.saved, self.frames, self.pending_renames()
+        )
 
     def has_changes(self) -> bool:
         return self.frames_changed() or self.floor_values_pending() or self.fab is not None
@@ -589,6 +602,8 @@ def _cleared(held: SpaceDraft, *, fab: FabPending | None) -> SpaceDraft:
         undo_cleared=False,
         master_count=None,
         sheet_cells=frozenset(),
+        included=frozenset(),
+        copied=frozenset(),
     )
 
 
@@ -1177,6 +1192,9 @@ def summary(
         parts.append(f"설비 마스터 다른 편집 {others}건")
     if side_tables:
         parts.append(f"{'·'.join(side_tables)} 표 편집")
+    included = len(draft.included)
+    if included:
+        parts.append(INCLUDED_PART.format(count=included))
     save_place = ""
     # 어디로 저장되나 — 지금 화면은 편집 잠금 판정의 배치 역할(`edit_mode.layout`)로 가른다(잠긴
     # 회차에는 저장 자리를 말하지 않는다). 판정을 받지 못한 부름은 세션 역할로.
@@ -1205,6 +1223,7 @@ def summary(
             if side_tables
             else ""
         )
+        + (f" {INCLUDED_PART.format(count=included)}도 함께 저장됩니다." if included else "")
         + (
             " FAB 전체 배치는 설비 리비전을 만들지 않고 따로 저장합니다."
             if draft.fab is not None
@@ -1214,7 +1233,9 @@ def summary(
     layout_locked = not editable and bool(not changes.empty or draft.floor_values_pending())
     # 메모는 설비 리비전에만 남는다 — 설비 쪽 차이가 하나도 없는(FAB 만 바뀐) 저장이면 칸을 두지
     # 않는다.
-    fab_only = fab_only_layout and not others and not side_tables and not sheet_count
+    fab_only = (
+        fab_only_layout and not others and not side_tables and not sheet_count and not included
+    )
     locked: dict[str, Any] = {}
     if layout_locked:
         reason = getattr(mode, "lock_reason", None)
@@ -1231,6 +1252,7 @@ def summary(
             and names.empty
             and not others
             and not side_tables
+            and not included
             # 「호기 정보」 칸도 불러오기가 함께 버릴 설비 마스터 편집이다(지금 화면 조건
             # `not sheet_count` — 「다른 편집」 셈에서 뺀 칸이라 따로 본다).
             and not sheet_count
@@ -1469,6 +1491,8 @@ def _save_locked(
             floor_group_labels=labels,
             floor_stacks=stacks,
             expected_layout_role=_layout_role_of(draft, basis),
+            include_units=draft.included,
+            include_downtime=draft.copied,
         )
         result = get_equipment_repository(database).save_equipment(request)
     except grades.REFUSALS:
@@ -1509,7 +1533,17 @@ def _save_locked(
                 )
             )
         else:
-            message = save_result_message(result, scenario_name=draft.scenario_name) + layouts + fab
+            included = (
+                INCLUDED_SENTENCE.format(count=result.included_units)
+                if result.included_units
+                else ""
+            )
+            message = (
+                save_result_message(result, scenario_name=draft.scenario_name)
+                + included
+                + layouts
+                + fab
+            )
         clear_equipment_snapshot_cache()
         if result.floor_values_written:
             clear_floor_layout_cache()

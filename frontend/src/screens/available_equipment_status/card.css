@@ -38,7 +38,8 @@
   font-size: 11px;
   font-weight: 700;
 }
-.eqm-card .eqm-side-head .eqm-tag[data-tag='new'] {
+.eqm-card .eqm-side-head .eqm-tag[data-tag='new'],
+.eqm-card .eqm-side-head .eqm-tag[data-tag='included'] {
   border-color: var(--capa-accent);
   background: var(--capa-grid-new-fill);
 }

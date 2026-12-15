@@ -356,8 +356,9 @@ def test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """함께 넣기를 끄고 공식에 넣은 새 호기는 가정 설비 시나리오에 일정이 없다 — 상태 알림
-    `EQ-04`(짧은 글 · 전문 · 「그 화면으로」 가용설비 현황 › 설비 마스터)와 `EQ-13`(「가정 배치 ·
-    공식과 같음」 · info)이 지금 화면과 같고, 공식으로 돌아오면 둘 다 꺼진 표지다."""
+    `EQ-04`(「그 화면으로」 가용설비 현황 › 설비 마스터)와 `EQ-13`(「가정 배치 · 공식과 같음」 ·
+    info)이 지금 화면과 같고, 공식으로 돌아오면 둘 다 꺼진 표지다. `EQ-04` 의 넣는 길만 새 화면의
+    단추다(가용설비 현황과 같은 글)."""
     from alert_marks import active_state, states
     from space_editor_js import install_fake_editor
     from test_equipment_scenario_repository import (
@@ -370,6 +371,9 @@ def test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page
     )
     from test_space_layout_overlay_page import FAKE_APPLY_KEY, _ok, _space
     from test_web_space_overlay import Api, _forget_caches
+
+    from capa_simulation.api import equipment_scenarios
+    from capa_simulation.api.available_equipment_view import unscheduled_note
 
     install_fake_editor(monkeypatch, FAKE_APPLY_KEY)
 
@@ -400,9 +404,22 @@ def test_an_assumption_raises_the_same_unscheduled_and_layout_alerts_as_the_page
     alerts = api.get("/views/space-status")["screen"]["alerts"]
     for code, want in page.items():
         (mine,) = [note for note in alerts if note["code"] == code and note.get("active")]
-        for name in ("short", "full", "level"):
+        same = ("level",) if code == "EQ-04" else ("short", "full", "level")
+        for name in same:
             assert mine[name] == want[name], (code, name)
         if code == "EQ-04":
+            assert mine["short"] == (
+                "이 설비 시나리오에 일정이 없는 호기 1대 — 도면 · 계산에서 빠짐 · 설비 마스터 「이 "
+                "시나리오에 넣기」"
+            )
+            facts = want["full"].partition("넣으려면")[0]
+            assert facts and mine["full"].startswith(facts)
+            assert "「이 시나리오에 넣기」 를 누르고 저장하세요." in mine["full"]
+            database = str(tmp_path / "api" / "equipment.duckdb")
+            other = unscheduled_note(equipment_scenarios.open_session(database, api_pair))
+            assert [other[name] for name in ("short", "full", "fp")] == [
+                mine[name] for name in ("short", "full", "fp")
+            ]
             assert (mine.get("page"), mine.get("href"), mine.get("tab")) == (
                 want["page"],
                 want["href"],

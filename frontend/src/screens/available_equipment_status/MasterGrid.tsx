@@ -724,6 +724,7 @@ export function MasterGrid(props: {
                   row.errors?.[nameKey] !== undefined ? `오류: ${row.errors[nameKey]}` : '',
                   row.changed?.[nameKey] !== undefined ? `저장본: ${row.changed[nameKey]}` : '',
                   row.alert ?? '',
+                  row.schedule === 'none' ? MT.noScheduleTip : row.schedule === 'included' ? MT.includedTip : '',
                   row.tag === 'deleted' ? '지운 호기 — Space 로 되살립니다' : '',
                   '누르면 오른쪽에 이 호기의 모든 칸이 열립니다',
                 ]
@@ -779,6 +780,8 @@ export function MasterGrid(props: {
                         {row.alert ? <span className="eqm-alert" title={row.alert} /> : null}
                         {row.tag === 'new' ? <span className="eqm-tag" data-tag="new">새 호기</span> : null}
                         {row.tag === 'deleted' ? <span className="eqm-tag" data-tag="deleted">지움</span> : null}
+                        {row.schedule === 'none' ? <NoScheduleMark /> : null}
+                        {row.schedule === 'included' ? <span className="eqm-tag" data-tag="included">{MT.includedTag}</span> : null}
                       </button>
                     </td>
                     {visible.map((col) => {
@@ -874,6 +877,13 @@ export function MasterGrid(props: {
           {MT.keys}
         </span>
         <span className="eqm-foot-legend">
+          {/* 줄 표지의 뜻 — 그 줄이 있을 때만(표지는 이름 칸이 좁아 그림뿐이다). */}
+          {rows.some((row) => row.schedule === 'none') ? (
+            <span data-testid="equipment_grid_unscheduled_legend">
+              <NoScheduleMark />
+              <span>{MT.noScheduleTag}</span>
+            </span>
+          ) : null}
           {FOOT_LEGEND.map(([kind, label]) => (
             <span key={kind}>
               <span className="eqm-swatch" data-kind={kind} />
@@ -883,6 +893,15 @@ export function MasterGrid(props: {
         </span>
       </div>
     </div>
+  )
+}
+
+/** 일정 없음 줄 표지 — 이름 칸(좁음)에서 설비명이 잘리지 않게 그림 하나로 서고, 말은 풍선 · 표 아래 범례가 맡는다. */
+function NoScheduleMark() {
+  return (
+    <span className="eqm-tag" data-tag="unscheduled" title={MT.noScheduleTip}>
+      <Icon name="event_busy" />
+    </span>
   )
 }
 
@@ -907,6 +926,9 @@ function SelectionBand(props: {
   const [open, setOpen] = useState<'set' | 'shift' | null>(null)
   const lock = grid.deleteLock
   const deletable = rows.filter((row) => !(lock && row.tag !== 'new'))
+  // 일정 칸을 잠그는 낡은 세션이면 넣기도 같은 까닭으로 잠근다(서버가 같은 글로 거절한다).
+  const missing = rows.filter((row) => row.schedule === 'none')
+  const stale = grid.lockReasons['stale']
   return (
     <div className="eqm-band" data-testid="equipment_grid_selection">
       <span className="eqm-band-count">선택 {rows.length.toLocaleString()}대</span>
@@ -924,6 +946,18 @@ function SelectionBand(props: {
             </button>
             {open === 'shift' ? <BulkShift grid={grid} rows={rows} editable={props.editable} locked={props.locked} onOps={onOps} done={() => setOpen(null)} /> : null}
           </div>
+          {missing.length ? (
+            <button
+              type="button"
+              className="capa-button capa-button-small"
+              disabled={Boolean(stale)}
+              title={stale || MT.includeTip}
+              onClick={() => onOps([{ op: 'include', ids: missing.map((row) => row.id) }])}
+              data-testid="equipment_grid_include"
+            >
+              {MT.include} ({missing.length.toLocaleString()}대)
+            </button>
+          ) : null}
           <button
             type="button"
             className="capa-button capa-button-small"

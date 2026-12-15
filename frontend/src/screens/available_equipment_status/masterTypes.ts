@@ -26,6 +26,8 @@ export type MasterRow = {
   warns?: Record<string, string>
   locks?: string[]
   alert?: string
+  /** 이 설비 시나리오에 일정이 없는 호기 — none 은 저장해도 들지 않음, included 는 「이 시나리오에 넣기」 로 넣음(저장하면 듦). */
+  schedule?: 'none' | 'included'
 }
 
 export type GridPayload = {
@@ -52,6 +54,8 @@ export type LoaderPayload = {
   loaded: string[]
   loadedCount: number
   alertIds: string[]
+  /** 이 설비 시나리오에 일정이 없는 호기(아직 넣지 않은 것) — 「일정 없음 n대」. */
+  unscheduledIds?: string[]
   total: number
   limit: number
   missing: string[]
@@ -61,7 +65,8 @@ export type LoaderPayload = {
 }
 
 export type ChangesPayload = {
-  counts: { cells: number; new: number; deleted: number; errors: number }
+  /** `included` 는 「이 시나리오에 넣기」 로 넣을 호기가 있을 때만 온다. */
+  counts: { cells: number; new: number; deleted: number; errors: number; included?: number }
   errors: (string | null)[][]
   moreErrors: number
   units: { id: string; name: string; tag?: string; lines: string[][] }[]
@@ -156,6 +161,8 @@ export type DetailUnit = MasterRow & {
   deleteLock: string | null
   group?: { name: string; count: number }
   official?: { text: string; count: number }
+  /** 이 설비 시나리오에 일정이 없는 호기의 「이 시나리오에 넣기」 — 이미 넣었나 · 풍선 · 잠긴 까닭(낡은 세션). */
+  include?: { done: boolean; tip: string; lock: string | null }
 }
 
 export type DetailPayload = {
@@ -243,6 +250,12 @@ export const MT = {
   officialBackTip: '이 호기의 배치 일곱 칸을 공식 값으로 — 저장하면 이 설비 시나리오의 배치 차이에서 빠집니다',
   deletedTag: '지울 목록',
   newTag: '새 호기',
+  noScheduleTag: '일정 없음',
+  noScheduleTip: '이 설비 시나리오에 일정이 없는 호기 — 이 시나리오 계산 · 도면에 들지 않습니다',
+  includedTag: '넣음',
+  includedTip: '리비전을 저장하면 이 설비 시나리오에 듭니다',
+  include: '이 시나리오에 넣기',
+  includeTip: '고른 일정 없음 호기를 공식 설비 시나리오의 일정 · 비가동으로 채워 넣습니다 — 공식에도 없으면 빈 일정입니다',
   groupTag: '묶음',
   newHead: '새 호기 추가',
   newHeadTip: '한 장에 채우고 「호기 추가」를 누르면 표 맨 위에 들어가고, 리비전 저장 때 함께 저장됩니다',

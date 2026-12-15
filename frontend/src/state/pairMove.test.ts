@@ -57,6 +57,22 @@ describe('쌍 옮김 머리', () => {
     expect(seen[0]?.note?.full).toContain('저장하지 않은 설비 편집은 버렸습니다')
   })
 
+  it('같은 쌍으로 또 옮긴 것(다른 표지 id)은 다시 사건으로 내어 이 탭의 쌍을 다시 옮긴다', () => {
+    const client = new QueryClient()
+    const follow = () => {
+      const last = seen[seen.length - 1]
+      if (last) adoptPair(client, { scenario: last.scenario, revision: last.revision })
+    }
+    notePairMove(moved('operations:r2'))
+    follow()
+    // 그 시나리오를 되살려 같은 리비전을 다시 불러온 뒤 남이 또 보관했다.
+    adoptPair(client, { scenario: 'setup', revision: 'r1' })
+    notePairMove(moved('operations:r2', { ...NOTE, id: 'move-fedcba9876543210' }))
+    follow()
+    expect(seen.map((item) => item.note?.id)).toEqual([NOTE.id, 'move-fedcba9876543210'])
+    expect(capaHeaders()['X-Capa-Eq']).toBe('operations:r2')
+  })
+
   it('받은 쌍을 이 탭의 쌍으로 들고(다음 요청 머리) 쌍을 읽는 질의를 낡힌다 — 신원 · Guide 는 그대로', () => {
     const client = new QueryClient()
     client.setQueryData(['me'], {})
