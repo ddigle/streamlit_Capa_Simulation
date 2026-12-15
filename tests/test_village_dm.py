@@ -282,8 +282,9 @@ run(async () => {
     leave(B, peer('by-1', '감자')); join(B, peer('by-9', '감자', '또 막힌 말')); B.conn(true);
     out.logged = logged; out.restarted = [take(B), S.save.blkBy];
     // 이름을 바꾸면 저장 · prefs · 허브가 새 이름으로 — 옛 이름을 푸는 말은 없다
-    S.dirty = false; join(B, peer('by-9', '왕감자', '바꾼 뒤 말'));
-    out.renamed = { blk: S.save.blk, dirty: S.dirty, sent: flow(B), logged: logged.length };
+    S.dirty = false; S.hand = false; join(B, peer('by-9', '왕감자', '바꾼 뒤 말'));
+    out.renamed = { blk: S.save.blk, dirty: [S.dirty, S.hand], sent: flow(B) };
+    out.renamed.logged = logged.length;
     out.renamed.prefs = B.prefs.at(-1).blk;
     // 다른 창이 푼 것 · 받기로 바꾼 것을 불러오면 허브에도 푼다
     S.save = { look: '00000', blk: ['왕감자'], off: {} };
@@ -578,10 +579,11 @@ def test_a_blocked_person_is_not_heard_in_public(wire: dict[str, Any]) -> None:
 
 def test_a_renamed_blocked_person_stays_blocked(wire: dict[str, Any]) -> None:
     """새 아이디로 저장 · 들어가기 값 · 허브를 고친다 — 옛 아이디를 푸는 말은 허브가 쥔 그
-    사람까지 풀므로 보내지 않는다."""
+    사람까지 풀므로 보내지 않는다. 그 사람이 바꾼 것이라 적기는 하되 손댄 것으로 치지 않는다 —
+    열어만 둔 화면이 다른 곳에서 이어 한 농장을 이기지 않게."""
     got = wire["renamed"]
     assert got["blk"] == ["왕감자", "무"] == got["prefs"]
-    assert got["dirty"] is True
+    assert got["dirty"] == [True, False]
     assert got["sent"] == [[["blk", "by-9", {"n": "왕감자", "on": True}]]]
     assert got["logged"] == 1
 

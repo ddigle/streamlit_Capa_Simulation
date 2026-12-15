@@ -394,7 +394,7 @@ export function watchSave() {
   }
   addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
 }
-// 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 · 앞날로 적힌 보상 · 출석의 날을 오늘로 고쳐 적기)
+// 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 · 막은 사람이 바꾼 아이디 · 앞날로 적힌 보상 · 출석의 날을 오늘로 고쳐 적기)
 export function markDirty() { S.dirty = true; S.hand = true; }
 export function markQuiet() { S.dirty = true; }
 export function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
