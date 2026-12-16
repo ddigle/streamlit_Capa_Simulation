@@ -721,6 +721,7 @@ def _settings_pressed(app: AppTest, keyword: str) -> WidgetStates:
     return app._tree.get_widget_states()
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_double_press_of_the_auto_update_settings_saves_once_and_says_saved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -746,6 +747,7 @@ def test_a_double_press_of_the_auto_update_settings_saves_once_and_says_saved(
     assert (stored.version, stored.config.keyword) == (1, "PSS")
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_slow_double_press_of_the_auto_update_settings_repeats_the_success(
     tmp_path: Path,
 ) -> None:
@@ -1501,6 +1503,7 @@ def _equipment_pressed(app: AppTest, grid: Calls, history: str) -> WidgetStates:
     return app._tree.get_widget_states()
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_double_press_of_the_equipment_revision_save_saves_once_and_says_saved(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, grid: Calls
 ) -> None:
@@ -1752,6 +1755,7 @@ def test_another_save_right_after_mine_is_not_taken_for_my_equipment_save(
     assert len(repository.list_revisions()) == before + 2
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_another_save_right_after_mine_leaves_the_window_press_on_my_own_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, grid: Calls
 ) -> None:
@@ -1817,6 +1821,7 @@ def test_another_floor_save_right_after_mine_is_not_taken_for_mine(
 # ------------------------------------------------------------------ 일부러 정한 자리
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_cutoff_draft_without_a_base_starts_from_the_stored_table(tmp_path: Path) -> None:
     """Cut-off 는 「지문 없는 옛 세션(초안만 있음)은 지금 저장본을 출발점」 으로 일부러 정했다 — 본
     값이 없다고 저장을 거부하지 않는다(다른 자리는 「다시 불러와」). 출발점은 초안을 세우는 자리가

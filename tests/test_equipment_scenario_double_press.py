@@ -261,6 +261,7 @@ def _successes(app: AppTest) -> list[str]:
     return [str(item.value) for item in successes(app)]
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_second_rename_press_with_the_old_name_keeps_the_renamed_scenario(
     tmp_path: Path,
 ) -> None:
@@ -298,6 +299,7 @@ def test_a_second_rename_press_with_the_old_name_keeps_the_renamed_scenario(
     assert names[setup] == "E2E 가정 T0"
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_second_revision_name_press_with_the_old_label_keeps_the_picked_revision(
     tmp_path: Path,
 ) -> None:

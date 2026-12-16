@@ -55,6 +55,7 @@ from capa_simulation.components import (
     side_panel,
     space_layout_editor,
     voc_draft_keeper,
+    write_guard,
 )
 from capa_simulation.io import bdq_login, bdq_token, company_bigdataquery_adapter, object_storage
 from capa_simulation.io.container_start_report import BDQ_SECRET_KEY_ENV, CD_ONLY_ENVIRONMENT
@@ -924,3 +925,10 @@ def _editor_scopes_on(monkeypatch: pytest.MonkeyPatch) -> None:
     있어도 시험은 기본(켬) 꼴로 돈다. 끈 꼴을 보는 시험은 제 `monkeypatch.setenv` 로 이 위에 다시
     넣는다."""
     monkeypatch.delenv(settings.EDITOR_SCOPES_ENV, raising=False)
+
+
+@pytest.fixture
+def wide_trailing_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """두 번 누름의 창(`write_guard.TRAILING_PRESS_SECONDS`)을 넓힌다 — 창 안의 둘째 누름을 보는
+    시험이 벽시계에 기대지 않게 한다(부하가 크면 두 회차 사이가 1초를 넘어 창 밖이 된다)."""
+    monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)

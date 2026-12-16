@@ -331,6 +331,7 @@ st.text(str(bdq_login_admin.submit_login({ACCOUNT!r}, {PASSWORD!r})))
     _no_secret_left(app, ACCOUNT, PASSWORD)
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_second_press_on_top_of_the_first_tries_once(
     server: tuple[MockStore, S3Target, str], fake: FakeBdq
 ) -> None:
