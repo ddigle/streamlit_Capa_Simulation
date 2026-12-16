@@ -202,6 +202,23 @@ describe('Space 층 목록 표 도구 막대', () => {
     expect([screen.queryByRole('search', { hidden: true }), document.querySelectorAll('[data-testid=tbl] td[data-match]').length]).toEqual([null, 0])
   })
 
+  it('찾기 — 지금 결과 칸이 찾기 상자 밑에 들면 상자가 왼쪽으로 비킨다', () => {
+    setup()
+    const original = Element.prototype.getBoundingClientRect
+    // 시험 판은 배치를 재지 않는다 — 첫 줄 오른쪽 끝 칸과 표 오른쪽 위 상자(비키면 왼쪽 위)의 자리를 흉내 낸다.
+    const places = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.matches('.capa-find')) return new DOMRect((this as HTMLElement).dataset.place === 'left' ? 8 : 688, 8, 304, 58)
+      if (this.matches('td[data-current]')) return new DOMRect(850, 33, 150, 31)
+      return original.call(this)
+    })
+    fireEvent.click(tool('찾기'))
+    const find = screen.getByRole('search', { hidden: true })
+    expect(find.dataset.place).toBeUndefined()
+    fireEvent.change(within(find).getByRole('textbox', { name: '찾기', hidden: true }), { target: { value: 'C1' } })
+    expect(find.dataset.place).toBe('left')
+    places.mockRestore()
+  })
+
   it('줄을 누르면 그 층을 연다', () => {
     const { onOpen } = setup()
     fireEvent.click(document.querySelectorAll('[data-testid=tbl] tbody tr')[2] as HTMLElement)

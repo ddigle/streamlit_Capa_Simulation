@@ -156,6 +156,10 @@ describe('내용 높이 읽기 표 — 바깥 그릇 기준 줄 고르기', () =
     expect(rule('.capa-find-rail > .capa-find')).toMatchObject({ 'pointer-events': 'auto' })
     expect(rule('.capa-find-rail[data-stick] > .capa-find')).toMatchObject({ position: 'sticky', right: 'auto', margin: '8px 8px 0 auto' })
     expect(rule('.capa-find')).toMatchObject({ top: `${FIND_TOP_PX}px`, right: '8px' })
+    // 지금 결과 칸을 덮을 때 비킨 자리 — 어느 쪽이든 붙는 자리 top 은 그대로다(위로 옮긴 줄이 비울 몫을 그 top 으로 센다).
+    expect(rule(".capa-find[data-place='left']")).toEqual({ right: 'auto', left: '8px' })
+    expect(rule(".capa-find-rail[data-stick] > .capa-find[data-place='left']")).toEqual({ left: 'auto', margin: '8px auto 0 8px' })
+    expect(rule(".capa-find[data-place='below']")).toEqual({ transform: 'translateY(var(--capa-find-drop))' })
   })
 
   it('위로 옮긴 찾은 줄은 그릇 위끝에 붙은 찾기 상자 아래에 선다(상자 밑에 숨지 않음)', () => {
