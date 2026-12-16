@@ -2,8 +2,8 @@
 import { PAL, RAMP, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
-import { bakeGround, ownerEntry, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
-import { drawFarm } from './scenes/farm.js';
+import { bakeGround, ownerEntry, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, restage, solidHouse, visitFarm } from './scenes.js';
+import { drawFarm, farmLights, homeFront } from './scenes/farm.js';
 import { drawRoom, roomLights } from './scenes/house.js';
 import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
 import { keys, unstick, moveMe, cursorTile } from './input.js';
@@ -14,10 +14,10 @@ import { houseOps } from './feats/deco_house.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
-import { encFarm, growDay } from './rules/farm.js';
-import { encHouse, houseSolid } from './rules/house.js';
+import { growDay } from './rules/farm.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
+import { sendFarm, sendHouse } from './rules/wide.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
 import { SWING } from './rules/pose.js';
 import { stampSaved, stampTick } from './feats/stamp.js';
@@ -97,7 +97,11 @@ function draw(t) {
   const L = [], shadows = [], feet = [], rain = isRaining();
   if (sc === SC.f) drawFarm(ctx, sc, L, shadows, rain);
   if (house) drawRoom(ctx, house, L);
-  for (const o of sc.objs) if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
+  for (const q of sc.objs) {
+    if (sc === SC.f && S.farmOver.free.has(q.at)) continue; // 걷힌 칸의 물건
+    const o = q.kind === 'house' ? homeFront(q) : q;
+    if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
+  }
   if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
   // 사람
   const people = everyoneHere(), at = spotsOf(people);
@@ -189,7 +193,7 @@ function drawCursor(sc, house, t) {
 }
 function isRaining() { return weatherOf(dayNow()) === 'rain'; }
 function lightsNow(sc, house) {
-  const out = sc.lights.slice();
+  const out = sc === SC.f ? farmLights(sc) : sc.lights.slice();
   if (house) roomLights(house, out);
   out.push([S.me.x, S.me.y - 12, sc.indoor ? 26 : 30]);
   return out;
@@ -381,8 +385,7 @@ function sendSave() {
 const OTHER_WINDOW = '다른 창에서 바뀐 것을 불러왔어요';
 function takeSave(raw, note) {
   S.save = fixSave(raw); S.saveGen = genOf(raw); S.dirty = false; S.hand = false; S.deco.hold = null;
-  S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
-  if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); }
+  encSave(); if (S.owner === S.sid) restage();
   if (UI.modalOpen()) UI.close();
   if (daysAhead(raw, today())) markQuiet(); stampSaved();
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true; dmSaved();
@@ -410,15 +413,20 @@ export function watchSave() {
 // 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 · 막은 사람이 바꾼 아이디 · 앞날로 적힌 보상 · 출석의 날을 오늘로 고쳐 적기)
 export function markDirty() { S.dirty = true; S.hand = true; }
 export function markQuiet() { S.dirty = true; }
-export function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
-export function houseChanged() { S.houseEnc = encHouse(S.save.house); if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); } markDirty(); }
+// 내 밭 · 집을 이웃에게 보낼 글로 — 판을 읽은 뒤와 밭 · 집이 바뀔 때마다 짓고, 보내기는 지어 둔 글만 싣는다
+export function encSave() {
+  const { farm: mine, house: home } = S.save, { fa, ...farm } = mine ? sendFarm(S.save) : { fa: '' }, { ho, ...house } = home ? sendHouse(S.save) : { ho: '' };
+  S.farmEnc = fa; S.houseEnc = ho; S.wideEnc = { ...farm, ...house };
+}
+export function farmChanged() { encSave(); markDirty(); }
+export function houseChanged() { encSave(); if (S.scene === SC.h && S.owner === S.sid) { solidHouse(); unstick(); } markDirty(); }
 export function checkDay() {
   const d = dayNow(), f = S.save.farm;
   if (d < f.day) { f.day = d; markQuiet(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다
   if (d === f.day) return;
   const days = Math.min(d - f.day, 7); let n = 0;
   for (let k = 0; k < days; k++) n += growDay(f.t, weatherOf(f.day + k) === 'rain');
-  f.day = d; S.farmEnc = encFarm(f.t); markQuiet();
+  f.day = d; encSave(); markQuiet();
   UI.sys(dayLabel(d) + '일 아침 · ' + WEATHER_KO[weatherOf(d)] + (n ? ' · 내 밭 ' + n + '칸이 자랐어요' : ''));
   if (n) UI.toast('새 날이에요 — 내 밭 ' + n + '칸이 자랐어요');
 }

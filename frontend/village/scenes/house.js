@@ -7,10 +7,11 @@ import { HOUSE_STAGES } from '../rules/stages.js';
 
 // scenes.js 와 서로 들인다 — 그 이름은 이 파일의 맨 위(모듈이 읽히는 때)가 아니라 함수 안에서만 쓴다
 
-export function buildHouse() {
+// 단계 z 의 집 안
+export function buildHouse(z = 0) {
   // 방 rm 위는 벽, 양옆 한 줄과 맨 아래 줄은 벽 옆면, 맨 아래 줄 가운데 문 dr 에 발판
-  const st = HOUSE_STAGES[0], rm = st.room, dr = st.door, W = st.w, H = st.h;
-  const sc = Scene('h', W, H, '집 안');
+  const st = HOUSE_STAGES[z], rm = st.room, dr = st.door, W = st.w, H = st.h;
+  const sc = Scene('h', W, H, '집 안'); sc.z = z;
   sc.g.fill(G.FLOOR); rectG(sc, rm.x, 0, rm.w, rm.y, G.WALL);
   rectG(sc, 0, 0, 1, H, G.SIDE); rectG(sc, W - 1, 0, 1, H, G.SIDE); rectG(sc, rm.x, dr.y, rm.w, 1, G.SIDE); rectG(sc, dr.x, dr.y, dr.w, 1, G.MAT);
   rectSolid(sc, 0, 0, W, rm.y); rectSolid(sc, 0, 0, 1, H); rectSolid(sc, W - 1, 0, 1, H); rectSolid(sc, rm.x, dr.y, dr.x - rm.x, 1); rectSolid(sc, dr.x + dr.w, dr.y, rm.x + rm.w - dr.x - dr.w, 1);

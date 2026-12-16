@@ -1,14 +1,14 @@
 // Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 걸상 · 그네 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 놀이 탁자 맞은편에 앉은 이웃, 감정 띠 끝 「앉기」 단추를 맡는다.
 import { $ } from '../base.js';
 import { S, SC, UI, cv } from '../state.js';
-import { blockedIn, everyoneHere, meTile, viewedHouse } from '../scenes.js';
+import { blockedIn, everyoneHere, meTile, sceneStage, viewedHouse } from '../scenes.js';
 import { safeSpot } from '../input.js';
 import { netTick } from '../net.js';
 import { el } from '../ui.js';
 import { SIZE } from '../art/objects.js';
 import { PO, seatKey, seatFoot, findSeat, seatNear, readPose, floorOk, seatWinner, settleSeats, houseSeats, swingSway } from '../rules/pose.js';
-import { FIELD } from '../rules/farm.js';
-import { DOOR_FRONT, encHouse } from '../rules/house.js';
+import { fieldOf } from '../rules/farm.js';
+import { doorFront, encHouse } from '../rules/house.js';
 import { FARM_WAYS } from '../rules/stages.js';
 
 const TAKEN = '먼저 앉은 사람이 있어요';
@@ -28,10 +28,10 @@ export function seatsHere() {
 export function seatAt(tx, ty) { return findSeat(seatsHere(), tx, ty); }
 // 바닥 앉기 칸 판정에 넘기는 장면 — 출구 · 우편함 자리(마을) · 밭(농장) · 문 앞 칸(집 안은 들어서는 칸, 농장은 집 문 앞 칸)을 뺀다
 function floorAt() {
-  const sc = S.scene;
+  const sc = S.scene, z = sceneStage(sc);
   return {
     w: sc.w, h: sc.h, blocked: (x, y) => blockedIn(sc, x, y), exits: sc.exits, mail: sc === SC.v ? sc.mailSlots : [],
-    field: sc === SC.f ? FIELD : null, door: sc === SC.h ? DOOR_FRONT : sc === SC.f ? [FARM_WAYS.fromHouse] : [],
+    field: sc === SC.f ? fieldOf(z) : null, door: sc === SC.h ? doorFront(z) : sc === SC.f ? [FARM_WAYS.fromHouse] : [],
   };
 }
 

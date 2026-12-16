@@ -2,14 +2,14 @@
 import { PAL } from './palette.js';
 import { $, clamp, bridgeCall } from './base.js';
 import { BRIDGE, S, TOOLS, SC, cv, V, UI } from './state.js';
-import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit, freeNear, takeExit, actDist, nearestAct, actAt, openAct, everyoneHere } from './scenes.js';
+import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit, freeNear, takeExit, actDist, nearestAct, actAt, openAct, everyoneHere, sceneStage } from './scenes.js';
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
 import { tableGo } from './feats/play.js';
 import { acrossFrom, onTable, seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
-import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
-import { DOOR_FRONT } from './rules/house.js';
+import { fieldOf, CROPS, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
+import { doorFront } from './rules/house.js';
 import { PO } from './rules/pose.js';
 import { pickPerson } from './rules/hit.js';
 
@@ -33,9 +33,10 @@ function tryMove(dx, dy) {
   S.me.x = nx; S.me.y = ny; return true;
 }
 // 발밑에 무엇이 새로 생기면(이웃이 가구를 놓음 · 우편함 자리 바뀜) 가장 가까운 빈칸으로 비켜 선다
-// 집에서는 문 앞 첫 칸(DOOR_FRONT[0])까지 걸어갈 수 있는 칸만 — 가구로 둘러막힌 구석에 서거나 갇히지 않게(문 앞 칸은 늘 비어 있다)
-const doorReach = (sc, x, y) => { const [dx, dy] = DOOR_FRONT[0]; return sc !== SC.h || (x === dx && y === dy) || !!findPath(sc, x, y, dx, dy, (a, b) => blockedIn(sc, a, b)); };
-export function safeSpot(sc, tx, ty) { const [fx, fy] = freeNear(sc, tx, ty); return doorReach(sc, fx, fy) ? [fx, fy] : DOOR_FRONT[0].slice(); }
+// 집에서는 문 앞 첫 칸(doorFront — 집 단계마다 다르다)까지 걸어갈 수 있는 칸만 — 가구로 둘러막힌 구석에 서거나 갇히지 않게(문 앞 칸은 늘 비어 있다)
+const doorOf = (sc) => doorFront(sceneStage(sc))[0];
+const doorReach = (sc, x, y) => { const [dx, dy] = doorOf(sc); return sc !== SC.h || (x === dx && y === dy) || !!findPath(sc, x, y, dx, dy, (a, b) => blockedIn(sc, a, b)); };
+export function safeSpot(sc, tx, ty) { const [fx, fy] = freeNear(sc, tx, ty); return doorReach(sc, fx, fy) ? [fx, fy] : doorOf(sc).slice(); }
 // 자리에 앉은 동안은 자리 칸이 막힌 물건 칸이라도 밀려나지 않는다 — 집 가구가 바뀌면 같은 칸 자리로 잇고, 앉은 자리가 없어졌으면(주인이 그 의자 · 소파를
 // 옮김) 일어서서 문까지 갈 수 있는 칸에 선다(standUp → safeSpot). 바닥에 앉은 채 비켜 서게 되면 일어선다
 export function unstick() {
@@ -111,7 +112,7 @@ function doTool(tx, ty) {
   if (S.scene !== SC.f || !inField(tx, ty)) return false;
   if (S.owner !== S.sid) { UI.toast('남의 밭은 구경만 할 수 있어요'); return true; }
   const now = performance.now(); if (now < S.cool) return true; S.cool = now + 200;
-  const i = (ty - FIELD.y) * FW + (tx - FIELD.x), t = S.save.farm.t, v = t[i], tool = TOOLS[S.tool], c = tCrop(v);
+  const F = fieldOf(sceneStage(SC.f)), i = (ty - F.y) * F.w + (tx - F.x), t = S.save.farm.t, v = t[i], tool = TOOLS[S.tool], c = tCrop(v);
   const px = tx * 16 + 8, py = ty * 16 + 9;
   faceTo(tx, ty); swing();
   if (tool.k === 'hand') {

@@ -8,14 +8,16 @@ import { el, thumb } from '../ui.js';
 import { meBox } from '../input.js';
 import { takeFromInv } from './deco.js';
 import { furnSprite } from '../art/furniture.js';
-import { FLOORS, WALLS, FURN, FURN_BY, HOUSE_MAX, bodyBox, canPlace, itemAt, pickItem, holdTile } from '../rules/house.js';
+import { FLOORS, WALLS, FURN_ALL, FURN_BY, houseMax, bodyBox, canPlace, itemAt, pickItem, holdTile } from '../rules/house.js';
 
+// 내 집에 둘 수 있는 가구 수 — 집 단계마다 다르다
+const most = () => houseMax(S.save.house.z || 0);
 // 공통(feats/deco.js)과 그리기(draw.js)가 부르는 한 벌 — 남의 집은 꾸밀 수 없으니 집은 늘 내 집(S.save.house)이다. 이 파일들과 서로 들이므로 그 이름은 함수 안에서만 쓴다
 export const houseOps = {
   // 꾸미기 판의 목록 fl 에 창고의 가구(든 것도)를 늘어놓고, 벽지 · 바닥 단추를 새로 짓는다
   fill(fl) {
     const h = S.save.house, hold = S.deco.hold;
-    const ids = FURN.filter((f) => S.save.inv[f.id] || (hold && hold.t === f.id));
+    const ids = FURN_ALL.filter((f) => S.save.inv[f.id] || (hold && hold.t === f.id));
     for (const f of ids) {
       const b = el('button', 'fi' + (hold && hold.t === f.id ? ' on' : '')); b.type = 'button';
       b.append(thumb(furnSprite(f.id, 0), 34), el('span', null, f.n), el('span', 'n', String(S.save.inv[f.id] || 0)));
@@ -28,14 +30,14 @@ export const houseOps = {
   },
   hint() {
     const hold = S.deco.hold;
-    return hold ? FURN_BY[hold.t].n + ' 들고 있어요 — 방바닥을 누르면 놓여요 · R 방향 · Del 창고 · Esc 취소' : '가구를 고르고 방바닥을 누르면 놓여요. 놓인 가구를 누르면 다시 집어요. 가구는 ' + HOUSE_MAX + '개까지 둘 수 있어요.';
+    return hold ? FURN_BY[hold.t].n + ' 들고 있어요 — 방바닥을 누르면 놓여요 · R 방향 · Del 창고 · Esc 취소' : '가구를 고르고 방바닥을 누르면 놓여요. 놓인 가구를 누르면 다시 집어요. 가구는 ' + most() + '개까지 둘 수 있어요.';
   },
   // 빈손이면 집는다 — 누른 세상 점 at 이 있으면 그 점에 보이는 가구를, 없으면(글쇠) 칸 (tx, ty) 의 가구를. 들었으면 놓는다(글쇠로는 놓지 않는다).
   // 든 것(hold)은 집은 점 grip(눌러 집었을 때만)과, 올린 자리가 없을 때 비쳐 보일 마지막 세상 점 last 를 함께 지닌다 — 창고에서 막 꺼낸 것에는 둘 다 없다
   press(tx, ty, at) {
     const h = S.save.house, hold = S.deco.hold;
     if (hold) {
-      if (h.items.length >= HOUSE_MAX) { UI.toast('집에는 가구를 ' + HOUSE_MAX + '개까지 둘 수 있어요'); return; }
+      if (h.items.length >= most()) { UI.toast('집에는 가구를 ' + most() + '개까지 둘 수 있어요'); return; }
       const [x, y] = holdTile(hold.t, ...at, hold.grip, h.z);
       if (canPlace(h, hold.t, x, y, null, meBox(), h.z)) {
         h.items.push({ t: hold.t, x, y, r: hold.r }); S.deco.hold = null; houseChanged();
@@ -52,8 +54,8 @@ export const houseOps = {
   // 들던 것 h 를 온 데로 — 창고에서 꺼낸 것은 창고로 조용히, 집은 것은 제자리로. 제자리에 그사이 내가 서 있으면 되돌리지 않고 거짓(그때는 stow)
   back(h) {
     if (h.from !== 'room') { toInv(h); return true; }
-    if (!canPlace(S.save.house, h.orig.t, h.orig.x, h.orig.y, null, S.scene === SC.h ? meBox() : null)) return false;
-    S.save.house.items.push(h.orig); houseChanged(); return true;
+    const house = S.save.house; if (!canPlace(house, h.orig.t, h.orig.x, h.orig.y, null, S.scene === SC.h ? meBox() : null, house.z)) return false;
+    house.items.push(h.orig); houseChanged(); return true;
   },
   // 들던 것 h 를 창고에 넣고 알린다
   stow(h) { toInv(h); UI.toast(FURN_BY[h.t].n + ' 창고에 넣었어요'); },
