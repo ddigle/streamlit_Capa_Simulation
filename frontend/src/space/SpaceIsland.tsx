@@ -38,10 +38,14 @@ export type SpaceIslandProps = {
   commandRef?: MutableRefObject<((act: IslandCommand) => void) | null>
   /** 저장 줄이 있는 주인인가 — 아니면 켬 깃발에서 `saveRow` 를 걷는다(기본 아님). */
   saveRow?: boolean
+  /** 섬 data 에 덧얹을 칸(층 보기 「설비 찾기」 후보 등 — 서버 부품 data 에는 없는 것). 주는 쪽이 같은 값이면 같은 객체를 쥔다. */
+  extra?: Readonly<Record<string, unknown>> | null
 }
 
 export function SpaceIsland(props: SpaceIslandProps) {
-  const { islandKey, assets, data, onEvent } = props
+  const { islandKey, assets, onEvent, extra } = props
+  const given = props.data
+  const data = useMemo(() => (extra ? { ...given, ...extra } : given), [given, extra])
   const loadModule = props.loadModule ?? loadEditorModule
   const hostRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<ShadowRoot | null>(null)

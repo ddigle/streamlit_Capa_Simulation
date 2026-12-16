@@ -690,7 +690,7 @@ def test_the_focus_selects_and_fits_the_bundle_after_the_stage_is_measured() -> 
     같은 배율 상한(`LIST_ROW_ZOOM` — 설계 규칙 UI-NAV-03 300%)으로 맞춘다. 보기에서 그 날 숨은
     호기(`__visible === false` — 목록 줄 찾아가기와 같은 거름)는 고르지도 맞추지도 않고 그린 뒤에
     `focusHidden` 만 보낸다. 고른 호기를 서버로 보내지 않는다(필요 단축 칸은 파이썬 콜백이 쥔다)."""
-    start = JS.index("  function applyFocus() {")
+    start = JS.index("  function applyFocus(focus = data.focus) {")
     body = JS[start : JS.index("\n  }\n", start)]
     assert "if (FAB) return" in body
     assert body.index("S.focusSeen.add(plan.token)") < body.index("if (!plan.known) return")
@@ -805,11 +805,12 @@ def test_the_candidate_panel_sits_right_under_the_box_even_when_the_toolbar_wrap
 
 
 def test_the_box_sits_between_the_title_and_the_zoom_and_its_keys_stay_in_the_box() -> None:
-    """자리 — FAB 도구 줄(보기 · 편집, 층에는 없음) 제목 바로 뒤 · 확대 묶음 앞이고, 줄어드는 칸은
-    이것 하나다(넘치면 먼저 좁아짐). 후보 판은 도구 줄이 넘침을 잘라 몸 안 판(`role=listbox`)이고
-    `[hidden]` 이 선다. 칸의 키는 도면 단축키로 새지 않고(맨 앞 `stopPropagation`) 한글 조합 중
-    Enter 는 고르지 않는다. 고르면 블록 열기와 같은 확인 창(`{target}` = 그 설비의 층) 뒤에 `find`
-    를 보내고, 편집에서는 적용하지 않은 FAB 편집이 있는 동안 잠긴다(까닭 풍선 — UI-INP-07)."""
+    """자리 — FAB 도구 줄(보기 · 편집. 층 보기 칸은 새 화면만 — `test_space_floor_find_js`) 제목
+    바로 뒤 · 확대 묶음 앞이고, 줄어드는 칸은 이것 하나다(넘치면 먼저 좁아짐). 후보 판은 도구 줄이
+    넘침을 잘라 몸 안 판(`role=listbox`)이고 `[hidden]` 이 선다. 칸의 키는 도면 단축키로 새지
+    않고(맨 앞 `stopPropagation`) 한글 조합 중 Enter 는 고르지 않는다. 고르면 블록 열기와 같은 확인
+    창(`{target}` = 그 설비의 층) 뒤에 `find` 를 보내고, 편집에서는 적용하지 않은 FAB 편집이 있는
+    동안 잠긴다(까닭 풍선 — UI-INP-07)."""
     toolbar = HTML[HTML.index('<div class="sle-toolbar">') : HTML.index('<div class="sle-body">')]
     title = toolbar.index('class="sle-title"')
     box = toolbar.index('class="sle-tiphost sle-find sle-fab-only"')
@@ -837,4 +838,4 @@ def test_the_box_sits_between_the_title_and_the_zoom_and_its_keys_stay_in_the_bo
     zoom_lock = "lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))"
     assert f"{zoom_lock}\n    syncFindLock()" in JS
     assert "if (findOpen()) placeFind()" in JS
-    assert "const FIND = findUnits(FAB ? data.find : null)" in JS
+    assert "const FIND = findUnits(FAB || FLOOR_FIND ? data.find : null)" in JS
