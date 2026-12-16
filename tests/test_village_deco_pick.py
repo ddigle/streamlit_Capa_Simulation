@@ -15,6 +15,8 @@
   아직 움직이지 않은 마우스) 있던 자리에 비쳐 보여 들린 줄을 알고, 마우스가 움직이면 따라간다.
 - **누르기**: 처음 집의 아홉을 몸의 위 · 가운데 · 아래에서 `clickWorld` 로 누르면 그것이 들리고,
   글쇠 길(칸만 줌)은 앞 칸의 가구를 그대로 집는다.
+- **꾸미는 동안의 카메라**: 벽 줄 ~ 문 앞 줄이 가장자리 칸의 반까지라도 들어오면 어디에 서 있든 방
+  가운데를 보고, 그만큼도 안 되는 낮은 창 · 좁은 창에서는 나를 따라가 벽 앞에 서면 벽 줄이 다 보인다.
 
 겹침 · 빈 점의 손 셈 벡터는 `village_house.json` 의 `pick` 이고, 실제 화면에서 마우스 · 손가락으로
 누르는 것은 저장소 밖 하네스(`deco_pick.py`)가 본다.
@@ -188,8 +190,21 @@ async function main() {
   S.hover = { x: 4 * 16 + 8, y: 3 * 16 + 8 }; show.carried = frame('shelf');
   Deco.cancelHold(); S.hover = null; show.back = frame('shelf');
   S.deco.hold = { t: 'teddy', r: 0, from: 'inv' }; show.taken = frame('teddy');
+
+  // 꾸미는 동안 선 칸마다 보이는 자리 [왼쪽, 위, 오른쪽, 아래](세상 점) — 창은 배율 2, 판이 왼쪽 · 아래를
+  // 가린 만큼 뺀다
+  const eye = (cw, ch, insL, insB, spots) => spots.map(([x, y]) => {
+    Object.assign(V, { S: 2, cw, ch, insL, insB });
+    Object.assign(S.me, { x: x * 16 + 8, y: y * 16 + 11 }); Draw.snapCamera();
+    return [V.camX + insL, V.camY, V.camX + V.vw, V.camY + V.vh - insB];
+  });
+  const corners = [[5, 7], [1, 2], [10, 2]];
+  const eyes = {
+    snug: eye(568, 262, 124, 31, corners), low: eye(752, 220, 160, 31, corners),
+    thin: eye(280, 600, 0, 130, corners),
+  };
   return {
-    boxes: fit, alone, presses, keys, chair, count: S.save.house.items.length, show,
+    boxes: fit, alone, presses, keys, chair, count: S.save.house.items.length, show, eyes,
     rooms: { first: sweep(H.defaultHouse().items), crowded: sweep(place(input.crowded)) },
     legal: H.settleItems(place(input.crowded)).length,
   };
@@ -268,3 +283,19 @@ def test_a_lifted_piece_stays_in_sight(ran: dict[str, Any]) -> None:
     assert show["carried"]["at"] == [[4 * 16 - 1, y + 16 - 1, 0.75]]
     assert show["back"] == {"at": [[x - 1, y - 1, 1]], "boxes": []}
     assert show["taken"] == {"at": [], "boxes": []}
+
+
+def test_the_room_stays_put_while_it_fits(ran: dict[str, Any]) -> None:
+    """벽 줄(16) ~ 문 앞 줄(128)이 100점만 보여도 카메라는 방 가운데(96, 72)에 서서, 선 자리와
+    상관없이 가장자리 칸이 반 넘게 보인다."""
+    assert ran["eyes"]["snug"] == [[16, 22, 176, 122]] * 3
+
+
+def test_the_eye_follows_me_when_the_room_does_not_fit(ran: dict[str, Any]) -> None:
+    """79점만 보이는 낮은 창에서는 벽 앞에 서면 벽 줄이, 문 앞에 서면 문 앞 줄이 다 보인다. 폭이
+    140점인 창에서는 선 쪽의 끝 칸이 다 보인다."""
+    door, left, right = ran["eyes"]["low"]
+    assert door[1] > 32 and door[3] >= 128
+    assert left[1] == right[1] == 0 and left[3] == 79
+    door, left, right = ran["eyes"]["thin"]
+    assert left[0] <= 16 and right[2] >= 176
