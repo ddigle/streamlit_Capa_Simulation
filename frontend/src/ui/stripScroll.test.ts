@@ -1,6 +1,6 @@
-// Purpose: 넘치는 줄의 굴림 셈 — 고른 칸이 보이게 할 가로 위치(지금 탭 줄 revealScroll 과 같은 셈 — B1)와 칸이 더 있는 쪽(지금 overflowEdges).
+// Purpose: 넘치는 줄의 굴림 셈 — 고른 칸이 보이게 할 가로 위치(지금 탭 줄 revealScroll 과 같은 셈 — B1)와 칸이 더 있는 쪽(지금 overflowEdges — 몇 px 넘침은 없음).
 import { describe, expect, it } from 'vitest'
-import { EDGE_PX, revealScroll, stripMore } from './stripScroll.ts'
+import { EDGE_PX, revealScroll, STRIP_SLACK_PX, stripMore } from './stripScroll.ts'
 
 describe('지금 탭 보이게 굴리기', () => {
   it('보이면 그대로, 오른쪽 밖이면 끝을 가장자리 폭만큼 들이고, 왼쪽 밖이면 앞을 들인다', () => {
@@ -12,8 +12,21 @@ describe('지금 탭 보이게 굴리기', () => {
 })
 
 describe('칸이 더 있는 쪽', () => {
-  it('넘치지 않으면 없고, 처음 · 가운데 · 끝을 가른다 — 1px 안쪽은 끝', () => {
+  it('넘치지 않으면 없고, 처음 · 가운데 · 끝을 가른다 — 가린 폭이 문턱 안쪽인 쪽은 끝', () => {
+    expect(STRIP_SLACK_PX).toBe(4)
     expect([stripMore(0, 300, 300), stripMore(0, 301, 300)]).toEqual(['', ''])
-    expect([0, 1, 1.5, 100, 198.5, 199, 200].map((left) => stripMore(left, 500, 300))).toEqual(['end', 'end', 'both', 'both', 'both', 'start', 'start'])
+    expect([0, 4, 4.5, 100, 195.5, 196, 200].map((left) => stripMore(left, 500, 300))).toEqual(['end', 'end', 'both', 'both', 'both', 'start', 'start'])
+  })
+
+  it('몇 px 만 넘친 줄은 어느 쪽에 굴려 두어도 표지가 없다 — 문턱을 넘으면 선다', () => {
+    expect([0, 1, 2].map((left) => stripMore(left, 1002, 1000))).toEqual(['', '', ''])
+    expect([0, 4].map((left) => stripMore(left, 1004, 1000))).toEqual(['', ''])
+    expect([0, 5].map((left) => stripMore(left, 1005, 1000))).toEqual(['end', 'start'])
+  })
+
+  it('칸 하나(앱 탭 최소 88px)라도 가려졌으면 어디에 굴려 두어도 표지가 선다', () => {
+    for (const hidden of [88, 89, 400]) {
+      for (let left = 0; left <= hidden; left += 0.5) expect(stripMore(left, 1000 + hidden, 1000)).not.toBe('')
+    }
   })
 })

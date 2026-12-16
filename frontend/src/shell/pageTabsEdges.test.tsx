@@ -77,6 +77,19 @@ describe('앱 탭 줄 넘침 표지', () => {
     expect(more()).toBe('end')
   })
 
+  it('몇 px 만 넘치면 표지를 세우지 않아 첫 탭(HOME)이 흐려지지 않는다 — 탭이 가려질 만큼 넘치면 선다', () => {
+    const view = render(draw('t0'))
+    const strip = view.getByTestId('capa-shell-tabs')
+    const list = view.getByRole('tablist')
+    resize(4 * WIDE - 2)
+    expect(strip.dataset['more']).toBeUndefined()
+    list.scrollLeft = 2
+    fireEvent.scroll(list)
+    expect(strip.dataset['more']).toBeUndefined()
+    resize(3 * WIDE)
+    expect(strip.dataset['more']).toBe('end')
+  })
+
   it('목록 폭이 바뀌면 지금 탭까지 다시 굴리고, 탭 폭만 바뀌면 굴리지 않는다', () => {
     const view = render(draw('t0'))
     const list = view.getByRole('tablist')

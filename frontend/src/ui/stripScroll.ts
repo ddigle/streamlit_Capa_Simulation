@@ -13,13 +13,15 @@ export function revealScroll(left: number, right: number, scrollLeft: number, cl
 /** 칸이 더 있는 쪽 — 넘치지 않으면 빈 글. */
 export type StripMore = '' | 'start' | 'end' | 'both'
 
-/** 넘친 줄의 어느 쪽에 칸이 더 있나(지금 overflowEdges) — 굴린 위치는 소수일 수 있어 1px 안쪽은 끝으로 본다. */
+/** 가린 폭이 이 안쪽이면 그 쪽은 끝으로 본다 — 칸 안 여백(앱 탭 왼 10 · 오른 4px, 화면 안 탭 24px)만 가려 글 · 그림은 다 보인다. 칸 하나는
+ * 이보다 넓어(앱 탭 최소 88px) 가려진 칸이 있으면 표지는 늘 선다. */
+export const STRIP_SLACK_PX = 4
+
+/** 넘친 줄의 어느 쪽에 칸이 더 있나(지금 overflowEdges) — 가린 폭이 `STRIP_SLACK_PX` 안쪽인 쪽은 끝이다(굴린 위치가 소수이거나 몇 px 만 넘친 줄). */
 export function stripMore(scrollLeft: number, scrollWidth: number, clientWidth: number): StripMore {
-  const max = scrollWidth - clientWidth
-  if (!(max > 1)) return ''
-  const start = scrollLeft > 1
-  const end = scrollLeft < max - 1
-  return start && end ? 'both' : start ? 'start' : 'end'
+  const start = scrollLeft > STRIP_SLACK_PX
+  const end = scrollWidth - clientWidth - scrollLeft > STRIP_SLACK_PX
+  return start && end ? 'both' : start ? 'start' : end ? 'end' : ''
 }
 
 /** 그 줄의 어느 쪽에 칸이 더 있나. */
