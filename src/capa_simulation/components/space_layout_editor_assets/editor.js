@@ -6399,9 +6399,10 @@ export default function (component) {
       const chosen = selectedItems()
       // 호기 정보 줄은 마지막에 누른 것 하나(여러 대를 골라도 — 필요 단축 칸에 알린 것과 같다).
       const primary = S.selected && S.selection.has(S.selected) ? S.items.get(S.selected) : null
-      pickBox.textContent = primary ? pickText(primary) : ''
+      // 글이 같으면 다시 쓰지 않는다 — 알림 칸(aria-live)이라, 저절로 다시 묻는 색 기준의 회차마다 같은 글을 또 읽지 않게.
+      setText(pickBox, primary ? pickText(primary) : '')
       // 한 줄에서 잘리면 전체 문구는 풍선으로, 비었으면 안내 풍선(`pickTip`).
-      pickBox.title = pickBox.textContent || pickTip
+      setAttr(pickBox, 'title', pickBox.textContent || pickTip)
       lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))
       // 레이아웃 인쇄 판이 열려 있으면 「고른 곳」 잠금 · 쪽 수를 고른 것에 맞춘다(판 구획이 실행마다 다시 건다).
       if (S.printSync) S.printSync()
@@ -9767,7 +9768,7 @@ export default function (component) {
     printMiss.hidden = !left
     printMiss.textContent = left ? `이름 빠짐 ${left}` : ''
   }
-  // 칸마다 고를 단추 하나(감싼 풍선 칸 속) — 처음 열 때만 세운다.
+  // 칸마다 고를 단추 하나(감싼 풍선 칸 속) — 처음 열 때와 그 칸의 고를 값 목록이 바뀐 때만 세운다.
   function printButton(field, value) {
     const spot = document.createElement('span')
     spot.className = 'sle-tiphost'

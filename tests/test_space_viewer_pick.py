@@ -314,7 +314,8 @@ def test_ctrl_or_shift_presses_add_and_drop_units_in_the_floor_viewer() -> None:
     status = _between(
         "  function updateStatus() {", "    const chosen = selectedItems()\n    const item ="
     )
-    assert "pickBox.textContent = primary ? pickText(primary) : ''" in status
+    assert "setText(pickBox, primary ? pickText(primary) : '')" in status
+    assert "setAttr(pickBox, 'title', pickBox.textContent || pickTip)" in status
     assert "chosen.length === 1 ? pickText" not in status
     box = _between(
         "  function drawSelectionBox() {", "    const rect = S.drag && S.drag.mode === 'marquee'"
