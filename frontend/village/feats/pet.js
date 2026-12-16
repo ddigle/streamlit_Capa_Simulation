@@ -1,10 +1,12 @@
-// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt)을 보내고 이웃 것을 받아 그린다.
+// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 밥 주기 · 다 자라게 하기 동작을 내보낸다.
+import { nowMs, today } from '../base.js';
 import { OPEN } from '../rules/open.js';
 import { S, V, addPart } from '../state.js';
 import { blockedIn, everyoneHere, onExit } from '../scenes.js';
 import { addPres } from '../net.js';
+import { markDirty } from '../draw.js';
 import { spotsOf } from './sit.js';
-import { decPet, encPet, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
+import { decPa, decPet, encPet, fedToday, feedPet, growPet, isBaby, PET_GROW, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
 import { buildPets, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
 
 // 내가 보내고 그리는 동물 글 — 저장을 읽은 뒤 · 다른 판을 받은 뒤 · 바뀐 때만 짓는다(빈 글이면 동물 없음 · 숨김). 그리는 모습도 이 글을 푼 것이라 이웃 화면과 같다
@@ -16,12 +18,16 @@ const SETTLE = 6;
 // 걷는 장 차례 — 선 장 · 걸음 하나 · 선 장 · 걸음 둘(1초에 아홉 장), 앉아 흔드는 꼬리는 1초에 네 번
 const GAIT = [0, 1, 0, 2];
 let calm = { matches: false };
+// 내가 마지막으로 한 돌봄 동작 — pa 칸 그대로({ i 번호, k: 1 밥 }). 번호는 켤 때의 초에서 이어 세어 다시 열어도 앞 번호와 겹치지 않는다
+let act = null, actN = 0;
 
 // 데리고 다니는 동물이 보일 모습 — 자라기 문(rules/open.js grow)이 닫히면 새끼도 다 자란 모습으로 그리고 보낸다(저장의 g 는 안 고친다)
 function myCode() {
   const pet = S.save && S.save.pet, one = pet && petOf(pet); if (!one) return '';
   return encPet(OPEN.grow ? pet : { ...pet, a: pet.a.map((x, i) => (i === pet.k ? { ...one, g: 1 } : x)) });
 }
+// 지금 데리고 있는 하나 — 없으면 null
+const myOne = () => petOf(S.save && S.save.pet);
 const dirOf = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 1 : 0);
 
 // 발 점이 설 수 있는 칸인가 — 막힌 칸 · 출구 칸은 안 된다
@@ -74,12 +80,31 @@ function list(L, shadows) {
   }
 }
 
+// ---- 동작 — 바퀴 5 의 옷장 · 동물 카드가 부른다 --------------------------------------
+// 동물 모습이 바뀐 뒤(데려옴 · 바꿈 · 숨김 · 옷 · 자람) — 보내고 그릴 글을 다시 짓는다
+export function petChanged() { mine = myCode(); }
+// 오늘 밥을 줄 수 있나 — 밥 문이 열렸고 데리고 있는 동물이 오늘(실제 날) 아직 안 먹었으면
+export function canFeed() { const one = myOne(); return !!OPEN.feed && !!one && !fedToday(one, today()); }
+// 밥 주기 — 오늘 날을 적고(사람이 한 일이라 markDirty) 이웃에게 밥 동작을 한 번 보낸다. 줬으면 참
+export function feedNow() {
+  const one = myOne(); if (!OPEN.feed || !one || !feedPet(one, today())) return false;
+  markDirty(); act = { i: ++actN, k: 1 }; return true;
+}
+// 기다리지 않고 다 자라게 — 새끼의 걸쇠를 세운다(되돌릴 수 없고 공짜). 사람이 누른 것이라 markDirty. 자랐으면 참
+export function growNow() {
+  const one = myOne(); if (!OPEN.grow || !one || !isBaby(one)) return false;
+  growPet(one, one.b + PET_GROW); markDirty(); petChanged(); return true;
+}
+
 // 입구가 저장을 읽고 창을 세운 뒤, 첫 장면에 들고 첫 보냄이 나가기 앞에 한 번 부른다 — 기본 모습을 미리 굽고 보냄 칸과 장면 부품을 건다
 export function petInit() {
   calm = matchMedia('(prefers-reduced-motion: reduce)');
   buildPets(); mine = myCode();
   // 받는 쪽은 꼴만 본다 — 풀리지 않는 글(첫 글자 · ':' · 길이)은 동물 없음. 새끼인지는 주인이 정해 싣은 그대로다
   addPres('pt', { put: () => mine, take: (raw) => (decPet(raw) ? raw : null) });
+  // 돌본 동작 — 한 번도 안 했으면 칸이 없다. 받는 쪽은 모르는 칸 · 모르는 동작이 있으면 통째로 버린다
+  actN = Math.floor(nowMs() / 1000) % 1e9;
+  addPres('pa', { put: () => act, take: decPa });
   addPart({
     at: '*', frame, list,
     // 장면을 옮긴 때 — 앞 장면의 동물을 비운다. 내 새 자리를 알아야 놓으므로 다음 프레임에 곁에 새로 선다

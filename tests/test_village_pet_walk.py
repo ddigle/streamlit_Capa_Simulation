@@ -12,6 +12,8 @@
 - **이웃**: 받은 `pt` 의 동물을 그 사람 곁에 그린다. 글이 없거나 틀리면 동물 없음이다.
 - **문**: 자라기 문(`rules/open.js` 의 grow)을 닫으면 새끼도 다 자란 모습으로 그리고
   보내되 저장은 그대로다.
+- **동작**: 밥 주기(하루 한 번 · `pa` 에 `k: 1`)와 다 자라게 하기(걸쇠 · `pt` 다시 지음)는
+  저장을 고치고 사람이 한 일로 적는다. 문이 닫혔거나 동물이 없으면 아무 일도 없다.
 """
 
 from __future__ import annotations
@@ -165,8 +167,39 @@ _GATE = r"""
   start();
   plant({ k: 0, out: 1, hi: 1, a: [one(), null] });
   const s = run(3), sent = full().pt;
+  const acts = { grow: g.pet.growNow(), feed: [g.pet.canFeed(), g.pet.feedNow()] };
   return { open: g.open.OPEN.grow, sent, saved: S.save.pet.a[0].g, look: R.decPet(sent),
-    shot: which(s[0].spr, sent), baby: which(s[0].spr, R.encPet(S.save.pet)) };
+    shot: which(s[0].spr, sent), baby: which(s[0].spr, R.encPet(S.save.pet)), acts,
+    after: S.save.pet.a[0] };
+"""
+
+_ACTS = r"""
+  const out = {}, P = g.pet;
+  start();
+  const ask = () => ({ can: P.canFeed(), dirty: !!S.dirty, hand: !!S.hand });
+  // 동물이 없으면 아무 일도 없다
+  S.dirty = S.hand = false;
+  out.none = [P.canFeed(), P.feedNow(), P.growNow(), !!S.dirty, 'pa' in full()];
+  // 새끼 강아지 — 밥은 하루 한 번, 보냄 칸 pa 에 밥 동작
+  plant({ k: 0, out: 1, hi: 1, a: [one(), one({ g: 1 })] });
+  S.dirty = S.hand = false; full();
+  const before = ask(), fed = P.feedNow(), pa = g.tick().pa, after = ask();
+  out.feed = { before, fed, pa, after, m: S.save.pet.a[0].m === today, again: P.feedNow(),
+    sentAgain: 'pa' in g.tick() };
+  // 바꾼 고양이는 밥 날이 따로다
+  S.save.pet.k = 1; P.petChanged();
+  const second = [P.canFeed(), P.feedNow()], pa2 = g.tick().pa;
+  out.cat = { second, next: pa2.i === pa.i + 1 && pa2.k === 1 };
+  // 다 자라게 — 새끼면 걸쇠를 세우고 보내는 첫 글자가 다 자란 것으로(다 자랐으면 아무 일 없음)
+  S.save.pet.k = 0; P.petChanged(); full();
+  S.dirty = S.hand = false;
+  const grew = P.growNow(), pt = g.tick().pt;
+  out.grow = { grew, g: S.save.pet.a[0].g, head: pt && pt[0], hand: !!S.hand,
+    again: P.growNow(), shot: which(run(3)[0].spr, pt) };
+  // petChanged — 저장을 손으로 고친 뒤 부르면 보내는 글이 따라온다
+  S.save.pet.a[0].w = 'BBA'; P.petChanged();
+  out.changed = g.tick().pt === R.encPet(S.save.pet);
+  return out;
 """
 
 
@@ -184,6 +217,11 @@ def walk() -> Any:
 @pytest.fixture(scope="module")
 def peers() -> Any:
     return _play(_PEERS, "village pet peers")
+
+
+@pytest.fixture(scope="module")
+def acts() -> Any:
+    return _play(_ACTS, "village pet acts")
 
 
 def test_no_pet_sends_and_draws_nothing_new(walk: Any) -> None:
@@ -275,6 +313,53 @@ def test_a_shut_grow_gate_shows_a_grown_pet(tmp_path: Path) -> None:
     assert got["open"] == 0
     assert got["sent"][0] == "A" and got["look"]["baby"] == 0
     assert got["saved"] == 0
-    assert got["shot"] in ("stand3", "sit3", "stand1", "sit1") and got["baby"] == "?"
+    assert got["shot"] in ("stand1", "sit1") and got["baby"] == "?"
+    assert got["acts"] == {"grow": False, "feed": [True, True]}
+    assert got["after"]["g"] == 0
     opened = _play(_GATE, "village pet grow gate open")
     assert opened["open"] == 1 and opened["sent"][0] == "C" and opened["look"]["baby"] == 1
+    assert opened["acts"]["grow"] is True and opened["after"]["g"] == 1
+
+
+def test_a_shut_feed_gate_feeds_nothing(tmp_path: Path) -> None:
+    """밥 문을 닫은 판 — 줄 수 없고 주어도 아무 일이 없다. 자라기는 그대로 된다."""
+    root = tmp_path / "village"
+    shutil.copytree(GAME_DIR, root)
+    gate = root / "rules" / "open.js"
+    shut, count = re.subn(r"\bfeed: 1", "feed: 0", gate.read_text(encoding="utf-8"))
+    assert count == 1
+    gate.write_text(shut, encoding="utf-8")
+    got = _play(_GATE, "village pet feed gate", root)
+    assert got["acts"] == {"grow": True, "feed": [False, False]}
+    assert got["after"]["m"] == 0 and got["after"]["g"] == 1
+
+
+def test_acts_without_a_pet_do_nothing(acts: Any) -> None:
+    """[줄 수 있나, 밥, 다 자람, 저장 표시, pa 칸]."""
+    assert acts["none"] == [False, False, False, False, False]
+
+
+def test_feeding_is_once_a_day_and_told_once(acts: Any) -> None:
+    """밥은 오늘(실제 날)을 적고 사람이 한 일로 표시한다. 같은 날 둘째는 아무 일 없고 다시
+    보내지도 않는다. 이웃에게는 pa = { i, k: 1 } 한 번."""
+    feed = acts["feed"]
+    assert feed["before"] == {"can": True, "dirty": False, "hand": False}
+    assert feed["fed"] is True
+    assert set(feed["pa"]) == {"i", "k"} and feed["pa"]["k"] == 1
+    assert feed["after"] == {"can": False, "dirty": True, "hand": True}
+    assert feed["m"] is True
+    assert feed["again"] is False and feed["sentAgain"] is False
+
+
+def test_each_pet_has_its_own_meal_day(acts: Any) -> None:
+    assert acts["cat"] == {"second": [True, True], "next": True}
+
+
+def test_growing_now_sets_the_latch_and_the_look(acts: Any) -> None:
+    """새끼 → 다 자람: 걸쇠가 서고 보내는 글의 첫 글자가 바뀌고(C → A) 내 화면도 다 자란
+    모습이다. 이미 다 자랐으면 아무 일 없다."""
+    grow = acts["grow"]
+    assert grow["grew"] is True and grow["g"] == 1 and grow["head"] == "A"
+    assert grow["hand"] is True and grow["again"] is False
+    assert grow["shot"] != "?"
+    assert acts["changed"] is True
