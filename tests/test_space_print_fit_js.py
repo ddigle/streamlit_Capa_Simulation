@@ -139,7 +139,7 @@ def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
 
 def test_the_defaults_and_the_choices_are_one_table() -> None:
     """기본값 · 고를 값은 표 한 곳에 있다. 바꾸면 이 시험도 바뀐다. 장수는 사람이 고르고 기본 한
-    장이며, 최소 글자는 3 ~ 20pt 정수 칸이고 비우면 8pt 부터 3pt 까지 내려가는 자동이다. 영역
+    장이며, 최소 글자는 3 ~ 20pt 정수 칸이고(비우면 자동) 이름마다 8pt 문턱부터 줄여 본다. 영역
     이름표는 늘 8pt(인쇄 물음 보드 답 P3). 용지의 짧은 변에 늘 비우는 자리는 A4 10mm(2026-12-15 요청
     「A4용지 기준 하단 1cm만큼」) · A3 같은 비율 14mm 다. 용지마다 다른 최소 글자는 없다."""
     settings = _run({"settings": [None]})["settings"][0]
@@ -150,12 +150,12 @@ def test_the_defaults_and_the_choices_are_one_table() -> None:
     assert settings["pageCounts"] == [1, 2, 4, 6, 9]
     assert settings["pages"] == 1
     assert settings["minPtRange"] == [3, 20]
-    assert settings["autoPts"] == [8, 7, 6, 5, 4, 3]
+    assert settings["fitPt"] == 8
     assert settings["margins"] == [5, 0]
     assert settings["margin"] == 5
     assert settings["scopes"] == ["floor", "pick"]
     assert settings["scope"] == "floor"
-    assert settings["zonePt"] == 8 and settings["zonePt"] >= max(settings["autoPts"])
+    assert settings["zonePt"] == 8 and settings["zonePt"] >= settings["fitPt"]
     assert settings["missingMax"] == 3
 
 
@@ -416,6 +416,22 @@ def test_an_empty_minimum_gives_every_name_the_biggest_letter_it_can_hold() -> N
         ("prefix", 4),
         None,
     ]
+
+
+def test_a_small_typed_minimum_never_makes_a_bigger_name_smaller() -> None:
+    """최소 글자는 어디까지 줄이나만 정한다 — 작게 적어도 더 큰 글자로 설 이름은 그대로다(한 문턱만
+    보면 한 줄로 드는 작은 글자에서 멈춰, 3 을 적은 쪽이 비운 쪽보다 작아진다). 3 은 비운 것과 같고,
+    6 은 6pt 아래로 설 이름만 빠진다."""
+    units = [*_grid_units(20, 16)]
+    units.append({**units[0], "id": "tiny", "name": "DEMO-LGR-999", "x": 154, "w": 3, "h": 2.2})
+    auto, three, six = (_plan(units, paper="A3", minPt=letter) for letter in (None, 3, 6))
+    assert three == auto
+    letters = {label["id"]: label["pt"] for label in auto["units"]}
+    assert letters["tiny"] < 6 <= min(pt for uid, pt in letters.items() if uid != "tiny")
+    assert six["hidden"] == ["tiny"]
+    assert {label["id"]: label["pt"] for label in six["units"]} == {
+        uid: pt for uid, pt in letters.items() if uid != "tiny"
+    }
 
 
 def test_a_typed_minimum_keeps_every_letter_at_or_above_it_and_leaves_out_the_rest() -> None:

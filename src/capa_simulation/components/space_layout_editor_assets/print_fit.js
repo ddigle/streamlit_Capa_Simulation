@@ -23,9 +23,10 @@ const PRINT_SETTINGS = Object.freeze({
   // 장수 — 고른 수만큼 나눠 찍는다(`printSplit`).
   pageCounts: Object.freeze([1, 2, 4, 6, 9]),
   pages: 1,
-  // 최소 글자(pt, 정수) — 적을 수 있는 처음 · 끝. 비우면(null) 자동이라 이름마다 `autoPts` 의 앞(큰 글자) 문턱부터 본다.
+  // 최소 글자(pt, 정수) — 적을 수 있는 처음 · 끝. 비우면(null) 자동이고 처음 값까지 줄인다. 이름마다 `fitPt` 문턱부터 최소 글자까지 한
+  // 단계씩 내려가며 본다(`printFloors`).
   minPtRange: Object.freeze([3, 20]),
-  autoPts: Object.freeze([8, 7, 6, 5, 4, 3]),
+  fitPt: 8,
   stamp: 14,
   // 눕힌 쪽에서 비울 짧은 변. 어느 쪽에 찍히는지 정해지면 그 하나만 둔다.
   stampSides: Object.freeze(['left', 'right']),
@@ -208,9 +209,12 @@ function printLabelPt(room, lines, mpu, em, maxPt) {
   return Math.floor(Math.min(byW, byH, maxPt) * 2 + 1e-6) / 2
 }
 
-// 이름이 볼 글자 문턱(pt, 큰 것부터) — 적은 최소 글자 하나, 비웠으면(null) 자동 문턱 `autoPts`.
+// 이름이 볼 글자 문턱(pt, 큰 것부터) — `fitPt` 에서 최소 글자까지 1pt 씩. 비웠으면(null) 칸 범위의 처음 값까지, `fitPt` 보다 크게 적었으면
+// 그 값 하나다. 최소 글자는 어디까지 줄이나만 정한다 — 작게 적어도 더 큰 글자로 설 이름을 줄이지 않는다.
 function printFloors(minPt) {
-  return minPt === null ? PRINT_SETTINGS.autoPts : [minPt]
+  const low = minPt === null ? PRINT_SETTINGS.minPtRange[0] : minPt
+  const top = Math.max(PRINT_SETTINGS.fitPt, low)
+  return Array.from({ length: top - low + 1 }, (_, k) => top - k)
 }
 
 // 이름이 설 꼴 — 문턱 floors 를 큰 것부터 내려가며, 그 문턱에 드는 첫 꼴(tries 차례 — `printLabelTries`)이다. 이름마다 따로 내려가
