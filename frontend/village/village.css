@@ -232,6 +232,8 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .wd-view{position:sticky;top:0;z-index:0;width:120px;height:180px;object-fit:contain;image-rendering:pixelated;background:var(--c-leaf);border-radius:12px;box-shadow:inset 0 0 0 3px var(--woodd)}
 .wd-av{clear:both;display:grid;grid-template-columns:120px minmax(0,1fr);gap:0 12px;align-items:start}
 .wd-tabs{margin-top:0}
+/* 입어 보는 칸은 위에 붙는다 — 사서 「사기」 단추가 빠져 칸이 짧아져도 「입어 보기」 가 그 자리에 머물러, 빠르게 거듭 누른 손가락이 입어 보기로 떨어지지 않는다 */
+.wd-av .good{align-content:start}
 @media (max-width:700px){.wd-av{grid-template-columns:minmax(0,1fr)}.wd-view{top:-10px;width:calc(100% - 64px);height:90px;box-shadow:inset 0 0 0 3px var(--woodd),64px 0 0 var(--c-panelTop),0 -6px 0 var(--c-panelTop),64px -6px 0 var(--c-panelTop)}.wd-tabs{margin-top:8px}}
 @media (max-width:380px){.wd-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-height:440px) and (min-width:701px){.wd-view{height:120px}}

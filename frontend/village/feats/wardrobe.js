@@ -46,17 +46,19 @@ const ownsAll = (wear) => readLx(wear).every((n, i) => hasWear(S.save.own, LX[i]
 // 칸의 그림 — 사람 칸(24×36)에서 얹은 것이 보이는 자리 [x, y, w, h] 와 그 상자 크기(두 배). 모자 · 소품 · 머리탈은 머리와 목, 전신탈은 온몸
 const HEAD_SEE = [[2, 0, 20, 23], 46], RACK_SEE = { hat: HEAD_SEE, item: HEAD_SEE, head: HEAD_SEE, suit: [[0, 0, 24, 36], 72] };
 function cut(spr, [x, y, w, h]) { const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(spr, -x, -y); return c; }
-const RACKS = [['hat', '모자', () => true], ['item', '소품', () => true], ['head', '머리탈', () => true], ['suit', '전신탈', () => !!OPEN.suit]];
+// [자리, 제목, 열렸나, 입는 「내 모습」 갈래 id] — 사면 입지 않고 가진 것에만 드므로 산 알림이 입는 갈래(등록한 이름)를 말한다
+const RACKS = [['hat', '모자', () => true, 'hat'], ['item', '소품', () => true, 'item'], ['head', '머리탈', () => true, 'mask'], ['suit', '전신탈', () => !!OPEN.suit, 'mask']];
+const boughtText = (n, tab) => { const t = TABS.find((q) => q.id === tab); return n + ' 샀어요' + (t ? ' — 「내 모습」 의 「' + t.n + '」 에서 입어요' : ''); };
 export function fillWear(box, ctx) {
   const marks = [], look = S.save.look;
-  for (const [slot, name, open] of RACKS) {
+  for (const [slot, name, open, tab] of RACKS) {
     if (ctx.slots && !ctx.slots.includes(slot)) continue;
     const at = LX.indexOf(slot), g = el('div', 'goods');
     WEAR[slot].forEach((w, n) => {
       const own = hasWear(S.save.own, slot, n), cost = ECON.wear[w.id]; if (!n || !(own || open())) return;
       const on = () => readLx(ctx.wear)[at] === n, put = btn('', '', () => { ctx.wear = setWear(ctx.wear, slot, on() ? 0 : n); ctx.paint(); marks.forEach((m) => m()); });
       marks.push(() => { put.textContent = on() ? '벗기' : '입어 보기'; put.classList.toggle('on', on()); put.setAttribute('aria-pressed', String(on())); });
-      const got = twice(['사기', '한 번 더 누르기'], '', () => { if (!buy(cost, () => { S.save.own = addOwn(S.save.own, w.id); })) return; wearNow(); UI.toast(w.n + ' 샀어요'); ctx.upd(); ctx.again(); });
+      const got = twice(['사기', '한 번 더 누르기'], '', () => { if (!buy(cost, () => { S.save.own = addOwn(S.save.own, w.id); })) return; wearNow(); UI.toast(boughtText(w.n, tab)); ctx.upd(); ctx.again(); });
       got.disabled = S.save.coins < cost;
       const [box2, size] = RACK_SEE[slot];
       g.append(card(cut(charSprite(look, 0, 0, 0, setWear('', slot, n)), box2), size, w.n, [own ? '가진 것' : cost.toLocaleString('ko-KR') + '원'], ctx.buy && !own ? [put, got] : [put]));

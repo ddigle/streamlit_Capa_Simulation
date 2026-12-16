@@ -222,6 +222,8 @@ run(async () => {
     cell('꽃핀').childNodes[2].click(); const swap = [view.wear, put.textContent]; cell('꽃핀').childNodes[2].click(); const bare = view.wear;
     const go = cell('리본').childNodes[3]; go.click(); const once = [S.save.coins, S.save.own]; go.click();
     out.wear = { heads: b.querySelectorAll('h3').map((h) => h.textContent), before, worn, swap, bare, once, twice: [S.save.coins, S.save.own, upd, again, toasts()] };
+    // 산 뒤 알림은 입는 자리(「내 모습」 의 갈래)까지 — 머리탈 · 전신탈은 「탈」
+    S.save.coins = 20000; for (const name of ['곰', '펭귄']) { const q = cell(name).childNodes[3]; q.disabled = false; q.click(); q.click(); } out.wear.where = toasts().slice(-2);
     const plain = el('div'); Ward.fillWear(plain, { wear: '', paint() {}, buy: false, upd() {}, again() {} });
     out.wear.plain = plain.querySelectorAll('button').filter((q) => q.textContent === '사기').length; b.remove(); }
 
@@ -345,7 +347,17 @@ def test_the_wear_list_tries_and_buys(seats: dict[str, Any]) -> None:
     assert got["worn"] == ["AAAAAABAAA", "벗기", 1]
     assert (got["swap"], got["bare"]) == (["AAAAAACAAA", "입어 보기"], "")
     assert got["once"] == [1000, ["item_scarf"]]
-    assert got["twice"] == [700, ["item_scarf", "hat_ribbon"], 1, 1, ["리본 샀어요"]]
+    assert got["twice"] == [
+        700,
+        ["item_scarf", "hat_ribbon"],
+        1,
+        1,
+        ["리본 샀어요 — 「내 모습」 의 「모자」 에서 입어요"],
+    ]
+    assert got["where"] == [
+        "곰 샀어요 — 「내 모습」 의 「탈」 에서 입어요",
+        "펭귄 샀어요 — 「내 모습」 의 「탈」 에서 입어요",
+    ]
     assert got["plain"] == 0
 
 

@@ -44,7 +44,7 @@ _SHOP = (
 run(async () => {
   const g = await game(input.root), { S, UI, Shop } = g, out = {};
   const [Wide, Decor, Base] = await Promise.all(['rules/wide.js', 'rules/decor.js', 'base.js'].map((p) => import(input.root + p)));
-  Shop.shopInit();
+  Shop.shopInit(); g.Ward.wardrobeInit(); // 입구처럼 옷장도 건다 — 꾸밈을 산 알림이 옷장의 갈래 이름을 읽는다
   const goods = () => win.querySelectorAll('.good');
   const cell = (name) => goods().find((q) => q.childNodes[1].childNodes[0].textContent === name);
   const say = (name) => { const c = cell(name); if (!c) return null; const b = c.querySelector('button');
@@ -273,7 +273,7 @@ def test_looks_keep_one_preview_and_the_tried_wear(shop: dict[str, Any]) -> None
     assert got["ribbon"] == ["입어 보기"]
     assert got["pin"] == ["벗기", "사기"]
     assert (got["own"], got["coins"], got["mark"]) == (["hat_ribbon"], 700, ["가진 돈 700원"])
-    assert got["toasts"] == ["리본 샀어요"]
+    assert got["toasts"] == ["리본 샀어요 — 「내 모습」 의 「모자」 에서 입어요"]
 
 
 def test_the_bin_stops_at_the_cap(shop: dict[str, Any]) -> None:
