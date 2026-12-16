@@ -1,7 +1,7 @@
 // Purpose: 앱 탭 줄 넘침 표지 — 탭이 더 있는 쪽을 화면 안 탭 줄과 같은 흐림 · 화살표로 말하고(누름은 받지 않음), 굴리거나 폭이 바뀌면 다시 보며, 넘쳐 선 얇은 손잡이의 두께만큼 탭을 낮춰 둘이 겹치지 않는다. 글쇠로 초점이 간 탭은 흐림 밖에 선다.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PageTabs, type TabTexts, type TabView } from './PageTabs.tsx'
+import { PAGE_TAB_START_SLACK_PX, PageTabs, type TabTexts, type TabView } from './PageTabs.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
@@ -88,6 +88,34 @@ describe('앱 탭 줄 넘침 표지', () => {
     expect(strip.dataset['more']).toBeUndefined()
     resize(3 * WIDE)
     expect(strip.dataset['more']).toBe('end')
+  })
+
+  it('마지막 탭이 지금 탭이면 — 줄 끝까지 굴려 첫 탭 왼 여백만 가린 넘침(10px)에는 표지가 없고, 탭이 가려질 만큼(88px) 넘치면 선다', () => {
+    // 브라우저처럼 굴린 위치는 0 ~ 넘친 폭 안이다(목록이 넓어지면 줄어든다).
+    const held = new WeakMap<HTMLElement, number>()
+    const clamp = (list: HTMLElement, value: number) => Math.max(0, Math.min(value, list.scrollWidth - list.clientWidth))
+    Object.defineProperty(HTMLElement.prototype, 'scrollLeft', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return clamp(this, held.get(this) ?? 0)
+      },
+      set(this: HTMLElement, value: number) {
+        held.set(this, clamp(this, value))
+      },
+    })
+    try {
+      const view = render(draw('t3'))
+      const strip = view.getByTestId('capa-shell-tabs')
+      const list = view.getByRole('tablist')
+      resize(4 * WIDE - 10)
+      expect([list.scrollLeft, strip.dataset['more']]).toEqual([10, undefined])
+      expect(PAGE_TAB_START_SLACK_PX).toBeLessThan(5.5 * 14)
+      resize(4 * WIDE - 88)
+      expect([list.scrollLeft, strip.dataset['more']]).toEqual([88, 'start'])
+    } finally {
+      cleanup()
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollLeft')
+    }
   })
 
   it('목록 폭이 바뀌면 지금 탭까지 다시 굴리고, 탭 폭만 바뀌면 굴리지 않는다', () => {

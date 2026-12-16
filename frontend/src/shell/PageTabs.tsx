@@ -54,6 +54,10 @@ export function focusActiveTab(): void {
 /** 탭 메뉴 여럿 닫기 — 「다른 탭 모두 닫기」(누른 탭 · 고정 탭 남음) · 「모두 닫기」(고정 탭 남음). */
 export type CloseManyMode = 'others' | 'all'
 
+/** 줄 시작 쪽을 끝으로 볼 가린 폭 — 첫 탭의 왼 테 1px · 안 여백 0.625rem(8.75px)과 그림 글자 옆 틈(머티리얼 그림 2/24em, 1px 남짓)까지는
+ * 가려도 첫 탭 그림이 잘리지 않는다. 지금 탭을 보이려고 줄 끝까지 굴려도 이 안쪽이면(배율 화면의 소수 위치 포함) 시작 쪽 표지가 첫 탭 그림을 덮지 않는다. */
+export const PAGE_TAB_START_SLACK_PX = 11
+
 /** 그 탭이 가장자리 흐림 밖에 다 보이게 목록만 옆으로 민다. */
 function reveal(list: HTMLElement, key: string): void {
   const item = list.querySelector<HTMLElement>(`[data-tab="${CSS.escape(key)}"]`)
@@ -87,7 +91,7 @@ export function PageTabs(props: {
     const element = list.current
     if (!element) return
     const mark = () => {
-      setMore(moreOf(element))
+      setMore(moreOf(element, PAGE_TAB_START_SLACK_PX))
       setBar(element.offsetHeight - element.clientHeight)
     }
     const fit = () => {
@@ -134,7 +138,7 @@ export function PageTabs(props: {
   return (
     // 글자 언어 ko — 지금 탭 줄 부품 뿌리(page_tabs.html <nav class="capa-tabs" lang="ko">)와 같다(문서는 en).
     <div className="capa-page-tabs" lang="ko" data-more={more || undefined} data-testid="capa-shell-tabs" style={bar ? ({ '--page-tab-bar': `${bar}px` } as CSSProperties) : undefined}>
-      <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list" ref={list} onScroll={(event) => setMore(moreOf(event.currentTarget))}>
+      <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list" ref={list} onScroll={(event) => setMore(moreOf(event.currentTarget, PAGE_TAB_START_SLACK_PX))}>
         {props.tabs.map((tab, index) => (
           <div
             key={tab.key}
