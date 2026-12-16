@@ -346,7 +346,7 @@ def _secret_view(
         assert a.sheet["st"]["shown"] is None or g == "sh"
         room = next(iter(hub.rooms._rooms.values()))
         kept = [room, room.game, hub.rooms.player(room.seats[0]), room.seats[0].session]
-        held = re.sub(r" at 0x[0-9a-f]+", "", repr(kept))
+        held = re.sub(r" at 0x[0-9a-fA-F]+", "", repr(kept))
         texts = a.guest.texts()
         await a.guest.stop()
         return "\n".join([*texts, *polled, json.dumps(hub.snapshot()), held, caplog.text])
