@@ -85,7 +85,7 @@ run(async () => {
   tryOn('반려 · 옷 · 다 자라면 입어요', '스웨터');
   out.shop.knit = [view() === petView({ kind: 0, baby: 0, f: 'BAAAAAA', w: 'DAC' }), pressed('반려 · 모자', '털모자'), pressed('반려 · 옷 · 다 자라면 입어요', '스웨터')];
   tryOn('반려 · 모자', '털모자');
-  out.shop.hatOff = [view() === petView({ kind: 0, baby: 1, f: 'BAAAAAA', w: 'AAC' }), pressed('반려 · 모자', '털모자')];
+  out.shop.hatOff = [view() === petView({ kind: 0, baby: 0, f: 'BAAAAAA', w: 'AAC' }), pressed('반려 · 모자', '털모자')];
   tryOn('모자', '리본');
   out.shop.ribbon = view() === manView('01234', Look.setWear('', 'hat', 1));
   UI.close(); pass(3000);
@@ -181,7 +181,7 @@ def test_the_shop_shows_pet_wear_only_to_a_keeper(wear: dict[str, Any]) -> None:
 
 
 def test_trying_pet_wear_shows_the_pet(wear: dict[str, Any]) -> None:
-    """입어 보면 미리보기가 그 동물이고, 새끼가 옷을 입어 보는 동안은 다 자란 모습 · 사람 것을 입어 보면 다시 사람이다."""
+    """입어 보면 미리보기가 그 동물이고, 새끼도 옷 자리에 입어 보는 것이 있는 동안은 다 자란 모습(모자를 벗어도 옷이 보임) · 사람 것을 입어 보면 다시 사람이다."""
     got = wear["shop"]
     assert got["hat"] == [True, "true"]
     assert got["knit"] == [True, "true", "true"]

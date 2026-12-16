@@ -76,7 +76,7 @@ export function fillWear(box, ctx) {
     const base = { kind: pet.k, baby: OPEN.grow && isBaby(one) ? 1 : 0, f: one.f };
     if (!TRY.has(ctx)) TRY.set(ctx, one.w);
     petRacks(box, ctx, marks, { base, get: () => TRY.get(ctx), head: (j) => '반려 · ' + rackName(j, base.baby),
-      set(w, j) { TRY.set(ctx, w); ctx.pet = { ...base, baby: j === CLOTH && letter(w, j) ? 0 : base.baby, w }; ctx.paint(); } });
+      set(w) { TRY.set(ctx, w); ctx.pet = { ...base, baby: letter(w, CLOTH) ? 0 : base.baby, w }; ctx.paint(); } });
   }
   marks.forEach((m) => m());
 }
@@ -91,13 +91,13 @@ const TRY = new WeakMap();
 // 옷 칸의 작은 그림 — 동물 칸(26×25)에서 두 종류 × 귀 넷 × 꼬리 넷 × 그 자리 옷 넷을 모두 입혀 그림이 닿는 상자(돌려서 잼)와 그림 상자 크기. 새끼는 세 배로 서게 상자를 키운다
 const PET_SEE = [[[3, 1, 23, 23], 54], [[4, 4, 18, 20], 60]];
 // 옷 줄 셋을 box 에 단다 — 칸마다 입어 보기, ctx.buy 가 참이면 안 가진 것에 사기(두 번 눌러). 문(pwear)이 닫히면 이미 가진 것만 남는다.
-// pet = { base 그릴 동물({ kind, baby, f }), get() 입어 보는 옷 글자, set(w, j) 입어 본 뒤(미리보기를 고친다), head(j) 묶음 이름 }. 작은 그림은 그 옷 하나만 입힌 그 동물이고, 옷은 다 자란 몸에
+// pet = { base 그릴 동물({ kind, baby, f }), get() 입어 보는 옷 글자, set(w) 입어 본 뒤(미리보기를 고친다), head(j) 묶음 이름 }. 작은 그림은 그 옷 하나만 입힌 그 동물이고, 옷은 다 자란 몸에
 function petRacks(box, ctx, marks, pet) {
   PRACK.forEach((list, j) => {
     const g = el('div', 'goods');
     list.forEach((w, i) => {
       const n = i + 1, own = S.save.own.includes(w.id), cost = ECON.petWear[w.id]; if (!(own || OPEN.pwear)) return;
-      const on = () => letter(pet.get(), j) === n, put = btn('', '', () => { pet.set(putLetter(pet.get(), j, on() ? 0 : n), j); marks.forEach((m) => m()); });
+      const on = () => letter(pet.get(), j) === n, put = btn('', '', () => { pet.set(putLetter(pet.get(), j, on() ? 0 : n)); marks.forEach((m) => m()); });
       marks.push(() => { put.textContent = on() ? '벗기' : '입어 보기'; put.classList.toggle('on', on()); put.setAttribute('aria-pressed', String(on())); });
       const got = twice(['사기', '한 번 더 누르기'], '', () => { if (!buy(cost, () => { S.save.own = addOwn(S.save.own, w.id); })) return; UI.toast(w.n + ' 샀어요'); ctx.upd(); ctx.again(); });
       got.disabled = S.save.coins < cost;
@@ -287,10 +287,10 @@ function fillPet(box, ctx) {
     box.append(row);
   }
   fillPetRows(box, ctx, d);
-  // 옷 — 입어 보면 미리보기에 서고(새끼가 옷을 고르는 동안은 다 자란 모습), 「이대로 하기」 는 가진 것만 적는다. 사는 곳은 가게 「꾸밈」 이다
+  // 옷 — 입어 보면 미리보기에 서고(새끼도 옷 자리에 고른 것이 있으면 다 자란 모습 — 모자 · 목만 바꿔도 옷이 보이게), 「이대로 하기」 는 가진 것만 적는다. 사는 곳은 가게 「꾸밈」 이다
   const marks = [], baby = petLookOf(d, d.sel).baby;
   petRacks(box, ctx, marks, { base: { kind: d.sel, baby, f: q.f }, get: () => q.w, head: (j) => rackName(j, baby),
-    set(w, j) { q.w = w; ctx.pet = petLookOf(d, d.sel); if (j === CLOTH && letter(w, j)) ctx.pet.baby = 0; ctx.paint(); } });
+    set(w) { q.w = w; ctx.pet = petLookOf(d, d.sel); if (letter(w, CLOTH)) ctx.pet.baby = 0; ctx.paint(); } });
   marks.forEach((m) => m());
 }
 // 「아무렇게나」 — 데려온 동물이면 생김새 여섯 줄을, 아직이면 이름(동물이 하나도 없으면 종류도)을 고른다
