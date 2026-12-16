@@ -17,7 +17,8 @@ import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
 import { growDay } from './rules/farm.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
-import { sendFarm, sendHouse } from './rules/wide.js';
+import { joinSave, sendFarm, sendHouse, splitSave } from './rules/wide.js';
+import { herdDays } from './rules/herd.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
 import { SWING } from './rules/pose.js';
 import { stampSaved, stampTick } from './feats/stamp.js';
@@ -345,9 +346,9 @@ function stepFx(dt) {
 // 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다. 판정은 rules/save.js(saveStep · pullStep)
 export function loadSave() {
   const held = S.srv ? bridgeCall(() => S.srv.read(), null) : null;
-  if (held) { S.save = fixSave(held); if (daysAhead(held, today())) markQuiet(); return false; }
+  if (held) { S.save = joinSave(fixSave(held), dayNow()); if (daysAhead(held, today())) markQuiet(); return false; }
   const o = S.saveKey ? openSave((k) => store.get(k), S.saveKey) : { from: 'none', save: fixSave(null), gen: 0 };
-  S.save = o.save; S.saveGen = o.gen; if (o.ahead) markQuiet();
+  S.save = joinSave(o.save, dayNow()); S.saveGen = o.gen; if (o.ahead) markQuiet();
   if (o.from === 'v1' || (S.srv && o.from === 'v2')) markDirty();
   if (S.srv && S.name && o.from === 'none') S.save.look = lookFrom(S.name);
   return o.from === 'none';
@@ -355,12 +356,13 @@ export function loadSave() {
 // 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
 function storedSave() { return parseSave(store.get(SAVE_PREFIX + S.saveKey), 2); }
 export const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
-// 들고 있는 가구는 저장할 때 제자리(또는 창고)에 있는 것으로 친다 — 화면을 닫아도 잃지 않게
+// 적을 판 — 들고 있는 가구는 제자리(또는 창고)에 있는 것으로 치고(화면을 닫아도 잃지 않게), 넓힌 밭 · 집은 앞 판이 아는 몫과 나머지로 나눈다. 읽을 때는 거꾸로
+// 붙인다(rules/wide.js 의 splitSave · joinSave)
 function saveView() {
-  const h = S.deco.hold; if (!h) return S.save;
+  const h = S.deco.hold; if (!h) return splitSave(S.save);
   const c = JSON.parse(JSON.stringify(S.save));
   if (h.from === 'room') c.house.items.push(h.orig); else c.inv[h.t] = (c.inv[h.t] || 0) + 1;
-  return c;
+  return splitSave(c);
 }
 // 2초 저장 · 숨음 · pagehide 가 모두 여기로 온다. 밀린 창은 쓰지 않고 손댄 표시를 남긴다(다시 들어오면 그때 쓴다 — 그사이 다른 창이 썼으면
 // gen 비교가 막는다). 64KB 를 넘는 판도 쓰지 않고 손댄 표시를 남긴다 — 알림은 넘을 때 한 번(줄어 다시 쓰면 다음에 넘을 때 또)
@@ -388,8 +390,8 @@ function sendSave() {
 // 열린 창은 닫는다(창이 쥔 옛 값으로 다시 쓰지 않게). 표시 · 부호 · 부딪힘만 다시 짓고 손댄 표시는 남기지 않는다 — 두 창이 다시 읽고 쓰기를 주고받지 않게
 const OTHER_WINDOW = '다른 창에서 바뀐 것을 불러왔어요';
 function takeSave(raw, note) {
-  S.save = fixSave(raw); S.saveGen = genOf(raw); S.dirty = false; S.hand = false; S.deco.hold = null;
-  encSave(); tellAll('taken'); if (S.owner === S.sid) restage();
+  S.save = joinSave(fixSave(raw), dayNow()); S.saveGen = genOf(raw); S.dirty = false; S.hand = false; S.deco.hold = null;
+  growHerd(dayNow()); encSave(); tellAll('taken'); if (S.owner === S.sid) restage();
   if (UI.modalOpen()) UI.close();
   if (daysAhead(raw, today())) markQuiet(); stampSaved();
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true; dmSaved();
@@ -424,12 +426,14 @@ export function encSave() {
 }
 export function farmChanged() { encSave(); markDirty(); }
 export function houseChanged() { encSave(); if (S.scene === SC.h && S.owner === S.sid) { solidHouse(); unstick(); } markDirty(); }
-// 날 넘김 — 밭이 자란 뒤 부품에 한 번. 0.5초마다 불리므로 알린 날을 쥐고 달라진 때만 알린다(시계가 뒤로 간 날도)
+// 날 넘김 — 밭 · 가축이 자란 뒤 부품에 한 번. 0.5초마다 불리므로 알린 날을 쥐고 달라진 때만 알린다(시계가 뒤로 간 날도)
 let dayTold = null;
 export function checkDay() {
-  const d = dayNow(); growFarm(d);
+  const d = dayNow(); growFarm(d); growHerd(d);
   if (d !== dayTold) { const was = dayTold; dayTold = d; tellAll('day', d, was); }
 }
+// 가축도 오늘까지 센다 — 사람이 손댄 것이 아니다(열어만 둔 PC 가 다른 PC 의 농장을 덮지 않게)
+function growHerd(d) { if (S.save.herd && herdDays(S.save.herd, d)) markQuiet(); }
 function growFarm(d) {
   const f = S.save.farm;
   if (d < f.day) { f.day = d; markQuiet(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다

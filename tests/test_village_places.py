@@ -11,6 +11,8 @@
   방 끝 칸 · 새 벽지 · 새 가구가 이웃 화면에 그대로 선다.
 - **부품**(`addPart`): 가짜 부품으로 부르는 자리와 차례를 모두 본다 — 그리기 · 덧땅 · 누르기 ·
   글쇠 · 날 넘김. 농장의 앉는 자리와 사람의 차림 글자도 같은 길로 화면에 닿는다.
+- **저장**: 넓힌 판을 열고 고쳐 쓰고 다른 곳의 판을 받아도, 적힌 글의 옛 자리에는 앞 판이 아는
+  몫만 남고 게임 안에서는 한 밭 · 한 집이다. 가축은 오늘까지 세되 사람이 손댄 것으로 치지 않는다.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ FILES = {
     "herd": "rules/herd.js",
     "decor": "rules/decor.js",
     "wide": "rules/wide.js",
+    "saves": "rules/save.js",
     "pose": "rules/pose.js",
     "look": "rules/look.js",
 }
@@ -974,3 +977,150 @@ def test_what_one_wears_shows_and_counts(people: Any) -> None:
     assert plain["emo"] - hat["emo"] == hat["up"] - plain["up"]
     assert plain["cards"] == hat["cards"] == ["me"]
     assert people["pal"] == [True, ["p-pal"]] and people["bare"] is True
+
+
+# ---- 저장: 나눠 적고 붙여 읽기 -----------------------------------------------------------
+
+_SAVES = (
+    _SPIES
+    + r"""
+  const { wide: W, house: Ho, farm: Fa, saves: Sv } = g, out = {}, D = 700;
+  const shelf = new Map(), KEY = Sv.SAVE_PREFIX + 'keykeykey', { store } = St;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (k) => shelf.get(k) ?? null, setItem: (k, v) => { shelf.set(k, v); } } });
+  store.ok = true; S.saveKey = 'keykeykey'; clock(D, 12);
+  const flags = () => [S.dirty, S.hand], clean = () => { S.dirty = S.hand = false; };
+  const rows = (h) => h.items.map((it) => [it.t, it.x, it.y, it.r].join()).sort().join(' ');
+  const same = (a, b) => a.farm.z === b.farm.z &&
+    JSON.stringify(a.farm.t) === JSON.stringify(b.farm.t)
+    && ['z', 'w', 'f'].every((k) => a.house[k] === b.house[k]) && rows(a.house) === rows(b.house);
+  // 게임 안 꼴의 2단계 판 — 새 벽지 · 새 바닥 · 새 가구, 방 끝의 화분, 밭 끝 칸까지
+  const big = () => {
+    const sv = g.save(2, { v: 2 }); sv.farm.day = D;
+    sv.farm.t = sv.farm.t.map((_, i) => (i % 7 ? 0 : Fa.mkTile(1, 0, i % 3, 1)));
+    sv.farm.t[143] = Fa.mkTile(1, 0, 2, 3);
+    sv.house = { z: 2, w: 6, f: 5, items: [{ t: 'bed', x: 1, y: 2, r: 0 },
+      { t: Ho.FURN_ALL[20].id, x: 12, y: 5, r: 0 }, { t: 'plant', x: 18, y: 9, r: 1 }] };
+    return sv;
+  };
+  // 적힌 판의 꼴 — 옛 자리의 밭 칸 수 · 벽지 · 바닥과 나머지 자리
+  const shape = (sv) => [sv.farm.z, sv.farm.t.length, sv.house.w < 4 && sv.house.f < 4,
+    sv.wide && sv.wide.farm ? sv.wide.farm.t.length : 0, !!(sv.wide && sv.wide.house)];
+  const text = (sv, gen) => JSON.stringify({ ...W.splitSave(sv), gen });
+  // 열기 — 나눠 적힌 판이 한 밭 · 한 집으로 서고, 그대로 다시 적으면 같은 꼴이다
+  shelf.set(KEY, text(big(), 5)); const fresh = Dr.loadSave();
+  out.open = [fresh, same(S.save, big()), 'wide' in S.save, flags()];
+  Dr.encSave(); Dr.farmChanged(); Dr.writeSave(); const kept = JSON.parse(shelf.get(KEY));
+  out.kept = [shape(kept), same(W.joinSave(Sv.fixSave(kept), D), big()), kept.gen, flags()];
+  // 넓힌 자리의 화분을 든 채 적음 — 제자리에 있는 것으로 친다
+  Sc.enter('h:me', null, null, 1); S.deco.on = true;
+  g.deco.decoClick(18, 9, [18 * 16 + 8, 9 * 16 + 8]); const held = S.deco.hold && S.deco.hold.t;
+  Dr.writeSave(); out.held = [held, same(W.joinSave(Sv.fixSave(JSON.parse(shelf.get(KEY))), D),
+    big())];
+  g.deco.cancelHold(); S.deco.on = false;
+  // 서버로 — 다리가 받는 판도 같은 꼴이다
+  const sentOff = []; let load = null;
+  S.srv = { first: () => false, onLoad: (f) => { load = f; }, onLast() {}, read: () => null,
+    write: (sv, hand) => { sentOff.push([JSON.parse(JSON.stringify(sv)), hand]); return true; } };
+  Dr.markDirty(); Dr.writeSave();
+  out.server = [shape(sentOff[0][0]), same(W.joinSave(Sv.fixSave(sentOff[0][0]), D), big()),
+    sentOff[0][1]];
+  S.srv.read = () => JSON.parse(text(big(), 7)); S.save = null; Dr.loadSave();
+  out.read = [same(S.save, big()), flags()];
+  // 놀다가 넓힘 — 처음 크기로 연 판의 단계를 올리고 새 벽지를 바른다. 두 길 모두 나눠 적힌다
+  const small = g.save(0, { v: 2 }); small.farm.day = D; Sc.enter('v', 38, 11, 2);
+  for (const srv of [null, S.srv]) {
+    S.srv = null; S.saveGen = 0; shelf.set(KEY, text(small, 9)); Dr.loadSave(); S.srv = srv;
+    const plain = JSON.stringify(W.splitSave(S.save)) === JSON.stringify(S.save);
+    S.save.farm.t = W.widenField(S.save.farm.t, 0, 1); S.save.farm.z = 1; Dr.farmChanged();
+    S.save.house.z = 2; S.save.house.w = 7; Dr.houseChanged(); sentOff.length = 0; Dr.writeSave();
+    (out.grown = out.grown || []).push([plain,
+      shape(srv ? sentOff[0][0] : JSON.parse(shelf.get(KEY)))]);
+  }
+  // 처음 크기의 농장 · 집에 선 채 다른 곳에서 넓히고 꾸민 판이 온다 — 화면과 막힌 칸이 새 판의
+  // 것이다
+  fill.land = (o) => { for (const i of S.save.farm.deco.shut || []) o.solid.add(i); };
+  Dr.watchSave(); const there = big(); there.farm.deco = { shut: [12 * 36 + 6, 20 * 36 + 33] };
+  const come = (key, x, y) => {
+    S.save = W.joinSave(Sv.fixSave(JSON.parse(text(small, 1))), D); Dr.encSave(); clean();
+    Sc.enter(key, 1, 10, 3); g.stand(x, y); const was = [S.scene.w, S.scene.h];
+    load(JSON.parse(text(there, 2))); const at = Sc.meTile();
+    return { was, size: [S.scene.w, S.scene.h], fits: same(S.save, there), me: at, flags: flags(),
+      stuck: Sc.blocked(...at) };
+  };
+  out.farmCame = { ...come('f:me', 6, 12), shut: [[6, 12], [33, 20],
+    [4, 12]].map((t) => Sc.blocked(...t)) };
+  out.homeCame = { ...come('h:me', 5, 7), shut: [[18, 9], [1, 2],
+    [8, 2]].map((t) => Sc.blocked(...t)) };
+  fill = {};
+  // 가축 — 날이 바뀐 만큼 세고(새끼가 자람), 손댄 것은 아니다. 같은 날이면 아무 일도 없다
+  const herd = (day) => ({ day, feed: 5, list: [[0, 3, 0, 0]], goods: [0, 0, 0] });
+  Sc.enter('v', 38, 11, 2); S.save = W.joinSave(Sv.fixSave({ ...small, herd: herd(D - 2) }), D);
+  clean();
+  clock(D, 13); Dr.checkDay(); out.herd = [S.save.herd.day - D, S.save.herd.list[0][1], flags()];
+  clean(); Dr.checkDay(); out.herdAgain = [S.save.herd.list[0][1], flags()];
+  clock(D + 1, 13); let atDay = null; fill.day = () => { atDay = S.save.herd.list[0][1]; };
+  S.save.farm.day = D + 1; Dr.checkDay(); out.herdNext = [atDay, flags()];
+  // 받은 판의 가축도 부품이 듣기 앞에 오늘까지
+  let told2 = null; fill.taken = () => { told2 = [S.save.herd.day - D, S.save.herd.list[0][1]]; };
+  load({ ...JSON.parse(text({ ...small, farm: { ...small.farm, day: D + 1 } }, 3)),
+    herd: herd(D - 1) });
+  out.herdCame = [told2, flags()];
+  load({ ...JSON.parse(text({ ...small, farm: { ...small.farm, day: D + 1 } }, 4)),
+    herd: herd(D + 1) });
+  out.herdSame = [told2, flags()]; delete S.save.herd; clean(); clock(D + 2, 13);
+  S.save.farm.day = D + 2; fill = {}; Dr.checkDay(); out.noHerd = [!!S.save.herd, flags()];
+  return out;
+"""
+)
+
+
+@pytest.fixture(scope="module")
+def saves() -> Any:
+    return _play(_SAVES, "village wide saves")
+
+
+# [밭 단계, 옛 자리의 밭 칸 수, 옛 자리의 벽지 · 바닥이 앞 판의 번호인가, 나머지 칸 수, 나머지 집]
+_SPLIT = [2, 84, True, 60, True]
+
+
+def test_a_wide_save_opens_whole_and_is_written_apart(saves: Any) -> None:
+    """나눠 적힌 판을 열면 144칸 밭과 새 벽지 · 새 가구의 한 집이고, 고쳐 적어도 옛 자리에는 앞 판이
+    아는 몫만 있다. 여는 것만으로는 손댄 표시가 안 선다."""
+    assert saves["open"] == [False, True, False, [False, False]]
+    shape, whole, gen, flags = saves["kept"]
+    assert (shape, whole, gen, flags[0]) == (_SPLIT, True, 6, False)
+    assert saves["held"] == ["plant", True]
+
+
+def test_the_server_gets_the_same_shape(saves: Any) -> None:
+    assert saves["server"] == [_SPLIT, True, True]
+    assert saves["read"] == [True, [False, False]]
+
+
+def test_growing_in_play_is_written_apart(saves: Any) -> None:
+    """처음 크기의 판은 나눌 것이 없어 한 글자도 안 바뀌고, 놀다가 넓히고 새 벽지를 바르면
+    브라우저에도 서버에도 나눠 적힌다."""
+    assert saves["grown"] == [[True, [1, 84, True, 28, True]]] * 2
+
+
+def test_a_wider_save_from_elsewhere_fits_the_place(saves: Any) -> None:
+    """처음 크기에 선 채 2단계 판이 오면 — 장면 크기 · 막힌 칸이 새 판의 것이고, 막힌 칸에 서 있던
+    나는 비켜 선다. 앞 판의 막힌 칸은 남지 않는다."""
+    farm, home = saves["farmCame"], saves["homeCame"]
+    assert (farm["was"], farm["size"], farm["fits"]) == ([28, 20], [36, 24], True)
+    assert farm["shut"] == [True, True, False] and farm["me"] != [6, 12] and not farm["stuck"]
+    assert (home["was"], home["size"], home["fits"]) == ([12, 9], [20, 11], True)
+    assert home["shut"] == [True, True, False] and not home["stuck"]
+    assert farm["flags"] == home["flags"] == [False, False]
+
+
+def test_the_herd_is_counted_up_to_today(saves: Any) -> None:
+    """이틀 밀린 병아리가 이틀 자라고, 부품은 다 센 뒤에 듣는다. 적을 것은 생기지만 사람이 손댄
+    것이 아니다. 같은 날이면 다시 세지 않고, 가축이 없으면 아무 일도 없다."""
+    assert saves["herd"] == [0, 5, [True, False]]
+    assert saves["herdAgain"] == [5, [False, False]]
+    assert saves["herdNext"] == [6, [True, False]]
+    assert saves["herdCame"] == [[1, 5], [True, False]]
+    assert saves["herdSame"] == [[1, 3], [False, False]]
+    assert saves["noHerd"] == [False, [False, False]]
