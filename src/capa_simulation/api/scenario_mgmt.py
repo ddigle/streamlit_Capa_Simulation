@@ -489,6 +489,7 @@ def list_payload(
 def screen_texts() -> dict[str, Any]:
     """화면 글 — 지금 화면 상수 그대로(결정 4). 상수가 없는 단추 글은 화면 조각의 글을 옮겨 적고
     시험이 그 글이 조각 원문에 있는지 맞댄다(`tests/test_web_scenario_mgmt.py`)."""
+    from capa_simulation.api.react_words import ARCHIVE_RESTORE_LABEL
     from capa_simulation.api.scenario_derive import derive_texts
     from capa_simulation.components import scenario_management as sm
     from capa_simulation.components.scenario_input_check import (
@@ -511,7 +512,7 @@ def screen_texts() -> dict[str, Any]:
         "archive_lock_help": sm.ARCHIVE_LOCK_HELP,
         "delete_lock_help": sm.DELETE_LOCK_HELP,
         "delete_run": sm.DELETE_BUTTON_LABEL,
-        "restore": "되살리기",
+        "restore": ARCHIVE_RESTORE_LABEL,
         "archived_label": "보관본",
         "archived_empty": "보관된 시나리오가 없습니다.",
         "list_empty": "저장된 시나리오가 없습니다.",
@@ -573,6 +574,7 @@ def screen_texts() -> dict[str, Any]:
 def page_alerts(repository: DuckDBScenarioRepository, *, active_count: int) -> list[dict[str, Any]]:
     """탭 머리 상태 알림 — 공식버전 없음(`SC-01`, 지금 화면 `_report_missing_official` 와 같은
     갈래)."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.page_bootstrap import missing_official_note
 
     official = repository.latest_official_release()
@@ -584,6 +586,10 @@ def page_alerts(repository: DuckDBScenarioRepository, *, active_count: int) -> l
             missing = "archived_only" if listed else "empty"
     note = dict(missing_official_note(missing))
     note["page"], note["href"] = TITLE, "scenario_management"
+    # 보관본만 남은 갈래의 글은 지금 앱과 함께 쓴다 — 보관함 단추를 새 화면 이름으로.
+    for part in ("short", "full"):
+        if part in note:
+            note[part] = react_words(str(note[part]))
     return [note]
 
 
@@ -1018,6 +1024,7 @@ def archive_route(request: Request, body: Mapping[str, Any]) -> Response:
 
 def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
     """보관함 「되살리기」(`POST /scenario-mgmt/restore {scenario_id}`)."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import ARCHIVED_GONE_MESSAGE
     from capa_simulation.services.korean_particle import object_particle
@@ -1033,12 +1040,12 @@ def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
         None,
     )
     if summary is None:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE)
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE))
     try:
         repository.restore_scenario(scenario_id)
         tab_wrote()
     except KeyError as error:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE) from error
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE)) from error
     _after_archive()
     name = summary.scenario_name
     message = f"{literal_markdown(name)}{object_particle(name)} 되살렸습니다."
@@ -1048,6 +1055,7 @@ def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
 def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
     """보관함 「영구 삭제 실행」(`POST /scenario-mgmt/delete {scenario_id, typed}`) — 이름을 그대로
     적어야 연다(지금 `_render_delete`). 보관본만 지운다."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import ARCHIVED_GONE_MESSAGE
     from capa_simulation.services.korean_particle import object_particle
@@ -1064,7 +1072,7 @@ def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
         None,
     )
     if summary is None:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE)
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE))
     if typed.strip() != summary.scenario_name:
         from capa_simulation.components.scenario_management import DELETE_LOCK_HELP
 
@@ -1073,7 +1081,7 @@ def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
         repository.delete_scenario(scenario_id)
         tab_wrote()
     except KeyError as error:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE) from error
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE)) from error
     _after_archive()
     name = summary.scenario_name
     message = f"{literal_markdown(name)}{object_particle(name)} 영구 삭제했습니다."

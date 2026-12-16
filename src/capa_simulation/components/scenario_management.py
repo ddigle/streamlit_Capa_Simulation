@@ -10,7 +10,7 @@
   돈다.
 - 오른쪽 칸 다섯: 상세(그 시나리오의 리비전 표 · 값 줄 · 불러오기 · 공식으로 지정… · 보관…) · 점검
   (고른 리비전의 계산에서 빠진 행 묶음 — `components/scenario_input_check.py`) · 저장 전 변경(수
-  넷 · 옛 값 → 새 값 · 줄 되돌리기 · 모두 버리기 · 변경 저장) · 공식 이력 · 보관함(되살리기 · 영구
+  넷 · 옛 값 → 새 값 · 줄 되돌리기 · 모두 버리기 · 변경 저장) · 공식 이력 · 보관함(되돌리기 · 영구
   삭제).
 
 고침은 행 id 로 세션 초안에 둔다(`services/scenario_list_edits.ListDraft`) — 다른 시나리오를 열어도
@@ -289,7 +289,7 @@ ARCHIVE_CONFIRM_KEY = "scenario_list_archive_confirm"
 # (`official_confirm_key`).
 OFFICIAL_CONFIRM_KEY = "scenario_list_official_virtual_confirm"
 ARCHIVED_SELECT_KEY = "scenario_list_archived_id"
-# 보관함 「되살리기」·「영구 삭제 실행」 의 출발점 대조 저장 이름(`write_guard.save_once` — 출발점은
+# 보관함 「되돌리기」·「영구 삭제 실행」 의 출발점 대조 저장 이름(`write_guard.save_once` — 출발점은
 # 그 보관본 id). 겹쳐 온 둘째 누름은 저장소에 다시 가지 않고 첫 결과로 뒷정리·알림을 잇는다.
 ARCHIVED_RESTORE_SAVE_NAME = "scenario_archived_restore"
 ARCHIVED_DELETE_SAVE_NAME = "scenario_archived_delete"
@@ -297,7 +297,7 @@ ARCHIVED_DELETE_SAVE_NAME = "scenario_archived_delete"
 ARCHIVE_SAVE_NAME = "scenario_archive"
 # 고른 보관본이 그 사이 보관함에서 빠진 회차의 누름에 내는 알림 — 아무것도 쓰지 않는다.
 ARCHIVED_GONE_MESSAGE = (
-    "고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 되살렸거나 영구 "
+    "고른 보관본이 그 사이 보관함에서 빠져 아무것도 바꾸지 않았습니다 — 목록으로 되돌렸거나 영구 "
     "삭제했습니다. 지금 고른 보관본을 확인한 뒤 다시 누르세요."
 )
 # 고른 시나리오가 그 사이 목록에서 빠진 회차의 「보관 실행」 에 내는 알림 — 아무것도 쓰지 않는다.
@@ -446,7 +446,7 @@ def render_scenario_management(
     # 맨 위 알림 **앞에서** 접고 맞춘다 — 사라진 고침의 알림이 그 회차에 뜬다.
     view = _settle_list_draft(repository, scenarios) if list_mode else None
     # 알림은 늘 서 있는 한 칸 안에 그린다(AGENTS 9장 「key 가 있어도 자리는 고정한다」). 형제
-    # 자리에 바로 그리면 알림이 생기는 회차에 그 아래가 한 칸 밀린다 — 보관함의 「되살리기」·
+    # 자리에 바로 그리면 알림이 생기는 회차에 그 아래가 한 칸 밀린다 — 보관함의 「되돌리기」·
     # 「영구 삭제」는 본문에서 `st.rerun()` 으로 회차를 끊으므로, 끊긴 회차의 key 있는 보관함
     # 상자가 옛 자리에 흐린 사본으로 남아 모드를 바꿔도 새로고침 전까지 따라왔다(2026-10-22 사본
     # 앱 이분 탐색 — 알림을 빼거나 상자 key 를 빼거나 되돌리기를 콜백으로 바꾸면 각각 사라졌다).
@@ -555,7 +555,7 @@ def _report_missing_official(
     탭이면 알리지 않고 읽지도 않는다. 표지는 불러온 리비전 없이 멈춘 계산 화면과 한 벌이다
     (`page_bootstrap.missing_official_note` — 어느 화면이 내도 Alarm 줄 하나).
 
-    시나리오가 보관본만 남았으면 목록에 고를 것이 없다 — 그 상태만 글을 갈라 보관함의 「되살리기」
+    시나리오가 보관본만 남았으면 목록에 고를 것이 없다 — 그 상태만 글을 갈라 보관함의 「되돌리기」
     를 가리킨다(검수 보드 st-sc01 — 작은 결정 a8 과 같은 꼴). 시나리오가 하나도 없으면(보관본도
     없음 — 빈 디스크로 뜬 운영 서버) 「DB 등록」 을 가리킨다(2026-11-14 물음 보드 seed (nopub) —
     계산 화면의 `page_bootstrap.no_revision_message` 와 같은 판정). 그 판정의 보관본 읽기는
@@ -988,7 +988,7 @@ def _render_list_scope(*, database_path: str, counting: bool, badge: DeltaGenera
     앱 전체 회차는 탭 머리가 맞춘 재료(`_HANDOFF`)를 쓰고, 구역 회차는 다시 맞춘다. 구역 회차의
     인자는 마지막 앱 전체 회차의 것이다 — `counting`(이 탭이 열렸는가)은 탭을 바꾸는 앱 전체 회차만
     바꾸고, `badge` 는 알약을 쓸 바깥 칸이다. 「시나리오 작업」 단추들의 본문 `st.rerun()`(보관 ·
-    되살리기 · 영구 삭제)은 앱 전체 회차다.
+    되돌리기 · 영구 삭제)은 앱 전체 회차다.
 
     구역 회차는 `app.py` 의 실행 핀 밖에서 돌므로 본문이 DB 핀(`pinned_connections`)을 스스로
     잡는다 — 그 회차의 읽기(목록 · 공식 이력 · 리비전 …)가 인스턴스 하나를 나눠 쓴다. 앱 전체
@@ -2092,7 +2092,7 @@ def _render_archive(repository: DuckDBScenarioRepository, summary: ScenarioSumma
     notices = notice_marks()
     settle_draft = _draft_settler(repository, summary.scenario_id)
     try:
-        # 보관함 「되살리기」·「영구 삭제 실행」 과 같다 — 첫 쓰기 전 목록을 그린 겹친 둘째 누름은
+        # 보관함 「되돌리기」·「영구 삭제 실행」 과 같다 — 첫 쓰기 전 목록을 그린 겹친 둘째 누름은
         # 저장소에 다시 가지 않는다(가면 이미 보관한 시나리오라 날 KeyError 가 선다).
         save_once(
             ARCHIVE_SAVE_NAME,
@@ -2129,7 +2129,7 @@ def _render_archive(repository: DuckDBScenarioRepository, summary: ScenarioSumma
 def _draft_settler(
     repository: DuckDBScenarioRepository, gone_scenario: str | None = None
 ) -> Callable[[], None]:
-    """이 세션의 보관 · 되살리기 · 영구 삭제 뒤 초안을 맞추는 함수 — **쓰기 전에** 부른다.
+    """이 세션의 보관 · 되돌리기 · 영구 삭제 뒤 초안을 맞추는 함수 — **쓰기 전에** 부른다.
 
     리비전 고침은 소속이 없어 그 시나리오의 리비전 id 를 쓰기 전에 읽어 둔다(쓴 뒤면 다음 회차
     맞추기가 「사라진 고침」 으로 세어 알린다 — 이 세션이 한 일은 알리지 않는다). 순서 고침이
@@ -2161,7 +2161,7 @@ def _draft_settler(
 
 
 def _render_archived_scenarios(repository: DuckDBScenarioRepository) -> None:
-    """「보관함」 칸. 되살리기와 영구 삭제가 여기 모인다."""
+    """「보관함」 칸. 되돌리기와 영구 삭제가 여기 모인다."""
     archived = [
         scenario
         for scenario in repository.list_scenarios(include_archived=True)
@@ -2171,12 +2171,12 @@ def _render_archived_scenarios(repository: DuckDBScenarioRepository) -> None:
         st.caption("보관된 시나리오가 없습니다.")
         return
     by_id = {scenario.scenario_id: scenario for scenario in archived}
-    # 되살리거나 지운 보관본은 선택지에서 빠진다. 그 선택을 지우기만 하면 서버는 첫 보관본을
-    # 쓰는데 브라우저는 처리한 이름을 계속 보여, 다음 「되살리기」 가 보이지 않는 시나리오에
+    # 되돌리거나 지운 보관본은 선택지에서 빠진다. 그 선택을 지우기만 하면 서버는 첫 보관본을
+    # 쓰는데 브라우저는 처리한 이름을 계속 보여, 다음 「되돌리기」 가 보이지 않는 시나리오에
     # 걸린다. 매 회차 지금 선택지로 다시 적어 브라우저도 새 글자를 받게 한다. 고른 보관본이 빠져
-    # 첫 보관본으로 바꾼 회차(와 그 창 안)의 「되살리기」 는 바꾼 보관본에 걸지 않는다 — 빠른 두
-    # 번 누름의 둘째나 남이 먼저 되살린 보관본에서 누른 것이 고르지 않은 보관본까지
-    # 되살렸다(2026-10-27 E2E). 영구 삭제는 바꾼 보관본의 이름을 적어야 열려 그 꼴이 없다.
+    # 첫 보관본으로 바꾼 회차(와 그 창 안)의 「되돌리기」 는 바꾼 보관본에 걸지 않는다 — 빠른 두
+    # 번 누름의 둘째나 남이 먼저 되돌린 보관본에서 누른 것이 고르지 않은 보관본까지
+    # 되돌렸다(2026-10-27 E2E). 영구 삭제는 바꾼 보관본의 이름을 적어야 열려 그 꼴이 없다.
     choice = prune_named_choice(
         ARCHIVED_SELECT_KEY,
         {scenario_id: item.scenario_name for scenario_id, item in by_id.items()},
@@ -2191,14 +2191,14 @@ def _render_archived_scenarios(repository: DuckDBScenarioRepository) -> None:
         key=ARCHIVED_SELECT_KEY,
     )
     summary = by_id[selected_id]
-    # 되살리기는 실무자부터, 영구 삭제는 관리자부터다 — 아래 등급은 보관본 목록만 본다(설계 규칙
+    # 되돌리기는 실무자부터, 영구 삭제는 관리자부터다 — 아래 등급은 보관본 목록만 본다(설계 규칙
     # UI-INP-07 예외).
     if not viewer_can("scenario.archive"):
         return
     restore_column, _ = st.columns(2)
     with restore_column:
         if st.button(
-            "되살리기",
+            "되돌리기",
             icon=":material/unarchive:",
             width="stretch",
             key="scenario_archived_restore",
@@ -2215,10 +2215,10 @@ def _clear_gone_delete_confirm(current_name: str) -> None:
     전이라 새 값을 적는다). 지금 고른 보관본(`current_name`)의 이름이면 그대로 둔다.
 
     그 칸이 켠 「영구 삭제 실행」 을 이 회차에 눌렀으면 단추가 꺼져 그 누름이 말없이 버려진다(남이
-    그 보관본을 먼저 되살렸거나 지웠다). 그때만 아무것도 하지 않았다는 것을 알린다
+    그 보관본을 먼저 되돌렸거나 지웠다). 그때만 아무것도 하지 않았다는 것을 알린다
     (`_refuse_gone_press` — 설계 규칙 UI-NTF-03). 다른 단추의 누름이나 입력으로 온 회차는 칸만
     비우고 잇는다 — 이 칸은 숨은 탭에서도 늘 돌아, 끊으면 그 회차의 다른 탭 누름(설비 시나리오 지정
-    등)을 버린다. 이 세션이 방금 지우거나(`DELETE_CLEAR_KEY`) 되살린 보관본이면(`held_flash`) 칸만
+    등)을 버린다. 이 세션이 방금 지우거나(`DELETE_CLEAR_KEY`) 되돌린 보관본이면(`held_flash`) 칸만
     비운다."""
     typed = st.session_state.get(DELETE_CONFIRM_KEY)
     if not isinstance(typed, str) or typed.strip() in ("", current_name):
@@ -2236,7 +2236,7 @@ def _clear_gone_delete_confirm(current_name: str) -> None:
 def _refuse_gone_press(message: str = ARCHIVED_GONE_MESSAGE) -> NoReturn:
     """고른 시나리오가 그 사이 목록·보관함에서 빠진 회차의 누름 — 쓰지 않고 알린 뒤 다시 돈다.
 
-    이 세션이 방금(`TRAILING_PRESS_SECONDS` 안) 보관·되살리기·지우기를 한 것이면 같은 단추의 빠른
+    이 세션이 방금(`TRAILING_PRESS_SECONDS` 안) 보관·되돌리기·지우기를 한 것이면 같은 단추의 빠른
     둘째 누름이라 그 성공 알림을 다시 내고, 아니면 남이 먼저 처리한 것이라 그 사실(`message`)을
     알린다. 다시 도는 회차가 지금 목록·보관함을 그린다.
     """
@@ -2258,14 +2258,14 @@ def _restore_scenario(
 ) -> None:
     message = (
         f"{literal_markdown(summary.scenario_name)}{object_particle(summary.scenario_name)} "
-        "되살렸습니다."
+        "목록으로 되돌렸습니다."
     )
     # 표지 dict 는 쓰기 전에 받아 둔다 — 쓴 뒤 세션 칸 접근은 둘째 누름의 회차에 끊길 수 있다.
     notices = notice_marks()
     settle_draft = _draft_settler(repository)
     try:
         # 겹쳐 온 둘째 누름(첫 쓰기 전 목록을 그린 회차)은 저장소에 다시 가지 않는다 — 가면 이미
-        # 되살린 보관본이라 날 KeyError 가 섰다.
+        # 되돌린 보관본이라 날 KeyError 가 섰다.
         save_once(
             ARCHIVED_RESTORE_SAVE_NAME,
             summary.scenario_id,
@@ -2273,7 +2273,7 @@ def _restore_scenario(
             wrote=lambda _: True,
         )
     except KeyError:
-        # 그 사이 남이 먼저 되살렸거나 지웠다(저장소가 보관본을 찾지 못했다).
+        # 그 사이 남이 먼저 되돌렸거나 지웠다(저장소가 보관본을 찾지 못했다).
         _refuse_gone_press()
     except BOOTSTRAP_ERRORS as exc:
         st.error(bootstrap_error_message(exc))

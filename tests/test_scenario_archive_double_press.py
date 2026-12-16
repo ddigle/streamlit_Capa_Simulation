@@ -1,10 +1,10 @@
-# Purpose: 보관·되살리기·영구 삭제의 빠른 두 번 누름과 남이 먼저 처리한 시나리오의 누름을 본다.
+# Purpose: 보관·되돌리기·영구 삭제의 빠른 두 번 누름과 남이 먼저 처리한 시나리오의 누름을 본다.
 
 """시나리오 관리 › 목록 관리 › 「보관함」(2026-10-27 E2E r6 static).
 
-- 「되살리기」 를 0.2초 간격으로 두 번 누르면 둘째 누름의 회차가 고른 보관본(이미 되살렸다)을 다음
-  보관본으로 바꾼 채(`prune_choice`) 같은 key 의 단추 누름을 받아 고르지 않은 보관본까지 되살렸다.
-  남이 먼저 되살린 보관본에서 누른 것도 같았다. 브라우저는 고른 글자를 들고 다니므로 `BrowserChoice`
+- 「되돌리기」 를 0.2초 간격으로 두 번 누르면 둘째 누름의 회차가 고른 보관본(이미 되돌렸다)을 다음
+  보관본으로 바꾼 채(`prune_choice`) 같은 key 의 단추 누름을 받아 고르지 않은 보관본까지 되돌렸다.
+  남이 먼저 되돌린 보관본에서 누른 것도 같았다. 브라우저는 고른 글자를 들고 다니므로 `BrowserChoice`
   로 그 글자를 그대로 보낸다.
 - 「영구 삭제 실행」 을 빠르게 두 번 누르면 둘째 회차가 첫 삭제 전 목록을 그리고 저장소에 다시 가 날
   KeyError(「'시나리오를 찾을 수 없습니다: …'」)를 세웠고, 첫 회차가 쓴 뒤 끊기면 성공 알림이 하나도
@@ -101,8 +101,8 @@ def _picked(script: str, middle: bool = True) -> tuple[AppTest, BrowserChoice, s
 def test_a_second_restore_press_does_not_restore_an_archive_nobody_picked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """둘째 누름은 브라우저가 아직 든 옛 글자(이미 되살린 보관본)로 온다 — 고르지 않은 보관본을
-    되살리지 않고, 첫 누름의 성공 알림이 남는다."""
+    """둘째 누름은 브라우저가 아직 든 옛 글자(이미 되돌린 보관본)로 온다 — 고르지 않은 보관본을
+    되돌리지 않고, 첫 누름의 성공 알림이 남는다."""
     monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)
     script, repository = _archives(tmp_path)
     app, browser, target = _picked(script)
@@ -111,21 +111,21 @@ def test_a_second_restore_press_does_not_restore_an_archive_nobody_picked(
     _ok(browser.run())
     assert _statuses(repository)[target] == "ACTIVE"
 
-    # 둘째 누름 — 브라우저는 아직 되살리기 전 화면의 글자를 든 채 같은 단추를 누른다.
+    # 둘째 누름 — 브라우저는 아직 되돌리기 전 화면의 글자를 든 채 같은 단추를 누른다.
     browser.wire = target
     app.button(key=RESTORE_KEY).click()
     _ok(browser.run())
     statuses = _statuses(repository)
     assert [name for name, status in statuses.items() if status == "ACTIVE"] == [target], statuses
-    assert any(f"{target}" in text and "되살렸습니다" in text for text in _texts(successes(app)))
+    assert any(f"{target}" in text and "되돌렸습니다" in text for text in _texts(successes(app)))
     assert ARCHIVED_GONE_MESSAGE not in _texts([*app.warning, *flashed(app, "warning")])
 
 
 def test_a_restore_press_right_after_the_pick_moved_is_not_applied(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """둘째 누름이 바뀐 고름(다음 보관본)을 받은 화면에 곧바로 닿아도 그 보관본을 되살리지 않는다 —
-    사람이 바뀐 고름을 보고 누른 것이 아니다. 창이 지난 뒤의 누름은 되살린다."""
+    """둘째 누름이 바뀐 고름(다음 보관본)을 받은 화면에 곧바로 닿아도 그 보관본을 되돌리지 않는다 —
+    사람이 바뀐 고름을 보고 누른 것이 아니다. 창이 지난 뒤의 누름은 되돌린다."""
     monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)
     script, repository = _archives(tmp_path)
     app, browser, target = _picked(script)
@@ -138,7 +138,7 @@ def test_a_restore_press_right_after_the_pick_moved_is_not_applied(
     app.button(key=RESTORE_KEY).click()
     _ok(browser.run())
     assert _statuses(repository)[moved_to] == "ARCHIVED"
-    assert any(f"{target}" in text and "되살렸습니다" in text for text in _texts(successes(app)))
+    assert any(f"{target}" in text and "되돌렸습니다" in text for text in _texts(successes(app)))
 
     monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 0.0)
     app.button(key=RESTORE_KEY).click()
@@ -149,8 +149,8 @@ def test_a_restore_press_right_after_the_pick_moved_is_not_applied(
 def test_restoring_an_archive_restored_elsewhere_writes_nothing_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """두 세션이 같은 보관본을 골랐고 다른 세션이 먼저 되살렸다 — 이 세션의 「되살리기」 는 다른
-    보관본을 되살리지 않고 이미 빠졌다고 알린다."""
+    """두 세션이 같은 보관본을 골랐고 다른 세션이 먼저 되돌렸다 — 이 세션의 「되돌리기」 는 다른
+    보관본을 되돌리지 않고 이미 빠졌다고 알린다."""
     monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)
     script, repository = _archives(tmp_path)
     app, browser, target = _picked(script)
@@ -171,13 +171,13 @@ def test_restoring_an_archive_restored_elsewhere_writes_nothing_and_says_so(
     assert [(item.value, item.code) for item in flashed(app, "warning")] == [
         (ARCHIVED_GONE_MESSAGE, "FL-03")
     ]
-    assert not any("되살렸습니다" in text for text in _texts(successes(app)))
+    assert not any("되돌렸습니다" in text for text in _texts(successes(app)))
 
 
 def test_a_delete_press_on_an_archive_restored_elsewhere_empties_the_box_and_says_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A 가 고른 보관본의 이름을 확인 칸에 적어 「영구 삭제 실행」 을 켰는데 B 가 먼저 되살렸다 —
+    """A 가 고른 보관본의 이름을 확인 칸에 적어 「영구 삭제 실행」 을 켰는데 B 가 먼저 되돌렸다 —
     A 의 누름은 고름이 다른 보관본으로 옮은 회차에 닿아 꺼진 단추라 버려진다. 아무것도 지우지 않고,
     옛 이름이 남은 확인 칸을 비우고, 아무것도 하지 않았다고 알린다(알림창 · Alarm — 설계 규칙
     UI-NTF-03)."""
@@ -214,7 +214,7 @@ def test_a_delete_press_on_an_archive_restored_elsewhere_empties_the_box_and_say
 def test_restoring_with_a_name_in_the_delete_box_empties_the_box_without_a_warning(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """확인 칸에 이름을 적어 둔 보관본을 이 세션이 되살리면 칸만 비운다 — 이 세션이 한 일이라 「그
+    """확인 칸에 이름을 적어 둔 보관본을 이 세션이 되돌리면 칸만 비운다 — 이 세션이 한 일이라 「그
     사이 빠졌다」 고 알리지 않는다."""
     monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)
     script, repository = _archives(tmp_path)
@@ -226,7 +226,7 @@ def test_restoring_with_a_name_in_the_delete_box_empties_the_box_without_a_warni
     _ok(browser.run())
     assert _statuses(repository)[target] == "ACTIVE"
     assert app.text_input(key=DELETE_CONFIRM_KEY).value == ""
-    assert any(target in text and "되살렸습니다" in text for text in _texts(successes(app)))
+    assert any(target in text and "되돌렸습니다" in text for text in _texts(successes(app)))
     assert ARCHIVED_GONE_MESSAGE not in _texts([*app.warning, *flashed(app, "warning")])
 
 
@@ -234,7 +234,7 @@ def test_a_press_in_the_equipment_tab_is_not_swallowed_by_an_archive_restored_el
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A 가 고른 보관본의 이름을 확인 칸에 적은 채 「설비 시나리오」 탭으로 옮겼는데 B 가 그
-    보관본을 먼저 되살렸다. 숨은 「Capa 시나리오」 탭도 그 회차에 돌아 고름이 옮는다 — 「영구 삭제
+    보관본을 먼저 되돌렸다. 숨은 「Capa 시나리오」 탭도 그 회차에 돌아 고름이 옮는다 — 「영구 삭제
     실행」 을 누르지 않았으니 칸만 비우고 회차를 끊지 않아, 설비 탭의 누름(이름 바꾸기)이 그대로
     쓴다. 「그 사이 빠짐」 알림도 내지 않는다."""
     monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)
@@ -301,7 +301,7 @@ def test_an_overlapping_second_press_drawn_before_the_first_write_reports_the_fi
         done = "영구 삭제했습니다"
     else:
         button = app.button(key=RESTORE_KEY)
-        done = "되살렸습니다"
+        done = "되돌렸습니다"
     button.click()
     pressed = browser._states()
     _stale_archive_reads(monkeypatch, before, reads=3)

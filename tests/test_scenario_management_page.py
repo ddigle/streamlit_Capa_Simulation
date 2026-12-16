@@ -1082,10 +1082,10 @@ def test_rename_archive_and_delete_refresh_the_cached_main_cases(
 def test_the_archived_box_shows_what_the_next_restore_and_delete_act_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """되살리기·영구 삭제 뒤 보관본 상자의 **브라우저 글자**가 서버의 선택과 같다.
+    """되돌리기·영구 삭제 뒤 보관본 상자의 **브라우저 글자**가 서버의 선택과 같다.
 
     처리한 시나리오의 선택을 지우기(`pop`)만 하면 서버는 첫 보관본을 쓰는데 브라우저는 처리한
-    이름을 계속 보였고, 다음 「되살리기」가 보이지 않는 다른 시나리오를 되살렸다. 영구 삭제의 확인
+    이름을 계속 보였고, 다음 「되돌리기」가 보이지 않는 다른 시나리오를 되돌렸다. 영구 삭제의 확인
     칸에도 지운 이름이 남았다. 브라우저가 글자를 들고 다니므로 `BrowserChoice` 로 잰다.
     """
     from widget_browser import BrowserChoice
@@ -1150,7 +1150,7 @@ def test_the_archived_box_shows_what_the_next_restore_and_delete_act_on(
     assert confirm.proto.set_value
     assert confirm.value == ""
 
-    # 다음 「되살리기」 는 보이던 것을 되살린다. 고름이 바뀐 직후의 누름은 사람이 바뀐 고름을 보고
+    # 다음 「되돌리기」 는 보이던 것을 되돌린다. 고름이 바뀐 직후의 누름은 사람이 바뀐 고름을 보고
     # 누른 것이 아니라 걸지 않는다(`prune_named_choice`) — 창이 지난 누름으로 본다.
     monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 0.0)
     click("scenario_archived_restore")
@@ -2135,7 +2135,7 @@ def test_names_in_markdown_places_are_shown_as_typed(
 def test_the_right_panel_keeps_its_place_with_or_without_notices(tmp_path: Path) -> None:
     """맨 위 알림 · 결과 칸이 생기고 사라져도 오른쪽 칸 본문의 자리가 같다.
 
-    보관함의 「되살리기」·「영구 삭제」는 본문에서 `st.rerun()` 으로 회차를 끊는다. 다음 회차에
+    보관함의 「되돌리기」·「영구 삭제」는 본문에서 `st.rerun()` 으로 회차를 끊는다. 다음 회차에
     알림이 생겨 key 있는 상자가 한 칸 밀리면 옛 자리에 흐린 사본이 남아 모드를 바꿔도 새로고침
     전까지 따라왔다(2026-10-22 사본 앱 이분 탐색 — 알림 · 상자 key · 본문 rerun 셋이 모두 있을
     때만). 알림은 늘 서 있는 칸 안에 그려 자리를 고정한다(AGENTS 9장).
@@ -2154,11 +2154,11 @@ def test_the_right_panel_keeps_its_place_with_or_without_notices(tmp_path: Path)
     assert not app.exception
     quiet = _place_of(app, LIST_SIDE.body_key)
 
-    app.session_state[FLASH_KEY] = "보관 자리 둘을 되살렸습니다."
+    app.session_state[FLASH_KEY] = "보관 자리 둘을 목록으로 되돌렸습니다."
     app.session_state[FLASH_WARNING_KEY] = ("error", "맨 위 경고")
     app.run()
     assert not app.exception
-    assert any("되살렸습니다" in item.value for item in successes(app))
+    assert any("되돌렸습니다" in item.value for item in successes(app))
     assert any("맨 위 경고" in item.value for item in app.error)
     assert _place_of(app, LIST_SIDE.body_key) == quiet
 

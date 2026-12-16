@@ -181,7 +181,7 @@ def test_no_active_revision_over_a_store_of_archived_scenarios_points_at_the_arc
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """시나리오가 모두 보관본이면 첫 접속이 불러올 것도, 목록에서 고를 것도 없다 — 공식버전 없음
-    대신 보관함에서 되살리라고 한다(2026-11-08 결정 a8)."""
+    대신 보관함에서 되돌리라고 한다(2026-11-08 결정 a8)."""
     database = tmp_path / "archived.duckdb"
     _store_with_scenarios(database, archived=2, active=0)
     monkeypatch.setattr(settings, "DUCKDB_PATH", database)
@@ -189,7 +189,7 @@ def test_no_active_revision_over_a_store_of_archived_scenarios_points_at_the_arc
     message = bootstrap_error_message(NoActiveRevision("아무 글"))
 
     assert message == page_bootstrap.ARCHIVED_ONLY_MESSAGE
-    assert "보관함" in message and "되살리기" in message
+    assert "보관함" in message and "되돌리기" in message
     assert "DuckDB" not in message
 
 
@@ -215,7 +215,7 @@ def test_no_active_revision_over_a_store_without_any_scenario_points_at_registra
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """시나리오가 하나도 없는 저장소(보관본도 없음 — 빈 디스크로 뜬 운영 서버)는 목록에서 고를 것도
-    보관함에서 되살릴 것도 없다 — 「DB 등록」 에서 시나리오를 등록하라는 글이다. 본문 회색 줄은
+    보관함에서 되돌릴 것도 없다 — 「DB 등록」 에서 시나리오를 등록하라는 글이다. 본문 회색 줄은
     그대로 「공식버전 없음」 이고 알림 갈래만 「시나리오 없음」 이다(2026-11-14 물음 보드 seed
     (nopub))."""
     database = tmp_path / "store.duckdb"
