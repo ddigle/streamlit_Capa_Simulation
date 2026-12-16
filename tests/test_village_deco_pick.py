@@ -33,7 +33,8 @@ from test_village_scene_table import CANVAS_JS
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
 
 # 키 큰 것이 앞뒤로 겹친 집 — [이름, x, y, 뒤집음]. 책장 뒤 액자, 책장 앞 책장, 스탠드 뒤 의자,
-# 깔개 위 탁자 · 의자, 옆으로 붙은 화분 · 어항. 목록 차례는 일부러 앞뒤와 어긋나게 둔다
+# 위아래로 맞붙은 깔개 둘과 그 위 탁자 · 소파, 옆으로 붙은 화분 · 어항.
+# 목록 차례는 일부러 앞뒤와 어긋나게 둔다
 CROWDED = [
     ["shelf", 1, 3, 0],
     ["shelf", 1, 2, 1],
@@ -42,6 +43,7 @@ CROWDED = [
     ["lamp", 4, 3, 0],
     ["chair", 4, 2, 1],
     ["table", 7, 5, 0],
+    ["rug", 6, 6, 0],
     ["rug", 6, 4, 0],
     ["bowl", 9, 5, 0],
     ["plant", 10, 5, 0],

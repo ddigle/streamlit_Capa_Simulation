@@ -79,10 +79,10 @@ export function itemAt(house, tx, ty) {
   return null;
 }
 // 누른 세상 점 (wx, wy) 의 가구 — 켜마다 그 점에 몸이 그려진(drawn(it, wx, wy) — 투명한 점은 거짓) 것을 먼저, 없으면 그 칸에 놓인 것을 고른다. 몸이 겹치면
-// 앞에 그려진 것 — 밑동 줄이 아래인 것, 같으면 목록에서 뒤에 든 것(그리기와 같은 차례). 칸도 켜마다 보므로 깔개 위 의자의 다리 사이를 눌러도 의자다.
+// 앞에 그려진 것 — 단단한 것은 밑동 줄이 아래인 것, 같은 줄과 벽 · 깔개는 목록에서 뒤에 든 것(그리기와 같은 차례). 칸도 켜마다 보므로 깔개 위 의자의 다리 사이를 눌러도 의자다.
 // by 는 가구 표 — 같은 꼴(w · h · layer)의 다른 표를 줄 수 있다
 export function pickItem(house, wx, wy, drawn, by = FURN_BY) {
-  const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16), foot = (it) => it.y + by[it.t].h;
+  const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16), foot = (it) => (by[it.t].layer === 'solid' ? it.y + by[it.t].h : 0);
   for (const layer of LAYERS) {
     let body = null, tile = null;
     for (const it of house.items) {
