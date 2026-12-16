@@ -13,7 +13,8 @@
   표지판 글은 그릴 때 쓴다.
 - **이름표**: 나란히 앉거나 곁에 서도 이름표끼리 덮지 않게 이웃의 머리 위 글을 올린다. 내
   이름표는 제자리이고, 그네가 흔들려도 올린 만큼은 그대로다. 화면 위 끝이면 옆으로 비키고,
-  많이 뭉치면 몇 줄까지만 올린다. 놀이 탁자의 「같이 놀기」 안내 글도 이름을 덮지 않는다.
+  많이 뭉치면 몇 줄까지만 올린다. 놀이 탁자의 「같이 놀기」 안내 글도 이름을 덮지 않는다. 물건 대각선 아래
+  칸에 서면 가까운 쓸 거리 안내(「출하 상자 · Space」)가 내 이름표 위로 오르고 이웃은 그것도 비킨다.
 """
 
 from __future__ import annotations
@@ -151,10 +152,11 @@ async function main() {
 
   // 이름표 — 글자 하나 26점 · 양옆 10점씩 · 높이 36점(dpr 2). 상자는 [이름, 가운데 x, 가운데 y, 폭]
   S.name = '감자대장';
+  let peerScene = 'v';
   const people = (list) => {
     NET.peers.clear();
     for (const [name, x, y, seat] of list) {
-      const p = { v: 1, lk: '00000', sc: 'v', x, y, d: 0, m: 0, fa: '', ho: '' };
+      const p = { v: 1, lk: '00000', sc: peerScene, x, y, d: 0, m: 0, fa: '', ho: '' };
       if (seat) Object.assign(p, { po: 2, se: [seat.x, seat.y] });
       const by = 'by-' + name;
       NET.peers.set(name, { peer: name, by, key: by, name, cp: ['play'], rx: x, ry: y, p });
@@ -199,6 +201,19 @@ async function main() {
   const rows = [...table.got, ...hints.map(([t, x, y]) => [t, x, y, t.length * 26 + 20])];
   out.table = { ...table, hints: hints.length, covered: covered(rows) };
   NET.feat = null;
+
+  // 출하 상자 대각선 아래 칸 — 가까운 쓸 거리 안내가 내 이름표를 덮으면 내 이름표 위로 오르고, 곁에 선 이웃은 그 둘을 다 비킨다.
+  // 상자 곁(덮지 않는 칸)에서는 안내가 상자 위 제자리다
+  enter(SC.f); pose(null); S.name = '감자대장'; peerScene = 'f:me';
+  const act = (x, y, list) => {
+    const got = beside(list, x * 16 + 8, y * 16 + 11), hint = texts.filter(([t]) => t === '출하 상자 · Space');
+    // 상자 위 제자리(글 줄은 상자 가운데보다 dpr 만큼 아래) — 화면 점
+    const home = [((9 + 0.5) * 16 - V.camX) * V.S, (6 * 16 - 6 - V.camY) * V.S + V.dpr].map(Math.round);
+    return { ...got, home, hints: hint.map(([, hx, hy]) => [Math.round(hx), Math.round(hy)]),
+      covered: covered([...got.got, ...hint.map(([t, hx, hy]) => [t, hx, hy, t.length * 26 + 20])]) };
+  };
+  out.act = { diag: act(10, 7, []), side: act(8, 6, []), crowd: act(10, 7, [['고구마', 10 * 16 + 14, 7 * 16 + 11]]) };
+  enter(SC.v); peerScene = 'v';
 
   // 나란한 그네 — 한 바퀴 동안 이름표끼리 덮은 때와, 이웃 이름표가 그린 몸에서 떨어진 만큼들
   const [s1, s2] = SC.v.seats.filter((s) => s.kind === 'swing');
@@ -306,6 +321,22 @@ def test_a_crowd_does_not_pile_names_up_the_sky(ran: dict[str, Any]) -> None:
     assert 0 < max(rises) <= 4 * 40 and min(rises) == 0
     assert crowd["got"][-1] == crowd["alone"]
     assert _rise(ran["top"], "고구마") == 0
+
+
+def test_the_act_hint_does_not_cover_my_name(ran: dict[str, Any]) -> None:
+    """출하 상자 대각선 아래 칸에 서면 「출하 상자 · Space」 안내가 내 이름표 위로 올라 둘 다 보이고, 곁에
+    선 이웃의 이름표는 그 둘을 다 비킨다. 내 이름표는 제자리다. 상자 곁에 서서 안 덮으면 안내는 상자
+    위 제자리다."""
+    act = ran["act"]
+    assert [row[0] for row in act["crowd"]["got"]] == ["고구마", "감자대장"]
+    for case in ("diag", "side", "crowd"):
+        assert len(act[case]["hints"]) == 1, case
+        assert act[case]["covered"] == [], case
+        assert act[case]["got"][-1] == act[case]["alone"], case
+    diag, side = act["diag"], act["side"]
+    assert diag["hints"][0][0] == diag["home"][0], "가로는 상자 가운데 그대로"
+    assert diag["hints"][0][1] <= diag["alone"][2] - 36, "내 이름표보다 한 줄 넘게 위"
+    assert side["hints"][0] == side["home"], "안 덮으면 상자 위 제자리"
 
 
 def test_tags_on_swinging_swings_keep_their_height(ran: dict[str, Any]) -> None:

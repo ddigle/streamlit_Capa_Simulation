@@ -126,7 +126,7 @@ function draw(t) {
   for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
   const spots = [null, ...people].map(at), ease = 1 - Math.exp(-clamp(t - fadeT, 0, 100) / 80); fadeT = t;
-  spreadTags(people, at, ease);
+  const act = actHint(at(null)); spreadTags(people, at, ease, act);
   for (const d of L) {
     if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }
     ctx.globalAlpha = d.see ? seeAlpha(d, spots, ease) : 1;
@@ -145,7 +145,7 @@ function draw(t) {
   // 화면 좌표로: 빛 · 비 · 이름 · 말풍선
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawWeatherLight(sc, house, t, rain);
-  drawLabels(people, t, at);
+  drawLabels(people, t, at, act);
 }
 function drawPerson(e, t, o) {
   const me = !e; const p = me ? null : e.p;
@@ -273,14 +273,23 @@ function tagBox(name, wx, wy) {
   if (rawX < -w / 2 || rawX > V.cw + w / 2 || rawY < -40 * V.S || rawY > V.ch + h) return null;
   return { x: clamp(rawX, w / 2 + edge, V.cw - w / 2 - edge), y: clamp(rawY, h / 2 + edge, V.ch - h / 2 - edge), rawX, rawY, w, h };
 }
+// 가까운 쓸 거리 안내 — [글, 장면 점 x, y, 올렸나](없으면 null). 물건 위 끝에 서되, 그 자리가 내 이름표를 덮으면(물건 대각선 아래 칸) 놀이 탁자의 안내처럼 내 이름표
+// 위로 올린다 — 올린 것은 이웃 이름표가 비킨다(spreadTags). 화면 위 끝이라 올려도 덮으면 제자리
+function actHint(my) {
+  const a = nearestAct(); if (!a) return null;
+  const text = a.label + ' · Space', [x, y] = a.pt; ctx.font = tagFont();
+  const mine = tagBox(myName(), my.x, my.y - 33 - upOf(null, my.po)), up = my.y0 - 45 - headUp(null, my.po);
+  const hits = (b) => !!(mine && b) && Math.abs(mine.x - b.x) < (mine.w + b.w) / 2 && Math.abs(mine.y - b.y) < (mine.h + b.h) / 2;
+  return hits(tagBox(text, x, y)) && !hits(tagBox(text, x, up)) ? [text, x, up, true] : [text, x, y, false];
+}
 // 겹친 이름표를 벌린다 — 내 이름표(놀이 탁자의 안내 글도)는 제자리이고, 이웃은 앞에 선 사람부터 자리를 잡아 겹친 이름표 바로 위로 올라간다(rise — 장면 점,
 // 말풍선 · 감정도 함께).
 // 화면 위 끝이라 못 올라가면 겹친 이름표의 가까운 옆(막혔으면 반대쪽)으로 비키고(aside), 한곳에 많이 뭉쳐 둘 다 안 되면 제자리다. 옮길 때는 서서히 간다.
 // 그네에 앉은 사람은 쉬는 줄에서 재고 흔들리는 폭까지 상자로 쳐서, 흔들리는 동안 이름표가 오르내리지 않는다
-function spreadTags(people, at, ease) {
+function spreadTags(people, at, ease, act) {
   const d = V.dpr, gap = TAG.gap * d, edge = TAG.edge * d; ctx.font = tagFont();
   const boxOf = (e) => { const o = at(e), b = tagBox(e ? nameOf(e) : myName(), o.x, o.y0 - 33 - headUp(e, o.po)); if (b && o.swings) b.h += 2 * SWING.px * V.S; return b && { ...b, e }; };
-  const hint = playHint(at(null)), taken = [boxOf(null), hint && tagBox(...hint)].filter(Boolean);
+  const hint = playHint(at(null)), taken = [boxOf(null), hint && tagBox(...hint), act && act[3] && tagBox(act[0], act[1], act[2])].filter(Boolean);
   const hitBy = (b, x, y) => taken.find((r) => Math.abs(r.x - x) < (r.w + b.w) / 2 && Math.abs(r.y - y) < (r.h + b.h) / 2);
   const glide = (v, to) => (v === undefined || Math.abs(to - v) < 0.1 ? to : v + (to - v) * ease);
   for (const b of people.map(boxOf).filter(Boolean).sort((p, q) => q.y - p.y)) {
@@ -295,7 +304,7 @@ function spreadTags(people, at, ease) {
     b.e.rise = glide(b.e.rise, y === b.y ? 0 : (b.rawY - y) / V.S); b.e.aside = glide(b.e.aside, x === b.x ? 0 : (x - b.rawX) / V.S);
   }
 }
-function drawLabels(people, t, at) {
+function drawLabels(people, t, at, act) {
   const d = V.dpr; const near = (x, y, r) => Math.hypot(x - S.me.x, y - S.me.y) < r;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   // 이름표
@@ -309,7 +318,7 @@ function drawLabels(people, t, at) {
   const my = at(null); tag(myName(), my.x, my.y - 33 - upOf(null, my.po), PAL.gold, false);
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
-  const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
+  if (act) tag(act[0], act[1], act[2], PAL.white, false);
   const hint = playHint(my); if (hint) tag(...hint, PAL.white, false);
   // 말풍선
   ctx.font = `${15 * d}px ${FONT}`;
