@@ -4,7 +4,8 @@
 그대로 들여 벡터(`tests/fixtures/community/village_decor.json`)와 견준다. 기대값은 손으로 적었고,
 길이 트였는지는 이 파일의 따로 지은 걸음(`_reached`)으로 한 번 더 본다.
 
-- **표**: 칸 꾸밈 아홉 줄 · 농장 물건 열두 줄의 차례(번호가 곧 부호) · 값 · 크기 · 단계 한도.
+- **표**: 칸 꾸밈 아홉 줄 · 농장 물건 열네 줄의 차례(번호가 곧 부호) · 값 · 크기 · 단계 한도.
+  끝의 둘은 처음부터 농장에 서 있던 등 · 덤불이라 값이 0 이고 가게에 안 나온다(`start`).
   물건 id 는 가구와 창고를 함께 쓰므로 가구 id 와 겹치지 않는다.
 - **놓기**: 벽 · 밭 · 장면 밖 · 겹침은 못 놓고, 지키는 칸(출구 · 문 앞 · 우리 안)에는 막는 것만 못
   놓는다. 한도는 단계마다 다르고, 집은 물건은 없는 셈 친다.
@@ -265,15 +266,21 @@ def test_the_tables_are_pinned_in_order() -> None:
     assert tiles == want["FTILE"]
     assert items == want["FDECO"]
     assert [f["i"] for f in got["FTILE"]] == list(range(9))
-    assert [f["i"] for f in got["FDECO"]] == list(range(12))
+    assert [f["i"] for f in got["FDECO"]] == list(range(14))
     assert got["by"] == [True, True]
 
 
 def test_the_items_are_like_furniture() -> None:
-    """물건은 모두 막히고, 값은 100 ~ 1,500 이며 풍차가 가장 비싸다. 앉는 자리는 물건 칸 안이다.
-    이름은 저마다 다르다."""
+    """물건은 모두 막히고, 파는 것의 값은 100 ~ 1,500 이며 풍차가 가장 비싸다. 처음부터 있던 등 ·
+    덤불은 끝 둘이고 값이 0 이다. 앉는 자리는 물건 칸 안이다. 이름은 저마다 다르다."""
     got = _run([["tables"]])[0]
-    prices = {f["id"]: f["price"] for f in got["FDECO"]}
+    sold = [f for f in got["FDECO"] if not f.get("start")]
+    prices = {f["id"]: f["price"] for f in sold}
+    assert [(f["id"], f["price"]) for f in got["FDECO"][len(sold) :]] == [
+        ("farm_lamp", 0),
+        ("farm_bush", 0),
+    ]
+    assert [f["id"] for f in got["FDECO"] if f.get("light")] == ["lantern", "farm_lamp"]
     assert all(f["layer"] == "solid" and f["up"] >= 0 for f in got["FDECO"])
     assert min(prices.values()) >= 100 and max(prices.values()) == prices["windmill"] == 1500
     assert [k for k, p in prices.items() if p == 1500] == ["windmill"]
@@ -281,7 +288,7 @@ def test_the_items_are_like_furniture() -> None:
         for dx, dy, look in f.get("seat", []):
             assert 0 <= dx < f["w"] and 0 <= dy < f["h"] and look in (0, 2, 3), f["id"]
     names = [f["n"] for f in got["FTILE"] + got["FDECO"]]
-    assert len(set(names)) == len(names) == 21
+    assert len(set(names)) == len(names) == 23
 
 
 def test_the_item_ids_never_meet_furniture() -> None:
@@ -289,7 +296,7 @@ def test_the_item_ids_never_meet_furniture() -> None:
     여섯도 피하고, 앞 판이 창고에 지켜 주는 꼴이다."""
     tables, furniture = _run([["tables"], ["furniture"]])
     ids = {f["id"] for f in tables["FDECO"]}
-    assert len(ids) == 12 and len(furniture) >= 12
+    assert len(ids) == 14 and len(furniture) >= 12
     assert not ids & (set(furniture) | RESERVED_IDS)
     for name in ids | {f["id"] for f in tables["FTILE"]}:
         assert re.fullmatch(r"[a-z][a-z0-9_]{0,31}", name), name
@@ -614,8 +621,8 @@ def test_the_saved_text_is_read_one_by_one() -> None:
 def test_unknown_kinds_stay_home() -> None:
     """모르는 번호는 다시 맞춘 뒤에도 저장에 남고(창고로도 안 감) 이웃에게는 안 나간다."""
     land, _ = _map(V["seen"]["rows"])
-    read = _run([["read", {"k": "JBBACBkcc", "o": "MAAFCECA", "tint": 1}]])[0]
-    more = {"k": "JBBkcc", "o": "MAAF", "tint": 1}
+    read = _run([["read", {"k": "JBBACBkcc", "o": "ZAAFCECA", "tint": 1}]])[0]
+    more = {"k": "JBBkcc", "o": "ZAAF", "tint": 1}
     d = {k: read[k] for k in ("tiles", "items", "more")}
     settled, codes = _run([["settle", d, 0, land], ["encode", d]])
     assert settled["more"] == read["more"] == more and settled["back"] == []

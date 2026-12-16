@@ -3,8 +3,10 @@
 """게임 문서의 농장 꾸밈 그림(`frontend/village/art/farmdeco.js`)과 작물 · 흙 · 집 그림
 (`art/objects.js`)을 node 의 점 캔버스(`test_village_scene_table.py`)에서 그대로 그려 본다.
 
-- **빠짐없이**: `rules/decor.js` 의 칸 꾸밈 아홉 × 이음 열여섯 × 무늬 넷, 물건 열둘 × 좌우 ×
+- **빠짐없이**: `rules/decor.js` 의 칸 꾸밈 아홉 × 이음 열여섯 × 무늬 넷, 물건 열넷 × 좌우 ×
   장마다 그림이 있고 비지 않는다. 표에 줄이 늘면 그림 없이는 이 시험이 멈춘다.
+- **처음부터 있던 등 · 덤불**(표의 `start`): 장면의 그림(`ART.lamp` · `ART.bush`) 그대로이고 놓는
+  자리 · 그리는 차례 · 그림자 · 빛이 장면(`scenes.js` 의 `lamp` · `bush`)과 점까지 같다.
 - **잘리지 않음**: 그림 상자 밖으로 찍는 점이 없고, 이어지지 않는 변에는 테두리 자리(1점)가
   남는다 — 이어진 변은 거꾸로 상자 끝까지 무늬가 차서 이웃 칸과 끊기지 않는다.
 - **두 줄로 놓은 담**: 돌담 · 생울타리를 두 칸 × 두 칸으로 놓고 찬 모서리를 알려 주면 가운데가
@@ -76,6 +78,8 @@ async function main() {
   const D = await import(input.decor), A = await import(input.art);
   const fresh = await import(input.art + '?again');
   const { ART } = await import(input.state), O = await import(input.objects);
+  // 처음부터 있던 등 · 덤불은 장면 그림을 쓰므로 장면 그림을 먼저 굽는다
+  O.buildArt();
   const { CROPS } = await import(input.farm);
   const { PAL, RAMP } = await import(input.palette);
   // 그 점 둘레 두 점 안의 가장 밝은 점(장면 표 시험이 빛을 재는 셈과 같다)과 창유리 점 수
@@ -99,7 +103,8 @@ async function main() {
   for (const [o, r, frames] of turns) for (let f = 0; f < frames; f++) {
     const it = { t: o.id, x: 4, y: 6, r }, spot = A.decoSpot(it), light = A.decoLight(it);
     const got = draw(() => A.decoSprite(o.id, r, f)), s = A.decoSprite(o.id, r, f);
-    items.push({ id: o.id, w0: o.w, h0: o.h, up: o.up, lit: !!o.light, r, f, spot, light, ...got,
+    items.push({ id: o.id, w0: o.w, h0: o.h, up: o.up, lit: !!o.light, start: !!o.start, r, f,
+      spot, light, ...got,
       glow: light && glow(s, light[0] - spot.x, light[1] - spot.y),
       same: hash(fresh.decoSprite(o.id, r, f)) === hash(s) });
   }
@@ -127,7 +132,15 @@ async function main() {
   });
   const vars = new Set();
   for (let y = 0; y < 20; y++) for (let x = 0; x < 36; x++) vars.add(A.tileVar(x, y));
-  O.buildArt();
+  // 장면에 세운 등 · 덤불 — 칸 (4, 6) 에 세운 장면 물건과 같은 칸에 놓은 물건
+  const Sc = await import(input.scenes), sc = Sc.Scene('f', 12, 12, '');
+  Sc.lamp(sc, 4, 6, 40); Sc.bush(sc, 4, 6);
+  const born = sc.objs.map((o, k) => {
+    const id = k ? 'farm_bush' : 'farm_lamp', it = { t: id, x: 4, y: 6, r: 0 }, p = A.decoSpot(it);
+    const art = ART[k ? 'bush' : 'lamp'];
+    return { id, scene: [o.spr === art, o.x, o.y, o.sy, o.sh, o.lights ? o.lights[0] : null],
+      deco: [A.decoSprite(id) === art, p.x, p.y, p.sy, p.sh, A.decoLight(it)] };
+  });
   const crops = ART.crop.map((row) => row.map(card));
   const soil = ART.soil.map(card);
   // 집 — 아래층 [상자 아래 끝에서 잰 줄]의 창 · 문 자리 점이 세 단계에서 같은가
@@ -144,7 +157,7 @@ async function main() {
   });
   const days = CROPS.map((c) => c.days), house0 = ART.house === O.houseSprite(0);
   console.log(JSON.stringify({
-    tiles, items, nook, vars: [...vars].sort(), crops, days, soil, houses, house0,
+    tiles, items, nook, vars: [...vars].sort(), crops, days, soil, houses, house0, born,
   }));
 }
 main().catch((e) => { console.error(e.stack || e); process.exit(1); });
@@ -160,6 +173,7 @@ def farm_art(game_dir: Path) -> dict[str, Any]:
         "decor": "rules/decor.js",
         "farm": "rules/farm.js",
         "state": "state.js",
+        "scenes": "scenes.js",
     }
     urls = {name: (game_dir / path).as_uri() for name, path in files.items()}
     found = run_js_json(_RUNNER, what="농장 그림", stdin=json.dumps(urls))
@@ -180,13 +194,15 @@ def test_every_row_of_the_table_has_a_picture(art: dict[str, Any]) -> None:
     assert {row["id"] for row in art["tiles"]} == FLAT | STAND
     assert {row["id"] for row in art["tiles"] if row["solid"]} == STAND
     assert len(art["tiles"]) == 9 * 16 * 4
-    assert len({row["id"] for row in art["items"]}) == 12
+    assert len({row["id"] for row in art["items"]}) == 14
     assert [_name(r) for r in art["tiles"] + art["items"] if r["n"] < 40] == []
 
 
 def test_nothing_is_drawn_outside_its_box(art: dict[str, Any]) -> None:
     assert [_name(r) for r in art["tiles"] + art["items"] if r["at"]["out"]] == []
-    tight = [_name(r) for r in art["items"] if any(r["at"][side] for side in SIDES)]
+    # 처음부터 있던 등 · 덤불은 장면 그림 그대로라 상자 끝까지 찬다
+    rows = [r for r in art["items"] if not r["start"]]
+    tight = [_name(r) for r in rows if any(r["at"][side] for side in SIDES)]
     assert tight == [], "물건 둘레에 테두리 자리가 없다"
 
 
@@ -235,6 +251,8 @@ def test_boxes_stand_on_their_cells(art: dict[str, Any]) -> None:
             assert (row["w"], row["h"]) == (16, 16)
             assert spot == {"x": 48, "y": 80}
     for row in art["items"]:  # 첫 칸 (4, 6)
+        if row["start"]:
+            continue  # 장면과 같은 자리 — 아래 시험이 본다
         spot, foot = row["spot"], (6 + row["h0"]) * 16
         assert row["h"] == row["h0"] * 16 + row["up"] + 2
         assert spot["y"] + row["h"] == foot + 1
@@ -243,6 +261,15 @@ def test_boxes_stand_on_their_cells(art: dict[str, Any]) -> None:
         assert 0 <= side <= 8
         assert spot["x"] == 4 * 16 - 1 - side, "칸 가운데에 서지 않는다"
         assert row["low"] >= row["h"] - 3, (_name(row), "발이 땅에서 떠 있다")
+
+
+def test_start_things_stand_where_the_scene_put_them(art: dict[str, Any]) -> None:
+    """처음부터 있던 등 · 덤불을 같은 칸에 물건으로 놓으면 그림 · 자리 · 그리는 차례 · 그림자 · 빛이
+    장면에 세운 것과 같다 — 집어 옮겨도 다른 것으로 보이지 않는다."""
+    assert [b["id"] for b in art["born"]] == ["farm_lamp", "farm_bush"]
+    for b in art["born"]:
+        assert b["scene"][0] is True and b["scene"] == b["deco"], b["id"]
+    assert [r["id"] for r in art["items"] if r["start"]] == ["farm_lamp"] * 2 + ["farm_bush"] * 2
 
 
 def test_turning_and_frames_change_the_picture(art: dict[str, Any]) -> None:
