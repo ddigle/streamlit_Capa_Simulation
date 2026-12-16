@@ -54,7 +54,6 @@ import {
   UNIT_HATCH_LIFT_M,
   UNIT_HATCH_M,
   WALK_FOV_DEG,
-  WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
 } from './dims.ts'
 import {
@@ -72,8 +71,9 @@ import {
   type MaterialKit,
 } from './materials.ts'
 import { lookDirection } from './motion.ts'
+import { sidePlate, signPanel, unitFaces, unitTopM } from './plates.ts'
 import { unitRing } from './scene.ts'
-import { planSigns, plateLayout, sidePlate, signGeometry, signMaterial, signMeasure, signPanel, signShape, signTexture, unitFaces, unitTopM } from './signs.ts'
+import { planSigns, plateLayout, signGeometry, signMaterial, signMeasure, signShape, signTexture } from './signs.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import {
   Space3DUnavailable,
@@ -97,6 +97,7 @@ import {
 } from './types.ts'
 import { unitName } from './unitFind.ts'
 import { lampOf, unitHatches, type HatchSlant } from './unitPaint.ts'
+import { walkFov } from './walkView.ts'
 
 /** 프레임이 이 ms 를 넘는 것이 이 수만큼 이어지면 DPR 1 로 낮춘다. 이보다 긴 틈은 멈췄다 돌아온 것이라 세지 않는다. */
 export const SLOW_FRAME_MS = 34
@@ -122,13 +123,6 @@ export function placeWalkCamera(camera: THREE.PerspectiveCamera, pose: Pose): vo
   camera.position.set(pose.x, EYE_M, pose.y)
   camera.lookAt(pose.x + d.x, EYE_M + d.y, pose.y + d.z)
   camera.updateMatrixWorld(true)
-}
-
-/** 걷기 세로 화각 — 가로가 넓은 칸에서 가장자리가 늘어나지 않게 가로 화각을 WALK_HFOV_MAX_DEG 로 묶는다. */
-export function walkFov(aspect: number): number {
-  if (!(aspect > 0)) return WALK_FOV_DEG
-  const byWidth = (2 * Math.atan(Math.tan((WALK_HFOV_MAX_DEG * Math.PI) / 360) / aspect) * 180) / Math.PI
-  return Math.min(WALK_FOV_DEG, byWidth)
 }
 
 /** 둘러보기 카메라 — 보는 곳 둘레 구면(az 는 도면 방향각 — π/2 면 도면 아래쪽(남)에서 위쪽을 본다, el 은 올려본 각). */

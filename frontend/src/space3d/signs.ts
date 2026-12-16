@@ -1,10 +1,11 @@
 // Purpose: 설비 표지 — 덧표시(운영 비가동 「II」 · 미확인 「!」)와 표지 글(단축 일수 · 상태 · 효율 차이)을 글자판 한 장에 그려, 둘러보기는 설비 위에 뜬 표지로 걷기는 옆면 이름판 아래 판으로 세운다.
-// 짜임(planSigns) · 크기와 자리(signBox) · 옆면 자리(sidePlate · signPanel)는 순수 함수라 캔버스 없이 시험한다. 뜬 표지는 설비 수와 상관없이 기하 하나 ·
+// 짜임(planSigns) · 크기와 자리(signBox)는 순수 함수라 캔버스 없이 시험한다(옆면 자리는 plates.ts). 뜬 표지는 설비 수와 상관없이 기하 하나 ·
 // 그리기 부름 하나다 — 네 꼭짓점이 모두 윗면 가운데에 있고 꼭짓점 셰이더가 signBox 와 같은 식으로 화면 px 로 편다. 어느 쪽에서 보든 화면에 비친 이름판 위로
 // 비켜 서고, 윗면이 작게 보여 자리가 없을 때만 이름판에 걸친다. 흐린 설비의 표지는 흐리지 않는다.
 import * as THREE from 'three'
-import { PLINTH_M, SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_PANEL_M, SIGN_WIDE_MIN_PX } from './dims.ts'
+import { SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_WIDE_MIN_PX } from './dims.ts'
 import { canvas2d, fontFamily, roundRect, texture, type ScenePalette } from './materials.ts'
+import { unitTopM } from './plates.ts'
 import type { Rect, UnitBox, Vec2 } from './types.ts'
 import type { UnitMark } from './unitPaint.ts'
 
@@ -116,23 +117,6 @@ export function signBox(up: number, wide: number, ratio: number, textRatio: numb
 
 // ── 상자 위 자리 ─────────────────────────────────────────────────────────
 
-/** 설비 상자 윗면의 높이 — 받침보다 낮은 상자는 없다. */
-export function unitTopM(unit: Pick<UnitBox, 'height'>): number {
-  return Math.max(PLINTH_M + 0.2, unit.height)
-}
-
-/** 설비 옆면 넷 — 면 가운데 · 바깥 법선 · 길이. */
-export function unitFaces(r: Rect): { c: Vec2; n: Vec2; len: number }[] {
-  const cx = r.x + r.w / 2
-  const cz = r.y + r.h / 2
-  return [
-    { c: { x: cx, y: r.y + r.h }, n: { x: 0, y: 1 }, len: r.w },
-    { c: { x: cx, y: r.y }, n: { x: 0, y: -1 }, len: r.w },
-    { c: { x: r.x + r.w, y: cz }, n: { x: 1, y: 0 }, len: r.h },
-    { c: { x: r.x, y: cz }, n: { x: -1, y: 0 }, len: r.h },
-  ]
-}
-
 /** 설비 윗면 이름판 크기(4:1) — 긴 변을 따르고, 세로로 긴 상자면 돌린다. */
 export function plateLayout(rect: Rect): { w: number; h: number; turned: boolean } {
   const turned = rect.h > rect.w * 1.25
@@ -140,27 +124,6 @@ export function plateLayout(rect: Rect): { w: number; h: number; turned: boolean
   const short = turned ? rect.w : rect.h
   const w = Math.max(0.2, Math.min(long * 0.82, short * 0.82 * 4, 4.8))
   return { w, h: w / 4, turned }
-}
-
-/** 옆면에 붙는 판 하나 — 폭 · 높이 · 판 가운데 높이(m). */
-export type SidePlate = { w: number; h: number; y: number }
-
-/** 옆면 이름판(위쪽 띠, 4:1) — 면이 1 m 미만이거나 받침에 닿을 만큼 낮은 상자면 없다. */
-export function sidePlate(len: number, height: number): SidePlate | null {
-  if (len < 1) return null
-  const w = Math.min(len * 0.6, 1.8)
-  const h = w / 4
-  const y = height - 0.2 - h / 2
-  return y - h / 2 < PLINTH_M + 0.05 ? null : { w, h, y }
-}
-
-/** 옆면 표지 판 — 이름판 바로 아래(이름판이 없으면 그 자리)에, 면 폭과 받침 위 남은 높이에 맞춰 줄인다. 좁은 면 · 자리가 없으면 없다. */
-export function signPanel(len: number, height: number, ratio: number): SidePlate | null {
-  if (len < 0.6) return null
-  const name = sidePlate(len, height)
-  const top = name ? name.y - name.h / 2 - 0.06 : height - 0.2
-  const h = Math.min(SIGN_PANEL_M, (len * 0.94) / ratio, top - PLINTH_M - 0.05)
-  return h < 0.12 ? null : { w: h * ratio, h, y: top - h / 2 }
 }
 
 // ── 그리기(캔버스 · three — 시험은 부르지 않는다) ───────────────────────────

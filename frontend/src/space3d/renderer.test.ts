@@ -96,13 +96,13 @@ import {
   towerLamps,
   triggerReach,
   unitSlots,
-  walkFov,
 } from './renderer.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloorPaintData } from './fixtures.ts'
 import { buildScene } from './scene.ts'
 import { plateLayout } from './signs.ts'
 import type { Opening, Portal, Rect, UnitBox } from './types.ts'
 import { JUDGED_HATCH_OPACITY, lampOf, STOPPED_HATCH_OPACITY, unitHatches } from './unitPaint.ts'
+import { walkFov } from './walkView.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 
