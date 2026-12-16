@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 걷기의 움직임 · 시선 순수 함수 — 눌린 키를 움직임으로 바꾸고, 몸 원의 부딪힘 · 미끄러짐 · 도면 묶음, 시선이 향한 설비, 들어선 통로를 고른다.
+// Purpose: 3D 보기 걷기의 움직임 · 시선 순수 함수 — 눌린 키를 움직임으로 바꾸고, 몸 원의 부딪힘 · 미끄러짐 · 도면 묶음, 시선이 향한 설비, 겉면의 점이 보이는지, 들어선 통로를 낸다.
 // 방향 규약(그리는 쪽 renderer.ts 도 같은 식 — lookDirection 을 그대로 쓰면 된다): 도면에서 앞 = (cos yaw, sin yaw), 오른쪽 =
 // (−sin yaw, cos yaw). yaw 0 이면 앞이 +x, 오른쪽이 +y(도면 아래)이고 오른쪽으로 돌면 yaw 가 는다. 3D(X = x, Y 위, Z = y)에서
 // 눈길은 (cos yaw · cos pitch, sin pitch, sin yaw · cos pitch) 이고 화면 오른쪽은 (−sin yaw, 0, cos yaw) 다. yaw 는 [−π, π) 로 감는다.
@@ -302,6 +302,16 @@ function hiddenByUnit(o: Vec3, d: Vec3, distance: number, units: readonly UnitBo
     if (t !== null && t < distance - OCCLUDE_EPS_M) return true
   }
   return false
+}
+
+/** 그 자리(at)의 눈에서 설비 겉면의 점이 보이는가 — 벽 · 기둥 · 다른 설비가 먼저 닿으면 가린 것이다. */
+export function seesPoint(at: Vec2, point: Vec3, unit: UnitBox, scene: GazeScene): boolean {
+  const eye: Vec3 = { x: at.x, y: EYE_M, z: at.y }
+  const to: Vec3 = { x: point.x - eye.x, y: point.y - eye.y, z: point.z - eye.z }
+  const length = Math.hypot(to.x, to.y, to.z)
+  if (!(length > 0)) return false
+  const way: Vec3 = { x: to.x / length, y: to.y / length, z: to.z / length }
+  return nearestBlock(eye, way, scene) >= length && !hiddenByUnit(eye, way, length, scene.units, unit)
 }
 
 /**

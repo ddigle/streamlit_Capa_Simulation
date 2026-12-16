@@ -50,7 +50,8 @@
   `saveRow` 는 저장 줄이 있는 주인의 섬에만 닿고(`SpaceIsland` `saveRow` — 주지 않으면 `withoutSaveRow` 가 걷는다) 「적용」 · 「처음
   상태로」 를 화면 저장 줄(`screens/space_status/UnsavedPanel.tsx`, 이름 「편집 취소」)이 쥐게 한다(같은 사건의 act `focus` 는 도면에
   초점을 둔다) — 편집은 두 단추를 칸째 숨기고 적용 전 상태를 상태 값 `edits`(epoch · 변경 수 · 잠긴 까닭 · 열린 「호기 정보」 칸)로 알리며 그림자
-  뿌리 사건 `capa-island-command`(act `apply` · `reset`)로 숨은 단추를 누른다. 보기는 첫 줄 왼쪽 끝에 `<slot name="lead">` 를 두어
+  뿌리 사건 `capa-island-command`(act `apply` · `reset`)로 숨은 단추를 누른다. 층 보기는 고른 호기를 상태 값 `chosen`(epoch · id)으로
+  알린다. 보기는 첫 줄 왼쪽 끝에 `<slot name="lead">` 를 두어
   「배치 편집」 켜기가 비치고(그 키는 도면 단축키가 받지 않는다), 켜기가 비친 FAB 보기 도구 줄(`has-lead`)은 ① 다음 「단축키」 ·
   「화면 고정」 을 아이콘만으로(`is-hfit1`) · ② · ③ · 「설비 찾기」 최소 폭 100(`is-hfit2`) 차례로 접고 ⑥ 에서는 찾기 칸이 120 ~ 200
   이다(첫 줄이 다시 접히지 않게). 저장 줄이 있는 주인이 층 보기 data 에 `find` 를 얹으면(`SpaceIsland` `extra` — 화면 묶음 후보를
@@ -64,7 +65,7 @@
 
 - `src/capa_simulation/guides/<화면 id>.md` 는 두 앱이 함께 읽는 원문이다. 새 서버 창구(`api/app.py` `guide_view`)만 새 화면에서 동작 ·
   자리가 달라진 글을 갈아 끼워 낸다(`api/guide_react.py` — 짝 목록 `api/guide_react_edits/<화면 id>.md`, 화면마다 원문 조각 · 새 화면 글 짝). 지금 앱 원문 · Guide 는
-  그대로다. 원문 조각은 원문에 꼭 한 번 있어야 하고(`tests/test_web_guide_react.py`), 원문 그 자리를 고치면 짝도 같은 변경에서 고친다.
+  그대로다. 만드는 중인 기능의 글은 그 아래 `unfinished/` 폴더의 짝이고 「구현 중 화면」 이 열린 사람에게만 얹는다. 원문 조각은 원문에 꼭 한 번 있어야 하고(`tests/test_web_guide_react.py`), 원문 그 자리를 고치면 짝도 같은 변경에서 고친다.
   짝이 있는 화면은 `api/guide_react_edits/` 의 파일 목록이다 — 처음 짝은 Space 현황(저장 줄 · 「배치 편집」 켜기 자리 · 화면 고정 ·
   「버리기 ▾」 — 2026-12-13 보드 D6-BULK ④ 가)이고, 낱말 바꿈이 한 화면 한 자리 글만 바꿀 때도 그 화면 짝 목록에 둔다(보드 줄마다 표지
   밑 한 짝 — 줄 하나만 되돌린다).

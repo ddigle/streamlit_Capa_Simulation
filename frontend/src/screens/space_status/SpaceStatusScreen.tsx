@@ -11,7 +11,7 @@
 //   find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 · 도면 밖 알림 — 지금 `_find_unit`, 층 사용 초안은 섬 확인 창의 답 discard) ·
 //   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다 — 「호기 정보」 창 칸이 막혀 거부되면 같은 epoch 에 막힌 칸 판정을 싣는다) ·
 //   sheetCheck(「호기 정보」 창 칸 「확인만」) → 서버 판정을 같은 epoch 편집기 data `sheetVerdict` 로 · 새로 막힌 칸 EQ-25 는 알림 칸으로 ·
-//   focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
+//   focusHidden → 알림 · pick → 누른 호기로 쥔다(필요 단축 칸이 선 층 보기에서만 온다) ·
 //   printNote(층 보기 「레이아웃 인쇄」 — 빠진 설비명 · 인쇄 실패) → 그린 epoch 값만 서버가 지은 글로 알림(지금 `_print_note`).
 // 쓰기 결과 글은 알림 칸(알림창 · Alarm)으로, 층 사용 저장 거절 · 충돌 · 층 열기 거절은 층 목록 알림 상자에 남기고 알림창 · Alarm 에도
 // 한 번 낸다(지금 `space_floor_list._notice` → `render_flash` — 안내는 알림창으로만).
@@ -21,12 +21,14 @@
 // 「3D 보기」(상자 반입 일정 밑 토글 — FAB 전체 · 배치 편집 중에는 값을 쥔 채 잠김)를 켠 층 보기는 섬 자리에 3D 칸(늦게 받는 조각)이
 // 서고, 「배치 편집」 켜기는 그 칸 머리 조각에 선다. 3D 통로는 층 사용 초안이 없을 때만 그 층을 열고, 닿은 층의 3D 칸이 떠나온 층의
 // 통로 앞에 선다. 3D 칸의 기준일은 섬 asOf 와 같은 칸에 적고 다시 묻는다(같은 층이면 칸은 다시 서지 않는다). 3D 를 그릴 수 없으면
-// 토글을 끄고 알린다.
+// 토글을 끄고 알린다. 도면과 3D 는 보던 설비를 잇는다 — 켜면 도면에서 고른 호기(섬 `chosen`)를 3D 칸에 넘기고, 끄면 3D 에서 보던 설비를 도면의
+// 맞춤 신호로 얹는다(도면을 다시 묻지 않는다).
 import { useQueryClient } from '@tanstack/react-query'
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import { postPrintNote } from '../../space/api.ts'
-import { islandEdits, type IslandCommand, type IslandEdits, type IslandEvent, type ModuleLoader } from '../../space/bridge.ts'
+import { islandChosen, islandEdits, type IslandCommand, type IslandEdits, type IslandEvent, type ModuleLoader } from '../../space/bridge.ts'
+import { isLiveBasis } from '../../space/live.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { SPACE3D_CODES, SPACE3D_TEXT } from '../../space3d/texts.ts'
@@ -46,9 +48,11 @@ import { LevelDialog } from '../required_shortening/dialogs.tsx'
 import { FIRST_ASK, type Ask as ShorteningAsk } from '../required_shortening/api.ts'
 import '../required_shortening/shortening.css'
 import { FabLayerSummary, FloorLayerPanel, LayerCard, LayerStopMark, RestNote } from './LayerParts.tsx'
+import { LiveCard } from './LiveCard.tsx'
 import { SessionLineView } from './SessionLine.tsx'
 import {
   applyPath,
+  BASIS_HIDDEN,
   fetchSessionStamp,
   sheetCheckPath,
   refusalText,
@@ -103,6 +107,12 @@ class Space3DBoundary extends Component<{ onFail: () => void; children: ReactNod
   }
 }
 
+/** 선 3D 칸의 표지 — 3D 칸과 같은 Suspense 안에 두어 조각을 다 받아 칸이 선 뒤에만 서고, 그 층의 칸이 내려가면(화면 탭을 떠나도) 알린다. */
+function Stood3d({ floor, onDown }: { floor: string; onDown: (floor: string) => void }) {
+  useEffect(() => () => onDown(floor), [floor, onDown])
+  return null
+}
+
 const SCREEN = 'space_status'
 const SHORTENING_SCREEN = 'required_shortening'
 const PAGE_TITLE = 'Space 현황'
@@ -110,6 +120,8 @@ const PAGE_TITLE = 'Space 현황'
 const SHORTENING_BASIS = '필요 단축'
 // 조회 조건 패널의 목표 확보율 줄(지금 target_level_field slug space_target).
 const LEVEL_SLUG = 'space_target'
+// 새 색 기준의 시드 수 — 「다시 만들기」 는 0 ~ 9999 를 하나씩 돈다.
+const SEED_COUNT = 10_000
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 // 설비 시나리오를 옮긴 뒤 다시 받지 않는 질의(세션 줄 「최신 rM 불러오기」 와 같다).
 const STABLE_QUERY_KEYS = new Set(['me', 'guide'])
@@ -147,6 +159,11 @@ export type SpaceStatusProps = {
 /** 「C1 3F」 → 「C1-3F」(주소 낱말). */
 export function floorParam(label: string): string {
   return label.trim().replace(/\s+/, '-')
+}
+
+/** 그려 둔 도면의 층(주소 낱말) — 층을 옮기는 동안은 떠나온 층의 도면이 서 있어 연 층과 다르다. 층 도면이 아니면 null. */
+function drawnFloorOf(data: Readonly<Record<string, unknown>> | undefined): string | null {
+  return data?.['scope'] === 'floor' && typeof data['floor'] === 'string' ? floorParam(data['floor']) : null
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -226,11 +243,20 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [readsCommon, level, shorteningAsk.basis, shorteningAsk.start, shorteningAsk.end, shorteningAsk.due, dim],
   )
   const [off, setOff] = useScreenValue<readonly string[]>(SCREEN, `off.${basis ?? ''}`, [])
+  // 새 색 기준의 가상 값 시드 — 두 기준이 하나를 나눈다(새로고침하면 0).
+  const [seed, setSeed] = useScreenValue(SCREEN, 'live.seed', 0)
   const [compare, setCompare] = useScreenValue(SCREEN, 'compare', false)
   const [arrival, setArrival] = useScreenValue(SCREEN, 'arrival', false)
   const [view3d, setView3d] = useScreenValue(SCREEN, 'view3d', false)
-  // 3D 통로로 연 층과 떠나온 층 이름 — 그 층의 3D 칸이 떠나온 층의 통로 앞에 선다. 다른 길로 층을 열면 걷는다.
-  const [arrival3d, setArrival3d] = useState<{ floor: string; from: string } | null>(null)
+  // 3D 칸이 처음 설 때 데려갈 곳 — 통로로 연 층이면 떠나온 층 이름(그 통로 앞에 선다), 도면에서 켰으면 고른 호기(그 앞에 선다). 다른 길로 층을 열거나
+  // 칸이 한 번 섰다 내려가면 걷는다.
+  const [arrival3d, setArrival3d] = useState<{ floor: string; from: string | null; unit: string | null } | null>(null)
+  // 3D 를 끌 때 도면에 넘긴 호기(그린 편집기 열쇠의 것 — 도면이 다시 설 때 한 번 고르고 맞춘다). id 가 null 이면 넘길 호기가 없음이다.
+  const [handed, setHanded] = useState<{ key: string; id: string | null; token: string } | null>(null)
+  const handedCount = useRef(0)
+  // 도면이 알린 고른 호기(다시 그리지 않는다 — 3D 를 켜는 누름만 읽는다) · 3D 칸의 「보던 설비」 묻기.
+  const chosenRef = useRef<{ key: string; epoch: string; id: string | null } | null>(null)
+  const lookedRef = useRef<(() => string | null) | null>(null)
   const [focus, setFocus] = useState<{ floor: string; id: string; token: string } | null>(null)
   const [floorEditing, setFloorEditing] = useScreenValue(SCREEN, 'floorState.editing', false)
   const [floorDraft, setFloorDraft] = useScreenValue<FloorDraft | null>(SCREEN, 'floorState.draft', null)
@@ -286,8 +312,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       // 배치 편집 중에는 필요 단축 보기가 쉰다 — 편집기 요청에 그 값을 싣지 않는다(바꿔도 편집기를 다시 묻지 않게).
       layer: editing ? null : layer,
       floorLayer: editing ? null : floorLayer,
+      seed: editing ? 0 : seed,
     }),
-    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin, revision, period, layer, floorLayer],
+    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin, revision, period, layer, floorLayer, seed],
   )
   const focusQuery = focus && target.scope === 'floor' && focus.floor === target.floor && !editing ? focus : null
   const assets = useEditorAssets()
@@ -347,6 +374,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       ...(sheetBack.refused ? { sheetRefused: sheetBack.refused } : {}),
     }
   }, [call, epoch, sheetBack])
+  // 도면 data — 3D 에서 넘겨받은 호기를 맞춤 신호(`focus` — 「설비 찾기」 와 같은 길)로 얹는다. 넘겨받은 뒤에는 앞선 찾기의 맞춤 신호를 되살리지 않는다.
+  // 화면의 focus 로 쥐지 않는다 — 주소에 실려 도면을 다시 묻는다.
+  const callKey = call?.key ?? null
+  const planData = useMemo(() => {
+    if (!islandData || !handed || handed.key !== callKey) return islandData
+    const rest: Record<string, unknown> = { ...islandData }
+    delete rest['focus']
+    return handed.id === null ? rest : { ...rest, focus: { id: handed.id, token: handed.token } }
+  }, [islandData, handed, callKey])
+  const drawnFloor = drawnFloorOf(call?.data)
   const canEdit = meta?.toggles.edit.visible !== false
   // 섬이 알린 적용 전 상태(편집기 열쇠와 함께 쥔다 — 다른 편집기 · epoch 의 것은 쓰지 않는다).
   const [edits, setEdits] = useState<{ key: string; edits: IslandEdits } | null>(null)
@@ -358,7 +395,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const screenRef = useRef<HTMLDivElement>(null)
   const toggleFocus = useRef(false)
   const view = useScreenView(
-    { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin, revision, period, layer, editing },
+    { theme, asOf, basis, off, compare: compare && !editing, arrival: false, processes, origin: processOrigin, revision, period, layer, seed, editing },
     true,
   )
   const screen = view.data?.screen
@@ -368,6 +405,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   useEffect(() => {
     if (noFleet && basis === SHORTENING_BASIS) setBasis(null)
   }, [noFleet, basis, setBasis])
+  // 막힌 새 색 기준 — 서버가 거절했거나(등급이 내려감 · 「이 등급으로 보기」) 카드에 더는 서지 않으면 기본 색 기준으로 되돌린다. 끝난 물음의
+  // 거절만 읽는다: 막혔던 열쇠에는 옛 거절이 남아 있어, 풀린 뒤 다시 고른 첫 누름을 다시 묻는 동안의 그 거절로 튕기지 않게 한다.
+  const basisRefused = [drawing, view].some((asked) => asked.fetchStatus === 'idle' && asked.error instanceof ApiError && asked.error.code === BASIS_HIDDEN)
+  const basisGone = isLiveBasis(basis) && Boolean(screen) && !view.isPlaceholderData && !screen?.card.live
+  useEffect(() => {
+    if (!isLiveBasis(basis) || !(basisRefused || basisGone)) return
+    // 쥐고 있던 기본 색 기준의 묶음은 막히기 전 카드일 수 있다 — 낡혀 두면 되돌아갈 때 다시 물어 선택지도 함께 걷힌다.
+    if (basisRefused) void queries.invalidateQueries({ queryKey: ['space', 'screen'], refetchType: 'none' })
+    setBasis(null)
+  }, [basis, basisRefused, basisGone, setBasis, queries])
   const screenLayer = readsCommon ? (screen?.layer ?? null) : null
   const floorLayerMeta = target.scope === 'floor' && !editing ? (meta?.layer ?? null) : null
 
@@ -414,6 +461,13 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       else if (picked.now) setPicked({ ...picked, now: false })
     }
   }, [floorLayerMeta, target, drawing.isPlaceholderData, chips, setChips, picked, setPicked, screenLayer])
+
+  // 누른 호기는 필요 단축 칸만 쓴다 — 그 보기가 쉬는 동안(다른 색 기준 · 배치 편집)에는 풀어 둔다(지금 앱과 같다). 섬은 그 동안 누름을 보내지 않으므로
+  // 남겨 두면 다시 켤 때 낡은 호기가 도면의 고르기를 덮는다. 다시 켜면 섬이 지금 고른 호기를 한 번 보낸다.
+  const picksRest = !readsCommon || editing
+  useEffect(() => {
+    if (picksRest && picked) setPicked(null)
+  }, [picksRest, picked, setPicked])
 
   // 조회 조건 패널의 목표 확보율 값 칸 — 누르면 이 화면 팝업(보기가 쉬는 배치 편집 중에는 열지 않는다).
   const resting = screenLayer?.resting ?? false
@@ -504,6 +558,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     (next: SpaceTarget, options?: { discard?: boolean; focus?: { id: string } | null }) => {
       if (options?.discard) forgetFloorDraft()
       setArrival3d(null)
+      setHanded(null)
       setTarget(next)
       setFocus(next.scope === 'floor' && options?.focus ? { floor: next.floor, id: options.focus.id, token: crypto.randomUUID().slice(0, 8) } : null)
       onFloorChange?.(next.scope === 'floor' ? next.floor : null)
@@ -670,17 +725,20 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           const got = islandEdits(event.value)
           if (got && got.epoch === epoch) setEdits({ key: call.key, edits: got })
         }
-        if (event.name === 'pick' && target.scope === 'floor') {
-          // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`).
-          const pick = record(event.value)
-          if (!pick || pick['epoch'] !== epoch) return
-          const id = typeof pick['id'] === 'string' && pick['id'].trim() ? pick['id'].trim() : null
-          setPicked({ floor: target.floor, unit: id, now: id !== null })
+        if (event.name === 'chosen' && call) {
+          const got = islandChosen(event.value)
+          if (got && got.epoch === epoch) chosenRef.current = { key: call.key, ...got }
         }
         return
       }
       const value = record(event.value)
-      if (event.name === 'navigate') {
+      if (event.name === 'pick') {
+        // 층 상세에서 누른 호기(필요 단축 칸이 선 동안만 온다 — pickToServer). 옛 epoch 값은 버린다(지금 `_dispatch_pick`). 연 층이 아니라 그린 층의
+        // 것으로 쥔다 — 층을 옮기는 동안 떠나온 층의 도면에서 누른 호기가 새 층 물음에 섞이지 않는다.
+        if (!value || value['epoch'] !== epoch || drawnFloor === null) return
+        const id = typeof value['id'] === 'string' && value['id'].trim() ? value['id'].trim() : null
+        setPicked({ floor: drawnFloor, unit: id, now: id !== null })
+      } else if (event.name === 'navigate') {
         if (!value || value['epoch'] !== epoch || typeof value['target'] !== 'string') return
         const param = floorParam(value['target'])
         const entry = meta?.floors.find((floor) => floor.param === param)
@@ -725,7 +783,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         })
       }
     },
-    [apply, call, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
+    [apply, call, checkSheet, drawnFloor, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
@@ -744,6 +802,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     // 도면의 칩 강조로 오는 길이다 — 3D 는 칩을 그리지 않아 끈다.
     setView3d(false)
     setArrival3d(null)
+    setHanded(null)
     const entry = link.floor ? meta?.floors.find((floor) => floor.param === link.floor) : undefined
     const floor = link.floor && !entry?.inactive ? link.floor : null
     if (floor && link.process) setChips({ ...chips, [floor]: { value: link.process, level: null } })
@@ -904,7 +963,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     () => (metaFloors ?? []).map(({ label, param, inactive }) => ({ label, param, inactive })),
     [metaFloors],
   )
-  const arrivalFrom = arrival3d && target.scope === 'floor' && arrival3d.floor === target.floor ? arrival3d.from : null
+  const enter3d = arrival3d && target.scope === 'floor' && arrival3d.floor === target.floor ? arrival3d : null
   // 3D 통로 — 층 사용 초안이 있으면 옮기지 않고 경고 한 줄(FAB 블록 누름과 같은 판정 · 같은 글), 비활성 · 없는 층은 열지 않는다(장면이 이미
   // 잠근 통로다). 연 층의 3D 칸이 떠나온 층의 통로 앞에 서게 떠나온 층을 쥔다.
   const travel3d = useCallback(
@@ -918,7 +977,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         return false
       }
       openTarget({ scope: 'floor', floor: param })
-      setArrival3d({ floor: param, from })
+      setArrival3d({ floor: param, from, unit: null })
       return true
     },
     [metaFloors, floorPending, refusedTexts, showFloorNotice, notify, openTarget],
@@ -928,21 +987,40 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     if (DAY.test(day)) setAsOf(day)
   }, [])
   const notice3d = useCallback((kind: 'info' | 'warning' | 'error', code: string, text: string) => notify(kind, code, text), [notify])
-  const off3d = useCallback(
-    (text: string) => {
+  // 3D 켜기 — 도면에서 고른 호기를 3D 칸에 넘긴다(그린 편집기 · epoch 의 것만).
+  const open3d = useCallback(() => {
+    const held = chosenRef.current
+    const unit = held && held.key === callKey && held.epoch === epoch ? held.id : null
+    setView3d(true)
+    setArrival3d(unit !== null && target.scope === 'floor' && drawnFloor === target.floor ? { floor: target.floor, from: null, unit } : null)
+  }, [callKey, drawnFloor, epoch, setView3d, target])
+  // 3D 끄기 — carry 면 보던 설비를 도면에 넘긴다(칸이 서지 못했으면 도면에서 데려가던 것 그대로). 색 기준 「필요 단축」 의 층 칸도 도면에서 그 호기를
+  // 고른 것과 같게 따른다 — 누름이 아니라 보던 것이라 칩은 풀지 않는다(now 거짓). 이미 쥔 호기면 그대로 둔다 — 방금 누른 물음의 답이 오기 전이면 칩을 푸는 그 답을 놓치지 않는다.
+  const enterUnit = enter3d?.unit ?? null
+  const followed = floorLayerMeta?.panel && drawnFloor !== null && target.scope === 'floor' && drawnFloor === target.floor ? drawnFloor : null
+  const close3d = useCallback(
+    (carry: boolean) => {
+      const id = !carry ? null : lookedRef.current ? lookedRef.current() : enterUnit
       setView3d(false)
       setArrival3d(null)
+      handedCount.current += 1
+      setHanded(callKey === null ? null : { key: callKey, id, token: `3d-${handedCount.current}` })
+      chosenRef.current = callKey === null || epoch === null ? null : { key: callKey, epoch, id }
+      if (id !== null && followed !== null && !(picked?.floor === followed && picked.unit === id)) setPicked({ floor: followed, unit: id, now: false })
+    },
+    [callKey, enterUnit, epoch, followed, picked, setPicked, setView3d],
+  )
+  const off3d = useCallback(
+    (text: string) => {
+      close3d(true)
       notify('warning', SPACE3D_CODES.off, text)
     },
-    [notify, setView3d],
+    [close3d, notify],
   )
   const fail3d = useCallback(() => off3d(SPACE3D_TEXT.loadFailed), [off3d])
   // 도면의 그 자리를 보이는 길(FAB 「설비 찾기」 · 필요 단축 일정 「도면에서 보기」 · 층 아래 칸 목록 누름)은 3D 를 끄고 도면을 연다 —
   // 3D 는 그 호기 맞춤 · 칩 강조 · 누른 호기 표지를 그리지 않는다.
-  const leave3d = useCallback(() => {
-    setView3d(false)
-    setArrival3d(null)
-  }, [setView3d])
+  const leave3d = useCallback(() => close3d(false), [close3d])
   // 3D 칸이 서는 동안 도면에만 그리는 토글(공식과 견주기 · 반입 일정)은 값을 쥔 채 잠근다.
   const lock2d = view3d && lock3d === null ? SPACE3D_TEXT.lockIn3d : null
   const jumpOptions = floors.filter((floor) => floor.selectable).map((floor) => floor.label)
@@ -1006,10 +1084,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
             checked={view3d}
             disabled={lock3d !== null}
             help={lock3d ?? SPACE3D_TEXT.toggleHelp}
-            onChange={(on) => {
-              setView3d(on)
-              if (!on) setArrival3d(null)
-            }}
+            onChange={(on) => (on ? open3d() : close3d(true))}
             testId="capa-space-3d"
           />
         </>
@@ -1027,9 +1102,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     <div className="capa-space-stack">
       <StRadio
         label={card.label}
-        options={card.options}
+        options={[...card.options, ...(card.live?.options ?? [])]}
         value={basis ?? card.value}
-        help={card.help}
+        help={card.live ? `${card.help}\n\n${card.live.help}` : card.help}
         disabledOptions={card.locked}
         onChange={(value) => setBasis(value === card.options[0] ? null : value)}
         testId="capa-space-basis"
@@ -1042,6 +1117,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           onDim={setDim}
         />
       ) : null}
+      {isLiveBasis(basis) && card.live?.picked ? <LiveCard view={card.live.picked} onRemake={() => setSeed((seed + 1) % SEED_COUNT)} /> : null}
       <div className="capa-space-row capa-space-groups">
         {card.groups.map((group) => (
           <StCheckbox
@@ -1074,13 +1150,29 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           if (on) setFocus(null)
           // 편집을 켜면 통로로 온 자리는 끝난다 — 편집을 끄고 3D 가 다시 서면 그 층에서 마지막에 선 자리로 선다.
           if (on) setArrival3d(null)
+          // 편집을 다녀온 도면은 고른 것 없이 선다 — 넘겨받은 맞춤을 다시 하지 않고, 떠난 도면이 알린 고른 호기도 잊는다.
+          setHanded((held) => held && { ...held, id: null })
+          chosenRef.current = null
         }}
         testId="capa-space-edit"
       />
     ) : null
   // 3D 칸은 켜져 있고 잠기지 않았고 층 보기 data 가 섰을 때 섬 자리에 선다(층을 옮기는 동안 쥔 FAB data · 편집기 data 로는 세우지 않는다).
   const show3d = view3d && lock3d === null && Boolean(islandData) && call?.data['scope'] === 'floor' && call.data['mode'] === 'view'
+  // 칸이 한 번 섰다 내려가면 데려갈 곳을 걷는다 — 막힌 색 기준의 답 등으로 칸이 다시 설 때 그 층에서 마지막에 선 자리로 선다(다시 데려가지 않는다).
+  // 통로로 옮기는 중이면 새 층의 것이라 남긴다. 조각을 받는 동안에는 아직 서지 않은 것이라 걷지 않는다(`Stood3d`).
+  const down3d = useCallback((floor: string) => setArrival3d((held) => (held?.floor === floor ? null : held)), [])
   const islandShown = Boolean(call && islandData && (assets.data || show3d))
+  // 넘겨받은 호기는 도면이 그것을 고른 채인 동안만 쥔다 — 다른 것을 고른 뒤 도면이 내려가면(물음 실패 · 막힌 색 기준) 걷어, 같은 도면이 다시 설 때 옛
+  // 호기로 되맞추지 않는다.
+  const stoodPlan = islandShown && !show3d ? callKey : null
+  useEffect(() => {
+    if (stoodPlan === null) return
+    return () => {
+      const last = chosenRef.current?.id ?? null
+      setHanded((held) => (held?.id && held.id !== last ? { ...held, id: null } : held))
+    }
+  }, [stoodPlan])
   // 저장 줄은 배치 편집 중이거나 저장할 배치 변경이 있을 때 선다. 도면이 서지 못한 회차(도면 · 편집기 파일 거절)는 켜기 자리가 없어 줄로
   // 세운다(읽는 중에는 세우지 않는다 — 도면이 서면 곧 첫 줄로 옮겨 본문이 출렁인다).
   const rowShown =
@@ -1177,7 +1269,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       {target.scope === 'floor' && meta?.inactive ? (
         <StCaption icon="block" text={`${meta.inactive.mark} · ${meta.inactive.reason}`} help={meta.inactive.help} testId="capa-space-inactive" />
       ) : null}
-      {drawing.isError ? (
+      {drawing.isError && !(drawing.error instanceof ApiError && drawing.error.code === BASIS_HIDDEN) ? (
         <div className="capa-space-island-error" role="alert">
           {refusalText(drawing.error)}
         </div>
@@ -1194,7 +1286,9 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
               data={islandData}
               floors={floors3d}
               theme={theme}
-              arrivalFrom={arrivalFrom}
+              arrivalFrom={enter3d?.from ?? null}
+              seek={enterUnit}
+              lookedRef={lookedRef}
               onTravel={travel3d}
               onNotice={notice3d}
               onUnavailable={off3d}
@@ -1202,14 +1296,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
               asked={drawing.isPlaceholderData ? asOf : null}
               lead={rowShown || editing ? null : editToggle}
             />
+            {drawnFloor !== null ? <Stood3d floor={drawnFloor} onDown={down3d} /> : null}
           </Suspense>
         </Space3DBoundary>
-      ) : assets.data && call && islandData ? (
+      ) : assets.data && call && planData ? (
         <SpaceIsland
           key={call.key}
           islandKey={call.key}
           assets={assets.data}
-          data={islandData}
+          data={planData}
           onEvent={onEvent}
           lead={rowShown || editing ? null : editToggle}
           commandRef={commandRef}
@@ -1224,7 +1319,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           panel={floorLayerMeta.panel}
           onChip={(value) => setChips({ ...chips, [target.floor]: { value, level: value ? (screenLayer?.level.value ?? null) : null } })}
           onPick={(unit) => {
-            setPicked({ floor: target.floor, unit, now: true })
+            setPicked({ floor: drawnFloor ?? target.floor, unit, now: true })
             if (show3d) leave3d()
           }}
           onOpenBoard={openBoard}

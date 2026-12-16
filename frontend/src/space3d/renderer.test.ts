@@ -1,9 +1,11 @@
-// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 문 · 반입구 틀 · DPR 낮춤(WebGL 없이).
+// Purpose: 3D 보기 그리는 쪽의 순수 도우미 시험 — 색 셈 · 글자판 짜임과 글자 크기 · 카메라 방향 규약 · 둘러보기 첫 화면 맞춤 · 보는 곳 밀기와 옮겨 가기 · 그림 내리기 · 화면 자리 · 바닥 칠 돌림 · 설비 테 조각 · 설비 메시 가르기 · 설비 빗금과 흐림 · 강조 색 · 신호등 · 문 · 반입구 틀 · DPR 낮춤과, 장면을 지어 본 빗금 · 흐림 · 표지 · 등 묶음 · 자원 풀기(WebGL 없이 — 캔버스는 가짜).
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import {
+  CEILING_M,
   EYE_M,
+  LIGHT_DROP_M,
   ORBIT_DISTANCE_FACTOR,
   ORBIT_EL_MAX,
   ORBIT_EL_MIN,
@@ -21,6 +23,14 @@ import {
   STATUS_RING_W_M,
   TOP_RING_SHARE,
   TOP_RING_W_M,
+  TOWER_LAMP_GAP_M,
+  TOWER_LAMP_M,
+  TOWER_POLE_M,
+  TOWER_SHORT_M,
+  UNIT_HATCH_LIFT_M,
+  UNIT_HATCH_M,
+  UNIT_HEIGHT_M,
+  UNIT_HEIGHT_SPREAD_M,
   WALK_FOV_DEG,
   WALK_HFOV_MAX_DEG,
   WALL_THICK_M,
@@ -28,12 +38,20 @@ import {
 import {
   DECAL_LAYER,
   GHOST_OPACITY,
+  UNIT_HATCH_OPACITY,
   atlasCell,
+  buildLabelAtlas,
+  createMaterialKit,
+  dimHex,
+  dimShare,
   edgeColor,
   fitFontPx,
+  fontPx,
   gridTilePx,
+  hatchTone,
   labelAtlasPlan,
   luminance,
+  makeSignTexture,
   mixHex,
   parseHex,
   patternPalette,
@@ -46,17 +64,22 @@ import {
 import {
   DprGovernor,
   GHOST_ORDER,
+  HATCH_ORDER,
   IdleFrameWatch,
   OrbitView,
   blendOrbit,
+  buildWorld,
   clampTarget,
   dashSpans,
   decalFrame,
   decalPoint,
   easeOutQuad,
   framePoint,
+  hasTower,
+  hatchFaces,
   initialOrbit,
   lightRows,
+  litHex,
   ndcToScreen,
   openingFrame,
   orbitBy,
@@ -68,19 +91,21 @@ import {
   passageTone,
   placeOrbitCamera,
   placeWalkCamera,
-  plateLayout,
   rectCorners,
   signText,
   statusStrips,
   topOrder,
   topStrips,
+  towerLamps,
   triggerReach,
   unitSlots,
-  walkFov,
 } from './renderer.ts'
-import { DEMO_FLOORS } from './fixtures.ts'
+import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloorPaintData } from './fixtures.ts'
 import { buildScene } from './scene.ts'
-import type { Opening, Portal, Rect } from './types.ts'
+import { plateLayout } from './signs.ts'
+import type { Opening, Portal, Rect, UnitBox } from './types.ts'
+import { JUDGED_HATCH_OPACITY, lampOf, STOPPED_HATCH_OPACITY, unitHatches } from './unitPaint.ts'
+import { walkFov } from './walkView.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 
@@ -247,6 +272,30 @@ describe('무늬 · 글자판 짜임', () => {
     expect(truncateToFit('ABCDEFGHIJ', measure, 55)).toBe('ABCD…')
     expect(truncateToFit('ABC', measure, 55)).toBe('ABC')
     expect(truncateToFit('ABC', measure, 5)).toBe('…')
+  })
+
+  it('글꼴에 적는 글자 크기는 0.1 단위로 내린다 — 칸 폭에 꼭 맞춘 이름 · 안내판 글이 「…」 로 잘리지 않는다', () => {
+    expect([fontPx(30.26), fontPx(30.2), fontPx(35.84), fontPx(26)]).toEqual(['30.2', '30.2', '35.8', '26.0'])
+    // 글자 폭이 글자 크기에 비례하는 캔버스 — 건 글꼴의 크기로 잰다.
+    const drawn: string[] = []
+    const held: Record<string, unknown> = {}
+    const ctx = new Proxy(held, {
+      get: (_, name) => {
+        if (name === 'measureText') return (text: string) => ({ width: Array.from(text).length * 0.613 * Number(/([\d.]+)px/.exec(String(held['font']))?.[1]) })
+        if (name === 'fillText') return (text: string) => void drawn.push(text)
+        return held[String(name)] ?? (() => undefined)
+      },
+    })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ctx) as unknown as HTMLCanvasElement['getContext'])
+    const palette = scenePalette('light')
+    const names = Array.from({ length: 12 }, (_, i) => 'DEMO-WGR-0123456789'.slice(0, 8 + i))
+    buildLabelAtlas(names.map((text) => ({ text, style: 'plate', color: TOKENS.palettes.light.ACCENT })), 4096, palette, 1)
+    expect(drawn.slice(0, 11)).toEqual(names.slice(0, 11))
+    drawn.length = 0
+    const signs = Array.from({ length: 20 }, (_, i) => '→ C1 2F · 비활성 층 DEMO 아홉'.padEnd(40, '가').slice(0, 8 + i))
+    for (const text of signs) makeSignTexture(text, '', false, palette, 1)
+    expect(drawn).toEqual(signs)
+    vi.restoreAllMocks()
   })
 
   it('무늬 난수는 씨앗이 같으면 같다', () => {
@@ -937,5 +986,250 @@ describe('DPR 낮추기', () => {
     expect(gov.note(40)).toBe(false)
     expect(gov.note(40)).toBe(true)
     expect(gov.note(Number.NaN)).toBe(false)
+  })
+})
+
+describe('설비 면의 빗금 · 흐림 · 강조', () => {
+  const live = (hatch: boolean): NonNullable<UnitBox['live']> => ({ code: 'unknown', name: '상태 모름', text: '?', ...(hatch ? { hatch } : {}), lines: [], mark: '가상 데이터' })
+  const rect: Rect = { x: 3, y: 4, w: 6, h: 4 }
+
+  it('강조는 제 색을 조금 밝힌 색이고 강조색이 섞이지 않는다', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const fill = TOKENS.palettes[theme].SPACE_SHORT_FILLS.s
+      expect(litHex(fill)).toBe(shadeHex(fill, 0.14))
+      expect(luminance(litHex(fill))).toBeGreaterThan(luminance(fill))
+    }
+  })
+
+  it('정지 중은 `/` 한 벌, 판정 빗금은 `\\` 한 벌, 둘 다면 판정 위에 정지, 없으면 하나도 없다', () => {
+    const t = TOKENS.palettes.light
+    const unit = { fill: t.SPACE_UNIT_DEFAULT_FILL, ink: t.SPACE_UNIT_DEFAULT_INK }
+    const slants = (marks: UnitBox['marks'], of: UnitBox['live']) => unitHatches({ ...unit, marks, live: of }, true, t.SPACE_HATCH).map((item) => item.slant)
+    expect(slants([], null)).toEqual([])
+    expect(slants(['delay', 'storage', 'offline', 'flag'], live(false))).toEqual([])
+    expect(slants(['stopped'], null)).toEqual(['/'])
+    expect(slants([], live(true))).toEqual(['\\'])
+    expect(slants(['stopped'], live(true))).toEqual(['\\', '/'])
+  })
+
+  it('새 기준에서는 정지 빗금이 그 상자 글자색이고, 공정구분에서는 도면의 정지 빗금 색이다', () => {
+    const t = TOKENS.palettes.dark
+    const unit = { fill: t.SPACE_SHORT_FILLS.m, ink: t.SPACE_SHORT_INKS.m, marks: ['stopped'] as const, live: null }
+    expect(unitHatches(unit, true, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: unit.ink, opacity: STOPPED_HATCH_OPACITY }])
+    expect(unitHatches(unit, false, scenePalette('dark').hatch)).toEqual([{ slant: '/', color: t.SPACE_HATCH, opacity: STOPPED_HATCH_OPACITY }])
+  })
+
+  it('판정 빗금은 글자색이고 정지 빗금보다 옅다 — 한 재료로 그릴 때 면 색과 미리 섞어도 같은 색이 나온다', () => {
+    const t = TOKENS.palettes.light
+    const unit = { fill: t.SURFACE, ink: t.SPACE_SHORT_IMMINENT, marks: [], live: live(true) }
+    const hatch = { slant: '\\' as const, color: unit.ink, opacity: JUDGED_HATCH_OPACITY }
+    expect(unitHatches(unit, true, t.SPACE_HATCH)).toEqual([hatch])
+    expect(JUDGED_HATCH_OPACITY).toBeLessThan(STOPPED_HATCH_OPACITY)
+    const drawn = mixHex(unit.fill, hatchTone(unit.fill, hatch), UNIT_HATCH_OPACITY)
+    const wanted = mixHex(unit.fill, unit.ink, JUDGED_HATCH_OPACITY)
+    for (const at of [1, 3, 5]) expect(Math.abs(Number.parseInt(drawn.slice(at, at + 2), 16) - Number.parseInt(wanted.slice(at, at + 2), 16))).toBeLessThanOrEqual(1)
+  })
+
+  it('정지 빗금과 판정 빗금은 옆면 · 윗면 모두 기울기가 반대다', () => {
+    // 무늬는 u · v 가 함께 커지는 쪽으로 기운다 — 면마다 화면 오른쪽 · 위로 갈 때 u · v 가 커지는지 본다.
+    const slope = (slant: '/' | '\\') =>
+      hatchFaces(rect, 2.4, null, slant).map((face) => {
+        const up = face.normal[1] > 0.5
+        // 옆면의 오른쪽 = 위 × 법선, 윗면은 도면 오른쪽(x) · 위쪽(−y).
+        const right = up ? [1, 0, 0] : [face.normal[2], 0, -face.normal[0]]
+        const top = up ? [0, 0, -1] : [0, 1, 0]
+        const dot = (p: readonly number[], q: readonly number[]) => (p[0] ?? 0) * (q[0] ?? 0) + (p[1] ?? 0) * (q[1] ?? 0) + (p[2] ?? 0) * (q[2] ?? 0)
+        const spread = (along: readonly number[], at: 0 | 1) => {
+          const order = [...face.points.keys()].sort((a, b) => dot(face.points[a] ?? [], along) - dot(face.points[b] ?? [], along))
+          return Math.sign((face.uvs[order.at(-1) ?? 0]?.[at] ?? 0) - (face.uvs[order[0] ?? 0]?.[at] ?? 0))
+        }
+        return spread(right, 0) * spread(top, 1)
+      })
+    expect(slope('/')).toEqual([1, 1, 1, 1, 1])
+    expect(slope('\\')).toEqual([-1, -1, -1, -1, -1])
+  })
+
+  it('빗금 면은 상자 밖으로 조금 뜬 옆면 넷과 윗면 하나이고, 윗면 빗금이 반출/이설 예정의 노랑 테와 겹치지 않는다', () => {
+    const plain = hatchFaces(rect, 2.4, null, '/')
+    expect(plain).toHaveLength(5)
+    const xs = plain.slice(0, 4).flatMap((face) => face.points.map((p) => p[0]))
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([rect.x - UNIT_HATCH_LIFT_M, rect.x + rect.w + UNIT_HATCH_LIFT_M])
+    const top = (ring: 'exit' | null) => hatchFaces(rect, 2.4, ring, '/').at(-1)?.points ?? []
+    expect(Math.min(...top(null).map((p) => p[0]))).toBe(rect.x)
+    const inner = top('exit')
+    const [x0, x1, z0, z1] = [Math.min(...inner.map((p) => p[0])), Math.max(...inner.map((p) => p[0])), Math.min(...inner.map((p) => p[2])), Math.max(...inner.map((p) => p[2]))]
+    for (const strip of topStrips(rect, 'exit')) {
+      const r = strip.rect
+      const overlap = Math.min(x1, r.x + r.w) - Math.max(x0, r.x) > 1e-9 && Math.min(z1, r.y + r.h) - Math.max(z0, r.y) > 1e-9
+      expect(overlap).toBe(false)
+    }
+    // 무늬 한 칸은 m 로 정해진다 — 긴 상자도 줄 사이가 같다.
+    expect(Math.abs(plain[0]?.uvs[1]?.[0] ?? 0)).toBeCloseTo((rect.h + UNIT_HATCH_LIFT_M * 2) / UNIT_HATCH_M, 6)
+    expect(HATCH_ORDER).toBeLessThan(GHOST_ORDER)
+  })
+
+  it('흐린 설비는 도면의 흐림 불투명도만큼 제 색이 남은 불투명한 색이다', () => {
+    expect(dimShare('light')).toBe(Number(TOKENS.palettes.light.SPACE_SHORT_DIM_OPACITY))
+    expect(dimShare('dark')).toBe(Number(TOKENS.palettes.dark.SPACE_SHORT_DIM_OPACITY))
+    for (const theme of ['light', 'dark'] as const) {
+      const floor = scenePalette(theme).floor
+      const fill = TOKENS.palettes[theme].SPACE_SHORT_FILLS.s
+      expect(dimHex(fill, floor, 1)).toBe(fill)
+      expect(dimHex(fill, floor, 0)).toBe(floor)
+      expect(dimHex(fill, floor, dimShare(theme))).toBe(mixHex(floor, fill, dimShare(theme)))
+    }
+  })
+})
+
+describe('신호등', () => {
+  const box = { pre: false, storage: false, rect: { x: 0, y: 0, w: 4, h: 3 } }
+
+  it('네 등은 위부터 고장 · 대기 · 가동 · PM 자리로 서로 겹치지 않고 기둥 위에 선다', () => {
+    const lamps = towerLamps(2)
+    expect([...lamps].sort((a, b) => b - a)).toEqual([...lamps])
+    expect(lamps[3]).toBeCloseTo(2 + TOWER_POLE_M)
+    for (let k = 0; k < 3; k += 1) expect((lamps[k] ?? 0) - (lamps[k + 1] ?? 0)).toBeCloseTo(TOWER_LAMP_M + TOWER_LAMP_GAP_M)
+    // lampOf 의 자리 수와 같은 차례다.
+    expect((['down', 'idle', 'run', 'pm'] as const).map((code) => lampOf({ code }))).toEqual([0, 1, 2, 3])
+    expect((['unknown', 'low2', 'mid', 'high2', 'none'] as const).map((code) => lampOf({ code }))).toEqual([null, null, null, null, null])
+  })
+
+  it('신호등 맨 위는 가장 높은 설비에서도 천장 조명 띠보다 낮다', () => {
+    const top = towerLamps(UNIT_HEIGHT_M + UNIT_HEIGHT_SPREAD_M)[0] + TOWER_LAMP_M
+    expect(top).toBeLessThan(CEILING_M - LIGHT_DROP_M)
+  })
+
+  it('실물만, 보관이 아니고 짧은 변이 넉넉한 설비만 신호등을 세운다', () => {
+    expect(hasTower(box)).toBe(true)
+    expect(hasTower({ ...box, pre: true })).toBe(false)
+    expect(hasTower({ ...box, storage: true })).toBe(false)
+    expect(hasTower({ ...box, rect: { ...box.rect, h: TOWER_SHORT_M - 0.01 } })).toBe(false)
+    expect(hasTower({ ...box, rect: { ...box.rect, h: TOWER_SHORT_M } })).toBe(true)
+  })
+
+  it('켜진 등 색은 두 테마 모두 네 자리가 서로 다르고 꺼진 등과도 다르다', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      const p = scenePalette(theme)
+      expect(new Set([p.lampDown, p.lampIdle, p.lampRun, p.lampPm, p.lampOff]).size).toBe(5)
+      expect([p.lampDown, p.lampIdle, p.lampRun, p.lampPm]).toEqual(Object.values(TOKENS.palettes[theme].SPACE3D_LAMP_ON))
+    }
+  })
+})
+
+describe('장면 짓기 — 빗금 · 흐림 · 표지 · 등', () => {
+  /** 무늬 · 글자판을 그리는 캔버스를 흉내 낸다(글은 글자마다 같은 폭). */
+  function world(data: Parameters<typeof buildScene>[0]['data']) {
+    const pad = new Proxy({} as Record<string, unknown>, {
+      get: (held, name) =>
+        name === 'measureText' ? (text: string) => ({ width: Array.from(text).length * 24 }) : name === 'createLinearGradient' ? () => ({ addColorStop: () => undefined }) : (held[String(name)] ?? (() => undefined)),
+      set: (held, name, value) => Reflect.set(held, name, value),
+    })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => pad) as unknown as HTMLCanvasElement['getContext'])
+    const kit = createMaterialKit('light', 1)
+    const scene = buildScene({ data, floors: DEMO_FLOORS })
+    const built = buildWorld(scene, kit, 4096, 1)
+    const meshes: THREE.Mesh[] = []
+    built.root.traverse((node) => void (node instanceof THREE.Mesh && meshes.push(node)))
+    const using = (material: THREE.Material) => meshes.filter((mesh) => mesh.material === material)
+    return { kit, scene, built, meshes, using, unitAt: (id: string) => must(built.index.get(id)) }
+  }
+  const tone = (mesh: THREE.InstancedMesh, at: number) => {
+    const color = new THREE.Color()
+    mesh.getColorAt(at, color)
+    return `#${color.getHexString()}`.toUpperCase()
+  }
+  const inside = (mesh: THREE.Object3D, group: THREE.Object3D): boolean => mesh.parent === group || (mesh.parent !== null && inside(mesh.parent, group))
+  afterEach(() => void vi.restoreAllMocks())
+
+  it('빗금은 한 묶음이고 빗금 있는 설비마다 다섯 면이 든다 — 하나도 없는 층에는 묶음이 없다', () => {
+    const { kit, scene, using } = world(demoFloorPaintData())
+    const faces = scene.units.flatMap((unit) => unitHatches(unit, scene.live === true, kit.palette.hatch)).length * 5
+    expect(faces).toBeGreaterThanOrEqual(15)
+    const [hatched, ...more] = using(kit.unitHatch)
+    expect(more).toEqual([])
+    expect(hatched?.renderOrder).toBe(HATCH_ORDER)
+    expect(hatched?.geometry.getAttribute('position').count).toBe(faces * 4)
+    // 정지 빗금은 새 기준에서 그 상자 글자색이다.
+    const colors = must(hatched).geometry.getAttribute('color')
+    const inked = new Set(Array.from({ length: colors.count }, (_, i) => `#${new THREE.Color(colors.getX(i), colors.getY(i), colors.getZ(i)).getHexString()}`.toUpperCase()))
+    expect(inked).toContain(must(scene.units.find((unit) => unit.id === DEMO_IDS.liveNone)).ink)
+    const plain = world({ ...demoFloor1FData(), items: (demoFloor1FData()['items'] as Record<string, unknown>[]).map((item) => ({ ...item, stopOn: null })) })
+    expect(plain.using(plain.kit.unitHatch)).toEqual([])
+  })
+
+  it('몸통은 톤매핑 없이 도면 색 그대로이고, 흐린 설비만 바닥색으로 섞인다', () => {
+    const { kit, scene, built, unitAt } = world(demoFloorPaintData())
+    for (const material of [kit.unitBody, kit.unitGhost, kit.unitHatch]) expect(material.toneMapped).toBe(false)
+    const bodies = must(built.bodies)
+    for (const id of [DEMO_IDS.liveDown, DEMO_IDS.dimUnit]) {
+      const unit = must(scene.units.find((item) => item.id === id))
+      expect(unit.dim).toBe(id === DEMO_IDS.dimUnit)
+      expect(tone(bodies, must(built.slots[unitAt(id)]).at)).toBe(unit.dim ? dimHex(unit.fill, kit.palette.floor, kit.dimShare) : unit.fill)
+    }
+  })
+
+  it('표지는 둘러보기에 뜬 묶음 하나와 걷기 옆면 판 묶음 하나이고, 표지가 없는 층에는 없다', () => {
+    const signed = (of: ReturnType<typeof world>) => of.meshes.filter((mesh) => mesh.geometry.hasAttribute('signCorner'))
+    const on = world(demoFloorPaintData())
+    const [floating, ...more] = signed(on)
+    expect(more).toEqual([])
+    const count = on.scene.units.filter((unit) => unit.sign || unit.marks.some((mark) => mark === 'offline' || mark === 'flag')).length
+    expect(count).toBeGreaterThanOrEqual(5)
+    expect(must(floating).geometry.getAttribute('position').count).toBe(count * 4)
+    expect(inside(must(floating), on.built.orbitOnly)).toBe(true)
+    const map = (must(floating).material as THREE.MeshBasicMaterial).map
+    const panels = on.meshes.filter((mesh) => mesh !== floating && (mesh.material as THREE.MeshBasicMaterial).map === map)
+    expect(panels).toHaveLength(1)
+    expect(inside(must(panels[0]), on.built.upper)).toBe(true)
+    // 표지 있는 설비마다 옆면 넷에 판이 하나씩이다.
+    expect(must(panels[0]).geometry.getAttribute('position').count).toBe(count * 16)
+    const none = world({ ...demoFloorPaintData(), items: (demoFloorPaintData()['items'] as Record<string, unknown>[]).map((item) => ({ ...item, live: undefined, flag: false, offline: [] })), shortBadges: [] })
+    expect(signed(none)).toEqual([])
+  })
+
+  it('상태 판정이 있는 설비마다 그 상태의 자리에 그 색 등 하나만 켜지고 나머지는 꺼진 등이다', () => {
+    const codes = ['down', 'idle', 'run', 'pm'] as const
+    const data = demoFloorPaintData()
+    const ids = [DEMO_IDS.liveDown, DEMO_IDS.liveUnknown, DEMO_IDS.liveWatch, DEMO_IDS.liveMixed]
+    const items = (data['items'] as { id: string; live?: object }[]).map((item) => (ids.includes(item.id as (typeof ids)[number]) ? { ...item, live: { ...item.live, code: codes[ids.indexOf(item.id as (typeof ids)[number])] } } : item))
+    const { kit, scene, using } = world({ ...data, items })
+    const towered = scene.units.filter(hasTower)
+    const lit = towered.filter((unit) => unit.live)
+    expect(lit.map((unit) => unit.live?.code).sort()).toEqual([...codes].sort())
+    const [on] = using(kit.lampOn) as THREE.InstancedMesh[]
+    const [off] = using(kit.lampOff) as THREE.InstancedMesh[]
+    expect([on?.count, off?.count]).toEqual([4, towered.length * 4 - 4])
+    const at = new THREE.Matrix4()
+    lit.forEach((unit, i) => {
+      const slot = codes.indexOf(unit.live?.code as (typeof codes)[number])
+      must(on).getMatrixAt(i, at)
+      const spot = new THREE.Vector3().setFromMatrixPosition(at)
+      expect(spot.y).toBeCloseTo(towerLamps(unit.height)[slot] ?? 0)
+      expect([spot.x > unit.rect.x && spot.x < unit.rect.x + unit.rect.w, spot.z > unit.rect.y && spot.z < unit.rect.y + unit.rect.h]).toEqual([true, true])
+      expect(tone(must(on), i)).toBe([kit.palette.lampDown, kit.palette.lampIdle, kit.palette.lampRun, kit.palette.lampPm][slot])
+    })
+  })
+
+  it('장면을 풀면 거기서 만든 기하 · 재료 · 그림이 모두 풀리고, 오래 쓰는 재료는 남는다', () => {
+    const { kit, built, meshes } = world(demoFloorPaintData())
+    const kept = new Set<unknown>(Object.values(kit))
+    for (const value of Object.values(kit)) {
+      if (!(value instanceof THREE.Material)) continue
+      for (const inner of Object.values(value)) if (inner instanceof THREE.Texture) kept.add(inner)
+    }
+    const gone = new Set<unknown>()
+    const made = new Set<THREE.BufferGeometry | THREE.Material | THREE.Texture>()
+    for (const mesh of meshes) {
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const item of [mesh.geometry, ...materials, ...materials.map((material) => (material as THREE.MeshBasicMaterial).map)]) if (item && !kept.has(item)) made.add(item)
+    }
+    // 종류마다 듣는 이름이 같아 하나로 본다.
+    for (const item of made) (item as THREE.Texture).addEventListener('dispose', () => void gone.add(item))
+    let spoiled = 0
+    for (const item of kept) if (item instanceof THREE.Material || item instanceof THREE.Texture) (item as THREE.Texture).addEventListener('dispose', () => void (spoiled += 1))
+    expect([...made].filter((item) => item instanceof THREE.Texture).length).toBeGreaterThanOrEqual(2)
+    for (const item of built.disposables) item.dispose()
+    expect([...made].filter((item) => !gone.has(item))).toEqual([])
+    expect(spoiled).toBe(0)
   })
 })

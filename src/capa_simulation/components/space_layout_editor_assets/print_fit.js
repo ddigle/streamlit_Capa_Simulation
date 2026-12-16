@@ -592,6 +592,9 @@ function printTitleCells(words, values, entries) {
   const add = (text, extra) => { if (text) cells.push({ text, pt: PRINT_SETTINGS.bandPt, weight: 400, row: 0, ...extra }) }
   if (values.asOf) add(printWords(said.asOf, { date: values.asOf }))
   if (values.assumption) add(String(said.assumption || ''), { weight: 700, strong: true })
+  const live = values.live || {}
+  if (live.mark) add(String(live.mark), { weight: 700, strong: true })
+  for (const note of live.notes || []) add(String(note))
   add(String(said.scenario || ''))
   if (values.today) add(printWords(said.printed, { date: values.today }))
   add(printWords(said.scale, { mm: values.mm }))
@@ -606,9 +609,19 @@ function printTitleCells(words, values, entries) {
   for (const entry of entries || []) {
     const look = String(entry.look || '')
     if (PRINT_SCREEN_ONLY_LOOKS.includes(look)) continue
-    cells.push({ text: String(entry.label || ''), pt: PRINT_SETTINGS.bandPt, weight: 400, row: 1, swatch: { look, fill: String(entry.fill || '') } })
+    cells.push({ text: String(entry.label || ''), pt: PRINT_SETTINGS.bandPt, weight: 400, row: 1, swatch: { look, fill: String(entry.fill || ''), ...(entry.hatch === true ? { hatch: true } : {}) } })
   }
   return cells
+}
+
+// 상태 · 차이 글자의 종이 자리(칸 단위 — 상자 box, 이름 label {y 가운데, half 이름 글 높이의 절반}) — 이름 아래 남은 띠 가운데. 이름
+// 글자의 0.9 배를 넘지 않고 5pt 아래면 null(이름이 먼저다). em 은 글자 폭(em).
+const PRINT_LIVE_MIN_PT = 5
+function printLiveSpot(box, label, em, mpu, namePt) {
+  const from = label.y + label.half
+  const room = box.top + box.h - from
+  const pt = Math.min(namePt * 0.9, (room * 0.9 * mpu) / PRINT_PT_MM, (box.w * 0.9 * mpu) / Math.max(em, 0.5) / PRINT_PT_MM)
+  return pt >= PRINT_LIVE_MIN_PT ? { x: box.x + box.w / 2, y: from + room * 0.47, pt } : null
 }
 
 // 제목 칸 놓기 — 칸 [{text, pt, weight, swatch?, row}] 을 폭 width(mm) 안에 왼쪽부터 늘어놓고 넘치면 다음 줄. row 가 바뀌면 새

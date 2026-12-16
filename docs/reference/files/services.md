@@ -408,15 +408,15 @@
   막음 · 한 번에 다른 값이면 막음) → 받은 칸을 모두 얹은 마지막 상태와 고치기 앞의 규칙 표(`equipment_master_issues`, 표와
   같은 인자 — 캔버스 · 오늘) 차이로 **새로** 생긴 막는 결과만 그 칸에 짚는다(입력 차례를 타지 않고 다른 호기의 기존
   오류로 막히지 않는다). 편집본은 고치지 않고 얹은 새 프레임을 돌려준다. `tests/test_space_sheet_edit.py`.
-- `src/capa_simulation/services/space_color_basis.py` — Space 「색 기준」 그룹(공정구분·투자Capa·필요 단축 — 셋째 값은 그룹이
-  없다)을 정한다. 색 값은 모른다. 투자Capa 수 읽기 `capa_number` 는 설비 마스터 표 투자Capa 머리 정렬의 JS `capaNumber` 와 한
-  읽기다 — 고치면 둘을 함께 고친다(`tests/test_equipment_master_grid_assets.py` 가 맞댄다). 꼬리 K · M 은 곱하지
-  않고 지수(e3 · e6)로 붙여 한 번에 읽는다 — 같은 십진수는 꼴이 달라도(「1.005K」 · 「1,005」) 같은 수 · 같은 그룹이다.
+- `src/capa_simulation/services/space_color_basis.py` — 「색 기준」 그룹(공정구분·투자Capa·필요 단축 — 셋째는 그룹 없음)을
+  정한다. 색 값은 모른다. 투자Capa 수 읽기 `capa_number` 는 꼬리 K·M 을 곱하지 않고 지수로 붙인다 — 설비 마스터 머리 정렬의 JS
+  `capaNumber` 와 함께 고친다(`tests/test_equipment_master_grid_assets.py`).
 - `src/capa_simulation/services/space_shortening_layer.py` — Space 「필요 단축」 보기의 순수 규칙 — 계획의 단축 호기를 구간
   (1–7일·8–14일·15일 이상·기한 지남)·D-n·임박(필요 단축 일정 「기한 임박」 날수)으로 나누고, 층 행의 「설비키」 로 붙여 배지(설비키마다
   하나)·흐림·「이 층에서 단축할 호기」·자리 없는 호기·추가N(그 공정 호기가 그려진 사용 층마다, FAB 합계 한 번)·층 대수·FAB
   요약을 낸다. 「도면에서 보기」 층(`shortening_space_floors` — 공정 전부 한 번, 단축 호기 다수 사용 층 → 추가N 만이면 그려지는
   설비키 다수 사용 층, 비활성 층은 대상 아님)도 여기다. Streamlit·DB·색·공정 표시명을 모른다.
+- `src/capa_simulation/services/space_live_layer.py` · `space_virtual_source.py` — 「설비 상태」 · 「효율 차이」 판정·가상 원천.
 - `src/capa_simulation/services/usage_basis.py` — 사용기준이 HBM·EDP 가 아니어서 일정 기준 가용대수에 세지 않는 설비를
   고정 지분으로 세고 알림 한 줄을 만든다(`simulation_cache.get_usage_excluded_equipment`).
 - `src/capa_simulation/services/equipment_bulk_delete.py` — 일괄 삭제·되돌리기를 업무 키로 한다(9장, 비가동 일정도 뺀다).

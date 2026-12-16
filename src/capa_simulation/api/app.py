@@ -212,7 +212,14 @@ def guide_view(request: Request) -> JSONResponse:
             "heading": f"Guide · {title}",
             # 새 화면 판 — 새 화면에서 달라진 글만 갈아 끼운다(`guide_react` — 지금 앱
             # 원문은 그대로).
-            "blocks": guide_tree(react_guide(screen, path.read_text(encoding="utf-8"))),
+            # 만드는 중인 기능의 글은 그 기능이 보이는 사람에게만 선다.
+            "blocks": guide_tree(
+                react_guide(
+                    screen,
+                    path.read_text(encoding="utf-8"),
+                    unfinished=request_context.screen_allowed("screen.unfinished"),
+                )
+            ),
         }
     )
 

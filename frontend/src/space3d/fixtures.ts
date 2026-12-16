@@ -1,13 +1,16 @@
-// Purpose: 3D 보기 시험 · 탐침용 합성 층 data 두 벌(C1 1F · C1 2F — 편집기 data 꼴, 모든 요소 종류)과 층 목록을 짓는다.
+// Purpose: 3D 보기 시험 · 탐침용 합성 층 data 세 벌(C1 1F · C1 2F — 편집기 data 꼴, 모든 요소 종류 · C2 2F — 판정 · 필요 단축 배지 · 흐림 · 덧표시)과 층 목록을 짓는다.
 // 실제 운영 값이 아니라 DEMO- 꼴 합성이다. 좌표는 편집기 data 그대로(칸 · 원점 도면 왼쪽 아래 · Y 위로) — 「북쪽 벽」 은 Y + 높이 = 캔버스
 // 높이인 변이다. 부를 때마다 새 객체를 낸다(시험이 고쳐도 다음 시험에 새지 않는다). 채움 · 범례 · 요소 색 · 색 묶음은 밝은 테마 디자인
 // 토큰에서 읽어 짓는다(UI-ACC-01).
 import type { EditorData } from '../space/bridge.ts'
+import type { LiveMark } from '../space/live.ts'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import type { FloorInput, FloorRef } from './types.ts'
 
 export const DEMO_FLOOR_1F = 'C1 1F'
 export const DEMO_FLOOR_2F = 'C1 2F'
+/** 색 기준이 칠하는 것을 한 층에 모은 합성 층 — 판정과 배지는 실제 답에서 한 색 기준에 하나씩만 온다. */
+export const DEMO_FLOOR_PAINT = 'C2 2F'
 /** 층 목록에 있지만 비활성인 층 · 목록에 없는 층(잠긴 통로의 두 까닭). */
 export const DEMO_FLOOR_INACTIVE = 'C2 1F'
 export const DEMO_FLOOR_MISSING = 'C3 1F'
@@ -48,6 +51,18 @@ export const DEMO_IDS = {
   /** 테가 있는 설비 — 반입 전 · 반출/이설 예정. */
   preUnit: 'DEMO-EQ-03',
   exitUnit: 'DEMO-EQ-06',
+  /** C2 2F 판정 — 고장 · 상태 모름(빗금) · 들여다볼 낮은 쪽 · 모델 섞어 견줌(빗금) · 판정 없음(정지 중). */
+  liveDown: 'DEMO-EQ-31',
+  liveUnknown: 'DEMO-EQ-32',
+  liveWatch: 'DEMO-EQ-33',
+  liveMixed: 'DEMO-EQ-34',
+  liveNone: 'DEMO-EQ-35',
+  /** C2 2F 필요 단축 — 배지 하나를 나눈 모듈 둘 · 흐린 설비. 그 밖 — 운영 비가동 + 미확인 · 지연(기준일 고정이라 낱말만). */
+  shortModuleA: 'DEMO-EQ-36',
+  shortModuleB: 'DEMO-EQ-37',
+  dimUnit: 'DEMO-EQ-38',
+  markedUnit: 'DEMO-EQ-39',
+  delayedPinnedUnit: 'DEMO-EQ-40',
 } as const
 
 /** 호기 정보 창 칸(창구 `sheet.columns` 차례). */
@@ -115,6 +130,12 @@ export const DEMO_MARK_COLORS = {
   gray: LIGHT.PRODUCT_SHARE_OTHER,
 } as const
 
+/** 판정 면 — 서버가 호기에 싣는 것과 같은 토큰(부호마다 하나, 판정 없음은 absent). */
+export const DEMO_LIVE_FILLS = LIGHT.SPACE_LIVE_FILLS
+
+/** 원천 표지 낱말(서버 글). */
+export const DEMO_LIVE_MARK = '가상 데이터'
+
 /** 편집기 색 묶음(창구 `palette`)에서 장면이 읽는 칸. */
 export const DEMO_PALETTE = {
   canvas: LIGHT.SPACE_CANVAS,
@@ -138,6 +159,12 @@ type UnitSpec = {
   exitOn?: string
   delays?: ReadonlyArray<readonly [string, string | null]>
   offline?: ReadonlyArray<readonly [string, string | null]>
+  group?: string
+  stopOn?: string
+  flag?: boolean
+  layer?: 's' | 'm' | 'l' | 'x'
+  dim?: boolean
+  live?: LiveMark
 }
 
 function unit(spec: UnitSpec): Record<string, unknown> {
@@ -155,19 +182,22 @@ function unit(spec: UnitSpec): Record<string, unknown> {
     isNew: false,
     arrived: false,
     floorless: spec.floorless ?? false,
-    group: null,
+    group: spec.group ?? null,
     fill: spec.fill,
     ink: UNIT_INK,
     storage: spec.storage ?? false,
     realFrom: spec.realFrom ?? '0000-01-01',
     exitOn: spec.exitOn ?? null,
-    stopOn: null,
+    stopOn: spec.stopOn ?? null,
     delays: (spec.delays ?? []).map((span) => [...span]),
     offline: (spec.offline ?? []).map((span) => [...span]),
-    flag: false,
+    flag: spec.flag ?? false,
     share: 1,
     arrivalPlan: null,
     arrivalDelayed: false,
+    ...(spec.layer ? { layer: spec.layer } : {}),
+    ...(spec.dim ? { dim: true } : {}),
+    ...(spec.live ? { live: spec.live } : {}),
   }
 }
 
@@ -355,8 +385,99 @@ export function demoFloor2FData(): EditorData {
   }
 }
 
-/** 층 이름(「C1 1F」 · 「C1 2F」)의 장면 재료 — 층 목록은 DEMO_FLOORS. 그 밖의 이름은 C1 1F. */
+/** C2 2F — 캔버스 40 × 30. 색 기준이 칠하는 것을 한 층에 모았다: 판정 다섯 꼴 · 필요 단축 배지(모듈 둘에 하나) · 흐림 · 정지 중 · 운영 비가동 · 미확인 · 기준일을 고정해 면으로 칠하지 않는 지연. */
+export function demoFloorPaintData(): EditorData {
+  const blank = DEMO_LIVE_FILLS.unknown
+  const items = [
+    unit({
+      id: DEMO_IDS.liveDown,
+      detail: 'DEMO-공정D',
+      stage: '가용',
+      box: [3, 24, 6, 3],
+      fill: DEMO_LIVE_FILLS.down,
+      live: { code: 'down', name: '고장', text: '고장', lines: [['상태', '고장'], ['이어진 시간', '2시간 10분']] },
+    }),
+    unit({
+      id: DEMO_IDS.liveUnknown,
+      detail: 'DEMO-공정D',
+      stage: '가용',
+      box: [13, 24, 6, 3],
+      fill: blank,
+      live: { code: 'unknown', name: '상태 모름', text: '?', hatch: true, lines: [['상태', '상태 모름'], ['이어진 시간', '35분']] },
+    }),
+    unit({
+      id: DEMO_IDS.liveWatch,
+      detail: 'DEMO-공정E',
+      stage: '가용',
+      box: [23, 24, 6, 3],
+      fill: DEMO_LIVE_FILLS.low2,
+      live: {
+        code: 'low2',
+        name: '−14% · 들여다볼 설비',
+        text: '−14%',
+        watch: 'low',
+        lines: [['기준과의 차이', '−15.2%'], ['무리 가운데 값', '−1.0% · 같은 모델 13대'], ['무리와의 차이', '−14.2%'], ['4주 효율', '69.8% · 기준 85.0%'], ['실적 있는 날', '28일']],
+      },
+    }),
+    unit({
+      id: DEMO_IDS.liveMixed,
+      detail: 'DEMO-공정E',
+      stage: '가용',
+      box: [31, 24, 6, 3],
+      fill: DEMO_LIVE_FILLS.low2,
+      live: {
+        code: 'low2',
+        name: '−6% 아래 · 모델 섞어 견줌',
+        hatch: true,
+        lines: [['기준과의 차이', '−8.1%'], ['무리 가운데 값', '−1.0% · 모델 섞어 10대'], ['무리와의 차이', '−7.1%'], ['실적 있는 날', '26일']],
+      },
+    }),
+    unit({ id: DEMO_IDS.liveNone, detail: 'DEMO-공정E', stage: '정지', box: [3, 16, 6, 3], fill: DEMO_LIVE_FILLS.absent, stopOn: '2026-12-01', exitOn: '2027-03-01' }),
+    unit({ id: DEMO_IDS.shortModuleA, detail: 'DEMO-공정F', stage: '입고 예정', box: [13, 16, 6, 3], fill: DEMO_FILLS.groupA, realFrom: '2027-01-15', group: 'DEMO-GRP-1', layer: 'm' }),
+    unit({ id: DEMO_IDS.shortModuleB, detail: 'DEMO-공정F', stage: '입고 예정', box: [20, 16, 6, 3], fill: DEMO_FILLS.groupA, realFrom: '2027-01-15', group: 'DEMO-GRP-1', layer: 'm' }),
+    unit({ id: DEMO_IDS.dimUnit, detail: 'DEMO-공정F', stage: '가용', box: [31, 16, 6, 3], fill: DEMO_FILLS.other, dim: true }),
+    unit({ id: DEMO_IDS.markedUnit, detail: 'DEMO-공정F', stage: '운영 비가동', box: [3, 4, 6, 3], fill: DEMO_FILLS.groupB, offline: [['2026-12-01', null]], flag: true }),
+    unit({ id: DEMO_IDS.delayedPinnedUnit, detail: 'DEMO-공정F', stage: '셋업 진행중', box: [13, 4, 6, 3], fill: DEMO_FILLS.groupB, delays: [['2026-12-05', null]] }),
+  ]
+  const fillEntry = (label: string, fill: string, hatch = false) => ({ label, css: '', inner: '', look: 'fill', fill, ...(hatch ? { hatch: true } : {}) })
+  return {
+    ...frame(DEMO_FLOOR_PAINT, 'demo-c2-2f', { width: 40, height: 30 }),
+    asOfPinned: '설비 상태는 지금만 — 색 기준을 바꾸면 고른 날로 돌아갑니다',
+    live: { kind: 'state', mark: DEMO_LIVE_MARK, notes: ['09:10 에 지은 값'] },
+    items,
+    marks: [mark({ id: 'DEMO-MK-SH31', kind: 'shutter', box: [16, 0, 8, 0.5], extra: { link: DEMO_FLOOR_1F } })],
+    shortBadges: [
+      {
+        key: 'DEMO-KEY-1',
+        ids: [DEMO_IDS.shortModuleA, DEMO_IDS.shortModuleB],
+        main: '−10일',
+        sub: 'D-5',
+        bucket: 'm',
+        imminent: true,
+        dim: false,
+        tip: '',
+        aria: '',
+      },
+    ],
+    legend: {
+      entries: [
+        fillEntry('고장 1대', DEMO_LIVE_FILLS.down),
+        fillEntry('상태 모름 1대', blank, true),
+        fillEntry('−6% 아래 2대', DEMO_LIVE_FILLS.low2),
+        fillEntry('8–14일 1대', LIGHT.SPACE_SHORT_FILLS.m),
+        fillEntry('그룹 B 2대', DEMO_FILLS.groupB),
+        fillEntry('그 밖 1대', DEMO_FILLS.other),
+        { label: '들여다볼 설비 1대', css: '', inner: '', look: 'watch', fill: '' },
+        { label: '정지 중 1대', css: '', inner: '', look: 'stopped', fill: '' },
+      ],
+    },
+    sheet: sheet([sheetRow(DEMO_IDS.liveDown, DEMO_FLOOR_PAINT, { 공정소분류: 'DEMO-공정D', 공정구분: 'Main', 투자구분: '신규', 단계: '가용' })]),
+  }
+}
+
+/** 층 이름(「C1 1F」 · 「C1 2F」 · 「C2 2F」)의 장면 재료 — 층 목록은 DEMO_FLOORS. 그 밖의 이름은 C1 1F. */
 export function demoFloorInput(floor: string = DEMO_FLOOR_1F): FloorInput {
-  const data = floor.replace(/[\s-]+/g, ' ').trim() === DEMO_FLOOR_2F ? demoFloor2FData() : demoFloor1FData()
+  const name = floor.replace(/[\s-]+/g, ' ').trim()
+  const data = name === DEMO_FLOOR_2F ? demoFloor2FData() : name === DEMO_FLOOR_PAINT ? demoFloorPaintData() : demoFloor1FData()
   return { data, floors: DEMO_FLOORS }
 }

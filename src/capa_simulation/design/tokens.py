@@ -423,6 +423,37 @@ _LIGHT: Final[dict[str, Any]] = {
     "SPACE_SHORT_INKS": {"s": "#111111", "m": "#FFFFFF", "l": "#FFFFFF", "x": "#FFFFFF"},
     "SPACE_SHORT_IMMINENT": "#0F172A",
     "SPACE_SHORT_DIM_OPACITY": "0.32",
+    # 색 기준 「설비 상태」 · 「효율 차이」 의 면 · 글자색(부호 → 색). 상태 다섯과 차이 다섯은
+    # 흑백에서도 밝기가 한 단씩 다르다. 상태 모름 · 판정 안 함은 빈 면에 글자색 빗금을 얹고,
+    # 판정이 없는 호기(absent)는 캔버스 색이다. 들여다볼 설비의 굵은 테는 `SPACE_SHORT_IMMINENT`.
+    "SPACE_LIVE_FILLS": {
+        "run": "#A3C4B3",
+        "idle": "#FBDC7E",
+        "down": "#9C1A24",
+        "pm": "#5C8FDF",
+        "unknown": "#FFFFFF",
+        "low2": "#74360A",
+        "low1": "#C98A4E",
+        "mid": "#D5D9DE",
+        "high1": "#72B9F1",
+        "high2": "#2468BE",
+        "none": "#FFFFFF",
+        "absent": "#F7F8FA",
+    },
+    "SPACE_LIVE_INKS": {
+        "run": "#111111",
+        "idle": "#111111",
+        "down": "#FFFFFF",
+        "pm": "#111111",
+        "unknown": "#111111",
+        "low2": "#FFFFFF",
+        "low1": "#111111",
+        "mid": "#111111",
+        "high1": "#111111",
+        "high2": "#FFFFFF",
+        "none": "#111111",
+        "absent": "#111111",
+    },
     # 「호기 정보」 창 필터에 맞는 호기의 테(상자 밖, 선택 후광보다 바깥)와 맞지 않는 호기의 흐림
     # (2026-11-03 사용자 요청). 테는 남보라라 선택 후광(강조색)·반입 전 주황·반출 노랑·정렬선 자홍·
     # 겹침 빨강·필요 단축 임박 남색과 갈리고 캔버스와 3:1 이상이다(대비 시험). 흐림은 필요 단축
@@ -448,6 +479,13 @@ _LIGHT: Final[dict[str, Any]] = {
     "SPACE3D_PLINTH": "#3A3F46",
     "SPACE3D_POLE": "#5B626B",
     "SPACE3D_LAMP_OFF": "#C9CFD6",
+    # 3D 신호등의 켜진 등(설비 상태 → 색). 면 색은 옅어 등으로는 꺼져 보인다.
+    "SPACE3D_LAMP_ON": {
+        "down": "#EF2B2B",
+        "idle": "#F5B800",
+        "run": "#16A34A",
+        "pm": "#2F7BFF",
+    },
     "SPACE3D_FRAME": "#5B6370",
     "SPACE3D_SHUTTER": "#A3ABB5",
     "SPACE3D_DOOR": "#C9CFD6",
@@ -689,6 +727,34 @@ _DARK: Final[dict[str, Any]] = {
     "SPACE_SHORT_INKS": {"s": "#111111", "m": "#111111", "l": "#FFFFFF", "x": "#111111"},
     "SPACE_SHORT_IMMINENT": "#F8FAFC",
     "SPACE_SHORT_DIM_OPACITY": "0.3",
+    "SPACE_LIVE_FILLS": {
+        "run": "#2B5B44",
+        "idle": "#EDE0A8",
+        "down": "#EC6059",
+        "pm": "#62ADEE",
+        "unknown": "#1B222B",
+        "low2": "#F2C7A6",
+        "low1": "#A5672F",
+        "mid": "#3E434A",
+        "high1": "#2F74A8",
+        "high2": "#7DBDF0",
+        "none": "#1B222B",
+        "absent": "#141A21",
+    },
+    "SPACE_LIVE_INKS": {
+        "run": "#FFFFFF",
+        "idle": "#111111",
+        "down": "#111111",
+        "pm": "#111111",
+        "unknown": "#FFFFFF",
+        "low2": "#111111",
+        "low1": "#FFFFFF",
+        "mid": "#FFFFFF",
+        "high1": "#FFFFFF",
+        "high2": "#111111",
+        "none": "#FFFFFF",
+        "absent": "#FFFFFF",
+    },
     # 어두운 캔버스에서는 밝은 남보라가 앞으로 나온다.
     "SPACE_FILTER_RING": "#818CF8",
     "SPACE_FILTER_DIM_OPACITY": "0.25",
@@ -706,6 +772,12 @@ _DARK: Final[dict[str, Any]] = {
     "SPACE3D_PLINTH": "#14171B",
     "SPACE3D_POLE": "#7A828C",
     "SPACE3D_LAMP_OFF": "#59606A",
+    "SPACE3D_LAMP_ON": {
+        "down": "#FF5A5A",
+        "idle": "#FFD24A",
+        "run": "#35D07F",
+        "pm": "#6AA5FF",
+    },
     "SPACE3D_FRAME": "#7A8492",
     "SPACE3D_SHUTTER": "#5A626D",
     "SPACE3D_DOOR": "#4C545F",
@@ -886,6 +958,7 @@ if TYPE_CHECKING:
     SPACE3D_KEEP_OUT_LINE: Final[str] = ""
     SPACE3D_KEEP_OUT_STRIPE: Final[str] = ""
     SPACE3D_LAMP_OFF: Final[str] = ""
+    SPACE3D_LAMP_ON: Final[dict[str, str]] = {}
     SPACE3D_LIGHT: Final[str] = ""
     SPACE3D_LOCKED: Final[str] = ""
     SPACE3D_PLATE: Final[str] = ""
@@ -925,6 +998,8 @@ if TYPE_CHECKING:
     SPACE_RING_HALO: Final[str] = ""
     SPACE_RING_PRE_ARRIVAL: Final[str] = ""
     SPACE_SHORT_DIM_OPACITY: Final[str] = ""
+    SPACE_LIVE_FILLS: Final[dict[str, str]] = {}
+    SPACE_LIVE_INKS: Final[dict[str, str]] = {}
     SPACE_SHORT_FILLS: Final[dict[str, str]] = {}
     SPACE_SHORT_IMMINENT: Final[str] = ""
     SPACE_SHORT_INKS: Final[dict[str, str]] = {}

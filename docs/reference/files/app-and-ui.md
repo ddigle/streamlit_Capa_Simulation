@@ -1297,11 +1297,11 @@
     블록은 그 대신 사유다(`floor_block_stats(inactive=)` — 그 층 칸에만 `inactive`, 대수 칸은 풍선에 남는다).
     블록 글자 줄 크기는 편집기 JS `// <block-text>` 구획의 순수 `blockTextLayout`(node 시험 `test_space_block_text_js.py`)
     이 정한다 — 단축 줄은 **폭 때문에** 이름·대수 줄을 끌어내리지 않고 제 폭으로 따로 작아지며, 많이 줄면 「 · 」 경계에서
-    두 줄로 나뉘고 6px 아래면 그 줄만 숨는다(E2E r1 — 이름이 6~7px 이 되던 것). 높이는 단축 줄 몫도 나누므로 높이가
-    모자란 블록(화면 약 63px 밑)은 줄 수 몫으로 이름·대수 줄도 조금 작아진다(1500 폭 낮은 층에서 13 → 약 12px — node 시험
+    두 줄로 나뉘고 6px 아래면 그 줄만 숨는다(이름이 6~7px 이 되지 않게). 높이는 단축 줄 몫도 나누므로 높이가
+    모자란 블록(화면 약 63px 밑)은 줄 수 몫으로 이름·대수 줄도 조금 작아진다(node 시험
     `test_a_low_block_keeps_the_name_size_instead_of_splitting_the_short_line` 이 그 크기를 고정한다). 세 줄로는 위 줄이 7px 아래인 낮은 블록도
-    단축 줄부터 빼고, 이름·대수 두 줄로도 7px 아래일 때만 이름 줄 하나로 접는다(2026-11-02 E2E — 키 23 ~ 34px 블록에서
-    「필요 단축」 을 켜면 대수 줄까지 사라졌다).
+    단축 줄부터 빼고, 이름·대수 두 줄로도 7px 아래일 때만 이름 줄 하나로 접는다. 판정 줄(설비 상태 · 효율 차이 — `judged`)은
+    「미배치 n대」 줄을 먼저 빼고 지킨다.
   - 층 캔버스는 `equipment_ops.floor_layout_profile` 의 층별 값이고, 캔버스 밖 호기 상태 알림 `EQ-18`
     (`space_floor_layout.report_canvas_outside` — `services/equipment_validation.floors_outside_canvas` 가 저장된 마스터 전체
     (`snapshot.equipment`, 일정 없는 호기 포함)를 전 층 한 번에 훑고 `simulation_cache.get_floors_outside_canvas` 가 스냅샷 토큰 +
@@ -1391,14 +1391,14 @@
   `report_layout_notices` 가 그 셋을 회차마다 같은 차례로 낸다(없는 코드는 해소). 「공식과 견주기」(S4)
   재료 `compare_payload`(층 상세 뷰어 `compare`)·`floor_unit_differences`(FAB 층 목록 칸·블록 풍선)도 여기다 — 둘 다 그리는 세션
   스냅샷의 합친 본문과 마스터만 읽는다.
-- Space 층·FAB 캔버스 폭·높이는 따로 여는 팝업이 없다(2026-11-12 Space 보드 답 1-4 — 「캔버스 편집」 팝업 · 사이드바 단추를
-  걷었다) — 층·FAB 「배치 편집」 왼쪽 칸 「캔버스」 → 적용 → 「배치 저장」 이다. 칸의 하한은 놓인 호기·요소, 도면에 안 보이는 이
-  층 호기(`EditorInputs.reserved_extent`)와 다른 가정 설비 시나리오의 이 층 배치 차이(`LayoutOverlayExtent.scenario_extents`,
-  공식 세션 회차에만 `canvasLimits.overlay`)이고 막은 글이 닿은 까닭을 말한다(editor.js `canvasLimitWords`). 가정 배치 하한은
-  적용 길도 다시 본다(`LayoutOverlayExtent.scenarios_outside` — 낡은 편집기 · 옛 화면이 그보다 작게 보낸 캔버스를 거부). 적용의
-  「캔버스 밖」 검사는 그 층만 본다(`equipment_validation.require_floor_inside_canvas` — 두 층 이상이 밖(`EQ-18`)이어도 층마다
-  넓혀 두고 「배치 저장」 이 마스터 전체를 본다. 글은 저장 글의 층 조각에 적용 자리의 고칠 곳만 붙인다). 옛 판이 올린 도면 그림은 설비 DB `image_*` 칸에 남고 읽지도 그리지도 않는다(마이그레이션
-  없음). 알림 `EQ-16`(옛 팝업의 밖 알림)은 비워 둔 번호다.
+- Space 층·FAB 캔버스 폭·높이는 팝업이 없다(2026-11-12 Space 보드 답 1-4) — 층·FAB 「배치 편집」 왼쪽 칸 「캔버스」 →
+  적용 → 「배치 저장」 이다. 칸의 하한은 놓인 호기·요소, 도면에 안 보이는 이 층 호기(`EditorInputs.reserved_extent`)와 다른 가정
+  설비 시나리오의 이 층 배치 차이(`LayoutOverlayExtent.scenario_extents`, 공식 세션 회차에만 `canvasLimits.overlay`)이고 막은 글이
+  닿은 까닭을 말한다(editor.js `canvasLimitWords`). 가정 배치 하한은 적용 길도 다시 본다(`LayoutOverlayExtent.scenarios_outside` —
+  낡은 편집기 · 옛 화면의 작은 캔버스를 거부). 적용의 「캔버스 밖」 검사는 그 층만 본다(`equipment_validation.require_floor_inside_canvas` —
+  두 층 이상이 밖(`EQ-18`)이어도 층마다 넓혀 두고 「배치 저장」 이 마스터 전체를 본다. 글은 저장 글의 층 조각에 적용 자리의
+  고칠 곳만 붙인다). 옛 도면 그림은 설비 DB `image_*` 칸에 남기만 하고 읽지 않는다. 알림 `EQ-16` 은 비워 둔 번호다.
+- `src/capa_simulation/api/space_live.py` — 「설비 상태」 · 「효율 차이」(새 화면만)의 창구.
 - `src/capa_simulation/components/space_layout_editor.py` — Space 층·FAB 도면의 Components v2 편집기와 보기 전용 뷰어
   (`render_space_layout_viewer`·`render_fab_layout_viewer`·`render_fab_layout_editor`)다.
   - 「필요 단축」 payload(층 보기만, 값이 있을 때만 키 — 끈 동안 payload 그대로): 호기 `layer`(`s|m|l|x`)·`dim`,

@@ -2,7 +2,20 @@
 import { describe, expect, it } from 'vitest'
 import { ARRIVE_OFFSET_M, BODY_RADIUS_M, CEILING_M, DOOR_HEIGHT_M, PORTAL_DEPTH_M, SHUTTER_HEIGHT_M, STORAGE_HEIGHT_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, WALL_THICK_M } from './dims.ts'
 import { TOKENS } from '../tokens/gen/tokens.ts'
-import { DEMO_FILLS, DEMO_FLOORS, DEMO_FLOOR_1F, DEMO_FLOOR_2F, DEMO_IDS, DEMO_MARK_COLORS, DEMO_PALETTE, demoFloor1FData, demoFloorInput } from './fixtures.ts'
+import {
+  DEMO_FILLS,
+  DEMO_FLOORS,
+  DEMO_FLOOR_1F,
+  DEMO_FLOOR_2F,
+  DEMO_IDS,
+  DEMO_LIVE_FILLS,
+  DEMO_LIVE_MARK,
+  DEMO_MARK_COLORS,
+  DEMO_PALETTE,
+  demoFloor1FData,
+  demoFloorInput,
+  demoFloorPaintData,
+} from './fixtures.ts'
 import {
   FACT_COLUMNS,
   LOCK_INACTIVE,
@@ -18,7 +31,7 @@ import {
 } from './scene.ts'
 import { isFree } from './motion.ts'
 import type { CoverUnit, UnitState } from './scene.ts'
-import type { FloorScene, Pose, Rect } from './types.ts'
+import type { FloorScene, Pose, Rect, UnitBox } from './types.ts'
 
 const T = WALL_THICK_M
 
@@ -659,5 +672,100 @@ describe('buildScene — 틀린 data', () => {
     const scene = buildScene({ data: demoFloor1FData(), floors: 'x' as unknown as typeof DEMO_FLOORS })
     expect(scene.portals.map((portal) => portal.locked)).toEqual([LOCK_MISSING, LOCK_MISSING, LOCK_MISSING])
     expect(scene.floorParam).toBe('C1-1F')
+  })
+})
+
+describe('설비 면 색 · 표지 · 판정', () => {
+  const LIGHT = TOKENS.palettes.light
+  const painted = (data: Record<string, unknown> = demoFloorPaintData(), theme?: 'light' | 'dark') => {
+    const scene = buildScene({ data, floors: DEMO_FLOORS, ...(theme ? { theme } : {}) })
+    return (id: string): UnitBox => {
+      const found = scene.units.find((unit) => unit.id === id)
+      if (!found) throw new Error(`${id} 가 장면에 없다`)
+      return found
+    }
+  }
+  /** 합성 층의 설비 하나만 고쳐 다시 짓는다. */
+  const patched = (id: string, change: Record<string, unknown>, rest: Record<string, unknown> = {}) => {
+    const data = demoFloorPaintData()
+    const items = (data['items'] as Record<string, unknown>[]).map((item) => (item['id'] === id ? { ...item, ...change } : item))
+    return painted({ ...data, ...rest, items })(id)
+  }
+
+  it('필요 단축 호기는 구간 토큰으로 칠하고 범례 이름이 구간이다', () => {
+    const unit = painted()(DEMO_IDS.shortModuleA)
+    expect([unit.paint, unit.fill, unit.ink]).toEqual(['short-m', LIGHT.SPACE_SHORT_FILLS.m, LIGHT.SPACE_SHORT_INKS.m])
+    expect(unit.legend).toBe('8–14일')
+    expect(painted()(DEMO_IDS.dimUnit).dim).toBe(true)
+    expect(unit.dim).toBe(false)
+  })
+
+  it('고정한 날에는 지연 · 보관 면을 칠하지 않고 낱말만 남긴다', () => {
+    const held = painted()(DEMO_IDS.delayedPinnedUnit)
+    expect([held.paint, held.fill, held.marks]).toEqual(['given', DEMO_FILLS.groupB, ['delay']])
+    expect(held.legend).toBe('그룹 B')
+    // 고정이 풀리면 지연 면이고, 서버 범례에 그 칸이 없어도 이름이 선다.
+    const free = patched(DEMO_IDS.delayedPinnedUnit, {}, { asOfPinned: '' })
+    expect([free.paint, free.fill, free.marks, free.legend]).toEqual(['delay', LIGHT.SPACE_UNIT_DELAY_FILL, ['delay'], '지연'])
+    expect(patched(DEMO_IDS.dimUnit, { storage: true }, { asOfPinned: null }).legend).toBe('보관')
+  })
+
+  it('배지는 그린 모듈마다 같은 표지 글을 싣는다', () => {
+    const unitOf = painted()
+    for (const id of [DEMO_IDS.shortModuleA, DEMO_IDS.shortModuleB]) {
+      expect(unitOf(id).sign).toEqual({ text: '−10일', strong: true })
+      expect(unitOf(id).lead).toEqual([{ name: '필요 단축', value: '−10일 · D-5' }])
+    }
+    expect([unitOf(DEMO_IDS.dimUnit).sign, unitOf(DEMO_IDS.dimUnit).lead]).toEqual([null, []])
+  })
+
+  it('고정이 아니면 배지를 읽지 않는다', () => {
+    for (const asOfPinned of ['', null, undefined, 3]) {
+      const unit = patched(DEMO_IDS.shortModuleA, {}, { asOfPinned })
+      expect([unit.sign, unit.lead]).toEqual([null, []])
+    }
+  })
+
+  it('판정이 없는 호기는 live 가 null 이다', () => {
+    const unit = painted()(DEMO_IDS.liveNone)
+    expect([unit.live, unit.sign, unit.lead, unit.legend]).toEqual([null, null, [], null])
+    expect([unit.paint, unit.fill, unit.marks]).toEqual(['given', DEMO_LIVE_FILLS.absent, ['stopped']])
+    // 모르는 부호도 판정이 아니다.
+    expect(patched(DEMO_IDS.liveDown, { live: { code: 'broken', name: '고장', lines: [] } }).live).toBeNull()
+  })
+
+  it('판정은 서버가 정한 면 · 이름 · 짧은 글 · 줄을 원천 표지와 함께 싣는다', () => {
+    const unitOf = painted()
+    const down = unitOf(DEMO_IDS.liveDown)
+    expect([down.paint, down.fill, down.legend, down.live?.mark]).toEqual(['given', DEMO_LIVE_FILLS.down, '고장', DEMO_LIVE_MARK])
+    expect(down.sign).toEqual({ text: '고장', strong: false })
+    // 첫 줄 「상태 고장」 은 범례 자리의 이름을 되풀이해 뺀다.
+    expect(down.lead).toEqual([{ name: '이어진 시간', value: '2시간 10분' }])
+    const watch = unitOf(DEMO_IDS.liveWatch)
+    expect([watch.sign, watch.legend]).toEqual([{ text: '−14%', strong: true }, '−14% · 들여다볼 설비'])
+    expect(watch.lead.map((fact) => fact.name)).toEqual(['기준과의 차이', '무리 가운데 값', '무리와의 차이', '4주 효율', '실적 있는 날'])
+    expect(unitOf(DEMO_IDS.liveUnknown).live?.hatch).toBe(true)
+    // 짧은 글이 없는 판정은 표지가 없고, 원천 표지가 없는 답(실제 원천)은 빈 글이다.
+    const mixed = unitOf(DEMO_IDS.liveMixed)
+    expect([mixed.sign, mixed.live?.hatch, mixed.legend]).toEqual([null, true, '−6% 아래 · 모델 섞어 견줌'])
+    expect(patched(DEMO_IDS.liveDown, {}, { live: { kind: 'state', notes: [] } }).live?.mark).toBe('')
+  })
+
+  it('테마를 주면 어두운 팔레트로 푼다', () => {
+    const DARK = TOKENS.palettes.dark
+    const unitOf = painted(undefined, 'dark')
+    const short = unitOf(DEMO_IDS.shortModuleA)
+    expect([short.fill, short.ink]).toEqual([DARK.SPACE_SHORT_FILLS.m, DARK.SPACE_SHORT_INKS.m])
+    expect(short.fill).not.toBe(LIGHT.SPACE_SHORT_FILLS.m)
+    // 서버가 정한 면은 이미 테마별 hex 라 그대로다.
+    expect(unitOf(DEMO_IDS.liveDown).fill).toBe(DEMO_LIVE_FILLS.down)
+    const bare = { ...demoFloorPaintData(), items: [{ id: 'U1', placed: true, x: 1, y: 1, w: 2, h: 2 }] }
+    expect(painted(bare, 'dark')('U1').fill).toBe(DARK.SPACE_UNIT_DEFAULT_FILL)
+    expect(painted(bare)('U1').fill).toBe(LIGHT.SPACE_UNIT_DEFAULT_FILL)
+  })
+
+  it('모르는 구간 글자는 서버 색으로 돌아간다', () => {
+    const unit = patched(DEMO_IDS.shortModuleA, { layer: 'xl' })
+    expect([unit.paint, unit.fill, unit.legend]).toEqual(['given', DEMO_FILLS.groupA, null])
   })
 })

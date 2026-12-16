@@ -285,6 +285,7 @@ TABLE: dict[str, Row] = {
             "api/shortening_view.py::parse_ask",
             "api/shortening_view.py::request_today",
             "api/space_editor.py::_requested_today",
+            "api/space_live.py::_clock",
         ),
         "시험 판 스위치 — C-DEP 입구가 기동 때 뺌",
     ),

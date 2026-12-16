@@ -76,10 +76,15 @@ def test_resizing_stays_in_the_browser() -> None:
     호기(`pick`)·「설비 찾기」 로 맞출 호기가 그 날 숨음(`focusHidden`)·배치 편집 「호기 정보」
     창 칸 판정 요청(`sheetCheck`, 트리거)·레이아웃 인쇄가 빼고 찍은 설비명 · 실패(`printNote`,
     트리거 — 알릴 것이 있을 때만), 그리고 기준일 `asOf`(상태 — 페이더를 놓을 때·FAB 「오늘로」)
-    뿐이다. 적용 전 상태 `edits` 는 React 판 저장 줄 깃발을 켠 판만 보낸다(지금 앱 부품은 깃발이
-    없어 보내지 않는다 — `test_space_editor_reform_js`)."""
-    assert sorted(re.findall(r"setStateValue\('([A-Za-z]+)'", JS)) == ["asOf", "asOf", "edits"]
-    assert JS.count("setStateValue(") == 3
+    뿐이다. 적용 전 상태 `edits` 와 층 보기에서 고른 호기 `chosen` 은 React 판 저장 줄 깃발을 켠
+    판만 보낸다(지금 앱 부품은 깃발이 없어 보내지 않는다 — `test_space_editor_reform_js`)."""
+    assert sorted(re.findall(r"setStateValue\('([A-Za-z]+)'", JS)) == [
+        "asOf",
+        "asOf",
+        "chosen",
+        "edits",
+    ]
+    assert JS.count("setStateValue(") == 4
     assert sorted(re.findall(r"setTriggerValue\('([A-Za-z]+)'", JS)) == [
         "apply",
         "find",
@@ -400,7 +405,10 @@ def test_an_inactive_floor_block_keeps_a_dark_dashed_frame_and_a_mark_when_narro
     assert "stroke: var(--sle-muted)" in border
     assert "stroke-dasharray" in border and "stroke-width: 2" in border
     # 자동 글자의 화면 상한(13px)은 배율 글자 배율을 따른다(`// <text-scale>`).
-    assert "blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts)" in JS
+    assert (
+        "blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts, Boolean(LIVE))"
+        in JS
+    )
 
 
 def test_a_selected_inactive_block_keeps_the_accent_frame_in_the_fab_editor() -> None:
@@ -1748,3 +1756,169 @@ def test_opening_a_floor_asks_first_while_a_floor_draft_would_be_lost() -> None:
     ask = body.index("window.confirm(OPEN_CONFIRM.replace('{target}', item.link))")
     sent = "setTriggerValue('navigate', { epoch: S.epoch, target: item.link, discard })"
     assert body.index("const discard = Boolean(OPEN_CONFIRM)") < ask < body.index(sent)
+
+
+def _js(start: str, end: str) -> str:
+    """편집기 글에서 `start` 부터 그 뒤 첫 `end` 앞까지."""
+    begin = JS.index(start)
+    return JS[begin : JS.index(end, begin)]
+
+
+def test_a_changed_judgement_reaches_every_place_that_decides_to_repaint() -> None:
+    """색 기준 「설비 상태」 · 「효율 차이」 의 호기 판정(`live`)은 네 자리에 함께 있어야 한다 —
+    받은 값 읽기(`unitLook`) · 바뀌었나(`sameLook`) · 다시 칠할까(`paintUnit` 의 부호) ·
+    풍선(`unitTip`). 하나라도 빠지면 다시 받은 답에 칠이나 풍선이 옛 상태로 남는다. 겹쳐 숨긴 반입
+    예정의 예외(`coveredBy` — `layer`)와는 잇지 않는다."""
+    assert "live: liveOf(raw.live)" in _js("const unitLook = (raw) => ({", "const readUnit")
+    same = _js("const sameLook = (o, n) =>", "\n\n")
+    assert "JSON.stringify(o.live || null) === JSON.stringify(n.live || null)" in same
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    code = next(line for line in paint.splitlines() if "const code = " in line)
+    for part in (
+        "LIVE ?",
+        "item.live.code",
+        "item.live.hatch",
+        "item.live.watch",
+        "item.live.text",
+    ):
+        assert part in code, part
+    assert "item.live.lines" in _js("const unitTip = (item) => {", "const sameGeometry")
+    assert "live" not in _js("function coveredBy(", "// </view-cover>")
+
+
+def test_judgement_parts_are_built_in_one_place_and_the_scale_is_measured_once() -> None:
+    """판정 부품(빗금 길 · 글자)은 `syncLive` 만 만든다 — 다른 색 기준의 도면 · 배치 편집 · 지금
+    앱의 DOM 이 그대로인 까닭이다. `paintUnit` 은 배율을 재지 않는다(큰 층에서 호기마다 화면 배치를
+    다시 셈하지 않게) — `position` 은 이미 잰 값을, `paintUnits` 는 한 번 잰 값을 준다."""
+    sync = _js("function syncLive(group, item, measure) {", "// ---")
+    for made in ("class: 'sle-live-hatch' }", "class: 'sle-live-text' }"):
+        assert sync.count(made) == 1, made
+    # 인쇄는 떠 낸 사본에 다시 짓는다 — 화면 부품이 아니다.
+    screen = JS[: JS.index("function printDrawing(")]
+    assert screen.count("'sle-live-hatch'") == 1 and screen.count("'sle-live-text'") == 1
+    assert "sle-live" not in HTML
+    assert sync.index("return") < sync.index("measure()")
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    assert "syncLive(" not in paint and "unitsPerPx(" not in paint
+    units = _js("function paintUnits(ids) {", "function paintAsOf(")
+    assert "const measure = () => upp || (upp = unitsPerPx())" in units
+    assert "if (wasCode !== group.__paint) syncLive(group, item, measure)" in units
+    assert "syncLive(group, item, () => upp)" in _js(
+        "function position(", "function unitLabelSize("
+    )
+
+
+def test_the_made_up_data_sign_lives_on_the_stage_and_in_the_legend_only() -> None:
+    """「가상 데이터」 표지는 무대 오른쪽 아래 모서리 하나와 범례 첫 줄이다 — 도면만 잘라 찍어도
+    남고, 누름이 지나가 밑의 호기를 고른다. 판정은 보기에서만 읽는다(배치 편집에 잘못 실려도 그리지
+    않는다)."""
+    assert "const LIVE = VIEW && data.live" in JS
+    assert HTML.count("sle-virtual") == 1
+    stage = HTML[
+        HTML.index('<div class="sle-stage">') : HTML.index('<div class="sle-split is-right')
+    ]
+    assert '<b class="sle-virtual" hidden></b>' in stage
+    assert "host.querySelectorAll('.sle-stage > .sle-virtual')" in JS
+    assert "mark.className = 'sle-virtual'" in _js("function drawLegend() {", "// ---")
+    assert "display: none" in _rule(".sle-virtual[hidden]")
+    corner = _rule(".sle-stage > .sle-virtual")
+    for part in ("position: absolute", "right:", "bottom:", "pointer-events: none"):
+        assert part in corner, part
+    assert "position: relative" in _rule(".sle-stage")
+
+
+def test_the_stop_hatch_takes_the_letter_colour_only_under_the_new_bases() -> None:
+    """짙은 면(「고장」 · 「−6% 아래」) 위에서 기본 정지 빗금은 묻힌다 — 새 색 기준에서만 그 상자
+    글자색 무늬를 쓴다. 다른 색 기준은 기본 무늬 그대로이고, 끄면 글자색 무늬를 걷는다."""
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    assert "LIVE && st.stopped ? stopHatch(look.ink) : 'url(#sle-unit-hatch)'" in paint
+    calls = [line.strip() for line in JS.splitlines() if "stopHatch(" in line]
+    assert len(calls) == 3, calls
+    drawing = _js("function printDrawing(", "function printDocument(")
+    used = drawing.index("stopHatch(")
+    assert drawing.rindex("!LIVE) continue", 0, used) < used
+    assert (
+        """if (!LIVE) for (const node of host.querySelectorAll('pattern[id^="sle-unit-hatch-"]'))"""
+        in JS
+    )
+    made = _js("function stopHatch(ink, root = svg) {", "\n  }\n")
+    assert "cloneNode(true)" in made and "style.stroke = ink" in made
+
+
+def test_the_fab_block_tip_marks_only_the_judgement_line_as_made_up() -> None:
+    """FAB 전체 층 블록 풍선은 셋째 줄(「들여다볼 설비 8대」) 뒤에만 「(가상 데이터)」 를 붙인다 —
+    배치 대수 · 점유율은 실제 값이다."""
+    tip = _js("const blockTip = (item) => {", "const hasSize")
+    assert "part === stats.short && LIVE_MARK ? `${part}(${LIVE_MARK})` : part" in tip
+    words = _js("const liveWords = (live) =>", "\n")
+    assert "`${live.name}${LIVE_MARK ? `(${LIVE_MARK})` : ''}`" in words
+
+
+def test_the_legend_is_redrawn_when_only_the_sign_or_the_note_changes() -> None:
+    """범례는 같은 값이면 다시 그리지 않는다 — 그 견줌에 표지와 짧은 줄(「09:10 에 지은 값」)도
+    든다. 빠지면 대수가 같은 다음 5분 칸에 옛 시각이 남는다."""
+    legend = _js("function drawLegend() {", "// ---")
+    assert "JSON.stringify([legend, LIVE_MARK, LIVE_NOTES])" in legend
+    assert "if (S.legendKey === key) return" in legend
+
+
+def test_the_watch_ring_is_seen_and_stands_over_the_neighbours() -> None:
+    """들여다볼 설비(반입한 호기만)의 굵은 테 — 바탕색 한 겹 위에 짙은 테이고 굵기는 JS 가 준다.
+    호기 겹 위에 한 벌 더 선 테(`raiseWatch`)도 같은 꼴이며 누르기를 받지 않는다. 필터로 흐린
+    호기는 위 겹을 숨긴다. 겹은 들여다볼 설비가 있을 때만 있다."""
+    paint = _js("function paintUnit(group, item) {", "function buildMark(")
+    assert "classList.toggle('is-watch', st.real && Boolean(item.live && item.live.watch))" in paint
+    view = ".sle.is-view .sle-unit.is-watch "
+    for raised, own, ink, wide in (
+        ("sle-watch-out", "sle-ring-out", "--sle-surface", "calc(var(--watch-w) + 2.5px)"),
+        ("sle-watch-in", "sle-ring", "--sle-short-imminent", "var(--watch-w)"),
+    ):
+        rule = _rule(f".{raised}, {view}.{own}")
+        assert "display: inline" in rule, raised
+        assert f"stroke: var({ink})" in rule and f"stroke-width: {wide}" in rule, raised
+    assert "fill: none" in _rule(".sle-watch-out, .sle-watch-in")
+    assert "pointer-events: none" in _rule(".sle-watches")
+    assert "display: none" in _rule(".sle-watch.is-filter-out")
+    assert "sle-watch" not in HTML
+    # 확대 · 축소로 다시 놓는 초점 테도 굵은 테 밖이다.
+    assert "FOCUS_GAP_PX * unitsPerPx() + (group.__watchOut || 0)" in JS
+    assert "'.sle-watches')?.remove()" in _js("function renderItems() {", "S.groups = new Map()")
+    assert "group.__watchRing.classList.toggle('is-filter-out'" in _js(
+        "function paintFilter(", "function paintChipFilter("
+    )
+
+
+def test_a_new_overlap_puts_the_word_and_the_ring_back_in_their_places() -> None:
+    """겹침이 새로 선 호기는 「!」 자리를 다시 놓으며 테 · 후광도 가장자리로 되돌아온다 — 판정
+    부품을 바로 뒤에 다시 맞춘다. 배율은 그 회차에 한 번만 잰다."""
+    view = _js("function markOverlaps(flipped) {", "S.overlapPairs = 0")
+    assert "const measure = () => upp || (upp = unitsPerPx())" in view
+    moved = view.index("positionUnitMarks(group, item, svgTop(item))")
+    assert moved < view.index("syncLive(group, item, measure)")
+
+
+def test_the_words_of_a_judgement_keep_the_made_up_data_sign() -> None:
+    """풍선 첫 줄 · 선택 줄의 판정에 늘 표지가 붙는다 — 화면을 찍은 그림만 봐도 실제 값으로 읽히지
+    않게."""
+    words = _js("function unitWords(item) {", "const zoneColor")
+    assert "const words = item.live ? [liveWords(item.live)] : []" in words
+
+
+def test_the_printed_judgement_is_drawn_for_paper() -> None:
+    """종이의 정지 빗금은 밝은 면의 글자색이고(어두운 화면의 글자색은 흰 종이에 묻힌다), 들여다볼
+    테는 화면처럼 호기 겹 위로 올린다 — 화면의 위 겹은 걷고 제 상자의 테를 옮긴다."""
+    drawing = _js("function printDrawing(", "function printDocument(")
+    assert "stopHatch(inkOf(item) || item.ink, base)" in drawing
+    assert "'.sle-watches'" in drawing[: drawing.index("for (const selector of drop)")]
+    placed = drawing.index("group.querySelectorAll('.sle-ring-out, .sle-ring')")
+    assert placed < drawing.index("base.querySelector('.sle-items').after(raised)")
+
+
+def test_the_unit_tip_is_fresh_for_the_mouse_and_for_the_keyboard() -> None:
+    """호기 풍선 글(`<title>` — 화면 읽기 이름이기도 하다)은 올려 둘 때와 키보드 초점이 올 때 지금
+    칠한 기준일 · 색 기준으로 새로 쓴다 — 초점만 옮기는 사람에게 앞 색 기준의 글이 남지 않는다."""
+    build = _between("function buildGroup(item) {", "// 면·글자 색과 보기 화면의")
+    # 상자는 회차를 넘어 남으므로 지금 회차의 함수를 부른다(`test_space_live_text_js.py` 가 돌린다).
+    assert "if (VIEW) group.onfocus = () => S.freshenTip(group)" in build
+    over = _between("svg.onpointerover = (event) => {", "svg.onpointerout")
+    assert "if (unit) freshenTip(unit)" in over

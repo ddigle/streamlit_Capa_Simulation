@@ -44,6 +44,17 @@ export const STAND_OFF_M = 1.5
 export const STAND_VIEW_M = 3
 export const STAND_STEP_M = 0.5
 export const STAND_STEPS = 3
+/** 설비 앞 — 겉면 정면이 이 거리보다 좁으면 그 통로에서 비켜 서서 이름판을 비스듬히 본다(겉면 앞을 이 간격으로 훑어 고름 — 임의 값). */
+export const STAND_CLEAR_M = 2.5
+export const STAND_ASIDE_M = 0.25
+/** 비켜 서며 면 끝을 지나쳐도 되는 거리 — 면이 짧은 작은 설비는 면 앞 안에서는 이름판이 좁은 칸에 다 들 만큼 비켜 설 수 없다. */
+export const STAND_PAST_M = 1
+/** 비켜 선 자리에서 이름판이 눈길 가운데에서 벗어나는 끝(가로 · 세로, 눈길 앞 1 m 에서의 m) — 폭 390 화면의 칸(반 폭 0.40)과 머리 조각 아래 · 발치 위에도 이름판이 다 든다. */
+export const PLATE_ASIDE = 0.38
+export const PLATE_RISE = 0.4
+export const PLATE_FALL = 0.34
+/** 이름판이 이만큼 넓게 보이면(눈길 앞 1 m 에서의 m) 글이 넉넉히 읽힌다 — 이보다 넓다고 더 좋은 자리는 아니다. */
+export const PLATE_WIDE = 0.3
 /** 큰 지도 누름 — 막힌 자리(벽 · 기둥 · 설비 · 도면 밖)에서 가까운 빈 자리를 이 간격의 격자로 이 거리 안에서 찾는다. */
 export const SNAP_STEP_M = 0.25
 export const SNAP_RADIUS_M = 6
@@ -113,6 +124,10 @@ export const PASSAGE_M = 2.5
 export const SLAT_M = 0.3
 /** 바닥 빗금 무늬 한 칸. */
 export const HATCH_M = 1.2
+/** 설비 빗금 무늬 한 칸 — 줄 사이는 이 반이다. 층 전체를 담은 첫 화면에서도 줄이 뭉개지지 않게 바닥보다 성기다. */
+export const UNIT_HATCH_M = 1.8
+/** 설비 빗금을 상자 면에서 띄우는 길이 — 모서리 선 · 이름판보다 안쪽이다. */
+export const UNIT_HATCH_LIFT_M = 0.004
 /** 시선 강조 고리가 설비 상자에서 떨어진 틈. */
 export const RING_GAP_M = 0.3
 /** 시선 강조 고리 띠 폭. */
@@ -128,3 +143,27 @@ export const TOP_RING_SHARE = 0.18
 /** 반입 전 바닥 점선의 마디 · 틈. */
 export const PRE_DASH_M = 0.45
 export const PRE_GAP_M = 0.25
+
+/** 둘러보기에서 설비 위에 뜨는 표지의 높이(CSS px) — 윗면 화면 높이의 반을 이 사이로 묶는다(임의 값). */
+export const SIGN_MIN_PX = 15
+export const SIGN_MAX_PX = 26
+/** 윗면 화면 폭이 이보다 좁거나 줄인 표지 높이가 이보다 낮으면 숨긴다(CSS px) — 도면도 작은 상자의 덧표시를 숨긴다. */
+export const SIGN_WIDE_MIN_PX = 20
+export const SIGN_HIDE_PX = 9
+/** 표지 아래 끝을 윗면 먼 변에서 이 배(표지 높이)만큼 내린다 — 표지가 윗면 안쪽에 붙는다. */
+export const SIGN_LIFT = 1.15
+/** 납작하게 누운 윗면에서 표지 높이의 끝 — 윗면 가운데에서 먼 변까지 높이의 이 배. */
+export const SIGN_FIT = 1.9
+/** 걷기에서 옆면 이름판 아래에 서는 표지 판의 가장 큰 높이(m). */
+export const SIGN_PANEL_M = 0.5
+
+/** 설비 신호등(네 등) — 기둥 높이 · 등 하나의 높이 · 등 사이 틈 · 등 반지름. 걷기에서 앞줄 설비 윗면 너머로 솟아 보이면서 가장 높은 설비에서도 천장 조명 띠에
+ * 닿지 않는 크기다(임의 값). */
+export const TOWER_POLE_M = 0.6
+export const TOWER_LAMP_M = 0.16
+export const TOWER_LAMP_GAP_M = 0.015
+export const TOWER_LAMP_R_M = 0.1
+/** 신호등을 세우는 설비의 가장 작은 짧은 변. */
+export const TOWER_SHORT_M = 0.6
+/** 천장 조명 띠가 천장에서 내려온 깊이. */
+export const LIGHT_DROP_M = 0.05
