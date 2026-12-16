@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을의 단계마다 다른 농장 · 집 장면과 넓힌 몫을 이웃에게 보내기를 지킨다.
+# Purpose: 텃밭마을의 단계마다 다른 농장 · 집 장면, 넓힌 몫 보내기, 기능이 거는 부품을 지킨다.
 
 """게임 문서(`frontend/village/`)를 node 에서 그대로 들여, 넓힌 농장 · 집에 서고 구경하는 일을
 손으로 겪는다. 캔버스는 `test_village_scene_table.py` 의 점 캔버스, 부모 다리는 이 파일의 흉내다.
@@ -9,6 +9,8 @@
 - **덧땅**: 걷힌 칸의 등은 그림 · 막힘 · 빛이 함께 빠지고, 다른 농장으로 가면 앞 것이 안 남는다.
 - **보내기**: 새 칸은 쓰는 사람에게만 있고, 한 번 보낸 칸은 없앨 때 null 로 지운다. 넓힌 밭 끝 칸 ·
   방 끝 칸 · 새 벽지 · 새 가구가 이웃 화면에 그대로 선다.
+- **부품**(`addPart`): 가짜 부품으로 부르는 자리와 차례를 모두 본다 — 그리기 · 덧땅 · 누르기 ·
+  글쇠 · 날 넘김. 농장의 앉는 자리와 사람의 차림 글자도 같은 길로 화면에 닿는다.
 """
 
 from __future__ import annotations
@@ -33,12 +35,15 @@ FILES = {
     "sit": "feats/sit.js",
     "deco": "feats/deco.js",
     "objects": "art/objects.js",
+    "kit": "art/kit.js",
     "people": "art/people.js",
     "house": "rules/house.js",
     "farm": "rules/farm.js",
     "herd": "rules/herd.js",
     "decor": "rules/decor.js",
     "wide": "rules/wide.js",
+    "pose": "rules/pose.js",
+    "look": "rules/look.js",
 }
 
 # 화면 · 부모 다리 흉내와 판 만들기 — 아래 장면들이 함께 쓴다
@@ -51,9 +56,12 @@ let now = 1000, queue = [], lines = [], told = [], sent = [], room = {}, onPeers
 Object.defineProperty(globalThis, 'performance', { value: { now: () => now } });
 globalThis.requestAnimationFrame = (f) => { queue.push(f); return 1; };
 globalThis.matchMedia = () => ({ matches: false });
-globalThis.addEventListener = () => {};
-const node = { style: {}, classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-  setAttribute() {}, append() {}, focus() {}, dataset: {}, hidden: true, offsetWidth: 1 };
+const heard = {}; globalThis.ResizeObserver = class { observe() {} };
+globalThis.addEventListener = (type, f) => { (heard[type] = heard[type] || []).push(f); };
+const node = { style: { setProperty() {} }, classList: { add() {}, remove() {}, toggle() {},
+  contains: () => false },
+  setAttribute() {}, append() {}, focus() {}, addEventListener() {}, dataset: {}, hidden: true,
+  offsetWidth: 1, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
 document.querySelector = () => node; document.querySelectorAll = () => [];
 document.activeElement = null;
 const pen = (name) => new Proxy({}, {
@@ -66,7 +74,7 @@ const pen = (name) => new Proxy({}, {
 async function setup() {
   const m = {}; for (const [k, url] of Object.entries(input.urls)) m[k] = await import(url);
   const { ART, S, SC, NET, UI, V } = m.state;
-  for (const k of Object.keys(UI)) UI[k] = () => false;
+  for (const k of [...Object.keys(UI), 'talkKey']) UI[k] = () => false;
   UI.toast = (t) => told.push(t); UI.sys = () => {};
   const put = (patch) => {
     sent.push(patch);
@@ -615,3 +623,354 @@ def test_the_wider_house_holds_a_hundred(hands: Any) -> None:
     assert hands["more"] == 61
     count, told = hands["full"]
     assert count == 100 and len(told) == 1 and "100개까지" in told[0]
+
+
+# ---- 부품: 기능이 장면마다 거는 자리 -------------------------------------------------------
+
+# 장면마다 하나씩, 어디나 하나 — 불린 것을 log 에 적고 reply 에 적힌 답을 낸다
+_SPIES = r"""
+  const { state: St, scenes: Sc, S, SC, NET, UI, ART, draw: Dr, net: N, input: In, people: Pe } = g;
+  let log = [], reply = {}, fill = {}, po = null; // po 는 누르기를 물을 때의 내 자세
+  const KINDS = ['under', 'list', 'over', 'lights', 'acts', 'hit', 'press', 'space', 'land', 'came',
+    'frame', 'slow', 'day', 'taken'];
+  for (const at of ['f', '*', 'h', 'v']) {
+    const part = { at };
+    for (const k of KINDS) part[k] = (...a) => {
+      log.push([at, k, ...a]); if (k === 'press') po = S.me.po;
+      if (at === 'f') lines.push(['part', k]);
+      if (fill[k] && at === 'f') fill[k](...a);
+      return reply[k];
+    };
+    St.addPart(part);
+  }
+  St.addPart({ at: '*' });
+  const called = (k) => log.filter((l) => l[1] === k).map((l) => l[0]);
+  let wall = Date.now(); Date.now = () => wall;
+  const clock = (day, hour) => {
+    wall = Date.UTC(2026, 0, 1) + day * 3e5 + Math.round(((hour - 6) / 20) * 3e5);
+  };
+"""
+
+_DRAWS = (
+    _SPIES
+    + r"""
+  const out = {}, D = 700, { shadowSprite } = g.kit;
+  clock(D, 23); S.save.farm.day = D; S.save.farm.t[0] = g.farm.mkTile(1, 0, -1, 0);
+  g.peer('near', g.presOf(g.save(0), { sc: 'f:me', x: 100, y: 200 })); Sc.enter('f:me', 1, 10, 3);
+  g.stand(10, 9); Dr.snapCamera(); for (let i = 0; i < 4; i++) g.frame();
+  // 한 프레임 — 그린 것과 부품이 불린 자리를 한 줄로
+  fill.list = (L, shadows, t, people, at) => {
+    out.listed = [L.some((d) => d.who === null), people.length, typeof at(null).x];
+    L.push({ sy: S.me.y + 1, spr: ART.rock, x: S.me.x, y: S.me.y });
+  };
+  let seen = null; fill.lights = (o) => { seen = o.map((l) => l.slice()); };
+  fill.frame = () => { out.frameAt = NET.peers.get('p-near').rx; };
+  S.me.emo = { k: 'heart', until: now + 1000 }; NET.peers.get('p-near').rx = 60; log = [];
+  g.frame();
+  const me = Pe.charSprite(S.save.look, 3, 0, 0), name = (l) => {
+    if (l[0] === 'part') return l[1];
+    if (l[1] !== 'drawImage') return null;
+    if ([...SC.f.grounds.values()].includes(l[2])) return 'ground';
+    const at = [[ART.soil[0], 'soil'], [ART.soil[1], 'soil'], [shadowSprite(5, 2), 'shadow'],
+      [me, 'me'], [ART.rock, 'rock'], [ART.emo.heart, 'emo']].find(([spr]) => spr === l[2]);
+    return at ? at[1] : null;
+  };
+  const row = lines.map(name).filter(Boolean); out.row = row.filter((v, i) => v !== row[i - 1]);
+  out.calls = Object.fromEntries(KINDS.map((k) => [k, called(k)])); out.lights = seen;
+  out.step = [60 < out.frameAt, log.find((l) => l[1] === 'frame').slice(2).map((v) => typeof v)];
+  // 낮에는 빛을 묻지 않는다. 마을 · 집에서는 그 장면의 것과 어디나 것만
+  clock(D, 12); log = []; g.frame(); out.noon = called('lights');
+  Sc.enter('v', 20, 14, 1); log = []; g.frame(); out.square = called('under');
+  Sc.enter('h:me', null, null, 1); log = []; g.frame(); out.room = called('under');
+  // 쓸 거리 — 부품이 더한 것도 가까이 가면 이름이 뜨고 쓸 수 있다
+  let opened = 0; Dr.ACT_KINDS.toy = { open: () => { opened++; } };
+  fill.acts = (acts) => acts.push({ kind: 'toy', x: 6, y: 13, w: 1, h: 1, label: '장난감' });
+  Sc.enter('f:me', 1, 10, 3); g.stand(6, 12); const near = Sc.nearestAct(); Sc.openAct(near.act);
+  out.act = [near.label, opened, !!Sc.actAt(6, 13)];
+  return out;
+"""
+)
+
+
+@pytest.fixture(scope="module")
+def draws() -> Any:
+    return _play(_DRAWS, "village part draws")
+
+
+def test_a_part_draws_in_its_turn(draws: Any) -> None:
+    """땅 → under → 밭 흙 → list → 그림자 → 차례대로 세운 것(나 · 부품이 넣은 것) → over → 감정 표 →
+    lights. 빛은 한 프레임에 한 번만 묻고, 쓸 거리는 이름을 띄울 때 묻는다."""
+    assert draws["row"] == [
+        *["frame", "ground", "under", "soil", "list", "shadow", "me", "rock", "over", "emo"],
+        *["lights", "acts"],
+    ]
+
+
+def test_only_the_parts_of_this_place_are_called(draws: Any) -> None:
+    calls = draws["calls"]
+    for kind in ("frame", "under", "list", "over", "lights"):
+        assert calls[kind] == ["f", "*"], kind
+    for kind in ("hit", "press", "space", "land", "came", "slow", "day", "taken"):
+        assert calls[kind] == [], kind
+    assert draws["noon"] == []
+    assert draws["square"] == ["*", "v"] and draws["room"] == ["*", "h"]
+
+
+def test_a_part_sees_what_it_needs(draws: Any) -> None:
+    """lights 는 장면의 빛 뒤 · 나의 빛 앞, list 는 사람까지 든 목록과 사람마다의 자리를, frame 은
+    이웃이 한 걸음 옮긴 뒤의 자리를 받는다."""
+    assert draws["lights"] == [[67, 90, 30], [119, 90, 30], [120, 119, 40]]
+    assert draws["listed"] == [True, 1, "number"]
+    assert draws["step"] == [True, ["number", "number"]]
+
+
+def test_a_part_can_add_something_to_use(draws: Any) -> None:
+    assert draws["act"] == ["장난감", 1, True]
+
+
+_LANDS = (
+    _SPIES
+    + r"""
+  const out = {}, text = (v) => (typeof v === 'string' ? v : null);
+  for (const key of ['ta', 'tb', 'tc']) N.addPres(key, { put: () => null, take: text, land: 1 });
+  N.addPres('td', { put: () => null, take: text });
+  const { mkTile } = g.farm, own = (sv, more) => g.peer('own', g.presOf(sv, more));
+  const of = (f) => { log = []; f(); return called('land').length; };
+  const a = { ta: 'a', tb: 'a', tc: 'a', td: 'a' }, b = { ta: 'b', tb: 'b', tc: 'b', td: 'b' };
+  own(g.save(0), a); g.peer('else', g.presOf(g.save(0), a));
+  // 들 때 — came 은 새 장면에서, 나는 아직 앞 자리. 그다음 land 가 빈 덧땅을 받는다
+  const was = [S.me.x, S.me.y]; fill.came = () => {
+    out.came = [S.scene === SC.f, S.me.x === was[0] && S.me.y === was[1]];
+  };
+  fill.land = (o, z) => { out.bare = [o.solid.size, o.free.size, o.fence.length, z]; };
+  log = []; Sc.enter('f:own', 1, 10, 3); out.enter = log.map((l) => l.slice(0, 2).join());
+  fill = {};
+  out.times = {
+    three: of(() => own(g.save(0), b)), same: of(() => own(g.save(0), b)),
+    other: of(() => own(g.save(0), { ...b, td: 'c' })),
+    crops: of(() => { const s = g.save(0); s.farm.t[3] = mkTile(1, 0, 1, 1); own(s, b); }),
+    gone: of(() => own(g.save(0))), wider: of(() => own(g.save(1), a)),
+    next: of(() => g.peer('else', g.presOf(g.save(0), b))),
+    village: (Sc.enter('v', 38, 11, 2), of(() => own(g.save(1), b))),
+  };
+  // 땅이 바뀌어 내 칸이 막히면 비켜 선다
+  Sc.enter('f:own', 1, 10, 3); g.stand(6, 12);
+  fill.land = (o) => o.solid.add(12 * S.scene.w + 6); own(g.save(1), a);
+  out.pushed = [Sc.meTile(), Sc.blocked(6, 12), Sc.blocked(...Sc.meTile())]; fill = {};
+  // 다른 곳에서 이어 한 판 — 보낼 글을 새로 지은 뒤 taken, 그다음 땅
+  let load = null; S.srv = { first: () => false, onLoad: (f) => { load = f; }, onLast() {},
+    read: () => null, write: () => true, state: () => 'ok' };
+  Dr.watchSave(); Sc.enter('f:me', 1, 10, 3); const other = g.save(0, { v: 2 });
+  other.farm.t[5] = mkTile(1, 0, 2, 1); let held = null;
+  const want = g.wide.sendFarm(other).fa; log = [];
+  fill.taken = () => { held = S.farmEnc === want; }; load(JSON.parse(JSON.stringify(other)));
+  out.taken = [held, log.filter((l) => l[0] === 'f').map((l) => l[1])];
+  Sc.enter('v', 38, 11, 2); log = []; load(JSON.parse(JSON.stringify(other)));
+  out.away = [called('taken'), called('land')];
+  // 날 — 0.5초마다 부르지만 바뀐 때 한 번. 어디에 있든, 시계가 뒤로 가도
+  const D = 700, days = (d) => {
+    clock(d, 12); log = []; for (let i = 0; i < 3; i++) Dr.checkDay();
+    return log.map((l) => l.slice(0, 1).concat(l.slice(2)));
+  };
+  S.save.farm.day = D; out.days = [D, D + 1, D, D + 9].map(days);
+  S.slowT = 0; S.raf = 1; log = []; Dr.startLoops(); out.slow = called('slow');
+  return out;
+"""
+)
+
+
+@pytest.fixture(scope="module")
+def lands() -> Any:
+    return _play(_LANDS, "village part lands")
+
+
+def test_entering_empties_first_then_lays_the_land(lands: Any) -> None:
+    assert lands["came"] == [True, True]
+    assert lands["enter"][:4] == ["f,came", "*,came", "f,land", "*,land"]
+    assert lands["bare"] == [0, 0, 0, 0]
+
+
+def test_the_land_is_laid_once_however_many_fields_change(lands: Any) -> None:
+    """부품 둘이 들으니 한 번이 2 다. 같은 값 · 땅을 안 바꾸는 칸 · 작물 · 다른 사람 · 마을에 있을
+    때는 짓지 않는다."""
+    want = {"three": 2, "same": 0, "other": 0, "crops": 0, "gone": 2, "wider": 2}
+    assert lands["times"] == want | {"next": 0, "village": 0}
+
+
+def test_a_visitor_steps_aside_for_new_ground(lands: Any) -> None:
+    tile, shut, stuck = lands["pushed"]
+    assert tile != [6, 12] and shut is True and stuck is False
+
+
+def test_another_save_tells_the_parts_before_the_land(lands: Any) -> None:
+    """보낼 글 → taken → 덧땅. 밖에 있으면 taken 만 — 어느 장면의 부품이든 듣는다."""
+    held, order = lands["taken"]
+    assert held is True and order[:2] == ["taken", "land"] and order.count("land") == 1
+    assert lands["away"] == [["f", "*", "h", "v"], []]
+
+
+def test_a_new_day_is_told_once(lands: Any) -> None:
+    """[장면, 날, 앞에 알린 날] — 켠 뒤 첫 번은 앞 날이 없다."""
+    everyone = ["f", "*", "h", "v"]
+    for got, (day, was) in zip(
+        lands["days"], [(700, None), (701, 700), (700, 701), (709, 700)], strict=True
+    ):
+        assert got == [[at, day, was] for at in everyone]
+    assert lands["slow"] == everyone
+
+
+_PRESSES = (
+    _SPIES
+    + r"""
+  const out = {}, cards = []; UI.card = (who) => cards.push(who); let bins = 0;
+  UI.bin = () => { bins++; }; In.bindInput();
+  const tap = (x, y) => {
+    log = []; cards.length = 0; S.me.path = null; In.clickWorld(x * 16 + 8, y * 16 + 8);
+    return { press: called('press').length, po: S.me.po, walks: !!S.me.path, cards: [...cards] };
+  };
+  const key = (code) => {
+    log = []; for (const f of heard.keydown) f({ code, key: code, preventDefault() {} });
+    return called('space');
+  };
+  Sc.enter('f:me', 1, 10, 3); now += 1000;
+  // 빈 땅 — 부품이 먹으면 걷지 않고, 안 먹으면 걷는다
+  g.stand(6, 12); reply.press = true; out.eaten = tap(9, 12);
+  out.pressed = log.find((l) => l[1] === 'press').slice(2);
+  reply.press = false; out.passed = tap(9, 12); out.asked = called('press');
+  // 내 머리에 겹친 칸 — 거기 누를 것이 그려져 있으면 내 카드가 아니라 그것이다
+  g.stand(6, 12); reply.press = true; out.mine = tap(6, 11); reply.hit = true;
+  out.under = tap(6, 11);
+  g.stand(6, 12); out.foot = tap(6, 12); reply.hit = false;
+  // 밭 · 쓸 거리 · 자리를 누르면 부품에 묻지 않는다
+  g.stand(11, 10); out.field = tap(12, 9).press; g.stand(9, 7); out.bin = [tap(9, 6).press, bins];
+  S.farmOver.seats = g.pose.houseSeats({ items: [{ t: 'garden_chair', x: 3, y: 13, r: 0 }] },
+    g.decor.FDECO_BY);
+  g.stand(4, 13); out.seat = tap(3, 13); g.sit.standUp(); S.farmOver.seats = [];
+  // Space — 쓸 거리 · 자리가 없을 때만
+  g.stand(6, 12); reply.space = true; out.space = key('Space'); g.stand(9, 7);
+  out.atBin = [key('Space'), bins];
+  const chairAt = [{ t: 'garden_chair', x: 3, y: 13, r: 0 }];
+  S.farmOver.seats = g.pose.houseSeats({ items: chairAt }, g.decor.FDECO_BY);
+  g.stand(4, 13); S.me.dir = 2; out.atChair = [[key('Space'), S.me.po], [key('Space'), S.me.po]];
+  S.farmOver.seats = [];
+  // 앉은 동안 — 일어서기 앞에 한 번. 먹으면 앉은 채, 안 먹으면 일어서서 걷는다(다시 묻지 않는다)
+  Sc.enter('v', 20, 14, 1); const seat = SC.v.seats[0], sitDown = () => {
+    g.stand(seat.x, seat.y + 1); S.me.po = 0; g.sit.sitSeat(seat);
+  };
+  sitDown(); reply.press = true; out.sitEaten = [tap(seat.x, seat.y + 3), po];
+  sitDown(); reply.press = false; out.sitPassed = [tap(seat.x, seat.y + 3), po];
+  sitDown(); const shop = SC.v.acts.find((a) => a.kind === 'shop');
+  out.sitFar = tap(shop.x, shop.y).press;
+  return out;
+"""
+)
+
+
+@pytest.fixture(scope="module")
+def presses() -> Any:
+    return _play(_PRESSES, "village part presses")
+
+
+def test_a_part_may_take_the_press_before_walking(presses: Any) -> None:
+    """빈 땅을 누르면 걷기 앞에 묻는다 — 세상 점 그대로. 먼저 먹은 부품에서 멈춘다."""
+    assert presses["eaten"] == {"press": 1, "po": 0, "walks": False, "cards": []}
+    assert presses["pressed"] == [9 * 16 + 8, 12 * 16 + 8]
+    assert presses["passed"] == {"press": 2, "po": 0, "walks": True, "cards": []}
+    assert presses["asked"] == ["f", "*"]
+
+
+def test_what_a_part_drew_over_my_head_is_pressed_first(presses: Any) -> None:
+    """내 몸이 덮은 바로 위 칸 — 부품이 거기 그린 것이 있으면 내 카드 대신 그것이 눌린다. 내 발 칸은
+    늘 나다."""
+    assert presses["mine"]["cards"] == ["me"] and presses["mine"]["press"] == 0
+    assert presses["under"]["cards"] == [] and presses["under"]["press"] == 1
+    assert presses["foot"]["cards"] == ["me"] and presses["foot"]["press"] == 0
+
+
+def test_things_of_the_place_come_before_parts(presses: Any) -> None:
+    assert presses["field"] == 0 and presses["bin"] == [0, 1]
+    assert presses["seat"]["press"] == 0 and presses["seat"]["po"] == 2
+
+
+def test_space_reaches_a_part_last(presses: Any) -> None:
+    """쓸 거리 앞 · 의자 앞(앉기) · 앉은 채(일어서기)에서는 부품에 닿지 않는다."""
+    assert presses["space"] == ["f"]
+    assert presses["atBin"] == [[], 2]
+    assert presses["atChair"] == [[[], 2], [[], 0]]
+
+
+def test_a_seated_press_asks_once_before_standing_up(presses: Any) -> None:
+    (eaten, sat), (passed, asked_at) = presses["sitEaten"], presses["sitPassed"]
+    assert (eaten["press"], eaten["po"], eaten["walks"], sat) == (1, 2, False, 2)
+    assert (passed["press"], passed["po"], passed["walks"], asked_at) == (2, 0, True, 2)
+    assert presses["sitFar"] == 0
+
+
+# ---- 농장의 자리 · 사람의 차림 -----------------------------------------------------------
+
+_PEOPLE = r"""
+  const { scenes: Sc, state: St, S, NET, UI, ART, draw: Dr, net: N, sit: Sit, people: Pe } = g;
+  const out = {}, { houseSeats } = g.pose, { FDECO_BY } = g.decor,
+    { writeLx, LX, personBox } = g.look;
+  let items = [{ t: 'garden_chair', x: 3, y: 13, r: 0 }];
+  St.addPart({ at: 'f', land(o) {
+    o.seats = houseSeats({ items }, FDECO_BY);
+    for (const it of items) o.solid.add(it.y * S.scene.w + it.x);
+  } });
+  Sc.enter('f:me', 1, 10, 3); g.stand(4, 13); const seat = Sit.seatAt(3, 13); Sit.sitSeat(seat);
+  const spot = Sit.spotsOf([])(null); g.tick();
+  out.sat = [S.me.po, room.se, spot.stand, seat.stand];
+  Sc.refarm(); out.stays = [S.me.po, Sc.meTile()]; items = []; Sc.refarm();
+  out.gone = [S.me.po, Sc.blocked(...Sc.meTile()), Sit.spotsOf([])(null).stand];
+  // 차림 — 나는 wearEnc, 이웃은 받은 lx. 그림 · 누르는 상자 · 머리 위 글이 함께 바뀐다
+  N.addPres('lx', { put: () => S.wearEnc || null,
+    take: (v) => (typeof v === 'string' ? v : null) });
+  const hat = (n) => writeLx(LX.map((k) => (k === 'hat' ? n : 0))), cards = [];
+  UI.card = (who) => cards.push(who); Object.assign(S.me, { dir: 0 }); g.stand(6, 13);
+  const drawn = (spr) => lines.some((l) => l[1] === 'drawImage' && l[2] === spr);
+  const look = (lx) => {
+    S.wearEnc = lx; cards.length = 0; const box = personBox(S.save.look, lx, 0);
+    S.me.emo = { k: 'heart', until: now + 1e5 }; for (let i = 0; i < 4; i++) g.frame();
+    const emo = lines.find((l) => l[1] === 'drawImage' && l[2] === ART.emo.heart)[4];
+    g.input.clickWorld(S.me.x, S.me.y + box.y + 1);
+    return { own: drawn(Pe.charSprite(S.save.look, 0, 0, 0, lx)), up: box.up, emo,
+      cards: [...cards] };
+  };
+  out.plain = look(''); let tall = '';
+  for (let n = 1; n < g.look.WEAR.hat.length; n++) {
+    const a = personBox(S.save.look, hat(n), 0).up;
+    if (a > personBox(S.save.look, tall, 0).up) tall = hat(n);
+  }
+  out.hat = look(tall); g.stand(1, 10);
+  const there = g.presOf(g.save(0), { sc: 'f:me', x: 7 * 16 + 8, y: 13 * 16 + 11, lk: '22222' });
+  g.peer('pal', { ...there, lx: tall }); for (let i = 0; i < 4; i++) g.frame(); cards.length = 0;
+  g.input.clickWorld(7 * 16 + 8, 13 * 16 + 11 + personBox('22222', tall, 0).y + 1);
+  out.pal = [drawn(Pe.charSprite('22222', 0, 0, 0, tall)), [...cards]];
+  g.peer('pal', there); for (let i = 0; i < 4; i++) g.frame();
+  out.bare = drawn(Pe.charSprite('22222', 0, 0, 0, ''));
+  return out;
+"""
+
+
+@pytest.fixture(scope="module")
+def people() -> Any:
+    return _play(_PEOPLE, "village farm seats and wear")
+
+
+def test_a_farm_chair_can_be_sat_on(people: Any) -> None:
+    """농장에 놓은 의자에 앉고, 땅이 다시 지어져도 같은 의자면 앉은 채다. 의자가 없어지면 막히지
+    않은 칸에 일어선다. 앉은 사람의 자리에는 일어설 칸이 딸려 온다."""
+    po, seat, stand, want = people["sat"]
+    assert po == 2 and seat == [3, 13] and stand == want
+    assert people["stays"] == [2, [3, 13]]
+    assert people["gone"] == [0, False, None]
+
+
+def test_what_one_wears_shows_and_counts(people: Any) -> None:
+    """모자를 쓰면 그 그림으로 그리고, 머리 위 표가 모자만큼 올라가고, 모자를 눌러도 나다. 이웃도
+    같다. 안 쓴 사람은 앞과 같다."""
+    plain, hat = people["plain"], people["hat"]
+    assert plain["own"] and hat["own"] and hat["up"] > plain["up"]
+    assert plain["emo"] - hat["emo"] == hat["up"] - plain["up"]
+    assert plain["cards"] == hat["cards"] == ["me"]
+    assert people["pal"] == [True, ["p-pal"]] and people["bare"] is True

@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 걸상 · 그네 · 집 의자 · 소파) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 놀이 탁자 맞은편에 앉은 이웃, 감정 띠 끝 「앉기」 단추를 맡는다.
+// Purpose: 텃밭마을 앉기 이음 — 자리(마을 긴 의자 · 분수 가장자리 · 걸상 · 그네 · 집 의자 · 소파 · 농장에 놓은 앉을 것) · 바닥에 앉기와 일어서기, 보이는 사람의 자세 · 발 점(그리기와 누르기가 함께 쓴다 — 같은 자리를 둘이 쥐면 하나만), 놀이 탁자 맞은편에 앉은 이웃, 감정 띠 끝 「앉기」 단추를 맡는다.
 import { $ } from '../base.js';
 import { S, SC, UI, cv } from '../state.js';
 import { blockedIn, everyoneHere, meTile, sceneStage, viewedHouse } from '../scenes.js';
@@ -15,11 +15,12 @@ const TAKEN = '먼저 앉은 사람이 있어요';
 const NO_FLOOR = '여기에는 앉을 수 없어요';
 const STAND = Object.freeze({ po: PO.STAND, seat: null });
 
-// 지금 장면의 앉는 자리 표 — 마을은 지을 때 물건과 함께 넣은 자리, 집 안은 보이는 집(내 집 · 구경하는 집)의 의자 · 소파 자리(houseSeats)다. 농장에는
-// 자리가 없다. 집 자리 표는 가구 차림(벽지 · 바닥 빼고)이 바뀔 때만 다시 지어, 차림이 같으면 같은 자리 물건이다
+// 지금 장면의 앉는 자리 표 — 마을은 지을 때 물건과 함께 넣은 자리, 집 안은 보이는 집(내 집 · 구경하는 집)의 의자 · 소파 자리(houseSeats)다. 농장은
+// 덧땅에 든 자리(S.farmOver.seats)다. 집 자리 표는 가구 차림(벽지 · 바닥 빼고)이 바뀔 때만 다시 지어, 차림이 같으면 같은 자리 물건이다
 let houseMemo = { key: null, seats: [] };
 export function seatsHere() {
   if (S.scene === SC.v) return SC.v.seats;
+  if (S.scene === SC.f) return S.farmOver.seats;
   const h = S.scene === SC.h ? viewedHouse() : null; if (!h) return [];
   const key = encHouse(h).slice(2);
   if (key !== houseMemo.key) houseMemo = { key, seats: houseSeats(h) };
@@ -54,11 +55,11 @@ function posesHere(people) {
 export const swayOf = (s) => (s && s.kind === 'swing' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? swingSway(Date.now(), s.x) : 0);
 // 보이는 사람마다 자세와 발 점 — 그리기 · 사람 누르기 · 사람 카드 자리가 모두 이것을 쓴다(그린 곳과 누르는 곳이 같게). 이웃은 받은 자세를 이 장면 자리
 // 표로 판정한 것이고 자리에 앉았으면 그 자리 발 점, 아니면 따라 그리는 자리(rx · ry)다. 나(null)는 내 자세 그대로. y 는 그네가 흔들린 만큼 옮긴 값, y0 은
-// 흔들기 앞의 발 줄(그리는 차례 · 그림자 · 카드 자리 · 이름표 벌리기가 쓴다), swings 는 그네에 앉았는가다. 흔들림은 여기서만 더하고 내 자리(S.me) · 보내는
+// 흔들기 앞의 발 줄(그리는 차례 · 그림자 · 카드 자리 · 이름표 벌리기가 쓴다), swings 는 그네에 앉았는가, stand 는 자리에 앉았을 때 일어설 칸이다(아니면 null). 흔들림은 여기서만 더하고 내 자리(S.me) · 보내는
 // presence 에는 넣지 않는다
 export function spotsOf(people) {
   const poses = posesHere(people), out = new Map();
-  const spot = (po, seat, x, y0) => ({ po, x, y: y0 + swayOf(seat), y0, swings: !!seat && seat.kind === 'swing' });
+  const spot = (po, seat, x, y0) => ({ po, x, y: y0 + swayOf(seat), y0, swings: !!seat && seat.kind === 'swing', stand: seat ? seat.stand : null });
   for (const e of people) { const r = poses.get(e); out.set(e, spot(r.po, r.seat, ...(r.seat ? seatFoot(r.seat) : [e.rx, e.ry]))); }
   const me = spot(S.me.po, S.me.seat, S.me.x, S.me.y);
   return (e) => (e ? out.get(e) : me);

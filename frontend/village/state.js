@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 게임이 함께 고쳐 쓰는 상태 물건(S · NET · V · SC · UI · ART · 저장소)과 입구가 잡은 캔버스 · 부모 다리를 둔다.
+// Purpose: 텃밭마을 게임이 함께 고쳐 쓰는 상태 물건(S · NET · V · SC · UI · ART · 저장소)과 입구가 잡은 캔버스 · 부모 다리, 기능이 장면마다 거는 부품 목록(PARTS)을 둔다.
 import { SAY_TOKENS } from './base.js';
 
 // 입구(game.js)가 맨 위에서 잡은 캔버스 · 빛 캔버스 · 부모 다리. 다른 모듈은 이 이름을 그대로 읽는다(내보낸 let 은 산 묶임이라 단 뒤 값이 보인다)
@@ -19,6 +19,7 @@ export const S = {
   sid: 'me', sidNum: -1, name: '', saveKey: null, save: null,
   // 보낼 밭 · 집 글(draw.js encSave) — farmEnc · houseEnc 는 앞 판도 아는 몫(fa · ho), 넓힌 몫의 칸(fz · fx · hz · hx)은 있을 때만 wideEnc 에
   scene: null, owner: null, sceneKey: '', farmEnc: '', houseEnc: '', wideEnc: {},
+  wearEnc: '', // 내 차림 글자(presence 의 lx 와 같은 꼴) — 없으면 빈 글
   // po: 자세(0 섬 · 1 바닥 · 2 자리 — rules/pose.js 의 PO), seat: 앉은 자리(po 2 일 때만)
   me: { x: 0, y: 0, dir: 0, moving: false, anim: 0, path: null, pending: null, stuck: 0, act: null, emo: null, bubble: null, po: 0, seat: null },
   // 말 번호는 다시 열어도 앞 번호보다 크게(받는 쪽이 사람 · 번호로 겹친 말을 거른다)
@@ -31,6 +32,23 @@ export const TOOLS = [{ k: 'hand', n: '손' }, { k: 'hoe', n: '괭이' }, { k: '
 export const SC = {};
 export const V = { S: 3, cw: 1, ch: 1, dpr: 1, camX: 0, camY: 0, vw: 1, vh: 1, insL: 0, insB: 0 };
 export const UI = {};
+// ---- 부품: 기능(목장 · 농장 꾸밈 · 반려동물)이 장면마다 거는 자리 --------------------------------
+// addPart({ at, … }) — 입구가 부르는 시작 함수에서 한 번. 부르는 차례는 건 차례다. at 은 장면('v' 마을 · 'f' 농장 · 'h' 집 안 · '*' 어디나)이고 그 장면에 있을 때만 불린다.
+// slow · day · taken 은 어디에 있든 불린다. 다음 가운데 쓰는 것만 단다:
+//   under(ctx, sc, t) 땅 바로 위 · list(L, shadows, t, people, at) 그릴 것 넣기(화면 밖 거르기는 부품이) · over(ctx, t) 머리 위 감정 표 바로 아래 · lights(out) 빛(밤에만)
+//   acts(out) 쓸 거리 더하기(여는 일은 draw.js ACT_KINDS 에) · hit(wx, wy) → 그 점에 누를 것이 그려져 있나(아무 일도 안 한다) · press(wx, wy) · space() → 참이면 먹음
+//   land(o, z) 덧땅 채우기(S.farmOver — 저장은 안 고친다) · came() 장면을 옮긴 때. 내 자리는 아직 앞 장면의 것이라 앞 장면의 것을 비우기만 한다 · frame(dt, t) 프레임마다
+//   slow(now) 0.5초마다 · day(d, 앞 날) 날이 바뀐 때 한 번(켠 뒤 첫 번은 앞 날이 null, 시계가 뒤로 간 날도) · taken() 다른 판을 받은 때
+export const PARTS = [];
+export function addPart(part) { PARTS.push(part); }
+const inPlace = (p) => p.at === '*' || (!!S.scene && S.scene === SC[p.at]);
+// 이 장면의 부품에 알린다 · 참을 낼 때까지 차례로 묻는다 · 장면을 가리지 않고 알린다
+export function tellParts(name, ...args) { for (const p of PARTS) if (p[name] && inPlace(p)) p[name](...args); }
+export const askParts = (name, ...args) => PARTS.some((p) => !!p[name] && inPlace(p) && !!p[name](...args));
+export function tellAll(name, ...args) { for (const p of PARTS) if (p[name]) p[name](...args); }
+
+// 그 사람(null 이면 나)의 차림 글자
+export const wearOf = (e) => (e ? e.p.lx || '' : S.wearEnc);
 export const store = {
   ok: true,
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },

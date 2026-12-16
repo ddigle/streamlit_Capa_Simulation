@@ -1,7 +1,7 @@
 // Purpose: 텃밭마을 장면 — 마을(광장과 남쪽 놀이 마당)을 짓고(앉는 자리 표 포함 — 농장 · 집 안은 scenes/) 장면 짓기 도우미를 내고 땅을 굽고, 보이는 농장 · 집의 단계에 장면을 맞추고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
 import { PAL, RAMP } from './palette.js';
 import { $, clamp, mulberry32 } from './base.js';
-import { ART, bareOver, NET, S, SC, UI } from './state.js';
+import { ART, bareOver, NET, S, SC, tellParts, UI } from './state.js';
 import { snapCamera, ACT_KINDS } from './draw.js';
 import { netTick, nameOf } from './net.js';
 import { toggleSide } from './ui.js';
@@ -419,7 +419,7 @@ export function restage() {
 // 농장에 선 채로 땅이 바뀐 때 — 덧땅을 다시 짓고, 막힌 칸에서 비켜 서고, 앉은 자리를 다시 본다
 export function refarm() { if (kindHere() !== 'f') return; overlay(); unstick(); checkSeat(); }
 // 덧땅(S.farmOver)을 비우고 보이는 농장의 것으로 다시 짓는다 — 다른 장면이면 비우기만
-function overlay() { S.farmOver = bareOver(); }
+function overlay() { S.farmOver = bareOver(); if (S.scene === SC.f) tellParts('land', S.farmOver, sceneStage(SC.f)); }
 // 농장의 그 칸이 막혔나 — 물은 늘, 장면 물건은 걷힌 칸이 아니면, 덧땅이 막는 칸은 늘
 export const landShut = (sc, i, o) => sc.g[i] === G.WATER || o.solid.has(i) || (!!sc.solid[i] && !o.free.has(i));
 export function blockedIn(sc, x, y) {
@@ -468,7 +468,7 @@ export function enter(key, tx, ty, dir, quiet, ent) {
   S.scene = kind === 'v' ? SC.v : swapPlace(kind, stageSeen(kind));
   // 여기서 refarm 을 부르지 않는다 — 나는 아직 앞 장면의 자리 · 자세라, 비켜 서며 그 자리를 새 장면의 것으로 보내게 된다
   if (kind === 'h') solidHouse(); else S.houseSolid = new Set();
-  overlay();
+  tellParts('came'); overlay();
   if (tx == null) [tx, ty] = doorFront(sceneStage(S.scene))[0];
   const [fx, fy] = safeSpot(S.scene, tx, ty);
   // 장면을 옮기면 일어선다
@@ -514,6 +514,7 @@ export function refreshMail() {
 function actsHere() {
   const out = S.scene.acts.slice();
   if (S.scene === SC.v) for (const mb of S.mail) out.push({ kind: 'mail', x: mb.x, y: mb.y, w: 1, h: 1, label: mb.sid === S.sid ? '내 농장 가기' : mb.label + '네 농장 구경', mb });
+  tellParts('acts', out);
   return out;
 }
 export function actDist(a, mx, my) {

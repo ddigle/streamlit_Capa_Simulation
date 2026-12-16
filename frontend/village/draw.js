@@ -1,7 +1,7 @@
 // Purpose: 텃밭마을 그리기 돌림 — 카메라 · 장면 · 빛 · 이름표 · 말풍선을 그리고, rAF · 느린 타이머 · 숨음과 그 박자의 저장(서버 저장 다리나 이 브라우저) · 하루 넘김을 맡는다.
 import { PAL, RAMP, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
-import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
+import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store, tellAll, tellParts, wearOf } from './state.js';
 import { bakeGround, ownerEntry, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, restage, solidHouse, visitFarm } from './scenes.js';
 import { drawFarm, farmLights, homeFront } from './scenes/farm.js';
 import { drawRoom, roomLights } from './scenes/house.js';
@@ -67,7 +67,7 @@ const toScreen = (wx, wy) => [(wx - V.camX) * V.S, (wy - V.camY) * V.S];
 function frameOf(e) { return e.m || e.moving ? [1, 0, 2, 0][Math.floor(e.anim || 0) % 4] : 0; }
 const FACE_DX = [0, 0, -12, 12], FACE_DY = [5, -19, -6, -6];
 // 머리 위 글(이름표 · 말풍선 · 감정)을 올릴 만큼 — 귀 · 모자 높이, 앉으면 머리를 내린 만큼 내린다. 옆 사람과 겹친 이름표를 올렸으면 셋 다 그만큼 더(spreadTags)
-const headUp = (e, po) => personBox(e ? e.p.lk : S.save.look, null, po).up;
+const headUp = (e, po) => personBox(e ? e.p.lk : S.save.look, wearOf(e), po).up;
 const upOf = (e, po) => headUp(e, po) + ((e && e.rise) || 0);
 
 // 발 점 (x, y) 에 선 사람의 얼굴이 물건 o 뒤에 드는가 — 비쳐 보이는 물건(see)이 사람보다 앞에 그려질 때만. 얼굴 가운데가 그림 폭에서 양 끝 pad 를 뺀
@@ -89,11 +89,12 @@ function draw(t) {
   const house = sc.indoor ? viewedHouse() || { w: 0, f: 0, items: [] } : null;
   const wf = Math.floor(t / 420) % 3;
   ctx.drawImage(bakeGround(sc, sc.indoor ? 0 : wf, house ? [house.w, house.f] : null), 0, 0);
+  tellParts('under', ctx, sc, t);
   const vx0 = V.camX - 48, vx1 = V.camX + V.vw + 48, vy0 = V.camY - 64, vy1 = V.camY + V.vh + 64;
   const vis = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
   // 물건은 그림 상자가 화면에 걸치는 동안 그린다(4점은 그림 밖으로 나온 그림자 몫)
   const inView = (o) => o.x + o.spr.width > V.camX - 4 && o.x < V.camX + V.vw + 4 && o.y + o.spr.height > V.camY - 4 && o.y < V.camY + V.vh + 4;
-  // L 에 넣는 차례 — 작물 · 울타리 · 가구 · 장면 물건 · 우편함 · 사람. 같은 줄(sy)에 선 것은 먼저 넣은 것이 뒤에 그려진다
+  // L 에 넣는 차례 — 작물 · 울타리 · 가구 · 장면 물건 · 우편함 · 사람 · 부품의 것. 같은 줄(sy)에 선 것은 먼저 넣은 것이 뒤에 그려진다
   const L = [], shadows = [], feet = [], rain = isRaining();
   if (sc === SC.f) drawFarm(ctx, sc, L, shadows, rain);
   if (house) drawRoom(ctx, house, L);
@@ -107,6 +108,7 @@ function draw(t) {
   const people = everyoneHere(), at = spotsOf(people);
   for (const e of people) { const o = at(e); if (vis(o.x, o.y)) { L.push({ sy: o.y0, who: e }); shadows.push([o.x, o.y0 - 1, 5, 2]); } }
   L.push({ sy: S.me.y, who: null }); shadows.push([S.me.x, S.me.y - 1, 5, 2]);
+  tellParts('list', L, shadows, t, people, at);
   // 발이 여럿인 물건(그네) — 앉은 사람의 그림자가 이미 있는 자리는 뺀다
   for (const f of feet) if (!shadows.some((q) => q[0] === f[0] && q[1] === f[1])) shadows.push(f);
   for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
@@ -125,6 +127,7 @@ function draw(t) {
   // 튀는 알갱이
   for (const p of S.fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
+  tellParts('over', ctx, t);
   // 머리 위 한 자리 — 감정, 없으면 내게 1:1 을 보낸 사람의 편지 표(내 화면에만)
   for (const e of [null, ...people]) { const o = e || S.me, w = at(e), emo = o.emo && o.emo.until > t ? o.emo : o.mail > t ? { k: 'mail', until: o.mail } : null; if (emo) { const x = Math.round(w.x - 8), y = Math.round(w.y - 46 - upOf(e, w.po) - Math.sin((emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[emo.k], x - 1, y - 1); } }
   // 화면 좌표로: 빛 · 비 · 이름 · 말풍선
@@ -137,7 +140,7 @@ function drawPerson(e, t, o) {
   const x = Math.round(o.x), y = Math.round(o.y);
   const lk = me ? S.save.look : p.lk, dir = me ? S.me.dir : p.d;
   const fr = me ? frameOf(S.me) : p.m ? [1, 0, 2, 0][Math.floor(t / 120) % 4] : 0;
-  ctx.drawImage(personSprite(lk, dir, fr, o.po), x - PERSON.ox, y - PERSON.oy);
+  ctx.drawImage(personSprite(lk, dir, fr, o.po, wearOf(e)), x - PERSON.ox, y - PERSON.oy);
   const act = me ? S.me.act : e.act;
   if (act && act.until > t) {
     const k = TOOLS[act.k].k; const ic = ART.icon[k]; const sw = Math.sin(((act.until - t) / 260) * Math.PI) * 3;
@@ -194,6 +197,7 @@ function drawCursor(sc, house, t) {
 function isRaining() { return weatherOf(dayNow()) === 'rain'; }
 function lightsNow(sc, house) {
   const out = sc === SC.f ? farmLights(sc) : sc.lights.slice();
+  tellParts('lights', out);
   if (house) roomLights(house, out);
   out.push([S.me.x, S.me.y - 12, sc.indoor ? 26 : 30]);
   return out;
@@ -204,11 +208,11 @@ function drawWeatherLight(sc, house, t, rain) {
   if (!sc.indoor && hr > 16.5 && hr < 19.5) { const k = 1 - Math.abs(hr - 18) / 1.5; ctx.fillStyle = withAlpha(PAL.dusk, 0.13 * k); ctx.fillRect(0, 0, V.cw, V.ch); }
   if (rain && !sc.indoor) { ctx.fillStyle = PAL.rainVeil; ctx.fillRect(0, 0, V.cw, V.ch); }
   if (dark > 0.01) {
-    const w = LC.width, h = LC.height;
+    const w = LC.width, h = LC.height, lights = lightsNow(sc, house);
     lx.globalCompositeOperation = 'source-over'; lx.clearRect(0, 0, w, h);
     lx.fillStyle = withAlpha(PAL.night, dark); lx.fillRect(0, 0, w, h);
     lx.globalCompositeOperation = 'destination-out';
-    for (const [wx, wy, r] of lightsNow(sc, house)) {
+    for (const [wx, wy, r] of lights) {
       const [sx, sy] = toScreen(wx, wy); const qx = sx / 4, qy = sy / 4, rr = (r * V.S / 4) * (1 + 0.04 * Math.sin(t / 260 + wx));
       if (qx < -rr || qy < -rr || qx > w + rr || qy > h + rr) continue;
       const g = lx.createRadialGradient(qx, qy, 0, qx, qy, rr); g.addColorStop(0, PAL.maskFull); g.addColorStop(0.55, PAL.maskSoft); g.addColorStop(1, PAL.maskNone);
@@ -217,7 +221,7 @@ function drawWeatherLight(sc, house, t, rain) {
     lx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = true; ctx.drawImage(LC, 0, 0, V.cw, V.ch); ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
-    for (const [wx, wy, r] of lightsNow(sc, house)) {
+    for (const [wx, wy, r] of lights) {
       const [sx, sy] = toScreen(wx, wy); const rr = r * V.S * 0.55; if (sx < -rr || sy < -rr || sx > V.cw + rr || sy > V.ch + rr) continue;
       const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr); g.addColorStop(0, withAlpha(PAL.lampLight, 0.22 * dark)); g.addColorStop(1, withAlpha(PAL.lampLight, 0));
       ctx.fillStyle = g; ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2);
@@ -385,7 +389,7 @@ function sendSave() {
 const OTHER_WINDOW = '다른 창에서 바뀐 것을 불러왔어요';
 function takeSave(raw, note) {
   S.save = fixSave(raw); S.saveGen = genOf(raw); S.dirty = false; S.hand = false; S.deco.hold = null;
-  encSave(); if (S.owner === S.sid) restage();
+  encSave(); tellAll('taken'); if (S.owner === S.sid) restage();
   if (UI.modalOpen()) UI.close();
   if (daysAhead(raw, today())) markQuiet(); stampSaved();
   UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true; dmSaved();
@@ -420,8 +424,14 @@ export function encSave() {
 }
 export function farmChanged() { encSave(); markDirty(); }
 export function houseChanged() { encSave(); if (S.scene === SC.h && S.owner === S.sid) { solidHouse(); unstick(); } markDirty(); }
+// 날 넘김 — 밭이 자란 뒤 부품에 한 번. 0.5초마다 불리므로 알린 날을 쥐고 달라진 때만 알린다(시계가 뒤로 간 날도)
+let dayTold = null;
 export function checkDay() {
-  const d = dayNow(), f = S.save.farm;
+  const d = dayNow(); growFarm(d);
+  if (d !== dayTold) { const was = dayTold; dayTold = d; tellAll('day', d, was); }
+}
+function growFarm(d) {
+  const f = S.save.farm;
   if (d < f.day) { f.day = d; markQuiet(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다
   if (d === f.day) return;
   const days = Math.min(d - f.day, 7); let n = 0;
@@ -437,6 +447,7 @@ function update(dt) {
   moveMe(dt);
   const k = 1 - Math.exp(-dt * 12);
   for (const e of NET.peers.values()) if (e.p) { e.rx += (e.p.x - e.rx) * k; e.ry += (e.p.y - e.ry) * k; }
+  tellParts('frame', dt, performance.now());
   const [cx, cy] = camTarget(); const ck = 1 - Math.exp(-dt * 9); V.camX += (cx - V.camX) * ck; V.camY += (cy - V.camY) * ck;
   if (Math.abs(cx - V.camX) < 0.05) V.camX = cx; if (Math.abs(cy - V.camY) < 0.05) V.camY = cy;
   UI.cardTick();
@@ -452,7 +463,7 @@ function frame(t) {
 function slowTick() {
   const now = performance.now();
   UI.hud(); UI.net(); UI.peopleTick(); checkDay(); measureInsets(); forgetHeard(); dmTick();
-  playTick(now);
+  playTick(now); tellAll('slow', now);
   // 주인이 5초 넘게 안 보이면 마을로(다시 붙는 몇 초는 기다린다)
   if (S.owner && S.owner !== S.sid) {
     if (ownerEntry(S.owner)) S.ownerGone = 0;

@@ -1,7 +1,7 @@
 // Purpose: 텃밭마을 조작 — 걷기 · 부딪힘 · 길 따라가기 · 도구 쓰기(농사) · 누르기(사람 누르기 포함) · 키와 조작 모드 차례(꾸미기 > 놀이에서 내 차례 > 앉음 > 걷기)를 맡는다.
 import { PAL } from './palette.js';
 import { $, clamp, bridgeCall } from './base.js';
-import { BRIDGE, S, TOOLS, SC, cv, V, UI } from './state.js';
+import { askParts, BRIDGE, S, TOOLS, SC, cv, V, UI, wearOf } from './state.js';
 import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit, freeNear, takeExit, actDist, nearestAct, actAt, openAct, everyoneHere, sceneStage } from './scenes.js';
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
@@ -150,7 +150,7 @@ function actFront() {
   const [tx, ty] = cursorTile();
   if (doTool(tx, ty)) return;
   const a = nearestAct(); if (a) { openAct(a.act); return; }
-  sitFront();
+  if (!sitFront()) askParts('space');
 }
 
 // ---- 누르기 · 키 --------------------------------------------------------------
@@ -161,21 +161,21 @@ function toWorld(ev) {
 // 누르기 판정에 넣는 사람 — 그리기와 같은 차례(이 장면 이웃들 · 맨 끝에 나)와 같은 판정 자세 · 발 점(feats/sit.js spotsOf)
 function peopleHere() {
   const people = everyoneHere(), at = spotsOf(people);
-  const row = (k, lk, o) => ({ k, x: o.x, y: o.y, lk, lx: null, po: o.po });
-  return [...people.map((e) => row(e.peer, e.p.lk, at(e))), row('me', S.save.look, at(null))];
+  const row = (k, lk, e, o = at(e)) => ({ k, x: o.x, y: o.y, lk, lx: wearOf(e), po: o.po });
+  return [...people.map((e) => row(e.peer, e.p.lk, e)), row('me', S.save.look, null)];
 }
-// 누른 사람 — 내 몸은 바로 위 칸까지 덮으므로, 내가 골렸어도 누른 칸이 내 발 칸이 아니고 쓸 거리 · 출구 · 자리가 있으면 나를 빼고 다시 고른다(문 앞에
+// 누른 사람 — 내 몸은 바로 위 칸까지 덮으므로, 내가 골렸어도 누른 칸이 내 발 칸이 아니고 쓸 거리 · 출구 · 자리 · 부품이 그린 것이 있으면 나를 빼고 다시 고른다(문 앞에
 // 서서 문을, 가게 앞에 서서 가게를 누를 수 있게). 아무것도 없는 칸이면 그대로 나다. 나와 겹쳐 선 이웃(막 들어와 첫 자리에 함께 선 사람들)이 있으면 그 이웃이
 // 먼저다 — 나는 맨 끝에 그려져 늘 그 위라, 그러지 않으면 그 이웃을 누를 수 없다
 function personAt(wx, wy, tx, ty) {
   const list = peopleHere(), who = pickPerson(list, wx, wy); if (who !== 'me') return who;
   const me = list.pop(), under = pickPerson(list.filter((p) => Math.hypot(p.x - me.x, p.y - me.y) < 8), wx, wy); if (under) return under;
   const [mx, my] = meTile(); if (tx === mx && ty === my) return who;
-  return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) ? pickPerson(list, wx, wy) : who;
+  return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) || askParts('hit', wx, wy) ? pickPerson(list, wx, wy) : who;
 }
-// 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 걷기
+// 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 부품(press) · 걷기. 부품에는 한 번의 누름에 한 번만 묻는다
 export function clickWorld(wx, wy) {
-  const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
+  let asked = false; const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
   if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty, [wx, wy]); return; }
   if (S.scene === SC.f && inField(tx, ty)) {
     standUp(); // 앉은 채 밭을 누르면 일어서서 도구를 쓴다
@@ -189,6 +189,8 @@ export function clickWorld(wx, wy) {
     const [mx, my] = meTile(); if (tx === mx && ty === my) return;
     if (onTable(wx, wy) && (tableGo() || (UI.playBusy() && acrossFrom()))) return;
     const a = actAt(tx, ty); if (a && actDist(a, mx, my) <= 1) { openAct(a); return; }
+    // 쓸 거리도 자리도 없는 칸이면 일어서기 앞에 부품에 묻는다 — 발치의 것은 앉은 채로 만진다
+    if (!a && !seatAt(tx, ty)) { asked = true; if (askParts('press', wx, wy)) return; }
     standUp();
   }
   const a = actAt(tx, ty);
@@ -196,6 +198,7 @@ export function clickWorld(wx, wy) {
   // 자리를 누르면 — 닿으면 바로 앉고, 멀면 일어설 칸(없으면 둘레)으로 걸어가 앉는다
   const s = seatAt(tx, ty);
   if (s) { if (reachTile(tx, ty)) sitSeat(s); else walkTo([s.stand, ...around(tx, ty, 1, 1)], { seat: s }); return; }
+  if (!asked && askParts('press', wx, wy)) return;
   if (!blocked(tx, ty)) walkTo([[tx, ty]]); else walkTo(around(tx, ty, 1, 1));
 }
 export function bindInput() {
