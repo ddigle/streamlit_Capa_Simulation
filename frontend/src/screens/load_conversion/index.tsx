@@ -123,7 +123,7 @@ export default function LoadConversion() {
         <Tabs
           label={title}
           name="load_conversion_active_tab"
-          keys="each"
+          manual
           staleSlow={reading ? 'true' : undefined}
           items={TAB_IDS.map((id, index) => {
             const [icon, label] = texts.tabs[index] ?? ['', id]

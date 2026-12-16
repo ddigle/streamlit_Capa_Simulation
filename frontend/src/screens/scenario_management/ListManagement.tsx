@@ -175,7 +175,7 @@ export function ListManagement(props: {
         </button>
       </div>
       <div className="smg-right" data-key="scenario_list_right" hidden={collapsed}>
-        <Segmented label="오른쪽 칸" labelHidden options={sides} value={current} onChange={setSide} name="scenario_list_side_v1" compact />
+        <Segmented label="오른쪽 칸" labelHidden options={sides} value={current} onChange={setSide} name="scenario_list_side_v1" compact manual />
         <div className="smg-side-body" data-key="scenario_list_side_body">
           {current === SIDE_DETAIL ? (
             <DetailPanel

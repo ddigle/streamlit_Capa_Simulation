@@ -170,6 +170,7 @@ function Buildings(props: { editor: FloorStateEditor; draft: FloorDraft; onDraft
             options={editor.bulk}
             value={state}
             onChange={(value) => setBuilding(building, value)}
+            manual
           />
         )
       })}

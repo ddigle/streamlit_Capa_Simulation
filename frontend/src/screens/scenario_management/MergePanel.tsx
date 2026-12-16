@@ -69,6 +69,7 @@ export function MergePanel(props: { texts: Record<string, string>; canCreate: bo
                 value={shownPolicy}
                 onChange={(label) => setPolicy(labels.get(label) ?? 'reject')}
                 name="merge_overlap"
+                manual
               />
               <Help text={texts.merge_overlap_help} />
               <Caption className="smg-derive-count">

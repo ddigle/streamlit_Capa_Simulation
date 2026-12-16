@@ -617,6 +617,7 @@ export function RegisterTab(props: { active: boolean }) {
             setRoute(value)
           }}
           name="bigdataquery_source_route"
+          manual
         />
         {csvRoute ? (
           <UploadBox texts={csv} file={file} busy={reading} onPick={(chosen) => void pick(chosen)} onClear={forget} />

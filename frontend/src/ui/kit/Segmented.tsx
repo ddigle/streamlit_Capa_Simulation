@@ -1,8 +1,9 @@
-// Purpose: 공용 고르기 묶음 부품(규격 K6) — 붙은 단추 가운데 늘 하나를 고른다(보기 · 종류). 단추마다 Tab 으로 닿고 Enter · Space 로 고르며, 잠긴 갈래는 까닭 풍선을 단다(UI-INP-07).
+// Purpose: 공용 고르기 묶음 부품(규격 K6) — 붙은 단추 가운데 늘 하나를 고른다(보기 · 종류). 묶음에 Tab 한 번으로 닿고 ← → · Home · End 로 옮기며(글쇠는 탭 줄과 한 벌 — roving), 잠긴 갈래는 까닭 풍선을 단다(UI-INP-07).
 // look 은 옮기는 동안만 쓰는 옛 겉 이름이다(단추 선례 — Button.tsx) — 그 자리 짜임 · 클래스 · 이름 붙이는 길 · 고른 것을 다시 누를 때 알리는지를 그대로 둔다.
-import { useId, type ReactNode } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import { Icon } from '../Icon.tsx'
 import { TipBubble, useTip } from '../Tip.tsx'
+import { useRoving } from './roving.ts'
 import './segmented.css'
 
 export type LegacySegmentedLook = 'stl' | 'calc' | 'eq' | 'stc' | 'pcd' | 'cs' | 'home' | 'homeview' | 'kinds' | 'lc' | 'shk' | 'space' | 'eqm' | 'alarm'
@@ -36,6 +37,8 @@ export type SegmentedProps<V extends string = string> = {
   name?: string | undefined
   testId?: string | undefined
   look?: 'kit' | LegacySegmentedLook | undefined
+  /** 손 고르기 — 화살표는 초점만 옮기고 Enter · Space 로 고른다. 고르면 무거운 계산이 돌거나, 편집 표가 열려 초점을 받거나, 하던 것이 바뀌는 묶음만. */
+  manual?: boolean | undefined
 }
 
 type Skin = {
@@ -61,7 +64,7 @@ type Skin = {
 }
 
 const SKINS: Record<LegacySegmentedLook, Skin> = {
-  // 지금 앱 꼴(ui/stlike) — 숨은 라디오라 화살표 키로도 옮긴다.
+  // 지금 앱 꼴(ui/stlike) — 숨은 라디오.
   stl: { tag: 'fieldset', root: 'stl-field stl-fieldset', legend: 'always', legendClass: 'stl-label', inner: 'stl-segmented', item: 'stl-segment', kind: 'input', on: 'data-checked', span: true },
   calc: { tag: 'fieldset', root: 'calc-segmented', legend: 'shown', item: 'calc-segment', kind: 'button', again: true },
   eq: { tag: 'div', role: 'group', root: 'eq-segmented', legend: 'shown', item: 'eq-segment', kind: 'button', again: true },
@@ -83,14 +86,17 @@ const SKINS: Record<LegacySegmentedLook, Skin> = {
 export const SEGMENTED_LOOKS = Object.keys(SKINS) as LegacySegmentedLook[]
 
 /** 규격 겉의 갈래 하나 — 잠긴 갈래는 초점을 받아 까닭 풍선을 연다. */
-function Segment(props: { option: SegmentedOption; on: boolean; locked: boolean; onPick: () => void }) {
-  const { option, on, locked } = props
+function Segment(props: { option: SegmentedOption; on: boolean; locked: boolean; keys: Pick<ComponentProps<'button'>, 'ref' | 'tabIndex' | 'onFocus' | 'onBlur' | 'onKeyDown'>; onPick: () => void }) {
+  const { option, on, locked, keys } = props
   const tip = useTip('center')
   const why = option.why ?? null
   const soft = locked && Boolean(why)
+  const tips: Partial<typeof tip.handlers> = why ? tip.handlers : {}
   return (
     <>
       <button
+        {...tips}
+        {...keys}
         type="button"
         className="kit-seg-item"
         aria-pressed={on}
@@ -99,9 +105,20 @@ function Segment(props: { option: SegmentedOption; on: boolean; locked: boolean;
         disabled={locked && !soft}
         title={option.tip}
         onClick={() => {
-          if (!locked && !on) props.onPick()
+          if (!locked) props.onPick()
         }}
-        {...(why ? tip.handlers : {})}
+        onFocus={(event) => {
+          tips.onFocus?.(event)
+          keys.onFocus?.(event)
+        }}
+        onBlur={(event) => {
+          tips.onBlur?.(event)
+          keys.onBlur?.(event)
+        }}
+        onKeyDown={(event) => {
+          tips.onKeyDown?.(event)
+          keys.onKeyDown?.(event)
+        }}
       >
         <Icon name={option.icon} />
         <span>{option.label}</span>
@@ -119,7 +136,26 @@ function Segment(props: { option: SegmentedOption; on: boolean; locked: boolean;
 export function Segmented<V extends string = string>(props: SegmentedProps<V>) {
   const group = useId()
   const { options, value, onChange } = props
-  if (!props.look || props.look === 'kit') {
+  const skin = !props.look || props.look === 'kit' ? null : SKINS[props.look]
+  const input = skin?.kind === 'input'
+  /** 잠긴 갈래 — why 로 잠긴 규격 겉만 초점을 받는다(까닭 풍선). */
+  const shut = (option: SegmentedOption<V>) => Boolean(option.disabled || (skin ? props.disabled && skin.lock : props.disabled || option.why))
+  const stops = (option: SegmentedOption<V>) => !shut(option) || (!skin && Boolean(option.why))
+  const roving = useRoving<V>({
+    keys: options.map((option) => option.value),
+    value,
+    onPick: onChange,
+    stops: (index) => stops(options[index]!),
+    picks: (index) => !shut(options[index]!) && !props.disabled,
+    manual: props.manual,
+    vertical: input,
+  })
+  /** 누름(마우스 · Enter · Space) — 기다리던 화살표 고름을 대신한다. */
+  const press = (option: SegmentedOption<V>) => {
+    roving.cancel()
+    if (!props.disabled && (skin?.again || option.value !== value)) onChange(option.value)
+  }
+  if (!skin) {
     return (
       <fieldset
         className="kit-seg"
@@ -131,24 +167,25 @@ export function Segmented<V extends string = string>(props: SegmentedProps<V>) {
       >
         {props.labelShown ? <legend className="kit-seg-label">{props.label}</legend> : null}
         <div className="kit-seg-items">
-          {options.map((option) => (
+          {options.map((option, index) => (
             <Segment
               key={option.value}
               option={option}
-              on={option.value === value}
-              locked={Boolean(props.disabled || option.disabled || option.why)}
-              onPick={() => onChange(option.value)}
+              on={option.value === roving.shown}
+              locked={shut(option)}
+              keys={{ ...roving.item(index), tabIndex: roving.tabIndex(index) }}
+              onPick={() => press(option)}
             />
           ))}
         </div>
       </fieldset>
     )
   }
-  const skin = SKINS[props.look]
-  const item = (option: SegmentedOption<V>): ReactNode => {
-    const on = option.value === value
+  const item = (option: SegmentedOption<V>, index: number): ReactNode => {
+    const on = option.value === roving.shown
     const marks = skin.on ? { [skin.on]: on || undefined } : {}
     const locked = Boolean(option.disabled || (props.disabled && skin.lock === 'item')) || undefined
+    const keys = roving.item(index)
     const inside = (
       <>
         <Icon name={option.icon} />
@@ -156,10 +193,24 @@ export function Segmented<V extends string = string>(props: SegmentedProps<V>) {
         {skin.dot && option.pending ? <span className={skin.dot} aria-hidden="true" /> : null}
       </>
     )
-    if (skin.kind === 'input') {
+    if (input) {
       return (
         <label key={option.value} className={skin.item} {...marks}>
-          <input type="radio" name={group} value={option.value} checked={on} onChange={() => onChange(option.value)} />
+          <input
+            {...keys}
+            type="radio"
+            name={group}
+            value={option.value}
+            checked={on}
+            onChange={() => press(option)}
+            // 라디오는 Enter 로 고르지 않는다 — 초점만 옮긴 갈래(손 고르기)는 Space 와 같게 고른다.
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !on) {
+                event.preventDefault()
+                press(option)
+              } else keys.onKeyDown(event)
+            }}
+          />
           {inside}
         </label>
       )
@@ -167,7 +218,9 @@ export function Segmented<V extends string = string>(props: SegmentedProps<V>) {
     return (
       <button
         key={option.value}
+        {...keys}
         type="button"
+        tabIndex={roving.tabIndex(index)}
         role={skin.kind === 'radio' ? 'radio' : undefined}
         aria-checked={skin.kind === 'radio' ? on : undefined}
         aria-pressed={skin.kind === 'radio' ? undefined : on}
@@ -177,10 +230,7 @@ export function Segmented<V extends string = string>(props: SegmentedProps<V>) {
         data-value={skin.values ? option.value : undefined}
         disabled={locked}
         title={option.tip}
-        onClick={() => {
-          if (props.disabled) return
-          if (skin.again || !on) onChange(option.value)
-        }}
+        onClick={() => press(option)}
       >
         {inside}
       </button>

@@ -51,6 +51,8 @@ export function Segmented<T extends string>(props: {
   name?: string | undefined
   icons?: Partial<Record<T, string>> | undefined
   compact?: boolean | undefined
+  /** 손 고르기 — 화살표는 초점만 옮긴다(ui/kit/Segmented). */
+  manual?: boolean | undefined
 }) {
   const { options, labelHidden, icons, compact, ...rest } = props
   return (

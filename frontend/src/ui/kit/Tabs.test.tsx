@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EDGE_PX } from '../stripScroll.ts'
+import { PICK_SETTLE_MS } from './roving.ts'
 import { Tabs } from './Tabs.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -67,6 +68,19 @@ describe('공용 탭 줄', () => {
       return at()
     })
     expect(walked).toEqual([1, 2, 0, 2, 0, 2])
+  })
+
+  it('잇달아 옮기면 지나간 탭은 알리지 않고 멈춘 뒤 마지막 탭만 한 번 알린다 — 탭마다 다시 받거나 셈하지 않게', () => {
+    vi.useFakeTimers()
+    const pick = vi.fn<(key: string) => void>()
+    const { getAllByRole } = render(<Tabs label="견본" items={ITEMS} value="a" onChange={pick} />)
+    const tabs = getAllByRole('tab')
+    act(() => tabs[0]?.focus())
+    for (const at of [0, 1]) fireEvent.keyDown(tabs[at] as HTMLElement, { key: 'ArrowRight' })
+    expect([tabs.map((tab) => tab.getAttribute('aria-selected')), pick.mock.calls.length]).toEqual([['false', 'false', 'true'], 0])
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+    expect(pick.mock.calls).toEqual([['c']])
+    vi.useRealTimers()
   })
 
   describe('넘친 줄은 옆으로 밀려 고른 탭이 다 보이고, 탭이 더 있는 쪽을 말한다', () => {

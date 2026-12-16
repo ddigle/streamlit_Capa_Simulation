@@ -562,13 +562,22 @@ const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
   },
 }
 
-// 탭 줄 글쇠를 한 꼴(줄에 한 번 닿고 ← → · Home · End)로 맞추기 전 자리 — 화살표만(arrows) · 탭마다 Tab 으로 닿음(each). 새 탭 줄은 keys 없이 부른다.
-const TAB_KEYS: Record<string, string> = {
-  'screens/available_equipment_status/controls.tsx ScreenTabs': 'each',
-  'screens/calculation_result/controls.tsx InnerTabs': 'arrows',
-  'screens/home_settings/index.tsx HomeSettingsDialog': 'each',
-  'screens/load_conversion/index.tsx LoadConversion': 'each',
-}
+// 손 고르기(manual — 화살표는 초점만 옮기고 Enter · Space 로 고름)인 고르기 묶음 · 탭 줄 — 고르면 무거운 계산이 돌거나, 편집 표가 열려 초점을 받거나, 하던 것이 바뀌는
+// 자리뿐이다. 나머지는 모두 화살표로 바로 고른다(잇달아 누르면 마지막 고름 한 번 — ui/kit/roving).
+const MANUAL_PICKS = [
+  // 생산 계획 탭 — PKG PLAN · 수율 편집 표를 열고 표가 초점을 받는다.
+  'screens/load_conversion/index.tsx LoadConversion',
+  // 기준 정보 종류 — 종류마다 편집 표를 새로 열고 표가 초점을 받는다.
+  'screens/reference_data/index.tsx ReferenceData',
+  // 점검 — 고른 리비전의 전체 기간 계산.
+  'screens/scenario_management/ListManagement.tsx ListManagement',
+  // 겹친 달 처리 — 합치기를 다시 셈한다.
+  'screens/scenario_management/MergePanel.tsx MergePanel',
+  // 등록 길 — 바꾸면 올린 파일을 놓는다.
+  'screens/scenario_management/RegisterTab.tsx RegisterTab',
+  // 동 묶음 — 그 동의 모든 층 사용을 한꺼번에 바꾼다.
+  'screens/space_status/FloorList.tsx Buildings',
+]
 
 describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
   /** 화면 · 틀의 소스(공용 부품 · 개발 견본 밖). */
@@ -632,18 +641,15 @@ describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
     expect(outside(/\.tsx$/).filter((name) => pattern.test(code(name)))).toEqual([...sites].sort())
   })
 
-  it('탭 줄 글쇠를 규격과 달리 두는 자리는 장부뿐이다', () => {
-    const keys: Record<string, string> = {}
+  it('고르기 묶음 · 탭 줄의 글쇠는 공용 한 벌이다 — 손 고르기로 두는 자리는 장부뿐이다', () => {
+    const manual: string[] = []
     for (const name of outside(/\.tsx$/)) {
       const body = code(name)
-      for (const { local } of kitImports(body, 'Tabs')) {
-        for (const { at, attrs } of openings(body, local)) {
-          const held = written(attrs, 'keys')
-          if (held !== null) keys[`${name} ${definitionAt(body, at)}`] = held
-        }
+      for (const part of ['Segmented', 'KitSegmented', 'Tabs', 'KitTabs', 'ScreenTabs', 'InnerTabs', 'StSegmented']) {
+        for (const { at, attrs } of openings(body, part)) if (/(?:^|\s)manual(?:\s|$)/.test(attrs)) manual.push(`${name} ${definitionAt(body, at)}`)
       }
     }
-    expect(keys).toEqual(TAB_KEYS)
+    expect(manual.sort()).toEqual(MANUAL_PICKS)
   })
 })
 
