@@ -119,13 +119,13 @@
     숫자 칸 꼴은 pandas 가 파일 전체로 정하므로, 다른 코드 행의 글자 탓에 글자로 읽힌 숫자 계약 칸은 고른 행만 글자마다 `float`
     로 되돌린다(`_restore_number_columns` — 수 글자가 아닌 값이 하나라도 있으면 그대로 두어 정규화가 멈춘다).
   - 공급자 `SourceCsvCoreDataProvider`(`CoreDataProvider` 규약): `fetch` 가 코드(앞뒤 공백 뗌 · 어댑터의 `is_valid_simulation_code`)
-    → 파일 다시 흘려 읽기(요약과 다르면 「올린 파일이 바뀌었습니다」) → 고른 코드 행 → 숫자 글자 칸 맞춤 → 설비대수변화관리 빈 글자
-    (DB 조회문 상수와 같음) → CUSTOM 붙이기(`custom_rows_of` 답 · `FILE_WORDS` — 둘째 표와 같은 판정 · 정규화) → 원천 보정
+    → 파일 다시 흘려 읽기(요약과 다르면 「올린 파일이 바뀌었습니다」) → 고른 코드 행 → 숫자 글자 칸 맞춤 →
+    CUSTOM 붙이기(`custom_rows_of` 답 · `FILE_WORDS` — 둘째 표와 같은 판정 · 정규화) → 원천 보정
     (어댑터 `apply_source_corrections`) 차례로 DB 등록과 같은 `CoreDataBatch` 를 낸다. `custom_check` 는 None(대조 없음 — 끄개의
     「붙이지 않음」 아님)이고 CUSTOM 값 종류 수는 `custom_kinds` 로 남긴다(화면이 메모를 짓는다). CUSTOM 원천 표 · 끄개 · 조회 SQL ·
     패키지 판정은 부르지 않는다.
   - 숫자 글자 칸 맞춤 `align_number_text_columns`: `SOURCE_CSV_NUMBER_TEXT_COLUMNS`(DB 조회가 숫자로 넘길 수 있는 계약 글자 칸
-    일곱) 가운데 값이 모두 숫자 글자인 칸은 실수 칸으로 넘겨 정규화가 DB 길과 같은 글자(정수꼴 `3` → `3.0`)를 짓는다. 앞자리 0 ·
+    여덟) 가운데 값이 모두 숫자 글자인 칸은 실수 칸으로 넘겨 정규화가 DB 길과 같은 글자(정수꼴 `3` → `3.0`)를 짓는다. 앞자리 0 ·
     앞뒤 공백 · 글자가 하나라도 든 칸은 그대로다. DB 조회가 이 칸들을 글자로 넘긴다고 확인되면 묶음을 비운다(그때는 파일 글자
     그대로가 DB 와 같다 — 두 꼴 모두 `tests/test_source_csv.py` 의 두 길 같음 시험이 본다).
   - 원천 유형 `SOURCE_CSV_SOURCE_TYPE`(`CSV_CORE_DATA_UPLOAD`). 시험 견본은 `tests/source_csv_samples.py`(내장 합성 시드 값).
@@ -157,7 +157,7 @@
     끄개를 내린 갈래는 그 시험이 직접 바꾼다. 같은 판정(`custom_source_problem`)을 DB 등록 탭의 저장 단추 잠금 · `AD-04` 와 Admin
     「서버 시작 점검」 의 「CUSTOM 원천 표」 줄(`AD-01`)이 읽는다 — 그 줄 · 제목 판정 · `AD-01` 은 `tests/test_custom_table_setting.py`,
     잠금 · `AD-04` 는 `tests/test_bigdataquery_registration.py` 가 본다.
-  - 본 조회문이 `omitt_yn` 을 `누락여부` · `시뮬레이션 누락여부` 두 칸에 함께 쓰는 것과 늘 빈 글자인 `'' AS 설비대수변화관리` 는 의도라 결함으로 보고 고치지 않는다.
+  - 본 조회문이 `omitt_yn` 을 `누락여부` · `시뮬레이션 누락여부` 두 칸에 함께 쓰는 것은 의도다. `sum_chg_qty` 는 보유대수에 더하는 변화대수다(4장).
   - CUSTOM 원천 끄개(`BDQ_CUSTOM_SOURCE_ENV` = `CAPA_BDQ_CUSTOM_SOURCE`, 2026-11-24 정식판 마감 1번 — 7장)는 값이 `off`(앞뒤 공백 ·
     대소문자 무시)일 때만 끈다(`custom_source_on` — 비었거나 `of` · `false` 같은 다른 값은 켬, 부를 때마다 읽는다 — 메모리 공유 스위치와
     같은 꼴). 끄면 표 이름을 판정하지 않고(`custom_source_problem` 이 None — 변수가 없거나 꼴이 틀려도) 패키지 뒤 CUSTOM 원천 표를 묻지

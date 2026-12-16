@@ -163,6 +163,32 @@ def test_the_csv_save_refuses_blank_fields_and_a_changed_file_and_writes_nothing
     assert len(_repository().list_scenarios(include_archived=True)) == before
 
 
+def test_the_csv_save_says_how_many_change_counts_were_not_numbers(host: Any) -> None:
+    """변화대수 칸의 글자는 0 대로 보고 저장하며, 새 화면 저장 알림이 그 칸 수를 적는다."""
+    rows = _with_custom(demo_core_rows(code="DEMO-SIM-CHG"))
+    for row in rows:
+        row["설비대수변화관리"] = "0"
+    rows[0]["설비대수변화관리"] = "DEMO_글자"
+    _status, body = _upload(host, source_csv_bytes(rows), "demo-change.csv")
+    status, done = _post(
+        host,
+        f"{TAB}/csv/save",
+        {
+            "file_id": body["data"]["file_id"],
+            "code": "DEMO-SIM-CHG",
+            "source_name": "S",
+            "scenario_name": "글자 칸 시험",
+            "revision_name": "초기",
+            "registered_at": "",
+            "note": "",
+        },
+    )
+    assert status == 200, done
+    [warning] = [note for note in done["data"]["notices"] if "변화대수" in note["text"]]
+    assert warning["kind"] == "warning"
+    assert "1칸을 숫자로 읽지 못해 0 대로 보고" in warning["text"]
+
+
 def test_the_csv_save_writes_a_scenario_the_current_app_reads(host: Any) -> None:
     """저장한 리비전 메모에 원천 파일 기록이 남는다 — 이름 · 올림과 함께 온 수정 시각(KST 분) · 올린
     바이트 sha256 앞 8자리."""

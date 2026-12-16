@@ -156,7 +156,7 @@ SELECT
     side_rate AS Side반영률,
     bias_rate AS 편중률,
     eqp_qty AS 설비보유,
-    '' AS 설비대수변화관리,
+    sum_chg_qty AS 설비대수변화관리,
     eqp_renteval_qty AS 설비대여평가,
     rent_eval_item AS 설비대여평가항목,
     rent_eval_desc AS `설비대여평가DESC`,

@@ -104,6 +104,7 @@ from capa_simulation.services.bigdataquery_catalog_view import (
     row_position,
     view_token,
 )
+from capa_simulation.services.core_data_derivation import unread_change_notice
 from capa_simulation.services.core_data_pipeline import (
     RegistrationDataset,
     conflict_cause_counts,
@@ -132,6 +133,8 @@ REGISTRATION_CUSTOM_FLASH_KEY = "bigdataquery_registration_custom_flash"
 CUSTOM_CELLS_TITLE: Final = "CUSTOM 대조"
 # 저장은 됐지만 CS 가 비어 표에서 뺀 행이 있을 때의 경고 — 알림창 · Alarm 에만(성공 알림 뒤).
 REGISTRATION_DROP_FLASH_KEY = "bigdataquery_registration_drop_flash"
+# 저장은 됐지만 수로 못 읽어 0 대로 본 변화대수 칸이 있을 때의 경고 — 알림창 · Alarm 에만(그 뒤).
+REGISTRATION_CHANGE_FLASH_KEY = "bigdataquery_registration_change_flash"
 # 저장은 됐지만 그 리비전의 대당 Capa 계산이 멈출 때의 경고(`RegistrationCapacityCheck`) — 알림창 ·
 # Alarm 에만(맨 뒤). 푸는 길은 그 전문(Alarm)이 말한다.
 REGISTRATION_CAPACITY_FLASH_KEY = "bigdataquery_registration_capacity_flash"
@@ -143,6 +146,7 @@ REGISTRATION_FLASH_KEYS: Final = (
     REGISTRATION_CONFLICT_FLASH_KEY,
     REGISTRATION_CUSTOM_FLASH_KEY,
     REGISTRATION_DROP_FLASH_KEY,
+    REGISTRATION_CHANGE_FLASH_KEY,
     REGISTRATION_EXTRA_FLASH_KEY,
     REGISTRATION_CAPACITY_FLASH_KEY,
 )
@@ -1103,6 +1107,14 @@ def finish_registration(
         queue_flash(
             REGISTRATION_DROP_FLASH_KEY,
             prepared.blank_cs.notice(),
+            kind="warning",
+            icon=":material/warning:",
+            popup_only=True,
+        )
+    if prepared.unread_changes:
+        queue_flash(
+            REGISTRATION_CHANGE_FLASH_KEY,
+            unread_change_notice(prepared.unread_changes),
             kind="warning",
             icon=":material/warning:",
             popup_only=True,

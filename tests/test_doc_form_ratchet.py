@@ -45,8 +45,8 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/04-reference-table-contract.md": {
-        "날짜": 2,
-        "사용자 결정": 2,
+        "날짜": 0,
+        "사용자 결정": 1,
         "가지 이름": 0,
         "보드 답": 0,
     },

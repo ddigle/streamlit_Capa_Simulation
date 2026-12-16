@@ -61,6 +61,7 @@ from capa_simulation.persistence.repository import REVISION_TABLES, DuckDBScenar
 from capa_simulation.services import builtin_seed
 from capa_simulation.services.core_data_derivation import (
     CUSTOM_BLANK,
+    EQUIPMENT_CHANGE_COLUMN,
     build_q_core_data,
     plan_row_mask,
 )
@@ -4470,8 +4471,8 @@ def test_a_flaky_day_detail_is_retried_through_the_company_adapter(
 
 
 def test_rq_source_columns_are_the_columns_the_rq_tables_read() -> None:
-    """사본 확인의 업무 칸은 `reference_transformer` 가 읽는 칸과 같아야 한다(파생 둘은
-    원천으로)."""
+    """사본 확인의 업무 칸은 `reference_transformer` 가 읽는 칸과 같아야 한다(파생 셋은
+    원천으로 — 보유대수에는 변화대수가 들어 있다)."""
     source = (
         PROJECT_ROOT / "src" / "capa_simulation" / "services" / "reference_transformer.py"
     ).read_text(encoding="utf-8")
@@ -4486,8 +4487,24 @@ def test_rq_source_columns_are_the_columns_the_rq_tables_read() -> None:
         expected.add("CS")
     if "가용대수" in literals:
         expected |= {"설비보유", "설비대여평가"}
+    if "설비보유" in literals:
+        expected.add(EQUIPMENT_CHANGE_COLUMN)
 
     assert set(checks.RQ_SOURCE_COLUMNS) == expected
+
+
+def test_a_changed_equipment_change_count_is_a_business_change_in_the_copy_check() -> None:
+    """사본 확인은 변화대수가 바뀐 행을 값 바뀜으로 보고, 같은 수의 글자 꼴(`2` · `2.0`)은 같은
+    행으로 본다 — 파생이 수로 읽어 보유대수에 더하는 칸이라서다."""
+    frame = builtin_seed.build_builtin_core_data().head(1)
+
+    def signature(change: object) -> int:
+        row = frame.assign(**{EQUIPMENT_CHANGE_COLUMN: pd.Series([change], index=frame.index)})
+        return int(checks._signatures(row, checks.RQ_SOURCE_COLUMNS).iloc[0])
+
+    assert signature("2") == signature("2.0") == signature(2)
+    assert signature("2") != signature("3")
+    assert signature("") == signature(None) != signature("2")
 
 
 def test_bigdataquery_without_an_account_says_what_to_set(

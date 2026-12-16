@@ -1282,6 +1282,9 @@ class FakeProvider:
         # 시험이 고른 (행 번호, 컬럼) 칸을 비운다 — 대당 Capa 가 멈추는 원천의 꼴.
         for index, column in st.session_state.get("__blank_cells__", []):
             frame.loc[int(index), column] = None
+        # 시험이 고른 행의 변화대수에 글자를 넣는다(행 번호 → 글자).
+        for index, value in st.session_state.get("__changes__", {}).items():
+            frame.loc[int(index), "설비대수변화관리"] = value
         # 시험이 고른 행을 생산수량만 바꿔 한 번 더 넣는다 — 업무 키 값 충돌의 꼴.
         for index in st.session_state.get("__duplicate_rows__", []):
             extra = frame.loc[[int(index)]].copy()
@@ -1370,12 +1373,17 @@ def test_the_form_saves_through_the_session_free_registration_path(tmp_path: Pat
 
 
 def _registration_app(
-    database: Path, blank_cs: dict[int, str | None], *, draft: ListDraft | None = None
+    database: Path,
+    blank_cs: dict[int, str | None],
+    *,
+    draft: ListDraft | None = None,
+    changes: dict[int, str] | None = None,
 ) -> AppTest:
     """폼 값을 채우고 원천의 고른 행 CS 를 비운 채 화면 저장 경로를 한 번 돌린다."""
     app = AppTest.from_string(SAVE_SCRIPT, default_timeout=60)
     app.session_state["__database__"] = str(database)
     app.session_state["__blank_cs__"] = blank_cs
+    app.session_state["__changes__"] = changes or {}
     if draft is not None:
         app.session_state[DRAFT_KEY] = draft
     app.session_state[registration.FORM_CODE_KEY] = "SIM-W42"
@@ -1454,6 +1462,29 @@ def test_rows_with_a_blank_cs_are_dropped_and_the_registration_still_saves(
     assert snapshot.tables["RQ_PKG_PLAN"]["양산구분"].notna().all()
     assert snapshot.tables["RQ_REQB"]["양산구분"].notna().all()
     assert repository.load_source_row_count(scenario.scenario_id) == len(source)
+
+
+def test_unreadable_change_counts_save_as_zero_and_say_how_many(tmp_path: Path) -> None:
+    """변화대수 칸의 글자를 수로 못 읽어도 저장은 된다 — 0 대로 보고 그 칸 수를 경고와 메모에
+    남긴다(글자는 싣지 않는다)."""
+    from capa_simulation.components.flash import FlashNote
+    from capa_simulation.persistence.repository import DuckDBScenarioRepository
+
+    database = _registration_database(tmp_path)
+    app = _registration_app(database, {}, changes={0: "DEMO_글자", 1: "-"})
+
+    assert not app.exception
+    assert not place_errors(app)
+    note = FlashNote(*app.session_state[registration.REGISTRATION_CHANGE_FLASH_KEY])
+    assert note.kind == "warning" and note.popup_only
+    assert note.message.startswith(
+        "원천 변화대수(설비대수변화관리) 2칸을 숫자로 읽지 못해 0 대로 보고"
+    )
+    assert "DEMO_글자" not in note.message
+    repository = DuckDBScenarioRepository(database)
+    [scenario] = repository.list_scenarios()
+    saved = repository.load_revision(scenario.active_revision_id).revision.note
+    assert saved is not None and saved.endswith(" · 변화대수 2칸 숫자 아님(0 대로 봄)")
 
 
 def test_a_registration_whose_capacity_stops_still_saves_and_says_how_to_fix_it(

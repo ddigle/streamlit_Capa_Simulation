@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -12,6 +13,7 @@ import threading
 from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -46,6 +48,7 @@ from capa_simulation.io.bdq_login_store import LoginSecret
 from capa_simulation.io.s3_small import S3Target
 from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
 from capa_simulation.services.builtin_seed import (
+    build_builtin_core_data,
     build_builtin_seed_dataset,
     load_builtin_display_order,
 )
@@ -1028,10 +1031,57 @@ def test_a_table_name_with_or_without_a_schema_is_usable(value: str) -> None:
 def test_the_main_query_text_is_unchanged() -> None:
     """본 조회문은 글자 하나 바꾸지 않는다 — 상수 CUSTOM 칸은 붙이기가 덮는다(설계 B 1-5). 목록
     조회 · 상세 창 · 별칭 대조가 이 글에 기대므로 바뀌면 이 지문이 먼저 깨진다(바꿀 때는 그 까닭과
-    함께 지문을 새로 적는다)."""
+    함께 지문을 새로 적는다). 지금 지문은 설비대수변화관리를 원천 변화대수(`sum_chg_qty`)로 받는
+    글이다 — 파생이 총 보유 · 가용 대수에 더한다."""
     digest = hashlib.sha256(adapter.QUERY_TEMPLATE.encode("utf-8")).hexdigest()
 
-    assert digest == "1beec0c708869a82c78dd6b97794242815d87e59b0a83eb21a19c1766050b5dd"
+    assert "\n    sum_chg_qty AS 설비대수변화관리,\n" in adapter.QUERY_TEMPLATE
+    assert digest == "c47139e6372fa310213679b160ecebd1a3c9bc1e9485123dad957b4a5000e9dd"
+
+
+@pytest.mark.parametrize(
+    ("answer", "raw"),
+    [
+        pytest.param([2.0, math.nan, -1.0], ["2.0", None, "-1.0"], id="float-with-null"),
+        pytest.param([2, 0, -1], ["2", "0", "-1"], id="int"),
+        pytest.param([Decimal("2.00"), None, Decimal("-1")], ["2.00", None, "-1"], id="decimal"),
+        pytest.param(["2", "", "-1.0"], ["2", "", "-1.0"], id="text"),
+    ],
+)
+def test_the_change_count_from_the_query_reaches_the_equipment_tables(
+    monkeypatch: pytest.MonkeyPatch, answer: list[object], raw: list[str | None]
+) -> None:
+    """조회가 변화대수를 어떤 꼴(실수 + 빈 값 · 정수 · Decimal · 글자)로 넘기든 총 보유 · 가용
+    대수에 같은 수로 더해지고, 원천 스냅샷에는 받은 값이 글자로 남는다(합성 시드 — 달마다 하나)."""
+    seed = build_builtin_core_data()
+    months = sorted(seed["생산계획년월"].unique())[:3]
+    main = seed.loc[seed["생산계획년월"].isin(months)].reset_index(drop=True)
+
+    def prepared(changes: list[object]) -> PreparedCoreDataset:
+        values = [changes[months.index(month)] for month in main["생산계획년월"]]
+        source = main.assign(설비대수변화관리=pd.Series(values, index=main.index))
+        monkeypatch.setattr(
+            adapter,
+            "load_bigdataquery_module",
+            lambda: _module(_answers(source, _custom_for(source))),
+        )
+        batch = adapter.BigDataQueryCoreDataProvider("DEMO 원천").fetch("SIM-001")
+        return prepare_core_data_dataset(batch, load_builtin_display_order())
+
+    plain, changed = prepared(["", "", ""]), prepared(answer)
+
+    for month, kept in zip(months, raw, strict=True):
+        rows = changed.source_data["생산계획년월"].eq(month)
+        stored = changed.source_data.loc[rows, "설비대수변화관리"]
+        assert {None if pd.isna(value) else value for value in stored} == {kept}
+    for name, column in (("RQ_EQP_OWN", "설비보유"), ("RQ_EQP_AVBL", "가용대수")):
+        after = changed.reference_tables[name]
+        added = after[column] - plain.reference_tables[name][column]
+        expected = after["생산계획년월"].map(dict(zip(months, (2.0, 0.0, -1.0), strict=True)))
+        assert len(added) and added.tolist() == pytest.approx(expected.tolist()), name
+    pd.testing.assert_frame_equal(
+        changed.reference_tables["RQ_EQP_LENT"], plain.reference_tables["RQ_EQP_LENT"]
+    )
 
 
 def _select_aliases(query: str) -> list[str]:

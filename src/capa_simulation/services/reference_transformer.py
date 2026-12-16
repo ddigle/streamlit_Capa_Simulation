@@ -61,11 +61,13 @@ class _SourceRows:
 
 @dataclass(frozen=True)
 class ReferenceTableBuildResult:
-    """파생 RQ 표, 멈추지 않는 업무 키 충돌 보고서, CS 가 비어 뺀 원천 행 수."""
+    """파생 RQ 표, 멈추지 않는 업무 키 충돌 보고서, CS 가 비어 뺀 원천 행 수, 0 대로 본 변화대수
+    칸 수."""
 
     tables: dict[str, pd.DataFrame]
     conflicts: pd.DataFrame
     blank_cs: BlankCsDrop = field(default_factory=BlankCsDrop)
+    unread_changes: int = 0
 
 
 def build_reference_tables(
@@ -180,7 +182,12 @@ def build_reference_tables_with_conflicts(
         )
     )
     conflicts = conflict_report(conflict_records, business_key_columns)
-    return ReferenceTableBuildResult(tables=tables, conflicts=conflicts, blank_cs=derived.blank_cs)
+    return ReferenceTableBuildResult(
+        tables=tables,
+        conflicts=conflicts,
+        blank_cs=derived.blank_cs,
+        unread_changes=derived.unread_changes,
+    )
 
 
 def _rq_pkg_plan(

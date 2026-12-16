@@ -50,8 +50,9 @@ CONFLICT_SUMMARY_COLUMNS = [
 class PreparedCoreDataset:
     """정규화한 원천 스냅샷 하나와 그 16개 파생 기준정보 표.
 
-    `source_data` 는 받은 행 그대로이고, `blank_cs` 는 CS 가 비어 표에서만 뺀 행 수다 — 등록
-    경로가 결과 알림과 리비전 메모에 싣는다.
+    `source_data` 는 받은 행 그대로이고, `blank_cs` 는 CS 가 비어 표에서만 뺀 행 수,
+    `unread_changes` 는 수로 못 읽어 0 대로 본 변화대수 칸 수다 — 등록 경로가 결과 알림과 리비전
+    메모에 싣는다.
     """
 
     batch: CoreDataBatch
@@ -59,6 +60,7 @@ class PreparedCoreDataset:
     reference_tables: dict[str, pd.DataFrame]
     reference_conflicts: pd.DataFrame
     blank_cs: BlankCsDrop = field(default_factory=BlankCsDrop)
+    unread_changes: int = 0
 
 
 def prepare_core_data_dataset(
@@ -74,6 +76,7 @@ def prepare_core_data_dataset(
         reference_tables=build_result.tables,
         reference_conflicts=build_result.conflicts,
         blank_cs=build_result.blank_cs,
+        unread_changes=build_result.unread_changes,
     )
 
 

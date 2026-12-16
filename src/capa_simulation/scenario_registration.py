@@ -32,6 +32,7 @@ from capa_simulation.persistence.models import (
     ScenarioSnapshot,
 )
 from capa_simulation.persistence.repository import DuckDBScenarioRepository
+from capa_simulation.services.core_data_derivation import unread_change_memo
 from capa_simulation.services.core_data_pipeline import (
     PreparedCoreDataset,
     reference_conflict_memo,
@@ -290,8 +291,8 @@ class BigDataQueryRegistration:
 
 def source_check_memo(prepared: PreparedCoreDataset) -> str:
     """원천을 받은 그대로 두고 알린 것의 메모 조각 — CUSTOM 원천 대조(BigDataQuery 등록이면 늘
-    — `CustomSourceCheck.memo`)와 업무 키 충돌(있을 때만 — `reference_conflict_memo`)을 그 차례로
-    잇는다.
+    — `CustomSourceCheck.memo`) · 업무 키 충돌(`reference_conflict_memo`) · 0 대로 본 변화대수 칸
+    (`unread_change_memo`)을 그 차례로 잇는다. 뒤의 둘은 있을 때만이다.
 
     리비전 1 메모(`save_bigdataquery_scenario`)와 자동 갱신의 실행 기록 사유 · 리비전 2 · 공식버전
     메모가 같은 조각을 쓴다. CSV · 시드 · 가짜 공급자는 대조가 없고(None) 충돌이 없으면 빈 글이다.
@@ -300,6 +301,7 @@ def source_check_memo(prepared: PreparedCoreDataset) -> str:
     parts = (
         "" if check is None else check.memo(),
         reference_conflict_memo(prepared.reference_conflicts),
+        unread_change_memo(prepared.unread_changes),
     )
     return " · ".join(part for part in parts if part)
 

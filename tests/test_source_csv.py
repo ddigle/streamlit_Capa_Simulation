@@ -582,7 +582,16 @@ DB_QUERY_CONSTANT = "DEMO_CONSTANT"
 SHOT_TIME_BY_PROCESS: Mapping[str, object] = {"DEMO_Chip_Attach": 3, "DEMO_Wafer_Inspect": 2.5}
 # 시드에서 값이 모두 숫자 글자인 계약 글자 칸 — 숫자 꼴 DB 답이 숫자로 넘긴다. 경로 순번 둘
 # (STEP_SEQ · MCP_SEQ)은 시드 값에 글자가 들어 DB 도 글자로만 넘길 수 있다.
-SEED_NUMBER_TEXT_COLUMNS = ("Step수", "Shot Time", "Shot수", "Index Time", "Para")
+SEED_NUMBER_TEXT_COLUMNS = (
+    "Step수",
+    "Shot Time",
+    "Shot수",
+    "Index Time",
+    "Para",
+    "설비대수변화관리",
+)
+# 공정마다 변화대수(합성) — 늘어난 정수 · 줄어든 소수이고, 그 밖 공정은 빈 값이다.
+CHANGE_BY_PROCESS: Mapping[str, object] = {"DEMO_Chip_Attach": 2, "DEMO_Wafer_Inspect": -0.5}
 
 
 def _with_custom(rows: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -611,18 +620,20 @@ def _fetched(rows: list[dict[str, str]], code: str = DEMO_CODE) -> CoreDataBatch
 
 
 def _two_path_seed() -> pd.DataFrame:
-    """두 길에 넣을 원천 — 내장 시드에 코드 · 부품 CUSTOM · 공정마다 Shot Time(정수 · 소수)."""
+    """두 길에 넣을 원천 — 내장 시드에 코드 · 부품 CUSTOM · 공정마다 Shot Time · 변화대수(정수 ·
+    소수)."""
     seed = build_builtin_core_data()
     seed["시뮬레이션 ID"] = DEMO_CODE
     seed["CUSTOM"] = seed["Capa Code"].map(PART_CUSTOM)
-    seed["Shot Time"] = pd.Series(
-        [
-            SHOT_TIME_BY_PROCESS.get(name) if isinstance(name, str) else None
-            for name in seed["공정"]
-        ],
-        index=seed.index,
-        dtype=object,
-    )
+    for column, values in (
+        ("Shot Time", SHOT_TIME_BY_PROCESS),
+        ("설비대수변화관리", CHANGE_BY_PROCESS),
+    ):
+        seed[column] = pd.Series(
+            [values.get(name) if isinstance(name, str) else None for name in seed["공정"]],
+            index=seed.index,
+            dtype=object,
+        )
     return seed
 
 
@@ -639,8 +650,8 @@ def _blank(value: object) -> bool:
 
 def _db_answer(seed: pd.DataFrame, numbers: Sequence[str]) -> pd.DataFrame:
     """가짜 DB 조회의 본 답 — 값마다 제 꼴이다(숫자 칸은 실수 · 정수, 글자 칸은 글자, 빈 값은 None ·
-    NaN). `numbers` 의 계약 글자 칸은 숫자(빈 값 NaN 인 실수 칸)로 넘긴다. CUSTOM 은 조회문 상수,
-    설비대수변화관리는 조회문의 빈 글자다 — 글자로 옮긴 표가 아니라서 두 길 같음이 맞춤을 붙든다."""
+    NaN). `numbers` 의 계약 글자 칸은 숫자(빈 값 NaN 인 실수 칸)로 넘긴다. CUSTOM 은 조회문
+    상수다 — 글자로 옮긴 표가 아니라서 두 길 같음이 맞춤을 붙든다."""
     answer: dict[str, pd.Series] = {}
     for column in load_core_data_contract().columns:
         values = seed[column.name].tolist()
@@ -656,7 +667,6 @@ def _db_answer(seed: pd.DataFrame, numbers: Sequence[str]) -> pd.DataFrame:
             )
     frame = pd.DataFrame(answer)
     frame["CUSTOM"] = DB_QUERY_CONSTANT
-    frame["설비대수변화관리"] = ""
     return frame
 
 
@@ -714,6 +724,15 @@ def test_csv_and_db_paths_give_the_same_source_hash_and_sixteen_tables(
     assert provider.custom_kinds == db_batch.custom_check.kinds == len(set(PART_CUSTOM.values()))
     shot_times = sorted(csv.source_data["Shot Time"].dropna().unique().tolist())
     assert shot_times == (["2.5", "3.0"] if db_numbers else ["2.5", "3"])
+    # 변화대수도 두 길이 같은 글자로 받아 보유대수에 더한다.
+    changes = sorted(csv.source_data["설비대수변화관리"].dropna().unique().tolist())
+    assert changes == (["-0.5", "2.0"] if db_numbers else ["-0.5", "2"])
+    owned = csv.reference_tables["RQ_EQP_OWN"]
+    plain = _prepared(_provider(_csv_of(seed.assign(설비대수변화관리=None))).fetch(DEMO_CODE))
+    added = owned["설비보유"] - plain.reference_tables["RQ_EQP_OWN"]["설비보유"]
+    expected = [CHANGE_BY_PROCESS.get(name, 0.0) for name in owned["공정"]]
+    assert set(expected) == {2, -0.5, 0.0}
+    assert added.tolist() == pytest.approx(expected)
 
 
 def test_without_the_number_alignment_a_db_path_handing_numbers_differs(
@@ -731,7 +750,7 @@ def test_without_the_number_alignment_a_db_path_handing_numbers_differs(
     assert sorted(db.source_data["Shot Time"].dropna().unique().tolist()) == ["2.5", "3.0"]
 
 
-def test_the_number_text_columns_are_the_seven_contract_text_columns() -> None:
+def test_the_number_text_columns_are_the_eight_contract_text_columns() -> None:
     text_columns = {
         column.name for column in load_core_data_contract().columns if column.dtype == "string"
     }
@@ -744,6 +763,7 @@ def test_the_number_text_columns_are_the_seven_contract_text_columns() -> None:
         "Para",
         "STEP_SEQ",
         "MCP_SEQ",
+        "설비대수변화관리",
     )
 
 
@@ -783,15 +803,26 @@ def test_a_number_text_column_with_a_leading_zero_letters_or_spaces_stays_as_rea
     assert frame["STEP_SEQ"].tolist() == [row["STEP_SEQ"] or pd.NA for row in rows]
 
 
-def test_provider_blanks_equipment_change_and_keeps_file_custom() -> None:
+def test_provider_keeps_the_file_equipment_change_and_custom() -> None:
     rows = _with_custom(demo_core_rows(6))
     for index, row in enumerate(rows):
-        row["설비대수변화관리"] = ("0", "Y", "")[index % 3]
+        row["설비대수변화관리"] = ("0", "-1.5", "")[index % 3]
     frame = _fetched(rows).frame
 
-    assert frame["설비대수변화관리"].tolist() == [""] * len(rows)
+    assert frame["설비대수변화관리"].fillna(99.0).tolist() == [0.0, -1.5, 99.0] * 2
     assert frame["CUSTOM"].tolist() == [PART_CUSTOM[row["Capa Code"]] for row in rows]
     assert CUSTOM_BLANK not in set(frame["CUSTOM"])
+
+
+def test_a_file_change_count_that_is_not_a_number_counts_as_zero() -> None:
+    """파일의 변화대수 칸에 수가 아닌 글자가 있으면 DB 길과 같이 0 대로 보고 그 칸 수를 센다."""
+    rows = _with_custom(demo_core_rows(6))
+    for row in rows:
+        row["설비대수변화관리"] = "Y"
+
+    prepared = _prepared(_fetched(rows))
+
+    assert prepared.unread_changes == len(rows)
 
 
 def test_provider_batch_carries_no_custom_check() -> None:
