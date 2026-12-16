@@ -19,7 +19,7 @@ import { FLY_MS, hitPlay, OPEN_MS, paintPlay, playMoves, playSize } from '../art
 // asked · mine: 받은 청하기 · 보낸 청하기 · left: 내가 일어난 판(허브가 알 때까지 bye 를 다시 보낸다. lost: 나가며 전적에 짐으로 셌나) · seen: 두던 것을 이 창에서 본 판 · wait: 보낸 말 번호 → 답을 받을 곳 · after: 한 묶음을 다 읽은 뒤 할 일 ·
 // look: 판을 다시 달라는 말 · eager: 방금 「받기」 를 누른 때 · aw: 탭 숨김 표지(한 번도 안 숨었으면 undefined)
 const PL = {
-  ui: null, room: null, hub: '', fold: false, due: 0, back: 0, more: 0, shownKey: '', shownAt: NaN, freeAt: -1e9, ended: false, looks: ['00000', '00000'], paid: 0, news: '', bonus: 0, opening: false, rest: false,
+  ui: null, room: null, hub: '', fold: false, due: 0, back: 0, more: 0, shownKey: '', shownAt: NaN, freeAt: -1e9, ended: false, looks: ['00000', '00000'], wears: ['', ''], paid: 0, news: '', bonus: 0, opening: false, rest: false,
   pick: null, cur: null, gauge: null, gaugeKey: '', put: null, pend: null, asked: [], mine: null, left: new Map(), seen: new Set(), wait: new Map(), after: [],
   look: null, lookAt: -1e9, eager: -1e9, aw: undefined,
 };
@@ -177,7 +177,7 @@ function onRoom(r) {
   if ((same && r.n < was.n) || (was && !same && r.done && !was.done)) return;
   const t = now(), start = !r.done && (!same || !!was.done), key = r.st.shown ? r.tb + '|' + (r.g === 'sh' ? r.st.far[0].length + r.st.far[1].length : r.st.past) : '';
   if (!same || start) { clearHand(); Object.assign(PL, { paid: 0, ended: false }); }
-  if (!same) PL.looks = ['00000', '00000'];
+  if (!same) { PL.looks = ['00000', '00000']; PL.wears = ['', '']; }
   if (paid) PL.paid = paid;
   // 펼친 것이 새로 왔을 때만 움직인다 — 다시 열어 처음 받은 장의 것은 이미 지난 일이다
   const opened = key !== PL.shownKey && !!key && same; if (key !== PL.shownKey) { PL.shownKey = key; PL.shownAt = opened ? t : NaN; }
@@ -470,9 +470,10 @@ export function playFrame(t) {
   const early = opening(); if (early !== PL.opening) { PL.opening = early; if (!early) { settle(); tellNews(); paint(); } }
   const rest = resting(); if (rest !== PL.rest) { PL.rest = rest; if (!rest) paint(); }
   if (PL.fold || !u.size) return;
-  PL.looks = r.seats.map((s, k) => { const e = k === r.me ? null : peerBy(s.by); return k === r.me ? S.save.look : e && e.p ? e.p.lk : PL.looks[k]; });
-  const ui = { pick: PL.pick, cur: document.activeElement === u.board ? PL.cur : null, sent: PL.put ? PL.put.v : null, gauge: PL.gauge, shownAt: PL.shownAt, looks: PL.looks, calm: calm() };
-  const sig = [r.tb, r.n, ui.pick, ui.cur, ui.sent, ui.gauge && ui.gauge.t0, ui.shownAt, ui.looks, ui.calm].join('|'), moves = playMoves(r, ui, t);
+  const seen = r.seats.map((s, k) => { const e = k === r.me ? null : peerBy(s.by); return k === r.me ? [S.save.look, S.wearEnc] : e && e.p ? [e.p.lk, e.p.lx || ''] : [PL.looks[k], PL.wears[k]]; });
+  PL.looks = seen.map((v) => v[0]); PL.wears = seen.map((v) => v[1]);
+  const ui = { pick: PL.pick, cur: document.activeElement === u.board ? PL.cur : null, sent: PL.put ? PL.put.v : null, gauge: PL.gauge, shownAt: PL.shownAt, looks: PL.looks, wears: PL.wears, calm: calm() };
+  const sig = [r.tb, r.n, ui.pick, ui.cur, ui.sent, ui.gauge && ui.gauge.t0, ui.shownAt, ui.looks, ui.wears, ui.calm].join('|'), moves = playMoves(r, ui, t);
   if (sig === u.sig && !moves && !u.moving) return; u.sig = sig; u.moving = moves;
   u.ctx.setTransform(u.dpr, 0, 0, u.dpr, 0, 0); u.ctx.imageSmoothingEnabled = false; paintPlay(u.ctx, u.size.w, u.size.h, r, ui, t);
 }
