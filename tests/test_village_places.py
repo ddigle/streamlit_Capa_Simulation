@@ -714,10 +714,11 @@ def draws() -> Any:
 
 def test_a_part_draws_in_its_turn(draws: Any) -> None:
     """땅 → under → 밭 흙 → list → 그림자 → 차례대로 세운 것(나 · 부품이 넣은 것) → over → 감정 표 →
-    lights. 빛은 한 프레임에 한 번만 묻고, 쓸 거리는 이름을 띄울 때 묻는다."""
+    lights. 빛은 한 프레임에 한 번만 묻고, 쓸 거리는 이름표 자리를 나누기 앞(그림자 뒤)에 묻는다 — 쓸 거리 안내가
+    내 이름표와 겹치면 올려 세우고 그 자리를 이웃 이름표가 비켜 간다."""
     assert draws["row"] == [
-        *["frame", "ground", "under", "soil", "list", "shadow", "me", "rock", "over", "emo"],
-        *["lights", "acts"],
+        *["frame", "ground", "under", "soil", "list", "shadow", "acts", "me", "rock", "over"],
+        *["emo", "lights"],
     ]
 
 
