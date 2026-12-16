@@ -109,6 +109,7 @@ div [가게]
   button.btn.ghost - ! "집 가구"
   button.btn.ghost - ! "농장 꾸밈"
   button.btn.ghost - ! "꾸밈"
+  button.btn.ghost - ! "넓히기"
  div.sh-box
   div.goods
    div.good

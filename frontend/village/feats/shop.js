@@ -1,15 +1,21 @@
-// Purpose: 텃밭마을 가게 · 출하 상자 창 — 가게 갈래 넷(씨앗 · 집 가구 · 농장 꾸밈 · 꾸밈)과 밖에서 더하는 갈래 · 출하 줄을 받는 자리, 물건 한 칸(card) · 사기(buy — 값이 높은 것은 두 번 눌러) · 작물 팔기를 맡는다.
+// Purpose: 텃밭마을 가게 · 출하 상자 창 — 가게 갈래 다섯(씨앗 · 집 가구 · 농장 꾸밈 · 꾸밈 · 넓히기)과 밖에서 더하는 갈래 · 출하 줄을 받는 자리, 물건 한 칸(card) · 사기(buy — 값이 높은 것은 두 번 눌러) · 농장 · 집 넓히기 · 작물 팔기를 맡는다.
 import { $ } from '../base.js';
 import { PAL } from '../palette.js';
 import { ART, S, UI } from '../state.js';
-import { burst, float, markDirty, movedAway, writeSave } from '../draw.js';
+import { burst, farmChanged, float, houseChanged, markDirty, movedAway, writeSave } from '../draw.js';
 import { el, btn, tabbed, thumb } from '../ui.js';
+import { restage } from '../scenes.js';
 import { furnSprite } from '../art/furniture.js';
 import { decoSprite, tileSprite } from '../art/farmdeco.js';
-import { gain } from '../rules/econ.js';
+import { houseSprite } from '../art/objects.js';
+import { ECON, gain } from '../rules/econ.js';
 import { CROPS } from '../rules/farm.js';
 import { FURN_ALL } from '../rules/house.js';
 import { FDECO, FTILE, PACK, readDeco } from '../rules/decor.js';
+import { OPEN } from '../rules/open.js';
+import { FARM_STAGES, HOUSE_STAGES } from '../rules/stages.js';
+import { widenField } from '../rules/wide.js';
+import { settleMine, stageLoss } from './deco_farm.js';
 import { fillWear, wearView } from './wardrobe.js';
 
 // 등록은 시작 함수에서 한 번씩 — 줄의 차례는 등록한 차례다
@@ -113,6 +119,44 @@ function fillLooks(box, { upd }) {
   };
   fill();
 }
+// 넓히기 — 농장 · 집을 한 단계씩(차례대로만 · 무르기 없음). 살 수 있는 가장 큰 단계는 문(OPEN.stage)이 정한다. 농장은 넓힌 땅에 새로 서는 나무 · 넓어진 밭 자리의
+// 꾸밈이 창고로 가므로 그 수(stageLoss)를 사기 앞에 보이고, 집은 방이 오른쪽 · 아래로만 커져 가구가 그대로다. 산 뒤 잠깐(REST_MS)은 새 단계의 단추를 눌러도
+// 사지 않는다 — 잇달아 누른 손이 두 단계를 사지 않게
+const WIDE = [
+  { k: 'farm', n: '농장', top: FARM_STAGES.length - 1, spr: () => ART.crop[2][CROPS[2].days], at: '밭', size: (z) => { const f = FARM_STAGES[z].field; return f.w * f.h + '칸'; } },
+  { k: 'house', n: '집', top: HOUSE_STAGES.length - 1, spr: (z) => houseSprite(z), at: '방', size: (z) => { const r = HOUSE_STAGES[z].room; return r.w + '×' + r.h; } },
+];
+const REST_MS = 1000, rested = { farm: -1e9, house: -1e9 };
+const stageNow = (k) => S.save[k].z || 0;
+// 그 곳을 한 단계 넓힌다 — 카드를 지은 때의 단계(from)가 그대로일 때만. 산 것은 buy 가 바로 적는다(창고로 간 꾸밈까지 한 번에). 넓혔으면 참
+function widen(k, from) {
+  const top = Math.min(OPEN.stage, WIDE.find((P) => P.k === k).top);
+  if (stageNow(k) !== from || from >= top || performance.now() - rested[k] < REST_MS) return false;
+  let lost = 0;
+  const ok = buy(ECON.stage[k][from], () => {
+    if (k === 'farm') { const f = S.save.farm; f.t = widenField(f.t, from, from + 1); f.z = from + 1; lost = settleMine(); farmChanged(); }
+    else { S.save.house.z = from + 1; houseChanged(); }
+    restage();
+  });
+  if (!ok) return false;
+  rested[k] = performance.now();
+  UI.toast((k === 'farm' ? '농장을' : '집을') + ' 넓혔어요' + (lost ? ' — 꾸밈 ' + lost + '개는 창고에 들어갔어요' : ''));
+  return true;
+}
+// 곳마다 한 칸 — 살 단계의 값 · 크기와 창고로 갈 꾸밈 수, 다 넓혔으면 꺼진 단추. 산 뒤에는 갈래를 다시 채운다(초점은 같은 곳의 단추로, 꺼졌으면 닫기로).
+// 크기 글은 좁은 칸에서도 낱말과 수가 갈라지지 않게 ' · ' 와 화살 앞에서만 꺾인다
+function fillWide(box, { upd, again }) {
+  const g = el('div', 'goods'); box.append(g);
+  for (const P of WIDE) {
+    const z = stageNow(P.k), top = Math.min(OPEN.stage, P.top);
+    if (z >= top) { const b = btn('다 넓혔어요'); b.disabled = true; g.append(card(P.spr(z), 54, P.n + ' ' + z + '단계', [P.at + '\u00a0' + P.size(z)], [b])); continue; }
+    const cost = ECON.stage[P.k][z], lost = P.k === 'farm' ? stageLoss(z + 1) : 0;
+    const b = twice(['넓히기', '한 번 더 누르기'], '', () => { if (widen(P.k, z)) upd(); again(); });
+    b.disabled = S.save.coins < cost;
+    const line = won(cost) + ' · ' + P.at + '\u00a0' + P.size(z) + ' →\u00a0' + P.size(z + 1);
+    g.append(card(P.spr(z + 1), 54, P.n + ' ' + (z + 1) + '단계', [line, ...(lost ? ['꾸밈\u00a0' + lost + '개는 창고로 가요'] : [])], [b]));
+  }
+}
 // tab 은 처음 펼 갈래의 id
 UI.shop = (tab) => UI.open('가게', (win) => {
   const upd = coinLine(win), again = tabbed(win, 'sh', SHELVES.filter((s) => s.open()), tab, (s, box) => s.fill(box, { upd, again: () => again() }));
@@ -143,4 +187,5 @@ export function shopInit() {
   addShelf({ id: 'furn', n: '집 가구', open: () => true, fill: fillFurn });
   addShelf({ id: 'farm', n: '농장 꾸밈', open: () => true, fill: fillFarm });
   addShelf({ id: 'wear', n: '꾸밈', open: () => true, fill: fillLooks });
+  addShelf({ id: 'wide', n: '넓히기', open: () => OPEN.stage > 0, fill: fillWide });
 }

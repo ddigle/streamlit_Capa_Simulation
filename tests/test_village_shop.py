@@ -1,7 +1,7 @@
 # Purpose: 텃밭마을 가게 갈래 넷(씨앗 · 집 가구 · 농장 꾸밈 · 꾸밈)을 가짜 DOM 위에서 써 보고 사기 · 두 번 누르기 · 가진 수 · 모자람 · 밀린 창 · 다른 판 · 상한 · 새로 고쳐도 남음을 본다.
 # ruff: noqa: E501
 
-"""가게(`frontend/village/feats/shop.js`)는 제 갈래 넷을 세운다. 갈래를 더하는 자리 · `buy` · `twice`
+"""가게(`frontend/village/feats/shop.js`)는 제 갈래 다섯을 세운다(넓히기의 속은 `test_village_widen.py`). 갈래를 더하는 자리 · `buy` · `twice`
 자체는 `test_village_open.py` 가, 갈래가 없을 때의 창 글은 `test_village_windows.py` 가 보고 여기서는
 **실제 갈래 넷**을 사람이 쓰듯 누른다.
 
@@ -27,7 +27,7 @@ import pytest
 from js_runner import run_js_json
 from test_village_open import DOM_JS, GAME_DIR
 
-OWN = ["씨앗", "집 가구", "농장 꾸밈", "꾸밈"]
+OWN = ["씨앗", "집 가구", "농장 꾸밈", "꾸밈", "넓히기"]
 KINDS: list[list[Any]] = [
     ["침실", 6],
     ["거실", 9],
@@ -147,7 +147,7 @@ def shop() -> dict[str, Any]:
 def test_the_shop_opens_on_seeds(shop: dict[str, Any]) -> None:
     got = shop["open"]
     assert got["title"] == ["가게"]
-    assert got["tabs"] == [OWN, ["true", "false", "false", "false"]]
+    assert got["tabs"] == [OWN, ["true", *["false"] * (len(OWN) - 1)]]
     assert got["heads"] == []
     assert got["seeds"] == [
         [["10원 · 3일 · 팔면 35원", "가진 것 5개"], "사기", False],
@@ -171,7 +171,7 @@ def test_a_seed_takes_one_press(shop: dict[str, Any]) -> None:
 
 def test_house_goods_stand_in_their_six_groups(shop: dict[str, Any]) -> None:
     got = shop["furn"]
-    assert got["tabs"] == ["false", "true", "false", "false"]
+    assert got["tabs"] == ["false", "true", *["false"] * (len(OWN) - 2)]
     assert got["groups"] == KINDS
     assert got["n"] == got["buys"] == sum(n for _, n in KINDS)
     assert got["bed"] == [["120원 · 2×2칸", "창고 0 · 집에 1"], "사기", False]
