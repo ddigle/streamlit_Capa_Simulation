@@ -51,8 +51,9 @@ function camTarget() {
   const sc = S.scene; V.vw = V.cw / V.S; V.vh = V.ch / V.S; const W = sc.w * 16, H = sc.h * 16;
   const aw = Math.max(16, V.vw - V.insL), ah = Math.max(16, V.vh - V.insB);
   // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서. 방이 다 안 들어오면
-  // 걷는 대로 나를 따라간다. 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫)
-  const deco = S.deco.on && sc === SC.h, fx = deco && roomFits(sc.w, aw) ? sc.w * 8 : S.me.x, fy = deco && roomFits(sc.h, ah) ? sc.h * 8 + 12 : S.me.y;
+  // 걷는 대로 나를 따라간다. 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫).
+  // 벽에 건 그림은 벽 줄 위로 반 칸 솟는다 — 그 위 끝이 잘리는 낮은 창에서는 잘리는 만큼(많아야 4점, 위아래가 똑같이 잘리는 데까지) 올려 본다
+  const deco = S.deco.on && sc === SC.h, fx = deco && roomFits(sc.w, aw) ? sc.w * 8 : S.me.x, fy = deco && roomFits(sc.h, ah) ? sc.h * 8 + 12 - clamp((sc.h * 16 - 16 - ah) / 2, 0, 4) : S.me.y;
   const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw) : (W - aw) / 2 - V.insL;
   const ty = H > ah ? clamp(fy - 12 - ah / 2, 0, H - ah) : (H - ah) / 2;
   return [tx, ty];

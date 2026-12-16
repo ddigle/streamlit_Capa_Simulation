@@ -22,8 +22,8 @@
 - **누르기**: 처음 집의 아홉을 몸의 위 · 가운데 · 아래에서 `clickWorld` 로 누르면 그것이 들리고,
   글쇠 길(칸만 줌)은 앞 칸의 가구를 그대로 집는다.
 - **꾸미는 동안의 카메라**: 벽 줄 ~ 문 앞 줄이 가장자리 칸의 반까지라도 들어오면 어디에 서 있든
-  방 가운데를 보고, 그만큼도 안 되는 낮은 창 · 좁은 창에서는 나를 따라가 벽 앞에 서면 벽 줄이 다
-  보인다.
+  방 가운데(벽 줄 위로 솟은 그림의 위 끝이 잘리면 그만큼 위)를 보고, 그만큼도 안 되는 낮은 창 ·
+  좁은 창에서는 나를 따라가 벽 앞에 서면 벽 줄이 다 보인다.
 
 겹침 · 빈 점의 손 셈 벡터는 `village_house.json` 의 `pick` 이고, 실제 화면에서 마우스 · 손가락으로
 누르는 것은 저장소 밖 하네스(`deco_pick.py`)가 본다.
@@ -266,7 +266,8 @@ async function main() {
   });
   const corners = [[5, 7], [1, 2], [10, 2]];
   const eyes = {
-    snug: eye(568, 262, 124, 31, corners), low: eye(752, 220, 160, 31, corners),
+    snug: eye(568, 262, 124, 31, corners), whole: eye(568, 310, 124, 31, corners),
+    roomy: eye(568, 342, 124, 31, corners), low: eye(752, 220, 160, 31, corners),
     thin: eye(280, 600, 0, 130, corners),
   };
   return {
@@ -370,9 +371,16 @@ def test_a_held_piece_reaches_the_end_of_each_room(ran: dict[str, Any]) -> None:
 
 
 def test_the_room_stays_put_while_it_fits(ran: dict[str, Any]) -> None:
-    """벽 줄(16) ~ 문 앞 줄(128)이 100점만 보여도 카메라는 방 가운데(96, 72)에 서서, 선 자리와
-    상관없이 가장자리 칸이 반 넘게 보인다."""
-    assert ran["eyes"]["snug"] == [[16, 22, 176, 122]] * 3
+    """벽에 건 그림의 위 끝(8) ~ 문 앞 줄(128)이 100점만 보여도 카메라는 그 가운데(96, 68)에 서서,
+    선 자리와 상관없이 위아래가 똑같이 잘린다."""
+    assert ran["eyes"]["snug"] == [[16, 18, 176, 118]] * 3
+
+
+def test_the_top_of_a_wall_picture_is_not_cut_for_nothing(ran: dict[str, Any]) -> None:
+    """벽에 건 그림까지 들어올 만한 창에서는 그 위 끝(8)이 보이게 올려 보고, 넉넉한 창에서는 방
+    가운데(96, 72) 그대로다 — 접은 놀이 단추가 덮는 아래쪽 가구를 더 가리지 않는다."""
+    assert ran["eyes"]["whole"] == [[16, 8, 176, 132]] * 3
+    assert ran["eyes"]["roomy"] == [[16, 2, 176, 142]] * 3
 
 
 def test_the_eye_follows_me_when_the_room_does_not_fit(ran: dict[str, Any]) -> None:
