@@ -366,16 +366,17 @@ function touches(dot: Round, box: TextBox): boolean {
 
 /**
  * 표지 글(단축 일수 · 상태 · 효율 차이)이 그려지는 설비와 그 글자리 — 상자 가운데에 들 때만, 이름이 그려지는 상자는 이름 아래 줄에 들 때만(덮을 바에는 숨김 —
- * UI-ACC-04). 찍힌 순회 번호(dots)에 닿으면 상자 안에서 가장 덜 움직이는 빈 자리로 비키고, 그런 자리가 없으면 빠진다. measure 는 굵은 MAP_LABEL_PX 글의 폭(px).
+ * UI-ACC-04). 글 폭은 그 층에서 가장 긴 표지로 본다 — 제 글로만 가르면 좁은 지도에 짧은 「PM」 · 「?」 만 남아 「고장」 보다 튄다. 찍힌 순회 번호(dots)에 닿으면 상자 안에서 가장 덜 움직이는 빈 자리로 비키고, 그런 자리가 없으면 빠진다. measure 는 굵은 MAP_LABEL_PX 글의 폭(px).
  */
 export function signBoxes(scene: Pick<FloorScene, 'units'>, scale: number, measure: (text: string) => number, names: readonly NameBox[], dots: readonly Round[] = []): SignBox[] {
   const named = new Map(names.map((name) => [name.unit.id, name]))
   const boxes: SignBox[] = []
+  const widest = Math.max(0, ...scene.units.map((unit) => (unit.sign ? measure(unit.sign.text) : 0)))
   for (const unit of scene.units) {
     if (!unit.sign) continue
     const w = measure(unit.sign.text)
     const high = unit.rect.h * scale
-    if (w + MAP_SIGN_PAD_PX > unit.rect.w * scale || high < MAP_SIGN_MIN_H_PX) continue
+    if (widest + MAP_SIGN_PAD_PX > unit.rect.w * scale || high < MAP_SIGN_MIN_H_PX) continue
     const x = (unit.rect.x + unit.rect.w / 2) * scale
     const name = named.get(unit.id)
     const top = name ? name.top + name.h + MAP_SIGN_LINE_PX : (unit.rect.y + unit.rect.h / 2) * scale - MAP_LABEL_PX / 2
