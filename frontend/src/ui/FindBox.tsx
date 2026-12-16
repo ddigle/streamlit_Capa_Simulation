@@ -44,7 +44,11 @@ const DROP_GAP_PX = 8
  *  결과를 걸을 때마다 좌우로 뛰지 않는다. 자리는 겉(screens.css data-place)이 잡고, 아래는 transform 이라 붙는 자리 top(DataTable findCover 가 읽는 값)은 그대로다. */
 function stepAside(box: HTMLElement) {
   const cell = (box.closest('.capa-find-rail') ?? box).parentElement?.querySelector(NOW_CELL)
-  if (!cell) return
+  if (!cell) {
+    // 결과가 없거나 글을 지웠다 — 줄 아래로 내려간 상자는 기댈 줄이 없으니 쉬는 자리로 올린다.
+    if (box.dataset.place === 'below') delete box.dataset.place
+    return
+  }
   const at = cell.getBoundingClientRect()
   const clearAt = (side: 'right' | 'left') => {
     if (side === 'left') box.dataset.place = side

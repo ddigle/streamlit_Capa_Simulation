@@ -95,21 +95,18 @@ describe('찾기 상자(지금 glide gdg-search-bar 꼴)', () => {
 
 describe('찾기 상자가 지금 결과 칸을 덮지 않는다', () => {
   const box = () => document.querySelector('.capa-find') as HTMLElement
-  const FINDING = (
-    <table>
-      <tbody>
-        <tr>
-          <td data-current>DEMO</td>
-        </tr>
-      </tbody>
-    </table>
-  )
-  const draw = () => (
+  const draw = (found = true) => (
     <div>
       <div className="capa-find-rail">
         <FindBox query="d" count={3} onQuery={() => undefined} onStep={() => undefined} onClose={() => undefined} onKeyDown={() => undefined} />
       </div>
-      {FINDING}
+      <table>
+        <tbody>
+          <tr>
+            <td data-current={found || undefined}>DEMO</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   )
 
@@ -138,6 +135,14 @@ describe('찾기 상자가 지금 결과 칸을 덮지 않는다', () => {
     expect([box().dataset.place, box().getBoundingClientRect().top]).toEqual(['below', 72])
     cell = [130, 126, 210, 157]
     view.rerender(draw())
+    expect([box().dataset.place, box().getBoundingClientRect().top]).toEqual([undefined, 8])
+  })
+
+  it('줄 아래로 내려간 뒤 결과가 없어지면(글을 지우거나 맞는 칸 0) 쉬는 자리로 올라온다', () => {
+    mockPlaces(332, 266, () => [130, 33, 210, 64])
+    const view = render(draw())
+    expect(box().dataset.place).toBe('below')
+    view.rerender(draw(false))
     expect([box().dataset.place, box().getBoundingClientRect().top]).toEqual([undefined, 8])
   })
 
