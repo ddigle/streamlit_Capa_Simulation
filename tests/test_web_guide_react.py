@@ -312,6 +312,11 @@ def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
             "탭을 옮기면 사라집니다",
         ),
         ("available_equipment_status", "화면 탭을 닫을 때 묻습니다", "화면 탭을 옮길 때 묻습니다"),
+        (
+            "home",
+            "화면을 옮길 때는 묻지 않습니다",
+            "본문 단추로 옮기면 묻지 않고 그 편집이 사라집니다",
+        ),
     ],
 )
 def test_guides_say_what_a_refresh_keeps(screen: str, told: str, now: str) -> None:
