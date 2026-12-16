@@ -18,10 +18,11 @@ import { FindBox } from './FindBox.tsx'
 import { HScrollbar, SCROLLBAR_PX } from './HScrollbar.tsx'
 import { Icon } from './Icon.tsx'
 import { Button as KitButton } from './kit/Button.tsx'
+import { COLUMN_TEXT, FIRST_PINNED_LOCKED } from './kit/ColumnPicker.tsx'
+import { TableTools, TOOL_TEXT } from './kit/TableTools.tsx'
 import { pageHeadCover, revealBand, usePageHead } from './pageHead.ts'
 import { Markdown } from './Markdown.tsx'
-import { closeInPlace, openInPlace, usePopoverDismiss } from './modal.ts'
-import { Tipped } from './Tip.tsx'
+import { closeInPlace, openInPlace } from './modal.ts'
 import { barFill, columnShares, fitColumnPx, glideAutoPx, glideSampleRows, headFloorPx, INDEX_COLUMN, indexCells, nextSort, rowWindow, searchHits, SQUEEZE_PX, stepHit, visibleOrder, type Sort } from './table.ts'
 
 export const VIRTUAL_FROM = 200
@@ -72,21 +73,8 @@ function measureIndexWidth(cells: readonly Cell[], element: HTMLTableElement | n
   if (!context) return glideAutoPx(0, [])
   return glideAutoPx(0, glideSampleRows(cells).map((cell) => context.measureText(cell.text).width))
 }
-const SEARCH_LABEL = '찾기'
-const CSV_LABEL = 'CSV 내려받기'
-const FULL_LABEL = '전체 화면'
 // 머리 줄 페이지 붙임을 켜지 않은 표 — 굴림 거리를 재지 않는다(pageHead 를 켠 표만).
 const NO_BOX = { current: null }
-const FULL_EXIT_LABEL = '전체 화면 닫기'
-/** 지금 st.dataframe 막대 맨 앞 「Show/hide columns」 · 그 판 맨 위 「Select all」. */
-const COLUMNS_LABEL = '칸 보이기 · 숨기기'
-/** 칸 판에서 첫 고정 칸 줄을 잠근 까닭(grid-23 — 제안 · 검수 전). 편집 그리드 판은 서버 글 표 hideColsLocked 로 같은 글. */
-export const FIRST_PINNED_LOCKED = '첫 고정 칸은 줄을 읽는 기준이라 숨기지 않습니다'
-const ALL_COLUMNS_LABEL = '모두 고르기'
-/** 지금 칸 판의 색인 줄 글(Streamlit 「(index)」 — 그대로 둔다). 지금 앱 표는 모두 색인을 감춘 채(hide_index) 서서 처음은 꺼져 있다. */
-const INDEX_LABEL = '(index)'
-/** 칸 판과 막대 단추 사이 — 지금 판(BaseWeb 팝오버) 잰 틈(아래로 5.1 · 위로 4.8px). */
-const PICK_GAP_PX = 5
 /** 칸 머리 풍선(칸 설정 help) — 지금 glide 머리 풍선은 아이콘 없이 머리 칸에 마우스를 올리면 서고(같은 잣대로 잰 값 0.67초 — 새 풍선은
  *  나타남 0.12초가 더해져 지연을 그만큼 앞당긴다) 그 칸 위 가운데 4.8px 위에 선다. 꼴은 Streamlit 풍선 글 상자(공용 풍선 .capa-tip 과
  *  같은 바탕 · 둘레 · 그림자 · 글)이되 글 줄 높이가 1rem(잰 값 14px — 상자 높이 24.5)이다. */
@@ -95,7 +83,7 @@ const HEAD_TIP_GAP_PX = 4.8
 const HEAD_TIP_EDGE_PX = 8
 
 /** 막대 단추 — 지금 막대 단추처럼 마우스를 올리면(공용 풍선 지연 — 잰 값 1.03 ~ 1.09초) 단추 위 가운데 10px 에 이름 풍선이 선다.
- *  손으로 그린 막대(Space 층 목록)도 같은 단추를 쓴다. */
+ *  표 밖 단추(설비 마스터 저장 이력 「전체 화면」)가 쓴다 — 막대 안 단추는 공용 표 도구 막대(ui/kit/TableTools) 몫. */
 export function ToolButton({
   ref,
   dataKey,
@@ -112,108 +100,6 @@ export function ToolButton({
   count?: number
 }) {
   return <KitButton look="tool" {...props} iconOnly buttonRef={ref} name={dataKey} />
-}
-
-/** 칸 판 자리 — 창에 고정해(펼침 · 창 · 굴림 상자에 잘리지 않게) 단추 오른쪽 끝에 맞춰 아래에 두고, 아래에 판 높이만큼 자리가
- *  없고 위가 더 넓으면 단추 위로 뒤집는다(지금 판 — 표가 창 아래 끝 가까우면 위로 선다). 굴림 · 창 크기가 바뀌면 다시 잰다.
- *  단추 · 판 ref 를 이 훅이 쥐고 돌려준다. 손으로 그린 막대(Space 층 목록)도 같은 자리 셈을 쓴다(판 꼴 .capa-table-pick-menu 는 창에
- *  고정이라 자리를 주지 않으면 창 왼쪽 위). `focusPanel` 이면 열 때 자리를 잡은 뒤 판 자체(tabIndex -1)에 초점을 둔다 — 지금
- *  st.dataframe · st.data_editor 칸 보이기 · 숨기기 판(읽기 표 · Space 층 표 · 편집 표 막대 — 두 앱 장면 pop-build · d7 R2)과 겉이 같은 편집 표
- *  「열 n개 숨김」 판(맞댈 지금 판 없음 — 보드 MB-KEYS 가). 판에서 Tab · Shift+Tab 은 팝오버 손잡이 cycle 이 받는다. */
-export function usePickMenu(
-  picking: boolean,
-  focusPanel = false,
-): { pickToggle: RefObject<HTMLButtonElement | null>; pickMenu: RefObject<HTMLFieldSetElement | null> } {
-  const pickToggle = useRef<HTMLButtonElement>(null)
-  const pickMenu = useRef<HTMLFieldSetElement>(null)
-  useLayoutEffect(() => {
-    if (!picking) return
-    const place = () => {
-      const menu = pickMenu.current
-      const toggle = pickToggle.current
-      if (!menu || !toggle) return
-      const anchor = toggle.getBoundingClientRect()
-      const box = menu.getBoundingClientRect()
-      const below = window.innerHeight - anchor.bottom - PICK_GAP_PX
-      const above = anchor.top - PICK_GAP_PX
-      const up = box.height > below && above > below
-      menu.style.top = `${up ? anchor.top - PICK_GAP_PX - box.height : anchor.bottom + PICK_GAP_PX}px`
-      menu.style.left = `${Math.max(0, anchor.right - box.width)}px`
-      menu.toggleAttribute('data-up', up)
-    }
-    place()
-    window.addEventListener('scroll', place, true)
-    window.addEventListener('resize', place)
-    return () => {
-      window.removeEventListener('scroll', place, true)
-      window.removeEventListener('resize', place)
-    }
-  }, [picking])
-  useEffect(() => {
-    if (picking && focusPanel) pickMenu.current?.focus({ preventScroll: true })
-  }, [picking, focusPanel])
-  return { pickToggle, pickMenu }
-}
-
-/** 칸 판 한 줄 — 지금 판처럼 체크 상자(고르면 주 색 바탕에 흰 표지, 일부만 고른 「모두 고르기」 는 가로줄)와 글. 실제 입력은 보이지
- *  않게 두고 키보드 · 읽기 도구가 쓴다. 손으로 그린 막대(Space 층 목록)도 같은 줄을 쓴다. */
-export function PickRow(props: {
-  label: string
-  checked: boolean
-  mixed?: boolean
-  onChange: (checked: boolean) => void
-  onKeyDown: (event: ReactKeyboardEvent) => void
-  /** 켜진 채 잠근 줄(첫 고정 칸 — grid-23)의 까닭 글. 주면 체크가 꺼지지 않고 까닭 풍선이 선다(title 없이 공용 풍선). */
-  locked?: string | undefined
-}) {
-  const mixed = Boolean(props.mixed)
-  if (props.locked) {
-    return (
-      <Tipped text={props.locked} className="capa-table-pick-lock" focusable dataKey="capa-table-pick-lock">
-        <PickRowBody {...props} checked locked={undefined} disabled />
-      </Tipped>
-    )
-  }
-  return <PickRowBody {...props} mixed={mixed} />
-}
-
-function PickRowBody(props: {
-  label: string
-  checked: boolean
-  mixed?: boolean | undefined
-  onChange: (checked: boolean) => void
-  onKeyDown: (event: ReactKeyboardEvent) => void
-  locked?: string | undefined
-  disabled?: boolean
-}) {
-  const mixed = Boolean(props.mixed)
-  return (
-    <label className="capa-table-pick-row" data-locked={props.disabled || undefined}>
-      <input
-        type="checkbox"
-        className="capa-table-pick-input"
-        disabled={props.disabled}
-        checked={props.checked}
-        ref={(box) => {
-          if (box) box.indeterminate = mixed
-        }}
-        onChange={(event) => props.onChange(event.target.checked)}
-        onKeyDown={props.onKeyDown}
-      />
-      <span className="capa-table-pick-box" data-on={props.checked || mixed || undefined} aria-hidden="true">
-        {mixed ? (
-          <svg viewBox="0 0 8 8">
-            <line x1="0.9" y1="4" x2="7.1" y2="4" />
-          </svg>
-        ) : props.checked ? (
-          <svg viewBox="0 0 8 8">
-            <polyline points="0.9 4.5 3.1 6.5 7.1 1.6" />
-          </svg>
-        ) : null}
-      </span>
-      <span className="capa-table-pick-text">{props.label}</span>
-    </label>
-  )
 }
 
 export type { TableCsv }
@@ -435,21 +321,6 @@ export function DataTable(props: {
   const indexValues = useMemo(() => indexCells(table.rows.length, table.frame_index), [table.rows.length, table.frame_index])
   // 첫 고정 칸(덩이가 pinned 를 단 칸 가운데 첫 칸) — 판에서 켜진 채 잠긴다(grid-23). 없으면 -1(판 그대로).
   const firstPinned = table.columns.findIndex((column) => column.pinned)
-  const allShown = off.size === 0 && indexShown
-  const noneShown = off.size === table.columns.length - (firstPinned >= 0 ? 1 : 0) && !indexShown
-  const [picking, setPicking] = useState(false)
-  const pickBox = useRef<HTMLSpanElement>(null)
-  // 열면 초점이 판 자체에 서고, 판 끝 Tab 은 돈다(지금 st.dataframe 칸 보이기 · 숨기기 판 — 두 앱 장면 pop-build).
-  const { pickToggle, pickMenu } = usePickMenu(picking, true)
-  const closePick = useMemo(() => () => setPicking(false), [])
-  usePopoverDismiss(picking, closePick, pickBox, pickToggle, 'cycle')
-  // 판 안 · 칸 단추의 Esc 는 판만 닫는다 — 기본 동작을 막아 전체 화면(대화 상자 cancel)으로 번지지 않는다(찾기 칸 Esc 와 같은 길).
-  const pickEscape = (event: ReactKeyboardEvent) => {
-    if (event.key !== 'Escape' || !picking) return
-    event.preventDefault()
-    setPicking(false)
-    pickToggle.current?.focus()
-  }
   // 칸 머리 풍선 — 지금 glide 처럼 머리 칸(아이콘 없음)에 마우스를 올리면 0.6초 뒤 그 칸 위 가운데에 선다. 떠나면 곧바로 걷힌다.
   const [headTip, setHeadTip] = useState<{ text: string; anchor: HTMLElement } | null>(null)
   const headTimer = useRef<number | null>(null)
@@ -694,97 +565,45 @@ export function DataTable(props: {
       data-row-px={props.rowPx ? true : undefined}
       style={props.rowPx ? ({ '--capa-table-row': `${props.rowPx}px` } as CSSProperties) : undefined}
     >
-      <div className="capa-table-tools" data-open={searching || full || picking || undefined}>
-        {/* 지금 st.dataframe 막대 차례 — 칸 보이기 · 숨기기 · 내려받기 · 찾기 · 전체 화면. 빈 표는 전체 화면만. */}
-        {!empty && table.columns.length ? (
-          <span className="capa-table-pick" ref={pickBox}>
-            <ToolButton
-              ref={pickToggle}
-              label={COLUMNS_LABEL}
-              icon="visibility"
-              count={off.size}
-              expanded={picking}
-              dataKey={`${screen}_${name}_columns`}
-              onClick={() => setPicking((on) => !on)}
-              onKeyDown={pickEscape}
-            />
-            {picking ? (
-              // 판 자체는 열 때 초점이 서는 자리(tabIndex -1 — 지금 st.dataframe 칸 판)라 그 Esc 도 판만 닫는다(칸 줄 Esc 는 줄이 받음) — 둘레
-              // 판 · 전체 화면으로 번지지 않는다.
-              // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-              <fieldset
-                ref={pickMenu}
-                className="capa-table-pick-menu"
-                tabIndex={-1}
-                aria-label={COLUMNS_LABEL}
-                data-key={`${screen}_${name}_columns_menu`}
-                onKeyDown={(event) => event.target === event.currentTarget && pickEscape(event)}
-              >
-                <div className="capa-table-pick-list">
-                  <PickRow
-                    label={ALL_COLUMNS_LABEL}
-                    checked={allShown}
-                    mixed={!allShown && !noneShown}
-                    onChange={(checked) => {
-                      // 첫 고정 칸은 「모두 고르기」 를 꺼도 남는다(grid-23).
-                      setHiddenNames(checked ? [] : table.columns.filter((_column, index) => index !== firstPinned).map((column) => column.name))
-                      setIndexShown(checked)
-                    }}
-                    onKeyDown={pickEscape}
-                  />
-                  <hr className="capa-table-pick-rule" />
-                  <PickRow label={INDEX_LABEL} checked={indexShown} onChange={setIndexShown} onKeyDown={pickEscape} />
-                  {table.columns.map((column, index) => (
-                    <PickRow
-                      key={column.name}
-                      label={column.label}
-                      checked={!off.has(index)}
-                      locked={index === firstPinned ? FIRST_PINNED_LOCKED : undefined}
-                      onChange={(checked) => setHiddenNames(checked ? hiddenNames.filter((item) => item !== column.name) : [...hiddenNames, column.name])}
-                      onKeyDown={pickEscape}
-                    />
-                  ))}
-                </div>
-              </fieldset>
-            ) : null}
-          </span>
-        ) : null}
-        {!empty && csv ? (
-          <ToolButton
-            label={CSV_LABEL}
-            icon="download"
-            dataKey={`${screen}_${name}_csv`}
-            onClick={() => void saveCsv(csv, order, table, queryClient, hiddenNames, indexShown)}
-          />
-        ) : !empty && table.csv_cells ? (
-          <ToolButton
-            label={CSV_LABEL}
-            icon="download"
-            dataKey={`${screen}_${name}_csv`}
-            onClick={() => table.csv_cells && saveText(cellsCsv(table.csv_cells, order, shownIndex, indexShown ? indexValues : null), exportName())}
-          />
-        ) : null}
-        {empty ? null : (
-          <ToolButton
-            label={SEARCH_LABEL}
-            icon="search"
-            onClick={() => {
-              // 지금 glide 찾기 단추는 상자를 여닫는다(닫으면 찾은 글도 걷힘).
-              if (searching) setQuery('')
-              setSearching(!searching)
-            }}
-          />
-        )}
-        {fullscreenOn ? (
-          <ToolButton
-            ref={fullToggle}
-            label={full ? FULL_EXIT_LABEL : FULL_LABEL}
-            icon={full ? 'fullscreen_exit' : 'fullscreen'}
-            dataKey={`${screen}_${name}_full`}
-            onClick={() => setFull((on) => !on)}
-          />
-        ) : null}
-      </div>
+      {/* 지금 st.dataframe 막대 차례 — 칸 보이기 · 숨기기 · 내려받기 · 찾기 · 전체 화면. 빈 표는 전체 화면만. */}
+      <TableTools
+        look="tool"
+        name={`${screen}_${name}`}
+        open={searching || full}
+        columns={
+          empty || !table.columns.length
+            ? null
+            : {
+                items: table.columns.map((column, index) => ({ key: column.name, label: column.label, shown: !off.has(index), locked: index === firstPinned ? FIRST_PINNED_LOCKED : undefined })),
+                onItem: (key, shown) => setHiddenNames(shown ? hiddenNames.filter((item) => item !== key) : [...hiddenNames, key]),
+                // 첫 고정 칸은 「모두 고르기」 를 꺼도 남는다(grid-23).
+                onAll: (shown) => {
+                  setHiddenNames(shown ? [] : table.columns.filter((_column, index) => index !== firstPinned).map((column) => column.name))
+                  setIndexShown(shown)
+                },
+                index: { shown: indexShown, onChange: setIndexShown },
+              }
+        }
+        onCsv={
+          empty
+            ? null
+            : csv
+              ? () => void saveCsv(csv, order, table, queryClient, hiddenNames, indexShown)
+              : table.csv_cells
+                ? () => table.csv_cells && saveText(cellsCsv(table.csv_cells, order, shownIndex, indexShown ? indexValues : null), exportName())
+                : null
+        }
+        onFind={
+          empty
+            ? null
+            : () => {
+                // 지금 glide 찾기 단추는 상자를 여닫는다(닫으면 찾은 글도 걷힘).
+                if (searching) setQuery('')
+                setSearching(!searching)
+              }
+        }
+        full={fullscreenOn ? { on: full, onToggle: () => setFull((on) => !on), buttonRef: fullToggle } : null}
+      />
       {searching ? (
         // 찾기 상자 자리 — 표 칸 전체를 덮는 누름 없는 띠. 내용 높이 표(data-stick)는 바깥 그릇이 표를 굴려도 상자가 보이는 표 띠 위끝에
         // 붙어 남는다(찾기 이동 뒤에도 결과 수 · ↑↓ · 닫기가 보이고, 글을 더 쳐도 입력 칸을 보이려고 그릇이 되굴지 않는다 — screens.css).
@@ -846,7 +665,7 @@ export function DataTable(props: {
                   data-index=""
                   data-pinned=""
                   data-align="right"
-                  aria-label={INDEX_LABEL}
+                  aria-label={COLUMN_TEXT.index}
                   aria-sort={sort?.column === INDEX_COLUMN ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
                 >
                   <button type="button" className="capa-th" onClick={() => setSort(nextSort(sort, INDEX_COLUMN))}>
@@ -972,7 +791,7 @@ export function DataTable(props: {
     <dialog
       ref={dialog}
       className="capa-table-dialog"
-      aria-label={full ? `${props.label || name} ${FULL_LABEL}` : undefined}
+      aria-label={full ? `${props.label || name} ${TOOL_TEXT.full}` : undefined}
       // close · cancel 은 React 나무를 따라 바깥 팝업으로 번진다 — 표 전체 화면을 닫은 일이 그 표를 품은 팝업까지 닫지 않게 여기서 멈춘다.
       onCancel={(event) => {
         event.stopPropagation()

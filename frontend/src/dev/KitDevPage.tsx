@@ -8,16 +8,24 @@ import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
 import { Badge } from '../ui/kit/Badge.tsx'
 import { Button } from '../ui/kit/Button.tsx'
 import { Chip } from '../ui/kit/Chip.tsx'
+import { FIRST_PINNED_LOCKED, type ColumnChoice } from '../ui/kit/ColumnPicker.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { Expander } from '../ui/kit/Expander.tsx'
+import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Pills } from '../ui/kit/Pills.tsx'
+import { Popover } from '../ui/kit/Popover.tsx'
 import { ProcessBoard, ProcessPicker } from '../ui/kit/ProcessPicker.tsx'
 import { Radio } from '../ui/kit/Radio.tsx'
 import { Segmented } from '../ui/kit/Segmented.tsx'
+import { SmallTable } from '../ui/kit/SmallTable.tsx'
+import { EmptyLine, LoadingLine } from '../ui/kit/StateLine.tsx'
+import { TableTools } from '../ui/kit/TableTools.tsx'
 import { Tabs } from '../ui/kit/Tabs.tsx'
 import { Toggle } from '../ui/kit/Toggle.tsx'
+import { SidePane } from '../ui/SidePane.tsx'
+import { StateBox } from '../ui/StateBox.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -65,9 +73,29 @@ const ROWS: [string, number[]][] = [
   ['DEMO-PROC-C', [112.0, 109.6, 107.4, 105.9]],
 ]
 
-function Table(props: { edit?: boolean }) {
+/** 칸 보이기 · 숨기기 견본 — 첫 칸은 켜진 채 잠김, 한 칸은 숨김. */
+const COLUMN_CHOICE: ColumnChoice = {
+  items: ['공정', ...MONTHS].map((label, index) => ({ key: label, label, shown: index !== 2, locked: index === 0 ? FIRST_PINNED_LOCKED : undefined })),
+  onItem: shut,
+  onAll: shut,
+}
+
+/** 읽기 표 겉 — 공용 작은 표(K3 small) 그대로. */
+function ReadTable(props: { row?: 'compact' | 'regular' | 'relaxed'; label?: string }) {
   return (
-    <div className="kx-table" aria-label={props.edit ? '편집 표 견본' : '읽기 표 견본'}>
+    <SmallTable
+      label={props.label ?? '읽기 표 견본'}
+      row={props.row}
+      columns={['공정', ...MONTHS]}
+      rows={ROWS.map(([name, values]) => [name, ...values.map((value) => ({ text: value.toFixed(1), num: true }))])}
+    />
+  )
+}
+
+/** 편집 표 겉 — 칸 바탕 · 고른 줄 · 바뀐 칸(편집 표 바닥은 /_dev/grid). */
+function EditTable() {
+  return (
+    <div className="kx-table" aria-label="편집 표 견본">
       <div className="kx-tr">
         <span className="kx-th">공정</span>
         {MONTHS.map((month) => (
@@ -85,9 +113,8 @@ function Table(props: { edit?: boolean }) {
             <span
               key={MONTHS[column]}
               className="kx-td kx-num"
-             
-              data-edit={props.edit || undefined}
-              data-changed={(props.edit && index === 0 && column === 2) || undefined}
+              data-edit=""
+              data-changed={(index === 0 && column === 2) || undefined}
             >
               {value.toFixed(1)}
             </span>
@@ -147,10 +174,12 @@ function Density(props: { step: 'work' | 'view' }) {
         <Field label="기간" value="26.11 → 27.10" trail="date_range" />
         <Field label="목표 확보율" value="110" num trail="percent" />
       </div>
-      <Table />
+      <ReadTable />
     </div>
   )
 }
+
+const SIDE_KEYS = { frame: 'kit_side', left: 'kit_side_left', right: 'kit_side_right', splitter: 'kit_side_splitter', body: 'kit_side_body' }
 
 export default function KitDevPage() {
   const query = new URLSearchParams(window.location.search)
@@ -158,6 +187,7 @@ export default function KitDevPage() {
   const [tab, setTab] = useState('upeh')
   const [past, setPast] = useState(true)
   const [fold, setFold] = useState(true)
+  const [folded, setFolded] = useState(false)
   const [view, setView] = useState('value')
   const [picked, setPicked] = useState(['a'])
   const [revision, setRevision] = useState('r3')
@@ -223,7 +253,7 @@ export default function KitDevPage() {
                 onClose={shut}
                 footer={<Button label="닫기" />}
               >
-                <Table />
+                <ReadTable />
               </Dialog>
             </div>
           </KitSpecimen>
@@ -328,11 +358,17 @@ export default function KitDevPage() {
 
         <Section id="K2" title="편집 표(시트 편집기)">
           <Toolbar />
-          <Table edit />
+          <ActionRow tools={<TableTools rows={{ marked: false, onAdd: shut, onRemove: shut }} columns={COLUMN_CHOICE} onCsv={shut} onFind={shut} full={{ on: false, onToggle: shut }} />}>
+            <Button label="변경사항 적용" icon="check" kind="primary" />
+          </ActionRow>
+          <EditTable />
         </Section>
 
         <Section id="K3" title="읽기 표">
-          <Table />
+          <ActionRow tools={<TableTools columns={COLUMN_CHOICE} onCsv={shut} onFind={shut} full={{ on: false, onToggle: shut }} />}>{null}</ActionRow>
+          <ReadTable row="compact" label="촘촘 줄 견본" />
+          <ReadTable />
+          <ReadTable row="relaxed" label="넉넉 줄 견본" />
         </Section>
 
         <Section id="K4" title="그림 틀">
@@ -352,37 +388,31 @@ export default function KitDevPage() {
           </div>
         </Section>
 
-        <Section id="K8" title="옆 판">
-          <div className="kx-side">
-            <div className="kx-side-head">
-              <span>호기 상세</span>
-              <Button label="닫기" icon="close" iconOnly kind="tertiary" size="sm" />
-            </div>
+        <Section id="K8" title="옆 판" wide>
+          <SidePane
+            left={<ReadTable />}
+            head={<span className="kx-side-title">호기 상세</span>}
+            railLabel="호기 상세"
+            folded={folded}
+            onFold={setFolded}
+            store="capa-kit-specimen-side"
+            stackMedia="(max-width: 640px)"
+            keys={SIDE_KEYS}
+          >
             <dl className="kx-pairs">
               <dt>호기</dt>
               <dd>DEMO-EQ-07</dd>
               <dt>상태</dt>
               <dd>가용</dd>
             </dl>
-          </div>
+          </SidePane>
         </Section>
 
         <Section id="K9" title="빈 칸 · 받는 중 · 못 그림 · 거부 글">
           <div className="kx-states">
-            <div className="kx-state" data-kind="empty">
-              <Icon name="inbox" />
-              <span>고른 공정에 값이 없습니다</span>
-            </div>
-            <div className="kx-state" data-kind="loading" aria-label="받는 중">
-              <span className="kx-bone" />
-              <span className="kx-bone" />
-            </div>
-            <div className="kx-state" data-kind="error">
-              <span className="kx-mark">
-                <Icon name="error" />
-              </span>
-              <span>데이터 Error</span>
-            </div>
+            <EmptyLine>고른 공정에 값이 없습니다</EmptyLine>
+            <LoadingLine />
+            <StateBox state="error" height={44} mark={{ code: 'DEMO', text: '데이터 Error', next: 'Alarm 확인 필요', dataKey: null }} />
             <p className="kx-refusal" role="alert">
               0 ~ 200 사이 수만 받습니다
             </p>
@@ -418,16 +448,32 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K12" title="팝오버 · 메뉴">
-          <div className="kx-menu" role="menu" aria-label="내려받기">
-            <span className="kx-menu-item" role="menuitem">
-              CSV
-            </span>
-            <span className="kx-menu-item" role="menuitem" data-hover="">
-              Excel(.xlsx)
-            </span>
-            <span className="kx-menu-item" role="menuitem">
-              그림(.png)
-            </span>
+          <div className="kx-pop-room">
+            <Popover open label="표 보기" icon="tune" onOpenChange={shut}>
+              <Field label="줄" value="고른 공정만" trail="expand_more" />
+            </Popover>
+            <Popover label="줄 끝 판" align="end">
+              DEMO
+            </Popover>
+            <Popover label="더 보기" icon="more_horiz" iconOnly quiet>
+              DEMO
+            </Popover>
+            <Popover label="잠긴 판" disabled>
+              DEMO
+            </Popover>
+          </div>
+          <div className="kx-pop-room">
+            <DownloadMenu
+              open
+              label="내려받기"
+              onOpenChange={shut}
+              items={[
+                { label: 'CSV', href: '#csv', file: 'demo.csv' },
+                { label: 'Excel(.xlsx)', href: '#xlsx', file: 'demo.xlsx' },
+                { label: '그림(.png)', href: '#png', file: 'demo.png' },
+              ]}
+            />
+            <Menu label="더 보기" icon="more_horiz" iconOnly quiet items={[{ label: '가상 제품 등록', icon: 'library_add', onPick: shut }]} />
           </div>
         </Section>
 

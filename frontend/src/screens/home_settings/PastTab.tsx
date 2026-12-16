@@ -6,40 +6,12 @@ import { useEffect, useState } from 'react'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Expander } from '../../ui/kit/Expander.tsx'
+import { SmallTable } from '../../ui/kit/SmallTable.tsx'
 import { pastTemplateHref, refusalText, send, type Past, type PastTable, type SettingsData } from './api.ts'
 import { Box, Button, Caption, Heading, NoticeLine, SaveRow, useNote, useSaver } from './parts.tsx'
 import { hasPastDraft, pastDraft, usePastDraft, type PendingTable } from './pending.ts'
 
 type T = Record<string, string>
-
-function PreviewTable(props: { columns: string[]; rows: (string | number | null)[][]; label: string }) {
-  return (
-    <div className="hs-table-scroll hs-table-tall">
-      <table className="hs-table" aria-label={props.label}>
-        <thead>
-          <tr>
-            {props.columns.map((column) => (
-              <th key={column}>{column}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {props.rows.map((row, index) => (
-            // oxlint-disable-next-line no-array-index-key
-            <tr key={index}>
-              {row.map((cell, at) => (
-                // oxlint-disable-next-line no-array-index-key
-                <td key={at} data-align={typeof cell === 'number' ? 'right' : undefined}>
-                  {cell === null ? '' : String(cell)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
 
 function PastTableBox(props: { data: SettingsData; table: PastTable; pending: PendingTable | undefined; open: boolean; onOpen: (name: string | null) => void }) {
   const t = props.data.texts.past as T
@@ -112,14 +84,14 @@ function PastTableBox(props: { data: SettingsData; table: PastTable; pending: Pe
       <NoticeLine notice={reader.notice} />
       {current.rows.length ? (
         readOnly ? (
-          <PreviewTable columns={current.columns} rows={current.rows} label={table.title} />
+          <SmallTable look="hs" columns={current.columns} rows={current.rows} label={table.title} />
         ) : (
           // 머리는 펼침 머리 한 벌(ui/ExpanderHead — 지금 st.expander(icon=preview): 아이콘만 · 마우스를 올리면 세모, 33px · 바탕 없음).
           // 팝업을 닫으면 본문이 걷혀 다시 열면 접힌 채다(지금 키 단 st.expander 도 팝업을 다시 열면 접힘 — 두 앱 장면 w10-scr-b exp).
           // 몸 칸 하나 — 펼침 한 벌(.capa-exp > .capa-exp-head + *)의 위 가름줄 · 안쪽 1rem 이 테를 두른 표 상자가 아니라 몸에 든다
           // (지금 st.expander 몸 안 st.dataframe(height=240) — 머리 아래 → 표 15 · 옆 14).
           <Expander look="hs" icon="preview" label={`현재 ${current.rows.length.toLocaleString('ko-KR')}행 확인`} open={expanded} onToggle={setExpanded}>
-            <PreviewTable columns={current.columns} rows={current.rows} label={table.title} />
+            <SmallTable look="hs" columns={current.columns} rows={current.rows} label={table.title} />
           </Expander>
         )
       ) : null}

@@ -20,6 +20,7 @@ import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { RailFrame } from '../../ui/SectionRail.tsx'
 import { SECTIONS, staticRail } from './rail.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'static_capa'
 const TITLE = 'Static Capa'
@@ -82,7 +83,7 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }
           fitColumn={PROCESS_FIT}
         />
       ) : null}
-      {empty ? <p className="capa-empty-line">{empty}</p> : null}
+      {empty ? <EmptyLine look="line">{empty}</EmptyLine> : null}
     </section>
   )
 }
@@ -130,7 +131,7 @@ export default function StaticCapa() {
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
         <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
-      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {error?.line ? <EmptyLine look="line">{error.line}</EmptyLine> : null}
       {data && !error ? SECTIONS.map((section) => <ResultBox key={section} data={data} section={section} />) : null}
     </div>
     </RailFrame>

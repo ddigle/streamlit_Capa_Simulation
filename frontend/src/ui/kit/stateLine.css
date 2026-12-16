@@ -1,0 +1,24 @@
+/* 공용 상태 줄 규격 겉(K9 — docs/react/kit/k09-state-box.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. */
+.kit-empty {
+  margin: 0;
+  color: var(--t-text-2);
+  font-size: var(--t-type-body-size);
+  line-height: var(--t-type-body-lh);
+}
+/* 뼈대 — 새로 생길 열의 뼈대(styles/screens.css capa-skeleton-bar)와 같은 굵기 · 색, 움직임 없음. */
+.kit-loading {
+  --c-loading-max-w: 360px;
+  display: grid;
+  align-content: start;
+  gap: var(--t-sp-3);
+  max-width: var(--c-loading-max-w);
+  padding: var(--t-sp-3) 0;
+}
+.kit-bone {
+  height: var(--t-sp-3);
+  border-radius: var(--t-radius-pill);
+  background: var(--t-border-subtle);
+}
+.kit-bone:last-child {
+  width: 60%;
+}

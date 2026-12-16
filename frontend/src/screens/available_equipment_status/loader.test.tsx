@@ -2,7 +2,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screenValues } from '../../state/screenValues.ts'
-import { Loader, popoverShift, type LoadBody } from './Loader.tsx'
+import { popoverShift } from '../../grid/core/equip/place.ts'
+import { Loader, type LoadBody } from './Loader.tsx'
 import { decodeCodes, loaderFit, loaderModel, matchConditions, matchNames, resolvePicks } from './loaderModel.ts'
 import type { LoaderPayload } from './masterTypes.ts'
 

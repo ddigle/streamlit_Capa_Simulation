@@ -5,6 +5,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Help } from '../../ui/Tip.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
+import { SmallTable } from '../../ui/kit/SmallTable.tsx'
 import {
   pasteTable,
   registerVirtual,
@@ -230,26 +231,7 @@ export function VirtualProductDialog(props: {
       {options?.registered ? (
         <>
           <p className="capa-st-strong">{texts.virtualRegistered}</p>
-          <div className="capa-st-mini-table">
-            <table>
-              <thead>
-                <tr>
-                  {options.registered.columns.map((column) => (
-                    <th key={column}>{column}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {options.registered.rows.map((row, index) => (
-                  <tr key={index}>
-                    {row.map((cell, column) => (
-                      <td key={column}>{cell ?? ''}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <SmallTable look="st" columns={options.registered.columns} rows={options.registered.rows} />
         </>
       ) : null}
     </Dialog>

@@ -49,6 +49,7 @@ import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
 import { KpiCard, type KpiCompare, type KpiVerdict } from '../../ui/KpiCard.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'constraint_simulation'
 const TITLE = '제약 시뮬레이션'
@@ -407,7 +408,7 @@ export default function ConstraintSimulation() {
       {error?.mark ? (
         <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
-      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {error?.line ? <EmptyLine look="line">{error.line}</EmptyLine> : null}
       {empty ? <Caption text={empty.items[0] ?? ''} help={empty.help ?? null} className="cs-empty" /> : null}
       {note ? <Caption text={note.items[0] ?? ''} className="cs-empty" /> : null}
       {kpis.length ? (

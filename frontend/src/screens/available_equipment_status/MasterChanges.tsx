@@ -10,6 +10,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { MT, SCOPE_SHORT, type ChangesPayload, type FlashKind, type LoadLatest } from './masterTypes.ts'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
@@ -76,7 +77,7 @@ export function MasterChanges(props: {
             </div>
           ) : null}
           {!changes.units.length && !changes.others ? (
-            <p className="eqm-side-empty">{changes.errors.length ? '고친 값은 없고 고칠 칸이 있습니다.' : '아직 고친 것이 없습니다.'}</p>
+            <EmptyLine look="side">{changes.errors.length ? '고친 값은 없고 고칠 칸이 있습니다.' : '아직 고친 것이 없습니다.'}</EmptyLine>
           ) : (
             <div className="eqm-changes">
               {changes.units.map((unit) => (
@@ -115,7 +116,7 @@ export function MasterChanges(props: {
                   ))}
                 </div>
               ))}
-              {changes.moreLines ? <p className="eqm-side-empty">외 {changes.moreLines.toLocaleString()}칸</p> : null}
+              {changes.moreLines ? <EmptyLine look="side">외 {changes.moreLines.toLocaleString()}칸</EmptyLine> : null}
               {changes.others ? <div className="eqm-sec">{changes.others}</div> : null}
             </div>
           )}

@@ -10,6 +10,8 @@
   수가 같다.
 - 머리 문서의 `kit/` 링크는 모두 있는 파일을 가리키고, 2장 색인 표는 하위 문서를 모두 · 한
   번씩 잇는다(링크 글은 그 갈래 이름 「K<n> 」 으로 시작).
+- 옮길 것이 남은 갈래(하위 문서에 「③ 남음」)는 2장 표의 지금 단계도 「③ 남음」 이고, 여러 갈래가 선
+  줄은 남은 갈래 번호를 적는다. 남은 것이 없는데 「③ 남음」 으로 두지도 않는다.
 - 하위 문서마다 첫 줄이 제 갈래 머리 「# K<n> 」 이고, 머리 문서 가리킴 줄(제 갈래 번호)이 있으며,
   그 아래 몸이 비지 않는다.
 """
@@ -69,6 +71,23 @@ def test_the_index_links_every_subdoc_once_and_only_files_that_exist() -> None:
     for label, target in index:
         number = next(n for n, t in expected.items() if t == target)
         assert label.startswith(f"K{number} "), (label, target)
+
+
+def test_the_index_stage_says_what_the_subdocs_still_have_to_move() -> None:
+    by_target = {f"kit/{path.name}": number for number, path in _subdocs().items()}
+    bodies = {number: path.read_text(encoding="utf-8") for number, path in _subdocs().items()}
+    left = "③ 남음"
+    assert any(left in body for body in bodies.values()), "남은 갈래가 없으면 이 시험을 걷는다"
+    for row in _chapter(KIT.read_text(encoding="utf-8"), 2).splitlines():
+        numbers = [by_target[target] for _, target in LINK.findall(row) if target in by_target]
+        if not numbers:
+            continue
+        stage = row.rstrip(" |").rsplit(" | ", 1)[1]
+        remaining = [number for number in numbers if left in bodies[number]]
+        assert bool(remaining) == (left in stage), (numbers, remaining, stage)
+        if len(numbers) > 1 and remaining:
+            named = [number for number in numbers if re.search(rf"\bK{number}\b", stage)]
+            assert named == remaining, (remaining, stage)
 
 
 def test_each_subdoc_has_its_branch_head_the_pointer_and_a_body() -> None:

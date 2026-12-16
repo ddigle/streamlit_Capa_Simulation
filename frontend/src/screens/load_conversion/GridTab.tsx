@@ -12,7 +12,7 @@ import { HideColumnsButton, useHiddenColumns } from '../../grid/view/HideColumns
 import { GridServerError, postScreen } from '../../grid/model/server.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
+import { Tipped } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import {
   applyGrid,
@@ -33,10 +33,11 @@ import {
   uncountedDemand,
 } from './api.ts'
 import { PasteDialog, useForgetOnHide, VirtualProductDialog } from './dialogs.tsx'
+import { Menu } from '../../ui/kit/Menu.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { newMonthColumns } from '../../ui/newColumns.ts'
 import { staleMark } from '../../ui/stale.ts'
-import { usePopoverDismiss } from '../../ui/modal.ts'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 type Loaded = { store: GridStore; sender: OpSender; draftId: string; stamp: string }
 type GridStop = NonNullable<GridReply['stopMark']> | { failed: string }
@@ -97,13 +98,6 @@ export function GridTab(props: {
   const [lockedCsv, setLockedCsv] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'paste' | 'virtual' | null>(null)
   const [menu, setMenu] = useState(false)
-  // 「···」 단추 풍선(지금 st.popover(help=MORE_HELP)) — 공용 풍선 부품(마우스 1초 · 초점 0.8초 · Esc 닫힘).
-  const moreTip = useTip('center')
-  // 「⋯」 팝오버 — 바깥 누름 · Esc 로 닫고 Esc 면 연 단추로(공용 팝오버 손잡이 — shell-17).
-  const moreBox = useRef<HTMLDivElement>(null)
-  const moreToggle = useRef<HTMLButtonElement>(null)
-  const closeMore = useCallback(() => setMenu(false), [])
-  usePopoverDismiss(menu, closeMore, moreBox, moreToggle)
   const [busy, setBusy] = useState(false)
   const [counting, setCounting] = useState(false)
   const seen = useRef<string | null>(null)
@@ -299,7 +293,7 @@ export function GridTab(props: {
             // 상태 그릇의 못 그림 상태 — 마크 둘이 그 표 상자 높이 그릇 안에 선다(수율 표가 서지 못할 때 — 아래 자리가 표가 설 때와 같다).
             <StateBox state="error" height={GRID_HEIGHT} dataKey={`${prefix}_state`} mark={{ code: 'ST-20', text: stopped.mark, next: stopped.next, dataKey: null }} />
           ) : (
-            <p className="capa-empty-line">{stopped.line}</p>
+            <EmptyLine look="line">{stopped.line}</EmptyLine>
           )
         ) : (
           <div ref={actionRow} className="capa-plan-action-row" data-key={`${prefix}_action_row`}>
@@ -325,41 +319,18 @@ export function GridTab(props: {
               {texts.paste.label}
             </button>
             {table === PLAN ? (
-              <div className="capa-st-popover" ref={moreBox}>
-                {/* 지금 st.popover("", icon=more_horiz) — 아이콘 뒤 펼침 세모(열면 expand_less)가 붙는 팝오버 단추(공용 .capa-popover-toggle 자리). */}
-                <button
-                  ref={moreToggle}
-                  type="button"
-                  className="capa-button capa-popover-toggle"
-                  aria-label={texts.more.help}
-                  aria-describedby={texts.more.help ? moreTip.id : undefined}
-                  aria-expanded={menu}
-                  data-key="pkg_plan_more"
-                  onClick={() => setMenu(!menu)}
-                  {...(texts.more.help ? moreTip.handlers : {})}
-                >
-                  <Icon name={texts.more.icon} />
-                  <Icon name={menu ? 'expand_less' : 'expand_more'} />
-                </button>
-                {texts.more.help ? <TipBubble tip={moreTip} text={texts.more.help} /> : null}
-                {menu ? (
-                  <div className="capa-st-popover-body" role="menu">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="capa-button capa-button-stretch"
-                      data-key="open_virtual_product"
-                      onClick={() => {
-                        setMenu(false)
-                        setDialog('virtual')
-                      }}
-                    >
-                      <Icon name={texts.virtual.icon} />
-                      {texts.virtual.label}
-                    </button>
-                  </div>
-                ) : null}
-              </div>
+              // 지금 st.popover("", icon=more_horiz, help=MORE_HELP) — 그림만 단추 뒤 ▾, 이름은 풍선(공용 메뉴 옛 겉 plan).
+              <Menu
+                look="plan"
+                label={texts.more.help}
+                icon={texts.more.icon}
+                iconOnly
+                help={texts.more.help}
+                name="pkg_plan_more"
+                open={menu}
+                onOpenChange={setMenu}
+                items={[{ label: texts.virtual.label, icon: texts.virtual.icon, name: 'open_virtual_product', onPick: () => setDialog('virtual') }]}
+              />
             ) : null}
             {loaded ? <HideColumnsButton store={loaded.store} texts={loaded.store.shell.texts ?? null} columns={columns} dataKey={`${prefix}_hide_cols`} /> : null}
             {pending ? (

@@ -13,6 +13,7 @@ import { send } from './api.ts'
 import { DATE_PLACEHOLDER, MT, SCOPE_LABELS, type MasterColumn, type NewDraft, type NewUnitPayload } from './masterTypes.ts'
 import './card.css'
 import { GridTip } from './GridTip.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 type Tier = 'required' | 'calc' | 'map'
 
@@ -96,7 +97,7 @@ export function NewUnit(props: {
         </div>
       </div>
       {locked ? (
-        <p className="eqm-side-empty">{locked}</p>
+        <EmptyLine look="side">{locked}</EmptyLine>
       ) : (
         <>
           <div className="eqm-check" aria-live="polite">

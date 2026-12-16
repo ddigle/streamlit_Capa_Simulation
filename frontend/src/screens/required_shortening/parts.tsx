@@ -1,7 +1,7 @@
 // Purpose: 필요 단축 일정 그리는 부품 — 지금 화면이 파이썬으로 짓던 HTML 조각(KPI · LOB 요약 · 공정 카드 · 호기 줄 · 누적 진척 띠)을 같은 모습의 부품으로 다시 지은 판(나중 물음 L29 권장 「첫 판부터 부품」).
 // 수 · 글 · 자리 백분율은 모두 서버 값이고(결정 4)
 // 부품은 그리기만 한다. 색은 상태 이름 → 토큰 변수(shortening.css)라 테마를 바꿔도 다시 묻지 않는다.
-import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
 import { Chip as KitChip } from '../../ui/kit/Chip.tsx'
@@ -9,12 +9,12 @@ import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
 import { Sparkline } from '../../ui/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
-import { usePopoverDismiss } from '../../ui/modal.ts'
-import { usePanelPlace } from '../../ui/popoverPlace.ts'
+import { Popover as KitPopover } from '../../ui/kit/Popover.tsx'
 import { usePageHead } from '../../ui/pageHead.ts'
 import { TipBubble, Tipped, useTip } from '../../ui/Tip.tsx'
 import { SCROLL_X_ATTR } from '../../ui/sharedScrollX.ts'
 import type { CardView, Cell, Chip, GridRow, LobCell, Strip, UnitRow, Units } from './api.ts'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 /** 같은 달 칸 폭으로 그린 달 표 무리(계획 · LOB 요약 · 공정 카드) — 한 표를 가로로 굴리면 다른 표도 같은 달에 선다(D3-Q3 가 ·
  *  ui/sharedScrollX). 호기 일정 줄(날짜 축)은 축이 달라 이 무리에 넣지 않는다. */
@@ -219,7 +219,7 @@ export function UnitsView(props: { units: Units }) {
   if (units.empty) {
     return (
       <div className="shk-units">
-        <div className="shk-empty">{units.empty}</div>
+        <EmptyLine look="board">{units.empty}</EmptyLine>
       </div>
     )
   }
@@ -442,48 +442,18 @@ export function Expander(props: {
   return <KitExpander look="shk" {...rest} label={title} />
 }
 
-/** 팝오버(지금 st.popover) — 테 두른 단추를 누르면 밑으로 판이 펴진다. 바깥을 누르거나 Esc 면 닫힌다. */
+/** 팝오버(지금 st.popover) — 공용 팝오버(ui/kit/Popover) 옛 겉 shk. `wide` 는 단추가 줄을 채우는 고르기 칸, `title` 은 단추 풍선. */
 export function Popover(props: {
-  label: ReactNode
+  label: string | undefined
   icon?: string
   name: string
   wide?: boolean
   title?: string | undefined
   children: (close: () => void) => ReactNode
 }) {
-  const [open, setOpen] = useState(false)
-  const panelId = useId()
-  const box = useRef<HTMLDivElement>(null)
-  const toggle = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  // 단추 풍선(지금 st.popover(help=)) — 공용 풍선 부품(Streamlit 풍선 모습 · 마우스 1초 · Esc 닫힘).
-  const tip = useTip('center')
-  const close = useCallback(() => setOpen(false), [])
-  // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — 공용 팝오버 거동 ui/modal.ts).
-  usePopoverDismiss(open, close, box, toggle)
-  usePanelPlace(open, panel, toggle)
   return (
-    <div ref={box} className={props.wide ? 'shk-popover shk-popover-wide' : 'shk-popover'} data-key={props.name}>
-      <button
-        ref={toggle}
-        type="button"
-        className="capa-button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        aria-describedby={props.title ? tip.id : undefined}
-        onClick={() => setOpen(!open)}
-        {...(props.title ? tip.handlers : {})}
-      >
-        <Icon name={props.icon} />
-        <span>{props.label}</span>
-        <Icon name={open ? 'expand_less' : 'expand_more'} />
-      </button>
-      {props.title ? <TipBubble tip={tip} text={props.title} /> : null}
-      {open ? (
-        <div ref={panel} className="shk-popover-panel" id={panelId}>
-          {props.children(() => setOpen(false))}
-        </div>
-      ) : null}
-    </div>
+    <KitPopover look="shk" label={props.label ?? ''} icon={props.icon} name={props.name} wide={props.wide} help={props.title}>
+      {props.children}
+    </KitPopover>
   )
 }

@@ -17,6 +17,7 @@ import {
 import { csvField } from '../text/excelCsv.ts'
 import { Segmented } from '../ui/kit/Segmented.tsx'
 import { fill } from './PageTabs.tsx'
+import { SmallTable } from '../ui/kit/SmallTable.tsx'
 
 /** 알림에 딸린 표의 CSV — 머리 줄 + 행(원본 값). 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 감싼다(지금 alert_center `tableCsv` — BOM 은
  *  내려받을 때 붙인다). 글 칸의 수식 꼴은 앞에 `'`(text/excelCsv — 내려받는 CSV 의 Excel 지킴). */
@@ -225,38 +226,17 @@ function TableBox(props: { table: AlertTable; texts: Record<string, string> }) {
           </button>
         ) : null}
       </div>
-      {/* 표 칸 굴림 상자는 키보드로도 굴린다(지금 tscroll tabIndex 0). */}
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className="capa-alarm-tscroll" tabIndex={0}>
-        <table>
-          <thead>
-            <tr>
-              {table.columns.map((column) => {
-                const help = Object.prototype.hasOwnProperty.call(helps, column) ? String(helps[column]) : ''
-                return (
-                  <th key={column} className={help ? 'is-hint' : undefined} title={help || undefined}>
-                    {column}
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((values, index) => (
-              <tr key={index}>
-                {table.columns.map((column, cellIndex) => {
-                  const value = Array.isArray(values) ? values[cellIndex] : null
-                  return (
-                    <td key={column} className={typeof value === 'number' ? 'is-num' : undefined}>
-                      {tableCell(table, column, value)}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {/* 굴림 상자는 키보드로도 굴린다(지금 tscroll tabIndex 0). */}
+      <SmallTable
+        look="alarm"
+        columns={table.columns.map((name) => ({ name, help: Object.prototype.hasOwnProperty.call(helps, name) ? String(helps[name]) : undefined }))}
+        rows={table.rows.map((values) =>
+          table.columns.map((column, index) => {
+            const value = Array.isArray(values) ? values[index] : null
+            return { text: tableCell(table, column, value), num: typeof value === 'number' }
+          }),
+        )}
+      />
     </div>
   )
 }

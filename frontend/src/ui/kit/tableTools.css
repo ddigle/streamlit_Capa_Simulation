@@ -1,0 +1,8 @@
+/* 공용 표 도구 막대 규격 겉(K2 · K3 — docs/react/kit/k02-edit-grid.md) — 작업 줄 오른쪽 끝에 선 그림 단추 묶음. 범위 [data-kit-theme] 안의 바탕
+   토큰(--t-*)만 읽는다. 표에 올리면 뜨는 옛 겉은 styles/screens.css 가 그린다(옮기는 동안만). */
+.kit-tools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--t-sp-1);
+}

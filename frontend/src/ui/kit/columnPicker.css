@@ -1,0 +1,94 @@
+/* 공용 칸 보이기 · 숨기기 규격 겉(K2 · K3) — 판은 창에 고정해 단추 오른쪽 끝 아래에 선다(자리는 ColumnPicker 가 잰다). 범위 [data-kit-theme] 안의
+   바탕 토큰(--t-*)만 읽는다. 옛 겉(capa-table-pick-…)은 styles/screens.css 가 그린다(옮기는 동안만). */
+.kit-pick {
+  position: relative;
+  display: inline-flex;
+}
+.kit-pick-menu {
+  --c-pick-layer: 61;
+  --c-pick-max-h: 300px;
+  position: fixed;
+  z-index: var(--c-pick-layer);
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: var(--t-menu-radius);
+  background: var(--t-menu-bg);
+  color: var(--t-text);
+  box-shadow: var(--t-menu-shadow);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+}
+.kit-pick-list {
+  max-height: var(--c-pick-max-h);
+  overflow: auto;
+  padding: var(--t-sp-1) 0;
+}
+.kit-pick-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--t-sp-3);
+  height: var(--t-control-h-sm);
+  padding: 0 var(--t-field-pad-x);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-pick-row:hover {
+  background: var(--t-layer-hover);
+}
+.kit-pick-row[data-locked] {
+  color: var(--t-text-3);
+  cursor: not-allowed;
+}
+.kit-pick-input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: 0;
+  opacity: 0;
+}
+.kit-pick-box {
+  --c-pick-box: 16px;
+  --c-pick-mark: 9px;
+  --c-pick-stroke: 2.5px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--c-pick-box);
+  height: var(--c-pick-box);
+  border: var(--t-border-w) solid var(--t-border-strong);
+  border-radius: var(--t-radius-sm);
+  background: var(--t-field);
+}
+.kit-pick-box[data-on] {
+  border-color: var(--t-brand);
+  background: var(--t-brand);
+}
+.kit-pick-box svg {
+  width: var(--c-pick-mark);
+  height: var(--c-pick-mark);
+  overflow: visible;
+  fill: none;
+  stroke: var(--t-text-on-brand);
+  stroke-width: var(--c-pick-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.kit-pick-input:focus-visible + .kit-pick-box {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+.kit-pick-rule {
+  height: var(--t-border-w);
+  margin: var(--t-sp-2);
+  border: 0;
+  background: var(--t-border-subtle);
+}

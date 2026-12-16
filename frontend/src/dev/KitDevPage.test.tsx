@@ -1,4 +1,4 @@
-// Purpose: 시험 — 공통 부품 견본 /_dev/kit 의 팝업 · 확인창 · 붙여넣기 창은 실제 공용 부품(ui/kit)이 제자리에 열린 채 그린 것이고(모달 아님), 크기 단계 · 종류를 모두 싣고, 작은 부품 갈래(고르기 · 탭 · 펼침 · 칩 · 배지)도 공용 부품 그대로 모든 변형을 그린다(규격 N8).
+// Purpose: 시험 — 공통 부품 견본 /_dev/kit 의 팝업 · 확인창 · 붙여넣기 창은 실제 공용 부품(ui/kit)이 제자리에 열린 채 그린 것이고(모달 아님), 크기 단계 · 종류를 모두 싣는다. 작은 부품(고르기 · 탭 · 펼침 · 칩 · 배지) · 표 막대 · 작은 표 · 옆 판 · 상태 · 팝오버 · 메뉴도 부품 그대로 모든 변형을 그린다(규격 N8).
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import KitDevPage from './KitDevPage.tsx'
@@ -48,5 +48,20 @@ describe('공통 부품 견본 — 작은 부품 갈래', () => {
     expect(seen('.kit-badge').map((node) => node.dataset.tone)).toEqual(['neutral', 'warning', 'shortage', 'secure'])
     // 견본 짜임으로 남은 조각이 없다.
     expect(seen('.kx-seg, .kx-toggle, .kx-tabs, .kx-exp, .kx-chip, .kx-badge')).toEqual([])
+  })
+})
+
+describe('공통 부품 견본 — 표 막대 · 작은 표 · 옆 판 · 상태 · 팝오버 · 메뉴', () => {
+  it('지은 갈래는 공용 부품 그대로 규격 겉으로 선다(견본 짜임으로 흉내 내지 않는다)', () => {
+    render(<KitDevPage />)
+    const section = (id: string) => document.getElementById(`kx-${id}`)?.closest('section') as HTMLElement
+    // 편집 표 막대 — 줄 더하기부터, 읽기 표 막대 — 칸 보이기부터.
+    const tools = (id: string) => [...(section(id).querySelector('.kit-tools')?.querySelectorAll('button') ?? [])].map((button) => button.getAttribute('aria-label'))
+    expect(tools('K2')).toEqual(['줄 더하기', '칸 보이기 · 숨기기', 'CSV 내려받기', '찾기', '전체 화면'])
+    expect(tools('K3')).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기', '전체 화면'])
+    expect([...section('K3').querySelectorAll<HTMLElement>('.kit-table')].map((box) => box.dataset.row)).toEqual(['compact', 'regular', 'relaxed'])
+    expect(section('K8').querySelector('.capa-side-frame .capa-side-grip')).not.toBeNull()
+    expect(['.kit-empty', '.kit-loading', '.capa-state-box[data-state=error]'].map((name) => section('K9').querySelectorAll(name).length)).toEqual([1, 1, 1])
+    expect([section('K12').querySelectorAll('.kit-pop').length, section('K12').querySelectorAll('[role=menu] [role=menuitem]').length]).toEqual([6, 3])
   })
 })

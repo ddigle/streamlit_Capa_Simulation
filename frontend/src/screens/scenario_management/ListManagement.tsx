@@ -6,6 +6,7 @@ import type { ListDraft, ListView, ListBlock, RevisionsBlock, ScenarioView } fro
 import type { Cell } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { SideGrip } from '../../ui/SidePane.tsx'
 import { Caption, Segmented } from '../../ui/stlike/stlike.tsx'
 import { block, SCREEN } from './common.ts'
 import { ListGrid, moveBefore } from './ListGrid.tsx'
@@ -107,25 +108,13 @@ export function ListManagement(props: {
     setDraft({ ...draft, order, order_base: draft.order_base ?? list.ids })
   }
 
-  const startDrag = (event: React.PointerEvent<HTMLButtonElement>) => {
-    const box = frame.current?.getBoundingClientRect()
-    if (!box) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    const onMove = (moveEvent: PointerEvent) => {
-      const next = Math.min(0.75, Math.max(leftFloorAt(frame.current), (moveEvent.clientX - box.left) / box.width))
-      setShare(next)
+  /** 왼쪽 몫을 이 브라우저에 기억한다(끌기를 놓을 때 · ← → 한 걸음마다). */
+  const keepShare = () => {
+    try {
+      window.localStorage.setItem(SPLIT_KEY, String(shareRef.current))
+    } catch {
+      // 막힌 저장소 — 이 문서 동안만 남는다.
     }
-    const onUp = () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      try {
-        window.localStorage.setItem(SPLIT_KEY, String(shareRef.current))
-      } catch {
-        // 막힌 저장소 — 이 문서 동안만 남는다.
-      }
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
   }
 
   return (
@@ -165,18 +154,16 @@ export function ListManagement(props: {
         )}
       </div>
       <div className="smg-splitter">
-        <button
-          type="button"
+        <SideGrip
           className="smg-splitter-grip"
-          aria-label="칸막이 — 끌거나 ← → 로 폭 바꾸기"
-          onPointerDown={startDrag}
-          onKeyDown={(event) => {
+          frame={frame}
+          onDrag={(clientX, rect) => setShare(Math.min(0.75, Math.max(leftFloorAt(frame.current), (clientX - rect.left) / rect.width)))}
+          onStep={(dir) => {
             // 그려진 몫(상한 폭 하한까지) 에서 한 걸음 — 보이지 않는 걸음이 없게.
             const low = leftFloorAt(frame.current)
-            const at = Math.max(low, leftShare)
-            if (event.key === 'ArrowLeft') setShare(Math.max(low, at - 0.02))
-            if (event.key === 'ArrowRight') setShare(Math.min(0.75, at + 0.02))
+            setShare(Math.min(0.75, Math.max(low, Math.max(low, leftShare) + dir * 0.02)))
           }}
+          onSettle={keepShare}
         />
         <button
           type="button"

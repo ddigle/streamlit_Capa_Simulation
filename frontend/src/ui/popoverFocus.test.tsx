@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DownloadMenu } from '../screens/calculation_result/controls.tsx'
-import { Menu } from '../screens/process_capa_detail/Controls.tsx'
+import { DownloadMenu as DetailDownloads } from '../screens/process_capa_detail/Controls.tsx'
 
 afterEach(() => cleanup())
 
@@ -23,15 +23,13 @@ describe('팝오버 초점', () => {
 
   it('공정 Capa 상세 메뉴 — Esc 뒤 연 단추', () => {
     const view = render(
-      <Menu label="DEMO 메뉴" dataKey="demo_menu">
-        <button type="button">DEMO 줄</button>
-      </Menu>,
+      <DetailDownloads label="DEMO 메뉴" dataKey="demo_menu" items={[{ label: 'DEMO 줄', href: '/demo.csv', file: 'demo.csv', name: 'demo_csv' }]} />,
     )
     const toggle = view.getByRole('button', { name: /DEMO 메뉴/ })
     fireEvent.click(toggle)
-    view.getByRole('button', { name: 'DEMO 줄' }).focus()
+    view.getByRole('link', { name: 'DEMO 줄' }).focus()
     fireEvent.keyDown(window, { key: 'Escape' })
-    expect(view.queryByRole('button', { name: 'DEMO 줄' })).toBeNull()
+    expect(view.queryByRole('link', { name: 'DEMO 줄' })).toBeNull()
     expect(document.activeElement).toBe(toggle)
   })
 })

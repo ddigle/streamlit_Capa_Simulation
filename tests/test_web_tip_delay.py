@@ -150,7 +150,7 @@ def test_the_only_hand_built_tooltips_left_are_the_two_held_head_tips() -> None:
 
 # 브라우저 title 로 뜨던 풍선 자리 — 지금 앱은 Streamlit 풍선(위젯 · 단추 · 팝오버 help=)이라 공용
 # 풍선 부품으로 옮겼다(파일, 부품 함수). 그 함수 몸에 title 속성이 없고 공용 부품(TipHelp · useTip ·
-# Tipped)이나 그것을 지닌 공용 단추(ui/kit/Button — 브라우저 title 을 쓰는 옛 겉은 빼고) · 공용
+# Tipped)이나 그것을 지닌 공용 단추 · 팝오버(ui/kit — 브라우저 title 을 쓰는 옛 겉은 빼고) · 공용
 # 토글(ui/kit/Toggle)을 부른다.
 _TITLE_TIP_PARTS = (
     ("calculation_result/controls.tsx", "HelpTip"),
@@ -180,13 +180,14 @@ def _function_body(code: str, name: str) -> str:
 def test_title_tooltips_are_the_shared_tip_part(source: str, part: str) -> None:
     body = _function_body(_read(SCREENS / source), part)
     assert not re.search(r"\stitle=\{", body), f"{source} {part}"
-    look = re.search(r'<KitButton look="(\w+)"', body)
+    # 공용 단추 · 팝오버의 옛 겉 — 겉 표의 풍선 길이 공용 풍선(브라우저 title 이 아님)이다.
+    look = re.search(r'<Kit(Button|Popover) look="(\w+)"', body)
     if look is not None:
-        button = _read(SCREENS.parent / "ui" / "kit" / "Button.tsx")
-        skin = button[button.index(f"\n  {look[1]}: {{") :]
+        kit = _read(SCREENS.parent / "ui" / "kit" / f"{look[1]}.tsx")
+        skin = kit[kit.index(f"\n  {look[2]}: {{") :]
         skin = skin[: skin.index("\n  },\n")]
-        assert "useTip('center')" in button and "<TipBubble tip={tip}" in button
-        assert re.search(r"\btip: '(self|wrap)'", skin), f"{source} {part} {look[1]}"
+        assert "useTip('center')" in kit and "<TipBubble tip={tip}" in kit
+        assert re.search(r"\btip: '(self|wrap|held|open)'", skin), f"{source} {part} {look[2]}"
         return
     if "<KitToggle " in body:
         # 공용 토글은 옛 겉 모두 풍선 글을 ⓘ(공용 풍선 부품)로만 연다.

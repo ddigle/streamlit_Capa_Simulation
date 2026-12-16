@@ -8,8 +8,10 @@ import { ForeignAnswerError, LostAnswerError } from '../../api/lostAnswer.ts'
 import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { DownloadMenu as KitDownloadMenu } from '../../ui/kit/Menu.tsx'
 import { ProcessBoard } from '../../ui/kit/ProcessPicker.tsx'
 import { Radio } from '../../ui/kit/Radio.tsx'
+import { SmallTable } from '../../ui/kit/SmallTable.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
@@ -253,28 +255,12 @@ function CumulativeBody(props: CumulativeProps & { data: Cumulative }) {
               주차 기록
             </h4>
             {data.records?.length ? (
-              <div className="shk-records-wrap">
-                <table className="shk-records" data-key="shortening_cumulative_record_table">
-                  <thead>
-                    <tr>
-                      <th>주차</th>
-                      <th>단축 필요일수</th>
-                      <th>지난 기록 대비</th>
-                      <th>저장자</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.records.map((record) => (
-                      <tr key={record.week}>
-                        <td>{record.week}</td>
-                        <td>{record.daysText}</td>
-                        <td>{record.change ?? ''}</td>
-                        <td>{record.savedBy ?? ''}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <SmallTable
+                look="shk"
+                name="shortening_cumulative_record_table"
+                columns={['주차', '단축 필요일수', '지난 기록 대비', '저장자']}
+                rows={data.records.map((record) => [record.week, record.daysText, record.change, record.savedBy])}
+              />
             ) : (
               <p className="shk-caption">기록이 없습니다.</p>
             )}
@@ -571,21 +557,8 @@ export function BaselineDelete(props: { selected: { id: string; name: string }; 
 
 /** 「내려받기 ▾」(지금 render_download_menu — CSV 들 · 「진척 보고」) — 항목을 눌러 받아도 판은 열린 채다(지금 st.popover 안 st.download_button). */
 export function Downloads(props: { label: string; items: { key: string; label: string; fileName: string; href: string }[] }) {
-  return (
-    <Popover label={props.label} icon="download" name="equipment_shortening_downloads">
-      {() => (
-        <>
-          {props.items.map((item) => (
-            <a key={item.key} className="shk-menu-item" href={item.href} download={item.fileName} data-key={item.key}>
-              {/* 항목 그림은 파일 종류와 상관없이 내려받기 — 지금 앱 · 다른 「내려받기 ▾」 메뉴와 같은 꼴(보드 D7-LOOK ③). */}
-              <Icon name="download" />
-              {item.label}
-            </a>
-          ))}
-        </>
-      )}
-    </Popover>
-  )
+  const items = props.items.map((item) => ({ label: item.label, href: item.href, file: item.fileName, name: item.key }))
+  return <KitDownloadMenu look="shk" label={props.label} name="equipment_shortening_downloads" items={items} />
 }
 
 /** 공정 고르기 칸(필요 단축 일정 · 표준 목표 조건 카드) — 한 줄 값 칸(처음 고른 공정 + 「외 n개」)을 누르면 공용 공정 고르기 판이 펴진다. 고른 차례를

@@ -17,6 +17,7 @@ import { PLAN, SCREEN, YIELD, isNoOfficial, useNoRevisionView, useWorkspace, typ
 import { ConversionTab } from './ConversionTab.tsx'
 import { GridTab } from './GridTab.tsx'
 import './load_conversion.css'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const TAB_IDS = ['conversion', 'plan', 'yield'] as const
 type TabId = (typeof TAB_IDS)[number]
@@ -38,7 +39,7 @@ function NoRevisionPlace(props: { blocks: Blocks; title: string }) {
   return error.mark ? (
     <DataErrorMark code={error.code} text={error.mark} next={error.next} dataKey={null} />
   ) : error.line ? (
-    <p className="capa-empty-line">{error.line}</p>
+    <EmptyLine look="line">{error.line}</EmptyLine>
   ) : null
 }
 

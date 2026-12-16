@@ -11,6 +11,8 @@ import { send } from './api.ts'
 import { lockOf } from './MasterGrid.tsx'
 import { DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type DetailPayload, type DetailUnit, type MasterColumn } from './masterTypes.ts'
 import './card.css'
+import { SmallTable } from '../../ui/kit/SmallTable.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
@@ -35,9 +37,9 @@ export function UnitDetail(props: {
   if (!rowId || (data && !data.unit)) {
     return (
       <div className="eqm-side-card" data-testid="equipment_detail_empty_card">
-        <p className="eqm-side-empty" title={MT.noUnitTip} data-testid="equipment_detail_empty">
+        <EmptyLine look="side" title={MT.noUnitTip} testId="equipment_detail_empty">
           {MT.noUnit}
-        </p>
+        </EmptyLine>
       </div>
     )
   }
@@ -107,24 +109,7 @@ function DetailBody(props: { data: DetailPayload; unit: DetailUnit; onOps: Ops; 
           </span>
         </h4>
         {unit.downtime.length ? (
-          <table className="eqm-mini">
-            <thead>
-              <tr>
-                {['유형', '시작일', '종료일', '상세사유'].map((label) => (
-                  <th key={label}>{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {unit.downtime.map((line, index) => (
-                <tr key={index}>
-                  {line.map((value, at) => (
-                    <td key={at}>{value}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <SmallTable look="mini" columns={['유형', '시작일', '종료일', '상세사유']} rows={unit.downtime} />
         ) : (
           <span className="eqm-muted">{MT.none}</span>
         )}

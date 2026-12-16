@@ -38,6 +38,7 @@ import {
 import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
 import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'calculation_result'
 const CARD = 'calculation_result'
@@ -91,7 +92,7 @@ function ErrorMark(props: { error: ErrorBlock }) {
         // 자리에는 마크만 — 글은 ST-20 알림(알림창 · Alarm)으로만 간다(지금 data_error_mark).
         <DataErrorMark code={props.error.code} text={props.error.mark} next={props.error.next} />
       ) : null}
-      {props.error.line ? <p className="capa-empty-line">{props.error.line}</p> : null}
+      {props.error.line ? <EmptyLine look="line">{props.error.line}</EmptyLine> : null}
     </>
   )
 }
@@ -195,12 +196,12 @@ function Heatmap(props: { source: Source; processes: string[]; label: string; op
   if (held.figure) return <PlotlyFigure figure={held.figure} stale={held.stale} problem={failure} label={props.label} />
   if (failure) {
     return (
-      <p className="capa-empty-line" role="alert">
+      <EmptyLine look="line" alert>
         {failure}
-      </p>
+      </EmptyLine>
     )
   }
-  return empty ? <p className="capa-empty-line">{empty}</p> : null
+  return empty ? <EmptyLine look="line">{empty}</EmptyLine> : null
 }
 
 export default function CalculationResult() {
@@ -369,7 +370,7 @@ export default function CalculationResult() {
       <section className="calc-body" role="tabpanel" aria-label={label} aria-busy={query.isFetching || undefined} data-stale={staleMark(query) && 'parts'}>
         {error ? <ErrorMark error={error} /> : null}
         <Lists lists={lists} source={source} csvLabel={texts?.csv} />
-        {stepEmpty ? <p className="capa-empty-line">{stepEmpty}</p> : null}
+        {stepEmpty ? <EmptyLine look="line">{stepEmpty}</EmptyLine> : null}
         {heading && texts ? (
           <HeadingRow
             heading={heading}
@@ -382,7 +383,7 @@ export default function CalculationResult() {
           />
         ) : null}
         {table ? <MonthTable screen={SCREEN} name={`${tab}_monthly_table`} table={table} /> : null}
-        {tableEmpty ? <p className="capa-empty-line">{tableEmpty}</p> : null}
+        {tableEmpty ? <EmptyLine look="line">{tableEmpty}</EmptyLine> : null}
         {heatmapBox && texts ? (
           <Expander name="securement_heatmap_expander" label={texts.heatmap} open={heatmapOpen} onToggle={setHeatmapOpen}>
             <Heatmap source={source} processes={heatmapBox.processes} label={heatmapBox.items[0] ?? ''} open={heatmapOpen} />

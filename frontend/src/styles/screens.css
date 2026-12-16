@@ -562,6 +562,18 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   right: auto;
   margin: 8px 8px 0 auto;
 }
+/* 지금 결과 칸을 덮을 때만 비키는 자리(FindBox stepAside) — 왼쪽 위, 거기도 덮으면 그 줄 아래. 아래는 transform 이라 쉬는 자리 top 은 그대로다. */
+.capa-find[data-place='left'] {
+  right: auto;
+  left: 8px;
+}
+.capa-find-rail[data-stick] > .capa-find[data-place='left'] {
+  left: auto;
+  margin: 8px auto 0 8px;
+}
+.capa-find[data-place='below'] {
+  transform: translateY(var(--capa-find-drop));
+}
 .capa-find-inner {
   display: flex;
 }

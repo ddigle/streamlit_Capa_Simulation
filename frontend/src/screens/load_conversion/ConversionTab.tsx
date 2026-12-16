@@ -25,6 +25,7 @@ import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help } from '../../ui/Tip.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import '../../ui/pageHead.css'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const MONTH_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
 
@@ -197,7 +198,7 @@ export function ConversionTab(props: { ws: WsSummary; period: Period; texts: Scr
         // 자리에는 마크만 — 오류 글은 ST-20 알림으로만 간다(지금 render_data_error · place_html).
         <DataErrorMark code={error.code} text={error.mark} next={error.next} dataKey={null} />
       ) : null}
-      {error?.line ? <p className="capa-empty-line">{error.line}</p> : null}
+      {error?.line ? <EmptyLine look="line">{error.line}</EmptyLine> : null}
       {heading ? (
         <div className="capa-st-container capa-plan-table-box" data-key="conversion_table_box">
           <div className="capa-plan-heading">

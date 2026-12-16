@@ -5,6 +5,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
 import { Expander } from '../../ui/kit/Expander.tsx'
 import { Help, linkHref } from './parts.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 export type Tone = 'accent' | 'increase' | 'muted' | 'text'
 export type ProgressSummary = {
@@ -167,7 +168,7 @@ function ProgressUnitsView(props: { units: ProgressUnits }) {
   if (units.empty) {
     return (
       <div className="shk-units">
-        <div className="shk-empty">{units.empty}</div>
+        <EmptyLine look="board">{units.empty}</EmptyLine>
       </div>
     )
   }

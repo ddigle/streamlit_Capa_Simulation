@@ -64,6 +64,7 @@ import { DEFAULT_UPEH, UPEH_NAME, UPEH_SCREEN, type Upeh } from '../process_capa
 import './shortening.css'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'required_shortening'
 const TITLE = '필요 단축 일정'
@@ -323,7 +324,7 @@ export default function RequiredShortening() {
       {stop ? (
         <div className="shk-toolbar">
           {/* 빈 상태(공식버전 없음 등)는 마크 대신 회색 한 줄(지금 render_data_error · place_html — 서버가 mark 를 비우고 line 을 싣는다). */}
-          {stop.mark ? <DataErrorMark code="RS-01" text={stop.mark} next={stop.next} /> : <p className="capa-empty-line">{stop.line}</p>}
+          {stop.mark ? <DataErrorMark code="RS-01" text={stop.mark} next={stop.next} /> : <EmptyLine look="line">{stop.line}</EmptyLine>}
           {stop.basis ? <span className="shk-basis">{stop.basis}</span> : null}
         </div>
       ) : null}
