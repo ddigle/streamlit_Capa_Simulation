@@ -390,6 +390,11 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   opacity: 1;
   pointer-events: auto;
 }
+/* 열린 막대(칸 판 · 찾기 · 전체 화면)는 표 안에서 가장 위 층이다 — 칸 판(창에 고정)은 막대 층 안에 갇히므로, 막대가 붙는 머리 줄(5) · 손잡이(6)
+   · 찾기 상자 띠(9)보다 낮으면 판 첫 줄이 그 밑에 서고 누름이 새어 표가 정렬된다. */
+.capa-table-tools[data-open] {
+  z-index: 10;
+}
 .capa-tool {
   display: inline-grid;
   place-items: center;
