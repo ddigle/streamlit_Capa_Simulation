@@ -6,7 +6,7 @@ import { nameOf } from '../net.js';
 import { el, btn, showSide } from '../ui.js';
 import { setDeco } from './deco.js';
 import { acrossFrom } from './sit.js';
-import { dmNear, dmOn, eatEnter, fitList, freeFirst, isBlocked, nearLines, refusesPlay, sendNear, setHidden, setText, shutOf } from './dm.js';
+import { dmNear, dmOn, eatEnter, fitList, freeFirst, heldEnter, isBlocked, nearLines, refusesPlay, sendNear, setHidden, setText, shutOf } from './dm.js';
 import { cleanText } from '../rules/text.js';
 import { lineNote } from '../rules/dm.js';
 import { countGame, ECON, payWin, recountGame } from '../rules/econ.js';
@@ -495,10 +495,10 @@ export function playInit() {
   $('#bPlFold').onclick = (ev) => fold(true, ev.detail > 0); u.out.onclick = askQuit; u.chip.onclick = (ev) => fold(false, ev.detail > 0);
   board.addEventListener('click', (ev) => { const r = board.getBoundingClientRect(); if (!PL.room || !u.size) return; PL.cur = null; tapCell(hitPlay(u.size.w, u.size.h, PL.room, ev.clientX - r.left, ev.clientY - r.top)); });
   // 판 아래 1:1 — 「사람들」 판의 대화 칸과 같은 꼴(한글 조합 Enter 는 보내지 않음 · Esc 는 칸에서 빠지기만 · 보낸 뒤 초점은 이 칸)
-  const send = () => { if (PL.room) sendNear(u.inp, rival().by, rivalName(), () => u.inp.focus({ preventScroll: true })); };
+  const held = heldEnter(u.inp), send = () => { if (PL.room) sendNear(u.inp, rival().by, rivalName(), () => u.inp.focus({ preventScroll: true })); };
   u.inp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); u.inp.blur(); cv.focus({ preventScroll: true }); return; }
-    if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; send();
+    if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229 || held(ev)) return; send();
   });
   $('#plForm').addEventListener('submit', (ev) => { ev.preventDefault(); send(); if (!UI.modalOpen()) u.inp.focus({ preventScroll: true }); });
   document.addEventListener('visibilitychange', () => seeHidden(document.visibilityState === 'hidden'));

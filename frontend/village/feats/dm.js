@@ -166,6 +166,12 @@ function openLine(id, by) {
 function toInput() { const u = DM.ui; u.side.scrollTop = u.side.scrollHeight; u.inp.focus({ preventScroll: true }); }
 // 펼쳐 둔 대화 쪽의 칸으로 — 펼친 것이 없으면 거짓
 export function toPane() { const u = DM.ui; if (u.side.hidden || u.pane.hidden) return false; toInput(); return true; }
+// 1:1 칸에 초점이 온 뒤 아무것도 치지 않았는데 되풀이되는 Enter 인가 — 칸을 연 글쇠를 아직 누르고 있는 것이라, 남아 있던 쓰다 만 글을 보내지 않는다. 친 글이
+// 있으면 되풀이로 온 것도 보낸다(한글 조합을 끝낸 Enter 가 되풀이로 올 수 있다)
+export function heldEnter(inp) {
+  let typed = false; inp.addEventListener('focus', () => { typed = false; }); inp.addEventListener('input', () => { typed = true; });
+  return (ev) => ev.repeat && !typed;
+}
 // 사람들 쪽으로 돌아가면 초점은 그 사람 줄의 「고르기」(없으면 맨 위 단추)로
 function backToPeople() {
   const t = talkOf(DM.book, DM.book.open), e = t && peerBy(t.by); readTalk(DM.book, 0); paint();
@@ -283,11 +289,12 @@ export function dmInit() {
   $('#bTalkBack').onclick = () => backToPeople();
   $('#bTalkEnd').onclick = () => { showSide(false); cv.focus({ preventScroll: true }); };
   u.shut.onclick = () => { const t = talkOf(DM.book, DM.book.open); if (!t) return; if (shutOf(t.by, t.name)) unblock(shutName(t)); else block(t.by, t.name); };
+  const held = heldEnter(u.inp);
   // 공개 말 칸과 같은 꼴 — 한글 조합을 끝내는 Enter 는 보내지 않고, 이 칸의 Esc 는 칸에서 빠지는 데만 쓴다(창 · 바깥 틀로 넘기지 않음). 보낸 뒤에도 초점은
   // 이 칸에 둔다 — 이어서 쓰는 다음 줄이 걷기 · 도구 글쇠로 새지 않게
   u.inp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); u.inp.blur(); cv.focus(); return; }
-    if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendLine();
+    if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229 || held(ev)) return; sendLine();
   });
   u.inp.addEventListener('input', () => { const t = talkOf(DM.book, DM.book.open); if (t) t.draft = u.inp.value; });
   $('#talkForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendLine(); if (!UI.modalOpen()) u.inp.focus({ preventScroll: true }); });

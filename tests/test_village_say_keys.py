@@ -9,6 +9,7 @@
 - **온 1:1 에 답하기**: 안 읽은 1:1 이 있으면 게임 화면의 Enter 도, 빈 공개 말 칸의 Enter 도 그
   대화를 연다 — 이어 친 답은 그 사람에게 한 번 가고 공개 말로는 0번이다. 대화창의 「1:1」 줄을
   눌러도 같다. 1:1 쪽이나 놀이 판을 펴 둬 온 말이 이미 읽은 것이면 그 칸으로 간다.
+- **쓰다 만 1:1 글**: 칸을 연 Enter 를 누른 채 두어도 저절로 나가지 않는다.
 - **받기를 꺼 둔 채 말 걸기 · 보내기**: 먼저 묻는다. 켜면 이어지고(허브에 켠 것이 글보다 먼저 닿음),
   그대로 두면 아무것도 나가지 않고 글은 칸에 남는다.
 - **1:1 을 모르는 허브 · 옛 바깥 틀**: 글쇠도 칸의 안내 글도 첫째 판 그대로다.
@@ -103,7 +104,10 @@ class El {
   }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
   addEventListener(type, f) { (this.on[type] = this.on[type] || []).push(f); }
-  focus() { if (this.shown) document.activeElement = this; }
+  focus() {
+    if (!this.shown || document.activeElement === this) return; document.activeElement = this;
+    for (const f of this.on.focus || []) f({ type: 'focus', target: this });
+  }
   blur() { if (document.activeElement === this) document.activeElement = body; }
   getContext() { return {}; }
   getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
@@ -324,6 +328,26 @@ _SCENES["beside"] = (
 """
 )
 
+# 쓰다 만 1:1 글이 남은 칸이 Enter 로 열림 — 그 Enter 를 누르고 있으면 되풀이가 칸에 닿는다
+_SCENES["held"] = (
+    _SHEET
+    + r"""
+  const B = await open(), out = {}, HOLD = { repeat: true };
+  B.come(B.person(1, '감자')); B.Dm.talkTo(B.NET.peers.get('p-1'));
+  const again = (inp) => {
+    const got = [key('Enter'), key('Enter', HOLD), key('Enter', HOLD), inp.value, B.out()];
+    key('Enter'); got.push(B.out()); return got;
+  };
+  B.type('쓰다 만 글'); B.close(); B.hear(1, '감자', '바빠요?'); B.stage();
+  out.pane = again($('#talkIn'));
+  // 칸에 와서 친 글은 되풀이로 온 Enter 에도 나간다(조합을 끝낸 글쇠가 되풀이로 올 수 있다)
+  B.line('네', HOLD); out.typed = B.out();
+  B.close(); B.mail([sheet()]); B.stage(); key('Enter'); B.type('쓰다 만 글'); key('Escape');
+  out.board = again($('#plIn')); B.line('네', HOLD); out.board.push(B.out());
+  return out;
+"""
+)
+
 # 내 「1:1 받기」 를 꺼 둔 채 말 걸기 · 두 칸에서 보내기
 _TAKE = r"""
   const off = () => { B.S.save.off = { dm: true }; B.Dm.dmSaved(); B.sent.length = 0; };
@@ -531,6 +555,14 @@ def test_an_empty_enter_goes_to_the_talk_already_open(page: list[Any]) -> None:
     assert got["board"] == [0, "sayIn", "plIn", private]
     assert got["other"] == ["talkIn", "고구마"]
     assert got["folded"] == "sayIn"
+
+
+def test_an_unfinished_talk_is_not_sent_by_the_enter_that_opened_it(page: list[Any]) -> None:
+    got, draft = _run(page, "held"), _out(one=[["by-1", "쓰다 만 글"]])
+    typed = _out(one=[["by-1", "네"]])
+    assert got["pane"] == ["talkIn", "talkIn", "talkIn", "쓰다 만 글", _out(), draft]
+    assert got["typed"] == typed
+    assert got["board"] == ["plIn", "plIn", "plIn", "쓰다 만 글", _out(), draft, typed]
 
 
 # --------------------------------------------------------------------------- 받기를 꺼 둔 채
