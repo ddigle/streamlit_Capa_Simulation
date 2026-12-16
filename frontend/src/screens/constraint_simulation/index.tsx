@@ -48,7 +48,7 @@ import { useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
-import { KpiCard, type KpiCompare, type KpiVerdict } from '../../ui/KpiCard.tsx'
+import { KpiCard, type KpiCompare, type KpiVerdict } from '../../ui/kit/KpiCard.tsx'
 import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'constraint_simulation'
@@ -188,10 +188,10 @@ function useConstraintView(search: string, enabled: boolean) {
 /** 요약 칸 — 공용 KPI 칸 부품(개편 views-19). */
 function Metric(props: { item: Kpi }) {
   const { item } = props
-  return <KpiCard item={item} dataKey={item.key} className="cs-metric" labelClass="cs-metric-label" noteClass="cs-metric-note" help={<Help text={item.help} />} labelSpan />
+  return <KpiCard look="card" item={item} dataKey={item.key} className="cs-metric" labelClass="cs-metric-label" noteClass="cs-metric-note" help={<Help text={item.help} />} labelSpan />
 }
 
-function SheetCanvas(props: {
+export function SheetCanvas(props: {
   frame: SheetFrame
   labels: FigurePayload | null
   months: FigurePayload | null

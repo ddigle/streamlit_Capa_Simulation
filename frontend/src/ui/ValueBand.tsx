@@ -3,6 +3,7 @@
 // 판정은 색 띠만이 아니라 낱말(「■ 부족」)로도 선다(UI-ACC-03). 창이 좁으면 칸이 다음 줄로 내려앉고 잘리지 않는다(UI-ACC-02).
 import type { ReactNode } from 'react'
 import { Chip } from './kit/Chip.tsx'
+import { VerdictMark } from './kit/VerdictMark.tsx'
 import { Help } from './Tip.tsx'
 import './valueBand.css'
 
@@ -48,12 +49,7 @@ export function ValueBand(props: {
               <dd className="capa-band-value">
                 <span className="capa-band-number">{item.value}</span>
                 {item.verdict ? (
-                  <span className="capa-band-verdict" data-verdict={item.verdict.tone}>
-                    <span className="capa-band-verdict-mark" aria-hidden="true">
-                      ■
-                    </span>
-                    {item.verdict.text}
-                  </span>
+                  <VerdictMark look="band" tone={item.verdict.tone} text={item.verdict.text} />
                 ) : null}
                 {item.chip ? <Chip look="band" text={item.chip} /> : null}
                 <Help text={item.help} label={`${item.label} 내역`} />

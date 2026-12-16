@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, equipmentPairParam, getJson } from '../../api/client.ts'
 import type { AlertNote, Conditions, Meta, TableBlock } from '../../api/types.ts'
 import type { FigurePayload } from '../../charts/types.ts'
-import type { KpiCompare, KpiSpark, KpiVerdict } from '../../ui/KpiCard.tsx'
+import type { KpiCompare, KpiSpark, KpiVerdict } from '../../ui/kit/KpiCard.tsx'
 import { SCREEN } from './state.ts'
 
 const BASE = '/views/process-capa-detail'

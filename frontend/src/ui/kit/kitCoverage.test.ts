@@ -259,7 +259,7 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
   it('화면 CSS · 소스는 부품 클래스(kit-…)를 고르거나 달지 않고 부품 크기 값(--c-…)을 덮지 않는다(보드 답 D2-Q3 가 — 값 읽기는 남의 화면 섬 몫)', () => {
     const touching = [...files(/\.css$/), ...files(/\.tsx?$/)]
       .filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/'))
-      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|proc|badge|chip|toggle|exp|seg|radio|pill|tab)/m.test(code(name)))
+      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|proc|badge|chip|toggle|exp|seg|radio|pill|tab|kpi|verdict)/m.test(code(name)))
     expect(touching).toEqual([])
   })
 
@@ -271,14 +271,14 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
           .split(/[;{}]/)
           .map((part) => part.trim())
           // 창 폭 갈림(@media)은 부품 크기 값으로 적을 수 없다 — 값은 규격 문서(K5 좁은 창)에.
-          .filter((part) => /\d(?:px|rem)\b/.test(part) && !/^--c-[\w-]+\s*:/.test(part) && !part.startsWith('@media'))
+          .filter((part) => /\d(?:px|rem)\b/.test(part) && !/^--c-[\w-]+\s*:/.test(part) && !/^@(?:media|container)/.test(part))
           .map((part) => `${name}: ${part}`),
       )
     expect(loose).toEqual([])
   })
 })
 
-// ------------------------------------------------------------------ 작은 부품(K6 · K7 · K11 · K13)
+// ------------------------------------------------------------------ 작은 부품(K6 · K7 · K10 · K11 · K13)
 // N1 — 이름이 그 갈래인 화면 부품(Badge · Chip …)은 공용 부품을 부르는 얇은 감싸개(wrappers)뿐이고, 그 갈래가 아닌데 이름이 겹치는 것은 others 에
 // 까닭과 함께 적는다. looks 는 화면이 공용 부품을 옛 겉(look)으로 바로 부르는 자리다 — 겉을 걷을 때(규격 ④) 줄을 지우고, 새 자리는 look 없이 부른다.
 // N2 — css 는 그 갈래 이름(roots)으로 끝나는 화면 CSS 뿌리(지금 벌). 새 뿌리는 짓지 않는다(겉은 공용 부품 · 부품 토큰으로).
@@ -524,6 +524,35 @@ const SMALL: Record<string, Small> = {
     css: ['capa-page-tabs'],
     drawn: ['shell/PageTabs.tsx capa-page-tabs'],
   },
+  KpiCard: {
+    names: 'KpiCard|Metric|Kpi',
+    roots: 'metric|kpi',
+    wrappers: ['screens/constraint_simulation/index.tsx Metric', 'screens/standard_target_capa/views.tsx Metric', 'ui/stlike/stlike.tsx Metric'],
+    others: [],
+    looks: {
+      'screens/available_equipment_status/SummaryMore.tsx MoreResult': 'card',
+      'screens/required_shortening/progress.tsx ProgressSummaryView': 'shk · shk · shk',
+      'screens/required_shortening/qual.tsx Kpis': 'card',
+      'screens/static_capa/index.tsx ResultBox': 'card',
+    },
+    css: ['capa-metric', 'shk-kpi', 'stc-metric'],
+    // 공용 칸에 덧붙인 자리 이름.
+    drawn: ['screens/constraint_simulation/index.tsx cs-metric'],
+  },
+  VerdictMark: {
+    names: 'Verdict|VerdictMark',
+    roots: 'verdict|verdict-mark',
+    wrappers: [],
+    others: [],
+    looks: {
+      'screens/home/SummaryNote.tsx SummaryNote': 'metric',
+      'screens/home/SummaryNote.tsx TipBody': 'metric',
+      'ui/ValueBand.tsx ValueBand': 'band',
+    },
+    css: ['adm-list-verdict', 'capa-band-verdict', 'capa-band-verdict-mark', 'capa-metric-verdict', 'capa-metric-verdict-mark'],
+    // Admin 왼쪽 목록의 상태 점 + 낱말(확보율 판정이 아님).
+    drawn: ['screens/admin_area/AdminList.tsx adm-list-verdict'],
+  },
 }
 
 // N3 — 작은 부품이 맡은 요소 · 역할을 화면이 바로 적는 자리. 공용 부품 밖에 남은 것은 부품과 일이 다른 것뿐이다.
@@ -626,6 +655,10 @@ describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
       ),
     )
     expect([...drawn].sort()).toEqual([...small.drawn].sort())
+  })
+
+  it('판정 네모 「■」 은 공용 판정 글자만 그린다 — 화면이 네모를 손으로 세우지 않는다(UI-DAT-03)', () => {
+    expect(outside(/\.tsx?$/).filter((name) => code(name).includes('■'))).toEqual([])
   })
 
   it.each(Object.entries(ELEMENTS))('%s 을 바로 적는 화면은 장부뿐이다(N3)', (_name, { pattern, sites }) => {

@@ -1,0 +1,129 @@
+/* 공용 KPI 칸 · 판정 글자 규격 겉(K10 — docs/react/kit/k10-kpi-card.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 칸은 테두리 하나이고 왼쪽
+   상태색 띠는 없다 — 판정은 값 곁 네모 하나만 판정 색, 낱말 · 값 · 회색 줄은 글 색이다(UI-DAT-03 · UI-ACC-03). 옛 겉 넷(card · stl · stc · shk)의 꼴은
+   styles/screens.css · ui/stlike/stlike.css · 그 화면 CSS 그대로다. */
+.kit-kpi {
+  --c-kpi-value-size: var(--t-fs-2xl);
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--t-sp-1);
+  min-width: min-content;
+  padding: var(--t-pad-box);
+  border: var(--t-card-border-w) solid var(--t-border-subtle);
+  border-radius: var(--t-card-radius);
+  background: var(--t-layer-1);
+  color: var(--t-text);
+}
+.kit-kpi:has(> .kit-kpi-figure) {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t-sp-4);
+}
+.kit-kpi-figure {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--t-sp-1);
+}
+.kit-kpi-label {
+  color: var(--t-text-2);
+  font-size: var(--t-type-small-size);
+  line-height: var(--t-type-small-lh);
+  white-space: nowrap;
+}
+.kit-kpi-value {
+  font-family: var(--t-font-num);
+  font-size: var(--c-kpi-value-size);
+  font-variant-numeric: var(--t-num-variant);
+  font-weight: var(--t-fw-bold);
+  line-height: var(--t-lh-tight);
+  white-space: nowrap;
+}
+.kit-kpi-value[data-verdict-row] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--t-sp-3);
+  white-space: normal;
+}
+.kit-kpi-number {
+  white-space: nowrap;
+}
+.kit-kpi-unit {
+  margin-left: var(--t-sp-1);
+  color: var(--t-text-2);
+  font-size: var(--t-type-body-size);
+  font-weight: var(--t-fw-regular);
+}
+.kit-kpi-link {
+  border-radius: var(--t-radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+.kit-kpi-link:hover {
+  color: var(--t-link);
+  text-decoration: underline;
+}
+.kit-kpi-link:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+.kit-kpi-line {
+  font-size: var(--t-type-body-size);
+  line-height: var(--t-type-body-lh);
+}
+.kit-kpi-note,
+.kit-kpi-compare {
+  color: var(--t-text-2);
+  font-size: var(--t-type-small-size);
+  line-height: var(--t-type-small-lh);
+}
+.kit-kpi-compare {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+.kit-kpi-spark-box {
+  position: absolute;
+  inset: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
+.kit-kpi-spark {
+  position: absolute;
+  top: var(--t-sp-4);
+  right: var(--t-sp-4);
+  opacity: 0.5;
+}
+/* 칸이 좁으면(200px 이하 — 컨테이너 물음은 부품 크기 값을 읽지 못한다) 꺾은선만 숨는다. */
+@container (max-width: 200px) {
+  .kit-kpi-spark {
+    display: none;
+  }
+}
+/* 판정 글자 — 네모만 판정 색, 낱말은 글 색. */
+.kit-verdict {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--t-sp-2);
+  color: var(--t-text);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+  font-weight: var(--t-fw-bold);
+  line-height: var(--t-type-body-lh);
+  white-space: nowrap;
+}
+.kit-verdict-mark {
+  color: var(--t-status-secure);
+}
+.kit-verdict[data-verdict='warning'] .kit-verdict-mark {
+  color: var(--t-status-warning);
+}
+.kit-verdict[data-verdict='shortage'] .kit-verdict-mark {
+  color: var(--t-status-shortage);
+}

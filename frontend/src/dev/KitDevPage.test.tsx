@@ -64,4 +64,12 @@ describe('공통 부품 견본 — 표 막대 · 작은 표 · 옆 판 · 상태
     expect(['.kit-empty', '.kit-loading', '.capa-state-box[data-state=error]'].map((name) => section('K9').querySelectorAll(name).length)).toEqual([1, 1, 1])
     expect([section('K12').querySelectorAll('.kit-pop').length, section('K12').querySelectorAll('[role=menu] [role=menuitem]').length]).toEqual([6, 3])
   })
+
+  it('KPI 칸은 공용 부품 그대로 — 판정 셋 · 단위 · 갈 곳 · 둘째 값 · 곁 자리를 싣고, 판정 색은 네모에만 선다', () => {
+    render(<KitDevPage />)
+    const cards = [...document.querySelectorAll<HTMLElement>('.kit-kpi')]
+    expect(cards.map((card) => card.querySelector<HTMLElement>('.kit-verdict')?.dataset.verdict)).toEqual(['shortage', 'warning', 'secure', undefined])
+    expect(['.kit-kpi-link', '.kit-kpi-unit', '.kit-kpi-compare', '.kit-kpi-spark', '.kit-kpi-figure', '.kit-kpi-line', '.kit-kpi-aside'].map((name) => document.querySelectorAll(name).length)).toEqual([1, 3, 1, 1, 1, 1, 1])
+    expect(document.querySelectorAll('.kx-kpi, .kx-verdict')).toHaveLength(0)
+  })
 })

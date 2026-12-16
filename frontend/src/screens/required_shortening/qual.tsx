@@ -14,7 +14,7 @@ import { Badge, Button, Expander, Help, TextArea } from '../../ui/controls.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
-import { KpiCard } from '../../ui/KpiCard.tsx'
+import { KpiCard } from '../../ui/kit/KpiCard.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { sendJson } from './api.ts'
 
@@ -427,6 +427,7 @@ function Kpis(props: { items: Kpi[] }) {
       {props.items.map((item) => (
         // 공용 KPI 칸 부품(개편 views-19 ③ — 값 + 회색 줄, 덩이 꼴 그대로). 띠는 부족(critical)만, 회색 줄은 알약이 아닌 그 화면 줄.
         <KpiCard
+          look="card"
           key={item.label}
           item={{ ...item, tone: item.tone === 'critical' ? 'critical' : null }}
           help={<Help text={item.help ?? null} />}

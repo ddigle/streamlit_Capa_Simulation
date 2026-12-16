@@ -15,7 +15,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
-import { KpiCard } from '../../ui/KpiCard.tsx'
+import { KpiCard } from '../../ui/kit/KpiCard.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { RailFrame } from '../../ui/SectionRail.tsx'
 import { SECTIONS, staticRail } from './rail.ts'
@@ -61,7 +61,7 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }
       <div className="capa-metric-row" data-key={`static_capa_${section}_metrics`}>
         {metrics.map((metric) => (
           // 건수 칸 — 이름이 판정을 말해 값 + 색 띠만(공용 KPI 칸 — 건수 규칙 그대로, 개편 views-19 ③).
-          <KpiCard key={metric.label} item={metric} dataKey={`static_capa_${section}_${metric.label}`} />
+          <KpiCard look="card" key={metric.label} item={metric} dataKey={`static_capa_${section}_${metric.label}`} />
         ))}
       </div>
       {table ? (

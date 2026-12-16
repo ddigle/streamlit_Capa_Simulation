@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
 import { Expander } from '../../ui/kit/Expander.tsx'
+import { KpiCard } from '../../ui/kit/KpiCard.tsx'
 import { Help, linkHref } from './parts.tsx'
 import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
@@ -57,61 +58,54 @@ export function ProgressSummaryView(props: { summary: ProgressSummary }) {
   const { total, units, reference } = props.summary
   return (
     <section className="shk-prog-summary" aria-label="진척 비교 요약" data-key="shk-prog-summary">
-      <div className="shk-kpi shk-prog-total">
-        <div className="shk-prog-total-figure">
-          <span className="shk-kpi-label">
-            {total.label} <span className="shk-prog-target">{total.target}</span>
-          </span>
-          <span className="shk-kpi-value">{total.value}</span>
-          {total.notes.map((note) => (
-            <span className="shk-kpi-note" key={note}>
-              {note}
-            </span>
-          ))}
-        </div>
-        <div className="shk-prog-bars">
-          {total.bars.map((bar) => (
-            <div className={bar.now ? 'shk-prog-bar-row now' : 'shk-prog-bar-row'} key={bar.tag}>
-              <span className="shk-prog-bar-tag">{bar.tag}</span>
-              <span className="shk-prog-bar-track">
-                <span className="shk-prog-bar" data-now={bar.now || undefined} style={{ width: `${bar.share}%` }} />
-              </span>
-              <span className="shk-prog-bar-value">{bar.text}</span>
+      <KpiCard
+        look="shk"
+        className="shk-prog-total"
+        item={{ label: total.label, aside: total.target, value: total.value, notes: total.notes }}
+        beside={
+          <>
+            <div className="shk-prog-bars">
+              {total.bars.map((bar) => (
+                <div className={bar.now ? 'shk-prog-bar-row now' : 'shk-prog-bar-row'} key={bar.tag}>
+                  <span className="shk-prog-bar-tag">{bar.tag}</span>
+                  <span className="shk-prog-bar-track">
+                    <span className="shk-prog-bar" data-now={bar.now || undefined} style={{ width: `${bar.share}%` }} />
+                  </span>
+                  <span className="shk-prog-bar-value">{bar.text}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-        <span className="shk-prog-change" data-tone={total.change.tone}>
-          {total.change.text}
-        </span>
-      </div>
-      <div className="shk-kpi">
-        <span className="shk-kpi-label">{units.label}</span>
-        <span className="shk-prog-line">
-          {units.counts.map((count, index) => (
+            <span className="shk-prog-change" data-tone={total.change.tone}>
+              {total.change.text}
+            </span>
+          </>
+        }
+      />
+      <KpiCard
+        look="shk"
+        item={{
+          label: units.label,
+          value: units.counts.map((count, index) => (
             <span key={count.label}>
               {index > 0 ? ' · ' : null}
               <b data-tone={count.tone ?? undefined}>
                 {count.label} {count.value}
               </b>
             </span>
-          ))}
-        </span>
-        <span className="shk-kpi-label">{units.virtualLabel}</span>
-        <span className="shk-prog-line">
-          <b>{units.virtual[0]}</b>대 → <b>{units.virtual[1]}</b>대
-        </span>
-      </div>
-      <div className="shk-kpi">
-        <span className="shk-kpi-label">{reference.label}</span>
-        <span className="shk-prog-line">
-          <b>{reference.name}</b>
-        </span>
-        {reference.lines.map((line) => (
-          <span className="shk-kpi-note" key={line}>
-            {line}
-          </span>
-        ))}
-      </div>
+          )),
+        }}
+        more={[
+          {
+            label: units.virtualLabel,
+            value: (
+              <>
+                <b>{units.virtual[0]}</b>대 → <b>{units.virtual[1]}</b>대
+              </>
+            ),
+          },
+        ]}
+      />
+      <KpiCard look="shk" item={{ label: reference.label, value: <b>{reference.name}</b>, notes: reference.lines }} />
     </section>
   )
 }

@@ -12,6 +12,7 @@ import { FIRST_PINNED_LOCKED, type ColumnChoice } from '../ui/kit/ColumnPicker.t
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { Expander } from '../ui/kit/Expander.tsx'
+import { KpiCard } from '../ui/kit/KpiCard.tsx'
 import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { Pills } from '../ui/kit/Pills.tsx'
@@ -26,6 +27,7 @@ import { Tabs } from '../ui/kit/Tabs.tsx'
 import { Toggle } from '../ui/kit/Toggle.tsx'
 import { SidePane } from '../ui/SidePane.tsx'
 import { StateBox } from '../ui/StateBox.tsx'
+import { Help } from '../ui/Tip.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -421,20 +423,29 @@ export default function KitDevPage() {
 
         <Section id="K10" title="KPI 칸">
           <div className="kx-kpis">
-            <div className="kx-kpi">
-              <span className="kx-kpi-label">평균 확보율</span>
-              <span className="kx-kpi-value">103.2%</span>
-              <span className="kx-verdict" data-tone="secure">
-                ■ 확보
-              </span>
-            </div>
-            <div className="kx-kpi">
-              <span className="kx-kpi-label">부족 공정</span>
-              <span className="kx-kpi-value">2</span>
-              <span className="kx-verdict" data-tone="shortage">
-                ■ 부족
-              </span>
-            </div>
+            <KpiCard
+              item={{ label: '최저 확보율', value: '93.8', unit: '%', verdict: { text: '부족', tone: 'shortage' }, note: '28.02', spark: { points: [[0, 0.2], [0.4, 0.5], [0.7, 1], [1, 0.4]], goal: 0.1, alt: '26.11–28.02 달별 확보율 꺾은선' } }}
+              help={<Help text="고른 공정의 달 가운데 가장 낮은 확보율" />}
+              link={{ href: '#K10' }}
+            />
+            <KpiCard
+              item={{
+                label: '평균 확보율',
+                aside: '(목표 110%)',
+                value: '103.2%',
+                verdict: { text: '경고', tone: 'warning' },
+                compare: [
+                  { label: '앞 달 대비', value: '−2.5%', mark: '▼', tone: 'increase' },
+                  { label: '확보 기준 대비', value: '−6.8%' },
+                ],
+              }}
+            />
+            <KpiCard item={{ label: '충족 공정', value: '9', unit: '개', verdict: { text: '확보', tone: 'secure' }, notes: ['26.12', '27.01'] }} />
+            <KpiCard
+              item={{ label: '단축 필요일수', value: '2,175', unit: '일' }}
+              more={[{ label: '신규 투자', value: <><b>0</b>대 → <b>6</b>대</> }]}
+              beside={<span>지난 기록보다 158일 늘어남</span>}
+            />
           </div>
         </Section>
 

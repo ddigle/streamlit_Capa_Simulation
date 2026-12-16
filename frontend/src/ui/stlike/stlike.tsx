@@ -10,7 +10,7 @@ import { Popover as KitPopover } from '../kit/Popover.tsx'
 import { Radio as KitRadio } from '../kit/Radio.tsx'
 import { Segmented as KitSegmented } from '../kit/Segmented.tsx'
 import { Tabs as KitTabs } from '../kit/Tabs.tsx'
-import { KpiCard } from '../KpiCard.tsx'
+import { KpiCard } from '../kit/KpiCard.tsx'
 import { Help as TipHelp } from '../Tip.tsx'
 import './stlike.css'
 
