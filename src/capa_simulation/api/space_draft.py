@@ -116,6 +116,21 @@ CARRIED_REFUSAL: Final = (
 # 함께 넣은 것(새 비가동).
 SAVED_CAUSE: Final = "다른 사용자가 {number} 저장해"
 SPREAD_CAUSE: Final = "다른 시나리오의 「함께 넣기」 {number} 들어와"
+# 낡은 세션이 되기 전에 넣은 호기 — 지금 앱에는 없는 편집이라 `stale_save_reasons` 가 모른다.
+STALE_INCLUDED_LINE: Final = (
+    "낡은 세션이 되기 전에 「이 시나리오에 넣기」 로 넣은 호기 {count:,}대({names})는 저장되지 "
+    "않습니다 — {place} 그 호기를 되돌리면(↶) 공통 칸은 저장됩니다. 넣으려면 최신을 불러와 다시 "
+    "넣습니다"
+)
+# 고치는 사이 공식이 바뀐 저장의 거절 — 한 번 말하고 다음 누름은 쓴다.
+OFFICIAL_SINCE: Final = (
+    "그 사이 {name} 공식 v{no}{particle} 지정되어 저장하지 않았습니다 — 저장하면 새 공식이 됩니다. "
+    "확인한 뒤 다시 저장하세요."
+)
+OFFICIAL_MOVED: Final = (
+    "그 사이 공식이 v{no}{particle} 바뀌어 저장하지 않았습니다 — 저장하면 새 공식이 됩니다. "
+    "확인한 뒤 다시 저장하세요."
+)
 
 
 @dataclass
@@ -138,6 +153,7 @@ class SpaceDraft:
     schedule_id: str | None
     token: str
     base_common: str
+    # 이 탭이 아는 최신 공식 번호 — 저장이 공식을 새로 낼 때 저장소가 대조한다(`know_release`).
     release_no: int
     official_scenario: bool
     scenario_name: str
@@ -540,6 +556,20 @@ def spreads_to(
     )
 
 
+def schedule_behind(session: EquipmentSession) -> bool:
+    """이 요청 탭이 고치던 일정이 아직 이 세션보다 앞 저장본 위에 있나 — 쌍은 앞당겨졌는데 편집본을
+    다시 열지 않아 일정이 바뀐 것을 아직 듣지 못한 때다."""
+    held = peek(*who())
+    schedule = session.snapshot.schedule if session.snapshot is not None else None
+    return (
+        held is not None
+        and schedule is not None
+        and held.scenario_id == session.scenario_id
+        and _token_schedule(held.token) != schedule.content_id
+        and schedule_edits(held) > 0
+    )
+
+
 def schedule_untouched(scenario_id: str | None, token: str, session: EquipmentSession) -> bool:
     """그 설비 시나리오의 저장본 `token` 에서 이 세션의 저장본까지 남이 그 시나리오의 일정을 고치지
     않았나 — 공통 대장 · 입력 비가동만 바뀌었거나 다른 시나리오의 「함께 넣기」 만 들어왔을 때
@@ -631,7 +661,7 @@ def _rebuild(context: Any, held: SpaceDraft, user: str, tab: str) -> SpaceDraft 
     carried = _carry_schedule(held, fresh, context.session, whole=whole)
     rest = carried is not None and _rest_edits(held, layout_told=reapplied is not None)
     if carried is not None and (carried.kept or carried.dropped):
-        cause = _carried_cause(number, snapshot, whole=whole)
+        cause = _carried_cause(number, held, snapshot, whole=whole)
         fresh.rebuilt_note = _carried_note(
             cause, carried, reapplied, rest=rest, whole=whole, renames=renames_dropped
         )
@@ -794,15 +824,23 @@ def _dropped_short(number: str) -> str:
     return REBUILT_SHORT.format(number=f"{number}{object_particle(number)}")
 
 
-def _carried_cause(number: str, snapshot: EquipmentSnapshot, *, whole: bool) -> str:
+def _carried_cause(
+    number: str, held: SpaceDraft, snapshot: EquipmentSnapshot, *, whole: bool
+) -> str:
     """편집본을 새로 세운 까닭 — 「다른 사용자가 공통 대장 r18을 저장해」 또는(공통 대장이 그대로)
-    「다른 시나리오의 「함께 넣기」 r6이 들어와」."""
+    「다른 시나리오의 「함께 넣기」 r6이 들어와」. 번호는 함께 넣은 리비전의 것이다(그 뒤에 입력
+    비가동 리비전이 섰어도)."""
+    from capa_simulation import settings
+    from capa_simulation.api.pair_move import spread_no
     from capa_simulation.services.korean_particle import object_particle, with_subject_particle
 
     if whole and snapshot.schedule is not None:
-        return SPREAD_CAUSE.format(
-            number=with_subject_particle(f"r{snapshot.schedule.revision_no}")
+        spread = spread_no(
+            str(settings.EQUIPMENT_DUCKDB_PATH.resolve()),
+            _token_schedule(held.token),
+            snapshot.schedule,
         )
+        return SPREAD_CAUSE.format(number=with_subject_particle(f"r{spread}"))
     return SAVED_CAUSE.format(number=f"{number}{object_particle(number)}")
 
 
@@ -1792,6 +1830,64 @@ def save(
         return _save_locked(database, draft, note, saved_by, basis)
 
 
+def stale_lines(
+    master: pd.DataFrame,
+    saved_master: pd.DataFrame,
+    renames: Mapping[str, str],
+    included: frozenset[str],
+    *,
+    in_tab: bool,
+) -> list[str]:
+    """낡은 세션의 저장을 막을 까닭 줄 — 지금 `stale_save_reasons`(지운 호기 · 고친 일정 칸)에 「이
+    시나리오에 넣기」 로 넣은 호기를 더한다. 빈 일정으로 넣은 호기는 고친 칸이 없어 앞 줄이 잡지
+    못한다. 설비 마스터의 고칠 것 줄(`in_tab` — 맨 이름) · 사이드바 팝업 · 저장 셋이 이 한 판정을
+    쓴다."""
+    from capa_simulation.components.equipment_data_workspace import (
+        stale_names_words,
+        stale_save_reasons,
+    )
+    from capa_simulation.components.literal_markdown import literal_markdown
+    from capa_simulation.services.space_layout_edit import natural_name_key
+
+    lines = stale_save_reasons(master, saved_master, renames, in_tab=in_tab)
+    if included:
+        now = {saved: name for name, saved in renames.items()}
+        names = sorted((now.get(name, name) for name in included), key=natural_name_key)
+        names = names if in_tab else [literal_markdown(name) for name in names]
+        line = STALE_INCLUDED_LINE.format(
+            count=len(names),
+            names=stale_names_words(names),
+            place="아래 목록에서"
+            if in_tab
+            else "가용설비 현황 › 설비 마스터 「저장 전 변경」 에서",
+        )
+        lines.append(line if in_tab else line + ".")
+    return lines
+
+
+def know_release(release_no: int) -> None:
+    """이 요청 탭이 그 공식 번호를 안다(스스로 지정함) — 그 뒤 저장을 「그 사이 공식이 바뀌어」 로
+    거절하지 않는다."""
+    user, tab = who()
+    with STORE.tab_lock(user, tab):
+        held = peek(user, tab)
+        if held is not None:
+            held.release_no = release_no
+
+
+def _official_moved(draft: SpaceDraft, basis: Any, current: int) -> str:
+    """고치는 사이 공식이 바뀐 저장의 거절 글 — 지금 번호를 적어 두어 다음 누름은 쓴다(지금 앱도 앞
+    회차의 번호로 누른 저장만 거절한다)."""
+    from capa_simulation.services.korean_particle import direction_particle, with_subject_particle
+
+    draft.release_no = current
+    particle = direction_particle(f"v{current}")
+    if basis is not None and basis.official_scenario and not draft.official_scenario:
+        name = with_subject_particle(f"「{draft.scenario_name}」")
+        return OFFICIAL_SINCE.format(name=name, no=current, particle=particle)
+    return OFFICIAL_MOVED.format(no=current, particle=particle)
+
+
 def _save_locked(
     database: str, draft: SpaceDraft, note: str, saved_by: str | None, basis: Any
 ) -> Saved:
@@ -1799,7 +1895,6 @@ def _save_locked(
     from capa_simulation.components.equipment_data_workspace import (
         floor_layout_words,
         save_result_message,
-        stale_save_reasons,
     )
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.persistence.equipment_cache import (
@@ -1807,7 +1902,10 @@ def _save_locked(
         clear_floor_layout_cache,
         get_equipment_repository,
     )
-    from capa_simulation.persistence.equipment_repository import EquipmentSaveRequest
+    from capa_simulation.persistence.equipment_repository import (
+        EquipmentReleaseMoved,
+        EquipmentSaveRequest,
+    )
     from capa_simulation.services.space_layout_edit import (
         module_layout_message,
         module_layout_violations,
@@ -1838,7 +1936,7 @@ def _save_locked(
     labels = dict(draft.labels)
     stacks = dict(draft.stacks)
     stale = (
-        stale_save_reasons(draft.frames[1], draft.saved[1], renames.units, in_tab=False)
+        stale_lines(draft.frames[1], draft.saved[1], renames.units, draft.included, in_tab=False)
         if basis is not None and basis.stale
         else []
     )
@@ -1846,8 +1944,8 @@ def _save_locked(
         if violations:
             raise ValueError(module_layout_message(violations))
         if stale:
-            # 낡은 세션의 낡기 전 편집(지운 호기 · 고친 일정 칸) — 저장소가 공통 칸까지 거부하므로
-            # 설비 쪽을 쓰기 전에 같은 글로 멈춘다(지금 `_save_equipment_frames` 의
+            # 낡은 세션의 낡기 전 편집(지운 호기 · 고친 일정 칸 · 넣은 호기) — 저장소가 공통 칸까지
+            # 거부하므로 설비 쪽을 쓰기 전에 같은 글로 멈춘다(지금 `_save_equipment_frames` 의
             # `stale_save_refusal`).
             raise ValueError(plain_text(" ".join(stale)))
         request = EquipmentSaveRequest(
@@ -1875,7 +1973,11 @@ def _save_locked(
     except grades.REFUSALS:
         raise
     except BOOTSTRAP_ERRORS as error:
-        reason = bootstrap_error_message(error)
+        reason = (
+            _official_moved(draft, basis, error.current)
+            if isinstance(error, EquipmentReleaseMoved)
+            else bootstrap_error_message(error)
+        )
         if fab_saved:
             raise SaveRefused(
                 f"S.PKG FAB 전체 배치는 저장했지만 설비·층 배치는 저장하지 못했습니다: {reason}"

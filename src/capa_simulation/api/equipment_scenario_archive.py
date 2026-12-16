@@ -164,6 +164,8 @@ def _named(name: str) -> str:
 
 def archive(body: Mapping[str, Any]) -> dict[str, Any]:
     """「보관 실행」(`{scenario_id, confirmed}`)."""
+    from capa_simulation.api import pair_move, space_draft
+    from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.equipment_scenario_activation import _default_selection
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
     from capa_simulation.persistence.equipment_cache import get_equipment_repository
@@ -180,19 +182,24 @@ def archive(body: Mapping[str, Any]) -> dict[str, Any]:
         raise tools._refused_after_moved(GONE_MESSAGE, "gone")
     if _holds_unsaved(session, scenario_id):
         raise Refused(409, "unsaved", UNSAVED_HELP)
+    held = requested_pair()
+    target = _default_selection(session.catalog) if session.scenario_id == scenario_id else None
     try:
-        get_equipment_repository(database).archive_equipment_scenario(scenario_id)
+        # 이 답과 엇갈려 나간 곁 요청이 같은 옮김을 한 번 더 알리지 않게, 보관과 이 탭의 옮김을 한
+        # 줄로 적는다(곁 요청의 옮김도 이 잠금 안에서 적는다 — `pair_move._remember`).
+        with space_draft.STORE.tab_lock(*space_draft.who()):
+            get_equipment_repository(database).archive_equipment_scenario(scenario_id)
+            if held is not None and target is not None:
+                pair_move.leave_own(held, target)
     except EquipmentScenarioIsOfficial as error:
         raise tools._refused_after_moved(str(error), "official") from error
     except BOOTSTRAP_ERRORS as error:
         raise tools._failed("보관하지 못했습니다", error) from error
     message = f"설비 시나리오 {_named(scenario.scenario_name)} 보관했습니다."
     follow: dict[str, Any] | None = None
-    if session.scenario_id == scenario_id:
-        target = _default_selection(session.catalog)
-        if target is not None:
-            follow = {"scenario_id": target[0], "schedule_revision_id": target[1]}
-            message += " 이 탭은 공식 설비 시나리오로 옮겼습니다."
+    if target is not None:
+        follow = {"scenario_id": target[0], "schedule_revision_id": target[1]}
+        message += " 이 탭은 공식 설비 시나리오로 옮겼습니다."
     return tools._written([tools._notice("success", message)], follow=follow)
 
 

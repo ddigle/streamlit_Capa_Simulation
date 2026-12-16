@@ -245,6 +245,11 @@ class EquipmentDraft:
     def token(self) -> str:
         return self.handle.key.target
 
+    @property
+    def stood(self) -> tuple[str, str | None]:
+        """이 표가 선 쌍 — 쌍 없이(새 세션 기본값) 열었으면 그때 기본값이던 쌍."""
+        return self.pair or (self.session.scenario_id or "", self.session.schedule_revision_id)
+
     def buffer(self) -> SpaceDraft:
         """이 표가 쓰는 그 탭 설비 편집본. 없으면(Space 「모두 버리기」 · 제 저장 뒤) 이 표의
         저장본에서 다시 세우고, 다른 저장본에서 다시 섰으면 `draft_moved`(창구는 200 `draftMoved`
@@ -613,15 +618,13 @@ def table_extras(
     `saved_master_violations`). 가정 배치 회차(`layout` 이 overlay)면 공식 층이 다른 호기를
     한 묶음으로 묶는 고침 줄도 싣는다(지금 `assumption_group_refusal` — 저장소가 같은 글로
     거부할 것을 먼저, 배치 차이가 없는 갓 복제는 공식 = 저장본). 낡은 세션(`context.delete_lock`)
-    이면 낡기 전에 지운 호기 · 고친 일정 칸 줄도 싣는다(지금 `stale_save_reasons(…,
-    in_tab=True)` — 저장이 같은 판정으로 막는다).
+    이면 낡기 전에 지운 호기 · 고친 일정 칸 · 넣은 호기 줄도 싣는다(`space_draft.stale_lines` —
+    저장이 같은 판정으로 막는다).
     다른 것 한 줄에는 그 편집본의 층 배치 대기분 · FAB 대기분도 든다(지금 한 버퍼 — 「… — 함께
     저장됩니다」). `held` 는 그 탭 설비 편집본(없으면 표 몫만)."""
+    from capa_simulation.api import space_draft
     from capa_simulation.api.equipment_tables import others_line, table_errors
-    from capa_simulation.components.equipment_data_workspace import (
-        layout_lock_origins,
-        stale_save_reasons,
-    )
+    from capa_simulation.components.equipment_data_workspace import layout_lock_origins
     from capa_simulation.services.layout_overlay import assumption_group_refusal
     from capa_simulation.services.space_layout_edit import (
         module_layout_message,
@@ -648,7 +651,13 @@ def table_extras(
     if context is not None and context.delete_lock:
         errors = (
             *errors,
-            *stale_save_reasons(state.frames[1], state.saved[1], state.renames.units, in_tab=True),
+            *space_draft.stale_lines(
+                state.frames[1],
+                state.saved[1],
+                state.renames.units,
+                state.included,
+                in_tab=True,
+            ),
         )
     return errors, others_line(state.frames, state.saved, held)
 
@@ -1004,10 +1013,10 @@ def inactive_warnings(item: EquipmentDraft) -> list[str]:
 
 def load_latest(item: EquipmentDraft) -> dict[str, str] | None:
     """「리비전 저장」 곁 「최신 rN 불러오기(변경 버림)」 재료 — 지금 `_render_save_section` 처럼
-    낡은 세션의 낡기 전 편집(버려질 칸 · 지운 호기 — `stale_save_refusal`)이 저장을 막을 때만.
+    낡은 세션의 낡기 전 편집(버려질 칸 · 지운 호기 · 넣은 호기)이 저장을 막을 때만.
     누르면 사이드바 팝업과 같은 길(그 쌍을 최신으로 옮기고 저장 안 한 설비 편집을 버림)이다."""
+    from capa_simulation.api import space_draft
     from capa_simulation.components import equipment_scenario_status as es
-    from capa_simulation.components.equipment_data_workspace import stale_save_reasons
 
     session = item.session
     scenario = session.scenario
@@ -1015,7 +1024,9 @@ def load_latest(item: EquipmentDraft) -> dict[str, str] | None:
     if scenario is None or latest_no is None or scenario.latest_schedule_revision_id is None:
         return None
     state = item.state
-    if not stale_save_reasons(state.frames[1], state.saved[1], state.renames.units, in_tab=False):
+    if not space_draft.stale_lines(
+        state.frames[1], state.saved[1], state.renames.units, state.included, in_tab=False
+    ):
         return None
     return {
         "label": es.load_latest_label(latest_no),
@@ -1037,7 +1048,8 @@ def _carried(
     user: str, tab: str, pair: tuple[str, str | None] | None, token: str
 ) -> tuple[str, ...]:
     """새로 세울 표가 이을 불러온 목록 — 이 탭의 앞 표가 다른 저장본의 것이고 같은 쌍이거나 그
-    쌍에서 이 쌍으로 옮겼으면(남의 저장 · 쌍 옮김 · Space 가 다시 세움) 앞 표의 목록이다. 지금 앱은
+    쌍에서 이 쌍으로 이어져 왔으면(남의 저장 · 쌍 옮김 · 다른 화면에서 한 제 저장 · Space 가 다시
+    세움 — 여러 번이어도, `pair_move.came_from`) 앞 표의 목록이다. 지금 앱은
     편집본을 다시 세워도(세션 옮김 포함) 불러온 목록(`GRID_LOADED_KEY`)을 지킨다. 쌍 없이(새 세션
     기본값) 연 표는 그때 기본값이던 쌍으로 다시 열어도 같은 쌍이다. 사람이 고른 다른 쌍(팝업
     불러오기)은 잇지 않는다. 부르는 쪽이 그 탭 잠금을 든다."""
@@ -1046,11 +1058,11 @@ def _carried(
     before = BOOK.previous(user, tab)
     if before is None or before.token == token or not before.loaded:
         return ()
-    default = (before.session.scenario_id, before.session.schedule_revision_id)
-    if before.pair == pair or (before.pair is None and pair == default):
+    if pair in (before.pair, before.stood) or (
+        pair is not None and pair_move.came_from(before.stood, pair)
+    ):
         return before.loaded
-    moved = pair_move.moved_from(before.pair)
-    return before.loaded if moved is not None and moved.new == pair else ()
+    return ()
 
 
 def _keep_loaded(item: EquipmentDraft, loaded: Sequence[str]) -> None:
@@ -1399,15 +1411,15 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
     D1 과 같은 길). 남의 저장으로 쌍이 옮았어도(옛 쌍이 지금 공통 대장과 합쳐지지 않아 `pair_move`
     가 그 탭 편집본을 버리고 이 요청을 옮긴 쌍으로 읽음) 같은 거절이다 — 지금 앱은 그 회차에 곧바로
     누른 「리비전 저장」 이 SB-14 와 함께 이 글(결과 줄 · 알림)을 낸다. 그때 화면의 설비 마스터는 새
-    쌍으로 다시 서므로 다시 선 표의 첫 전체 답이 결과 줄을 이어 싣는다(`carried_save`). 알아챌 것이
-    없으면 None."""
+    쌍으로 다시 서므로 다시 선 표의 첫 전체 답이 결과 줄을 이어 싣는다(`carried_save`). 쌍 없이 연
+    표는 그때 기본값이던 쌍에서 옮겼나를 본다. 알아챌 것이 없으면 None."""
     from capa_simulation.api import pair_move, space_draft, space_editor
 
     session = space_editor.open_session(item.database)
     snapshot = session_snapshot(session)
     if snapshot.token == item.token:
         return None
-    moved = pair_move.moved_from(item.pair) is not None
+    moved = pair_move.moved_from(item.stood) is not None
     if not moved and not same_pair(item):
         return None
     opened = space_draft.open_draft(space_draft.Basis(session, snapshot), create=True)
@@ -1418,7 +1430,7 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
         from capa_simulation.components.equipment_data_workspace import _replaced_by_words
 
         words = _replaced_by_words(item.token, snapshot)
-    gone = pair_move.missing_text(item.pair)
+    gone = pair_move.missing_text(item.stood)
     if gone is not None:
         message = space_draft.plain_text(f"저장하지 않았습니다 — {gone}")
     else:

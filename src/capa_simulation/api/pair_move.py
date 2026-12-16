@@ -16,11 +16,14 @@
 
 **사라진 쌍**(`leave_missing` — 그 설비 시나리오를 남이 보관하거나 영구 삭제함)도 같은 길이다: 새
 세션 기본값(공식)으로 옮기고, 그 시나리오에 적던 설비 편집 · 입력 비가동 초안은 저장할 곳이 없어
-버리고, 까닭이 다른 글로 같은 알림을 낸다.
+버리고, 까닭이 다른 글로 같은 알림을 낸다. 버린 초안의 번호를 실은 늦은 저장도 그 글로 거절한다. 제
+손으로 보관한 탭은 결과 알림이 이미 말했으므로 표지 없이 옮긴다(`leave_own`).
 
 같은 탭의 다른 요청이 같은 옛 쌍으로 먼저 들어와 있으면 같은 옮김(같은 쌍 · 같은 글 · 같은 id)을
 다시 쓴다 — 버리기는 그 탭 편집본이 옛 쌍의 것일 때만이라 옮긴 쌍에서 새로 고친 편집을 버리지
-않는다. 옮김 기록은 탭마다 마지막 하나(메모리 — 한 프로세스 전제)다.
+않는다. 옮김 기록은 탭마다 마지막 하나(메모리 — 한 프로세스 전제)이고, 이어서 지나온 쌍은 자취
+(`came_from`)로 따로 든다 — 다른 화면에 있는 동안 쌍이 몇 번을 옮아도(제 저장이 옮긴 쌍 `followed`
+포함) 설비 마스터가 앞 표의 불러온 목록을 잇게. 사람이 쌍을 고르면 자취는 끊긴다.
 
 표지 id 는 **옮김마다 새 값**이다 — 쌍으로 지으면 안 된다. 옛 쌍은 다시 열릴 수 있고(보관 →
 되살리기 → 다시 불러오기) 거기서 같은 공식 쌍으로 또 옮길 때 화면이 이미 본 id 로 거르면, 화면은 옛
@@ -51,6 +54,7 @@ from urllib.parse import quote
 if TYPE_CHECKING:
     from capa_simulation.persistence.equipment_repository import (
         EquipmentScenarioCatalog,
+        EquipmentScheduleRevisionSummary,
         EquipmentSnapshot,
     )
 
@@ -62,22 +66,28 @@ NOTICE_CODE: Final = "SB-14"
 # 지금 `report_session_notices` 의 SB-14 계기 글.
 NOTICE_CAUSE: Final = "고른 설비 일정이 지금 공통 대장과 합쳐지지 않음"
 MISSING_CAUSE: Final = "보던 설비 시나리오를 보관하거나 영구 삭제함"
-DISCARDED_TAIL: Final = " 저장하지 않은 설비 편집은 버렸습니다."
+DISCARDED_TAIL: Final = " 저장하지 않은 {what}은 버렸습니다."
+# 시나리오가 사라진 알림의 짧은 글 — 버린 것이 있으면 그 말이 먼저다(이름이 길면 뒤가 줄임표로
+# 잘린다).
+MISSING_SHORT: Final = "저장하지 않은 {what}을 버렸습니다 — {why} {after} 옮겼습니다"
+EQUIPMENT_EDITS: Final = "설비 편집"
+MANUAL_EDITS: Final = "입력 비가동"
 
 
 @dataclass(frozen=True)
 class Move:
     """한 탭의 옮김 — 옛 쌍 → 옮긴 쌍과 그 알림 표지. 표지가 비었으면 편집을 들고 앞당긴
-    것이다(`advance`)."""
+    것이다(`advance`). `quiet` 는 편집을 들고 온 것도 알릴 것도 없는 옮김(`leave_own`)이다."""
 
     old: Pair
     new: Pair
     note: dict[str, Any]
+    quiet: bool = False
 
     @property
     def carried(self) -> bool:
         """편집본을 버리지 않은 옮김인가."""
-        return not self.note
+        return not self.note and not self.quiet
 
     def header_values(self) -> list[tuple[bytes, bytes]]:
         pair = f"{self.new[0]}:{self.new[1] or ''}".encode("latin-1")
@@ -106,6 +116,8 @@ def _encoded(note: dict[str, Any]) -> bytes:
 
 _LOCK: Final = threading.Lock()
 _MOVES: dict[tuple[str, str], Move] = {}
+# 탭마다 이어서 지나온 쌍(마지막이 지금 쌍).
+_TRAILS: dict[tuple[str, str], list[Pair]] = {}
 
 
 def _who() -> tuple[str, str]:
@@ -118,6 +130,41 @@ def clear() -> None:
     """시험 — 옮김 기록을 비운다."""
     with _LOCK:
         _MOVES.clear()
+        _TRAILS.clear()
+
+
+def _put(key: tuple[str, str], move: Move) -> None:
+    """옮김을 적고 자취를 잇는다."""
+    with _LOCK:
+        _MOVES[key] = move
+        _walk(key, move.old, move.new)
+
+
+def _walk(key: tuple[str, str], old: Pair, new: Pair) -> None:
+    """자취를 `old` 에서 `new` 로 잇는다 — `old` 가 자취에 없으면 거기서 새로 시작한다. 부르는 쪽이
+    `_LOCK` 을 든다."""
+    trail = [pair for pair in _TRAILS.get(key, ()) if pair != new]
+    _TRAILS[key] = [*(trail if old in trail else [old]), new]
+
+
+def followed(old: Pair, new: Pair) -> None:
+    """이 요청 탭의 제 저장이 새 리비전으로 옮길 쌍(`follow`)을 돌려준다 — 자취만 잇는다. 옛 쌍을
+    실은 늦은 요청은 그 쌍 그대로 읽는다."""
+    with _LOCK:
+        _walk(_who(), old, new)
+
+
+def came_from(old: Pair, new: Pair) -> bool:
+    """이 요청 탭의 쌍이 사람의 고름 없이 `old` 에서 `new` 로 이어져 왔나."""
+    with _LOCK:
+        trail = _TRAILS.get(_who(), [])
+        return old in trail and new in trail and trail.index(old) < trail.index(new)
+
+
+def leave_own(old: Pair, new: Pair) -> None:
+    """이 요청 탭이 제 손으로 `old` 의 시나리오를 보관해 `new` 로 옮긴다 — 옛 쌍을 실은 늦은 요청도
+    `new` 로 읽되 알리지 않는다."""
+    _put(_who(), Move(old, new, {}, quiet=True))
 
 
 def moved_from(pair: Pair | None) -> Move | None:
@@ -141,11 +188,13 @@ def missing_text(pair: Pair | None) -> str | None:
 def settled(pair: Pair | None, *, picked: bool = False) -> None:
     """`pair` 가 다시 합쳐졌다 — 이 탭이 그 쌍에서 옮긴 기록이 있으면 걷는다(다시 고른 쌍을 옛
     옮김으로 막지 않게). 편집을 들고 앞당긴 기록은 사람이 그 쌍을 다시 골랐을 때만(`picked`)
-    걷는다 — 옛 쌍은 늘 합쳐진다."""
+    걷는다 — 옛 쌍은 늘 합쳐진다. 사람이 골랐으면 지나온 자취도 끊는다."""
     if pair is None:
         return
     key = _who()
     with _LOCK:
+        if picked:
+            _TRAILS.pop(key, None)
         found = _MOVES.get(key)
         if found is not None and found.old == pair and (picked or not found.carried):
             del _MOVES[key]
@@ -178,6 +227,14 @@ def spread_only(database: str, base: str | None, target: str | None) -> bool:
         return True
     origins = _origins_after(database, base, target)
     return origins is not None and set(origins) <= SPREAD_ORIGINS
+
+
+def spread_no(database: str, base: str, target: EquipmentScheduleRevisionSummary) -> int:
+    """`base` 뒤 `target` 까지에서 마지막 「함께 넣기」 의 리비전 번호 — 그 뒤에 선 입력 비가동
+    저장은 세지 않는다."""
+    origins = _origins_after(database, base, target.schedule_revision_id) or ()
+    after = origins[::-1].index("propagate") if "propagate" in origins else 0
+    return target.revision_no - after
 
 
 def _manual_between(database: str, at: Pair, latest: Pair) -> bool:
@@ -223,8 +280,7 @@ def advance(
     except (EquipmentScenarioIncompatible, KeyError):
         return None
     if target is not None:
-        with _LOCK:
-            _MOVES[(user, tab)] = Move(pair, target, {})
+        _put((user, tab), Move(pair, target, {}))
     equipment_scenarios._CURRENT_PAIR.set(chosen)
     return chosen, snapshot
 
@@ -251,7 +307,7 @@ def move_message(
         f"{before}{object_particle(before)} 지금 공통 대장과 합칠 수 없어 "
         f"{with_direction_particle(after)} 열었습니다 — {reason}"
     )
-    return message + (DISCARDED_TAIL if discarded else "")
+    return message + (DISCARDED_TAIL.format(what=EQUIPMENT_EDITS) if discarded else "")
 
 
 def _discard(user: str, tab: str, old: Pair, *, gone: bool = False) -> bool:
@@ -279,24 +335,27 @@ def _unmergeable_words(
     snapshot: EquipmentSnapshot,
     user: str,
     tab: str,
-) -> str:
-    return move_message(error, scenario_name, snapshot, discarded=_discard(user, tab, old))
+) -> tuple[str, str]:
+    message = move_message(error, scenario_name, snapshot, discarded=_discard(user, tab, old))
+    return message, message
 
 
-def _discard_manual(user: str, tab: str, old: Pair) -> bool:
-    """그 탭의 입력 비가동 초안이 옛 쌍의 시나리오에 적던 것이면 버린다. 버렸으면 참."""
-    from capa_simulation.api.available_equipment_view import drop_manual_draft, manual_draft_source
+def _types_manual(user: str, tab: str, old: Pair) -> bool:
+    """그 탭이 저장하지 않은 입력 비가동을 옛 쌍의 시나리오에 적고 있었나."""
+    from capa_simulation.api.available_equipment_view import manual_draft_source
 
     source = manual_draft_source(user, tab)
-    return source is not None and source[0] == old[0] and drop_manual_draft(user, tab)
+    return source is not None and source[0] == old[0]
 
 
 def missing_message(
-    catalog: EquipmentScenarioCatalog, old: Pair, new: Pair, *, discarded: bool
-) -> str:
-    """사라진 쌍의 알림 글 — 보관본이면 그 이름을, 지운 것이면(이름을 읽을 곳이 없음) 그 사실만."""
+    catalog: EquipmentScenarioCatalog, old: Pair, new: Pair, dropped: str
+) -> tuple[str, str]:
+    """사라진 쌍의 알림 글 (전문, 짧은 글의 재료) — 보관본이면 그 이름을, 지운 것이면(이름을 읽을
+    곳이 없음) 그 사실만. `dropped` 는 버린 편집의 이름(없으면 빈 글)이다."""
     from capa_simulation.services.korean_particle import (
         with_direction_particle,
+        with_subject_particle,
         with_topic_particle,
     )
 
@@ -309,14 +368,22 @@ def missing_message(
     )
     after = f"「{target.scenario_name if target is not None else new[0]}」"
     after += f" r{number}" if number is not None else ""
+    after = with_direction_particle(after)
     archived = catalog.archived_scenario(old[0])
+    name = f"「{archived.scenario_name}」" if archived is not None else ""
     why = (
-        f"{with_topic_particle(f'「{archived.scenario_name}」')} 보관한 설비 시나리오라"
-        if archived is not None
+        f"{with_topic_particle(name)} 보관한 설비 시나리오라"
+        if name
         else "보던 설비 시나리오가 영구 삭제되어"
     )
-    message = f"{why} {with_direction_particle(after)} 열었습니다."
-    return message + (DISCARDED_TAIL if discarded else "")
+    message = f"{why} {after} 열었습니다."
+    if not dropped:
+        return message, message
+    gone = f"{with_subject_particle(name)} 보관되어" if name else why
+    return (
+        message + DISCARDED_TAIL.format(what=dropped),
+        MISSING_SHORT.format(what=dropped, why=gone, after=after),
+    )
 
 
 def leave_missing(catalog: EquipmentScenarioCatalog, pair: Pair) -> Pair | None:
@@ -325,25 +392,31 @@ def leave_missing(catalog: EquipmentScenarioCatalog, pair: Pair) -> Pair | None:
     읽는다."""
     from capa_simulation import equipment_scenario_activation as activation
     from capa_simulation.api import equipment_scenarios
+    from capa_simulation.api.available_equipment_view import drop_manual_draft
 
     target = activation._default_selection(catalog)
     if target is None or equipment_scenarios.requested_pair() != pair:
         return target
     moved = target
 
-    def words(user: str, tab: str) -> str:
-        dropped = _discard(user, tab, pair, gone=True)
-        dropped = _discard_manual(user, tab, pair) or dropped
-        return missing_message(catalog, pair, moved, discarded=dropped)
+    def words(user: str, tab: str) -> tuple[str, str]:
+        dropped = [EQUIPMENT_EDITS] if _discard(user, tab, pair, gone=True) else []
+        typed = _types_manual(user, tab, pair)
+        dropped += [MANUAL_EDITS] if typed else []
+        message, short = missing_message(catalog, pair, moved, "과 ".join(dropped))
+        if typed:
+            # 이 초안을 실은 늦은 저장 · 이어 친 칸도 「찾지 못했습니다」 대신 이 글을 듣는다.
+            drop_manual_draft(user, tab, why=message)
+        return message, short
 
     _remember(pair, target, words, MISSING_CAUSE)
     equipment_scenarios._CURRENT_PAIR.set(target)
     return target
 
 
-def _note(message: str, cause: str) -> dict[str, Any]:
+def _note(message: str, cause: str, short: str | None = None) -> dict[str, Any]:
     """SB-14 사건 표지 — id 는 이 옮김만의 값이라, 같은 옮김을 실은 여러 답은 화면이 한 번만
-    띄운다."""
+    띄운다. 짧은 글은 `short`(없으면 전문)를 줄인 것이다."""
     from capa_simulation import alerts
 
     entry = alerts.spec(NOTICE_CODE)
@@ -353,7 +426,7 @@ def _note(message: str, cause: str) -> dict[str, Any]:
         "code": NOTICE_CODE,
         "kind": entry.kind,
         "level": entry.level,
-        "short": alerts.short_text(message),
+        "short": alerts.short_text(short or message),
         "full": message,
         "cause": cause,
     }
@@ -403,10 +476,12 @@ def resolve(
     return None
 
 
-def _remember(old: Pair, new: Pair, words: Callable[[str, str], str], cause: str) -> None:
+def _remember(
+    old: Pair, new: Pair, words: Callable[[str, str], tuple[str, str]], cause: str
+) -> None:
     """그 탭의 옮김을 적는다 — 같은 옮김이 이미 있으면 그대로(글 · id 가 같다). 그 탭 편집본
-    잠금 안에서 버리고(`words` — 옛 쌍의 편집을 버리고 알림 글을 짓는다) 적는다(같은 탭의 다른
-    요청과 한 줄)."""
+    잠금 안에서 버리고(`words` — 옛 쌍의 편집을 버리고 알림의 전문과 짧은 글을 짓는다) 적는다(같은
+    탭의 다른 요청과 한 줄)."""
     from capa_simulation.api import space_draft
 
     user, tab = _who()
@@ -415,6 +490,5 @@ def _remember(old: Pair, new: Pair, words: Callable[[str, str], str], cause: str
             known = _MOVES.get((user, tab))
         if known is not None and known.old == old and known.new == new:
             return
-        message = words(user, tab)
-        with _LOCK:
-            _MOVES[(user, tab)] = Move(old, new, _note(message, cause))
+        message, short = words(user, tab)
+        _put((user, tab), Move(old, new, _note(message, cause, short)))

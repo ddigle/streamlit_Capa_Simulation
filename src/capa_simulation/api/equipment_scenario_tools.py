@@ -168,6 +168,7 @@ def _follow(
     """지금 `_follow_new_revision` 그대로: 이 요청의 세션이 그 시나리오를 보고 있을 때만, 그 탭에
     저장하지 않은 설비 편집이 있으면 옮기지 않는다. 저장하지 않은 입력 비가동은 새 리비전의 값이
     달라 옮기면 버려질 때만 남긴다(값이 같으면 들고 옮긴다)."""
+    from capa_simulation.api import pair_move
     from capa_simulation.api.available_equipment_view import manual_cells_lost
     from capa_simulation.persistence.equipment_cache import (
         clear_equipment_snapshot_cache,
@@ -188,6 +189,8 @@ def _follow(
             )
         )
     clear_equipment_snapshot_cache()
+    seen = (scenario.equipment_scenario_id, session.schedule_revision_id)
+    pair_move.followed(seen, (scenario.equipment_scenario_id, new_revision_id))
     pair = {"scenario_id": scenario.equipment_scenario_id, "schedule_revision_id": new_revision_id}
     return _Followed(moved=True, pair=pair)
 
@@ -202,13 +205,14 @@ def follow_after_save(
     둔다(`test_an_own_schedule_save_moves_the_selection_and_a_common_save_keeps_it`). 새 판은 쌍을
     브라우저가 들므로(결정 7) 옮길 쌍을 돌려주고 화면이 바꾼다. 쌍을 싣지 않은 탭(새 세션
     기본값)이나 다른 시나리오를 든 탭은 None."""
-    from capa_simulation.api import equipment_scenarios
+    from capa_simulation.api import equipment_scenarios, pair_move
 
     pair = equipment_scenarios.requested_pair()
     if not scenario_id or not schedule_revision_id or pair is None or pair[0] != scenario_id:
         return None
     if pair[1] == schedule_revision_id:
         return None
+    pair_move.followed(pair, (scenario_id, schedule_revision_id))
     return {"scenario_id": scenario_id, "schedule_revision_id": schedule_revision_id}
 
 
@@ -879,6 +883,7 @@ def clear_layout(body: Mapping[str, Any]) -> dict[str, Any]:
 def publish(body: Mapping[str, Any]) -> dict[str, Any]:
     """「공식으로 지정」 — 누르기 전 확인 글의 값(`token`)이 지금과 다르면 쓰지 않는다
     (`publish_seen_refusal`). 꺼진 단추(이미 공식 · 배치 차이로 막힘)에 닿은 누름은 쓰지 않는다."""
+    from capa_simulation.api import space_draft
     from capa_simulation.components import equipment_scenario_management as em
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS
@@ -970,6 +975,7 @@ def publish(body: Mapping[str, Any]) -> dict[str, Any]:
                 )
             ]
         )
+    space_draft.know_release(published.release_no)
     cleaned = published.schedule_revision_id != revision.schedule_revision_id
     followed = _Followed()
     pick: str | None = None
@@ -1176,7 +1182,6 @@ def _save_section(session: EquipmentSession, count: int) -> dict[str, Any]:
     편집본 한 벌(설비 마스터 · Space 배치 · FAB)을 본다."""
     from capa_simulation.api import space_draft
     from capa_simulation.components import equipment_scenario_status as es
-    from capa_simulation.components.equipment_data_workspace import stale_save_reasons
 
     user, tab = space_draft.who()
     held = space_draft.peek(user, tab)
@@ -1199,8 +1204,12 @@ def _save_section(session: EquipmentSession, count: int) -> dict[str, Any]:
     if basis.stale:
         section["stale"] = es.stale_save_warning(basis.revision_no, basis.latest_revision_no)
         with space_draft.STORE.tab_lock(user, tab):
-            lines = stale_save_reasons(
-                held.frames[1], held.saved[1], held.pending_renames().units, in_tab=False
+            lines = space_draft.stale_lines(
+                held.frames[1],
+                held.saved[1],
+                held.pending_renames().units,
+                held.included,
+                in_tab=False,
             )
         if lines:
             section["refusal"] = _plain(" ".join(lines))

@@ -303,6 +303,7 @@ def unmerged_note(session: EquipmentSession) -> dict[str, Any]:
     )
 
 
+UNSCHEDULED_WHERE: Final = " · 설비 마스터 「이 시나리오에 넣기」"
 UNSCHEDULED_HOW: Final = (
     "넣으려면 설비 마스터에서 「일정 없음」 으로 불러와 「이 시나리오에 넣기」 를 누르고 "
     "저장하세요."
@@ -312,8 +313,9 @@ UNSCHEDULED_HOW: Final = (
 def unscheduled_note(session: EquipmentSession) -> dict[str, Any]:
     """`equipment_scenario_status.report_unscheduled_units` 의 `EQ-04` — 재료는 저장본의 일정 없음
     호기(지금 화면 `draft_unscheduled_units` 의 저장본 쪽). 넣는 길만 새 화면의 것으로 말한다 —
-    일정 칸에 값을 적는 대신 「이 시나리오에 넣기」 단추가 있다. Space 도 이 글을
-    쓴다(`space_status.state_notes`)."""
+    일정 칸에 값을 적는 대신 「이 시나리오에 넣기」 단추가 있다. 그 단추가 서지 않는 등급에는 넣는
+    길을 말하지 않는다. Space 도 이 글을 쓴다(`space_status.state_notes`)."""
+    from capa_simulation.auth import request_context
     from capa_simulation.components.equipment_scenario_status import unscheduled_notice
     from capa_simulation.components.state_alerts import equipment_scope, tab_name
     from capa_simulation.navigation import AVAILABLE_EQUIPMENT_STATUS, EQUIPMENT_MASTER_TAB
@@ -330,13 +332,18 @@ def unscheduled_note(session: EquipmentSession) -> dict[str, Any]:
     )
     scope = equipment_scope(session)
     facts = (unscheduled_notice(count, official=official) or "").partition("넣으려면")[0]
+    where, how = (
+        (UNSCHEDULED_WHERE, UNSCHEDULED_HOW)
+        if request_context.screen_allowed("equipment.save")
+        else ("", "")
+    )
     return _note(
         "EQ-04",
         scope=scope.scope,
         content=names or None,
         active=bool(names),
-        text=f"{head} — 도면 · 계산에서 빠짐 · 설비 마스터 「이 시나리오에 넣기」",
-        full=f"{facts}{UNSCHEDULED_HOW}" if facts else None,
+        text=f"{head} — 도면 · 계산에서 빠짐{where}",
+        full=f"{facts}{how}".rstrip() if facts else None,
         scope_label=scope.label,
         tab=tab_name(EQUIPMENT_MASTER_TAB),
         goto=(tab_label(AVAILABLE_EQUIPMENT_STATUS), AVAILABLE_EQUIPMENT_STATUS.href),
@@ -1816,12 +1823,13 @@ def manual_cells_lost(session: EquipmentSession, value_hash: str | None) -> bool
         return change_counts(item.draft)[0] > 0
 
 
-def drop_manual_draft(user: str, tab: str) -> bool:
-    """그 탭의 입력 비가동 초안을 버린다(확인한 불러오기가 설비 시나리오를 바꾸기 전에)."""
+def drop_manual_draft(user: str, tab: str, *, why: str | None = None) -> bool:
+    """그 탭의 입력 비가동 초안을 버린다(확인한 불러오기가 설비 시나리오를 바꾸기 전에 · 적던
+    시나리오가 사라졌을 때 — 그때는 까닭 `why` 를 남긴다)."""
     from capa_simulation.api import grid_drafts
 
     item = grid_drafts.BOOK.held(user, tab, MANUAL_TABLE)
-    return item is not None and grid_drafts.BOOK.close(item.handle.draft_id, user)
+    return item is not None and grid_drafts.BOOK.close(item.handle.draft_id, user, why=why)
 
 
 def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, Any]:
@@ -1845,6 +1853,12 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
 
     opened = open_view(query)
     session = opened.session
+    user, _tab = grid_drafts._who()
+    draft_id = body.get("draft_id")
+    # 적던 시나리오가 사라져 버린 초안이면 그 까닭이 먼저다 — 아래 판정은 옮겨 온 시나리오의 것이다.
+    gone = grid_drafts.BOOK.why_gone(str(draft_id), user)
+    if gone is not None:
+        raise ViewError(409, grid_drafts.GONE, f"저장하지 않았습니다 — {gone}")
     locked = _manual_lock(session)
     if locked is not None:
         raise ViewError(409, "locked", locked)
@@ -1852,10 +1866,8 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
         grades.require("equipment.manual_downtime")
     except grades.REFUSALS as error:
         raise ViewError(403, *refusal_parts(error)) from error
-    draft_id = body.get("draft_id")
     if not isinstance(draft_id, str):
         raise ViewError(422, "bad_body", "draft_id 가 없습니다.")
-    user, _tab = grid_drafts._who()
     try:
         item = grid_drafts.BOOK.get(draft_id, user)
     except grid_drafts.GridDraftError as error:
@@ -1912,8 +1924,9 @@ def save_manual(body: Mapping[str, Any], query: Mapping[str, str]) -> dict[str, 
 def _manual_saved(session: EquipmentSession, saved: ManualDowntimeSaveResult) -> dict[str, Any]:
     """저장 답 — 알림 글과 이 탭이 옮길 쌍. 새 리비전이 그 사이 남이 바꾼 일정 위에 섰으면(일정 쪽
     내용이 이 탭이 보던 것과 다름) 일정도 바뀐다고 말한다. 그때 이 탭이 저장하지 않은 설비 편집을
-    들었으면 옮기지 않는다 — 옮기면 그 편집을 버려야 한다."""
-    from capa_simulation.api import space_draft
+    들었으면 옮기지 않는다 — 옮기면 그 편집을 버려야 한다. 일정 편집을 든 탭이 이미 앞당겨진
+    것이면(`space_draft.schedule_behind`) 편집이 남으므로 그대로 옮긴다."""
+    from capa_simulation.api import pair_move, space_draft
     from capa_simulation.api.equipment_scenarios import requested_pair
     from capa_simulation.services.korean_particle import direction_particle
 
@@ -1940,8 +1953,10 @@ def _manual_saved(session: EquipmentSession, saved: ManualDowntimeSaveResult) ->
     elif moved and space_draft.unsaved_state(*space_draft.who())[0] > 0:
         stays = MANUAL_STAYED_TEXT.format(no=session.revision_no)
         return {"saved": True, "message": message + stays, "revision_no": number, "follow": None}
-    if moved:
+    if moved or space_draft.schedule_behind(session):
         message += MANUAL_SCHEDULE_MOVED_TEXT.format(no=number - 1)
+    if follow is not None:
+        pair_move.followed(pair or (new_pair[0], session.schedule_revision_id), new_pair)
     return {"saved": True, "message": message, "revision_no": number, "follow": follow}
 
 

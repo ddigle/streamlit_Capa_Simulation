@@ -178,6 +178,10 @@ TABLES: Final[Mapping[str, TableSource]] = {
 }
 
 
+# 서버가 까닭을 대고 버린 편집본(적던 설비 시나리오가 사라짐)의 거절 코드.
+GONE: Final = "draft_gone"
+
+
 class GridDraftError(Exception):
     """창구가 그대로 상태 코드 · 짧은 글로 내는 거절."""
 
@@ -227,14 +231,27 @@ class GridDraftBook:
         self._drafts: dict[str, GridDraft] = {}
         # (사람, 브라우저 탭, 표) → 지금 그 표의 편집본 번호 — 원본이 바뀐 옛 편집본을 버릴 때 쓴다.
         self._slots: dict[tuple[str, str, str], str] = {}
+        # (사람, 브라우저 탭, 표) → 까닭을 대고 버린 마지막 편집본의 (번호, 까닭 글).
+        self._gone: dict[tuple[str, str, str], tuple[str, str]] = {}
 
     def get(self, draft_id: str, user: str) -> GridDraft:
         handle = self.handles.get(draft_id, user=user)
         with self._lock:
             found = self._drafts.get(draft_id) if handle is not None else None
-        if found is None:
-            raise GridDraftError(404, "draft_not_found", "그 편집본을 찾지 못했습니다.")
-        return found
+        if found is not None:
+            return found
+        why = self.why_gone(draft_id, user)
+        if why is not None:
+            raise GridDraftError(409, GONE, why)
+        raise GridDraftError(404, "draft_not_found", "그 편집본을 찾지 못했습니다.")
+
+    def why_gone(self, draft_id: str, user: str) -> str | None:
+        """서버가 까닭을 대고 버린 그 사람의 편집본이면 그 까닭."""
+        with self._lock:
+            for (owner, _tab, _table), (known, text) in self._gone.items():
+                if (owner, known) == (user, draft_id):
+                    return text
+        return None
 
     def open(self, key: DraftKey, table: str, build: Any, now: float) -> tuple[GridDraft, bool]:
         """그 열쇠의 편집본 — 있으면 그것(새로 만들지 않음), 없으면 `build(handle)` 로 짓는다. 같은
@@ -261,7 +278,8 @@ class GridDraftBook:
             draft_id = self._slots.get((user, tab, table))
             return None if draft_id is None else self._drafts.get(draft_id)
 
-    def close(self, draft_id: str, user: str) -> bool:
+    def close(self, draft_id: str, user: str, *, why: str | None = None) -> bool:
+        """그 편집본을 버린다. `why` 를 대면 그 번호를 실은 늦은 요청이 그 글을 듣는다."""
         with self._lock:
             if not self.handles.close(draft_id, user=user):
                 return False
@@ -269,6 +287,8 @@ class GridDraftBook:
             for slot, known in list(self._slots.items()):
                 if known == draft_id:
                     del self._slots[slot]
+                    if why is not None:
+                        self._gone[slot] = (draft_id, why)
             return True
 
     def clear(self) -> None:
@@ -277,6 +297,7 @@ class GridDraftBook:
             self.handles = DraftHandles()
             self._drafts.clear()
             self._slots.clear()
+            self._gone.clear()
 
 
 BOOK: Final = GridDraftBook()
