@@ -1,4 +1,4 @@
-// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 큰 지도 설비 찾기 · 순회 · 좁은 칸 · 테(반입 전 · 반출/이설 예정) · 기준일 넘기기 · 순회와 기준일의 이음 · 쓸 수 없음 · 둘러보기 보는 점(밀기 · 옮겨 가기 · 전체 보기) · 화면 읽기 · 누름 확정 · 데이터 창 높이.
+// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 큰 지도 설비 찾기 · 순회 · 좁은 칸 · 테(반입 전 · 반출/이설 예정) · 기준일 넘기기 · 순회와 기준일의 이음 · 쓸 수 없음 · 둘러보기 보는 점(밀기 · 옮겨 가기 · 전체 보기) · 화면 읽기 · 누름 확정 · 데이터 창 높이 · 도면과 잇기(고른 설비로 서기 · 보던 설비 돌려주기).
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Activity, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +8,7 @@ import { tipDelayMs, TIP_CHAIN_MS } from '../ui/Tip.tsx'
 import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
 import { nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS, SNAP_RADIUS_M } from './dims.ts'
-import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
+import { DEMO_FILLS, DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
 import { MapFind } from './MapFind.tsx'
 import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
 import { luminance, mixHex, scenePalette } from './materials.ts'
@@ -3801,5 +3801,263 @@ describe('3D 이음', () => {
     expect([box().dataset['tour'], box().dataset['tourId']]).toEqual(['3/3', STOPS[2]])
     answer('2026-12-14')
     expect(bar()).not.toContain(SPACE3D_TEXT.tourMissing(1))
+  })
+})
+
+describe('도면과 잇기 — 고른 설비로 서고, 보던 설비를 돌려준다', () => {
+  const [FIRST, OTHER] = [DEMO_IDS.delayedUnit, DEMO_IDS.offlineUnit]
+
+  /** 화면처럼 칸에 「보던 설비」 를 물을 자리를 준다. */
+  function join(overrides: Partial<Space3DViewProps> = {}) {
+    const lookedRef: NonNullable<Space3DViewProps['lookedRef']> = { current: null }
+    const made = mount({ lookedRef, ...overrides })
+    const up = () => waitFor(() => expect(made.box().dataset['ready']).toBe('1'))
+    return { ...made, lookedRef, up, looked: () => lookedRef.current?.() ?? null }
+  }
+  /** 칸을 한 번 세워 그 자세(와 보는 법)를 기억하게 한 뒤 내린다. */
+  async function remember(detail: Record<string, unknown>[]) {
+    const before = mount()
+    await waitFor(() => expect(before.box().dataset['ready']).toBe('1'))
+    for (const item of detail) before.send(item)
+    before.view.unmount()
+  }
+  const front = (id: string, from: { x: number; y: number }) => {
+    const pose = frontOfUnit(unitOf(SCENE_1F, id), from, SCENE_1F)
+    if (!pose) throw new Error(`${id} 앞에 설 자리가 없다`)
+    return pose
+  }
+  /** 설비가 시선에 없는 자리 — 처음 자리에서 한 바퀴 돌며 찾는다. */
+  const blank = (): Pose => {
+    for (let step = 0; step < 32; step += 1) {
+      const pose = { ...SCENE_1F.spawn, yaw: (step * Math.PI) / 16, pitch: 0 }
+      if (gazeTarget(pose, SCENE_1F) === null) return pose
+    }
+    throw new Error('설비가 보이지 않는 쪽이 없다')
+  }
+
+  it('고른 설비를 주면 그 앞에 서서 데이터 창이 뜨고, 한 번 읽는다 — 주지 않으면 처음 자리다', async () => {
+    const plain = join()
+    await plain.up()
+    expect(plain.box().dataset['pose']).toBe(poseText(SCENE_1F.spawn))
+    plain.view.unmount()
+    forgetSpace3DPoses()
+
+    const { view, box, up, looked, notices } = join({ seek: FIRST })
+    await up()
+    expect(box().dataset['pose']).toBe(poseText(front(FIRST, SCENE_1F.spawn)))
+    expect(box().dataset['gaze']).toBe(FIRST)
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(FIRST)
+    expect(looked()).toBe(FIRST)
+    expect(notices).toEqual([])
+    const said = () => view.getByTestId('capa-space3d-said').textContent
+    await waitFor(() => expect(said()).toContain(unitName(unitOf(SCENE_1F, FIRST))), { timeout: SAY_SETTLE_MS + 1500 })
+  })
+
+  it('기억한 자리에서 이미 그 설비를 보고 있으면 그 자리 그대로 서고, 다른 것을 보던 자리면 그 앞으로 간다', async () => {
+    // 겉면 5 m 앞 — 데려가는 자리(3 m)와 다른 곳에서 보고 있다.
+    const { id, pose } = lookingAt(SCENE_1F, 5)
+    expect(gazeTarget(pose, SCENE_1F)?.id).toBe(id)
+    expect(poseText(front(id, pose))).not.toBe(poseText(pose))
+    await remember([{ act: 'pose', ...pose }])
+    const same = join({ seek: id })
+    await same.up()
+    expect(same.box().dataset['pose']).toBe(poseText(pose))
+    expect(same.looked()).toBe(id)
+    same.view.unmount()
+
+    const other = id === OTHER ? FIRST : OTHER
+    const moved = join({ seek: other })
+    await moved.up()
+    expect(moved.box().dataset['pose']).toBe(poseText(front(other, pose)))
+    expect(moved.box().dataset['gaze']).toBe(other)
+  })
+
+  it('이 층 도면에 없는 설비를 주면 기억한 자리에 선다 — 알림도 돌려줄 설비도 없다', async () => {
+    await remember([{ act: 'pose', ...blank() }])
+    const { box, up, looked, notices } = join({ seek: DEMO_IDS.exitedUnit })
+    expect(looked()).toBeNull()
+    await up()
+    expect(box().dataset['pose']).toBe(poseText(blank()))
+    expect(looked()).toBeNull()
+    expect(notices).toEqual([])
+  })
+
+  it('둘러보기면 그리는 쪽이 선 뒤 그 설비로 한 번 다가서고 데이터 창이 뜬다 — 서기 전에 물어도 그 설비다', async () => {
+    await remember([{ act: 'mode', mode: 'orbit' }])
+    const { view, box, up, looked } = join({ seek: FIRST })
+    expect(box().dataset['ready']).toBeUndefined()
+    expect(looked()).toBe(FIRST)
+    await up()
+    const { rect } = unitOf(SCENE_1F, FIRST)
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(FIRST))
+    expect(hold.made.at(-1)?.glides).toEqual([[{ kind: 'look', x: rect.x + rect.w / 2, y: rect.y + rect.h / 2, close: true }, ORBIT_GLIDE_MS]])
+    expect(looked()).toBe(FIRST)
+    // Esc 로 창을 닫으면 보던 설비가 없다.
+    fireEvent.keyDown(box(), { key: 'Escape', code: 'Escape' })
+    expect(looked()).toBeNull()
+  })
+
+  it('둘러보기로 서는 사이 걷기로 바꾸면 그 설비 앞에 서 있다(둘러보기 그림은 옮기지 않는다)', async () => {
+    await remember([{ act: 'mode', mode: 'orbit' }])
+    const { view, box, up, looked } = join({ seek: FIRST })
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.walk))
+    await up()
+    await waitFor(() => expect(box().querySelector('.capa-space3d-fade')?.hasAttribute('data-on')).toBe(false))
+    expect(hold.made.at(-1)?.glides).toEqual([])
+    expect([box().dataset['mode'], box().dataset['gaze']]).toEqual(['walk', FIRST])
+    expect(looked()).toBe(FIRST)
+  })
+
+  it('설 자리가 없으면 자리를 두고 한 번 알린다 — 움직이지 않고 끄면 데려온 설비, 움직이면 보던 것이다', async () => {
+    await remember([{ act: 'pose', ...blank() }])
+    hold.noStand = FIRST
+    const { view, box, send, up, looked, notices, props } = join({ seek: FIRST })
+    await up()
+    const told = [['info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(unitOf(SCENE_1F, FIRST)))]]
+    expect(notices).toEqual(told)
+    expect(box().dataset['pose']).toBe(poseText(blank()))
+    expect(box().dataset['gaze']).toBe('')
+    expect(looked()).toBe(FIRST)
+    // 같은 층의 새 답에는 다시 알리지 않는다.
+    view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), epoch: 'demo-c1-1f|2' }} />)
+    expect(notices).toEqual(told)
+    expect(looked()).toBe(FIRST)
+    send({ act: 'pose', ...blank() })
+    expect(looked()).toBeNull()
+  })
+
+  it('통로로 닿은 층이면 고른 설비가 함께 와도 떠나온 층의 통로 앞에 선다', async () => {
+    const target = SCENE_2F.units[0]
+    if (!target) throw new Error('합성 층에 설비가 없다')
+    const { box, up } = join({ data: demoFloor2FData(), arrivalFrom: 'C1 1F', seek: target.id })
+    await up()
+    expect(box().dataset['pose']).toBe(poseText(arrivalPose(SCENE_2F, 'C1 1F')))
+  })
+
+  it('순회에 든 설비면 띠의 차례가 그 설비로 맞고, 들지 않은 설비면 순회는 그대로 남는다', async () => {
+    const stops = [DEMO_IDS.preUnit, FIRST, OTHER]
+    await remember([{ act: 'tour', ids: stops }])
+    const inside = join({ seek: FIRST })
+    await inside.up()
+    expect([inside.box().dataset['tour'], inside.box().dataset['tourId']]).toEqual(['2/3', FIRST])
+    expect(inside.box().dataset['gaze']).toBe(FIRST)
+    inside.view.unmount()
+
+    const outside = join({ seek: DEMO_IDS.exitUnit })
+    await outside.up()
+    expect([outside.box().dataset['tour'], outside.box().dataset['tourId']]).toEqual(['2/3', FIRST])
+    expect(outside.box().dataset['gaze']).toBe(DEMO_IDS.exitUnit)
+  })
+
+  it('걷다 다른 설비를 보면 그 설비, 설비가 보이지 않으면 없음을 돌려주고, 칸이 내려가면 물을 자리를 비운다', async () => {
+    const { view, send, up, looked, lookedRef } = join({ seek: FIRST })
+    await up()
+    send({ act: 'pose', ...front(OTHER, SCENE_1F.spawn) })
+    expect(looked()).toBe(OTHER)
+    send({ act: 'pose', ...blank() })
+    expect(looked()).toBeNull()
+    view.unmount()
+    expect(lookedRef.current).toBeNull()
+  })
+
+  it('한 번 데려간 뒤에는 같은 층의 새 답 · 테마 · 화면 탭 왕복에 다시 데려가지도 다시 읽지도 않는다', async () => {
+    const lookedRef: NonNullable<Space3DViewProps['lookedRef']> = { current: null }
+    const asked: Space3DViewProps = {
+      data: demoFloor1FData(),
+      floors: DEMO_FLOORS,
+      theme: 'light',
+      arrivalFrom: null,
+      seek: FIRST,
+      lookedRef,
+      onTravel: () => undefined,
+      onNotice: () => undefined,
+      onUnavailable: () => undefined,
+    }
+    const page = (mode: 'visible' | 'hidden', over: Partial<Space3DViewProps> = {}) => (
+      <Activity mode={mode}>
+        <Space3DView {...asked} {...over} />
+      </Activity>
+    )
+    const view = render(page('visible'))
+    const box = () => view.getByTestId('capa-space3d')
+    const said = vi.fn<() => void>()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    // 걸어가 다른 설비를 본다.
+    const away = front(OTHER, SCENE_1F.spawn)
+    act(() => void box().dispatchEvent(new CustomEvent(SPACE3D_COMMAND, { detail: { act: 'pose', ...away } })))
+    await waitFor(() => expect(view.getByTestId('capa-space3d-said').textContent).toContain(unitName(unitOf(SCENE_1F, OTHER))), { timeout: SAY_SETTLE_MS + 1500 })
+    const watch = new MutationObserver(said)
+    watch.observe(view.getByTestId('capa-space3d-said'), { childList: true, characterData: true, subtree: true })
+    const still = () => {
+      expect(box().dataset['pose']).toBe(poseText(away))
+      expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(OTHER)
+      expect(lookedRef.current?.()).toBe(OTHER)
+    }
+    // 판정이 바뀐 새 답(면 색이 다르고 epoch 가 새것) — 5분 다시 묻기 · 「다시 만들기」 · 색 기준 바꿈이 모두 이 꼴이다.
+    const items = (demoFloor1FData()['items'] as Record<string, unknown>[]).map((item) => (item['fill'] ? { ...item, fill: DEMO_FILLS.storage } : item))
+    const next = { ...demoFloor1FData(), items, epoch: 'demo-c1-1f|2' }
+    view.rerender(page('visible', { data: next }))
+    still()
+    view.rerender(page('visible', { data: next, theme: 'dark' }))
+    still()
+    expect(hold.made.at(-1)?.scenes.length).toBeGreaterThan(2)
+    view.rerender(page('hidden', { data: next, theme: 'dark' }))
+    expect(lookedRef.current).toBeNull()
+    view.rerender(page('visible', { data: next, theme: 'dark' }))
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    still()
+    await new Promise((resolve) => setTimeout(resolve, SAY_SETTLE_MS + 200))
+    watch.disconnect()
+    expect(said).not.toHaveBeenCalled()
+  })
+
+  it('그림이 서기 전에는 자리를 옮겼어도 데려온 설비이고, 데려온 설비가 없으면 없음이다 — 아직 본 것이 없다', async () => {
+    const brought = join({ seek: FIRST })
+    brought.send({ act: 'pose', ...front(OTHER, SCENE_1F.spawn) })
+    expect(brought.box().dataset['ready']).toBeUndefined()
+    expect(brought.looked()).toBe(FIRST)
+    await brought.up()
+    expect(brought.looked()).toBe(OTHER)
+    brought.view.unmount()
+
+    const plain = join()
+    expect(plain.box().dataset['gaze']).toBe(OTHER)
+    expect(plain.looked()).toBeNull()
+    await plain.up()
+    expect(plain.looked()).toBe(OTHER)
+  })
+
+  it('그리는 쪽을 열지 못하면 알리는 그때 데려가던 설비를 돌려준다', async () => {
+    hold.fail = new Space3DUnavailable('WebGL 없음(흉내)')
+    const held: (string | null)[] = []
+    const lookedRef: NonNullable<Space3DViewProps['lookedRef']> = { current: null }
+    join({ seek: FIRST, lookedRef, onUnavailable: () => held.push(lookedRef.current?.() ?? null) })
+    await waitFor(() => expect(held).toEqual([FIRST]))
+  })
+
+  it('선 자리 그대로인데 데려온 설비가 새 답에서 빠지면 데이터 창에 뜬 설비를 돌려준다 — 뜬 것이 없으면 없음이다', async () => {
+    const { view, box, up, looked, props } = join({ seek: FIRST })
+    await up()
+    const stood = box().dataset['pose']
+    const items = demoFloor1FData()['items'] as Record<string, unknown>[]
+    const gone = items.find((item) => item['id'] === FIRST)
+    const left = items.filter((item) => item['id'] !== FIRST)
+    const answer = (next: Record<string, unknown>[], epoch: string) => view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), items: next, epoch }} />)
+    // 그 자리에 다른 설비가 들어온 날.
+    answer(
+      left.map((item) => (item['id'] === OTHER ? { ...item, x: gone?.['x'], y: gone?.['y'], w: gone?.['w'], h: gone?.['h'] } : item)),
+      'demo-c1-1f|2',
+    )
+    expect(box().dataset['pose']).toBe(stood)
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(OTHER)
+    expect(looked()).toBe(OTHER)
+    // 시선에 아무 설비도 없는 날.
+    answer(
+      left.filter((item) => item['id'] === OTHER),
+      'demo-c1-1f|3',
+    )
+    expect(box().dataset['pose']).toBe(stood)
+    expect(box().dataset['gaze']).toBe('')
+    expect(looked()).toBeNull()
   })
 })

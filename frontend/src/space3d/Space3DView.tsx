@@ -4,6 +4,8 @@
 // 걷기 키는 칸 자체에 초점이 있을 때만 받고(통로로 옮긴 새 칸 · 마우스로 바꾼 보는 법은 초점을 칸에 돌린다), 글자 키(M · F · N · P · [ · ] · 0)와 Esc 는
 // 칸 안 어디에 초점이 있든 받는다(글을 치는 칸 · 날짜 판 빼고). 칸 밖 키는 듣지 않는다. 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
+// 도면과 잇기 — 화면이 도면에서 고른 설비(seek)를 주면 칸이 처음 설 때 한 번 그 앞에 서고(둘러보기는 그 설비로 다가섬), 새 답 · 테마 · 화면 탭 왕복에는 다시
+// 데려가지 않는다. 3D 를 끄는 화면은 lookedRef 로 보던 설비를 물어 도면에서 고른다.
 // 큰 지도(「지도」 단추 · M · F)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누르면 닫고 칸에 초점을 돌린다. 걷기는 그 앞(빈 바닥은 그 자리)에
 // 서고 둘러보기는 보는 법 그대로 그곳을 본다(lookAtHit). F 는 덮개 안 「설비 찾기」 칸으로 간다 — 거기서 고른 설비도 도면에 누른 설비 · 순회와 같은
 // 길(goToUnit)로 간다. 찾기 칸 Esc 는 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면 칸으로). 큰 지도를 연 동안 데이터 창 ·
@@ -153,6 +155,10 @@ export type Space3DViewProps = {
   onAsOf?: (day: string) => void
   /** 이미 물어 놓고 답을 기다리는 날(도면 페이더로 고른 뒤 답이 오기 전에 3D 를 켬) — 칸이 설 때 그 날을 넘긴 날로 쥔다. */
   asked?: string | null
+  /** 도면에서 고른 채 3D 를 켠 설비 — 칸이 처음 설 때 한 번 그 설비로 데려간다(통로로 온 층 arrivalFrom 이 있으면 그쪽이 이긴다). */
+  seek?: string | null
+  /** 3D 를 끄는 화면이 「보던 설비」 를 묻는 함수를 받는 자리(칸이 서 있는 동안만 채운다). */
+  lookedRef?: { current: (() => string | null) | null }
   /** 머리 조각 맨 앞에 비칠 것(「배치 편집」 켜기 — 섬 보기 첫 줄 lead 와 같은 자리). */
   lead?: ReactNode
 }
@@ -245,6 +251,11 @@ export default function Space3DView(props: Space3DViewProps) {
   const saidIdRef = useRef<string | null>(null)
   const saidDayRef = useRef(asOf)
   const settleRef = useRef(0)
+  // 도면에서 데려온 설비 — sought 는 이 층에서 찾은 설비(없으면 null), bring 은 둘러보기가 그리는 쪽을 기다리는 몫, rest 는 칸이 처음 선 자세(그대로면 아직
+  // 움직이지 않은 것이다).
+  const soughtRef = useRef<string | null>(null)
+  const bringRef = useRef<string | null>(null)
+  const restRef = useRef<Pose | null>(null)
   const propsRef = useRef(props)
   // 넘긴 날(정본 — want 는 그리기용 사본) · 보내고 답을 기다리는 날 · 하루 넘김을 모으는 시계. 시계와 내려갈 때 정리는 처음 회차의 함수를 쥐므로
   // 서버가 답한 날 · 범위는 dayRef 로 읽는다.
@@ -536,7 +547,15 @@ export default function Space3DView(props: Space3DViewProps) {
     [updateGaze],
   )
 
-  // 장면이 바뀜 — 층이 바뀌었으면(처음 섬 포함) 자리를 고른다: 떠나온 층의 통로 앞 → 이 층 마지막 자리 → 처음 자리.
+  const setTour = useCallback((next: Tour | null) => {
+    const floor = sceneRef.current.floorLabel
+    tourRef.current = next
+    if (next) tours.set(floor, next)
+    else tours.delete(floor)
+    setTourState(next)
+  }, [])
+
+  // 장면이 바뀜 — 층이 바뀌었으면(처음 섬 포함) 자리를 고른다: 떠나온 층의 통로 앞 → 도면에서 고른 설비 앞 → 이 층 마지막 자리 → 처음 자리.
   // 같은 층의 새 답(기준일 · 색 기준)이면 선 자리를 지킨다. 막힌 자리면 가장 가까운 빈 자리로 비켜 서고(바라보는 쪽 그대로), 가까이 빈 곳이 없을
   // 때만 처음 자리다.
   useLayoutEffect(() => {
@@ -551,6 +570,25 @@ export default function Space3DView(props: Space3DViewProps) {
     if (!isFree(pose.x, pose.y, scene)) {
       const near = nearestFree(pose.x, pose.y, scene)
       pose = near ? { ...pose, x: near.x, y: near.y } : scene.spawn
+    }
+    if (changed) {
+      // 도면에서 고른 설비 — 기억한 자리에서 이미 보고 있으면 그 자리 그대로, 아니면 그 앞에 선다(설 곳이 없으면 자리를 두고 걷기에서 알린다).
+      // 순회에 든 설비면 차례도 그 설비로 맞춘다(큰 지도 누름과 같다). 둘러보기의 그림은 그리는 쪽이 선 뒤 데려간다(아래 bring).
+      const seek = propsRef.current.arrivalFrom ? null : propsRef.current.seek
+      const sought = seek ? scene.units.find((item) => item.id === seek) : undefined
+      soughtRef.current = sought?.id ?? null
+      bringRef.current = sought && modeRef.current === 'orbit' ? sought.id : null
+      if (sought) {
+        const held = tourRef.current
+        const at = held ? held.ids.indexOf(sought.id) : -1
+        if (held && at >= 0 && at !== held.at) setTour({ ...held, at })
+        if (gazeTarget(pose, scene)?.id !== sought.id) {
+          const front = frontOfUnit(sought, pose, scene)
+          if (front) pose = front
+          else if (modeRef.current === 'walk') propsRef.current.onNotice('info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(sought)))
+        }
+      }
+      restRef.current = pose
     }
     placePose(pose)
     // 처음 자리에서 띠를 쥔다 — 기억한 자리가 띠 안이어도 벗어났다 다시 들 때까지 옮기지 않는다.
@@ -582,7 +620,7 @@ export default function Space3DView(props: Space3DViewProps) {
         }
       }
     }
-  }, [scene, paint, placePose, updateGaze])
+  }, [scene, paint, placePose, setTour, updateGaze])
 
   // 그리는 쪽 — 처음 설 때 늦게 불러(three 는 따로 조각) 새 캔버스에 세운다. 내려갈 때(숨김 · 다시 세움 포함) 모두 풀고 캔버스를 걷는다.
   useEffect(() => {
@@ -865,6 +903,34 @@ export default function Space3DView(props: Space3DViewProps) {
     [jump],
   )
 
+  // 도면에서 고른 설비를 둘러보기로 데려가기 — 그리는 쪽이 선 뒤 한 번, 층 전체에서 그 설비로 다가선다. 그 사이 걷기로 바꿨으면 이미 그 앞에 서 있다.
+  useEffect(() => {
+    const id = bringRef.current
+    if (!ready || id === null) return
+    bringRef.current = null
+    const target = modeRef.current === 'orbit' ? sceneRef.current.units.find((item) => item.id === id) : undefined
+    if (target) lookAtHit({ kind: 'unit', unit: target }, { x: target.rect.x + target.rect.w / 2, y: target.rect.y + target.rect.h / 2 })
+  }, [ready, lookAtHit])
+
+  // 「보던 설비」 — 3D 를 끄는 화면이 묻는다. 데이터 창이 말하는 설비(걷기는 바라본 것 · 둘러보기는 고른 것)이고, 도면에서 데려온 자리에서 아직 움직이지
+  // 않았으면 데려온 설비다(설 곳이 없었거나 그 앞에서 다른 설비가 먼저 눈에 든 때에도). 그림이 서기 전에는 본 것이 없어 데려온 설비만 있다.
+  // 장면에서 빠진 설비는 돌려주지 않는다 — 데려온 설비가 새 답(날 넘김 등)에서 빠졌으면 선 자리 그대로여도 데이터 창이 말하는 설비다.
+  const { lookedRef } = props
+  useLayoutEffect(() => {
+    if (!lookedRef) return
+    const looked = (): string | null => {
+      const drawn = viewerRef.current !== null
+      const still = !drawn || bringRef.current !== null || (modeRef.current === 'walk' && poseRef.current === restRef.current)
+      const here = (id: string | null) => id !== null && sceneRef.current.units.some((item) => item.id === id)
+      if (still && here(soughtRef.current)) return soughtRef.current
+      return drawn && here(shownRef.current) ? shownRef.current : null
+    }
+    lookedRef.current = looked
+    return () => {
+      if (lookedRef.current === looked) lookedRef.current = null
+    }
+  }, [lookedRef])
+
   // 걷기에서 그 자리에 서기 — 큰 지도를 닫고 칸에 초점을 돌려 곧바로 키로 걷는다(focus 가 거짓이면 키로 누른 발치 단추에 초점을 둔다).
   const standAt = useCallback(
     (pose: Pose, focus = true) => {
@@ -896,14 +962,6 @@ export default function Space3DView(props: Space3DViewProps) {
     },
     [lookAtHit, showMap, standAt],
   )
-
-  const setTour = useCallback((next: Tour | null) => {
-    const floor = sceneRef.current.floorLabel
-    tourRef.current = next
-    if (next) tours.set(floor, next)
-    else tours.delete(floor)
-    setTourState(next)
-  }, [])
 
   // 순회의 그 차례로 — 차례를 맞춘 뒤 그 설비로 간다. 설 자리가 없으면 차례만 옮긴다(알림은 goToUnit). 초점은 칸으로 돌려(머리 조각에서 N · P 를
   // 눌러도 — 간 설비 앞에서 곧바로 걷게) 발치 단추를 키로 누른 때만 그 단추에 둔다. 옮길 때마다 차례와 설비를 읽고, 간 설비는 읽은 것으로 적어 멈춘 뒤 거듭 읽지 않는다.
