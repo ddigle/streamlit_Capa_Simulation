@@ -1,11 +1,14 @@
-// Purpose: 공용 탭 줄(규격 K7) — 줄에 한 번 닿고 ← → · Home · End 로 옮기며(끝에서 돎), 고른 탭 · 몸 · 적용 전 점을 말하고, 밑줄이 줄 아래 선 위에 겹친다(세로로 구를 몫 없음).
-import { cleanup, fireEvent, render } from '@testing-library/react'
+// Purpose: 공용 탭 줄(규격 K7) — 줄에 한 번 닿고 ← → · Home · End 로 옮기며(끝에서 돎), 고른 탭 · 몸 · 적용 전 점을 말하고, 밑줄이 줄 아래 선 위에 겹치고(세로로 구를 몫 없음), 넘치면 고른 탭이 다 보이게 밀리고 탭이 더 있는 쪽을 말한다.
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { EDGE_PX } from '../stripScroll.ts'
 import { Tabs } from './Tabs.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+
+const CSS = fs.readFileSync(here.replace('Tabs.test.tsx', 'tabs.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
 afterEach(cleanup)
 
@@ -50,8 +53,9 @@ describe('공용 탭 줄', () => {
         }}
       />,
     )
-    expect((held as HTMLDivElement | null)?.hasAttribute('data-sticky')).toBe(true)
-    expect(fs.readFileSync(here.replace('Tabs.test.tsx', 'tabs.css'), 'utf8')).toMatch(/\.kit-tabs\[data-sticky\] \{[^}]*background: var\(--t-layer-1\);/)
+    const list = held as HTMLDivElement | null
+    expect([list?.getAttribute('role'), list?.parentElement?.className, list?.parentElement?.hasAttribute('data-sticky')]).toEqual(['tablist', 'kit-tabs-row', true])
+    expect(CSS).toMatch(/\.kit-tabs-row\[data-sticky\] \{[^}]*position: sticky;[^}]*background: var\(--t-layer-1\);/)
   })
 
   it('← → 는 끝에서 돌고 Home · End 는 양 끝으로 간다 — 초점이 고른 탭을 따라간다', () => {
@@ -65,7 +69,7 @@ describe('공용 탭 줄', () => {
     expect(walked).toEqual([1, 2, 0, 2, 0, 2])
   })
 
-  describe('넘친 줄은 옆으로 밀려 고른 탭이 다 보인다', () => {
+  describe('넘친 줄은 옆으로 밀려 고른 탭이 다 보이고, 탭이 더 있는 쪽을 말한다', () => {
     // 탭 폭 150 씩, 줄 폭은 시험이 정한다 — 줄이 밀린 만큼 탭이 왼쪽으로 간다.
     const size = { width: 200 }
     const watched: { fire: () => void; parts: Element[] }[] = []
@@ -85,7 +89,7 @@ describe('공용 탭 줄', () => {
     }
     const resize = (width: number) => {
       size.width = width
-      watched.forEach((item) => item.fire())
+      act(() => watched.forEach((item) => item.fire()))
     }
     beforeEach(() => {
       size.width = 200
@@ -96,6 +100,10 @@ describe('공용 탭 줄', () => {
         if (!list || this === list) return new DOMRect(0, 0, size.width, 40)
         return size.width ? new DOMRect([...list.children].indexOf(this) * 150 - list.scrollLeft, 0, 150, 40) : new DOMRect()
       })
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.width)
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return size.width ? this.children.length * 150 : 0
+      })
     })
     afterEach(() => {
       vi.restoreAllMocks()
@@ -103,24 +111,59 @@ describe('공용 탭 줄', () => {
     })
     const draw = (value: string, items: typeof ITEMS = ITEMS) => <Tabs label="견본" items={items} value={value} onChange={() => undefined} />
 
-    it('탭을 옮기면 다 보일 만큼만 밀린다 — 다 보이면 그대로', () => {
-      const { getByRole, rerender } = render(draw('a'))
+    const more = (list: HTMLElement) => list.parentElement?.dataset.more
+
+    it('탭을 옮기면 이웃 탭이 비칠 폭을 남기고 밀린다', () => {
+      size.width = 300
+      const items = [...ITEMS, { key: 'd', label: '일수' }]
+      const { getByRole, rerender } = render(draw('a', items))
       const list = getByRole('tablist')
       const walked = ['a', 'b', 'c', 'b', 'a'].map((value) => {
-        rerender(draw(value))
+        rerender(draw(value, items))
         return list.scrollLeft
       })
-      expect(walked).toEqual([0, 100, 250, 150, 0])
+      // 흐림 32 + 탭 안 여백 24 = 56 을 남긴다 — 오른쪽 끝 300 · 450, 왼쪽 앞 150.
+      expect(walked).toEqual([0, 56, 206, 94, 0])
+    })
+
+    it('줄이 탭보다 조금만 넓으면 양쪽을 같은 폭으로 남긴다 — 거듭 재도 흔들리지 않는다', () => {
+      const list = render(draw('b')).getByRole('tablist')
+      expect(list.scrollLeft).toBe(125)
+      resize(200)
+      expect(list.scrollLeft).toBe(125)
+    })
+
+    it('탭이 더 있는 쪽 표지를 단다 — 다 보이면 없고, 사람이 밀거나 폭이 바뀌면 다시 본다', () => {
+      size.width = 450
+      const list = render(draw('a')).getByRole('tablist')
+      expect(more(list)).toBeUndefined()
+      resize(300)
+      expect(more(list)).toBe('end')
+      const seen = [80, 150].map((left) => {
+        list.scrollLeft = left
+        fireEvent.scroll(list)
+        return more(list)
+      })
+      expect(seen).toEqual(['both', 'start'])
+      resize(450)
+      expect(more(list)).toBeUndefined()
+    })
+
+    it('표지는 그쪽 가장자리를 흐리고 화살표를 단다 — 누름은 받지 않고, 줄 선은 흐리지 않는다', () => {
+      const kit = JSON.parse(fs.readFileSync(here.replace('ui/kit/Tabs.test.tsx', 'tokens/kit/ix.json'), 'utf8')) as { base: Record<string, string> }
+      expect([CSS.match(/--c-tab-fade: var\((--t-[\w-]+)\);/)?.[1], kit.base['--t-sp-7']]).toEqual(['--t-sp-7', `${EDGE_PX}px`])
+      for (const side of ['start', 'end', 'both']) expect(CSS).toMatch(new RegExp(`\\.kit-tabs-row\\[data-more='${side}'\\] > \\.kit-tabs \\{\\s*mask-image: linear-gradient`))
+      expect(CSS).toMatch(/\[data-more='start'\], \[data-more='both'\]\)::before,\s*\.kit-tabs-row:is\(\[data-more='end'\], \[data-more='both'\]\)::after \{[^}]*pointer-events: none;/)
     })
 
     it('줄 폭이 바뀌어도 다시 민다 — 좁아진 창, 폭 0 이던 닫힌 팝업이 열릴 때', () => {
       size.width = 0
       const list = render(draw('c')).getByRole('tablist')
-      expect(list.scrollLeft).toBe(0)
+      expect([list.scrollLeft, more(list)]).toEqual([0, undefined])
       resize(200)
-      expect(list.scrollLeft).toBe(250)
-      resize(185)
-      expect(list.scrollLeft).toBe(265)
+      expect(list.scrollLeft).toBe(275)
+      resize(190)
+      expect(list.scrollLeft).toBe(280)
     })
 
     it('줄과 탭을 모두 지켜본다 — 탭이 늘거나 점이 서 탭 폭이 바뀌어도 다시 민다, 걷히면 놓는다', () => {
@@ -129,7 +172,7 @@ describe('공용 탭 줄', () => {
       expect(parts()).toEqual([getByRole('tablist'), ...getByRole('tablist').children])
       rerender(draw('c'))
       expect(parts()).toEqual([getByRole('tablist'), ...getByRole('tablist').children])
-      expect(getByRole('tablist').scrollLeft).toBe(250)
+      expect(getByRole('tablist').scrollLeft).toBe(275)
       unmount()
       expect(watched).toEqual([])
     })
@@ -144,20 +187,19 @@ describe('공용 탭 줄', () => {
       shown.mockReturnValue(true)
       tab.focus()
       expect(shown).toHaveBeenCalledWith(':focus-visible')
-      expect(getByRole('tablist').scrollLeft).toBe(250)
+      expect(getByRole('tablist').scrollLeft).toBe(275)
     })
   })
 
   it('밑줄은 줄 아래 선 위에 겹친다 — 둘 다 안쪽 그림자이고 탭이 칸 밖으로 넘치지 않는다(UI-PRF-03)', () => {
-    const css = fs.readFileSync(here.replace('Tabs.test.tsx', 'tabs.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const rule = (selector: string) => {
-      const at = css.indexOf(`${selector} {`)
-      return css.slice(at, css.indexOf('}', at))
+      const at = CSS.indexOf(`${selector} {`)
+      return CSS.slice(at, CSS.indexOf('}', at))
     }
-    expect(rule('.kit-tabs')).toContain('box-shadow: inset 0 calc(-1 * var(--t-border-w)) 0 var(--t-tab-box-border);')
+    expect(rule('.kit-tabs-row')).toContain('box-shadow: inset 0 calc(-1 * var(--t-border-w)) 0 var(--t-tab-box-border);')
     expect(rule(".kit-tab[aria-selected='true']")).toContain('box-shadow: inset 0 calc(-1 * var(--t-tab-underline-h)) 0 var(--t-tab-indicator);')
     expect(rule('.kit-tab')).toContain('height: var(--c-tab-h);')
-    expect(css).not.toMatch(/margin-bottom|overflow-y|border-bottom/)
+    expect(CSS).not.toMatch(/margin-bottom|overflow-y|border-bottom/)
     // 초점 테두리는 2px 을 안쪽에(줄이 넘친 것을 자른다 — UI-ACC-05).
     expect(rule('.kit-tab:focus-visible')).toContain('outline: var(--t-border-w-strong) solid var(--t-focus);')
     expect(rule('.kit-tab:focus-visible')).toContain('outline-offset: calc(-1 * var(--t-border-w-strong));')

@@ -1,8 +1,8 @@
 // Purpose: 공용 탭 줄 부품(규격 K7) — 한 화면 · 한 팝업 안의 갈래를 밑줄 탭으로 바꾼다(그림 + 이름 + 적용 전 점). 몸(tabpanel)과 고른 탭 값은 부르는 쪽이 쥔다.
 // 앱 탭 줄(shell/PageTabs)은 틀이고, 짧은 보기 · 종류는 고르기 묶음(Segmented)이다.
-import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { Icon } from '../Icon.tsx'
-import { revealScroll } from '../stripScroll.ts'
+import { EDGE_PX, revealScroll, stripMore, type StripMore } from '../stripScroll.ts'
 import './tabs.css'
 
 /** 글쇠 — roving(규격): 줄에 한 번 닿고 ← → · Home · End 로 옮김. arrows · each 는 글쇠를 한 꼴로 맞추기 전 자리만(장부) — 화살표만 · 탭마다 Tab 으로 닿음. */
@@ -45,15 +45,23 @@ function stepTo(key: string, at: number, count: number, keys: TabKeys): number |
   return null
 }
 
+/** 고른 탭 옆에 남기는 폭 — 가장자리 흐림 + 탭 안 여백. 고른 탭은 흐림 밖이고 이웃 탭은 그림이 비쳐 이어서 누를 수 있다. */
+const ROOM_PX = EDGE_PX + 24
+
 /** 그 탭이 다 보이게 줄만 옆으로 민다(화면은 구르지 않는다). 줄이 아직 안 보이면(닫힌 팝업) 잴 것이 없다. */
 function reveal(list: HTMLElement, tab: HTMLElement | null | undefined): void {
   const box = list.getBoundingClientRect()
   if (!tab || !box.width) return
   const own = tab.getBoundingClientRect()
   const left = own.left - box.left + list.scrollLeft
-  const next = revealScroll(left, left + own.width, list.scrollLeft, box.width, 0)
+  // 줄이 탭보다 조금만 넓으면 양쪽을 같은 폭으로 — 왼쪽 · 오른쪽 어긋남이 번갈아 서지 않는다.
+  const room = Math.min(ROOM_PX, Math.max(0, (box.width - own.width) / 2))
+  const next = revealScroll(left, left + own.width, list.scrollLeft, box.width, room)
   if (next !== list.scrollLeft) list.scrollLeft = next
 }
+
+/** 줄의 어느 쪽에 탭이 더 있나. */
+const moreOf = (list: HTMLElement) => stripMore(list.scrollLeft, list.scrollWidth, list.clientWidth)
 
 export function Tabs<K extends string = string>(props: TabsProps<K>) {
   const { items, value, onChange, listRef, keys = 'roving' } = props
@@ -61,12 +69,16 @@ export function Tabs<K extends string = string>(props: TabsProps<K>) {
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const at = items.findIndex((item) => item.key === value)
   const count = items.length
+  const [more, setMore] = useState<StripMore>('')
   useImperativeHandle(listRef, () => list.current as HTMLDivElement)
   // 고른 탭은 늘 다 보인다 — 탭을 옮길 때와, 줄 · 탭 폭이 바뀔 때(창 · 사이드바 · 세로 손잡이 · 점, 폭 0 이던 팝업이 열릴 때).
   useLayoutEffect(() => {
     const row = list.current
     if (!row) return
-    const fit = () => reveal(row, tabs.current[at])
+    const fit = () => {
+      reveal(row, tabs.current[at])
+      setMore(moreOf(row))
+    }
     fit()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(fit)
@@ -74,49 +86,42 @@ export function Tabs<K extends string = string>(props: TabsProps<K>) {
     return () => observer.disconnect()
   }, [at, count])
   return (
-    <div
-      ref={list}
-      className="kit-tabs"
-      role="tablist"
-      aria-label={props.label}
-      data-key={props.name}
-      data-testid={props.testId}
-      data-stale-slow={props.staleSlow}
-      data-sticky={props.sticky || undefined}
-    >
-      {items.map((item, index) => (
-        <button
-          key={item.key}
-          ref={(element) => {
-            tabs.current[index] = element
-          }}
-          type="button"
-          role="tab"
-          id={item.id}
-          className="kit-tab"
-          aria-selected={item.key === value}
-          aria-controls={item.panel}
-          tabIndex={keys === 'each' ? undefined : item.key === value ? 0 : -1}
-          data-key={item.name}
-          onClick={() => onChange(item.key)}
-          // 글쇠로 온 초점만 — 마우스로 누르는 사이 줄이 밀리면 뗀 자리가 다른 탭이다.
-          onFocus={(event) => {
-            if (list.current && event.currentTarget.matches(':focus-visible')) reveal(list.current, event.currentTarget)
-          }}
-          onKeyDown={(event) => {
-            const next = stepTo(event.key, index, items.length, keys)
-            const target = next === null ? undefined : items[next]
-            if (next === null || !target) return
-            event.preventDefault()
-            onChange(target.key)
-            tabs.current[next]?.focus()
-          }}
-        >
-          <Icon name={item.icon} />
-          <span>{item.label}</span>
-          {item.pending ? <span className="kit-tab-dot" aria-label={item.pending} /> : null}
-        </button>
-      ))}
+    <div className="kit-tabs-row" data-more={more || undefined} data-stale-slow={props.staleSlow} data-sticky={props.sticky || undefined}>
+      <div ref={list} className="kit-tabs" role="tablist" aria-label={props.label} data-key={props.name} data-testid={props.testId} onScroll={(event) => setMore(moreOf(event.currentTarget))}>
+        {items.map((item, index) => (
+          <button
+            key={item.key}
+            ref={(element) => {
+              tabs.current[index] = element
+            }}
+            type="button"
+            role="tab"
+            id={item.id}
+            className="kit-tab"
+            aria-selected={item.key === value}
+            aria-controls={item.panel}
+            tabIndex={keys === 'each' ? undefined : item.key === value ? 0 : -1}
+            data-key={item.name}
+            onClick={() => onChange(item.key)}
+            // 글쇠로 온 초점만 — 마우스로 누르는 사이 줄이 밀리면 뗀 자리가 다른 탭이다.
+            onFocus={(event) => {
+              if (list.current && event.currentTarget.matches(':focus-visible')) reveal(list.current, event.currentTarget)
+            }}
+            onKeyDown={(event) => {
+              const next = stepTo(event.key, index, items.length, keys)
+              const target = next === null ? undefined : items[next]
+              if (next === null || !target) return
+              event.preventDefault()
+              onChange(target.key)
+              tabs.current[next]?.focus()
+            }}
+          >
+            <Icon name={item.icon} />
+            <span>{item.label}</span>
+            {item.pending ? <span className="kit-tab-dot" aria-label={item.pending} /> : null}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
