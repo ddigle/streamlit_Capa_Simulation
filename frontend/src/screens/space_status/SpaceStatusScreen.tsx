@@ -1070,6 +1070,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           toggleFocus.current = document.activeElement instanceof HTMLElement && document.activeElement.dataset['testid'] === 'capa-space-edit'
           if (target.scope === 'fab') setFabEdit(on)
           else setFloorEdit(on)
+          // 「설비 찾기」 맞춤은 찾은 때 한 번이다 — 편집을 다녀온 도면이 앞서 찾은 호기로 돌아가지 않게 켤 때 걷는다.
+          if (on) setFocus(null)
           // 편집을 켜면 통로로 온 자리는 끝난다 — 편집을 끄고 3D 가 다시 서면 그 층에서 마지막에 선 자리로 선다.
           if (on) setArrival3d(null)
         }}

@@ -13,10 +13,10 @@ const FLOORS = [
 const OPEN_CONFIRM = '저장하지 않은 편집이 사라집니다\n「{target}」 층을 열까요?'
 const REFUSED = '저장하지 않은 층 사용 편집이 있어 「C1 1F」 층을 열지 않았습니다.'
 
-function drawing(scope: 'fab' | 'floor', floor: string, kind: 'viewer' | 'editor') {
+function drawing(scope: 'fab' | 'floor', floor: string, kind: 'viewer' | 'editor', focus: { id: string; token: string } | null = null) {
   const key = scope === 'fab' ? 'space_fab_viewer' : `space_layout_${kind}_${floor}`
   return {
-    editor: { key, data: { epoch: `${scope}|${floor}|${kind}`, scope, mode: kind === 'editor' ? 'edit' : 'view', ...(scope === 'fab' ? { find: { floors: [], units: [] } } : {}) }, events: [] },
+    editor: { key, data: { epoch: `${scope}|${floor}|${kind}`, scope, mode: kind === 'editor' ? 'edit' : 'view', ...(scope === 'fab' ? { find: { floors: [], units: [] } } : focus ? { focus } : {}) }, events: [] },
     meta: {
       today: '2026-12-02',
       asOf: '2026-12-02',
@@ -106,7 +106,11 @@ beforeEach(() => {
       if (url.includes('/space/draft')) return Promise.resolve(envelope(IDLE))
       if (url.includes('/space/fab/view')) return Promise.resolve(envelope(drawing('fab', '', 'viewer')))
       const floor = /\/space\/floors\/([^/?]+)\/(view|editor)/.exec(url)
-      if (floor) return Promise.resolve(envelope(drawing('floor', floor[1] ?? '', floor[2] === 'editor' ? 'editor' : 'viewer')))
+      if (floor) {
+        const asked = new URL(url, 'http://localhost').searchParams
+        const focus = asked.has('focus') ? { id: asked.get('focus') ?? '', token: asked.get('focusToken') ?? '' } : null
+        return Promise.resolve(envelope(drawing('floor', floor[1] ?? '', floor[2] === 'editor' ? 'editor' : 'viewer', focus)))
+      }
       return Promise.resolve(envelope(null, 404))
     }),
   )
@@ -175,6 +179,21 @@ describe('층 보기 설비 찾기', () => {
     await pick('DEMO-EQ-07')
     await waitFor(() => expect(floors.at(-1)).toBe('C1-1F'))
     await waitFor(() => expect(requested.some((url) => url.includes('/space/floors/C1-1F/view') && url.includes('focus=DEMO-EQ-07'))).toBe(true))
+  })
+
+  it('찾은 층에서 배치 편집을 켰다 끄면 앞서 찾은 설비로 다시 맞추지 않는다 — 맞춤은 찾은 때 한 번이고, 다시 찾으면 또 맞춘다', async () => {
+    const { view, data, pick } = setup('C1-2F')
+    await waitFor(() => expect(data()['find']).toEqual(FIND))
+    await pick('DEMO-EQ-07')
+    await waitFor(() => expect(data()).toMatchObject({ epoch: 'floor|C1-1F|viewer', focus: { id: 'DEMO-EQ-07' } }))
+    // 그 층에서 또 찾은 호기는 섬이 제자리에서 맞춰 화면이 모른다 — 화면이 쥔 맞춤은 앞 설비의 것이다.
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(data()['epoch']).toBe('floor|C1-1F|editor'))
+    fireEvent.click(view.getByTestId('capa-space-edit'))
+    await waitFor(() => expect(data()['epoch']).toBe('floor|C1-1F|viewer'))
+    expect('focus' in data()).toBe(false)
+    await pick('DEMO-EQ-01')
+    await waitFor(() => expect(data()).toMatchObject({ epoch: 'floor|C1-2F|viewer', focus: { id: 'DEMO-EQ-01' } }))
   })
 
   it('이 층의 도면 밖 설비 — 까닭을 알리고, 맞출 묶음이 없으면 도면을 다시 묻지 않고, 있으면 그 묶음으로 맞춘다', async () => {
