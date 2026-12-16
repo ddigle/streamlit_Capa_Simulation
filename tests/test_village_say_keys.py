@@ -9,6 +9,8 @@
 - **온 1:1 에 답하기**: 안 읽은 1:1 이 있으면 게임 화면의 Enter 도, 빈 공개 말 칸의 Enter 도 그
   대화를 연다 — 이어 친 답은 그 사람에게 한 번 가고 공개 말로는 0번이다. 대화창의 「1:1」 줄을
   눌러도 같다.
+- **받기를 꺼 둔 채 말 걸기 · 보내기**: 먼저 묻는다. 켜면 이어지고(허브에 켠 것이 글보다 먼저 닿음),
+  그대로 두면 아무것도 나가지 않고 글은 칸에 남는다.
 - **1:1 을 모르는 허브 · 옛 바깥 틀**: 글쇠도 칸의 안내 글도 첫째 판 그대로다.
 
 실제 브라우저에서 보는 것(세 사람 · 손가락 · 낮은 창)은 저장소 밖 하네스(`fix_last.py`)가 한다.
@@ -189,6 +191,11 @@ async function open({ features = { dm: true, play: true }, old = false, save = {
   B.close = () => { fire($('#bTalkEnd'), 'click'); return $('#side').hidden; };
   B.unread = () => ($('#nDm').hidden ? 0 : Number($('#nDmNum').textContent));
   B.lines = () => $('#log').querySelectorAll('.dm');
+  B.asked = () => ($('#modal').cls.has('on') ? $('#card h2').textContent : null);
+  B.answer = (label) => {
+    fire($('#card').querySelectorAll('button').find((b) => b.textContent === label), 'click');
+    return focused();
+  };
   return B;
 }
 """
@@ -291,6 +298,50 @@ _SCENES["near"] = (
   B.S.hidden = true; B.hear(1, '감자', '네'); const hid = B.unread(); B.S.hidden = false;
   B.Dm.dmTick(); out.back = [hid, B.unread()];
   fire($('#bPlFold'), 'click'); B.stage(); out.folded = [key('Enter'), $('#talkName').textContent];
+  return out;
+"""
+)
+
+# 내 「1:1 받기」 를 꺼 둔 채 말 걸기 · 두 칸에서 보내기
+_TAKE = r"""
+  const off = () => { B.S.save.off = { dm: true }; B.Dm.dmSaved(); B.sent.length = 0; };
+  const B = await open({ save: { off: { dm: true } } }), out = {}; B.come(B.person(1, '감자'));
+  const kinds = () => B.sent.map(([k, , b]) => (k === 'set' ? ['set', b.dm] : [k, b.m ?? b.on]));
+  const talk = () => B.Dm.talkTo(B.NET.peers.get('p-1'));
+"""
+_SCENES["take"] = (
+    _SHEET
+    + _TAKE
+    + r"""
+  // 말 걸기
+  B.stage(); talk(); out.talk = { asked: B.asked() };
+  B.answer('그대로 두기');
+  Object.assign(out.talk, { left: [$('#side').hidden, B.S.save.off.dm, kinds()] });
+  talk(); out.talk.on = [B.answer('켜기'), $('#talkTo').textContent, B.S.save.off.dm, B.asked()];
+  B.line('몇 시에 봐요'); out.talk.sent = kinds();
+  // 대화 쪽의 보내기 — 다른 창에서 끈 채
+  const ways = (inp) => {
+    const got = { at: B.line('답이에요'), asked: B.asked() };
+    got.left = [B.answer('그대로 두기'), inp.value, kinds(), B.S.save.off.dm];
+    key('Enter'); got.on = [B.asked(), B.answer('켜기'), inp.value, B.S.save.off.dm];
+    key('Enter'); got.sent = kinds(); got.after = [inp.value, focused()]; return got;
+  };
+  off(); out.pane = ways($('#talkIn'));
+  // 놀이 판 아래 한 줄 대화
+  B.close(); B.mail([sheet()]); off(); B.stage(); key('Enter'); out.near = ways($('#plIn'));
+  return out;
+"""
+)
+
+# 막은 사람이면서 받기도 꺼져 있음 — 하나씩 차례로 묻는다
+_SCENES["both"] = (
+    _TAKE
+    + r"""
+  B.Dm.block('by-1', '감자'); B.sent.length = 0; B.stage(); talk(); out.card = [B.asked()];
+  B.answer('풀기'); out.card.push(B.asked(), B.answer('켜기'), $('#talkTo').textContent, kinds());
+  B.Dm.block('by-1', '감자'); off(); out.line = [B.line('답이에요'), B.asked()];
+  B.answer('풀기'); out.line.push(B.asked(), B.answer('켜기'), $('#talkIn').value);
+  key('Enter'); out.line.push(kinds());
   return out;
 """
 )
@@ -449,6 +500,52 @@ def test_the_talk_under_a_game_board_comes_first(page: list[Any]) -> None:
     assert got["board"] == ["plIn", _out(one=[["by-1", "잘 부탁해요"]])]
     assert got["back"] == [2, 1], "판 아래에서 본 말은 다시 보일 때 읽은 것이 된다"
     assert got["folded"] == ["talkIn", "고구마"]
+
+
+# --------------------------------------------------------------------------- 받기를 꺼 둔 채
+ASK_TAKE, ASK_FREE = "1:1 받기가 꺼져 있어요 — 켤까요?", "막은 사람이에요 — 풀까요?"
+
+
+@pytest.fixture(scope="module")
+def take(page: list[Any]) -> dict[str, Any]:
+    return _run(page, "take")
+
+
+def test_talking_to_someone_while_not_receiving_asks_first(take: dict[str, Any]) -> None:
+    """말 걸기 — 그대로 두면 아무것도 나가지 않고, 켜면 대화가 열리며 켠 것이 글보다 먼저 나간다."""
+    assert take["talk"] == {
+        "asked": ASK_TAKE,
+        "left": [True, True, []],
+        "on": ["talkIn", "감자에게", False, None],
+        "sent": [["set", False], ["dm", "몇 시에 봐요"]],
+    }
+
+
+@pytest.mark.parametrize(("where", "box"), [("pane", "talkIn"), ("near", "plIn")])
+def test_sending_while_not_receiving_asks_first(take: dict[str, Any], where: str, box: str) -> None:
+    """대화 쪽 · 놀이 판 아래 — 글은 칸에 남고, 켠 뒤 초점이 그 칸이라 Enter 한 번이면 나간다."""
+    assert take[where] == {
+        "at": "BUTTON",
+        "asked": ASK_TAKE,
+        "left": [box, "답이에요", [], True],
+        "on": [ASK_TAKE, box, "답이에요", False],
+        "sent": [["set", False], ["dm", "답이에요"]],
+        "after": ["", box],
+    }
+
+
+def test_blocked_and_not_receiving_ask_one_at_a_time(page: list[Any]) -> None:
+    """막은 사람이면서 받기도 꺼져 있으면 풀기 → 켜기 — 둘 다 허브에 글보다 먼저 나간다."""
+    got, told = _run(page, "both"), [["blk", False], ["set", False]]
+    assert got["card"] == [ASK_FREE, ASK_TAKE, "talkIn", "감자에게", told]
+    assert got["line"] == [
+        "BUTTON",
+        ASK_FREE,
+        ASK_TAKE,
+        "talkIn",
+        "답이에요",
+        [*told, ["dm", "답이에요"]],
+    ]
 
 
 # --------------------------------------------------------------------------- 1:1 을 모르는 허브

@@ -135,15 +135,22 @@ function toggleTake(k) { S.save.off = Object.assign({}, S.save.off, { [k]: !refu
 // ---- 말 걸기 · 보내기 --------------------------------------------------------------
 // 막은 사람이면 먼저 묻고 참 — 풀면 then(지금 그 사람)
 export function freeFirst(e, then) { if (!isBlocked(e)) return false; askFree(DM.known.get(e.by), () => then(peerBy(e.by))); return true; }
-function askFree(name, then) {
-  UI.open('막은 사람이에요 — 풀까요?', (card) => {
+const askFree = (name, then) => askFirst('막은 사람이에요 — 풀까요?', '풀기', () => unblock(name), then);
+// 내 1:1 받기를 꺼 두었으면 먼저 묻고 참 — 꺼 둔 채 말하면 그 사람의 답이 막힌다. 켜면 then. 켠 것이 설정 줄로 먼저 나가므로 그 뒤의 말에 온 답은 닿는다
+function takeFirst(then) {
+  if (!refusal().dm) return false;
+  askFirst('1:1 받기가 꺼져 있어요 — 켤까요?', '켜기', () => { if (refusal().dm) toggleTake('dm'); }, then); return true;
+}
+// 묻는 창 하나 — yes 를 누르면 act 를 하고 이어서 then, 그대로 두면 아무 일도 없다
+function askFirst(title, yes, act, then) {
+  UI.open(title, (card) => {
     const row = el('div', 'row');
-    row.append(btn('풀기', 'on', () => { unblock(name); UI.close(); then(); }), btn('그대로 두기', 'ghost', UI.close)); card.append(row);
+    row.append(btn(yes, 'on', () => { act(); UI.close(); then(); }), btn('그대로 두기', 'ghost', UI.close)); card.append(row);
   });
 }
 export function talkTo(e) {
   if (!dmOn() || !e || !e.by || e.by === S.sid) return;
-  if (freeFirst(e, talkTo) || !hearsDm(e)) return;
+  if (freeFirst(e, talkTo) || !hearsDm(e) || takeFirst(() => talkTo(peerBy(e.by)))) return;
   openTalk(talkWith(DM.book, e.by, nameOf(e), now()).id);
 }
 function openTalk(id) { DM.eat = 0; UI.cardClose(); readTalk(DM.book, id); DM.shown = 0; showSide(true); paint(); toInput(); }
@@ -175,11 +182,12 @@ function sendLine() {
   const t = talkOf(DM.book, DM.book.open); if (!t || !dmOn()) return;
   if (sendFrom(DM.ui.inp, t, () => openTalk(t.id))) t.draft = '';
 }
-// 칸의 글을 그 대화로 보낸다 — 칸을 비웠으면 참. 보내지 못한 글은 칸에 둔다. 막은 사람이면 먼저 묻고, 풀면 then
+// 칸의 글을 그 대화로 보낸다 — 칸을 비웠으면 참. 보내지 못한 글은 칸에 둔다. 막은 사람이거나 내 1:1 받기가 꺼져 있으면 하나씩 먼저 묻고, 풀거나 켜면 then
 function sendFrom(inp, t, then) {
   const m = cleanText(inp.value, SAY_MAX).trim(); if (!m) { inp.value = ''; return true; }
-  if (shutOf(t.by, t.name)) { askFree(shutName(t), then); return false; }
+  if (shutOf(t.by, t.name)) { askFree(shutName(t), () => { if (stopWhy(t) || !takeFirst(then)) then(); }); return false; }
   const why = stopWhy(t); if (why) { UI.toast(why); return false; }
+  if (takeFirst(then)) return false;
   const i = NET.connected ? post('dm', t.by, { m }) : null; if (i === null) { UI.toast(OFFLINE); return false; }
   addSent(t, i, m, now()); inp.value = ''; paint(); return true;
 }
