@@ -14,7 +14,8 @@
   번도 안 먹인 판은 마지막 밥 날(`m`) 말고 모두 같다 — 자랄 때 · 보내는 글 · 걸음 · 자세까지.
 - **따라가기**: 합성 지도에서 주인을 걷게 해 막힌 칸을 안 밟는지, 내 화면 · 이웃 화면(0.1초마다) ·
   막 온 화면의 쉬는 자리가 보내는 것 없이 같은지, 같은 칸에서 장면만 바뀌면 새로 놓이는지, 몸만
-  돌리면 2초 안에는 안 옮기는지.
+  돌리면 2초 안에는 안 옮기는지. 쉬는 자리는 주인과 21점 떨어지고, 그 자리가 막히면 14점으로
+  붙으며, 사이 칸이 막힌 담 너머에는 서지 않는다.
 
 실제 장면 · 느린 연결에서의 걸음과 그림은 저장소 밖 하네스가 본다.
 """
@@ -162,7 +163,7 @@ run(async () => {
         const late = P.petNew('v', me, spotOf(me), free);
         const off = (p) => Math.hypot(p.x - mine.x, p.y - mine.y) > 0.5;
         checked = true; got.rests++;
-        if (off(theirs)) got.apart++; if (off(late)) got.late++; if (gap > 16) got.far++;
+        if (off(theirs)) got.apart++; if (off(late)) got.late++; if (gap > 22) got.far++;
       }
     }
     gaps.sort((a, b) => a - b); got.gap = gaps[gaps.length >> 1]; out.roam = got;
@@ -250,7 +251,7 @@ run(async () => {
     // 같은 장면에서 크게 뛰면(97px) 새로 놓이고, 96px 까지는 걸어서 따라간다
     out.scene.jump = [96, 97].map((far) => {
       const q = P.petNew('f:me', a, a, open), to = { ...a, x: a.x + far, d: 2 };
-      P.petStep(q, 'f:me', to, to, dt, open); return q.x - to.x === 14;
+      P.petStep(q, 'f:me', to, to, dt, open); return q.x - to.x === 21;
     });
   }
   // 몸만 돌림 — 2초 안에 또 돌리면 안 옮기고, 2초 그대로면 옮긴다
@@ -278,6 +279,11 @@ run(async () => {
       // 자리에 앉은 주인 — 일어설 칸, 막히면 그 곁
       seat: P.restSpot(seat, open), seat_next: P.restSpot(seat, (x) => x !== 104),
     };
+    // 칸 끝(왼쪽에서 12점)에 선 주인 — 21 은 두 칸 옆이다. 바로 옆 칸(6)이 막혔을 때 · 그다음
+    // 칸(7)이 막혔을 때
+    const edge = (d) => ({ x: 92, y: 123, d, stand: null });
+    const wall = (tx) => (x) => Math.floor(x / 16) !== tx;
+    out.spot.edge = [6, 7].map((tx) => [0, 2].map((d) => rel(edge(d), wall(tx))));
     // 쉬는 동안 곁이 비면 막 온 화면과 같은 자리로 돌아온다
     let blocked = true; const ok = (x) => !(blocked && x > 98), o = t(0);
     const p = P.petNew('v', o, o, ok);
@@ -518,7 +524,7 @@ def test_a_grazed_corner_does_not_stop_or_throw_the_pet(walked: dict[str, Any]) 
     corner = walked["corner"]
     assert corner["blocked"]
     assert corner["legs"] == [
-        {"deep": 0, "leap": 0, "at": [105, 132]},
+        {"deep": 0, "leap": 0, "at": [112, 132]},
         {"deep": 0, "leap": 1, "at": [104, 107]},
     ]
 
@@ -538,7 +544,7 @@ def test_a_new_scene_puts_the_pet_down_again(walked: dict[str, Any]) -> None:
     """거리로는 못 가른다 — 농장의 집 문 앞과 집 안 첫 칸이 같은 칸이다."""
     scene = walked["scene"]
     assert scene["trail"] > 5 and scene["before"][1] > 78
-    assert (scene["sc"], scene["left"], scene["at"], scene["pose"]) == ("h:me", 0, [14, 1], "sit")
+    assert (scene["sc"], scene["left"], scene["at"], scene["pose"]) == ("h:me", 0, [21, 1], "sit")
     assert scene["jump"] == [False, True]
 
 
@@ -550,8 +556,11 @@ def test_turning_on_the_spot_does_not_move_the_pet(walked: dict[str, Any]) -> No
 
 def test_the_rest_spot_order(walked: dict[str, Any]) -> None:
     spot = walked["spot"]
-    assert spot["open"] == [[14, 0], [14, 0], [14, 1], [-14, 1]]
-    assert spot["walled"] == [[-14, 0], [-14, 0], [0, 9], [-14, 1]]
+    assert spot["open"] == [[21, 0], [21, 0], [21, 1], [-21, 1]]
+    assert spot["walled"] == [[-21, 0], [-21, 0], [0, 9], [-21, 1]]
+    beside, beyond = spot["edge"]
+    assert beside == [[-21, 0], [0, 9]], "사이 칸이 막혔으면 그 너머에 서지 않는다"
+    assert beyond == [[-21, 0], [14, 1]], "두 칸 옆만 막혔으면 붙어 선다"
     assert spot["alone"] == [[-5, 0]] * 4 and spot["inside"] is True
     assert spot["seat"] == [104, 139] and spot["seat_next"] == [120, 139]
     blocked, reopened, fresh = spot["reopened"]

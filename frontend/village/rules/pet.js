@@ -128,8 +128,8 @@ export function decPa(v) {
 // ---- 따라가기 — 화면마다 주인 자리만 보고 같은 셈을 한다(보내는 것 0) ---------------------
 // LEASH 뒤따르는 거리(px) · STILL 멈춤으로 보는 시간(초) · TURN 몸만 돌렸을 때 자리를 옮기기까지(초) · VMAX 가장 빠른 걸음(px/초) · SNAP 이보다 멀리 뛰면 새로 놓음(px)
 export const LEASH = 18, STILL = 0.35, TURN = 2, VMAX = 150, SNAP = 96;
-// 보는 쪽마다 곁의 차례 — 옆을 보면 뒤쪽, 위 · 아래를 보면 오른쪽 옆부터
-const SIDE = [[[14, 0], [-14, 0], [0, -10]], [[14, 0], [-14, 0], [0, 9]], [[14, 1], [0, 9], [0, -10]], [[-14, 1], [0, 9], [0, -10]]];
+// 보는 쪽마다 곁의 차례 — 옆을 보면 뒤쪽, 위 · 아래를 보면 오른쪽 옆부터. 21 은 다 자란 동물 그림이 맨몸인 주인 그림에 안 닿는 거리고, 거기가 막혔을 때만 14 로 붙는다
+const SIDE = [[[21, 0], [-21, 0], [14, 0], [-14, 0], [0, -10]], [[21, 0], [-21, 0], [14, 0], [-14, 0], [0, 9]], [[21, 1], [14, 1], [0, 9], [0, -10]], [[-21, 1], [-14, 1], [0, 9], [0, -10]]];
 // 쉬는 자리 — o = { x, y: 받은(보낸) 발 점, d: 보는 쪽, stand: 자리에 앉았으면 일어설 칸 [tx, ty] }. free(x, y) 는 그 발 점이 빈 칸인가
 export function restSpot(o, free) {
   if (o.stand) {
@@ -138,7 +138,8 @@ export function restSpot(o, free) {
     return [Math.round(o.x) + 9, Math.round(o.y) + 1];
   }
   const x = Math.round(o.x), y = Math.round(o.y);
-  for (const [dx, dy] of SIDE[o.d]) if (free(x + dx, y + dy)) return [x + dx, y + dy];
+  // 칸 끝에 선 주인에게 21 은 두 칸 옆이다 — 사이 칸도 비어야 담 너머에 서지 않는다
+  for (const [dx, dy] of SIDE[o.d]) if (free(x + dx / 2, y + dy) && free(x + dx, y + dy)) return [x + dx, y + dy];
   // 곁이 다 막혔으면 주인과 같은 칸 안에서 비켜선다(그 칸은 비어 있다)
   const cx = Math.floor(x / 16) * 16 + 8; return [x >= cx ? cx - 5 : cx + 5, y];
 }
