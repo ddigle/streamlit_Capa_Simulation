@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { shortDay } from '../ui/stlike/dateRange.ts'
 import { tipDelayMs, TIP_CHAIN_MS } from '../ui/Tip.tsx'
-import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
+import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords, type PanelReserve } from './DataPanel.tsx'
 import { nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS, SNAP_RADIUS_M } from './dims.ts'
 import { DEMO_FILLS, DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
@@ -2741,7 +2741,13 @@ describe('3D 화면 읽기 · 누름', () => {
     hold.point = { x: 650, y: plate.y + 20, visible: true }
     send({ act: 'pose', ...pose })
     expect(plate.x < 650 && plate.x + plate.w > 650).toBe(true)
-    expect(at()).toBe(Math.round(plate.x + plate.w + PANEL_EDGE_PX))
+    const right = Math.round(plate.x + plate.w + PANEL_EDGE_PX)
+    expect(at()).toBe(right)
+    // 같은 설비를 보는 동안에는 왼쪽이 더 가까워져도 선 옆을 지킨다.
+    hold.point = { x: 600, y: plate.y + 20, visible: true }
+    send({ act: 'pose', ...pose })
+    expect(at()).toBe(right)
+    hold.point = { x: 650, y: plate.y + 20, visible: true }
     send({ act: 'mode', mode: 'orbit' })
     send({ act: 'pick', id: UNIT_A })
     expect(at()).toBe(650 - 110)
@@ -2803,24 +2809,31 @@ describe('3D 보기 도우미', () => {
     expect(panelPlace({ x: 500, y: 600, visible: true }, panel, box, { top: 70, corner, foot: { w: 426, h: 100 } })).toEqual({ x: 380, y: 400, edge: true })
   })
 
-  it('데이터 창 자리 — 이름판과 겹치면 같은 높이로 그 오른쪽, 왼쪽이 훨씬 가까울 때만 왼쪽이고, 옆에 설 폭이 없으면 그대로다', () => {
+  it('데이터 창 자리 — 이름판과 겹치면 같은 높이로 오른쪽(왼쪽이 훨씬 가까우면 왼쪽) 옆에 서고, 한번 선 옆은 설 수 있는 동안 지킨다', () => {
     const panel = { w: 200, h: 100 }
     const box = { w: 800, h: 600 }
     const keep = { x: 320, y: 150, w: 160, h: 40 }
-    // 정면 — 창이 가운데에서 이름판 위쪽을 덮는다.
+    const at = (x: number, more: PanelReserve = {}, y = 170) => panelPlace({ x, y, visible: true }, panel, box, { top: 70, keep, ...more })
+    const [right, left] = [480 + PANEL_EDGE_PX, 320 - PANEL_EDGE_PX - 200]
+    // 정면 — 창이 가운데에서 이름판 위쪽을 덮는다. 두 쪽이 엇비슷하면 오른쪽이다.
     expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70 })).toEqual({ x: 300, y: 70, edge: true })
-    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep })).toEqual({ x: 480 + PANEL_EDGE_PX, y: 70, edge: true })
-    // 오른쪽이 조금 멀어도 오른쪽이고(좌우로 건너뛰지 않음), 많이 멀면 왼쪽이다.
-    expect(panelPlace({ x: 390, y: 170, visible: true }, panel, box, { top: 70, keep }).x).toBe(480 + PANEL_EDGE_PX)
-    expect(panelPlace({ x: 370, y: 170, visible: true }, panel, box, { top: 70, keep }).x).toBe(320 - PANEL_EDGE_PX - 200)
-    // 겹치지 않으면(위 · 옆) 그대로다.
-    expect(panelPlace({ x: 400, y: 250, visible: true }, panel, box, { top: 70, keep: { ...keep, y: 250 } })).toEqual({ x: 300, y: 138, edge: false })
-    expect(panelPlace({ x: 600, y: 170, visible: true }, panel, box, { top: 70, keep })).toEqual({ x: 500, y: 70, edge: true })
-    // 오른쪽이 칸 밖 · 작은 지도에 걸리면 왼쪽, 두 쪽 다 안 되면 그대로다.
-    expect(panelPlace({ x: 640, y: 170, visible: true }, panel, box, { top: 70, keep: { ...keep, x: 560 } }).x).toBe(560 - PANEL_EDGE_PX - 200)
-    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep, corner: { w: 250, h: 460 } }).x).toBe(320 - PANEL_EDGE_PX - 200)
+    expect(at(400)).toEqual({ x: right, y: 70, edge: true, side: 'right' })
+    expect(at(390)).toEqual({ x: right, y: 70, edge: true, side: 'right' })
+    expect(at(370)).toEqual({ x: left, y: 70, edge: true, side: 'left' })
+    // 선 옆은 덜 옮기는 쪽이 바뀌어도 그대로고, 그 옆에 설 수 없게 되면 다른 쪽이다.
+    expect(at(370, { side: 'right' })).toMatchObject({ x: right, side: 'right' })
+    expect(at(430, { side: 'left' })).toMatchObject({ x: left, side: 'left' })
+    expect(at(640, { side: 'right', keep: { ...keep, x: 560 } })).toMatchObject({ x: 560 - PANEL_EDGE_PX - 200, side: 'left' })
+    expect(at(400, { corner: { w: 250, h: 460 } })).toMatchObject({ x: left, side: 'left' })
+    // 겹치지 않으면(위 · 옆) 제자리고, 비켜 선 뒤에는 틈만큼 더 벗어나야 돌아간다.
+    expect(at(400, { keep: { ...keep, y: 250 } }, 250)).toEqual({ x: 300, y: 138, edge: false })
+    expect(at(590)).toEqual({ x: 490, y: 70, edge: true })
+    expect(at(583)).toEqual({ x: 483, y: 70, edge: true })
+    expect(at(583, { side: 'right' })).toMatchObject({ x: right, side: 'right' })
+    expect(at(590, { side: 'right' })).toEqual({ x: 490, y: 70, edge: true })
+    // 두 쪽 다 설 폭이 없으면(좁은 칸) · 이름판이 비치지 않으면 그대로다.
     expect(panelPlace({ x: 178, y: 170, visible: true }, panel, { w: 356, h: 600 }, { top: 70, keep: { ...keep, x: 98 } })).toEqual({ x: 78, y: 70, edge: true })
-    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep: null }).x).toBe(300)
+    expect(at(400, { keep: null })).toEqual({ x: 300, y: 70, edge: true })
   })
 
   it('데이터 창 자리 — 칸 폭 640 ~ 1300 어디서나 작은 지도 · 발치 두 상자와 겹치지 않는다', () => {

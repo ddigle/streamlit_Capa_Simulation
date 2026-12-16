@@ -45,7 +45,7 @@ import { readLegend, readLiveHead } from '../space/live.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { Segmented, StButton } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
-import { DataPanel, distanceText, panelClear, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve } from './DataPanel.tsx'
+import { DataPanel, distanceText, panelClear, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve, type PanelSide } from './DataPanel.tsx'
 import { DayStep } from './DayStep.tsx'
 import { floorDays, nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
@@ -218,6 +218,8 @@ export default function Space3DView(props: Space3DViewProps) {
   const shownRef = useRef<string | null>(null)
   // 그리는 쪽에 마지막으로 건 강조(undefined = 아직 걸지 않음 — 장면 · 그리는 쪽이 새로 서면 다시 건다).
   const highlightRef = useRef<string | null | undefined>(undefined)
+  // 데이터 창이 그 설비의 이름판을 비켜 선 옆 — 같은 설비를 보는 동안 지킨다.
+  const asideRef = useRef<{ id: string; side: PanelSide | undefined }>({ id: '', side: undefined })
   const keysRef = useRef(new Set<string>())
   const lookRef = useRef({ dx: 0, dy: 0 })
   const insideRef = useRef<string | null>(null)
@@ -347,7 +349,9 @@ export default function Space3DView(props: Space3DViewProps) {
     // 걷기에서는 보고 있는 설비의 이름판도 덮지 않는다.
     const seen = modeRef.current === 'walk' ? sceneRef.current.units.find((item) => item.id === id) : undefined
     if (seen) reserve.keep = plateOnScreen(seen, poseRef.current, pane)
+    if (asideRef.current.id === id) reserve.side = asideRef.current.side
     const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, pane, reserve)
+    asideRef.current = { id, side: place.side }
     panel.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
     panel.dataset['edge'] = place.edge ? '1' : ''
   }, [])
