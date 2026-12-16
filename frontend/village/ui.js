@@ -10,7 +10,7 @@ import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
-import { dmInit, dmOn, dmAway, hearsDm, isBlocked, openUnread, talkTo, toPane, block, unblock, paint as dmPaint } from './feats/dm.js';
+import { dmInit, dmOn, dmAway, hearsDm, isBlocked, openUnread, talkTo, toPane, block, unblock, sayFrom, whomFirst, paint as dmPaint } from './feats/dm.js';
 import { askPlay, hearsPlay, playFold, playInit, playOn, toNear, unseenPay } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
@@ -353,6 +353,7 @@ UI.init = () => {
     // 나간다. 보낸 뒤에도 초점은 이 칸에 둔다(이어서 쓴다)
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; if (!sendSay(ev.repeat)) inp.focus({ preventScroll: true });
   });
+  inp.addEventListener('input', () => sayFrom(inp.value));
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
   dmInit();
   playInit();
@@ -360,10 +361,18 @@ UI.init = () => {
 };
 // 1:1 칸으로 옮겨 갔으면 참 — 공개 말을 보낸 뒤 초점이 이 칸에 남으므로, 빈 칸의 Enter 는 온 1:1 에 답하려는 것이다. 안 읽은 대화를 열고, 없으면 무대의 Enter 처럼
 // 펴 둔 놀이 판 · 대화 쪽의 칸으로 간다 — 펴 둔 상대의 말은 오자마자 읽은 것이 되어 안 읽은 수로는 모른다(held: 보낸 Enter 를 누른 채면 옮기지 않는다)
+// 글을 쓰기 시작하기 앞에 온 안 읽은 1:1 이 있으면 누구에게 말할지 먼저 묻는다(창이 떠 있는 동안 같은 Enter 의 submit 은 다시 세지 않는다)
 function sendSay(held) {
+  if (UI.modalOpen()) return true;
   const inp = $('#sayIn'); const m = cleanText(inp.value, SAY_MAX).trim();
-  if (!m && !held && (openUnread() || toNear() || toPane())) { inp.value = ''; return true; }
+  if (!m && !held && (openUnread() || toNear() || toPane())) { inp.value = ''; sayFrom(''); return true; }
+  if (m && whomFirst(inp, sayAll)) return true;
   // 너무 빨리 말하면 글을 그대로 둔다(허브가 받지 않는다)
   if (m && !say(m)) return false;
-  inp.value = ''; inp.blur(); cv.focus(); return false;
+  inp.value = ''; sayFrom(''); inp.blur(); cv.focus(); return false;
+}
+// 묻는 창에서 「모두에게」 — 그 사이 칸에 든 글까지 보내고 초점은 칸에 남는다(창을 닫으며 돌아와 있다)
+function sayAll() {
+  const inp = $('#sayIn'), m = cleanText(inp.value, SAY_MAX).trim();
+  if (m && !say(m)) return; inp.value = ''; sayFrom('');
 }
