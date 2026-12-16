@@ -580,6 +580,57 @@ def test_the_join_turn_on_both_roads(server: Server, short_wait: None, via: str)
     run(scene)
 
 
+def test_another_place_takes_over_the_game_and_the_block_list(
+    server: Server, clock: Clock, short_wait: None
+) -> None:
+    """다른 PC 에서 들어와 앞 창이 닫혀도 같은 사람이다 — 두던 판은 새 창으로 오고, 걸린 청하기는
+    끝나고, 막은 목록은 그대로다(새 창이 첫 들어가기에 목록을 싣지 않아도)."""
+
+    def sync(who: str, session: str, *out: dict[str, Any]) -> list[dict[str, Any]]:
+        body = {"session": session, "since": 0, **({"out": list(out)} if out else {})}
+        return list(json.loads(server.post(C.SYNC_PATH, who, body).text)["data"].get("in", []))
+
+    def join(who: str, nick: str, turn: str, **more: Any) -> tuple[str, str]:
+        more = {"turn": turn, "caps": ["delta", "dm", "play"], **more}
+        data = json.loads(server.join(who, nick, **more).text)["data"]
+        return data["session"], data["me"]["by"]
+
+    def say(i: int, k: str, to: str | None = None, **b: Any) -> dict[str, Any]:
+        return {"t": "x", "i": i, "k": k, **({} if to is None else {"to": to}), "b": b}
+
+    def of(items: list[dict[str, Any]], k: str) -> list[dict[str, Any]]:
+        return [item for item in items if item["k"] == k]
+
+    kim, lee, park = KIM, LEE, GRADE_ACCOUNTS[grades.MANAGER]
+    one, mine = join(kim, "감자", server.open(kim)["turn"], blk=["당근"])
+    other, yours = join(lee, "옥수수", server.open(lee)["turn"])
+    third, _ = join(park, "당근", server.open(park)["turn"])
+    [asked] = of(sync(kim, one, say(1, "inv", yours, g="om")), "asked")
+    [answered] = of(sync(lee, other, say(1, "ans", ask=asked["ask"], yes=True)), "room")
+    assert answered["away"] is None
+
+    again = server.open(kim)
+    assert refusal(server.post(C.SYNC_PATH, kim, {"session": one, "since": 0})) == (409, S.MOVED)
+    clock.advance(2.0)
+    [waits] = of(sync(lee, other), "room")
+    assert (waits["tb"], 0 < waits["away"] <= 30_000) == (answered["tb"], True)
+    two, still = join(kim, "감자", again["turn"])
+    assert still == mine
+    [sheet] = of(sync(kim, two), "room")
+    assert (sheet["tb"], sheet["done"], sheet["away"]) == (answered["tb"], None, None)
+    [back] = of(sync(lee, other), "room")
+    assert back["away"] is None
+    [refused] = of(sync(park, third, say(1, "dm", mine, m="안녕")), "ack")
+    assert (refused["ok"], refused["code"]) == (False, "closed")
+
+    # 걸린 청하기는 창을 옮기면 끝난다 — 두 쪽이 안다.
+    sync(lee, other, say(2, "bye", tb=sheet["tb"]))
+    [asked] = of(sync(lee, other, say(3, "inv", mine, g="rp")), "asked")
+    server.open(kim)
+    [ended] = of(sync(lee, other), "ask_end")
+    assert (ended["ask"], ended["why"]) == (asked["ask"], "gone")
+
+
 def test_the_nick_of_someone_away_is_taken_and_comes_back(server: Server, store: MockStore) -> None:
     turn = server.open(KIM)["turn"]
     server.join(KIM, "감자", turn=turn)

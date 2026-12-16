@@ -1,4 +1,4 @@
-# Purpose: 커뮤니티 허브 시험 도우미 — 가짜 시계 · 한 루프 안 웹소켓 손님 여럿 · 합성 열쇠와 머리.
+# Purpose: 커뮤니티 허브 시험 도우미 — 가짜 시계 · 웹소켓 · 폴링 손님 · 합성 열쇠와 머리.
 
 """커뮤니티 시험 재료(httpx 없이 ASGI 를 직접 부른다 — `asgi_driver` 꼴).
 
@@ -6,6 +6,8 @@
 - `Guest` — 한 이벤트 루프 안의 웹소켓 손님 하나. 말을 보내면 루프를 몇 바퀴 돌려(`settle` —
   `asyncio.sleep(0)` 만) 앱이 보낸 것을 모은다. 여럿을 한 루프에 띄워 서로 받는지 본다.
   `stall` 이면 첫 말 뒤 보내기가 막힌다(느린 손님).
+- `Poller` — 폴링 손님 하나. 허브 메서드를 바로 부르고 봉투 번호(`i`)를 스스로 붙인다. 낼 이름표는
+  `caps` 다. `code_of` 는 답에 든 받음 확인 하나를 `ok` · 까닭 코드로 읽는다.
 - `run` — 코루틴 하나를 새 루프에서(30초 안전 한도).
 - `FixedIds` — 허브가 짓는 무작위 id(instance · peer · by · 폴링 세션)를 차례 번호로 바꾼다
   (바이트 대조 — 같은 차례로 부르면 같은 글).
@@ -17,7 +19,9 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping, MutableMapping
-from typing import Any, Final, TypeVar
+from typing import Any, ClassVar, Final, TypeVar
+
+from capa_simulation.api import community
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -187,3 +191,63 @@ class Guest:
 
 def join_say(name: str, index: int, *, fellback: bool = False) -> dict[str, Any]:
     return {"t": "join", "name": name, "key": device(index), "fellback": fellback}
+
+
+def person_key(index: int) -> str:
+    """그 기기 열쇠로 들어온 사람의 열쇠 — 웹소켓과 폴링이 같은 사람으로 본다."""
+    return community._person_key("dev", f"dev:{device(index)}")
+
+
+def code_of(got: list[dict[str, Any]]) -> str:
+    """`in` 목록의 받음 확인 하나 — 되면 `ok`, 아니면 까닭 코드."""
+    acks = [item for item in got if item["k"] == "ack"]
+    assert len(acks) == 1, got
+    return "ok" if acks[0]["ok"] else str(acks[0]["code"])
+
+
+class Poller:
+    """폴링 손님 하나 — `say` 가 번호를 붙여 `out` 한 묶음을 보내고 답의 `in` 을 준다."""
+
+    caps: ClassVar[list[str]] = ["delta", "dm"]
+
+    def __init__(self, index: int, name: str, **extra: Any) -> None:
+        self.index, self.number = index, 0
+        self.join(name, **extra)
+
+    def join(self, name: str, **extra: Any) -> None:
+        body = {"name": name, "caps": self.caps, **extra}
+        status, text = community.current().join_poll(person_key(self.index), body)
+        assert status == 200, text
+        data = json.loads(text)["data"]
+        self.session, self.since = data["session"], data["v"]
+        self.by, self.peer = str(data["me"]["by"]), str(data["me"]["peer"])
+
+    def answer(self, out: object = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"session": self.session, "since": self.since}
+        if out is not None:
+            body["out"] = out
+        status, text = community.current().sync(None, body)
+        assert status == 200, text
+        data = dict(json.loads(text)["data"])
+        self.since = data["v"]
+        return data
+
+    def letter(self, k: str, to: str | None = None, **b: Any) -> dict[str, Any]:
+        self.number += 1
+        target = {} if to is None else {"to": to}
+        return {"t": "x", "i": self.number, "k": k, **target, "b": b}
+
+    def say(self, *letters: dict[str, Any]) -> list[dict[str, Any]]:
+        return list(self.answer(list(letters)).get("in", []))
+
+    def dm(self, to: str, text: str = "안녕") -> str:
+        """1:1 하나 — 받음 확인이 ok 면 `ok`, 아니면 까닭 코드."""
+        return code_of(self.say(self.letter("dm", to, m=text)))
+
+    def heard(self) -> list[tuple[str, str]]:
+        """받은 1:1 — (보낸 이 이름, 글)."""
+        got = self.answer().get("in", [])
+        return [(item["from"]["name"], item["m"]) for item in got if item["k"] == "dm"]
+
+    def leave(self) -> None:
+        community.current().leave(None, {"session": self.session})

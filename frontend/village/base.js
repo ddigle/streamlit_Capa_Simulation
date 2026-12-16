@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 게임의 바탕 — 작은 도구 · 난수 · B64 · 색 밝기 · 하루 시계와 날씨 · 부모 다리 부르기 · 허브 한도 값을 둔다.
+// Purpose: 텃밭마을 게임의 바탕 — 작은 도구 · 난수 · B64 · 색 밝기 · 게임 하루 시계와 날씨 · 실제 날 · 부모 다리 부르기 · 허브 한도 값을 둔다.
 
 // ---- 바탕: 상수 · 작은 도구 -----------------------------------------------
 export const $ = (s, r = document) => r.querySelector(s);
@@ -41,6 +41,12 @@ export function darknessAt(h) {
   return 0.75;
 }
 export const dayLabel = (d) => (((d % 28) + 28) % 28) + 1;
+// 실제 날 — 한국 0시에 바뀌는 정수(UTC 밀리초에 9시간을 더해 하루로 나눈 몫). 하루에 한 번 · 하루 몇 원까지를 재는 곳은 모두 today() 하나를 본다.
+// 서버 시각을 읽는 함수를 입구가 저장을 읽기 앞에 한 번 꽂고(holdClock) 부를 때마다 읽는다. 안 꽂혔거나 시각이 없으면(브라우저 저장 서버 · 옛 바깥 틀) PC 시계다
+let serverMs = null;
+export const realDay = (ms) => Math.floor((ms + 9 * 3600e3) / 864e5);
+export function holdClock(read) { serverMs = typeof read === 'function' ? read : null; }
+export function today() { const ms = serverMs ? bridgeCall(serverMs, null) : null; return realDay(Number.isFinite(ms) ? ms : Date.now()); }
 // 부모 쪽이 던져도 게임은 돈다
 export function bridgeCall(fn, fallback) { try { return fn(); } catch { return fallback; } }
 // 허브 한도: 합친 상태 4096 바이트 · 보내기 초당 12 아래(100ms 간격) · 새 말은 통 셋에 0.7초마다 하나 · 말 한 줄 80자
