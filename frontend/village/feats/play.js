@@ -38,6 +38,9 @@ const now = () => performance.now();
 const can = (k) => !!BRIDGE && !!BRIDGE.room && typeof BRIDGE.room[k] === 'function';
 const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 const slim = () => matchMedia('(max-width:700px)').matches;
+// 편 놀이 판과 편 꾸미기 판이 함께 설 자리가 없는 창 — 좁거나, 낮아서 놀이 판이 옆으로 누운(LOW) 창이다(950 = village.css 의 두 판 폭 300 · 620 과
+// 여백). 여기서는 둘 가운데 하나만 편다
+const tight = () => matchMedia('(max-width:700px),(max-width:950px) and (max-height:720px)').matches;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 을 · 를
 const eul = (w) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를');
@@ -65,8 +68,9 @@ export function tableMate() {
   if (!playOn() || playing() || asking()) return null;
   const e = acrossFrom(); return e && e.by && hearsPlay(e) && !isBlocked(e) ? e : null;
 }
-// 놀이 탁자에 마주 앉은 채 청하기 카드가 떠 있다 — 답을 기다리며 누른 Space 가 걸상에서 일으키거나 고르기 창을 띄우지 않게 한다
-export const tableWait = () => asking() && !!acrossFrom();
+// 놀이 탁자에 앉은 채 누른 Space · 탁자 — 맞은편에 같이 놀 이웃이 있으면 놀이를 고른다. 청하기 카드가 떠 있으면 아무것도 하지 않는다(답을 기다리며 누른 손이
+// 걸상에서 일으키거나 고르기 창을 띄우지 않게). 둘 다 아니면 거짓
+export function tableGo() { const e = tableMate(); if (e) askPlay(e); return !!e || (asking() && !!acrossFrom()); }
 
 // ---- 허브에 말하기 ----------------------------------------------------------------
 // 말 하나를 보내고 받음 확인(ok, 까닭)을 done 에 준다 — 6초 안에 안 오면 까닭 'dunno'. 끊겨 있어 못 보냈으면 거짓
@@ -199,15 +203,15 @@ function settle() {
   if (key !== PL.gaugeKey) { PL.gaugeKey = key; PL.gauge = key ? { a: null, t0: opening() ? PL.shownAt + openMs() : Math.max(now(), PL.freeAt) } : null; }
 }
 function clearHand() { Object.assign(PL, { pick: null, cur: null, gauge: null, gaugeKey: '', put: null, pend: null }); }
-// 새 판이 섰다 — 펼친다. 글을 쓰던 중이거나(말을 가로채지 않게) 좁은 화면에서 꾸미는 중이면 접은 채 알린다. 방금 「받기」 를 눌렀으면 늘 펼친다
+// 새 판이 섰다 — 펼친다. 글을 쓰던 중이거나(말을 가로채지 않게) 좁거나 낮은 화면에서 꾸미는 중이면 접은 채 알린다. 방금 「받기」 를 눌렀으면 늘 펼친다
 function begin(r) {
   const eager = now() - PL.eager < LATE_MS, u = PL.ui; PL.eager = -1e9; if (!u) return;
   const a = document.activeElement, typing = !!a && a.tagName === 'INPUT' && a !== u.inp;
   // 앞 상대에게 쓰던 글이 새 상대에게 가지 않게
   if (u.by !== rival().by) { u.by = rival().by; u.inp.value = ''; if (a === u.inp) { eatEnter(); cv.focus({ preventScroll: true }); } }
+  if (eager && tight() && S.deco.on) setDeco(false);
+  PL.fold = !eager && !r.done && (typing || (tight() && S.deco.on));
   if (eager && UI.modalOpen()) UI.close();
-  if (eager && slim() && S.deco.on) setDeco(false);
-  PL.fold = !eager && !r.done && (typing || (slim() && S.deco.on));
   if (PL.fold || UI.modalOpen()) UI.toast(rivalName() + ' 님과 ' + eul(GAMES[r.g]) + ' 시작해요');
 }
 // look 의 답 — 앉은 판이 없다. 두던 판이 있었으면 서버가 다시 떴거나(사람 열쇠가 바뀜) 끊긴 사이에 끝난 것이다. 끝난 판은 허브가 걷은 것이라 다시 하기만 걷힌다
@@ -255,7 +259,7 @@ export function playTick(t) {
   if (playing() && !PL.back && !PL.look && t > PL.due + WAIT_MS && t - PL.lookAt > WAIT_MS) askLook();
   // 접어 둔 끝난 판은 다시 하기가 걷히면 저절로 닫는다 — 상대가 떠나 곧바로 닫히면 왜 없어졌는지 한 줄
   if (r && r.done && PL.fold && t >= PL.more && !opening()) { if (!r.again && !PL.ended) UI.toast(GAMES[r.g] + ' — ' + endText(r)); quit(); return; }
-  if (r && !PL.fold && PL.ui && S.deco.on && slim()) fold(true);
+  if (r && !PL.fold && PL.ui && S.deco.on && tight()) fold(true);
   settle(); tellNews(); paint();
 }
 
@@ -312,8 +316,10 @@ export function quit() {
   const lost = !r.done && PL.seen.delete(r.tb); if (lost) { countGame(S.save, r.g, 'lose'); markDirty(); }
   PL.left.set(r.tb, { told: false, busy: false, lost }); shut(); pumpLeft();
 }
-// 화면을 눌러 낸 뒤 · 물음을 닫은 뒤 초점이 설 자리 — 단추에 남으면 이어 누른 Space · Enter 가 그 단추를 다시 누른다. 오목은 판, 나머지는 캔버스
-function stand() { (PL.room && PL.room.g === 'om' ? PL.ui.board : cv).focus({ preventScroll: true }); }
+// 화면을 눌러 낸 뒤 · 물음을 닫은 뒤 초점이 설 자리 — 단추에 남으면 이어 누른 Space · Enter 가 그 단추를 다시 누른다. 오목은 판(아직 안 펼쳤으면 캔버스), 나머지는 캔버스
+function stand() { (PL.room && PL.room.g === 'om' && !PL.ui.pane.hidden ? PL.ui.board : cv).focus({ preventScroll: true }); }
+// 판을 펴 둔 동안 닫힌 창의 초점 자리 — 판이 없거나 접었으면 거짓
+UI.playStand = () => { if (!PL.room || PL.fold || !PL.ui) return false; stand(); return true; };
 function askQuit() {
   if (!playing()) { quit(); return; }
   const tb = PL.room.tb; stand();
@@ -349,7 +355,7 @@ UI.playEsc = () => { if (!PL.room || PL.fold) return false; fold(true); return t
 function fold(on, byHand) {
   const u = PL.ui; if (!PL.room || PL.fold === on || !u) return;
   const had = u.pane.contains(document.activeElement);
-  if (!on && slim() && S.deco.on) setDeco(false);
+  if (!on && tight() && S.deco.on) setDeco(false);
   PL.fold = on; paint();
   if (on) { if (had) (byHand ? cv : u.chip).focus({ preventScroll: true }); } else if (byHand) cv.focus({ preventScroll: true }); else stand();
 }
@@ -361,15 +367,17 @@ function endText(r) {
   const q = r.done.why, won = r.done.win === r.me, how = r.done.win === null ? '' : q === 'time' ? (won ? ' · 상대가 시간을 넘겼어요' : ' · 시간을 넘겼어요') : q === 'quit' && won ? ' · 상대가 나갔어요' : '';
   return winText(r.done.win, r.me) + how + (won && PL.paid ? ' · +' + PL.paid + '원' : '');
 }
+// 신발 — 방금 던진 사람과 그 거리
+const thrown = (r) => (r.st.shown.seat === r.me ? '나 ' : '상대 ') + meters([r.st.shown.d]);
 // 방금 펼친 판 — 화면 읽기 프로그램에 읽어 준다(그림에는 글이 없다)
 function roundText(r) {
-  const s = r.st.shown; if (r.g === 'sh') return (s.seat === r.me ? '나 ' : '상대 ') + meters([s.d]);
+  const s = r.st.shown; if (r.g === 'sh') return thrown(r);
   const end = ' — ' + winText(s.win, r.me);
   if (r.g === 'ho') return (s.c === null ? '구슬을 안 숨김' : '구슬 ' + s.c + '개') + end;
   const hand = (k) => (s.h[k] === null ? '안 냄' : HANDS[s.h[k]]); return '나 ' + hand(r.me) + ', 상대 ' + hand(1 - r.me) + end;
 }
 // 신발 — 방금 떨어진 거리. 점수 글은 가장 먼 한 번이라 그보다 짧게 던진 거리는 여기서만 보인다
-const lastText = (r) => (r.g === 'sh' && r.st.shown && !opening() ? ' · 방금 ' + meters([r.st.shown.d]) : '');
+const lastText = (r) => (r.g === 'sh' && r.st.shown && !opening() ? ' · 방금 ' + thrown(r) : '');
 // 낸 것의 답을 기다리는 동안의 글(느린 연결에서는 몇 초다)
 const sentText = (r) => (r.g === 'ho' ? (hiding(r) ? '숨겼어요' : '골랐어요') : { om: '두었어요', rp: '냈어요', sh: '던졌어요' }[r.g]);
 function turnText(r) {
@@ -422,7 +430,7 @@ function paintPane(u) {
   if (!r) return;
   const early = opening(), done = !!r.done && !early, hot = canAgain(), me = hot && r.again.did[r.me], other = hot && r.again.did[1 - r.me];
   // 끝난 판이 아직 펼쳐지는 중이면 앞 글을 그대로 둔다
-  if (!r.done || done) setText(u.chip, GAMES[r.g] + ' · ' + (done ? winText(r.done.win, r.me) : myTurn() ? '내 차례' : '상대 차례')); u.chip.classList.toggle('on', myTurn() || (other && !me));
+  if (!r.done || done) { const [g, how] = u.chip.children; setText(g, GAMES[r.g] + ' · '); setText(how, done ? winText(r.done.win, r.me) : myTurn() ? '내 차례' : '상대 차례'); } u.chip.classList.toggle('on', myTurn() || (other && !me));
   if (!open) return;
   const stone = (seat) => (r.g !== 'om' ? '' : r.st.bk === seat ? '흑 ' : '백 ');
   u.pane.classList.toggle('om', r.g === 'om'); setText(u.name, GAMES[r.g]); setText(u.meName, stone(r.me) + '나'); setText(u.youName, stone(1 - r.me) + rivalName()); setText(u.score, scoreText(r)); setText(u.out, r.done ? '닫기' : '나가기');
@@ -440,7 +448,7 @@ function paintTalk(u) {
   if (u.pane.hidden || u.talk.hidden || !PL.room) return;
   const list = nearLines(rival().by), last = list[list.length - 1] || null, label = rivalName() + '에게 1:1 로 말하기';
   fitList(u.log, u.lineOf, list, (l) => { const p = el('p', l.mine ? 'mine' : ''); p.append(el('span', 'm', l.m), el('i')); return p; }, (p, l) => setText(p.lastChild, lineNote(l)));
-  if (u.inp.placeholder !== label) { u.inp.placeholder = label; u.inp.setAttribute('aria-label', label); u.log.setAttribute('aria-label', rivalName() + ' 1:1 대화'); }
+  if (u.inp.getAttribute('aria-label') !== label) { u.inp.setAttribute('aria-label', label); u.log.setAttribute('aria-label', rivalName() + ' 1:1 대화'); }
   // 새 줄이 왔거나 줄 자리 · 줄 접힘이 바뀌면(창 크기 · 단추 줄 수) 맨 끝 줄로
   const fit = u.log.clientHeight + '|' + u.log.scrollHeight; if (u.last !== last || u.logFit !== fit) { u.last = last; u.logFit = fit; u.log.scrollTop = u.log.scrollHeight; }
 }

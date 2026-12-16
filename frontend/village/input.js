@@ -6,8 +6,8 @@ import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit,
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
-import { askPlay, tableMate, tableWait } from './feats/play.js';
-import { seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
+import { tableGo } from './feats/play.js';
+import { acrossFrom, onTable, seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
 import { DOOR_FRONT } from './rules/house.js';
 import { PO } from './rules/pose.js';
@@ -145,7 +145,7 @@ function actFront() {
     if (!S.deco.hold && S.scene === SC.h && S.owner === S.sid) { const [mx, my] = meTile(), v = DIRV[S.me.dir]; decoClick(mx + v[0], my + v[1]); }
     return;
   }
-  if (m === 'sit') { const e = tableMate(); if (e) askPlay(e); else if (!tableWait()) standUp(); return; }
+  if (m === 'sit') { if (!tableGo()) standUp(); return; }
   const [tx, ty] = cursorTile();
   if (doTool(tx, ty)) return;
   const a = nearestAct(); if (a) { openAct(a.act); return; }
@@ -164,16 +164,18 @@ function peopleHere() {
   return [...people.map((e) => row(e.peer, e.p.lk, at(e))), row('me', S.save.look, at(null))];
 }
 // 누른 사람 — 내 몸은 바로 위 칸까지 덮으므로, 내가 골렸어도 누른 칸이 내 발 칸이 아니고 쓸 거리 · 출구 · 자리가 있으면 나를 빼고 다시 고른다(문 앞에
-// 서서 문을, 가게 앞에 서서 가게를 누를 수 있게). 아무것도 없는 칸이면 그대로 나다
+// 서서 문을, 가게 앞에 서서 가게를 누를 수 있게). 아무것도 없는 칸이면 그대로 나다. 나와 겹쳐 선 이웃(막 들어와 첫 자리에 함께 선 사람들)이 있으면 그 이웃이
+// 먼저다 — 나는 맨 끝에 그려져 늘 그 위라, 그러지 않으면 그 이웃을 누를 수 없다
 function personAt(wx, wy, tx, ty) {
   const list = peopleHere(), who = pickPerson(list, wx, wy); if (who !== 'me') return who;
+  const me = list.pop(), under = pickPerson(list.filter((p) => Math.hypot(p.x - me.x, p.y - me.y) < 8), wx, wy); if (under) return under;
   const [mx, my] = meTile(); if (tx === mx && ty === my) return who;
-  return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) ? pickPerson(list.slice(0, -1), wx, wy) : who;
+  return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) ? pickPerson(list, wx, wy) : who;
 }
 // 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 걷기
 export function clickWorld(wx, wy) {
   const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
-  if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty); return; }
+  if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty, [wx, wy]); return; }
   if (S.scene === SC.f && inField(tx, ty)) {
     standUp(); // 앉은 채 밭을 누르면 일어서서 도구를 쓴다
     if (reachTile(tx, ty)) { doTool(tx, ty); return; }
@@ -181,9 +183,10 @@ export function clickWorld(wx, wy) {
   }
   const who = personAt(wx, wy, tx, ty);
   if (who) { UI.card(who, 'stage'); return; }
-  // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
+  // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 마주 앉은 놀이 탁자를 누르면 Space 와 같고(두는 중이면 아무것도 하지 않는다), 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
   if (mode() === 'sit') {
     const [mx, my] = meTile(); if (tx === mx && ty === my) return;
+    if (onTable(wx, wy) && (tableGo() || (UI.playBusy() && acrossFrom()))) return;
     const a = actAt(tx, ty); if (a && actDist(a, mx, my) <= 1) { openAct(a); return; }
     standUp();
   }
@@ -195,12 +198,20 @@ export function clickWorld(wx, wy) {
   if (!blocked(tx, ty)) walkTo([[tx, ty]]); else walkTo(around(tx, ty, 1, 1));
 }
 export function bindInput() {
+  let press = null; // 손가락이 누른 자리 [pointerId, 세상 점 x, y]
+  const onStage = (ev) => document.elementFromPoint(ev.clientX, ev.clientY) === cv;
   cv.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0) return; cv.focus({ preventScroll: true }); S.ptrType = ev.pointerType; S.ptrT = performance.now();
-    const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; clickWorld(wx, wy);
+    const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; press = ev.pointerType === 'mouse' ? null : [ev.pointerId, wx, wy]; clickWorld(wx, wy);
+  });
+  // 손가락으로 든 가구를 한 칸 넘게 끌었다 떼면 뗀 자리에 놓는다(못 놓는 자리면 든 채다). 판 위에서 떼면 놓지 않는다
+  cv.addEventListener('pointerup', (ev) => {
+    const p = press; if (!p || p[0] !== ev.pointerId) return; press = null;
+    const [wx, wy] = toWorld(ev); if (S.deco.hold && onStage(ev) && Math.hypot(wx - p[1], wy - p[2]) >= 16) clickWorld(wx, wy);
   });
   cv.addEventListener('pointermove', (ev) => { const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; });
-  cv.addEventListener('pointerleave', () => (S.hover = null));
+  // 손가락을 떼면 올린 자리가 없어진다 — 아직 든 가구는 뗀 자리에 비쳐 보이게 그 자리를 넘겨준다
+  cv.addEventListener('pointerleave', (ev) => { if (S.deco.hold && S.hover && ev.pointerType !== 'mouse' && onStage(ev)) S.deco.hold.last = S.hover; S.hover = null; });
   cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
   addEventListener('keydown', (ev) => {
     if (UI.modalOpen()) { if (ev.key === 'Escape') { ev.preventDefault(); UI.close(); } else if (ev.key === 'Tab') UI.trapTab(ev); return; }

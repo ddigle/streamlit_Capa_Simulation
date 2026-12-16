@@ -8,12 +8,13 @@
   거기 앉아 보이면 같은 자리 다툼의 hash 를 보지 않고 돌아온 쪽이 일어서고, 아무도 없으면 앉은 채
   그 자리를 다시 보낸다.
 - **구경하던 집 주인**: 주인이 떠난 뒤 같은 아이디로 온 사람은 서버가 다시 떠 사람 열쇠가 모두
-  바뀌었을 때만(떠난 지 — 끊긴 사이 떠났으면 끊긴 지 — 15초 안) 그 주인이다. 같은 서버면 아이디를
-  이어 가진 남이라 잇지 않는다.
+  바뀌었을 때만 그 주인이다. 떠난 것을 안 때부터 15초 안이면 잇는다 — 서버가 얼마나 오래
+  내려가 있었는지는 세지 않는다. 같은 서버면 아이디를 이어 가진 남이라 잇지 않는다.
 - **구경하던 곳의 이름**: 서버가 다시 떠 주인이 나보다 늦게 돌아와도(사람 열쇠는 바뀜) 장소 판에 그
   사람 이름이 다시 선다 — 주인의 상태가 이어짐과 함께 오든 조금 늦게 오든 같다.
-- **판 알림**: 결과물 게임인데 바깥 틀이 이름표를 모르거나(다리에 `features` 없음 — 탭이 옛 판)
-  허브가 아는 게임 파일이 다르면 새로 고치라고 한 번만 알린다. 새 판 · 되돌린 판을 가리지 않는다.
+- **판 알림**: 결과물 게임인데 바깥 틀이 이름표(`features`)나 한 사람에게 보내기(`room.send`)를
+  모르는 옛 판이거나(탭을 연 뒤 배포됨) 허브가 아는 게임 파일이 다르면 새로 고치라고 한 번만
+  알린다. 새 판 · 되돌린 판을 가리지 않는다.
 
 실제 서버 · 옛 결과물 탭으로 보는 것은 저장소 밖 E2E(`sit_mix.py` · `caps_mix.py`)가 한다.
 """
@@ -34,23 +35,27 @@ BENCH_STAND = [15, 15]
 BUILD = "village-AAAA1111.js"
 SAME = {"delta": True, "dm": False, "play": False, "build": BUILD}
 
-# 판 알림 — [게임 파일 이름(개발 문서는 없음), 다리가 낸 이름표, 알림 수]. 이름표 false 는
-# `features` 가 없는 옛 바깥 틀
+# 판 알림 — [게임 파일 이름(개발 문서는 없음), 다리가 낸 이름표, 한 사람에게 보낼 줄 아나, 알림
+# 수]. 이름표 false 는 `features` 가 없는 바깥 틀이다
 NOTICES: dict[str, list[Any]] = {
-    "same": [BUILD, SAME, 0],
-    "other-hub-build": [BUILD, {**SAME, "build": "village-BBBB2222.js"}, 1],
-    "old-hub": [BUILD, {**SAME, "delta": False, "build": None}, 0],
-    "old-frame": [BUILD, False, 1],
-    "dev-document": [None, False, 0],
+    "same": [BUILD, SAME, True, 0],
+    "other-hub-build": [BUILD, {**SAME, "build": "village-BBBB2222.js"}, True, 1],
+    "old-hub": [BUILD, {**SAME, "delta": False, "build": None}, True, 0],
+    "frame-without-features": [BUILD, False, False, 1],
+    "frame-without-send": [BUILD, SAME, False, 1],
+    "dev-document": [None, False, False, 0],
 }
 
-# 구경하던 집 주인(감자)이 떠난 뒤 온 사람 — [끊겼나, 서버가 다시 떴나, 지난 ms, 온 아이디, 잇나]
+# 구경하던 집 주인(감자)이 떠난 뒤 온 사람 — [끊겨 있던 ms(0 은 끊기지 않음), 서버가 다시 떴나,
+# 떠난 것을 안 뒤 지난 ms(0 은 같은 묶음), 온 아이디, 잇나]
 OWNERS: dict[str, list[Any]] = {
-    "restart": [True, True, 3_000, "감자", True],
-    "restart-late": [True, True, 15_100, "감자", False],
-    "restart-other-name": [True, True, 3_000, "무", False],
-    "same-hub-watching": [False, False, 3_000, "감자", False],
-    "same-hub-came-back": [True, False, 3_000, "감자", False],
+    "restart": [3_000, True, 0, "감자", True],
+    "long-restart": [25_000, True, 0, "감자", True],
+    "long-restart-owner-after-me": [25_000, True, 10_000, "감자", True],
+    "restart-owner-late": [3_000, True, 15_100, "감자", False],
+    "restart-other-name": [3_000, True, 0, "무", False],
+    "same-hub-watching": [0, False, 3_000, "감자", False],
+    "same-hub-came-back": [3_000, False, 0, "감자", False],
 }
 
 _RUNNER = r"""
@@ -68,23 +73,24 @@ async function main() {
   let told = [], toasts = [], sent = [], onPeers = null, onConnection = null;
   UI.sys = (m) => told.push(m); UI.toast = (m) => toasts.push(m);
   const me = { peer: 'p-me', by: 'by-me', name: '나', sid: 1 };
-  const bridge = (features) => ({
+  const bridge = (features, sends) => ({
     me: () => me,
     room: {
       presence: (patch) => sent.push(patch),
       onPeers: (f) => { onPeers = f; }, onConnection: (f) => { onConnection = f; },
+      ...(sends ? { send: () => null, onMessage: () => () => {}, prefs: () => {} } : {}),
     },
     onHidden: () => {},
     ...(features ? { features: () => features } : {}),
   });
-  const hold = (features) => {
-    holdStage(null, null, null, null, bridge(features)); Net.netInit();
+  const hold = (features, sends) => {
+    holdStage(null, null, null, null, bridge(features, sends)); Net.netInit();
   };
   ART.tree = [null, null, null]; SC.v = Scenes.buildVillage(); S.scene = SC.v; S.sceneKey = 'v';
   S.save = { look: '00000' };
 
   // 옛 자리 — hash 로 내가 이기는 이웃과 지는 이웃을 하나씩 고른다
-  hold(input.same);
+  hold(input.same, true);
   const seat = Sit.seatAt(...input.bench), key = P.seatKey(...input.bench), by = {};
   for (let i = 0; !by.wins || !by.loses; i++) {
     const id = 'by-' + i; by[P.seatWinner(key, ['by-me', id]) === 'by-me' ? 'wins' : 'loses'] = id;
@@ -111,13 +117,16 @@ async function main() {
   const still = { v: 1, lk: '00000', sc: 'v', x: 1, y: 1, d: 0, m: 0, fa: '', ho: '' };
   const guest = (by, name) => ({ peer: 'p-' + by, by, name, sid: 3, presence: still });
   out.owner = {};
-  for (const [why, [cut, restart, gap, name]] of Object.entries(input.owners)) {
+  for (const [why, [cut, restart, late, name]] of Object.entries(input.owners)) {
     me.by = 'by-me'; onConnection(true); const host = guest('host-1', '감자');
     onPeers({ joined: [host], updated: [], left: [] }); S.owner = 'host-1'; S.sceneKey = 'h:host-1';
     if (cut) onConnection(false); else onPeers({ joined: [], updated: [], left: [host] });
-    ahead += gap; if (restart) me.by = 'by-me-2';
+    ahead += cut; if (restart) me.by = 'by-me-2';
     const next = guest('host-2', name), left = cut ? [host] : [];
-    onPeers({ joined: [next], updated: [], left }); if (cut) onConnection(true);
+    if (late && cut) { onPeers({ joined: [], updated: [], left }); onConnection(true); }
+    ahead += late;
+    onPeers({ joined: [next], updated: [], left: late ? [] : left });
+    if (cut && !late) onConnection(true);
     out.owner[why] = [S.owner, S.sceneKey];
     onPeers({ joined: [], updated: [], left: [next] }); S.owner = null; S.sceneKey = 'v';
   }
@@ -144,8 +153,8 @@ async function main() {
 
   // 판 알림 — 이어질 때마다 보되 한 번만
   out.notices = {};
-  for (const [why, [build, features]] of Object.entries(input.notices)) {
-    hold(features); NET.build = build; NET.newTold = false; told = []; toasts = [];
+  for (const [why, [build, features, sends]] of Object.entries(input.notices)) {
+    hold(features, sends); NET.build = build; NET.newTold = false; told = []; toasts = [];
     onConnection(true); onConnection(false); onConnection(true);
     out.notices[why] = { told, toasts };
   }
@@ -207,6 +216,6 @@ def test_the_place_gets_its_owner_name_back(ran: dict[str, Any]) -> None:
 @pytest.mark.parametrize("why", NOTICES)
 def test_a_different_build_is_told_once(ran: dict[str, Any], why: str) -> None:
     """바깥 틀 · 허브와 게임의 판이 다를 때만, 여러 번 이어져도 대화창 줄과 알림창에 한 번이다."""
-    got, count = ran["notices"][why], NOTICES[why][2]
+    got, count = ran["notices"][why], NOTICES[why][3]
     assert (len(got["told"]), len(got["toasts"])) == (count, count)
     assert all("새로 고쳐" in text for text in [*got["told"], *got["toasts"]])

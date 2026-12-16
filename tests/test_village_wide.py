@@ -8,7 +8,7 @@ node 에서 ES 모듈로 들여 벡터(`tests/fixtures/community/village_wide.js
   부르는 파일의 글 그대로다(저장소 밖 `freeze_rules.py` 가 커밋에서 얼린다). 임시 폴더에 풀어 함께
   들인다 — 지금 규칙으로는 「앞 판을 거쳐도 그대로」 를 볼 수 없다.
 - **단계 0**: 장면 · 밭 · 방 · 문 앞 · 한도 · 놓기 판정 · 부딪힘 칸이 얼린 앞 판과 한 칸도 같다.
-- **단계마다**: 놓기 판정 · 문 앞 · 한도 · 부딪힘 칸이 단계의 방을 따른다.
+- **단계마다**: 놓기 판정 · 든 가구가 놓일 칸 · 문 앞 · 한도 · 부딪힘 칸이 단계의 방을 따른다.
 - **나누기 ↔ 붙이기**: 밭(줄 차례) · 집(옛 벽지 · 바닥 번호 + 단계 0 방에 서는 옛 가구, 나머지).
   나눌 것이 없으면 받은 물건 그대로라 저장 글이 한 글자도 안 바뀐다.
 - **앞 판 왕복**: 나눈 판을 얼린 두 사본으로 열고(`openSave`) 손대고 쓴 뒤(`saveText`) 다시 붙여
@@ -138,6 +138,14 @@ async function main() {
         if (H.canPlace({ items: [] }, id, x, y, null, null, z)) ok.push([x, y]);
       }
       return ok;
+    }),
+    // 왼쪽 위 칸을 쥔 채 장면의 모든 칸을 누름
+    hold: input.kinds.map((id) => {
+      const at = [];
+      for (let y = 0; y < st.h; y++) for (let x = 0; x < st.w; x++) {
+        at.push(H.holdTile(id, x * 16 + 8, y * 16 + 8, [8, 8], z));
+      }
+      return at;
     }),
     solid: [...H.houseSolid({ items: items(input.solid) }, z)],
     kept: H.settleItems(items(input.crowd[z]), null, z).length,
@@ -383,6 +391,15 @@ def _stands(name: str, x: int, y: int, z: int) -> bool:
         return False
     front = {(door["x"] + i, door["y"] - 1) for i in range(door["w"])}
     return layer == "floor" or not front & _covers([name, x, y, 0])
+
+
+def _held(name: str, x: int, y: int, room: dict[str, int]) -> list[int]:
+    """왼쪽 위 칸을 쥔 가구로 칸 (x, y) 를 눌렀을 때 놓일 칸 — 벽 물건이거나 방바닥 밖이면 그 칸."""
+    w, h, layer = FURNITURE[name][1:4]
+    right, below = room["x"] + room["w"], room["y"] + room["h"]
+    if layer == "wall" or not (room["x"] <= x < right and room["y"] <= y < below):
+        return [x, y]
+    return [min(x, right - w), min(y, below - h)]
 
 
 def _covers(row: Row) -> set[tuple[int, int]]:
@@ -692,7 +709,8 @@ def test_stage_zero_is_the_earlier_game_cell_by_cell(ran: dict[str, Any]) -> Non
 
 
 def test_each_stage_has_its_own_room(ran: dict[str, Any]) -> None:
-    """단계마다 놓기 판정(방 안 · 벽 줄 · 문 앞) · 문 앞 칸 · 한도 · 부딪힘 칸 번호(장면 폭)."""
+    """단계마다 놓기 판정(방 안 · 벽 줄 · 문 앞) · 든 가구가 놓일 칸(방바닥을 누르면 몸이 방 안으로
+    밀림) · 문 앞 칸 · 한도 · 부딪힘 칸 번호(장면 폭)."""
     for z, got in enumerate(ran["stages"]):
         want = WIDE["stages"][z]
         stage, field = STAGES["HOUSE_STAGES"][z], STAGES["FARM_STAGES"][z]["field"]
@@ -702,6 +720,9 @@ def test_each_stage_has_its_own_room(ran: dict[str, Any]) -> None:
         for name, cells in zip(KINDS, got["place"], strict=True):
             grid = [(x, y) for y in range(-1, stage["h"] + 1) for x in range(-1, stage["w"] + 1)]
             assert cells == [[x, y] for x, y in grid if _stands(name, x, y, z)], (z, name)
+        for name, cells in zip(KINDS, got["hold"], strict=True):
+            grid = [(x, y) for y in range(stage["h"]) for x in range(stage["w"])]
+            assert cells == [_held(name, x, y, stage["room"]) for x, y in grid], (z, name)
         solid = {
             y * stage["w"] + x
             for row in SOLID

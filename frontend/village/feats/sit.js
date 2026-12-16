@@ -5,6 +5,7 @@ import { blockedIn, everyoneHere, meTile, viewedHouse } from '../scenes.js';
 import { safeSpot } from '../input.js';
 import { netTick } from '../net.js';
 import { el } from '../ui.js';
+import { SIZE } from '../art/objects.js';
 import { PO, seatKey, seatFoot, findSeat, seatNear, readPose, floorOk, seatWinner, settleSeats, houseSeats, swingSway } from '../rules/pose.js';
 import { FIELD } from '../rules/farm.js';
 import { DOOR_FRONT, encHouse } from '../rules/house.js';
@@ -67,6 +68,11 @@ export function acrossFrom() {
   const s = S.me.seat; if (!s || !s.table) return null;
   for (const [e, r] of posesHere(everyoneHere())) if (r.seat && r.seat !== s && r.seat.table === s.table) return e;
   return null;
+}
+// 세상 점 (wx, wy) 이 내가 앉은 놀이 탁자의 그림 위인가 — 두 걸상 사이 두 칸과 그 위로 솟은 윗면
+export function onTable(wx, wy) {
+  const s = S.me.seat; if (!s || !s.table) return false;
+  const x = (s.dir === 3 ? s.x + 1 : s.x - 2) * 16, y = (s.y + 1) * 16; return wx >= x && wx < x + 32 && wy >= y + 1 - SIZE.table[1] && wy < y;
 }
 // 내 화면에 이웃이 앉아 보이는 자리 열쇠들 — 그 자리에는 앉을 수 없다(누르면 앉은 사람의 카드가 뜬다)
 function takenHere() {

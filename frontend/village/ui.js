@@ -226,10 +226,11 @@ UI.open = (title, build) => {
   const first = card.querySelector('.x'); if (first) first.focus({ preventScroll: true });
   keys.clear(); S.me.path = null;
 };
-// 닫으면 연 단추로 초점을 돌려준다(없으면 게임 화면)
+// 닫으면 연 단추로 초점을 돌려준다(없으면 게임 화면). 놀이 판을 펴 둔 채 머리 띠 단추로 연 창이면 놀이가 초점을 쥔다 — 단추에 돌아가면 이어 누른 Space 가
+// 신발을 멈추지 않고 그 창을 다시 연다
 // 창이 열린 동안 뒤의 단추들은 누를 수도 Tab 으로 갈 수도 없게
 function setInert(on) { for (const q of ['header.top', '.bottom', '#side', '#deco', '#cv', '#play', '#playChip', '#stampCard']) { const e = $(q); if (e) e.inert = on; } }
-UI.close = () => { $('#modal').classList.remove('on'); setInert(false); const r = S.modalRet; S.modalRet = null; (r && r.isConnected && r !== document.body && !r.closest('#modal') ? r : cv).focus({ preventScroll: true }); };
+UI.close = () => { $('#modal').classList.remove('on'); setInert(false); const r = S.modalRet; S.modalRet = null; if (r && r.closest('header.top') && UI.playStand()) return; (r && r.isConnected && r !== document.body && !r.closest('#modal') ? r : cv).focus({ preventScroll: true }); };
 // 창이 열려 있는 동안 Tab 은 놀이 청하기 카드(창 위에 떠도 누를 수 있다 — 문서 차례도 창보다 앞)와 창 안에서만 돈다
 UI.trapTab = (ev) => {
   const card = $('#card'); const list = ['#ask', '#card'].flatMap((q) => [...$(q).querySelectorAll('button:not([disabled]),input,[tabindex]:not([tabindex="-1"])')]).filter((x) => x.offsetParent);
@@ -309,16 +310,18 @@ UI.avatar = () => UI.open('내 모습', (card) => {
   drawPv(); let n = 0; const iv = setInterval(() => { if (!UI.modalOpen() || !pv.isConnected) return clearInterval(iv); fr = [1, 0, 2, 0][n++ % 4]; drawPv(); }, 180);
 });
 UI.help = () => UI.open('도움말', (card) => {
-  const k = el('div', 'keys');
-  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기(놀이 탁자에 마주 앉았으면 같이 놀기) · 집 꾸미는 동안은 앞 가구 집기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'], ['Enter', '말하기(말풍선 · 대화창) · 1:1 이나 놀이 판을 펼쳐 두면 1:1 로'], ['1 ~ 9 · 0 · Space', '같이 놀기에서 내 차례면: 손(1 가위 · 2 바위 · 3 보) · 구슬 수(0 은 열 개) · 홀 1 · 짝 2 · 신발은 Space 두 번'], ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
+  const k = el('div', 'keys'), dm = dmOn(), play = playOn();
+  // 1:1 · 놀이가 꺼진 서버(끄개 · 옛 허브)에서는 그 글쇠도 말하지 않는다
+  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기' + (play ? '(놀이 탁자에 마주 앉았으면 같이 놀기)' : '') + ' · 집 꾸미는 동안은 앞 가구 집기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'],
+    ['Enter', '말하기(말풍선 · 대화창)' + (dm ? ' · 1:1 ' + (play ? '이나 놀이 판을 ' : '쪽을 ') + '펼쳐 두면 1:1 로' : '')], ...(play ? [['1 ~ 9 · 0 · Space', '같이 놀기에서 내 차례면: 손(1 가위 · 2 바위 · 3 보) · 구슬 수(0 은 열 개) · 홀 1 · 짝 2 · 신발은 Space 두 번']] : []), ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
     .forEach(([a, b]) => { const kb = el('kbd', null, a); k.append(kb, el('span', null, b)); });
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));
   for (const s of ['마을에 들어온 사람끼리 위치 · 말 · 감정 표현이 바로 오가요. 우편함이나 사람 카드(사람을 누르거나 「사람들」 판에서 고르기)로 이웃을 찾아가고 농장과 집을 구경할 수 있어요.',
     S.srv ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈과 아이디는 서버에 저장돼서 다른 PC 에서도 이어져요.' : store.ok ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈은 이 브라우저에만 남아요.' : '말은 어디에도 남지 않아요. 이 브라우저에서는 농장 · 집 · 돈도 저장이 안 돼서 화면을 닫으면 처음부터 다시 시작해요.'])
     card.append(el('p', null, s));
-  if (dmOn()) card.append(el('p', null, '사람 카드의 「말 걸기」 로 둘이서만 말할 수 있어요(1:1). 「막기」 를 누른 사람의 1:1 과 말은 보이지 않아요.'));
-  if (playOn()) card.append(el('p', null, '사람 카드의 「같이 놀기」 로 오목 · 가위바위보 · 홀짝 · 신발 멀리 던지기를 둘이 할 수 있어요. 이기면 동전을 받고, 져도 잃는 것은 없어요.'));
+  if (dm) card.append(el('p', null, '사람 카드의 「말 걸기」 로 둘이서만 말할 수 있어요(1:1). 「막기」 를 누른 사람의 1:1 과 말은 보이지 않아요.'));
+  if (play) card.append(el('p', null, '사람 카드의 「같이 놀기」 로 오목 · 가위바위보 · 홀짝 · 신발 멀리 던지기를 둘이 할 수 있어요. 이기면 동전을 받고, 져도 잃는 것은 없어요.'));
   card.append(el('h3', null, '하루'));
   card.append(el('p', null, '하루는 실제 5분이에요(06:00 ~ 02:00). 물 준 날이나 비 온 날 지나면 작물이 한 단계 자라요. 모든 사람이 같은 시계 · 같은 날씨를 봐요.'));
 });
@@ -346,7 +349,9 @@ UI.init = () => {
   // 막음(preventDefault)은 바깥 틀이 이 Esc 를 바깥 판에 넘기지 않게 하는 표지다
   inp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); inp.blur(); cv.focus(); return; }
-    if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendSay();
+    // 말 칸의 Enter 도 여기서 끝난다 — 오르면 창 처리기가 한 번 더 세어, 1:1 쪽이나 놀이 판을 펼쳐 둔 동안 초점이 1:1 칸으로 옮겨 가 다음 공개 말이 둘만의 말로
+    // 나간다. 보낸 뒤에도 초점은 이 칸에 둔다(이어서 쓴다)
+    if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; sendSay(); inp.focus({ preventScroll: true });
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
   dmInit();
