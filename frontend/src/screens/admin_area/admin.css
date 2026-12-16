@@ -100,7 +100,7 @@
 .adm-select,
 .adm-textarea {
   box-sizing: border-box;
-  min-height: 38px;
+  min-height: var(--st-min-element-height);
   padding: 6px 10px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-base-radius);
@@ -531,17 +531,18 @@
   bottom: calc(100% + 0.25rem);
 }
 .adm-list-foot-tools .adm-popover > .adm-button {
-  min-height: 28px;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  min-height: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .adm-list-fold {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--capa-control-h-sm);
+  height: var(--capa-control-h-sm);
   margin-left: auto;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
   border-radius: var(--st-button-radius);
@@ -638,7 +639,7 @@
   position: relative;
   display: inline-flex;
 }
-/* 몸은 단추 왼쪽 끝에 맞춰 서고(지금 st.popover), 창 오른쪽을 넘으면 parts.tsx placePopoverBody 가 왼쪽으로 민다. */
+/* 몸은 단추 왼쪽 끝에 맞춰 서고(지금 st.popover), 창 밖으로 넘치면 공용 판 자리(ui/popoverPlace)가 창 안으로 옮긴다. */
 /* 몸 꼴은 지금 st.popover 몸(stPopoverBody) 잰 값 — 폭은 최소 팝업 폭 20rem(280px — 보유 공정 표 · 등급 라디오는 그 안에 들어 늘지 않는다),
    안 여백 calc(1.5rem − 1px) = 20px, 둥글기 12px, 바탕 = 페이지 바탕, 밝게는 테가 바탕색이고 그림자 0 4px 16px 16% 검정(토큰 --st-dialog-shadow) · 어둡게는 테가
    테두리 색이고 그림자 없음. 단추 아래 틈 0.25rem(잰 3.3px). 좁은 창은 창 폭 − 2rem 까지. */
@@ -676,8 +677,9 @@
   display: grid;
   gap: 10px;
 }
-/* 운영 탐침(MB-ADMIN ①) — 몸은 모듈 상태와 같은 칸 사이. 브라우저 재기 칸은 지금 펼침 HTML 그대로(capa-ops-probe-* — 모듈이 단추 잠금 ·
-   멈춤 · 상태 글 · 잰 줄 · 한 줄을 고친다)를 이 화면 부품 꼴(단추 = .adm-button 보조 · 한 줄 칸 = 「배포 확인」 한 줄 칸)로 입힌다. */
+/* 운영 탐침(MB-ADMIN ①) — 몸은 모듈 상태와 같은 칸 사이. 브라우저 재기 칸은 지금 펼침 HTML(capa-ops-probe-* — 모듈이 단추 잠금 ·
+   멈춤 · 상태 글 · 잰 줄 · 한 줄을 고친다)을 이 화면 부품 꼴(단추 = .adm-button 보조 · 한 줄 칸 = 「배포 확인」 한 줄 칸)로 입힌다. 한 줄 칸은
+   여러 줄 칸으로 바꿔 얹어(OpsProbe.tsx) 「배포 확인」 칸처럼 줄을 꺾어 끝까지 보인다(NB-ADM-1 가 — 단추는 칸 위끝에 맞춤). */
 .adm-ops-probe {
   display: grid;
   gap: 10px;
@@ -694,6 +696,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
+}
+.adm-ops-probe-runner .capa-ops-probe-line {
+  align-items: flex-start;
 }
 .adm-ops-probe-runner .capa-ops-probe button {
   display: inline-flex;
@@ -742,7 +747,7 @@
 .adm-ops-probe-runner .capa-ops-probe-text {
   flex: 1 1 336px;
   min-width: 0;
-  min-height: 35px;
+  min-height: var(--st-min-element-height);
   box-sizing: border-box;
   padding: 5px 7px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);
@@ -752,6 +757,8 @@
   font-family: var(--st-code-font, 'Source Code Pro', ui-monospace, Consolas, monospace);
   font-size: 12px;
   line-height: 1.4;
+  resize: vertical;
+  field-sizing: content;
 }
 .adm-caption-icon {
   display: flex;
@@ -797,7 +804,7 @@
 }
 .adm-line-copy-text {
   flex: 1 1 336px;
-  min-height: 35px;
+  min-height: var(--st-min-element-height);
   box-sizing: border-box;
   padding: 5px 7px;
   border: var(--capa-bar-outline-width) solid var(--st-border-color);

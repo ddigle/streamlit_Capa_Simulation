@@ -166,7 +166,7 @@ def test_the_sync_alerts_carry_the_developer_text_only_for_a_developer(
         other = _by_code(ops_alerts.frame_notes())
 
     assert [code for code in developer if code.startswith("SY-")] == [
-        f"SY-0{number}" for number in range(1, 9)
+        f"SY-0{number}" for number in range(1, 10)
     ]
     assert developer["SY-01"]["active"] is True and other["SY-01"]["active"] is True
     assert "CAPA_S3_SYNC_MODE" in developer["SY-01"]["full"]

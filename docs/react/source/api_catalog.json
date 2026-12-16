@@ -2601,6 +2601,20 @@
    ]
   },
   {
+   "id": "J28",
+   "section": "J. Admin (부대공정 · 원천 품질 · 사람 · 알림 운영 · 운영 진단)",
+   "route": "POST /api/admin/access-list/restore",
+   "kind": "쓰기(S3 명단 파일 다시 만들기)",
+   "long": "",
+   "used_by": "Admin › 접속 명단",
+   "functions": [
+    "restore_file"
+   ],
+   "modules": [
+    "auth.access_store"
+   ]
+  },
+  {
    "id": "K01",
    "section": "K. VOC · Capa Chatbot · 구현중",
    "route": "GET /api/voc/posts",

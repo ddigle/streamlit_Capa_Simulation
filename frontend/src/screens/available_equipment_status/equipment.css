@@ -67,7 +67,7 @@
   max-width: 100%;
 }
 .eq-segment {
-  min-height: 28px;
+  min-height: var(--capa-control-h-sm);
   margin-right: -1px;
   padding: 0 14px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
@@ -106,12 +106,17 @@
   outline: 2px solid var(--capa-accent);
   outline-offset: -2px;
 }
+/* Summary 탐색 줄 — 고르기 줄이 곁 「볼 내용」 고르기 상자(보통)와 한 줄에 서므로 보통 높이(UI-CON-07 — 같은 줄 한 높이).
+   조회 결과 줄(곁 「내려받기 ▾」 작은 단추) · 설비 마스터 머리 줄은 작은 그대로. */
+.eq-row[data-key='equipment_explorer_row'] .eq-segment {
+  min-height: var(--st-min-element-height);
+}
 
 .eq-select,
 .eq-input input,
 .eq-multi-field,
 .eq-multi-search {
-  min-height: 34px;
+  min-height: var(--st-min-element-height);
   padding: 4px 10px;
   border: var(--capa-bar-outline-width) solid var(--capa-border);
   border-radius: var(--st-base-radius);

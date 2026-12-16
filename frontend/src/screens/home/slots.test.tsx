@@ -38,6 +38,12 @@ const VIEWS: TableViewsBlock = {
 const KEYS: Top5Key[] = [{ label: '26.01 · DEMO-공정 A · 확보율 90%', left: 10, top: 300, width: 15, height: 280, link: ['DEMO-공정 A', 202601, 0.9, 0.9, 3, 4, 0] }]
 const CONTEXT: SlotContext = { block: () => undefined, layout: LAYOUT, monthLabels: MONTHS, figures: {}, home: homeStore }
 
+/** 라벨 칸 줄 — 구획 칸(.capa-home-label-part)은 풀어 월 칸 줄과 하나씩 맞댄다. */
+function labelRows(container: HTMLElement): Element[] {
+  const column = container.querySelector('[data-key=production_lob_label_canvas]') as HTMLElement
+  return [...column.children].flatMap((child) => (child.matches('.capa-home-label-part') ? [...child.children] : [child]))
+}
+
 afterEach(() => cleanup())
 
 function board(options: { slots?: BoardSlots | undefined; pass?: boolean; keys?: Top5Key[] | undefined } = {}) {
@@ -139,12 +145,12 @@ describe('자리를 주면 그 그림만 감싼다', () => {
     }
     const view = board({ pass: true, slots: { bnFold, bnMonths: probe('bnMonths'), canvas: probe('canvas') } })
     expect(seen).toEqual(['labels', 'months'])
-    const labels = view.container.querySelector('[data-key=production_lob_label_canvas]') as HTMLElement
+    const labels = labelRows(view.container)
     const canvas = view.container.querySelector('.capa-home-month-canvas') as HTMLElement
-    expect(labels.lastElementChild?.getAttribute('data-probe')).toBe('foot-labels')
+    expect(labels.at(-1)?.getAttribute('data-probe')).toBe('foot-labels')
     const flow = [...canvas.children].filter((child) => child.getAttribute('data-probe') !== 'canvas')
     expect(flow.at(-1)?.getAttribute('data-probe')).toBe('foot-months')
-    expect(flow).toHaveLength(labels.children.length)
+    expect(flow).toHaveLength(labels.length)
     // 월 칸 그림 자리(bnMonths)는 접기 감싸개 안의 그림 감싸개에 든다.
     const months = canvas.querySelector('[data-fold=months]') as HTMLElement
     expect(months.querySelector(':scope > .capa-home-fig[data-fig=bn] > [data-probe=bnMonths]')).not.toBeNull()

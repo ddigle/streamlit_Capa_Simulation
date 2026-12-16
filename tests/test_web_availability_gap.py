@@ -157,8 +157,31 @@ def test_the_comparison_figure_and_the_alerts_follow_the_tab_order(app: Starlett
     # 입력 비가동을 뺀 몫이 그림 풍선에 실린다(지금 `availability_gap_figure`).
     assert "입력 비가동 −" in json.dumps(figure["data"], ensure_ascii=False)
     card = blocks[f"{G}.card"]
-    assert card["process"]["options"][0] == {"value": "전체 합계", "label": "전체 합계"}
     assert "units" not in card and "categories" not in card
+
+
+def test_the_process_is_a_condition_row_with_the_total_apart(app: Starlette) -> None:
+    """공정은 조건 카드 상자가 아니라 조회 조건 패널 「공정」 줄이다(하나 고름). 「전체 합계」 는
+    공정 선택지에 들지 않고, 강조 · 출처는 서버가 달지 않는다(브라우저가 안다)."""
+    blocks = _get(app)
+    assert "process" not in blocks[f"{G}.card"]
+    row = blocks[f"{G}.process"]
+    assert (row["slug"], row["screen"], row["mode"]) == ("process", "Static 대비 일정", "single")
+    assert (row["value"], row["whole"], row["selected"]) == ("전체 합계", "전체 합계", [])
+    assert row["options"] and "전체 합계" not in row["options"]
+    assert (row["accent"], row["status"], row["disabled"]) == (False, None, False)
+    picked = row["options"][1]
+    chosen = _get(app, {"process": picked})[f"{G}.process"]
+    assert (chosen["value"], chosen["selected"]) == (row["texts"][1], [picked])
+    # 이 탭에 없는 공정 · 「전체 합계」 는 합계로 연다.
+    for outside in ("DEMO-NOT-HERE", "전체 합계"):
+        assert _get(app, {"process": outside})[f"{G}.process"]["value"] == "전체 합계"
+
+
+def test_a_stop_before_the_choices_locks_the_process_row(app: Starlette) -> None:
+    blocks = _get(app, {"start": "2026-12-31", "end": "2026-12-01"})
+    row = blocks[f"{G}.process"]
+    assert (row["value"], row["disabled"], row["options"]) == ("계산 멈춤", True, [])
 
 
 def test_the_sheet_draws_a_canvas_pair_and_an_empty_evidence_slot(app: Starlette) -> None:
@@ -384,6 +407,9 @@ def test_no_cutoff_stops_with_one_grey_line(tmp_path: Path) -> None:
         assert line["text"] == "공정별 Cut-off 가 없습니다."
         assert line["help"].startswith("공정별 Cut-off 를 먼저 적어야")
         assert f"{G}.row" not in blocks and f"{G}.figure" not in blocks
+        # 빈 상태는 셈이 멈춘 것이 아니다 — 「공정」 줄은 「고를 공정 없음」 으로 잠긴다.
+        row = blocks[f"{G}.process"]
+        assert (row["value"], row["disabled"], row["options"]) == ("고를 공정 없음", True, [])
         # 같은 빈 설비 DB 의 Preference — 넣을 칸이 없다(공정 없음): 표 · 저장 줄 대신 평문 한
         # 줄과 풍선.
         from capa_simulation.api import available_equipment_view, grid_drafts

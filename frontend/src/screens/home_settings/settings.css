@@ -370,16 +370,24 @@
   line-height: 1.6;
 }
 /* 칸 — 지금 HOME 설정 팝업 안 st.text_input · st.number_input · st.selectbox 실측(글 sm 12.25px — 7차 반박 B6, v-browser pop-w2 home_settings fields).
-   높이는 위젯 바깥 상자 35px(12차 두 앱 잼: 이름 줄 21 + 0.25rem + 칸 35 = 59.5 · 390 창 저장 줄 접힘 35 + 14 + 35 = 84 — B6 의 33 은 안쪽 칸). */
+   글자색을 적는다 — 고르기 상자 · 글 상자는 글자색을 물려받지 않아(바깥 틀은 button · input 만) 어두운 테마에서 브라우저 기본 검정이 된다(UI-ACC-05).
+   높이는 위젯 바깥 상자 — 보통 단추 높이(틀 35px — 12차 두 앱 잼: 이름 줄 21 + 0.25rem + 칸 35 = 59.5 · 390 창 저장 줄 접힘 35 + 14 + 35 = 84 — B6 의 33 은 안쪽 칸). */
 .hs-input,
 .hs-select {
   width: 100%;
-  min-height: 35px;
+  min-height: var(--st-min-element-height);
   padding: 6px 12px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
   background: var(--st-secondary-background-color);
+  color: var(--capa-text);
+  font-family: inherit;
   font-size: var(--st-font-sizes-sm);
+}
+/* 자리표 글 — 공용 입력 칸(.st-input)과 같은 색. */
+.hs-input::placeholder {
+  color: var(--capa-text-muted);
+  opacity: 1;
 }
 .hs-input:focus,
 .hs-select:focus {
@@ -460,7 +468,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: var(--st-min-element-height);
   padding: 4px 8px;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-base-radius);
@@ -491,10 +499,11 @@
 .hs-chip-add {
   flex: 1 1 140px;
   min-width: 0;
-  min-height: 30px;
+  min-height: calc(var(--st-min-element-height) - 2 * 4px - 2 * 1px);
   border: 0;
   background: transparent;
-  font-size: 14px;
+  font-family: inherit;
+  font-size: var(--st-font-sizes-sm);
   color: var(--capa-text-muted);
 }
 

@@ -492,6 +492,37 @@ def test_rollback_needs_yes_and_then_moves_the_head_forward(harness: SimpleNames
     assert head["members"] == first["members"]
 
 
+def test_rollback_to_a_generation_newer_than_the_code_stops_unless_allowed(
+    harness: SimpleNamespace,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """되돌림 판(옛 도구)으로 새 판 세대를 고르면 새 HEAD 를 내지 않는다 — 끝 줄은 갈래 낱말과
+    두 DB 의 판 · 코드 판 수뿐이다. `--allow-newer` 는 지나고 그 사실을 끝 줄에 남긴다."""
+    _init(harness)
+    monkeypatch.setattr(snapshot_export, "code_migration_version", lambda _dataset: 0)
+    capsys.readouterr()
+
+    assert _run(harness, "rollback", "--to", "1", "--yes") == 1
+    refused = capsys.readouterr().out
+    assert "[중단] 세대 seq 1 의 DB 판이 이 코드보다 새롭습니다" in refused
+    last = refused.splitlines()[-1]
+    assert re.fullmatch(
+        r"전송용 요약: rollback 멈춤 코드보다 새 판; 종료 1; 새 판 S\d+>0 E\d+>0", last
+    )
+    assert harness.store.head_pointer()["seq"] == 1
+
+    assert _run(harness, "rollback", "--to", "1", "--allow-newer", "--yes") == 0
+    allowed = capsys.readouterr().out
+    assert "[주의] --allow-newer 로 냈습니다" in allowed
+    assert re.fullmatch(
+        r"전송용 요약: rollback 통과; 종료 0; 새 HEAD seq 2 · 이은 세대 seq 1; "
+        r"덮개 allow-newer · 새 판 S\d+>0 E\d+>0",
+        allowed.splitlines()[-1],
+    )
+    assert harness.store.head_pointer()["seq"] == 2
+
+
 def _summary(capsys: pytest.CaptureFixture[str]) -> str:
     """출력의 끝줄 — 전송용 요약이어야 한다(그 위 출력의 사내 값 가림은
     `test_sync_script_redaction.py`)."""

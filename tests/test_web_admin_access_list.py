@@ -1,5 +1,6 @@
 # Purpose: 새 서버 Admin 「접속 명단」 창구가 개발자에게만 명단을 보이고 넣기 · 빼기 · 등급 바꾸기 ·
-# 다시 읽기를 지금 저장 함수 · 저장 판 · 알림 글 그대로 다루는지 본다.
+# 다시 읽기를 지금 저장 함수 · 저장 판 · 알림 글 그대로 다루고, 파일이 사라진 동안만 기억한 명단으로
+# 파일을 다시 만드는지 본다.
 
 """새 서버 「접속 명단」(`api.admin_access` — 장부 E1).
 
@@ -39,6 +40,7 @@ from capa_simulation import settings
 from capa_simulation.api import admin_access, admin_area, calc_entry, identity_gate
 from capa_simulation.api.host import create_host
 from capa_simulation.auth import access_store, grade_store, grades, request_context, runtime
+from capa_simulation.auth.access import AccessSource, GradeSource, ListDocument
 from capa_simulation.auth.identity import Identity
 from capa_simulation.components import access_list_admin as screen
 from capa_simulation.components import access_list_grid as grid
@@ -453,3 +455,259 @@ def test_the_section_reads_without_streamlit_session_slots(
         section = admin_access.access_section()
 
     assert section["visible"] and len(section["keys"]) == 4
+
+
+# --------------------------------------------------------------------------- 파일 다시 만들기
+def _gone(bucket: FakeBucket) -> None:
+    """버킷에서 명단 파일이 지워진다(서버는 다음 「다시 읽기」 에서 「파일 없음」 으로 안다)."""
+    del bucket.objects[_cfg().access_object_key]
+
+
+def test_the_restore_stands_only_while_the_file_is_gone_and_writes_the_list_back(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    assert _section(host)["restore"] is None
+    _gone(bucket)
+    assert _section(host)["restore"] is None, "다시 읽기 전에는 사라진 것을 모른다"
+    _, body = _send(host, "POST", "/admin/access-list/reread", {})
+    assert body["data"]["level"] == "error"
+    assert _section(host)["restore"] == {
+        "label": admin_access.RESTORE_LABEL,
+        "help": admin_access.RESTORE_HELP,
+    }
+
+    status, body = _send(host, "POST", "/admin/access-list/restore", {})
+
+    assert status == 200, body
+    assert body["data"] == {
+        "saved": True,
+        "level": "success",
+        "message": admin_access.RESTORED_MESSAGE.format(n=4, rev=1),
+    }
+    assert "demo." not in body["data"]["message"], "알림 글에는 개수만"
+    written = access_store.parse_document(bucket.objects[cfg.access_object_key][0])
+    assert [entry.loginid for entry in written.entries] == [
+        DEMO_DEVELOPER,
+        DEMO_EDITOR,
+        DEMO_MANAGER,
+        DEMO_VIEWER,
+    ]
+    after = _section(host)
+    assert after["restore"] is None and after["keys"] == [
+        DEMO_DEVELOPER,
+        DEMO_EDITOR,
+        DEMO_MANAGER,
+        DEMO_VIEWER,
+    ]
+    status, body = _send(
+        host,
+        "PUT",
+        "/admin/access-list",
+        {"removed": [DEMO_VIEWER], "origins": _origins(after, DEMO_VIEWER)},
+    )
+    assert body["data"]["level"] == "success", "다시 만든 파일 위에 그 사이 바뀜 없이 저장된다"
+
+
+def test_a_save_refused_by_the_missing_file_names_the_restore_not_the_reread(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """파일이 없는 동안 「다시 읽기」 는 또 「파일 없음」 이다 — 사라진 것을 안 뒤의 저장 거절은
+    푸는 단추를 말하고, 그대로 하면 같은 저장이 된다. 아직 모르는 동안(다시 읽기 전)은 지금 글이
+    맞다."""
+    bucket = _signed_in(monkeypatch)
+    section = _section(host)
+    body = {
+        "grades": {DEMO_VIEWER: "개발자"},
+        "removed": [DEMO_EDITOR],
+        "origins": _origins(section, DEMO_VIEWER, DEMO_EDITOR),
+    }
+    _gone(bucket)
+
+    _, early = _send(host, "PUT", "/admin/access-list", body)
+    assert early["data"]["message"] == screen.CONFLICT_MESSAGE
+    _send(host, "POST", "/admin/access-list/reread", {})
+    status, reply = _send(host, "PUT", "/admin/access-list", body)
+
+    assert status == 200
+    assert reply["data"] == {
+        "saved": False,
+        "level": "error",
+        "message": admin_access.GONE_MESSAGE,
+        "done": [],
+    }
+    assert admin_access.RESTORE_LABEL in admin_access.GONE_MESSAGE
+    assert "다시 읽기" not in admin_access.GONE_MESSAGE
+    _send(host, "POST", "/admin/access-list/restore", {})
+    _, again = _send(host, "PUT", "/admin/access-list", body)
+    assert again["data"]["level"] == "success", again
+
+
+def test_a_half_saved_lowering_names_the_restore_while_the_file_is_gone(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """개발자 → 아래는 등급 파일을 먼저 쓰고 명단을 쓴다 — 명단만 막힌 반쪽 저장도 같은 단추를
+    말하고, 다시 만든 뒤의 같은 저장이 나머지를 마친다."""
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    raised = {"grades": {DEMO_VIEWER: "개발자"}, "origins": _origins(_section(host), DEMO_VIEWER)}
+    assert _send(host, "PUT", "/admin/access-list", raised)[1]["data"]["level"] == "success"
+    lowered = {"grades": {DEMO_VIEWER: "관리자"}, "origins": _origins(_section(host), DEMO_VIEWER)}
+    _gone(bucket)
+    _send(host, "POST", "/admin/access-list/reread", {})
+
+    _, reply = _send(host, "PUT", "/admin/access-list", lowered)
+
+    assert reply["data"]["level"] == "error" and reply["data"]["done"] == []
+    assert reply["data"]["message"].startswith(admin_access.GONE_DOWN_MESSAGE)
+    assert admin_access.RESTORE_LABEL in admin_access.GONE_DOWN_MESSAGE
+    assert grade_store.grade_of(cfg, DEMO_VIEWER) == grades.DEVELOPER
+    _send(host, "POST", "/admin/access-list/restore", {})
+    _, again = _send(host, "PUT", "/admin/access-list", lowered)
+    assert again["data"]["level"] == "success", again
+    assert grade_store.grade_of(cfg, DEMO_VIEWER) == grades.MANAGER
+
+
+def test_a_conflict_that_the_restore_cannot_clear_keeps_the_reread_message(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """같은 「그 사이 바뀜」 이라도 파일이 있는데 바뀐 명단과, 명단이 사라진 동안 등급 파일에서 막힌
+    저장은 다시 만들기로 풀리지 않는다 — 지금 글 그대로다."""
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    section = _section(host)
+    key = cfg.access_object_key
+    changed = access_store.render_document(ListDocument(revision=7))
+    held = bucket.objects[key]
+    bucket.put(None, key, changed)
+    remove = {"removed": [DEMO_VIEWER], "origins": _origins(section, DEMO_VIEWER)}
+
+    _, reply = _send(host, "PUT", "/admin/access-list", remove)
+
+    assert reply["data"]["message"] == screen.CONFLICT_MESSAGE
+    bucket.objects[key] = held
+    _gone(bucket)
+    _send(host, "POST", "/admin/access-list/reread", {})
+    del bucket.objects[grade_store.object_key(cfg)]
+    regrade = {"grades": {DEMO_VIEWER: "실무자"}, "origins": _origins(section, DEMO_VIEWER)}
+    _, reply = _send(host, "PUT", "/admin/access-list", regrade)
+    assert _section(host)["restore"] is not None
+    assert reply["data"]["message"] == screen.CONFLICT_MESSAGE
+    _, reply = _send(host, "PUT", "/admin/access-list", remove)
+    assert reply["data"]["message"] == admin_access.GONE_MESSAGE, "앞 등급 충돌에 끌려가지 않는다"
+
+
+def test_the_restore_does_not_write_the_grade_file_back(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """등급 파일도 함께 사라진 버킷 — 다시 만들기는 명단 파일만 쓴다(풍선 · Guide 가 그렇게 말한다).
+    재시작 뒤 실무자는 열람이고, 등급 파일의 표지까지 지우고 「다시 읽기」 해야 등급을 다시
+    정한다."""
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    _gone(bucket)
+    del bucket.objects[grade_store.object_key(cfg)]
+    _send(host, "POST", "/admin/access-list/reread", {})
+    assert "등급 파일은 쓰지 않습니다" in _section(host)["restore"]["help"]
+
+    _, body = _send(host, "POST", "/admin/access-list/restore", {})
+
+    assert body["data"]["saved"] is True
+    assert cfg.access_object_key in bucket.objects
+    assert grade_store.object_key(cfg) not in bucket.objects
+    assert grade_store.read_problem(cfg) is not None, "등급 파일 알림은 남는다"
+    assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.EDITOR, "기억한 등급으로 잇는다"
+    developer = _identity(DEMO_DEVELOPER)
+    with pytest.raises(access_store.StoreConflictError):
+        grade_store.change_grades(cfg, developer, {DEMO_VIEWER: grades.EDITOR})
+
+    runtime.publish_access_source(AccessSource(access=cfg.access))
+    runtime.publish_grade_source(GradeSource())
+    access_store.read_at_start(cfg)
+    grade_store.read_at_start(cfg)
+    assert runtime.current_access(cfg).allows(DEMO_EDITOR), "명단은 되살아났다"
+    assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.VIEWER
+    with pytest.raises(grade_store.GradeUnreadError):
+        grade_store.change_grades(cfg, developer, {DEMO_EDITOR: grades.EDITOR})
+
+    del bucket.objects[grade_store.mark_key(cfg)]
+    assert grade_store.reread(cfg, developer) == (None, None)
+    grade_store.change_grades(cfg, developer, {DEMO_EDITOR: grades.EDITOR})
+    assert grade_store.grade_of(cfg, DEMO_EDITOR) == grades.EDITOR
+
+
+def test_a_file_that_is_there_is_not_overwritten_by_the_restore(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    _gone(bucket)
+    _send(host, "POST", "/admin/access-list/reread", {})
+    elsewhere = access_store.render_document(ListDocument(revision=7))
+    bucket.put(None, cfg.access_object_key, elsewhere)
+    writes = bucket.counter
+
+    status, body = _send(host, "POST", "/admin/access-list/restore", {})
+
+    assert status == 200
+    assert body["data"] == {
+        "saved": False,
+        "level": "error",
+        "message": admin_access.RESTORE_PRESENT_MESSAGE,
+    }
+    assert bucket.counter == writes and bucket.objects[cfg.access_object_key][0] == elsewhere
+
+
+def test_a_failed_restore_says_it_and_keeps_the_list(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = _signed_in(monkeypatch)
+    cfg = _cfg()
+    _gone(bucket)
+    _send(host, "POST", "/admin/access-list/reread", {})
+    bucket.fail_kind = s3_small.KIND_AUTH
+    bucket.fail("put", cfg.access_object_key)
+
+    status, body = _send(host, "POST", "/admin/access-list/restore", {})
+
+    assert status == 200
+    data = body["data"]
+    assert data["saved"] is False and data["level"] == "error"
+    assert data["message"].startswith("S3 에 저장하지 못했습니다 — ")
+    assert data["message"].endswith("명단은 그대로입니다")
+    assert runtime.current_access(cfg).allows(DEMO_VIEWER)
+    assert _section(host)["restore"] is not None, "다시 누를 수 있다"
+
+
+def test_without_a_list_held_from_a_file_the_restore_writes_nothing(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = _signed_in(monkeypatch)
+    source = runtime.access_source()
+    assert source is not None
+    runtime.publish_access_source(AccessSource(access=source.access))
+    writes = bucket.counter
+
+    status, body = _send(host, "POST", "/admin/access-list/restore", {})
+
+    assert status == 200
+    assert body["data"]["message"] == admin_access.RESTORE_NOTHING_MESSAGE
+    assert bucket.counter == writes
+
+
+def test_below_developer_the_restore_is_refused_by_both_walls(
+    host: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    bucket = _signed_in(monkeypatch, DEMO_MANAGER)
+    _gone(bucket)
+    writes = bucket.counter
+
+    status, body = _send(host, "POST", "/admin/access-list/restore", {})
+    assert status == 403 and body["error"] == "admin_locked"
+
+    monkeypatch.setattr(admin_area, "_locked", lambda: False)
+    status, body = _send(host, "POST", "/admin/access-list/restore", {})
+
+    assert status == 403 and body["error"] == "not_admin"
+    assert bucket.counter == writes and _cfg().access_object_key not in bucket.objects

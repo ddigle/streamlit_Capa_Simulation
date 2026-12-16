@@ -200,8 +200,9 @@ def test_a_look_off_the_lists_rejects_the_whole_floor(kind: str, look: Any, mess
         prepare_floor_layout_marks([raw], CANVAS)
 
 
-@pytest.mark.parametrize("kind", ["zone", "shutter", "door", "column", "text"])
+@pytest.mark.parametrize("kind", ["zone", "column", "text"])
 def test_marks_without_a_look_ignore_whatever_is_sent(kind: str) -> None:
+    """문 · 반입구는 연결 층(`link`)을 모양 값으로 갖는다 — `tests/test_space_mark_link.py`."""
     raw = {"id": "M1", "kind": kind, "x": 1, "y": 1, "w": 4, "h": 4, "look": {"head": "LL"}}
     (mark,) = prepare_floor_layout_marks([raw], CANVAS)
     assert mark.look == "" and "look" not in mark.editor_payload()

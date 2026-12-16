@@ -365,7 +365,7 @@ def test_text_on_the_drawing_follows_the_scale_and_ui_marks_do_not() -> None:
     draw = _between("function drawMark(", "function appendHandles(")
     assert "const ts = textScale(1 / upp)" in draw
     assert "if (caption.shown) {" in draw
-    assert "if (item.label && caption.shown && (item.kind === 'shutter'" in draw
+    assert "if (words && caption.shown && (item.kind === 'shutter'" in draw
     assert "return Math.min(item.h * 0.32, fitFont, 14 * textScale(1 / upp) * upp)" in JS
     badges = _between("function drawShortBadges(", "function drawBadge(")
     assert "const k = calloutScale(ts)" in badges and "H(), k, nameK)" in badges

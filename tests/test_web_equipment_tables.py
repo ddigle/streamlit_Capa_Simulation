@@ -384,6 +384,102 @@ def test_undo_over_an_import_with_an_unchanged_downtime_table_still_undoes(app: 
     assert kept["rows"][0][5] == "점검", "적용 전 편집은 편집본에 남는다"
 
 
+def _put_in(app: Any, draft_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    """미리보고 그 후보를 편집본에 넣는다."""
+    path = f"/equipment/drafts/{draft_id}/import"
+    review = _ok(app, "POST", f"{path}/preview", body)["review"]
+    reply = _ok(app, "POST", f"{path}/apply", {**body, "token": review["token"]})
+    assert reply["applied"] is True, reply
+    return reply
+
+
+def _current_csv(draft_id: str, target: str) -> dict[str, Any]:
+    """편집본의 그 표를 「현재 데이터」 로 내려받아 고치지 않고 그대로 올린 본문."""
+    from capa_simulation.services.equipment_csv import (
+        baseline_csv_bytes,
+        downtime_csv_bytes,
+        equipment_csv_bytes,
+    )
+
+    frames = equipment_drafts.BOOK.get(draft_id, "").state.frames
+    raw = {
+        "기존 보유대수": lambda: baseline_csv_bytes(frames[0]),
+        "설비 마스터": lambda: equipment_csv_bytes(frames[1]),
+        "비가동 일정": lambda: downtime_csv_bytes(frames[2]),
+    }[target]()
+    return {"target": target, "csv": base64.b64encode(raw).decode("ascii"), "file_name": "now.csv"}
+
+
+def test_the_same_import_twice_still_undoes_the_first_one(app: Any) -> None:
+    """같은 글을 또 넣으면 바뀌는 값이 없어 편집본은 그대로다 — 앞 되돌리기 단계를 빈 단계로 갈아
+    끼우지 않아 「한 단계 되돌리기」 가 첫 넣기를 되돌린다."""
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    path = f"/equipment/drafts/{draft_id}/tables/downtime"
+    table = _ok(app, "GET", path)["table"]
+    text = _paste_text([[table["rows"][0][0], "고장", "2026-12-24", "2026-12-26", "DEMO", ""]])
+    body = {"target": "비가동 일정", "text": text}
+    _put_in(app, draft_id, body)
+
+    again = _put_in(app, draft_id, body)
+
+    assert again["message"] == equipment_tables.IMPORTED_NOTHING
+    assert again["draft"]["summary"]["undo"] == 1
+    assert len(_ok(app, "GET", path)["table"]["rows"]) == len(table["rows"]) + 1
+    undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
+    assert undone["toast"] == "되돌림: 엑셀·CSV 넣기"
+    assert _ok(app, "GET", path)["table"]["rows"] == table["rows"]
+
+
+@pytest.mark.parametrize("target", equipment_tables.TARGETS)
+def test_an_import_that_changes_nothing_leaves_no_undo_step(app: Any, target: str) -> None:
+    """고치지 않고 다시 올린 「현재 데이터」 — 새 편집본에는 빈 단계가 생기지 않고, 칸을 고친 뒤면
+    그 칸 고침의 단계가 그대로 남아 되돌린다."""
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+
+    first = _put_in(app, draft_id, _current_csv(draft_id, target))
+
+    assert first["message"] == equipment_tables.IMPORTED_NOTHING
+    assert first["draft"]["summary"]["undo"] == 0
+    name = draft["loader"]["names"][0]
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/load", {"names": [name]})
+    op = {"op": "cell", "base": draft["base"], "id": f"s:{name}", "col": "메모1", "text": "DEMO"}
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [op]})
+
+    second = _put_in(app, draft_id, _current_csv(draft_id, target))
+
+    assert second["message"] == equipment_tables.IMPORTED_NOTHING
+    assert second["draft"]["summary"]["undo"] == 1 and second["draft"]["summary"]["cells"] == 1
+    undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
+    assert "엑셀·CSV" not in undone["toast"], undone["toast"]
+    assert undone["summary"]["cells"] == 0 and undone["summary"]["undo"] == 0
+
+
+def test_an_import_that_only_drops_unread_cells_can_be_undone(app: Any) -> None:
+    """바뀌는 줄은 없어도 못 읽은 칸에 적던 글을 버린 넣기는 되돌리기 단계를 남긴다 — 되돌리면 그
+    글이 돌아온다."""
+    draft = _open(app)
+    draft_id = draft["draft_id"]
+    name = draft["loader"]["names"][0]
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/load", {"names": [name]})
+    op = {"op": "cell", "base": draft["base"], "id": f"s:{name}", "col": "반입일정", "text": "모름"}
+    _ok(app, "POST", f"/equipment/drafts/{draft_id}/ops", {"ops": [op]})
+    item = equipment_drafts.BOOK.get(draft_id, "")
+    unread = dict(item.state.overlay)
+    assert list(unread.values()) == ["모름"]
+
+    reply = _put_in(app, draft_id, _current_csv(draft_id, "비가동 일정"))
+
+    assert reply["message"] == equipment_tables.IMPORTED_NOTHING + (
+        equipment_tables.IMPORTED_OVERLAY_TAIL.format(count=1)
+    )
+    assert not item.state.overlay
+    undone = _ok(app, "POST", f"/equipment/drafts/{draft_id}/undo", {"base": draft["base"]})
+    assert undone["toast"] == "되돌림: 엑셀·CSV 넣기"
+    assert dict(item.state.overlay) == unread
+
+
 def _refused(app: Any, path: str, body: dict[str, Any]) -> dict[str, Any]:
     """사용자가 고칠 거절은 200 + `refused`(넣지 않음) — 브라우저 콘솔에 요청 실패가 남지 않는다."""
     status, reply = _call(app, "POST", path, body)

@@ -10,7 +10,7 @@
 // 자리를 따르고, 부족 달 띠 · 지금 보는 달 표지도 그림 머리와 같은 자리에 선다. 붙은 동안 달 칸 누름은 그림 머리 누름과 같다(그 달 고르기 ·
 // 산출 근거 열기). 읽기 도구에는 숨긴다.
 import { useCallback, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react'
-import { PlotlyFigure, type ChartPress } from '../../charts/index.ts'
+import { PlotlyFigure, useFigureHeadStyle, type ChartPress } from '../../charts/index.ts'
 import type { FigurePayload } from '../../charts/types.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { useFitHeight } from '../../ui/fitHeight.ts'
@@ -55,8 +55,10 @@ function StuckHead(props: { frame: Frame; head: FrameHead; index: number; strip:
   const height = frame.header_height
   const shortage = new Set(head.shortage)
   const line = height - 8
+  // 바탕 · 글 · 선은 그림 머리에 구운 값(charts/figureHead) — 붙는 순간 색이 바뀌지 않는다.
+  const colors = useFigureHeadStyle()
   return (
-    <div className="pcd-stuck" aria-hidden="true" data-key="process_detail_stuck_head" style={{ height, marginTop: frame.scrollbar_px, top: frame.scrollbar_px }}>
+    <div className="pcd-stuck" aria-hidden="true" data-key="process_detail_stuck_head" style={{ ...colors, height, marginTop: frame.scrollbar_px, top: frame.scrollbar_px }}>
       <div className="pcd-stuck-label" style={{ fontSize: head.label_font, paddingLeft: head.inset }}>
         {head.label}
       </div>

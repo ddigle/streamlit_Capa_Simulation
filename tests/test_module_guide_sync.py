@@ -452,6 +452,22 @@ def test_moved_conditions_keep_their_value_across_screens(tmp_path: Path) -> Non
     assert [item.text() for item in _static_findings(folder)] == []
 
 
+def test_the_condition_rule_names_the_checkers_widgets_and_the_example_shows_both_ways(
+    tmp_path: Path,
+) -> None:
+    """부록 B 의 M22 줄은 점검이 보는 위젯을 다 적고(보지 않는 `checkbox` 하나 더), 3-8 예시는
+    남길 조건(`"session"`)과 일부러 뺀 입력 초안(`None`)을 하나씩 보인다 — 조건에서 그 인자를
+    걷으면 경고 하나가 선다."""
+    row = next(line for line in _section("부록 B").splitlines() if line.startswith("| M22 |"))
+    page = _python_block("데모 메모 모듈의 첫 화면")
+    memo = _demo_memo(tmp_path / "modules")
+    (memo / "page.py").write_text(page.replace(', persist_state="session"', ""), encoding="utf-8")
+
+    assert set(re.findall(r"`([a-z_]+)`", row)) - {"checkbox"} == rules._CONDITION_WIDGETS
+    assert page.count('persist_state="session"') == page.count("persist_state=None") == 1
+    assert [(item.rule, item.level) for item in _static_findings(memo)] == [("M22", "warning")]
+
+
 def test_the_title_clash_reason_in_the_guide_is_the_registrys() -> None:
     """3-3 이 「차례가 뒤인 모듈 전체」 가 실패한다고 적고, 그 까닭 꼴이 런타임 · 점검과 같다."""
     declaration = _section("3-3.")

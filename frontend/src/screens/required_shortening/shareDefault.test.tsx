@@ -17,6 +17,8 @@ const UPEH: UpehField = {
   help: '',
   percent: 100,
   options: [[202701, '27.01']],
+  monthsLabel: 'UPEH 적용 기간',
+  lockedHelp: '100% 입니다.',
   start: null,
   end: null,
   none: null,
@@ -33,6 +35,7 @@ function card(canShare: boolean): CardValues {
     sharedHelp: '고른 기간 · 공정은 내 화면에만 걸립니다.',
     canShare,
     shareLabel: '모두의 기본으로 저장',
+    monthsLabel: '기간',
     monthOptions: [
       { value: 202611, label: '26.11' },
       { value: 202612, label: '26.12' },
@@ -59,7 +62,7 @@ function body(props: { canShare: boolean; patch?: (next: Partial<Ask>) => void; 
     <ConditionsBody
       card={card(props.canShare)}
       baselines={undefined}
-      ask={FIRST_ASK}
+      today="2026-12-15"
       patch={props.patch ?? (() => undefined)}
       upeh={DEFAULT_UPEH}
       setUpeh={() => undefined}
@@ -67,6 +70,20 @@ function body(props: { canShare: boolean; patch?: (next: Partial<Ask>) => void; 
       shareLocked={props.locked}
     />,
   )
+}
+
+const monthCell = (root: ParentNode) => root.querySelector<HTMLButtonElement>('[data-key="equipment_shortening_months"] .capa-date-field')
+
+/** 기간 값 칸 → 달 판에서 두 달 → 「적용」. */
+function pickMonths(root: ParentNode, start: string, end: string, before: () => void = () => undefined) {
+  fireEvent.click(monthCell(root) as HTMLButtonElement)
+  const cell = (month: string) => root.querySelector<HTMLButtonElement>(`[data-month-text="${month}"]`)
+  for (const month of [start, end]) {
+    if (!cell(month)) fireEvent.click(root.querySelector('[aria-label="다음 해"]') as HTMLButtonElement)
+    fireEvent.click(cell(month) as HTMLButtonElement)
+  }
+  before()
+  fireEvent.click(root.querySelector('.capa-month-apply') as HTMLButtonElement)
 }
 
 function envelope(data: unknown, alerts: unknown[] = []): Response {
@@ -154,13 +171,12 @@ describe('조건 카드 「공용 설정」 묶음 끝 저장 단추', () => {
     expect(share).toBeLessThan(order.lastIndexOf('upeh'))
   })
 
-  it('달을 고르면 화면 값(patch)만 — 저장 단추 쓰기는 부르지 않는다', () => {
+  it('기간을 고르는 동안은 아무것도 걸지 않고, 「적용」 이 두 달을 함께 화면 값(patch)에만 건다 — 저장 단추 쓰기는 부르지 않는다', () => {
     const patch = vi.fn<(next: Partial<Ask>) => void>()
     const onShare = vi.fn<() => Promise<void>>(() => Promise.resolve())
     const view = body({ canShare: true, patch, onShare })
-    const start = view.container.querySelector('select[data-key="equipment_shortening_start_month_v1"]') as HTMLSelectElement
-    fireEvent.change(start, { target: { value: '202612' } })
-    expect(patch).toHaveBeenCalledWith({ start: 202612, end: 202701 })
+    pickMonths(view.container, '2026-12', '2027-01', () => expect(patch).not.toHaveBeenCalled())
+    expect(patch.mock.calls).toEqual([[{ start: 202612, end: 202701 }]])
     expect(onShare).not.toHaveBeenCalled()
   })
 })
@@ -197,12 +213,8 @@ describe('필요 단축 일정 화면 — 고름은 내 화면만 · 저장 단�
         {createElement(CardSlotContext.Provider, { value: slot }, <RequiredShortening />)}
       </QueryClientProvider>,
     )
-    const start = await waitFor(() => {
-      const found = slot.querySelector('select[data-key="equipment_shortening_start_month_v1"]')
-      expect(found).not.toBeNull()
-      return found as HTMLSelectElement
-    })
-    fireEvent.change(start, { target: { value: '202612' } })
+    await waitFor(() => expect(monthCell(slot)).not.toBeNull())
+    pickMonths(slot, '2026-12', '2027-01')
     const button = await waitFor(() => {
       const found = slot.querySelector('button[data-key="equipment_shortening_share_default"]') as HTMLButtonElement
       expect(found.disabled).toBe(true)
@@ -248,17 +260,13 @@ describe('필요 단축 일정 화면 — 고름은 내 화면만 · 저장 단�
         {createElement(CardSlotContext.Provider, { value: slot }, <RequiredShortening />)}
       </QueryClientProvider>,
     )
-    const start = await waitFor(() => {
-      const found = slot.querySelector('select[data-key="equipment_shortening_start_month_v1"]')
-      expect(found).not.toBeNull()
-      return found as HTMLSelectElement
-    })
-    fireEvent.change(start, { target: { value: '202612' } })
+    await waitFor(() => expect(monthCell(slot)).not.toBeNull())
+    pickMonths(slot, '2026-12', '2027-01')
     await waitFor(() => expect(calls.some((call) => call.method === 'GET' && call.url.includes('start=202612'))).toBe(true))
     expect(calls.filter((call) => call.method !== 'GET')).toEqual([])
     expect(readScreenValue<Ask>('required_shortening', 'ask', FIRST_ASK).start).toBe(202612)
 
-    await waitFor(() => expect((slot.querySelector('select[data-key="equipment_shortening_start_month_v1"]') as HTMLSelectElement).value).toBe('202612'))
+    await waitFor(() => expect(monthCell(slot)?.textContent).toBe('26.12 → 27.01'))
     fireEvent.click(screen.getByRole('button', { name: /모두의 기본으로 저장/ }))
     await waitFor(() => expect(calls.filter((call) => call.method === 'PUT')).toHaveLength(1))
     const put = calls.find((call) => call.method === 'PUT')

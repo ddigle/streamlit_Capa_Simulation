@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react'
 import type { AlertNote, Conditions } from '../../api/types.ts'
 import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
+import { useFigureHeadStyle } from '../../charts/figureHead.ts'
 import { useDocumentTheme } from '../../charts/theme.ts'
 import type { FigurePayload } from '../../charts/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
@@ -66,6 +67,8 @@ function StuckHead(props: {
   // 거리를 재어 적는다. 숨은 탭에서 처음 선 줄은 잴 수 없어(크기 0) 보일 때 다시 잰다.
   const box = useRef<HTMLDivElement>(null)
   const baseline = head.baseline
+  // 바탕 · 글 · 선은 그림 머리에 구운 값(charts/figureHead) — 붙는 순간 색이 바뀌지 않는다.
+  const colors = useFigureHeadStyle()
   useLayoutEffect(() => {
     const element = box.current
     const row = stripRef.current
@@ -87,7 +90,7 @@ function StuckHead(props: {
       data-side={props.side}
       aria-hidden="true"
       data-key={`conversion_volume_stuck_head_${props.side}`}
-      style={{ height: head.height, fontSize: head.font }}
+      style={{ ...colors, height: head.height, fontSize: head.font }}
     >
       <div ref={stripRef} className="capa-split-head-strip" style={strip}>
         {cells.map((text, index) => (

@@ -40,6 +40,55 @@ TONE_OK: Final = "ok"
 TONE_WAIT: Final = "wait"
 TONE_BAD: Final = "bad"
 _COLOR_TONES: Final = {"green": TONE_OK, "orange": TONE_WAIT, "red": TONE_BAD}
+_COLOR_RANK: Final = {"green": 0, "orange": 1, "red": 2}
+
+# 「DB 동기화」 CI/CD 판정에 감사 올리기를 얹는다(새 화면만 — 지금 화면 배지는 DB 판정 그대로).
+# 감사 미전송 수는 쓰는 동안 늘 0 이 아니라 보지 않는다 — 올리기 실패면 기다리라고(주황), 올리지
+# 못한 줄이 30분(`shipper.OVERDUE_SECONDS`) 넘게 남았으면 누르면 그 줄을 잃는다고(빨강) 한다(설계
+# 규칙 UI-DAT-03 · UI-ACC-03 — 색 + 낱말). DB 판정은 지금 화면 표(`CICD_VERDICTS`) 한 벌이고 더
+# 나쁜 쪽이 이긴다.
+AUDIT_WAIT: Final = ("orange", "기다리세요")
+AUDIT_LOSS: Final = ("red", "누르면 감사 기록 잃음")
+
+
+def audit_verdict(now: float) -> tuple[str, str] | None:
+    """감사 올리기의 (색, 낱말) — 기록기가 꺼졌거나 탈이 없으면 None. `now` 는 단조 시계."""
+    from capa_simulation.audit import recorder, shipper
+
+    if not recorder.enabled():
+        return None
+    state = shipper.health()
+    if shipper.shipping_overdue(state, now):
+        return AUDIT_LOSS
+    return AUDIT_WAIT if state.failures else None
+
+
+def cicd_verdict(health: Any, now: float) -> tuple[str, str]:
+    """(색, 낱말) — DB 판정(`object_sync_status.cicd_verdict`)과 감사 판정 가운데 나쁜 쪽."""
+    from capa_simulation.components import object_sync_status as screen
+
+    verdict = screen.cicd_verdict(health)
+    audit = audit_verdict(now)
+    if audit is not None and _COLOR_RANK[audit[0]] > _COLOR_RANK.get(verdict[0], 1):
+        return audit
+    return verdict
+
+
+def cicd_words() -> frozenset[str]:
+    """판정 낱말 전부 — 보낼 묶음이 이 밖의 글을 싣지 않게 거른다."""
+    from capa_simulation.components import object_sync_status as screen
+
+    words = {word for _color, word in screen.CICD_VERDICTS.values()}
+    return frozenset({*words, AUDIT_WAIT[1], AUDIT_LOSS[1]})
+
+
+def audit_overdue_line(now: float) -> str | None:
+    """감사 줄이 밀려 빨강이 선 까닭 한 줄(라벨 · 값 — UI-TXT-04). 아니면 None."""
+    from capa_simulation.audit import shipper
+
+    if audit_verdict(now) != AUDIT_LOSS:
+        return None
+    return f"**감사 올리기 밀림** · {shipper.OVERDUE_SECONDS / 60:.0f}분 넘음"
 
 
 def _plain_table(frame: Any) -> dict[str, Any]:
@@ -116,15 +165,20 @@ def sync_section() -> dict[str, Any]:
     from capa_simulation.components.diagnostic_copy import diagnostic_text, plain_lines
 
     status, health = screen.current_health()
-    # 「다음 시도」 는 일꾼 시계(`time.monotonic` — `WorkerStatus.next_try_at`)로 센다(지금
-    # `_render_body`).
-    lines = screen.status_lines(status, health, now=time.monotonic())
+    # 「다음 시도」 · 감사 밀림은 일꾼 시계(`time.monotonic` — `WorkerStatus.next_try_at` ·
+    # `AuditHealth.unshipped_since`)로 센다(지금 `_render_body`).
+    now = time.monotonic()
+    lines = screen.status_lines(status, health, now=now)
+    overdue = audit_overdue_line(now)
+    if overdue is not None:
+        lines.append(overdue)
     title = screen.panel_title(health)
-    color, word = screen.cicd_verdict(health)
+    color, word = cicd_verdict(health, now)
     return {
         "visible": True,
         "title": title,
-        # 목록 줄 둘째 줄 — 펼침 제목의 판정 + CI/CD 판정 낱말(지금 `panel_label` 의 배지).
+        # 목록 줄 둘째 줄 — 펼침 제목의 판정 + CI/CD 판정 낱말(지금 `panel_label` 의 배지에 감사
+        # 올리기 판정을 얹은 것 — `cicd_verdict`).
         "verdict": f"{health.title} · {word}",
         "tone": _COLOR_TONES.get(color, TONE_WAIT),
         "lines": lines,

@@ -1,17 +1,18 @@
-// Purpose: 조회기간 팝업의 달 고르기 — 연도 넘김 · 열두 달 격자 · 빠른 선택 · 「적용」(지금 month_range.js 와 같은 모습 · 같은 손짓).
+// Purpose: 달 고르기 판(조회기간 팝업 · 조건 칸의 달 값 칸) — 연도 넘김 · 열두 달 격자 · 빠른 선택 · 「적용」(지금 month_range.js 와 같은 모습 · 같은 손짓).
 // 고르는 동안은 초안이라 밖으로 나가지 않고, 「적용」 만 고른 범위를 넘긴다. 초안이 지금 기간과 같거나
 // 끝 달을 아직 고르지 않았으면 「적용」 이 잠긴다(설명 글 대신 단추 상태와 「지금 …」 줄이 말한다).
 import { useMemo, useRef, useState } from 'react'
 import {
   applyState,
   monthIndex,
-  monthSpan,
   monthText,
   pickMonth,
+  pickedMonths,
   quickRange,
   shortMonth,
   shownRange,
-  stepMonth,
+  snapRange,
+  stepOpen,
   within,
   yearHasMonths,
   yearOf,
@@ -35,9 +36,12 @@ export function MonthRangePicker(props: {
   minMonth: string
   maxMonth: string
   thisMonth: string
+  /** 고를 수 있는 달(오름차순) — 중간에 빠진 달이 있는 칸만 준다. 빠진 달은 잠기고, 빠른 선택의 끝은 안쪽의 가까운 달로 당긴다. */
+  options?: readonly string[] | undefined
   onApply: (range: MonthRange) => void
 }) {
-  const { applied, minMonth, maxMonth, thisMonth } = props
+  const { applied, minMonth, maxMonth, thisMonth, options } = props
+  const isOpen = (month: string) => within(month, minMonth, maxMonth) && (options === undefined || options.includes(month))
   const [draft, setDraft] = useState<MonthDraft>({ start: applied.start, end: applied.end, anchor: null })
   const [view, setView] = useState<number>(yearOf(applied.start) ?? yearOf(minMonth) ?? 2026)
   const [focus, setFocus] = useState<string>(applied.start)
@@ -49,8 +53,8 @@ export function MonthRangePicker(props: {
   const high = monthIndex(shown.end) ?? 0
   const status = applyState(draft, applied, minMonth, maxMonth)
   const months = useMemo(() => Array.from({ length: 12 }, (_, index) => monthText(view * 12 + index)), [view])
-  let tabMonth = yearOf(focus) === view ? focus : null
-  if (!tabMonth) tabMonth = months.find((month) => within(month, minMonth, maxMonth)) ?? null
+  let tabMonth = yearOf(focus) === view && isOpen(focus) ? focus : null
+  if (!tabMonth) tabMonth = months.find(isOpen) ?? null
 
   const apply = () => {
     if (applyState(draft, applied, minMonth, maxMonth) === 'ready') props.onApply({ start: draft.start, end: draft.end })
@@ -108,7 +112,7 @@ export function MonthRangePicker(props: {
         <legend className="capa-sr-only">달</legend>
         {months.map((month, index) => {
           const at = monthIndex(month) ?? 0
-          const open = within(month, minMonth, maxMonth)
+          const open = isOpen(month)
           const classes = [
             'capa-month-cell',
             at >= low && at <= high ? 'is-band' : '',
@@ -143,7 +147,7 @@ export function MonthRangePicker(props: {
                   apply()
                   return
                 }
-                const next = stepMonth(month, event.key, minMonth, maxMonth)
+                const next = stepOpen(month, event.key, minMonth, maxMonth, options)
                 if (next === null) return
                 event.preventDefault()
                 focusMonth(next)
@@ -160,7 +164,8 @@ export function MonthRangePicker(props: {
           이번 달부터
         </span>
         {QUICK.map((quick) => {
-          const range = quickRange(quick.kind, quick.length, thisMonth, minMonth, maxMonth)
+          const whole = quickRange(quick.kind, quick.length, thisMonth, minMonth, maxMonth)
+          const range = whole && snapRange(whole, options)
           const pressed = !draft.anchor && !!range && range.start === draft.start && range.end === draft.end
           return (
             <button
@@ -199,7 +204,7 @@ export function MonthRangePicker(props: {
             ) : (
               <>
                 {shortMonth(draft.start)} → {shortMonth(draft.end)}
-                <span className="capa-month-draft-count">{monthSpan(draft.start, draft.end)}개월</span>
+                <span className="capa-month-draft-count">{pickedMonths(draft, options)}개월</span>
               </>
             )}
           </span>

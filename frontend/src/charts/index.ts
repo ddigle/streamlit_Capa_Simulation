@@ -5,6 +5,7 @@ export { PlotlyFigure, CHART_TEXT, type ChartDrawn, type ChartPress, type Plotly
 export { firstHomeCellLink, homeCellLink, processDetailHref, HOME_CELL_LINK_FIELDS, type HomeCellLink } from './click.ts'
 export { figureBlock, figureKey, figureSearch, useFigureBundle, useHeldFigure, type FigureBundle, type FigureQuery } from './useFigure.ts'
 export { documentTheme, useDocumentTheme } from './theme.ts'
+export { figureHeadStyle, useFigureHeadStyle } from './figureHead.ts'
 export { REGISTERED_TRACES } from './traces.ts'
 export { PLOTLY_JS_VERSION } from './version.ts'
 export { loadPlotly } from './loader.ts'

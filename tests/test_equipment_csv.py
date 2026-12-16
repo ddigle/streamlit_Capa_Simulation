@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 from test_equipment_availability import _downtime, _equipment
 
+from capa_simulation.alerts import short_text
 from capa_simulation.services.equipment_contract import (
     AREA_CODES,
     ARRIVAL_STATUSES,
@@ -28,6 +29,7 @@ from capa_simulation.services.equipment_csv import (
     SAMPLE_EQUIPMENT_ID,
     SAMPLE_EQUIPMENT_MANAGER,
     SAMPLE_EQUIPMENT_NOTE,
+    UNREADABLE_CSV_TEXT,
     baseline_csv_bytes,
     baseline_csv_template,
     build_baseline_import_preview,
@@ -681,6 +683,27 @@ def test_export_guards_identifier_values_excel_would_rewrite_and_reading_strips_
     assert text.count('=""') == 1
     assert _read_whole_master(payload)["설비명"].iloc[0] == "0123"
     _assert_same_table(_read_whole_master(payload), equipment)
+
+
+def test_an_unreadable_csv_points_to_the_paste_box() -> None:
+    """UTF-8 · CP949 로 읽히지 않는 설비 CSV(문서 보안이 바꾼 파일 등)는 인코딩 탓만 말하지 않고
+    곁의 「Excel 표 붙여넣기」 칸을 가리킨다 — 세 표 · 두 입구(전체 · 일부 열) 같은 글이다."""
+    payload = b"\x80\x81\x82,\xff\n\x80"
+    equipment = prepare_equipment_master(_equipment())
+
+    for read, label in (
+        (lambda: read_equipment_update(payload, empty_equipment_master()), "설비 마스터"),
+        (lambda: read_baseline_csv(payload), "기존 보유대수"),
+        (lambda: read_downtime_csv(payload, equipment=equipment), "비가동 일정"),
+    ):
+        with pytest.raises(ValueError) as caught:
+            read()
+        assert str(caught.value) == UNREADABLE_CSV_TEXT.format(label=label)
+        # 알림창에서 잘리지 않는 앞부분만 읽고도 무엇이 안 됐고 어디로 갈지 안다.
+        short = short_text(str(caught.value))
+        assert short.startswith(f"{label} CSV 를 읽지 못함 — ")
+        assert "「Excel 표 붙여넣기」 칸에 붙여넣으세요" in short
+        assert "문서 보안(DRM)" in str(caught.value)
 
 
 def test_exporting_an_empty_table_gives_a_header_only_file_that_reads_back_empty() -> None:

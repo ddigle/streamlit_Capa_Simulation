@@ -88,6 +88,8 @@ _MARK_ID: Final = re.compile(r"[A-Za-z0-9_-]{1,40}")
 #   모양 `lineStyle`. 동선의 처음 값은 지금 모습(강조색 · 상자 높이를 따르는 굵기 · 점선)이라
 #   굵기 처음 값이 없다(「자동」).
 # - 뒤집기 `flip`: 좌우 거울(베이) — 상하 뒤집기는 180° 돌림 + 좌우 뒤집기와 같은 값이다.
+# - 연결 층 `link`(문 · 반입구 — 층 도면에만 있다): 3D 보기에서 그 문 · 반입구로 들어서면 옮겨 가는
+#   층의 이름(`link_name`). 처음 값은 빈 글(연결 없음)이다.
 HEAD_SIZES: Final = ("S", "M", "L")
 ARROW_HEADS: Final = tuple(width + length for width in HEAD_SIZES for length in HEAD_SIZES)
 LINE_COLOR_KEYS: Final = ("accent", "ink", *MARK_COLOR_KEYS)
@@ -182,6 +184,13 @@ FOOT_SHAPE_NAMES: Final[Mapping[str, str]] = {
 }
 FOOT_GAPS: Final = ("narrow", "normal", "wide")
 FOOT_GAP_NAMES: Final[Mapping[str, str]] = {"narrow": "좁게", "normal": "보통", "wide": "넓게"}
+# 연결 층(`look.link`)의 꼴 — 층 이름 「<동> <층>」(「C1 2F」), `LINK_NAME_MAX` 자까지. 앞뒤 공백을
+# 떼고 「-」 · 빈칸 거듭을 빈칸 하나로 맞춘다(주소 낱말 「C1-2F」 도 「C1 2F」). 꼴만 보고 층 목록과
+# 견주지 않는다 — 가리킨 층이 나중에 비활성이 되거나 목록에서 빠져도 이 층은 저장된다(3D 보기가 잠긴
+# 통로로 그린다). 편집기 `linkName` 과 같은 규칙이다.
+LINK_NAME_MAX: Final = 24
+_LINK_NAME: Final = re.compile(r"[0-9A-Za-z가-힣]+ [0-9A-Za-z가-힣]+")
+_LINK_SPACES: Final = re.compile(r"[\s-]+")
 # 종류마다 받는 키와 그 처음 값. 처음 값이 없는 키(동선 굵기)는 고른 값이면 늘 남는다. 도형의 모양
 # 조절 값(`adj`)은 처음 값이 프리셋마다 달라 `SHAPE_ADJUST` 가 맡는다.
 LOOK_KEYS: Final[Mapping[str, tuple[str, ...]]] = {
@@ -189,6 +198,8 @@ LOOK_KEYS: Final[Mapping[str, tuple[str, ...]]] = {
     "footprints": ("foot", "gap", "line", "flip"),
     "bay": ("head", "line", "lineWidth", "lineStyle", "flip"),
     "shape": ("shape", "adj", "fillAlpha", "line", "lineWidth", "lineStyle", "flip"),
+    "shutter": ("link",),
+    "door": ("link",),
 }
 LOOK_DEFAULTS: Final[Mapping[str, Mapping[str, object]]] = {
     "arrow": {"head": "MM", "line": "accent", "lineStyle": "dashed"},
@@ -202,6 +213,8 @@ LOOK_DEFAULTS: Final[Mapping[str, Mapping[str, object]]] = {
         "lineStyle": "solid",
         "flip": False,
     },
+    "shutter": {"link": ""},
+    "door": {"link": ""},
 }
 
 
@@ -244,7 +257,8 @@ class FloorLayoutMark:
 
     def editor_payload(self) -> dict[str, Any]:
         """편집기(브라우저)에 보내는 모양. 키 이름은 편집기 JS 계약이다. 모양 값(`look`)은 처음 값이
-        아닌 것이 있을 때만 싣는다 — 없는 요소의 모양·지문(`marks_fingerprint`)이 0033 전과 같다."""
+        아닌 것이 있을 때만 싣는다 — 없는 요소의 모양·지문(`marks_fingerprint`)이 0033 전과 같다.
+        문·반입구의 연결 층은 바깥 `link` 로도 펼친다(`look_payload`)."""
         return {
             "id": self.mark_id,
             "kind": self.kind,
@@ -438,7 +452,8 @@ def prepare_floor_layout_marks(
     `keepOut`·`fontSize`·`fontColor`·`borderStyle`·`labelAlign`·`look`)이다. 좌표는 소수 첫째 자리로
     맞추고 상자가 캔버스 안이어야 한다. 글자 크기·색은 모든 종류가 갖는다(없으면 자동·기본). 테두리
     모양·이름표 정렬은 영역만 갖는다(없으면 점선·왼쪽, 다른 종류는 늘 처음 값이고 보낸 값을 보지
-    않는다). 모양 값(`look`)은 동선·발자국·베이·도형만 갖는다(`mark_look`). 베이의 이름표는 번호다
+    않는다). 모양 값(`look`)은 동선·발자국·베이·도형과 문·반입구(연결 층 `link`)만 갖는다
+    (`mark_look` — 바깥 `link` 칸은 보지 않는다). 베이의 이름표는 번호다
     (`bay_label`). 발자국은 띠가 `FOOT_BAND` 칸이고 길이가 `FOOT_MIN_LENGTH` 칸부터여야 한다
     (`footprint_box`). 색은 영역(`zone_color`)과 도형의 채우기(`shape_fill`)만, 빗금은 영역·도형만
     갖고 「설비 금지」는 영역만이다.
@@ -514,6 +529,22 @@ def bay_label(raw: Mapping[str, Any], mark_id: str) -> str:
     if len(label) > BAY_LABEL_MAX:
         raise ValueError(f"베이 {mark_id} 의 번호는 {BAY_LABEL_MAX}자까지입니다: {label!r}")
     return label
+
+
+def link_name(value: object) -> str | None:
+    """연결 층 값을 층 이름 꼴로 — 앞뒤 공백을 떼고 「-」 · 빈칸 거듭을 빈칸 하나로(「 C1-2F 」 →
+    「C1 2F」). 빈 값(None · 빈칸뿐인 글)은 빈 글(연결 없음)이고, 글이 아니거나 「<동> <층>」 꼴이
+    아니거나 `LINK_NAME_MAX` 자를 넘으면 None 이다."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        return None
+    text = _LINK_SPACES.sub(" ", value).strip()
+    if not text:
+        return ""
+    if len(text) > LINK_NAME_MAX or not _LINK_NAME.fullmatch(text):
+        return None
+    return text
 
 
 def _look_number(value: object) -> float | None:
@@ -616,6 +647,14 @@ def _look_value(kind: str, key: str, value: object, mark_id: str) -> object:
         if not isinstance(value, bool):
             raise ValueError(f"{name} {mark_id} 의 뒤집기 값은 참·거짓이어야 합니다: {value!r}")
         return value
+    elif key == "link":
+        link = link_name(value)
+        if link is None:
+            raise ValueError(
+                f"{name} {mark_id} 의 연결 층은 「C1 2F」 꼴의 층 이름({LINK_NAME_MAX}자까지)"
+                f"이어야 합니다: {value!r}"
+            )
+        return link
     else:  # `mark_look` 이 `LOOK_KEYS` 밖의 키를 먼저 거부한다
         raise ValueError(f"{name} {mark_id} 에 없는 모양 값입니다: {key!r}")
     if not isinstance(text, str) or text not in allowed:
@@ -673,8 +712,17 @@ def mark_look(raw: Mapping[str, Any], kind: str, mark_id: str) -> str:
 
 
 def look_payload(look: str) -> dict[str, Any]:
-    """편집기로 보낼 모양 값 칸 — 처음 값이 아닌 것이 있으면 `{"look": {...}}`, 없으면 빈 dict."""
-    return {"look": json.loads(look)} if look else {}
+    """편집기로 보낼 모양 값 칸 — 처음 값이 아닌 것이 있으면 `{"look": {...}}`, 없으면 빈 dict. 문 ·
+    반입구의 연결 층은 `look.link` 에 둔 채 바깥 `link` 로도 펼친다(층 보기 data 를 읽는 3D 보기의
+    칸). 적용 · 저장으로 돌아와 읽히는 것은 `look` 쪽이다. 연결이 없으면 바깥 칸도 없다 — 연결 없는
+    요소의 모양 · 지문이 그대로다."""
+    if not look:
+        return {}
+    value = json.loads(look)
+    link = value.get("link") if isinstance(value, dict) else None
+    if isinstance(link, str) and link:
+        return {"look": value, "link": link}
+    return {"look": value}
 
 
 def marks_extent(marks: Sequence[MarkBox]) -> CanvasSize:

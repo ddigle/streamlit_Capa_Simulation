@@ -34,8 +34,8 @@
    "X": 41,
    "?": 0
   },
-  "catalog_rows": 215,
-  "catalog_rows_linked": 215
+  "catalog_rows": 216,
+  "catalog_rows_linked": 216
  },
  "groups": [
   {
@@ -16624,7 +16624,7 @@
      "layer": "서비스",
      "module": "services.fab_layout",
      "function": "floor_label",
-     "sites": 23
+     "sites": 24
     },
     {
      "layer": "서비스",
@@ -23016,6 +23016,14 @@
       "is_stale",
       "reread"
      ]
+    },
+    {
+     "id": "J28",
+     "route": "POST /api/admin/access-list/restore",
+     "kind": "쓰기(S3 명단 파일 다시 만들기)",
+     "by": [
+      "화면"
+     ]
     }
    ],
    "uncatalogued": [
@@ -26333,7 +26341,7 @@
      "layer": "서비스",
      "module": "services.object_storage_manifest",
      "function": "compare_migration_version",
-     "sites": 1
+     "sites": 2
     },
     {
      "layer": "서비스",
@@ -26442,6 +26450,18 @@
      "module": "services.object_storage_manifest",
      "function": "token_from_pointer_key",
      "sites": 2
+    },
+    {
+     "layer": "서비스",
+     "module": "services.object_storage_manifest",
+     "function": "unpublished_copy_key",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.object_storage_manifest",
+     "function": "unpublished_copy_to_json",
+     "sites": 1
     },
     {
      "layer": "서비스",
@@ -26627,7 +26647,7 @@
      "layer": "입출력",
      "module": "io.object_storage",
      "function": "classify_failure",
-     "sites": 5
+     "sites": 7
     },
     {
      "layer": "입출력",
@@ -26825,7 +26845,7 @@
      "layer": "저장소",
      "module": "persistence.snapshot_export",
      "function": "code_migration_version",
-     "sites": 3
+     "sites": 4
     },
     {
      "layer": "저장소",

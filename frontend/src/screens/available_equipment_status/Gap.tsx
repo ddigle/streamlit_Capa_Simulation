@@ -1,6 +1,6 @@
 // Purpose: Summary › 「Static 대비 일정」 탭 본문과 사이드바 「설비 조회 조건」 카드 몫을 그린다.
 // Summary › 「Static 대비 일정」 — 지금 availability_gap_panel 의 본문(조회 결과 · 표시 전환 줄 + 줄 끝 풍선 · 표지 · 「내려받기 ▾」,
-// 가용대수 그림 / 9행 시트 캔버스 + 근거 카드 / 호기 목록 / 확보율 교차검증 표)과 사이드바 「설비 조회 조건」 카드 몫(조회일 · 공정 ·
+// 가용대수 그림 / 9행 시트 캔버스 + 근거 카드 / 호기 목록 / 확보율 교차검증 표)과 사이드바 「설비 조회 조건」 카드 몫(조회일 ·
 // 호기 필터 · 분류). 값 · 글 · 그림은 모두 서버 덩이(결정 4 — /views/available-equipment/gap)이고, 고른 값은 화면 값 칸이라 탭을
 // 다녀와도 남는다. 시트 칸을 누르면 (범위 지문 · 달 · 행)을 적어 창구를 다시 부르고, 같은 칸을 다시 누르면 닫는다(닫기 단추 없음).
 import { useCallback, useRef, useState } from 'react'
@@ -26,7 +26,6 @@ const G = `${SCREEN}@Summary/gap`
 export const RESULT_VIEWS = ['가용대수 비교', '분류별 내역', '확보율 교차검증'] as const
 export const DETAIL_MODES = ['시트', '호기 목록'] as const
 
-type Choice = { value: string; label: string }
 type UnitCard = {
   label: string
   columns_label: string
@@ -40,7 +39,6 @@ type GapCard = {
   period: [string, string]
   default_period: [string, string]
   period_limits?: [string, string]
-  process?: { label: string; options: Choice[]; value: string }
   units?: UnitCard
   categories?: { label: string; placeholder: string; help: string; options: string[]; picked: string[] }
 }
@@ -72,7 +70,7 @@ export type GapProps = {
   setPicks: (next: GapPicks) => void
 }
 
-/** 사이드바 「설비 조회 조건」 카드(Main 과 한 카드) — 조회일 · 공정 · (분류별 내역) 호기 필터 · (호기 목록) 분류. */
+/** 사이드바 「설비 조회 조건」 카드(Main 과 한 카드) — 조회일 · (분류별 내역) 호기 필터 · (호기 목록) 분류. 공정은 조회 조건 패널 줄이다(GapProcess.tsx). */
 export function GapConditions(props: GapProps & { explore: ExploreQuery; setExplore: (next: ExploreQuery) => void }) {
   const { data, explore, setExplore, picks, setPicks } = props
   const card = block<GapCard>(data, `${G}.card`)
@@ -83,22 +81,6 @@ export function GapConditions(props: GapProps & { explore: ExploreQuery; setExpl
     <SidebarCard screen={SCREEN} name="equipment" label={TEXT.card} icon={CARD_ICON}>
       <div className="eq-card-fields">
         <PeriodField card={card} today={data?.meta.today} explore={explore} setExplore={setExplore} testId="equipment_gap_period" />
-        {card.process ? (
-          <label className="eqg-field" data-testid="equipment_gap_process_filter_v1">
-            <span className="eq-field-label">{card.process.label}</span>
-            <select
-              className="eq-select"
-              value={card.process.value}
-              onChange={(event) => setPicks({ ...picks, process: event.currentTarget.value, cell: null })}
-            >
-              {card.process.options.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
         {units ? (
           <div className="eqg-units" data-testid="equipment_gap_unit_filter">
             <strong className="eqg-units-title">{units.label}</strong>

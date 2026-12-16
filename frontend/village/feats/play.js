@@ -9,23 +9,26 @@ import { acrossFrom } from './sit.js';
 import { dmNear, dmOn, eatEnter, fitList, freeFirst, isBlocked, nearLines, refusesPlay, sendNear, setHidden, setText, shutOf } from './dm.js';
 import { cleanText } from '../rules/text.js';
 import { lineNote } from '../rules/dm.js';
-import { countGame, payWin } from '../rules/econ.js';
+import { countGame, ECON, payWin, recountGame } from '../rules/econ.js';
 import { aimAt, pushAt, secText } from '../rules/play.js';
 import { FLY_MS, hitPlay, OPEN_MS, paintPlay, playMoves, playSize } from '../art/play.js';
 
 // 판정은 허브 한 곳(api/community_games.py) — 여기서는 허브가 준 장을 그리고 낸 수를 보낼 뿐이다. 장은 사건이 아니라 매번 판 전체라 마지막 것만 있으면 된다.
 // room: 지금 앉은 판의 마지막 장 · hub: 그 장을 준 서버를 가르는 내 사람 열쇠 · fold: 접음 · due · back · more: 차례 · 끊긴 상대 · 다시 하기의 남은 시간이 끝나는 때 ·
-// shownAt: 새로 펼친 것이 온 때(움직임이 끝난 뒤에야 이긴 쪽 · 점수를 글로 알린다) · news · bonus: 그때 읽어 줄 글 · 띄울 돈 · pick · cur · gauge · put: 화면만의 값(art/play.js 의 ui — 고르는 돌 · 글쇠 칸 · 게이지 · 낸 값) · pend: 답을 기다리는 내 수 ·
-// asked · mine: 받은 청하기 · 보낸 청하기 · left: 내가 일어난 판(허브가 알 때까지 bye 를 다시 보낸다) · seen: 두던 것을 이 창에서 본 판 · wait: 보낸 말 번호 → 답을 받을 곳 ·
+// shownAt: 새로 펼친 것이 온 때(움직임이 끝난 뒤에야 이긴 쪽 · 점수를 글로 알린다) · freeAt: 단추의 뜻이 바뀌어(판이 섬 · 새로 펼침 · 각도를 멈춤) 이때까지는 누름을 받지 않는다 · ended: 끝 글을 펼친 판에서 보였나 · news · bonus: 그때 읽어 줄 글 · 띄울 돈 · pick · cur · gauge · put: 화면만의 값(art/play.js 의 ui — 고르는 돌 · 글쇠 칸 · 게이지 · 낸 값) · pend: 답을 기다리는 내 수 ·
+// asked · mine: 받은 청하기 · 보낸 청하기 · left: 내가 일어난 판(허브가 알 때까지 bye 를 다시 보낸다. lost: 나가며 전적에 짐으로 셌나) · seen: 두던 것을 이 창에서 본 판 · wait: 보낸 말 번호 → 답을 받을 곳 · after: 한 묶음을 다 읽은 뒤 할 일 ·
 // look: 판을 다시 달라는 말 · eager: 방금 「받기」 를 누른 때 · aw: 탭 숨김 표지(한 번도 안 숨었으면 undefined)
 const PL = {
-  ui: null, room: null, hub: '', fold: false, due: 0, back: 0, more: 0, shownKey: '', shownAt: NaN, looks: ['00000', '00000'], paid: 0, news: '', bonus: 0, opening: false,
-  pick: null, cur: null, gauge: null, gaugeKey: '', put: null, pend: null, asked: [], mine: null, left: new Map(), seen: new Set(), wait: new Map(),
+  ui: null, room: null, hub: '', fold: false, due: 0, back: 0, more: 0, shownKey: '', shownAt: NaN, freeAt: -1e9, ended: false, looks: ['00000', '00000'], paid: 0, news: '', bonus: 0, opening: false, rest: false,
+  pick: null, cur: null, gauge: null, gaugeKey: '', put: null, pend: null, asked: [], mine: null, left: new Map(), seen: new Set(), wait: new Map(), after: [],
   look: null, lookAt: -1e9, eager: -1e9, aw: undefined,
 };
 const GAMES = { om: '오목', rp: '가위바위보', ho: '홀짝', sh: '신발 멀리 던지기' };
 const HANDS = ['가위', '바위', '보'];
+// TAP_MS: 막 바뀐 자리를 누르던 손(두 번 누름)은 이만큼 받지 않는다
 const ASK_MS = 15000, LATE_MS = 5000, WAIT_MS = 6000, TAP_MS = 350, SIZE = 15;
+// 판을 그림 왼쪽 · 나머지 오른쪽으로 세우는 창 — village.css 의 같은 조건과 함께 바꾼다
+const LOW = '(min-width:701px) and (max-height:720px),(min-width:540px) and (max-height:600px)';
 const OFFLINE = '연결이 끊겨 있어요 — 다시 이어지면 할 수 있어요', TOO_FAST = '너무 빨라요 — 다시 눌러 주세요';
 const BUSY = '놀이 중이에요', NO_ROOM = '놀이 판이 다 찼어요';
 // 청하지 못한 까닭(허브 코드) · 청하기가 끝난 까닭. 막음과 받지 않음은 허브가 한 코드(closed)로 준다
@@ -51,14 +54,19 @@ const rivalName = () => cleanText(rival().name, NAME_MAX).trim() || '이웃';
 // 손을 흔들거나 신발이 날고 있나 — 펼치기(떨어지기) 전에는 점수 · 거리 · 이긴 쪽을 글로 먼저 알리지 않는다
 const openMs = () => (PL.room.g === 'sh' ? FLY_MS : OPEN_MS);
 const opening = () => !!PL.room && !calm() && now() - PL.shownAt < openMs();
+// 낼 것을 받지 않는 동안 — 펼치는 중이거나, 단추의 뜻이 막 바뀌어 앞 것을 두 번 누른 손일 수 있다. 단추도 그동안 꺼진 표지다
+const resting = () => opening() || now() < PL.freeAt;
 const canAgain = () => !!PL.room && !!PL.room.again && now() < PL.more;
 // 청하기 카드(받은 것 · 보낸 것)가 떠 있거나 판에 앉아 있다 — 접었어도, 끝난 판이 아직 떠 있어도
 UI.playBusy = () => !!PL.room || !!PL.mine || PL.asked.length > 0;
 // 놀이 탁자에 마주 앉아 지금 같이 놀자고 할 수 있는 이웃(머리 위 안내 · 앉은 채 Space 가 쓴다)
+const asking = () => !!PL.mine || PL.asked.length > 0;
 export function tableMate() {
-  if (!playOn() || playing() || PL.mine) return null;
+  if (!playOn() || playing() || asking()) return null;
   const e = acrossFrom(); return e && e.by && hearsPlay(e) && !isBlocked(e) ? e : null;
 }
+// 놀이 탁자에 마주 앉은 채 청하기 카드가 떠 있다 — 답을 기다리며 누른 Space 가 걸상에서 일으키거나 고르기 창을 띄우지 않게 한다
+export const tableWait = () => asking() && !!acrossFrom();
 
 // ---- 허브에 말하기 ----------------------------------------------------------------
 // 말 하나를 보내고 받음 확인(ok, 까닭)을 done 에 준다 — 6초 안에 안 오면 까닭 'dunno'. 끊겨 있어 못 보냈으면 거짓
@@ -112,7 +120,8 @@ function accept(a) {
   if (a.busy) return; PL.eager = now();
   a.busy = tell('ans', null, { ask: a.id, yes: true }, (ok, code) => {
     a.busy = false; if (code === 'rate') { UI.toast(TOO_FAST); return; } dropAsk(a);
-    if (!ok && code !== 'dunno') UI.toast(a.name + ' 님 · ' + (code === 'full' ? NO_ROOM : '청하기가 이미 끝났어요'));
+    // 서로 청하고 함께 받았으면 먼저 닿은 쪽의 판이 선다 — 그 사람과 이미 앉았으면 알리지 않는다
+    if (!ok && code !== 'dunno') PL.after.push(() => { if (!playing() || rival().by !== a.by) UI.toast(a.name + ' 님 · ' + (code === 'full' ? NO_ROOM : '청하기가 이미 끝났어요')); });
   });
   if (!a.busy) UI.toast(OFFLINE);
 }
@@ -127,10 +136,10 @@ function onAsked(it) {
   PL.asked = [...PL.asked.filter((x) => x.id !== a.id), a]; say(name + ' 님이 ' + eul(GAMES[a.g]) + ' 청해요');
 }
 // 끝난 청하기 — 한쪽이 다른 판에 앉아 끝난 것(busy)은 내가 앉은 것이면 알리지 않는다(판 장이 뒤따라 온다)
-function onAskEnd(it, after) {
+function onAskEnd(it) {
   PL.asked = PL.asked.filter((a) => a.id !== it.ask);
   const m = PL.mine; if (!m || m.id !== it.ask) return; PL.mine = null;
-  if (!m.drop && Object.hasOwn(END_WHY, it.why)) after.push(() => { if (it.why !== 'busy' || !playing()) UI.toast(m.name + ' 님 · ' + END_WHY[it.why]); });
+  if (!m.drop && Object.hasOwn(END_WHY, it.why)) PL.after.push(() => { if (it.why !== 'busy' || !playing()) UI.toast(m.name + ' 님 · ' + END_WHY[it.why]); });
 }
 
 // ---- 판 장 ----------------------------------------------------------------------
@@ -140,27 +149,36 @@ const isSheet = (r) => typeof r.tb === 'string' && Object.hasOwn(GAMES, r.g) && 
 function takePay(r) {
   if (typeof r.rw !== 'string' || !S.save) return 0;
   const n = payWin(S.save, { rw: r.rw, g: r.g, day: today() }); if (!(n > 0)) return 0;
-  markDirty(); UI.hud(); PL.bonus += n; return n;
+  markDirty(); PL.bonus += n; return n;
 }
+// 받았지만 아직 화면에 알리지 않은 돈 — 지갑 글은 이만큼 뺀다(손을 펼치거나 신발이 떨어지기 앞에 지갑이 승부를 알리지 않게)
+export const unseenPay = () => (S.save.coins < ECON.max ? PL.bonus : 0);
 // 전적 — 두던 것을 이 창에서 본 판의 끝난 장이 처음 왔을 때만 센다
+const endOf = (r) => (r.done.win === null ? 'draw' : r.done.win === r.me ? 'win' : 'lose');
 function count(r) {
   if (!r.done) { PL.seen.add(r.tb); return; }
-  if (PL.seen.delete(r.tb)) { countGame(S.save, r.g, r.done.win === null ? 'draw' : r.done.win === r.me ? 'win' : 'lose'); markDirty(); }
+  if (PL.seen.delete(r.tb)) { countGame(S.save, r.g, endOf(r)); markDirty(); }
+}
+// 나가며 짐으로 센 판이 허브에서는 이미 끝나 있었다(그 장이 나가기와 엇갈려 온다) — 그 한 판을 끝난 대로 고쳐 센다
+function recount(left, r) {
+  if (!left.lost || !r.done) return; left.lost = false;
+  const end = endOf(r); if (end !== 'lose') { recountGame(S.save, r.g, 'lose', end); markDirty(); }
 }
 function onRoom(r) {
   if (r.tb === null) { noRoom(); return; }
   if (!isSheet(r)) return;
-  const paid = takePay(r), was = PL.room, same = !!was && was.tb === r.tb; if (PL.left.has(r.tb)) return;
+  const paid = takePay(r), was = PL.room, same = !!was && was.tb === r.tb, left = PL.left.get(r.tb); if (left) { recount(left, r); tellNews(); return; }
   count(r);
   // 앞선 장은 버리고, 두는 판이 있으면 다른 판의 끝난 장을 따르지 않는다(새 판 장보다 옛 판의 끝난 장이 먼저 · 나중에 올 수 있다)
   if ((same && r.n < was.n) || (was && !same && r.done && !was.done)) return;
   const t = now(), start = !r.done && (!same || !!was.done), key = r.st.shown ? r.tb + '|' + (r.g === 'sh' ? r.st.far[0].length + r.st.far[1].length : r.st.past) : '';
-  if (!same || start) { clearHand(); PL.paid = 0; }
+  if (!same || start) { clearHand(); Object.assign(PL, { paid: 0, ended: false }); }
   if (!same) PL.looks = ['00000', '00000'];
   if (paid) PL.paid = paid;
   // 펼친 것이 새로 왔을 때만 움직인다 — 다시 열어 처음 받은 장의 것은 이미 지난 일이다
-  if (key !== PL.shownKey) { PL.shownKey = key; PL.shownAt = key && same ? t : NaN; }
-  const turned = r.turn && !r.done && (start || !same || !was.turn || (r.st.past !== undefined && r.st.past !== was.st.past)), opened = !!key && same && r.g !== 'sh' && r.st.past !== was.st.past;
+  const opened = key !== PL.shownKey && !!key && same; if (key !== PL.shownKey) { PL.shownKey = key; PL.shownAt = opened ? t : NaN; }
+  if (start || opened) PL.freeAt = t + TAP_MS;
+  const turned = r.turn && !r.done && (start || !same || !was.turn || (r.st.past !== undefined && r.st.past !== was.st.past));
   Object.assign(PL, { room: r, hub: hubKey(), due: t + num(r.ms), back: r.away === null ? 0 : t + num(r.away), more: r.again ? t + num(r.again.ms) : 0 });
   if (PL.pick && r.g === 'om' && r.st.bd[PL.pick[1] * SIZE + PL.pick[0]] !== '0') PL.pick = null;
   if (!same) begin(r);
@@ -171,14 +189,14 @@ function onRoom(r) {
 // 움직임이 끝났으면 읽어 주고 번 돈을 띄운다
 function tellNews() {
   if (opening()) return; const { news, bonus } = PL; PL.news = ''; PL.bonus = 0;
-  if (news) say(news); if (bonus) float(S.me.x, S.me.y - 30, '+' + bonus + '원');
+  if (news) say(news); if (bonus) { UI.hud(); float(S.me.x, S.me.y - 30, '+' + bonus + '원'); }
 }
 // 화면만의 값을 장에 맞춘다 — 낸 값은 그 판이 펼쳐질 때까지만, 게이지는 던질 차례가 새로 올 때(날던 신발이 떨어진 뒤) 다시 움직인다
 function settle() {
   const r = PL.room; if (!r) return;
   if (PL.put && (r.done || PL.put.past !== r.st.past || (r.turn && !PL.pend))) PL.put = null;
   const key = r.g === 'sh' && r.turn && !r.done && !PL.pend ? r.tb + '|' + r.st.far[0].length + '|' + r.st.far[1].length : '';
-  if (key !== PL.gaugeKey) { PL.gaugeKey = key; PL.gauge = key ? { a: null, t0: opening() ? PL.shownAt + openMs() : now() } : null; }
+  if (key !== PL.gaugeKey) { PL.gaugeKey = key; PL.gauge = key ? { a: null, t0: opening() ? PL.shownAt + openMs() : Math.max(now(), PL.freeAt) } : null; }
 }
 function clearHand() { Object.assign(PL, { pick: null, cur: null, gauge: null, gaugeKey: '', put: null, pend: null }); }
 // 새 판이 섰다 — 펼친다. 글을 쓰던 중이거나(말을 가로채지 않게) 좁은 화면에서 꾸미는 중이면 접은 채 알린다. 방금 「받기」 를 눌렀으면 늘 펼친다
@@ -204,15 +222,14 @@ function shut() {
   Object.assign(PL, { room: null, fold: false, shownKey: '', shownAt: NaN }); tellNews(); clearHand(); paint();
 }
 export function onPlayMail(items) {
-  const after = [];
   for (const it of Array.isArray(items) ? items : []) {
     if (!it || typeof it !== 'object') continue;
     if (it.k === 'ack') answered(it.i, it.ok === true, it.code);
     else if (it.k === 'asked') onAsked(it);
-    else if (it.k === 'ask_end') onAskEnd(it, after);
+    else if (it.k === 'ask_end') onAskEnd(it);
     else if (it.k === 'room') onRoom(it);
   }
-  for (const f of after) f();
+  for (const f of PL.after.splice(0)) f();
   settle(); paint();
 }
 
@@ -226,7 +243,7 @@ export function playCut() {
   paint();
 }
 // 다른 곳의 저장을 불러온 뒤 — 그 판에 이긴 돈이 없을 수 있다
-export function playSaved() { if (PL.room) { takePay(PL.room); tellNews(); } }
+export function playSaved() { PL.bonus = 0; for (const l of PL.left.values()) l.lost = false; if (PL.room) { takePay(PL.room); tellNews(); } UI.hud(); }
 // 느린 박자(0.5초) — 이 창이 닫혔으면(다른 창 · 다른 PC 에서 들어옴) 판 · 카드를 걷는다(판은 허브가 새 창에 이어 준다). 답 없는 말 · 남은 초 · 다시 보낼 말도 여기서 본다
 export function playTick(t) {
   if (UI.playBusy() && movedAway()) { playCut(); PL.left.clear(); PL.seen.clear(); shut(); return; }
@@ -236,8 +253,8 @@ export function playTick(t) {
   pumpDrop(); pumpLeft(); pumpLook();
   // 차례가 한참 지났는데 새 장이 없다 — 장 하나를 잃었다
   if (playing() && !PL.back && !PL.look && t > PL.due + WAIT_MS && t - PL.lookAt > WAIT_MS) askLook();
-  // 접어 둔 끝난 판은 다시 하기가 걷히면 저절로 닫는다
-  if (r && r.done && PL.fold && t >= PL.more) { quit(); return; }
+  // 접어 둔 끝난 판은 다시 하기가 걷히면 저절로 닫는다 — 상대가 떠나 곧바로 닫히면 왜 없어졌는지 한 줄
+  if (r && r.done && PL.fold && t >= PL.more && !opening()) { if (!r.again && !PL.ended) UI.toast(GAMES[r.g] + ' — ' + endText(r)); quit(); return; }
   if (r && !PL.fold && PL.ui && S.deco.on && slim()) fold(true);
   settle(); tellNews(); paint();
 }
@@ -263,9 +280,9 @@ function move(body, v = null) {
 }
 // 홀짝에서 내가 숨기는 쪽인가
 const hiding = (r) => r.st.hide === r.me;
-// 글쇠 · 단추가 함께 쓰는 낼 값 — 가위바위보 1~3, 홀짝 숨기기 1~10 · 맞히기 1 홀 2 짝
+// 글쇠 · 단추가 함께 쓰는 낼 값 — 가위바위보 1~3, 홀짝 숨기기 1~10 · 맞히기 1 홀 2 짝. 판이 막 섰거나 앞 판을 펼치는 동안에는 받지 않는다(두 번 누른 손이 다음 판까지 내지 않게)
 function choose(k) {
-  const r = PL.room; if (!myTurn()) return;
+  const r = PL.room; if (!myTurn() || resting()) return;
   if (r.g === 'rp' && k >= 1 && k <= 3) move({ h: k - 1 }, k - 1);
   else if (r.g === 'ho' && hiding(r)) move({ c: k }, k);
   else if (r.g === 'ho' && (k === 1 || k === 2)) move({ p: k % 2 }, k % 2);
@@ -279,25 +296,27 @@ function place() { if (PL.pick) move({ x: PL.pick[0], y: PL.pick[1] }); }
 const ARROW = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 // 글쇠 칸 — 처음 누르면 고른 돌 · 마지막 수 · 한가운데에서 시작한다
 function moveCur([dx, dy]) { const lim = (v) => Math.max(0, Math.min(SIZE - 1, v)), c = PL.cur; PL.cur = c ? [lim(c[0] + dx), lim(c[1] + dy)] : [...(PL.pick || PL.room.st.last || [7, 7])]; }
-// 신발 — 첫 번째는 각도, 두 번째는 힘을 멈춘다
+// 신발 — 첫 번째는 각도, 두 번째는 힘을 멈춘다. 힘 막대는 잠깐 뒤에 움직인다(두 번 누른 손이 힘까지 멈추지 않게)
 function stopGauge() {
   const g = PL.gauge, t = now(); if (!myTurn() || PL.pend || !g || t < g.t0) return;
-  if (g.a === null) { PL.gauge = { a: aimAt(t - g.t0), t0: t }; paint(); } else move({ a: g.a, f: pushAt(t - g.t0) });
+  if (g.a === null) { PL.freeAt = t + TAP_MS; PL.gauge = { a: aimAt(t - g.t0), t0: PL.freeAt }; paint(); } else move({ a: g.a, f: pushAt(t - g.t0) });
 }
 function again() {
   const r = PL.room; if (!r || !r.done || !canAgain() || r.again.did[r.me]) return;
   const sent = tell('re', null, { tb: r.tb }, (ok, code) => { if (ok || code === 'dunno') return; if (code === 'rate') UI.toast(TOO_FAST); else { PL.more = 0; UI.toast(code === 'full' ? NO_ROOM : '상대가 자리에서 일어났어요'); } });
   if (!sent) UI.toast(OFFLINE);
 }
-// 나가기 · 닫기 — 두는 중이면 진 것으로 센다(허브는 일어난 사람에게 끝난 장을 보내지 않는다)
-function quit() {
+// 나가기 · 닫기 — 두는 중이면 진 것으로 센다(허브는 두다가 일어난 사람에게 끝난 장을 보내지 않는다. 이미 끝나 있던 판의 장은 온다 — recount)
+export function quit() {
   const r = PL.room; if (!r) return;
-  if (!r.done && PL.seen.delete(r.tb)) { countGame(S.save, r.g, 'lose'); markDirty(); }
-  PL.left.set(r.tb, { told: false, busy: false }); shut(); pumpLeft();
+  const lost = !r.done && PL.seen.delete(r.tb); if (lost) { countGame(S.save, r.g, 'lose'); markDirty(); }
+  PL.left.set(r.tb, { told: false, busy: false, lost }); shut(); pumpLeft();
 }
+// 화면을 눌러 낸 뒤 · 물음을 닫은 뒤 초점이 설 자리 — 단추에 남으면 이어 누른 Space · Enter 가 그 단추를 다시 누른다. 오목은 판, 나머지는 캔버스
+function stand() { (PL.room && PL.room.g === 'om' ? PL.ui.board : cv).focus({ preventScroll: true }); }
 function askQuit() {
   if (!playing()) { quit(); return; }
-  const tb = PL.room.tb;
+  const tb = PL.room.tb; stand();
   UI.open('나가면 이 판은 져요 — 나갈까요?', (card) => {
     const row = el('div', 'row'); card.append(row);
     row.append(btn('나가기', 'on', () => { UI.close(); if (PL.room && PL.room.tb === tb) quit(); }), btn('계속하기', 'ghost', UI.close));
@@ -306,19 +325,19 @@ function askQuit() {
 
 // ---- 글쇠 ----------------------------------------------------------------------
 // 글 칸 · 단추 위의 글쇠는 여기까지 오지 않는다(input.js). 판을 펼쳐 둔 동안 Enter 는 판 아래 1:1 칸으로 간다 — 둘이 나누던 말이 모두에게 나가지 않게. 손 · 구슬 ·
-// 게이지 글쇠는 내가 낼 차례면 초점과 상관없이 놀이가 쓰고(도구 바꾸기 · 앞의 것 쓰기는 쉼), 오목의 방향키 · Enter 는 초점이 판 안일 때만이다. 꾸미는 동안은 꾸미기가 먼저다
+// 게이지 글쇠는 내가 낼 차례면 초점과 상관없이 놀이가 쓰고(도구 바꾸기는 쉼), Space · E 는 상대 차례에도 먹는다 — 반 박자 먼저 누른 Space 가 가게를 열거나 걸상에서
+// 일으키지 않게(일어서기는 걷기 키 · X). 오목의 방향키 · Enter 는 초점이 판 안일 때만이고, 방향키를 누르면 초점이 판으로 가 글쇠 칸이 보인다. 꾸미는 동안은 꾸미기가 먼저다
 UI.playKey = (ev) => {
   const r = PL.room, u = PL.ui, k = ev.code; if (!r || PL.fold) return false;
   const inside = r.g === 'om' && !!u && u.pane.contains(document.activeElement);
   if (k === 'Enter') {
-    if (inside && PL.cur && myTurn()) { ev.preventDefault(); if (!ev.repeat) tapCell(PL.cur); return true; }
+    const c = PL.cur || PL.pick; if (inside && c && myTurn()) { ev.preventDefault(); if (!ev.repeat) tapCell(c); return true; }
     if (!u || !dmOn()) return false;
     ev.preventDefault(); u.inp.focus({ preventScroll: true }); return true;
   }
-  if (inside && Object.hasOwn(ARROW, k)) { ev.preventDefault(); moveCur(ARROW[k]); return true; }
+  if (inside && Object.hasOwn(ARROW, k)) { if (document.activeElement === u.log) return true; ev.preventDefault(); u.board.focus({ preventScroll: true }); moveCur(ARROW[k]); return true; }
   const d = /^Digit(\d)$/.exec(k); if (S.deco.on || !(d || k === 'Space' || k === 'KeyE')) return false;
-  // 던진 뒤 한 번 더 누른 Space 가 걸상에서 일어나게 하지 않는다
-  if (!myTurn() && !(r.g === 'sh' && !d && (PL.pend || opening()))) return false;
+  if (d ? !myTurn() : !playing() && !opening()) return false;
   ev.preventDefault(); if (ev.repeat) return true;
   if (d) choose(+d[1] || 10); else if (r.g === 'sh' && k === 'Space') stopGauge();
   return true;
@@ -332,7 +351,7 @@ function fold(on, byHand) {
   const had = u.pane.contains(document.activeElement);
   if (!on && slim() && S.deco.on) setDeco(false);
   PL.fold = on; paint();
-  if (on) { if (had) (byHand ? cv : u.chip).focus({ preventScroll: true }); } else (PL.room.g === 'om' && !byHand ? u.board : cv).focus({ preventScroll: true });
+  if (on) { if (had) (byHand ? cv : u.chip).focus({ preventScroll: true }); } else if (byHand) cv.focus({ preventScroll: true }); else stand();
 }
 export const playFold = () => fold(true, true);
 const secs = (at) => secText(at - now());
@@ -344,13 +363,19 @@ function endText(r) {
 }
 // 방금 펼친 판 — 화면 읽기 프로그램에 읽어 준다(그림에는 글이 없다)
 function roundText(r) {
-  const s = r.st.shown, end = ' — ' + winText(s.win, r.me);
+  const s = r.st.shown; if (r.g === 'sh') return (s.seat === r.me ? '나 ' : '상대 ') + meters([s.d]);
+  const end = ' — ' + winText(s.win, r.me);
   if (r.g === 'ho') return (s.c === null ? '구슬을 안 숨김' : '구슬 ' + s.c + '개') + end;
   const hand = (k) => (s.h[k] === null ? '안 냄' : HANDS[s.h[k]]); return '나 ' + hand(r.me) + ', 상대 ' + hand(1 - r.me) + end;
 }
+// 신발 — 방금 떨어진 거리. 점수 글은 가장 먼 한 번이라 그보다 짧게 던진 거리는 여기서만 보인다
+const lastText = (r) => (r.g === 'sh' && r.st.shown && !opening() ? ' · 방금 ' + meters([r.st.shown.d]) : '');
+// 낸 것의 답을 기다리는 동안의 글(느린 연결에서는 몇 초다)
+const sentText = (r) => (r.g === 'ho' ? (hiding(r) ? '숨겼어요' : '골랐어요') : { om: '두었어요', rp: '냈어요', sh: '던졌어요' }[r.g]);
 function turnText(r) {
-  const left = ' · ' + secs(PL.due);
+  const left = ' · ' + secs(PL.due) + lastText(r);
   if (!NET.connected) return '연결이 끊겼어요 — 다시 붙는 중';
+  if (PL.pend) return sentText(r);
   if (PL.back) return '상대를 기다려요 · ' + secs(PL.back);
   if (r.g === 'ho') return (r.turn ? (hiding(r) ? '구슬을 숨겨요' : '홀일까 짝일까') : hiding(r) ? '상대가 맞히는 중' : '상대가 숨기는 중') + left;
   return (r.turn ? '내 차례' : r.g === 'rp' ? '냈어요 · 상대를 기다려요' : '상대 차례') + left;
@@ -400,12 +425,13 @@ function paintPane(u) {
   if (!r.done || done) setText(u.chip, GAMES[r.g] + ' · ' + (done ? winText(r.done.win, r.me) : myTurn() ? '내 차례' : '상대 차례')); u.chip.classList.toggle('on', myTurn() || (other && !me));
   if (!open) return;
   const stone = (seat) => (r.g !== 'om' ? '' : r.st.bk === seat ? '흑 ' : '백 ');
-  setText(u.name, GAMES[r.g]); setText(u.meName, stone(r.me) + '나'); setText(u.youName, stone(1 - r.me) + rivalName()); setText(u.score, scoreText(r)); setText(u.out, r.done ? '닫기' : '나가기');
-  if (!r.done || done) setText(u.state, !done ? turnText(r) : endText(r) + (me ? ' · 상대를 기다려요' : other ? ' · 상대가 다시 하재요' : ''));
-  const had = u.acts.contains(document.activeElement), k = done ? 'done' : r.g === 'ho' ? (hiding(r) ? 'hide' : 'guess') : r.g, ready = myTurn() && !PL.pend && NET.connected;
+  u.pane.classList.toggle('om', r.g === 'om'); setText(u.name, GAMES[r.g]); setText(u.meName, stone(r.me) + '나'); setText(u.youName, stone(1 - r.me) + rivalName()); setText(u.score, scoreText(r)); setText(u.out, r.done ? '닫기' : '나가기');
+  if (done) PL.ended = true;
+  if (!r.done || done) setText(u.state, !done ? turnText(r) : endText(r) + (r.done.why === 'end' ? lastText(r) : '') + (me ? ' · 상대를 기다려요' : other ? ' · 상대가 다시 하재요' : ''));
+  const had = u.acts.contains(document.activeElement), k = done ? 'done' : r.g === 'ho' ? (hiding(r) ? 'hide' : 'guess') : r.g, ready = myTurn() && !PL.pend && !resting() && NET.connected;
   for (const [name, box] of Object.entries(u.group)) setHidden(box, name !== k || (done && !hot));
   for (const [v, b] of u.vals[k] || []) { const on = !!PL.put && PL.put.v === v; setOff(b, !ready); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-  setOff(u.put, !ready || !PL.pick); setOff(u.stop, !ready || !PL.gauge || now() < PL.gauge.t0); setText(u.stop, PL.gauge && PL.gauge.a !== null ? '힘 멈춤' : '각도 멈춤');
+  setOff(u.put, !ready || !PL.pick); setOff(u.stop, !ready || !PL.gauge); setText(u.stop, PL.gauge && PL.gauge.a !== null ? '힘 멈춤' : '각도 멈춤');
   setOff(u.more, me || !NET.connected); setText(u.more, '다시 하기 · ' + secs(PL.more));
   if (had && !document.activeElement.offsetParent) u.pane.focus({ preventScroll: true });
   fitBoard(u, r); paintTalk(u);
@@ -415,14 +441,16 @@ function paintTalk(u) {
   const list = nearLines(rival().by), last = list[list.length - 1] || null, label = rivalName() + '에게 1:1 로 말하기';
   fitList(u.log, u.lineOf, list, (l) => { const p = el('p', l.mine ? 'mine' : ''); p.append(el('span', 'm', l.m), el('i')); return p; }, (p, l) => setText(p.lastChild, lineNote(l)));
   if (u.inp.placeholder !== label) { u.inp.placeholder = label; u.inp.setAttribute('aria-label', label); u.log.setAttribute('aria-label', rivalName() + ' 1:1 대화'); }
-  if (u.last !== last) { u.last = last; u.log.scrollTop = u.log.scrollHeight; }
+  // 새 줄이 왔거나 줄 자리 · 줄 접힘이 바뀌면(창 크기 · 단추 줄 수) 맨 끝 줄로
+  const fit = u.log.clientHeight + '|' + u.log.scrollHeight; if (u.last !== last || u.logFit !== fit) { u.last = last; u.logFit = fit; u.log.scrollTop = u.log.scrollHeight; }
 }
-// 판 그림 크기 — 판 자리의 폭에 맞추고, 오목은 창 높이도 본다: 머리 · 글 · 단추 · 1:1 칸이 굴리지 않고 함께 보이게. 낮고 넓은 창에서는 그림이 왼쪽, 나머지가 오른쪽이다
+// 판 그림 크기 — 판 자리의 폭에 맞추고, 오목은 창 높이도 본다: 머리 · 글 · 단추 · 1:1 칸이 굴리지 않고 함께 보이게. 낮은 창에서는 그림이 왼쪽(오목 밖의 놀이는 그 아래에
+// 점수 · 차례 글 두 줄), 나머지가 오른쪽이다
 function fitBoard(u, r) {
-  const st = u.stage.getBoundingClientRect(), thin = slim(), side = !thin && matchMedia('(max-height:720px)').matches, dpr = Math.min(window.devicePixelRatio || 1, 2), bot = parseFloat(u.stage.style.getPropertyValue('--botH')) || 0;
+  const st = u.stage.getBoundingClientRect(), thin = slim(), side = matchMedia(LOW).matches, om = r.g === 'om', dpr = Math.min(window.devicePixelRatio || 1, 2), bot = parseFloat(u.stage.style.getPropertyValue('--botH')) || 0;
   const key = [r.g, Math.round(st.width), Math.round(st.height), thin, side, bot, dpr].join(); if (u.fit === key) return; u.fit = key; u.sig = '';
-  const wide = u.pane.clientWidth - (thin ? 16 : 28) - (side ? 252 : 0), tall = st.height - (thin ? 12 : 20 + bot) - (side ? 24 : (thin ? 245 : 264) - (u.talk.hidden ? 78 : 0));
-  const z = u.size = playSize(r.g, Math.max(180, Math.floor(r.g === 'om' ? Math.min(wide, tall) : wide)));
+  const wide = u.pane.clientWidth - (thin ? 16 : 28) - (side ? 252 : 0), tall = st.height - (thin ? 12 : 20 + bot) - (side ? (thin ? 16 : 24) : (thin ? 245 : 264) - (u.talk.hidden ? 78 : 0));
+  const z = u.size = playSize(r.g, Math.max(180, Math.floor(om ? Math.min(wide, tall) : side ? Math.min(wide, ((tall - 55) * 34) / 15) : wide)));
   u.dpr = dpr; u.board.width = Math.round(z.w * dpr); u.board.height = Math.round(z.h * dpr); u.board.style.width = z.w + 'px'; u.board.style.height = z.h + 'px';
   measureInsets();
 }
@@ -430,6 +458,7 @@ function fitBoard(u, r) {
 export function playFrame(t) {
   const u = PL.ui, r = PL.room; if (!u || !r) return;
   const early = opening(); if (early !== PL.opening) { PL.opening = early; if (!early) { settle(); tellNews(); paint(); } }
+  const rest = resting(); if (rest !== PL.rest) { PL.rest = rest; if (!rest) paint(); }
   if (PL.fold || !u.size) return;
   PL.looks = r.seats.map((s, k) => { const e = k === r.me ? null : peerBy(s.by); return k === r.me ? S.save.look : e && e.p ? e.p.lk : PL.looks[k]; });
   const ui = { pick: PL.pick, cur: document.activeElement === u.board ? PL.cur : null, sent: PL.put ? PL.put.v : null, gauge: PL.gauge, shownAt: PL.shownAt, looks: PL.looks, calm: calm() };
@@ -441,11 +470,11 @@ export function playInit() {
   const board = $('#plCv'), acts = $('#plActs');
   const u = PL.ui = {
     stage: $('#stage'), ask: $('#ask'), pane: $('#play'), chip: $('#playChip'), live: $('#plLive'), name: $('#plName'), out: $('#bPlOut'), meName: $('#plMe'), youName: $('#plYou'), score: $('#plPts'), state: $('#plSt'),
-    board, ctx: board.getContext('2d'), acts, talk: $('#plTalk'), log: $('#plLog'), inp: $('#plIn'), askOf: new Map(), lineOf: new Map(), group: {}, vals: {}, by: '', near: null, last: null, fit: '', size: null, dpr: 1, sig: '', moving: false, askH: '',
+    board, ctx: board.getContext('2d'), acts, talk: $('#plTalk'), log: $('#plLog'), inp: $('#plIn'), askOf: new Map(), lineOf: new Map(), group: {}, vals: {}, by: '', near: null, last: null, logFit: '', fit: '', size: null, dpr: 1, sig: '', moving: false, askH: '',
   };
-  // 화면을 눌러 낸 뒤 초점은 판이나 캔버스로(단추에 남으면 Space · Enter 가 그 단추를 다시 누른다), 글쇠로 눌렀으면 그대로
+  // 화면을 눌러 냈으면 초점을 옮기고, 글쇠로 눌렀으면 그대로 둔다
   const act = (label, go, key) => {
-    const b = btn(label, '', (ev) => { if (ev.detail) (PL.room && PL.room.g === 'om' ? board : cv).focus({ preventScroll: true }); if (b.getAttribute('aria-disabled') !== 'true') go(); });
+    const b = btn(label, '', (ev) => { if (ev.detail) stand(); if (b.getAttribute('aria-disabled') !== 'true') go(); });
     if (key) b.append(el('span', 'k', key)); return b;
   };
   const group = (k, ...list) => { const box = u.group[k] = el('div', 'plg ' + k); box.hidden = true; box.append(...list); acts.append(box); };

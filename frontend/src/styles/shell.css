@@ -11,9 +11,11 @@
   --shell-pad-x: 10px;
   --shell-gutter: 28px;
   --shell-radius: var(--st-base-radius);
-  /* 높이 — 사이드바 조회 조건 값 칸 · 작은 단추(표 도구 막대). 테마 층(skin-ix.css)이 단추 높이 단계에 잇는다. */
+  /* 높이 — 사이드바 조회 조건 값 칸 · 작은 단추(표 도구 막대) · 큰 단추(기간 · 달 범위 팝업 넘김 · 발 적용). 테마 층(skin-ix.css)이 단추 높이 단계에
+     잇는다(보통은 --st-min-element-height). */
   --shell-condition-h: 2.25rem;
   --capa-control-h-sm: 28px;
+  --capa-control-h-lg: 40px;
   /* 옆 판(ui/SidePane · 설비 마스터 두 칸 틀) — 오른쪽 칸 상한 몫(본문 폭에 곱함 · 760px 까지)과 공용 옆 판 안 여백. */
   --capa-side-max-share: 0.6;
   --capa-side-pad: 0 0 0 12px;
@@ -1111,7 +1113,7 @@ a.capa-button {
   color: var(--st-text-color);
 }
 .capa-diag-copy-button {
-  min-height: 2.5rem;
+  min-height: var(--st-min-element-height);
   padding: 0.25rem 0.75rem;
   border: 1px solid var(--st-border-color);
   border-radius: var(--st-button-radius);
@@ -1320,6 +1322,8 @@ a.capa-button {
   font-family: var(--capa-font-family);
   font-size: 0.8125rem;
   line-height: 1.4;
+  /* 좁은 창에서도 띄어쓰기에서만 꺾고(「글자 / 로」 처럼 낱말 가운데서 꺾지 않음), 띄어쓰기 없는 긴 글(주소 · 코드)만 아무 데서나 접는다. */
+  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 .capa-toast[data-level='check'],
@@ -1569,6 +1573,8 @@ a.capa-button {
 .capa-alarm-tx {
   display: -webkit-box;
   overflow: hidden;
+  /* 알림창 글과 같은 꺾기 — 띄어쓰기에서만(「공 / 정이」 처럼 낱말 가운데서 꺾지 않음), 띄어쓰기 없는 긴 글만 접는다. */
+  word-break: keep-all;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1824,6 +1830,16 @@ a.capa-button {
 }
 .capa-dialog-body {
   padding: 4px 18px 18px;
+}
+/* 시각 · 날짜 칸의 시계 · 달력 그림은 브라우저가 그린다 — 어두운 테마에서 어두운 꼴로 그리게 해 바탕에 묻히지 않게 한다. */
+:root[data-theme='dark'] input:is([type='time'], [type='date']) {
+  color-scheme: dark;
+}
+/* 조회 조건 팝업 저장 구획(설비 시나리오 「저장」 · 시나리오 「새 리비전 저장」) — 칸 · 단추를 덩이 사이만큼 띄운다. */
+.cnd-save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--capa-block-gap);
 }
 .capa-markdown {
   line-height: 1.65;

@@ -547,6 +547,7 @@ const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
 const SCALE = 10
 const FAB = input.fab
 const SCOPE = FAB ? 'fab' : 'floor'
+const FLOOR = input.floor || ''
 const FONT_SIZES = [9, 11, 13]
 const LINK_TARGETS = ['C1 1F', 'C1 2F', 'C1 3F']
 const store = new Map()

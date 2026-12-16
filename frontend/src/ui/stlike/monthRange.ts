@@ -135,3 +135,31 @@ export function clampRange(range: MonthRange, minMonth: string, maxMonth: string
   if ((monthIndex(start) ?? 0) > (monthIndex(end) ?? 0)) end = start
   return { start, end }
 }
+
+/** 고를 수 있는 달 목록이 중간에 비어 있을 때 — 범위 끝이 목록 밖이면 안쪽의 가장 가까운 달로 당긴다(시작은 그 뒤 첫 달, 끝은 그 앞 마지막
+ *  달). 안쪽에 고를 달이 없으면 null. 목록을 주지 않으면 그대로(조회기간 판). */
+export function snapRange(range: MonthRange, options: readonly string[] | undefined): MonthRange | null {
+  if (!options) return range
+  const start = options.find((month) => month >= range.start)
+  const end = options.findLast((month) => month <= range.end)
+  return start === undefined || end === undefined || start > end ? null : { start, end }
+}
+
+/** 키 하나로 옮길 달(stepMonth) — 목록에 없는 달은 가던 쪽의 다음 고를 달로 건너뛰고, 그쪽에 없으면 되돌아 가장 가까운 달이다. */
+export function stepOpen(month: string, key: string, minMonth: string, maxMonth: string, options: readonly string[] | undefined): string | null {
+  const next = stepMonth(month, key, minMonth, maxMonth)
+  if (next === null || !options || options.includes(next)) return next
+  const before = options.findLast((item) => item < next)
+  const after = options.find((item) => item > next)
+  return (next < month ? (before ?? after) : (after ?? before)) ?? null
+}
+
+/** 범위의 달 수 — 목록이 있으면 고를 수 있는 달만 센다. */
+export function pickedMonths(range: MonthRange, options: readonly string[] | undefined): number {
+  return options ? options.filter((month) => month >= range.start && month <= range.end).length : monthSpan(range.start, range.end)
+}
+
+/** 값 칸 글 — 조회기간 칸과 같은 「26.11 → 27.12」. */
+export function rangeText(range: MonthRange): string {
+  return `${shortMonth(range.start)} → ${shortMonth(range.end)}`
+}

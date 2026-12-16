@@ -1025,6 +1025,7 @@ def _dynamic(done: Done, snapshot: Any, cutoff: pd.DataFrame, dynamic_view: Any)
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.services.equipment_contract import EQUIPMENT_ID_COLUMN
     from capa_simulation.services.equipment_units import format_unit_count
+    from capa_simulation.services.excel_csv import excel_csv_bytes
     from capa_simulation.services.manual_downtime import manual_effect_band
     from capa_simulation.services.process_equipment_timeline import (
         keep_released_units,
@@ -1176,7 +1177,7 @@ def _dynamic(done: Done, snapshot: Any, cutoff: pd.DataFrame, dynamic_view: Any)
     if token and done.assumption is not None:
         export.insert(0, "UPEH 가정", assumption_label(done.assumption))
     done.units_export = export
-    done.units_csv = export.to_csv(index=False).encode("utf-8-sig")
+    done.units_csv = excel_csv_bytes(export)
 
 
 def _badges(done: Done, cutoff: pd.DataFrame) -> None:
@@ -1732,6 +1733,7 @@ def evidence_months(done: Done) -> dict[str, Any]:
 def card_block(done: Done) -> dict[str, Any]:
     """사이드바 「공정 상세 조건」 카드 — 제품 거르기 · UPEH 가정 · 역산(화면 파일 481 ~ 508 ·
     1124 ~ 1150 줄). `items` 는 지금 카드의 보이는 글 차례(지문)다."""
+    from capa_simulation.api.shortening_view import UPEH_MONTHS
     from capa_simulation.components.upeh_assumption_controls import (
         GROUP_CAPTION,
         GROUP_HELP,
@@ -1831,7 +1833,12 @@ def card_block(done: Done) -> dict[str, Any]:
             "text": " · UPEH 가정",
             "help": GROUP_HELP,
         },
-        "upeh": {**(upeh or {}), "label": "UPEH 가정 (%)", "help": PERCENT_HELP},
+        "upeh": {
+            **(upeh or {}),
+            **UPEH_MONTHS,
+            "label": "UPEH 가정 (%)",
+            "help": PERCENT_HELP,
+        },
         "inverse": inverse,
     }
 

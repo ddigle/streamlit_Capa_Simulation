@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_UPEH } from '../process_capa_detail/state.ts'
-import { FIRST_ASK, type Ask } from './api.ts'
+import type { Ask } from './api.ts'
 import { ConditionsBody } from './index.tsx'
 
 afterEach(cleanup)
@@ -14,7 +14,7 @@ describe('멈춘 회차의 조건 카드', () => {
       <ConditionsBody
         card={{ mark: { text: '공정 없음', help: null }, basis: 'Static', bases: ['Static', '설비 마스터'], basisHelp: '기준 풍선' }}
         baselines={undefined}
-        ask={FIRST_ASK}
+        today="2026-12-15"
         patch={patch}
         upeh={DEFAULT_UPEH}
         setUpeh={() => undefined}
@@ -33,7 +33,7 @@ describe('멈춘 회차의 조건 카드', () => {
       <ConditionsBody
         card={{ mark: { text: '호기 없음', help: null } }}
         baselines={undefined}
-        ask={FIRST_ASK}
+        today="2026-12-15"
         patch={() => undefined}
         upeh={DEFAULT_UPEH}
         setUpeh={() => undefined}

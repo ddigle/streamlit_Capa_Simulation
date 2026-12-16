@@ -27,6 +27,7 @@ from capa_simulation.services.display_order_scopes import (
     PAGE_PLAN,
     TAB_PKG_PLAN,
 )
+from capa_simulation.services.excel_csv import excel_csv_bytes
 from capa_simulation.services.frame_contracts import require_exact_columns
 from capa_simulation.services.korean_particle import with_topic_particle
 from capa_simulation.services.month_columns import month_label
@@ -312,7 +313,7 @@ def prepare_past_table(frame: pd.DataFrame, columns: tuple[str, ...]) -> pd.Data
 
 def past_table_to_csv(frame: pd.DataFrame, columns: tuple[str, ...]) -> bytes:
     """수정 없이 그대로 다시 붙여넣을 수 있는 UTF-8 CSV."""
-    return prepare_past_table(frame, columns).to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(prepare_past_table(frame, columns))
 
 
 def past_table_from_clipboard(content: str, columns: tuple[str, ...]) -> pd.DataFrame:

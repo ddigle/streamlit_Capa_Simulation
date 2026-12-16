@@ -6,8 +6,10 @@ import {
   barFill,
   cellMatches,
   columnShares,
+  fitColumnPx,
   glideAutoPx,
   glideSampleRows,
+  headFloorPx,
   matches,
   nextSort,
   resultLabel,
@@ -114,6 +116,55 @@ describe('읽기 표 — 칸 폭 나눔(지금 glide grow)', () => {
     // 붙박이 칸은 늘지 않는다 — 지금 Qual 「호기별」 표(874px 칸: 붙박이 80 + 다섯 칸이 187px 를 고루 → 109.4 · 117.4 · 145.4 · 133.4 · 287.4).
     const pinned = columnShares([80, 72, 80, 108, 96, 250], 873, [false, true, true, true, true, true]).map((share) => ((share * 873) / 100).toFixed(1))
     expect(pinned).toEqual(['80.0', '109.4', '117.4', '145.4', '133.4', '287.4'])
+  })
+})
+
+describe('읽기 표 — 줄이는 칸 하나(보드 답 NB-FIT-STATIC 다)', () => {
+  // Static Capa 경고 표 — 년월 75 · 공정 large 400 · 숫자 칸 75 여섯(기준 폭 합 925).
+  const base = [75, 400, 75, 75, 75, 75, 75, 75]
+  it('넘치면 그 칸만 모자란 만큼 줄이고 다른 칸은 그대로다(1280 차례 접힘 899 · 펼침 760 — 막대 보임 칸)', () => {
+    expect(fitColumnPx(base, 899, 1, 200)).toEqual([75, 374, 75, 75, 75, 75, 75, 75])
+    expect(fitColumnPx(base, 760, 1, 200)).toEqual([75, 235, 75, 75, 75, 75, 75, 75])
+  })
+  it('바닥 아래로는 줄이지 않는다 — 그래도 넘치면 표 안에서 가로로 민다', () => {
+    expect(fitColumnPx(base, 600, 1, 200)).toEqual([75, 200, 75, 75, 75, 75, 75, 75])
+  })
+  it('넉넉하거나 아직 재지 않았으면(0) · 칸이 없거나 숨겼으면(0) 기준 폭 그대로다', () => {
+    expect(fitColumnPx(base, 1074, 1, 200)).toEqual(base)
+    expect(fitColumnPx(base, 925, 1, 200)).toEqual(base)
+    expect(fitColumnPx(base, 0, 1, 200)).toEqual(base)
+    expect(fitColumnPx(base, 899, -1, 200)).toEqual(base)
+    expect(fitColumnPx([75, 0, 75], 100, 1, 0)).toEqual([75, 0, 75])
+  })
+  it('앞 몫(색인 칸)도 넘침에 든다', () => {
+    expect(fitColumnPx(base, 899, 1, 200, 45)).toEqual([75, 329, 75, 75, 75, 75, 75, 75])
+  })
+})
+
+describe('읽기 표 — 줄이는 칸을 준 표의 머리 글 바닥', () => {
+  // Static Capa 경고 표 — 머리 글이 84.1px 를 쓰는 두 칸(「경고까지 필요」 · 「확보까지 추가」)만 75 로 모자란다.
+  const base = [75, 400, 75, 75, 75, 75, 75, 75]
+  const heads = [44, 44, 48, 60, 60, 85, 85, 76]
+  const fitted = (box: number) => fitColumnPx(headFloorPx(base, heads, box, 1, 200), box, 1, 200)
+  it('모자란 머리 글만 다 들게 올리고 그 몫은 줄이는 칸이 더 내준다 — 합은 칸 안 폭 그대로(1280 접힘 · 펼침)', () => {
+    expect(fitted(914)).toEqual([75, 368, 75, 75, 75, 85, 85, 76])
+    expect(fitted(760)).toEqual([75, 214, 75, 75, 75, 85, 85, 76])
+  })
+  it('줄이는 칸이 바닥에 닿으면 내줄 수 있는 만큼만 올린다 — 없던 가로 굴림이 서지 않는다', () => {
+    const squeezed = fitted(735.5)
+    expect(squeezed[1]).toBe(200)
+    expect(squeezed.reduce((sum, px) => sum + px, 0)).toBeCloseTo(735.5)
+    expect(squeezed[5]).toBe(80)
+    expect(fitted(725)).toEqual([75, 200, 75, 75, 75, 75, 75, 75])
+  })
+  it('이미 가로로 미는 좁은 표는 머리 글을 다 들인다', () => {
+    expect(fitted(390)).toEqual([75, 200, 75, 75, 75, 85, 85, 76])
+  })
+  it('남는 폭을 받아 이미 다 들면 · 아직 재지 못했으면 · 줄이는 칸이 없으면 기준 폭 그대로다', () => {
+    expect(headFloorPx(base, heads, 1010, 1, 200)).toEqual(base)
+    expect(headFloorPx(base, heads, 0, 1, 200)).toEqual(base)
+    expect(headFloorPx(base, [], 914, 1, 200)).toEqual(base)
+    expect(headFloorPx(base, heads, 914, -1, 200)).toEqual(base)
   })
 })
 

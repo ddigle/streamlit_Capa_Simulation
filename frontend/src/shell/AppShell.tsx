@@ -21,12 +21,10 @@ import { adoptEquipmentPair, forgetExpiredDrafts, noteRestart } from '../state/d
 import { gotoStore, gotoTarget, settleStep } from '../state/goto.ts'
 import {
   FOLLOWERS,
-  insideOf,
   markOf,
-  missingOf,
   screenOrder,
   sharedProcessStore,
-  singleApplied,
+  singleMarks,
   useSharedProcess,
   type ScreenMark,
   type SharedProcessState,
@@ -181,16 +179,14 @@ export function decorateProcessRow(
   if (!conditions || !follower || follower.mode !== 'single') return conditions
   const drawn = state.drawn[follower.name]
   if (!drawn) return conditions
-  const on = singleApplied(state, follower.name, drawn.selected)
-  const gone = insideOf(state.values, drawn.options).length ? [] : missingOf(state.values, drawn.options)
-  const origin = on && state.origin && state.origin !== follower.name ? state.origin : ''
+  const { on, origin, gone } = singleMarks(state, follower.name, drawn.options, drawn.selected)
   const rows = conditions.rows.map((row): ConditionRow => {
     if (row.slug !== 'process') return row
     return {
       ...row,
       accent: on,
       status: origin ? { text: fill(fromText, { origin }) } : row.status,
-      icon: gone.length ? 'filter_alt_off' : 'filter_alt',
+      icon: gone ? 'filter_alt_off' : 'filter_alt',
     }
   })
   return { ...conditions, rows }

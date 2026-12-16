@@ -22,6 +22,8 @@ import { staleMark, useReadingNote } from '../../ui/stale.ts'
 
 const SCREEN = 'static_capa'
 const TITLE = 'Static Capa'
+// 넘칠 때 줄이는 칸 — 서버 칸 이름(api/static_capa_view BASE_COLUMNS 「공정」)과 바닥 폭 갈래.
+const PROCESS_FIT = { name: '공정', floor: 'medium' } as const
 
 type Heading = { icon: string; text: string; badge: { text: string; color: string } }
 
@@ -74,6 +76,9 @@ function ResultBox(props: { data: ViewData; section: (typeof SECTIONS)[number] }
           rowLinkLabel={(row) => table.rows[row]?.slice(0, 2).map((cell) => cell.text).join(' · ') ?? ''}
           // 보는 화면 — 페이지째 굴려도 표 머리 줄은 탭 줄 밑에 붙는다(D3-FIT 줄 3 · UI-DAT-13 가칭).
           pageHead
+          // 칸보다 넓으면 「공정」 칸만 medium(200)까지 줄여 숫자 칸을 다 보인다 — 1280 은 차례를 펴도 굴림 없음, 더 좁으면 다시 옆으로
+          // 민다(보드 답 NB-FIT-STATIC 다).
+          fitColumn={PROCESS_FIT}
         />
       ) : null}
       {empty ? <p className="capa-empty-line">{empty}</p> : null}

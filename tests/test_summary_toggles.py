@@ -156,8 +156,10 @@ def test_advance_values_come_from_the_same_functions_as_home() -> None:
 
     assert list(advance.density) == pytest.approx(list(lob_summary["부하량"]))
     assert list(advance.wafer) == pytest.approx(list(lob_summary["Wafer 부하량"]))
+    # B/N 확보율은 HOME 막대 글과 같은 LOB 확보율(그 달 B/N Capa ÷ 선행 반영 계획)이다.
     rates = [month.rate if month else None for month in advance.bottlenecks]
-    assert rates == pytest.approx(list(bottlenecks["확보율"]))
+    assert rates == pytest.approx(list(capacity["확보율"]))
+    assert rates == pytest.approx(list(lob_summary["확보율"]))
     # 변동률은 FRONT 공정(P-B)에만 곱해 B/N 이 바뀔 수 있다 — 26.12 는 P-A(그대로 100%) 대신 P-B
     # (112% × 14.8/17.8)가 B/N 이 된다. 27.01 은 P-B 가 올라 B/N 이 P-A 그대로다.
     assert [m.process for m in advance.bottlenecks if m] == list(bottlenecks["공정"])
@@ -179,13 +181,16 @@ def test_advance_values_come_from_the_same_functions_as_home() -> None:
     assert list(advance.wafer_delta) == home_wafer
     assert advance.density_delta[2] == "+3.00" and advance.density_delta[3] == "-1.50"
     # B/N 막대 안 증감은 HOME 과 같은 글자(`bottleneck_rate_deltas` — 선행 전 B/N 과의 차이라 공정이
-    # 바뀐 달도 끈 때와 켠 때의 차이다). FRONT 밖 공정이 B/N 인 27.01 은 적을 것이 없다.
+    # 바뀐 달도 끈 때와 켠 때의 차이다). FRONT 밖 공정(P-A)이 B/N 인 27.01 도 계획이 줄어든 만큼
+    # 확보율이 오른다(101% × 14.33/12.83 ≈ 113% — 순위는 그대로).
     assert list(advance.rate_delta) == bottleneck_rate_deltas(capacity, baseline)
     third = base.bottlenecks[2]
     assert third is not None and advance.bottlenecks[2] is not None
     expected = f"{(advance.bottlenecks[2].rate - third.rate) * 100:+.0f}%"
     assert advance.rate_delta[2] == expected and advance.rate_delta[0] == ""
-    assert advance.rate_delta[3] == ""
+    fourth = advance.bottlenecks[3]
+    assert fourth is not None and fourth.rate == pytest.approx(1.01 * 14.33 / 12.83)
+    assert advance.rate_delta[3] == "+12%"
     # 계획이 0 이하가 되는 달은 반영하지 못한다(HOME 경고와 같은 규칙). 기간 밖 입력은 보지 않는다.
     assert advance.applied == (202612, 202701)
     assert advance.unapplied == (202702,)
@@ -287,7 +292,9 @@ def test_turning_the_advance_on_recounts_the_bottleneck_units_with_the_advanced_
     assert payload["bn"][0]["need"] == 45.0 and payload["bn"][0]["have"] == 40.0
     assert payload["bn"][0]["short"] == after.short_units
     assert payload["bn"][0]["status"] == "shortage"
-    # 라인 그룹에 FRONT 공정이 없으면 켜도 B/N 확보율 · 대수가 그대로다.
+    # 라인 그룹에 FRONT 공정이 없으면 B/N 순위는 그대로지만, B/N 확보율 · 대수는 늘어난 계획을
+    # 따른다(LOB 확보율 = B/N Capa ÷ 선행 반영 계획 — 이 달은 B/N 이 같은 공정이라 FRONT 일 때와
+    # 같다).
     untouched = build_advance_summary(
         months=months,
         monthly_density=density,
@@ -298,7 +305,10 @@ def test_turning_the_advance_on_recounts_the_bottleneck_units_with_the_advanced_
         advance_processes=(),
         thresholds=THRESHOLDS,
     )
-    assert untouched.bottlenecks == base.bottlenecks
+    assert [month.process if month else None for month in untouched.bottlenecks] == [
+        month.process if month else None for month in base.bottlenecks
+    ]
+    assert untouched.bottlenecks == advance.bottlenecks
 
 
 def test_unapplied_advance_months_match_the_home_warning_when_a_month_has_no_load() -> None:

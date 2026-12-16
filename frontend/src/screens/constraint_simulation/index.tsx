@@ -19,9 +19,7 @@ import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import {
   EMPTY_CONDITIONS,
   conditionSearch,
-  pickEnd,
   pickHeld,
-  pickStart,
   pointMonth,
   settleMonth,
   applyPatch,
@@ -40,6 +38,7 @@ import {
   MultiSelect,
   NumberField,
   PresetNumber,
+  ResetMark,
   Segmented,
   SelectField,
   Toggle,
@@ -47,6 +46,7 @@ import {
 import { useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
+import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
 import { KpiCard, type KpiCompare, type KpiVerdict } from '../../ui/KpiCard.tsx'
 
 const SCREEN = 'constraint_simulation'
@@ -78,8 +78,9 @@ type Card = {
   product?: { label: string; help: string; options: string[]; value: string | null; disabled: boolean }
   product_mark?: string
   period?: {
-    start_label: string
-    end_label: string
+    /** 시작 · 끝 한 벌인 달 값 칸의 이름 · 고를 달이 없어 잠긴 까닭. */
+    label: string
+    locked_help: string
     options: Option<number>[]
     start: number | null
     end: number | null
@@ -376,6 +377,7 @@ export default function ConstraintSimulation() {
           conditions={conditions}
           update={update}
           set={setConditions}
+          today={data?.meta.today}
         />
       ) : null}
       {meta?.processes?.length ? (
@@ -483,12 +485,52 @@ function ShortMonths(props: { short: Short }) {
   )
 }
 
+/** 제약 기간 — 시작 · 끝 한 벌인 달 값 칸. 고치면 두 달을 함께 보내고(그 뒤로 제품 첫 소요 달을 따라가지 않음), 이름 곁 ↺ 하나가 두 칸을
+ *  함께 비워 다시 따라간다(개편 grid-31 — 기본값을 떠난 회차에만 선다). 시작 ≤ 끝은 판이 지킨다. */
+export function PeriodField(props: { period: NonNullable<Card['period']>; today: string | null | undefined; update: (patch: Patch) => void }) {
+  const { period, update } = props
+  const box = useRef<HTMLDivElement>(null)
+  const left = period.reset?.start || period.reset?.end
+  return (
+    <div ref={box} className="cs-field">
+      <MonthRangeField
+        label={period.label}
+        start={period.start}
+        end={period.end}
+        options={period.options.map((option) => option.value)}
+        today={props.today}
+        disabled={period.disabled}
+        lockedHelp={period.locked_help}
+        onApply={(start, end) => update({ start, end })}
+        mark={
+          <ResetMark
+            name="constraint_sim_period"
+            label={period.label}
+            reset={
+              left && period.reset
+                ? {
+                    help: period.reset.help,
+                    onReset: () => update({ start: undefined, end: undefined }),
+                    focus: () => box.current?.querySelector<HTMLButtonElement>('.capa-date-field')?.focus(),
+                  }
+                : null
+            }
+          />
+        }
+        name="constraint_sim_period"
+      />
+    </div>
+  )
+}
+
 function ConditionCard(props: {
   card: Card
   meta: Resolved | undefined
   conditions: Conditions
   update: (patch: Patch) => void
   set: (next: Conditions) => void
+  /** 서버 업무 오늘(meta.today) — 달 판의 「이번 달부터」. */
+  today: string | null | undefined
 }) {
   const { card, meta, conditions, update } = props
   const process = meta?.process ?? null
@@ -524,27 +566,7 @@ function ConditionCard(props: {
       ) : null}
       {card.period ? (
         <>
-          <div className="cs-two">
-            <SelectField
-              name="constraint_sim_period_start"
-              label={card.period.start_label}
-              options={card.period.options}
-              value={card.period.start}
-              disabled={card.period.disabled}
-              onChange={(value) => props.set(pickStart(conditions, value, card.period?.end ?? value))}
-              // ↺ — 시작 칸만 비워 그 제품 첫 소요 달을 다시 따라감(개편 grid-31).
-              reset={card.period.reset?.start ? { help: card.period.reset.help, onReset: () => update({ start: undefined }) } : null}
-            />
-            <SelectField
-              name="constraint_sim_period_end"
-              label={card.period.end_label}
-              options={card.period.options}
-              value={card.period.end}
-              disabled={card.period.disabled}
-              onChange={(value) => props.set(pickEnd(conditions, value, card.period?.start ?? value))}
-              reset={card.period.reset?.end ? { help: card.period.reset.help, onReset: () => update({ end: undefined }) } : null}
-            />
-          </div>
+          <PeriodField period={card.period} today={props.today} update={update} />
           {card.period.moved ? <Caption text={card.period.moved} /> : null}
         </>
       ) : null}

@@ -9,8 +9,10 @@
 - **hc-top5**: Top 5 점선은 고정 100% 선 하나(높이 99.5% — 달 예외 달도 같은 높이) · 달 칸
   구간마다 · 110% 선 없음, 라벨 칸 오른쪽 끝 이름표 「100% ┄」 가 선 높이에 선다. 허용 밖 바뀜
   0(점선 밖 도형 · 주석은 차례까지 그대로).
+- **hc-lob-capa**: B/N 막대 풍선의 Capa 는 두 보기 모두 그 달 B/N Capa(계획 × 확보율 — 보정 뒤)다.
+  보정으로 오른 달이 있는 막대 trace 의 풍선 글만 바뀌고 막대 높이 · 조각 · 테는 그대로다.
 - **hc-lob-da**: 과부족 보기(`lob_chart=gap`)의 B/N 막대 = (확보율 − 1) × 100 · 0 에서, 막대 색 ·
-  customdata(이동 정보) · 폭 · 글은 확보 현황 막대 그대로, 풍선 Capa 는 걷은 막대 높이 글, 축 =
+  customdata(이동 정보) · 폭 · 글 · 풍선 Capa 는 확보 현황 막대 그대로, 축 =
   ±(계산 달 최대 차 × 1.35), 꺾은선 없음, 보정 켬에서 증감 조각 · 테가 보정 전 → 후 자리, 범위 밖
   막대 칸은 LOB 칸 안에서 잘림, 0 선 · 이름표 「100%」, 기본 보기는 덩이가 바이트까지 같음, 고르기
   덩이 · 질의 오류, 짧은 막대의 막대 끝 밖 글 자리(고르기 덩이 `texts` — 판정 끔 막이 합침).
@@ -275,6 +277,62 @@ def test_no_top5_means_no_line_and_no_label() -> None:
     assert out == labels and out is not labels
 
 
+# --------------------------------------------------------------------------- hc-lob-capa
+def _capa_balloons(trace: Mapping[str, Any]) -> list[str]:
+    """막대마다 풍선에 서는 Capa 글 — 풍선 꼴이 막대 높이를 읽으면 그 높이, 글을 읽으면 그 글."""
+    template = trace["hovertemplate"]
+    if "Capa %{hovertext} 억Gb" in template:
+        return [str(text) for text in trace["hovertext"]]
+    assert "Capa %{y:,.2f} 억Gb" in template
+    return [f"{value:,.2f}" for value in plain_values(trace["y"])]
+
+
+@pytest.mark.parametrize("chart", ["cover", "gap"])
+@pytest.mark.parametrize("shape", SHAPES)
+def test_the_balloon_capa_is_the_plan_times_the_rate_of_the_same_balloon(
+    seeded: Seeded, shape: str, chart: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """풍선의 Capa 와 확보율은 서로 맞는다 — Capa = 그 달 계획 × 확보율 = 표 · 요약 엑셀의 B/N Capa.
+    보정으로 오른 달도 보정 뒤 값이다(값 막대 높이는 보정 전에서 끊긴다)."""
+    query = seeded.scene.query(shape, lob_chart=chart)
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    spec = home_specs(seeded.scene.app, query)["lob.months"]
+    frame = ctx.frames.lob().bottleneck_capacity.set_index("년월")
+    seen: set[str] = set()
+    for index in _roles(spec)["lob_bar"]:
+        trace = spec["data"][index]
+        for custom, shown in zip(trace["customdata"], _capa_balloons(trace), strict=True):
+            row = frame.loc[custom[0]]
+            assert shown == f"{row['부하량'] * custom[1]:,.2f}" == f"{row['B/N Capa']:,.2f}"
+            seen.add(custom[0])
+    assert seen == set(frame.index.astype(str))
+    if shape == "execution":
+        # 장면의 둘째 달 보정은 올림 — 보정 전 · 뒤 Capa 가 풍선 자릿수에서 갈린다.
+        raised = frame[frame["B/N Capa"] > frame["기준 B/N Capa"]]
+        assert any(
+            f"{row['B/N Capa']:,.2f}" != f"{row['기준 B/N Capa']:,.2f}"
+            for _, row in raised.iterrows()
+        )
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_only_the_bars_with_a_raised_month_change_their_balloon(
+    seeded: Seeded, shape: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """허용 밖 바뀜 0 — 보정으로 오른 달이 있는 막대 trace 의 풍선 글 · 풍선 꼴만 바뀌고, 오른 달이
+    없는 그림은 그대로다."""
+    query = seeded.scene.query(shape)
+    without = specs_without(seeded.scene.app, query, monkeypatch, "hc-lob-capa")
+    touched = home_specs(seeded.scene.app, query)
+    for name in touched:
+        paths = changed_paths(without[name], touched[name])
+        if name == "lob.months" and shape == "execution":
+            assert paths
+            assert not outside(paths, ["data[*].hovertext*", "data[*].hovertemplate"]), paths
+        else:
+            assert paths == [], (name, paths)
+
+
 # --------------------------------------------------------------------------- hc-lob-da
 GAP_LEDGER = "hc-lob-da"
 # 과부족 보기 질의 꼴 넷 — 손질 시험 꼴(기본 · 보정 · 선행 · 차이 보기)에 `lob_chart=gap`.
@@ -324,8 +382,8 @@ def test_gap_bars_stand_at_rate_minus_100_and_keep_the_bar_colour_link_and_text(
     seeded: Seeded, shape: str
 ) -> None:
     """막대 값 = (확보율 − 1) × 100(0 에서), 막대 색 · customdata · 폭 · 글 · 머리 꼴은 확보 현황
-    막대 그대로 — 누르면 같은 공정 · 같은 달 상세(customdata 꼬리 그대로). 풍선 Capa 는 걷은 막대
-    높이 글이고 나머지 풍선 글은 그대로다."""
+    막대 그대로 — 누르면 같은 공정 · 같은 달 상세(customdata 꼬리 그대로). 풍선 Capa 는 확보 현황
+    풍선과 같은 글이고 나머지 풍선 글은 그대로다."""
     cover = home_specs(seeded.scene.app, seeded.scene.query(shape))["lob.months"]
     gap = home_specs(seeded.scene.app, _gap_query(seeded, shape))["lob.months"]
     before = [cover["data"][index] for index in _roles(cover)["lob_bar"]]
@@ -339,7 +397,7 @@ def test_gap_bars_stand_at_rate_minus_100_and_keep_the_bar_colour_link_and_text(
             [None if rate is None else (rate - 1) * 100 for rate in rates]
         )
         assert new["base"] == 0
-        assert new["hovertext"] == [f"{value:,.2f}" for value in plain_values(old["y"])]
+        assert new["hovertext"] == _capa_balloons(old)
         assert new["hovertemplate"] == old["hovertemplate"].replace("%{y:,.2f}", "%{hovertext}")
         assert "%{y" not in new["hovertemplate"]
 
@@ -406,8 +464,9 @@ def test_gap_axis_leaves_out_the_past_actual_months(
 def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
     seeded: Seeded, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """보정 켬 — 증감 조각은 보정 전 → 후 차 자리(같은 색 · customdata · 풍선), 늘어난 달 테는
-    0 에서 보정 뒤 차까지. 역할 찾기가 확보 현황과 같은 수를 낸다."""
+    """보정 켬 — 증감 조각은 보정 전 → 후 차 자리(같은 customdata · 풍선, 색은 100% 에서 같은
+    쪽으로 더 멀어진 달만 테 없는 옅은 면 — 칠 규칙은 아래 단위 시험), 늘어난 달 테는 0 에서 보정
+    뒤 차까지. 역할 찾기가 확보 현황과 같은 수를 낸다."""
     query = _gap_query(seeded, "execution")
     ctx = _context(seeded.scene.app, query, monkeypatch)
     cover = home_specs(seeded.scene.app, seeded.scene.query("execution"))["lob.months"]
@@ -422,12 +481,20 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
         (cover["data"][i] for i in before["lob_delta"]),
         (gap["data"][i] for i in after["lob_delta"]),
     )
-    for key in ("x", "marker", "customdata", "hovertemplate", "width"):
+    for key in ("x", "customdata", "hovertemplate", "width"):
         assert new[key] == old[key], key
     crossed = 0
+    lights: list[str | None] = []
     for place, bottom, height in zip(new["x"], new["base"], new["y"], strict=True):
         row = frame.loc[labels[round(place)]]
         now, prior = (row["확보율"] - 1) * 100, (row["기준 확보율"] - 1) * 100
+        lights.append(
+            tokens.GAP_AREA_SHORTFALL
+            if now < prior <= 0
+            else tokens.GAP_AREA_SURPLUS
+            if now > prior >= 0
+            else None
+        )
         if now * prior < 0:
             # 100% 를 넘나든 보정 — 조각은 0 선 건너편 보정 전 몫만(보정 뒤 막대 판정 색을
             # 덮지 않음).
@@ -438,12 +505,208 @@ def test_the_corrected_months_keep_their_delta_pieces_and_ring_on_the_gap_axis(
             assert height == pytest.approx(abs(now - prior))
     # 장면은 첫 계산 달 B/N 을 80% 로 내림 — 보정 전 넘침 → 뒤 모자람.
     assert crossed >= 1
+    # 칠 — 100% 에서 더 멀어진 달만 옅은 면(나머지 조각 색 · 테 굵기 0 은 확보 현황 그대로).
+    old_colors = old["marker"]["color"]
+    assert new["marker"]["line"] == old["marker"]["line"]
+    assert new["marker"]["color"] == [
+        color if light is None else light for light, color in zip(lights, old_colors, strict=True)
+    ]
     [ring] = (gap["data"][i] for i in after["lob_ring"])
     [old_ring] = (cover["data"][i] for i in before["lob_ring"])
     assert ring["x"] == old_ring["x"] and ring["marker"] == old_ring["marker"]
     assert "base" not in ring
     for place, height in zip(ring["x"], ring["y"], strict=True):
         assert height == pytest.approx((frame.loc[labels[round(place)]]["확보율"] - 1) * 100)
+
+
+def test_only_months_moved_further_from_100_paint_a_light_piece_without_a_ring() -> None:
+    """보정으로 100% 에서 같은 쪽으로 더 멀어진 달(보정 전이 딱 100% 인 달 포함)만 조각이 테 없는
+    옅은 면이다 — 더 모자라진 달은 `GAP_AREA_SHORTFALL`, 넘침이 더 커진 달은 `GAP_AREA_SURPLUS`.
+    밑의 판정 색 막대(0 ~ 보정 뒤)가 비친다. 조각 테는 확보 현황 그대로(굵기 0) — 막대 테가 조각
+    밑으로 보인다. 100% 를 넘나든 달 · 100% 쪽으로 돌아온 달은 색 그대로, 자리(base · y)는 칠과
+    상관없이 같은 셈이다."""
+    dec, inc = tokens.DELTA_AREA_DECREASE, tokens.DELTA_AREA_INCREASE
+    labels = ["27.01", "27.02", "27.03", "27.04", "27.05", "27.06", "27.07"]
+    rates = {
+        "27.01": (0.90, 0.98),  # 98% → 90% — 더 모자라짐
+        "27.02": (1.02, 0.96),  # 96% → 102% — 넘나듦
+        "27.03": (0.95, 0.90),  # 90% → 95% — 아래에서 100% 쪽으로 돌아옴
+        "27.04": (1.10, 1.04),  # 104% → 110% — 넘침이 더 커짐
+        "27.05": (0.95, 1.00),  # 100% → 95% — 보정 전 딱 100%, 모자람 쪽
+        "27.06": (1.06, 1.00),  # 100% → 106% — 보정 전 딱 100%, 넘침 쪽
+        "27.07": (1.04, 1.10),  # 110% → 104% — 위에서 100% 쪽으로 돌아옴
+    }
+    trace = {
+        "type": "bar",
+        "x": [0, 1, 2, 3, 4, 5, 6],
+        "y": [1, 1, 1, 1, 1, 1, 1],
+        "base": [0, 0, 0, 0, 0, 0, 0],
+        "marker": {"color": [dec, inc, inc, inc, dec, inc, dec], "line": {"width": 0}},
+        "customdata": [["a"], ["b"], ["c"], ["d"], ["e"], ["f"], ["g"]],
+    }
+    piece = home_touch._gap_pieces(trace, labels, rates)
+    assert piece["base"] == pytest.approx([-10.0, -4.0, -10.0, 4.0, -5.0, 0.0, 4.0])
+    assert piece["y"] == pytest.approx([8.0, 4.0, 5.0, 6.0, 5.0, 6.0, 6.0])
+    short, surplus = tokens.GAP_AREA_SHORTFALL, tokens.GAP_AREA_SURPLUS
+    assert piece["marker"]["color"] == [short, inc, inc, surplus, short, surplus, dec]
+    assert piece["marker"]["line"] == {"width": 0}
+    assert piece["customdata"] == trace["customdata"]
+    # 옅은 면 달 → 옅은 면의 0 선 쪽 끝(보정 전 차) — 막대 글을 옮길지 보는 재료.
+    assert home_touch._gap_lit([piece]) == pytest.approx({0: -2.0, 3: 4.0, 4: 0.0, 5: 0.0})
+    # 더 멀어진 달이 없으면 칠은 바이트까지 그대로다.
+    calm = {
+        **rates,
+        "27.01": (0.98, 0.90),
+        "27.04": (1.04, 1.10),
+        "27.05": (1.0, 1.0),
+        "27.06": (1.0, 1.0),
+    }
+    assert home_touch._gap_pieces(trace, labels, calm)["marker"] == trace["marker"]
+
+
+@pytest.mark.parametrize(
+    ("pair", "light", "place"),
+    [
+        ((0.90, 0.98), "GAP_AREA_SHORTFALL", (-10.0, 8.0)),  # 98% → 90% — 더 모자라짐
+        ((1.10, 1.04), "GAP_AREA_SURPLUS", (4.0, 6.0)),  # 104% → 110% — 넘침이 더 커짐
+    ],
+    ids=["shorter", "surplus_grew"],
+)
+def test_the_served_gap_figure_paints_only_the_month_moved_further_from_100(
+    seeded: Seeded,
+    monkeypatch: pytest.MonkeyPatch,
+    pair: tuple[float, float],
+    light: str,
+    place: tuple[float, float],
+) -> None:
+    """응답 길 — 첫 보정 달 확보율만 바꾼(시험 손질) 판에서 응답 그림의 증감 조각이 그 달만 테 없는
+    옅은 면(모자람 · 넘침 쪽 옅은 색)이고, 나머지 조각 칠은 손질 전 과부족 응답 그대로, 조각 테 ·
+    customdata 는 확보 현황 그대로임을 본다(합성 표본 · 시험 장면에 그런 달이 없거나 드묾)."""
+    query = _gap_query(seeded, "execution")
+    cover = home_specs(seeded.scene.app, seeded.scene.query("execution"))["lob.months"]
+    [old] = (cover["data"][i] for i in _roles(cover)["lob_delta"])
+    plain = home_specs(seeded.scene.app, query)["lob.months"]
+    [unpatched] = (plain["data"][i] for i in _roles(plain)["lob_delta"])
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    target = list(ctx.done.month_labels)[round(old["x"][0])]
+    real = home_touch._lob_rates
+
+    def rates(context: TouchContext) -> dict[str, tuple[float | None, float | None]]:
+        return {**real(context), target: pair}
+
+    monkeypatch.setattr(home_touch, "_lob_rates", rates)
+    gap = home_specs(seeded.scene.app, query)["lob.months"]
+    [new] = (gap["data"][i] for i in _roles(gap)["lob_delta"])
+    assert new["marker"]["color"] == [
+        getattr(tokens, light),
+        *unpatched["marker"]["color"][1:],
+    ]
+    assert new["marker"]["line"] == old["marker"]["line"] == {"width": 0}
+    assert new["customdata"] == old["customdata"] and new["x"] == old["x"]
+    assert (new["base"][0], new["y"][0]) == pytest.approx(place)
+
+
+def _label_spec(values: list[float]) -> dict[str, Any]:
+    """막대 글 옮김 단위 시험 그림 — 높이 300px · 축 ±30(1 = 5px · 0 선 150px), 한 줄 글."""
+    return {
+        "data": [
+            {
+                "type": "bar",
+                "name": home_touch.LOB_BAR_NAME,
+                "x": list(range(len(values))),
+                "y": values,
+                "base": 0,
+                "width": 0.7,
+                "text": ["<span style='font-size:22px'><b>1%</b></span>"] * len(values),
+                "textposition": "auto",
+                "insidetextanchor": "start",
+            }
+        ],
+        "layout": {
+            "height": 300,
+            "width": 500,
+            "margin": {"l": 0, "r": 0, "t": 0, "b": 0},
+            "xaxis": {"range": [-0.5, len(values) - 0.5], "domain": [0, 1]},
+            "yaxis": {"range": [-30, 30], "domain": [0, 1]},
+        },
+    }
+
+
+def test_a_label_the_light_piece_would_cover_moves_past_the_bar_end_when_there_is_room() -> None:
+    """옅은 면 달의 막대 글이 0 선 쪽 끝(막대 안 자리)에서 옅은 면에 닿으면(0 선 → 옅은 면 끝 <
+    틈 + 글 어림) 막대 끝 밖으로 — 막대 끝에서 LOB 칸 끝까지 틈 + 글 어림이 남을 때만. 옅은 면이
+    글에서 먼 달 · 자리가 모자란 달(축 끝 가까이) · 옅은 면이 없는 달은 그대로(`auto`), 옮긴 글은
+    막대가 길어도 막대 끝 밖 글 자리(판정 끔 막)를 받는다."""
+    reach = home_touch.LOB_GAP_TEXT_PAD_PX + home_touch.gap_text_px("<b>1%</b>")
+    assert 25 < reach < 50  # 1 = 5px — 아래 값은 이 어림을 사이에 둔다.
+    spec = _label_spec([20.0, 20.0, -20.0, 26.0, 20.0])
+    lit = {
+        0: 4.0,  # 104% → 120% — 옅은 면 끝 20px(< 어림), 밖 자리 50px
+        1: 12.0,  # 112% → 120% — 옅은 면 끝 60px, 글이 막대 안 판정 색 위
+        2: -2.0,  # 98% → 80% — 모자람 쪽, 밖 자리 50px(아래)
+        3: 0.0,  # 100% → 126% — 밖 자리 20px(< 어림) — 칸 끝에서 잘리므로 그대로
+    }
+    moved = home_touch._gap_text_out(spec, lit)
+    [bar] = moved["data"]
+    assert bar["textposition"] == ["outside", "auto", "outside", "auto", "auto"]
+    assert {key: value for key, value in bar.items() if key != "textposition"} == {
+        key: value for key, value in spec["data"][0].items() if key != "textposition"
+    }
+    boxes = {row[0]: row[1:] for row in home_touch.gap_text_boxes(moved)}
+    assert set(boxes) == {0, 2}
+    assert boxes[0][1] + boxes[0][3] == pytest.approx(150 - 20 * 5)  # 막대 끝(위)에 붙음
+    assert boxes[2][1] == pytest.approx(150 + 20 * 5)  # 막대 끝(아래)에 붙음
+    assert boxes[0][3] == boxes[2][3] == pytest.approx(reach)
+    assert home_touch.gap_text_boxes(spec) == []
+    # 옮길 글이 없으면 그림은 그대로(스칼라 `auto`).
+    assert home_touch._gap_text_out(spec, {1: 12.0, 3: 0.0}) is spec
+    assert home_touch._gap_text_out(spec, {}) is spec
+
+
+def test_the_served_gap_figure_moves_the_covered_label_of_a_light_month(
+    seeded: Seeded, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """응답 길 — 첫 보정 달 보정 전 확보율만 99% 로 바꾼(시험 손질 — 보정 뒤는 그대로라 더
+    모자라진 달) 판에서, 축 여유를 크게 올려 밖 자리를 두면 그 달 막대 글만 막대 끝 밖이고 판정
+    끔 막 글 자리가 막대 끝에서 바깥으로 뻗는다. 옮긴 글은 모두 옅은 면 달이다."""
+    query = _gap_query(seeded, "execution")
+    ctx = _context(seeded.scene.app, query, monkeypatch)
+    plain = home_specs(seeded.scene.app, query)["lob.months"]
+    [piece] = (plain["data"][i] for i in _roles(plain)["lob_delta"])
+    labels = list(ctx.done.month_labels)
+    target = labels[round(piece["x"][0])]
+    rate = ctx.frames.lob().bottleneck_capacity.set_index("년월").loc[target, "확보율"]
+    assert rate < 0.99  # 장면은 첫 계산 달 B/N 을 80% 로 내림.
+    real = home_touch._lob_rates
+
+    def rates(context: TouchContext) -> dict[str, tuple[float | None, float | None]]:
+        return {**real(context), target: (float(rate), 0.99)}
+
+    monkeypatch.setattr(home_touch, "_lob_rates", rates)
+    monkeypatch.setattr(home_touch, "LOB_GAP_HEADROOM", 3.0)
+    blocks = home_blocks(seeded.scene.app, query)
+    spec = blocks["home/lob.months"]
+    roles = _roles(spec)
+    [lit_piece] = (spec["data"][i] for i in roles["lob_delta"])
+    lit = home_touch._gap_lit([lit_piece])
+    assert lit[round(piece["x"][0])] == pytest.approx(-1.0)
+    outside_months = set()
+    for index in roles["lob_bar"]:
+        trace = spec["data"][index]
+        positions = trace["textposition"]
+        if isinstance(positions, str):
+            assert positions == "auto"
+            continue
+        assert set(positions) <= {"auto", "outside"}
+        outside_months |= {
+            round(place)
+            for place, position in zip(trace["x"], positions, strict=True)
+            if position == "outside"
+        }
+    assert round(piece["x"][0]) in outside_months
+    assert outside_months <= set(lit)
+    texts = {row[0] for row in blocks["home/lob_chart"]["texts"]}
+    assert outside_months <= texts
 
 
 @pytest.mark.parametrize("shape", GAP_SHAPES)
@@ -952,16 +1215,24 @@ def test_gap_hit_points_carry_the_bar_link_and_balloon_on_the_zero_line(seeded: 
     )
 
 
-def _gap_bar_points(spec: Mapping[str, Any]) -> list[tuple[int, float, str]]:
-    """과부족 막대 점마다 (달 칸 번호, 값(%), 막대 글) — 글이 있고 값이 0 이 아닌 점만."""
+def _gap_bar_points(spec: Mapping[str, Any]) -> list[tuple[int, float, str, str]]:
+    """과부족 막대 점마다 (달 칸 번호, 값(%), 막대 글, 글 자리 `textposition`) — 글이 있고 값이 0
+    이 아닌 점만."""
     points = []
     for index in _roles(spec)["lob_bar"]:
         trace = spec["data"][index]
-        for place, value, text in zip(
-            plain_values(trace["x"]), plain_values(trace["y"]), trace["text"], strict=True
+        positions = trace.get("textposition", "auto")
+        if isinstance(positions, str):
+            positions = [positions] * len(trace["x"])
+        for place, value, text, position in zip(
+            plain_values(trace["x"]),
+            plain_values(trace["y"]),
+            trace["text"],
+            positions,
+            strict=True,
         ):
             if value and text:
-                points.append((round(place), float(value), str(text)))
+                points.append((round(place), float(value), str(text), str(position)))
     return points
 
 
@@ -971,9 +1242,10 @@ def test_gap_text_boxes_reach_past_short_bar_ends_inside_the_lob_cell(
     seeded: Seeded, shape: str, headroom: float | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """판정 끔 막이 막대 끝 밖 글까지 덮게 — `home/lob_chart.texts` 는 막대 안 높이가 글 어림보다
-    낮은 막대마다 그 달 칸(marks LOB 줄)과 같은 폭으로 막대 끝(넘침 위 · 모자람 아래)에서 틈 + 글
-    어림만큼 뻗고, LOB 칸(축 domain) 안이다. 긴 막대(글이 막대 안)는 글 자리가 없다. 막(화면)은 칸
-    상자에 이 자리를 합친다 — 합친 상자가 막대 끝 밖 글 자리를 품는다.
+    낮은 막대(와 글을 막대 끝 밖에 세운 옅은 면 달 막대)마다 그 달 칸(marks LOB 줄)과 같은 폭으로
+    막대 끝(넘침 위 · 모자람 아래)에서 틈 + 글 어림만큼 뻗고, LOB 칸(축 domain) 안이다. 긴 막대(글이
+    막대 안)는 글 자리가 없다. 막(화면)은 칸 상자에 이 자리를 합친다 — 합친 상자가 막대 끝 밖 글
+    자리를 품는다.
 
     시험 장면의 확보율은 100% 와 멀어 막대가 대개 길다 — 축 여유를 크게 올린(시험 손질) 판에서는
     모든 막대가 짧아져 넘침 · 모자람 양쪽 글 자리를 다 본다."""
@@ -994,10 +1266,10 @@ def test_gap_text_boxes_reach_past_short_bar_ends_inside_the_lob_cell(
     cells = {row[0]: row[4:8] for row in blocks["home/marks"]["lob"]}
     pad = home_touch.LOB_GAP_TEXT_PAD_PX
     short = 0
-    for m, value, text in _gap_bar_points(spec):
+    for m, value, text, position in _gap_bar_points(spec):
         end = plot.y(max(-span, min(span, value)), axis)
         need = home_touch.gap_text_px(text)
-        if abs(end - zero) - 2 * pad >= need:
+        if abs(end - zero) - 2 * pad >= need and position != "outside":
             assert m not in texts, (m, value)
             continue
         short += 1
@@ -1021,7 +1293,7 @@ def test_gap_text_boxes_reach_past_short_bar_ends_inside_the_lob_cell(
         # 축 여유를 올린 판은 모든 막대가 짧아 모두 글 자리가 있다 — 보정 켬 장면은 첫 계산 달
         # B/N 을 80% 로 내려 모자람(아래) 글 자리도 본다.
         assert short == len(points) >= 1
-        signs = {value > 0 for _, value, _ in points}
+        signs = {value > 0 for _, value, _, _ in points}
         assert True in signs and (False in signs or shape != "execution")
 
 

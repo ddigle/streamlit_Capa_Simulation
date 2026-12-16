@@ -39,6 +39,7 @@ async function main() {
   const Scenes = await import(input.urls.scenes);
   const Net = await import(input.urls.net);
   const Play = await import(input.urls.play);
+  const Draw = await import(input.urls.draw);
   const quiet = 'sit net people peopleTick where sys hush deco hud hotbar log'.split(' ');
   for (const k of quiet) UI[k] = () => {};
   UI.modalOpen = () => false;
@@ -71,7 +72,10 @@ async function main() {
     return B;
   };
   const tick = (ms = 500) => { ahead += ms; Play.playTick(performance.now()); };
-  const press = (code) => UI.playKey({ code, preventDefault: () => {} });
+  // 막 선 판 · 막 펼친 판은 두 번 누른 손을 받지 않는다 — 늘 그만큼 지난 뒤에 누른다(곧바로는 0)
+  const press = (code, wait = 600) => {
+    ahead += wait; return UI.playKey({ code, preventDefault: () => {} });
+  };
   const seats = [{ by: 'by-me', name: '나' }, { by: 'by-2', name: '감자' }];
   const hands = (more) => ({ past: 0, wins: [0, 0], did: [false, false], shown: null, ...more });
   const sheet = (tb, n, more = {}) => ({
@@ -124,10 +128,19 @@ async function main() {
     out.once.push(B.take()); B.ack('mv', 'late'); out.once.push(B.take()); press('Digit3');
     out.once.push(B.take());
   }
-  // 차례가 아니면 숫자는 도구의 것이고, 판이 없어도 그렇다
+  // 차례가 아니면 숫자는 도구의 것이고, 판이 없어도 그렇다. Space · E 는 두는 동안 늘 놀이가 먹는다
   {
-    const B = seated('t-4'); B.mail([sheet('t-4', 6, { turn: false })]);
-    out.keys = [press('Digit1')]; clear(); out.keys.push(press('Digit1'), press('Space'));
+    const B = seated('t-4'), keys = () => ['Digit1', 'Space', 'KeyE'].map((k) => press(k));
+    B.mail([sheet('t-4', 6, { turn: false })]); out.keys = { wait: keys(), sent: B.take() };
+    B.mail([over('t-4', 7)]); out.keys.over = keys(); clear(); out.keys.none = keys();
+  }
+  // 두 번 누른 손 — 판이 막 섰거나 앞 판이 막 펼쳐진 때의 둘째 누름은 그 판에 나가지 않는다
+  {
+    const B = seated('t-8'), shown = { h: [0, 0], win: null };
+    press('Digit1', 0); out.twice = [B.take().length]; press('Digit1', 400);
+    out.twice.push(B.take().length); B.ack('mv');
+    B.mail([sheet('t-8', 6, { st: hands({ past: 1, shown }) })]); press('Digit1', 100);
+    out.twice.push(B.take().length); press('Digit1'); out.twice.push(B.take().length);
   }
   // 청하기 — 막은 사람 · 받지 않기는 조용히 거절, 나머지는 쥔다. 늦은 카드는 스스로 걷힌다
   const asked = (ask, by, name) => ({ k: 'asked', ask, from: { by, name }, g: 'om', ms: 15000 });
@@ -149,6 +162,27 @@ async function main() {
     clear(); const C = start(); C.conn(true); C.mail([over('t-6', 9, 1)]); out.pay.push(row());
     const D = seated('t-7'); D.mail([over('t-7', 6, null)]); out.pay.push(row());
   }
+  // 돈만 들어오고 전적은 안 세는 길 — 두던 것을 못 본 화면에 끝난 장이 먼저 온다. 저장할 것이
+  // 생겼고 손댄 것이다. 다른 곳의 저장이 오면(서버 저장의 길 그대로) 그 판에 다시 받는다
+  {
+    clear(); const B = start(), shape = () => [S.save.coins, S.save.gs?.rp ?? null];
+    let load; const srv = { onLoad: (f) => { load = f; }, onLast: () => {}, first: () => false };
+    B.me.saveKey = '0123456789abcdef';
+    Object.assign(S, { srv, saveKey: B.me.saveKey, dirty: false, hand: false });
+    Draw.watchSave(); B.conn(true); out.only = [[S.dirty, S.hand]];
+    B.mail([over('t-9', 9, 0, { rw: 'rw-9' })]); out.only.push([S.dirty, S.hand], shape());
+    load({ v: 2, coins: 7 }); out.only.push([S.dirty, S.hand], shape());
+    Object.assign(S, { srv: null, saveKey: null });
+  }
+  // 나간 판 — 짐으로 세고, 허브에서는 이미 끝나 있었으면 뒤따라 온 장대로 한 번만 고쳐 센다.
+  // 돈도 받는다
+  out.quit = [0, 1, null].map((win) => {
+    const B = seated('t-q' + win), shape = () => [S.save.coins, S.save.gs.rp, S.dirty, S.hand];
+    Play.quit(); const got = [B.take(), UI.playBusy(), shape()];
+    Object.assign(S, { dirty: false, hand: false });
+    const last = over('t-q' + win, 6, win, win === 0 ? { rw: 'rw-q' } : {});
+    B.mail([last]); got.push(shape()); B.mail([last]); got.push(shape().slice(0, 2)); return got;
+  });
   // 자리 비움
   {
     clear(); const B = start();
@@ -179,7 +213,8 @@ LOOK = ["look", None]
 @pytest.fixture(scope="module")
 def ran() -> dict[str, Any]:
     """node 한 번으로 모든 경우를 돌린 값."""
-    files = {"state": "state.js", "scenes": "scenes.js", "net": "net.js", "play": "feats/play.js"}
+    files = {"state": "state.js", "scenes": "scenes.js", "net": "net.js", "draw": "draw.js"}
+    files["play"] = "feats/play.js"
     urls = {name: (GAME_DIR / path).as_uri() for name, path in files.items()}
     got = run_js_json(_RUNNER, what="village play flow", stdin=json.dumps({"urls": urls}))
     assert isinstance(got, dict)
@@ -225,8 +260,17 @@ def test_a_move_waits_for_its_own_receipt(ran: dict[str, Any]) -> None:
     assert retry == [["mv", {"tb": "t-3", "n": 6, "h": 2}]]
 
 
-def test_keys_belong_to_the_game_only_in_my_turn(ran: dict[str, Any]) -> None:
-    assert ran["keys"] == [False, False, False]
+def test_keys_belong_to_the_game_only_while_playing(ran: dict[str, Any]) -> None:
+    """숫자는 내가 낼 차례에만, Space · E 는 상대 차례에도 놀이가 먹는다 — 반 박자 먼저 누른
+    Space 가 가게를 열거나 걸상에서 일으키지 않게. 끝난 판 · 판 없음은 그대로 둔다."""
+    keys = ran["keys"]
+    assert keys["wait"] == [False, True, True]
+    assert keys["sent"] == []
+    assert keys["over"] == keys["none"] == [False, False, False]
+
+
+def test_a_double_press_never_plays_the_next_round(ran: dict[str, Any]) -> None:
+    assert ran["twice"] == [0, 1, 0, 1]
 
 
 def test_unwanted_invites_are_refused_quietly(ran: dict[str, Any]) -> None:
@@ -245,6 +289,33 @@ def test_a_win_is_paid_and_counted_once(ran: dict[str, Any]) -> None:
     assert row == [1, 0, 0]
     assert reopened is None
     assert draw == [0, 0, 1]
+
+
+def test_money_without_a_tally_is_still_saved(ran: dict[str, Any]) -> None:
+    """전적을 세지 않는 끝난 장의 돈도 저장할 것 · 손댄 것으로 남고, 다른 곳의 저장을 불러온 뒤에는
+    그 저장에 다시 들어가 또 저장된다."""
+    before, after, paid, loaded, again = ran["only"]
+    assert before == [False, False]
+    assert (after, paid) == ([True, True], [20, None])
+    assert (loaded, again[0]) == ([True, True], 27)
+    assert again[1] in (None, [0, 0, 0])
+
+
+def test_leaving_a_table_that_had_already_ended_is_put_right(ran: dict[str, Any]) -> None:
+    """나가면 짐이다. 그 앞에 허브에서 끝나 있던 판의 장이 오면 그 한 판을 이김 · 비김으로 고쳐
+    세고 이긴 돈도 받는다 — 같은 장이 또 와도 한 번이다."""
+    for tb, got, (coins, row) in zip(
+        ("t-q0", "t-q1", "t-qnull"),
+        ran["quit"],
+        ((20, [1, 0, 0]), (0, [0, 1, 0]), (0, [0, 0, 1])),
+        strict=True,
+    ):
+        sent, busy, left, late, twice = got
+        assert (sent, busy) == ([["bye", {"tb": tb}]], False)
+        assert left == [0, [0, 1, 0], True, True]
+        touched = row != [0, 1, 0]
+        assert late == [coins, row, touched, touched]
+        assert twice == [coins, row]
 
 
 def test_away_is_told_at_once_and_only_after_hiding(ran: dict[str, Any]) -> None:
