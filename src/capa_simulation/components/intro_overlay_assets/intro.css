@@ -889,6 +889,102 @@
   .film-btn .txt {
     display: none;
   }
+
+  /* 칩 편은 그림이 오른쪽에 있다 — 세로 화면에서는 그쪽을 남긴다. */
+  .stage.film-on[data-film="chip"] .backdrop {
+    object-position: 66% 50%;
+  }
+
+  /* 지형 편은 위쪽이 빈 안개, 아래쪽이 산이다 — 글자 묶음을 단추 줄 밑 안개로 올린다. */
+  .stage.film-on[data-film="topo"] .main {
+    align-self: start;
+    margin-top: clamp(64px, 11vh, 110px);
+  }
+}
+
+/* ---------------------------------------------------------------- 편의 글자색(창 크기와 상관없이)
+   새 편 셋은 바탕이 밝거나 파랗다 — 꼴이 서지 않는 창에서도 장면이 글자 자리를 그 편의 바탕색으로 덮고(intro.js `VEIL_TONE`)
+   글자색을 그 위에 맞춘다(`data-film`). 밝은 두 편(칩 · 지형)은 먹색 글자 · 먹색 심볼 링 · 흰 유리 단추다. */
+.stage.film-on:is([data-film="chip"], [data-film="topo"]) .main {
+  --text: #14202b;
+  --muted: #4d5b64;
+  --track: rgb(20 32 43 / 16%);
+  --accent: #1f7a70;
+  --button: #14202b;
+  --button-text: #fff;
+  --button-off-line: rgb(20 32 43 / 34%);
+  --ghost-line: rgb(20 32 43 / 46%);
+  --ghost-hover: rgb(20 32 43 / 8%);
+  color: var(--text);
+  text-shadow: none;
+}
+
+/* 머리 줄 심볼 · 라벨은 입장 화면에서만 먹색이다 — Summary 로 가면 바탕이 어두워지는 동안 제 색으로 돌아온다. */
+.stage.film-on:is([data-film="chip"], [data-film="topo"]) .head .brand {
+  text-shadow: none;
+  transition: color 600ms linear;
+}
+
+.stage.film-on:is([data-film="chip"], [data-film="topo"]) .head .mark-ring path {
+  transition: stroke 600ms linear;
+}
+
+.stage.film-on:is([data-film="chip"], [data-film="topo"]):not(.summary) .head .brand {
+  --muted: #4d5b64;
+  color: #14202b;
+}
+
+.stage.film-on:is([data-film="chip"], [data-film="topo"]):not(.summary) .head .mark-ring path {
+  stroke: #14202b;
+}
+
+.stage.film-on:is([data-film="chip"], [data-film="topo"]) .film-btn {
+  border-color: rgb(20 32 43 / 26%);
+  background: rgb(255 255 255 / 58%);
+  color: #14202b;
+}
+
+.stage.film-on:is([data-film="chip"], [data-film="topo"]) .film-btn:hover {
+  border-color: rgb(20 32 43 / 50%);
+  background: rgb(255 255 255 / 82%);
+}
+
+.stage.film-on:is([data-film="chip"], [data-film="topo"]) .film-dots i {
+  background: rgb(20 32 43 / 28%);
+}
+
+.stage.film-on:is([data-film="chip"], [data-film="topo"]) .film-dots i[data-on] {
+  background: #14202b;
+}
+
+/* 망점 — 파란 바탕에 크림 글자, 영상 단추 줄은 짙은 파랑 유리. */
+.stage.film-on[data-film="dots"] .main {
+  --text: #fff3dc;
+  --muted: #c9d2f6;
+  --accent: #fff3dc;
+  --track: rgb(255 243 220 / 26%);
+  --button: #fff3dc;
+  --button-text: #14308f;
+  --button-off-line: rgb(255 243 220 / 45%);
+  --ghost-line: rgb(255 243 220 / 70%);
+  --ghost-hover: rgb(255 243 220 / 14%);
+  color: var(--text);
+  text-shadow: none;
+}
+
+.stage.film-on[data-film="dots"] .film-btn {
+  border-color: rgb(255 243 220 / 45%);
+  background: rgb(16 38 120 / 55%);
+  color: #fff3dc;
+}
+
+.stage.film-on[data-film="dots"] .film-btn:hover {
+  border-color: rgb(255 243 220 / 80%);
+  background: rgb(16 38 120 / 85%);
+}
+
+.stage.film-on[data-film="dots"] .film-dots i[data-on] {
+  background: #fff3dc;
 }
 
 /* ---------------------------------------------------------------- 편마다 커버 꼴(넓은 화면)
@@ -902,9 +998,15 @@
      2026-12-05 사용자 요청 「인터페이스가 영상 내 구성요소처럼 배치되서 어우러지게끔 영상부터 다시 제작」). 글자 묶음과 단추
      줄을 그 자리에 영상 좌표로 박는다 — 영상은 1920×1080 을 덮어 맞추므로(`object-fit: cover`) 화면 폭에서 그린 폭
      `--fw` · 한 영상 픽셀 `--u` · 영상 왼쪽 위 `--fx` · `--fy` 를 셈한다. `--ax` 는 가로로 잘릴 때 어느 쪽을 남기나(0 왼쪽 ·
-     1 오른쪽)이고 영상의 `object-position` 과 같다. 이 꼴은 JS 가 커버 판을 깔 때만 건다(761px 이상이고 가로세로 5:4~12:5 인 창 — intro.js `WIDE_QUERY`). */
+     1 오른쪽)이고 영상의 `object-position` 과 같다. 펠트만은 잘리지 않게 통째로 맞춘다(`contain` — 아래 felt 의 `--fw` 가
+     min). 이 꼴은 JS 가 커버 판을 깔 때만 건다(761px 이상이고 가로세로 5:4~12:5 인 창 — intro.js `WIDE_QUERY`. 펠트는 판이
+     1024px 아래로 줄지 않고 5:4 부터인 창 — `FIT_QUERY`). */
   .stage.film-on[data-look="felt"],
-  .stage.film-on[data-look="pixel"] {
+  .stage.film-on[data-look="pixel"],
+  .stage.film-on[data-look="chip"],
+  .stage.film-on[data-look="contour"],
+  .stage.film-on[data-look="dots"],
+  .stage.film-on[data-look="topo"] {
     --fw: max(100vw, calc(100vh * 16 / 9));
     --u: calc(var(--fw) / 1920);
     --fx: calc((100vw - var(--fw)) * var(--ax));
@@ -917,7 +1019,11 @@
   }
 
   .stage.film-on[data-look="felt"] .main,
-  .stage.film-on[data-look="pixel"] .main {
+  .stage.film-on[data-look="pixel"] .main,
+  .stage.film-on[data-look="chip"] .main,
+  .stage.film-on[data-look="contour"] .main,
+  .stage.film-on[data-look="dots"] .main,
+  .stage.film-on[data-look="topo"] .main {
     position: absolute;
     justify-content: center;
     max-width: none;
@@ -925,9 +1031,33 @@
 
   /* felt — 펠트 크루 편집기의 빈 미리보기 칸(영상 x 600–1816 · y 140–824). 캐릭터들이 입장 화면을 만드는 중인 것처럼
      그 칸에 먹색 타이틀(첫 줄 민트 형광펜) · 단계 막대 · 단추(검은 알약 Home · 민트 Introduce)가 선다. 영상 단추 줄은
-     미리보기 머리 줄(y 88–140) 오른쪽, 영상 머리 줄의 앱 이름 · 심볼이 커버 머리 심볼을 대신한다. 오른쪽을 남긴다. */
+     미리보기 머리 줄(y 88–140) 오른쪽, 영상 머리 줄의 앱 이름 · 심볼이 커버 머리 심볼을 대신한다. 편집기를 통째로 보인다. */
   .stage.film-on[data-look="felt"] {
-    --ax: 1;
+    --ax: 0.5;
+    --fw: min(100vw, calc(100vh * 16 / 9));
+  }
+
+  /* 펠트 편집기는 영상 가장자리까지 차 있어(머리 줄 · 타임라인) 덮어 맞추면 창 비율 따라 위아래나 옆이 잘렸다 — 통째로
+     보이게 맞추고 가운데 둔다(2026-12-16 사용자 요청 「일정하게 보일 수 있도록」). 남는 띠는 영상 가장자리 색을 그대로 늘여
+     잇는다 — 가로로 긴 창은 양옆(왼쪽 끝은 아래로 갈수록 민트, 오른쪽 끝은 위가 민트), 세로로 긴 창은 위아래(위 끝은 오른쪽이
+     민트, 아래 끝은 왼쪽이 민트). */
+  .stage.film-on[data-look="felt"] .backdrop {
+    object-fit: contain;
+    background:
+      linear-gradient(#f3f0e8, #f1eee6 8%, #f1eee6 62%, #e9ede4 70%, #d8ede4 79%, #c9ece3 88%, #b6eee5)
+        left / 50% 100% no-repeat,
+      linear-gradient(#d7e0da, #dfe5dd 8%, #e6e9e1 17%, #eeede5 25%, #f3f0e8 33%, #f3f0e8 83%, #f1eee6)
+        right / 50% 100% no-repeat;
+  }
+
+  @media (max-aspect-ratio: 16/9) {
+    .stage.film-on[data-look="felt"] .backdrop {
+      background:
+        linear-gradient(90deg, #f3f0e8, #f3f0e8 62%, #f0eee6 70%, #e8eae2 79%, #dfe6dd 88%, #d7e0da)
+          top / 100% 50% no-repeat,
+        linear-gradient(90deg, #b6e5dc, #c2e1d7 8%, #d5e3d9 17%, #e9e8e0 25%, #ebe8df 50%, #ebe8df 92%, #eae7de)
+          bottom / 100% 50% no-repeat;
+    }
   }
 
   .stage.film-on[data-look="felt"] .main {
@@ -961,8 +1091,9 @@
     height: calc(10 * var(--u));
   }
 
+  /* 단계 이름(글자 크기 고정)이 줄지 않게 — 작은 창에서도 440px(미리보기 칸 폭 안)까지는 편다. */
   .stage.film-on[data-look="felt"] .load {
-    max-width: calc(640 * var(--u));
+    max-width: max(calc(640 * var(--u)), min(440px, calc(1080 * var(--u))));
   }
 
   .stage.film-on[data-look="felt"] .actions .btn.summary .bg {
@@ -1297,6 +1428,194 @@
   .stage.film-on[data-look="pixel"] .film-dots i[data-on] {
     width: 16px;
     border-radius: 0;
+  }
+
+  /* ---- 새 편 넷(2026-12-15 사용자 요청) — 글자 자리를 영상 좌표에 박는다. 칩은 왼쪽 밝은 면, 지형은 가운데 안개에 먹색
+     타이틀이 서고, 윤곽 · 망점은 타이틀을 영상이 그려(intro.js `FILM_TITLE_LOOKS`) 단계 · 단추만 얹는다. */
+  /* 칩 — 왼쪽(타이틀)을 남기되, 좁은 창에서는 왼쪽 빈 면을 영상 좌표 100 까지 잘라 오른쪽 그림(x 1600 까지)을 더 보인다. */
+  .stage.film-on[data-look="chip"] {
+    --fx: calc(-1 * clamp(0px, calc(1600 * var(--u) - 100vw), calc(100 * var(--u))));
+  }
+
+  .stage.film-on[data-look="chip"] .backdrop {
+    object-position: var(--fx) 50%;
+  }
+
+  .stage.film-on[data-look="contour"],
+  .stage.film-on[data-look="dots"],
+  .stage.film-on[data-look="topo"] {
+    --ax: 0.5;
+  }
+
+  .stage.film-on[data-look="chip"] .film,
+  .stage.film-on[data-look="contour"] .film,
+  .stage.film-on[data-look="dots"] .film,
+  .stage.film-on[data-look="topo"] .film {
+    top: clamp(18px, 3vw, 36px);
+    bottom: auto;
+  }
+
+  /* 창이 작아지면 단추도 영상과 함께 준다(바닥 있음). */
+  .stage.film-on:is([data-look="chip"], [data-look="contour"], [data-look="dots"], [data-look="topo"]) .actions {
+    gap: max(8px, calc(12 * var(--u)));
+  }
+
+  .stage.film-on:is([data-look="chip"], [data-look="contour"], [data-look="dots"], [data-look="topo"]) .actions .btn {
+    min-width: max(100px, calc(146 * var(--u)));
+    height: max(40px, calc(50 * var(--u)));
+    padding: 0 max(12px, calc(28 * var(--u)));
+    font-size: max(16px, calc(20 * var(--u)));
+  }
+
+  /* chip — 왼쪽 면(영상 x 96–780 · y 250–830). */
+  .stage.film-on[data-look="chip"] .main {
+    left: calc(96 * var(--u) + 0.4 * var(--fx));
+    top: calc(var(--fy) + 250 * var(--u));
+    width: calc(684 * var(--u));
+    height: calc(580 * var(--u));
+  }
+
+  /* 왼쪽이 잘린 만큼 타이틀도 조금 준다(영상 좌표 88 → 82). */
+  .stage.film-on[data-look="chip"] .title {
+    font-size: max(38px, calc(88 * var(--u) + 0.06 * var(--fx)));
+  }
+
+  .stage.film-on[data-look="chip"] .load {
+    max-width: calc(600 * var(--u));
+  }
+
+  /* topo — 골짜기 위 안개(영상 x 440–1480 · y 120–660) 가운데. */
+  .stage.film-on[data-look="topo"] .main {
+    left: calc(var(--fx) + 440 * var(--u));
+    top: calc(var(--fy) + 150 * var(--u));
+    width: calc(1040 * var(--u));
+    height: calc(500 * var(--u));
+    align-items: center;
+    text-align: center;
+    --text: #12303a;
+    --accent: #cc4a22;
+    --button: #12303a;
+  }
+
+  /* 세로로 긴 창에서는 영상이 창보다 훨씬 넓어 글자도 창 폭에서 멈춘다. */
+  .stage.film-on[data-look="topo"] .title {
+    font-size: max(38px, min(calc(100 * var(--u)), 11.2vw));
+  }
+
+  .stage.film-on[data-look="topo"] .gap {
+    display: none;
+  }
+
+  .stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .load {
+    align-items: center;
+    width: max(330px, calc(600 * var(--u)));
+    max-width: 100%;
+  }
+
+  .stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .steps {
+    width: 100%;
+  }
+
+  .stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .steps li {
+    text-align: center;
+  }
+
+  .stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .actions {
+    align-self: center;
+  }
+
+  /* contour · dots — 타이틀은 영상이 그린다. 이름은 읽어 주는 글자로만 남기고 자리를 차지하지 않는다. */
+  .stage.film-on:is([data-look="contour"], [data-look="dots"]) .title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stage.film-on:is([data-look="contour"], [data-look="dots"]) .gap {
+    display: none;
+  }
+
+  .stage.film-on:is([data-look="contour"], [data-look="dots"]) .main {
+    left: calc(var(--fx) + 600 * var(--u));
+    width: calc(720 * var(--u));
+    justify-content: flex-start;
+    align-items: center;
+    gap: clamp(10px, calc(18 * var(--u)), 20px);
+    text-align: center;
+  }
+
+  .stage.film-on[data-look="contour"] .main {
+    top: calc(var(--fy) + 752 * var(--u));
+    --accent: #8fe0d4;
+    --muted: #c3c8cb;
+    --track: rgb(255 255 255 / 26%);
+  }
+
+  /* 밝은 장면이 지나가도 심볼이 보이게 영상 단추와 같은 어두운 유리 한 장을 뒤에 둔다. */
+  .stage.film-on[data-look="contour"] .head .logo {
+    position: relative;
+  }
+
+  .stage.film-on[data-look="contour"] .head .logo::before {
+    content: "";
+    position: absolute;
+    inset: -8px;
+    z-index: -1;
+    border-radius: 50%;
+    background: rgb(15 16 19 / 42%);
+    transition: opacity 600ms linear;
+  }
+
+  .stage.film-on[data-look="contour"].summary .head .logo::before {
+    opacity: 0;
+  }
+
+  .stage.film-on[data-look="contour"] .actions .btn:is(.summary, .introduce) .bg {
+    border-color: rgb(255 255 255 / 55%);
+    background: rgb(15 16 19 / 42%);
+  }
+
+  .stage.film-on[data-look="contour"] .actions .btn:is(.summary, .introduce):not(:disabled):hover .bg {
+    background: rgb(15 16 19 / 68%);
+  }
+
+  .stage.film-on[data-look="dots"] .main {
+    top: calc(var(--fy) + 704 * var(--u));
+  }
+}
+
+/* 낮은 창 — 타이틀이 영상 단추 줄 높이까지 올라온다. 몇째 편인지 보이는 점은 걷고 단추 셋만 둔다. */
+@media (min-width: 761px) and (max-height: 600px) {
+  .stage.film-on:is([data-look="chip"], [data-look="contour"], [data-look="dots"], [data-look="topo"]) .film-dots {
+    display: none;
+  }
+
+  /* 칩 편은 분해된 뚜껑 모서리가 단추 줄 왼쪽 끝에 닿는다 — 그림만 남겨 자리를 비운다. */
+  .stage.film-on[data-look="chip"] .film-btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .stage.film-on[data-look="chip"] .film-btn .txt {
+    display: none;
+  }
+}
+
+/* 펠트 편집기가 폭 1400px 아래로 그려지는 창(통째로 맞추므로 창 폭 1400px 아래이거나 높이 787px 아래)에서는 영상 단추 줄이
+   머리 줄 캐릭터(몽실 · 둥둥)를 덮는다 — 그림만 남긴다(단추 이름은 풍선 · 읽어 주는 이름으로 남는다). */
+@media (min-width: 761px) and (max-width: 1399px), (min-width: 761px) and (max-height: 787px) {
+  .stage.film-on[data-look="felt"] .film-btn {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .stage.film-on[data-look="felt"] .film-btn .txt {
+    display: none;
   }
 }
 

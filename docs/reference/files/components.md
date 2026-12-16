@@ -915,11 +915,11 @@
   영상 여러 편(`INTRO_VIDEOS` — 이름 · 초 · 꼴, `static/intro/<이름>.mp4` · `-poster.jpg`, 목록은 처음 뜰 때의
   `data.videos` = `intro_videos()`)이 소리 없이 돈다. 장면은 영상이 있으면 원형 펼침 안쪽에 웨이퍼 맵 대신 구멍과 그늘
   (`drawFilmVeil`)을 그리고, 펼침을 처음 그린 프레임에 `revealed` 로 바탕을 드러낸다. 넓은 화면은 편마다 꼴(`data-look`),
-  펠트 · 픽셀은 자리를 비운 커버 판(`INTRO_COVER_CUTS`)을 깔아 글자를 영상 좌표로 박는다(5:4~12:5 밖은 원래 판). 처음 편은
-  무작위이되 바로 전에 띄운 편(`localStorage` `capa-intro-last-clip`)은 빼고, 한 편이 `until`(엔드 카드 앞)이나
-  끝에 닿으면 로딩 중엔 다른 편, `Home` 이 켜진 뒤엔 처음부터. 단추 줄(`.film` — 몇째 편 점 ·
+  펠트 · 픽셀은 자리를 비운 커버 판(`INTRO_COVER_CUTS`)을 깔아 글자를 영상 좌표로 박는다(5:4~12:5 밖은 원래 판, 펠트는
+  contain + 가장자리 색 띠). 처음 편은 바로 전 편(`localStorage` `capa-intro-last-clip`)을 뺀 무작위, 한 편`until`(엔드 카드 앞)이나 끝에 닿으면
+  로딩 중엔 목록의 다음 편(`다음 영상` 도), `Home` 이 켜진 뒤엔 처음부터. 단추 줄(`.film` — 몇째 편 점 ·
   `소리 켜기` · `다음 영상` · `크게 보기`)은 인트로가 끝나면 뜨고 Summary 에서는 걷힌다. 커버를 떠나면 멈추고 소리를
-  끄며, Summary 에선 무채색으로 가라앉고 돌아오면 이어 돈다. 동작 줄이기면 첫 장면 그림이다. `크게 보기` · `Introduce` 는 지금 편 원래 판을 전체 화면 틀(`<video controls>`)에 바탕이 돌던 자리부터
+  끄며, Summary 에선 무채색으로 가라앉고 돌아오면 이어 돈다. 포스터는 처음 도는 장면(바다 · 밤은 `INTRO_START_AT` 초부터)이고 동작 줄이기면 그 그림(픽셀은 `-still.jpg`)이다. `크게 보기` · `Introduce` 는 지금 편 원래 판을 전체 화면 틀(`<video controls>`)에 바탕이 돌던 자리부터
   소리와 함께 끝까지 띄우고(원형 펼침, ←·Esc 는 접힘, 틀 머리 `Home` 은 곧장 앱 — 로딩 중엔 「준비 중」), 닫으면 본 자리를
   바탕에 넘긴다(엔드 카드를 지났으면 끝). 못 받은 편은 빼고, 하나도 못 받으면 바탕을 웨이퍼 맵으로 되돌리고 단추 줄과
   `Introduce` 를 걷는다. 등급과 상관없다. `localStorage` 에 쓰는 것은 그 키 하나다.
@@ -930,16 +930,16 @@
     `intro_summary` 의 trigger 하나뿐이다 — 「준비 중」 GAP 다시 받기(`refresh`). 바탕 영상은 정적 서빙 주소로 받는다.
   - 부분 글꼴 둘(`archivo-capa.woff2`·`archivo-capa-number.woff2`, `OFL.txt`)에 없는 글자를 쓰면
     `FONT_SUBSET_TEXT` 를 고치고 다시 만든다. 심볼 넷(`static/icons/capa_mark.svg` 포함)은 `test_intro_overlay` 가 맞춘다.
-  - 입장 화면 타이틀(앱 이름 두 줄 `TITLE_LINES`)은 `intro.css` `.title` 의 `text-transform: uppercase` 로 대문자(「S.PKG CAPA / AX MANAGEMENT」)로 보인다 — 글자는 앱 이름 표기 그대로이고 부분 글꼴에 대문자도 든다. 사이드바 · 머리 줄 앱 이름 라벨은 표기 그대로다.
+  - 입장 화면 타이틀(앱 이름 두 줄 `TITLE_LINES`)은 `.title` 의 `text-transform: uppercase` 로 대문자로 보인다 — 글자는 앱 이름 표기 그대로(사이드바 · 머리 줄 라벨도)이고 부분 글꼴에 대문자도 든다.
   - 등록 JS 맨 앞에 브라우저 기록 지킴이(`history_guard.history_guard_script()`)가 실려 모듈을 읽는 순간 건다 — 회차 맨
     앞 요소라 링크 인자 화면이 첫 회차에 인자를 지우는 주소 메시지보다 먼저다(3장 `page_tabs.py` 「기록 한 칸」).
   - 앱으로 들어갈 때 초점 — 사이드바 라벨로 연 Summary 는 그 라벨로 돌려주고, 연 단추가 없는 입장(처음 입장 화면·거기서
     연 Summary·티저)은 화면 탭 줄의 지금 탭(그림자 DOM 안), 탭 줄이 없으면 본문 첫 제목에 둔다(`LANDING_FOCUS` — 탭 줄
-    key·`aria-current` 표지를 `data.landing` 으로 받는다). 두지 않으면 body 에 남았다.
+    key·`aria-current` 표지를 `data.landing` 으로 받는다).
   - 덮개 밑에 뜬 Streamlit 팝업은 덮개가 닫는다(순수 구획 `<intro-dialogs>`). 없는 화면 주소(꺼진 모듈 화면·주소를 바꾼 옛
     화면)로 처음 오면 Streamlit 이 「Page not found」 팝업을 연다. 1.63 팝업(react-aria 모달)은 body 의 다른 자식을 inert 로
     묶어, body 직속인 덮개 호스트가 눈으로는 맨 위인데 누름을 받지 못했다 — 첫 누름이 보이지 않는 팝업 바탕으로 가 팝업만
-    닫고 Home 을 두 번 눌러야 들어갔다(키보드 Enter 는 팝업에 갇혔다, E2E 결함). 덮개가 보이는 동안은 앱이 inert 라 사람이 연
+    닫고 Home 을 두 번 눌러야 들어갔다. 덮개가 보이는 동안은 앱이 inert 라 사람이 연
     팝업일 수 없으므로, 호스트에 inert·aria-hidden 이 붙으면(`MutationObserver`) 팝업(`stDialog`)마다 그 대화 상자에 Esc 를
     보내 닫는다 — 첫 누름이 하던 일이라 팝업 글은 전처럼 보이지 않고 HOME 이 열린다. 보낸 Esc 는 덮개 키 처리(Summary 의
     Esc)가 지나친다. 덮개를 감춘 문서(같은 탭에서 이미 들어간 뒤)에서는 건드리지 않는다 — 그때 팝업은 보이고 사람이 닫는다.

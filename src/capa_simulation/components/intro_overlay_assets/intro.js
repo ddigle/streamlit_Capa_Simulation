@@ -34,16 +34,34 @@ const ENTERED_KEY = "capa-intro-entered";
 // 이 브라우저가 커버 바탕에 마지막으로 건 소개 영상(원래 판) 주소 — 다음 커버는 이것을 빼고 고른다(탭을 넘어 남는다).
 const LAST_CLIP_KEY = "capa-intro-last-clip";
 // 바탕 영상 편마다의 커버 꼴(intro_overlay.INTRO_VIDEOS 셋째 칸). 모르는 값은 꼴 없이(기본 배치) 선다.
-const FILM_LOOKS = ["felt", "dusk", "night", "pixel"];
+const FILM_LOOKS = ["felt", "dusk", "night", "pixel", "chip", "contour", "dots", "topo"];
 // 커버 판 위에서만 거는 꼴 — 그 판이 커버 글자 · 단추 자리를 비워 두고 둘레를 그린다. 판이 없거나(파일이 없어 값에 `cover`
 // 가 없음) 깔리지 않으면 꼴 없이(기본 배치) 선다. 나머지 꼴(지평선 둘)은 원래 판 위에 건다.
 const COVER_LOOKS = ["felt", "pixel"];
+// 넓은 화면의 가로세로 비(`WIDE_QUERY`) 안에서만 거는 꼴 — 커버 글자 · 단추를 원래 판의 영상 좌표에 박는다. 그 밖의 창은 꼴
+// 없이(기본 배치) 선다.
+const WIDE_LOOKS = ["chip", "contour", "dots"];
+// 타이틀을 영상이 그리는 꼴(2026-12-15 사용자 요청 「영상내의 텍스트를 S.PKG CAPA로 반영하여 영상화 타이틀 배너를 합쳐서」) — 커버의
+// HTML 타이틀은 자리 없이 감추고(읽어 주는 이름으로만 남는다), 꼴이 서지 않는 창에는 글자 없는 판(`plain`)을 깐다.
+const FILM_TITLE_LOOKS = ["contour", "dots"];
 // 커버 판(넓은 화면의 바탕에만 까는 같은 편의 다른 판)을 쓰는 화면. 폭은 CSS 의 편마다 꼴(`@media (min-width: 761px)`)과
 // 같고, 세로로 긴 창(가로:세로 5:4 아래)과 아주 납작한 창(12:5 위)은 영상을 덮어 맞추면 비워 둔 자리가 화면 밖으로 잘려
-// 원래 판을 깐다.
+// 원래 판을 깐다. 통째로 맞추는 편(`FIT_LOOKS`)은 잘리지 않으니 납작한 창에도 커버 판을 깐다(`SPAN_QUERY`).
 const WIDE_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 12/5)";
 // 편마다 꼴이 서는 화면 — CSS 의 `@media (min-width: 761px)` 와 같다. 좁은 화면은 꼴과 상관없이 한 배치라 꼴을 걸지 않는다.
 const LOOK_QUERY = "(min-width: 761px)";
+// 칩 편의 부품 이름표가 다 들어오는 창(가로:세로 7:5 부터) — 그보다 좁으면 이름표가 창 끝에 걸려, 꼴은 그대로 두고 이름표 없는
+// 판(`plain`)을 깐다.
+const LABEL_QUERY = "(min-aspect-ratio: 7/5)";
+const LABEL_LOOKS = ["chip"];
+// 커버 판을 통째로 보이게 맞추는 편(펠트 — CSS `object-fit: contain`)의 꼴이 서는 창 — 그 판이 폭 1024px 아래로 줄지 않고(더
+// 작으면 크기가 고정된 커버 글자 · 단추가 편집기의 빈 미리보기 칸을 넘는다) 5:4 보다 세로로 길지 않은 창. 잘리지 않으니 아주
+// 납작한 창(12:5 위)에서도 선다. 커버 판은 그보다 넓게 — 761px 부터이고 5:4 보다 세로로 길지 않은 창(`SPAN_QUERY`) — 깔고,
+// 이 창이 아니면 꼴 없이(기본 배치) 덮어 맞춘다 — 원래 판 미리보기 칸의 큰 글자가 커버 타이틀과 겹치지 않게. 그때 판은 기본
+// 배치의 바탕일 뿐이라 잘려도 된다.
+const FIT_QUERY = "(min-width: 1024px) and (min-height: 576px) and (min-aspect-ratio: 5/4)";
+const SPAN_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4)";
+const FIT_LOOKS = ["felt"];
 // 편이 바뀌어 커버 꼴이 바뀔 때 커버가 옅어졌다가(`outMs`) 새 꼴로 다시 서는(`inMs`) 시간.
 const LOOK_SWAP = { outMs: 240, inMs: 520 };
 const EASE = "cubic-bezier(.6,0,0,1)";
@@ -998,7 +1016,7 @@ function scene(port, gridOf) {
     g.clearRect(0, 0, W, H);
     // 바탕 전체를 조금 가라앉힌다 — 꼴마다(`LOOK_DIM`), 꼴이 없거나 좁은 화면은 0.2. Summary 에서는 0.94 까지(밝은 펠트
     // 편은 판 · 화면 폭과 상관없이 0.97 — 영상 속 큰 글자가 차트 밑에 비쳤다).
-    const dim = Math.max(lookDim() * veil, (filmTone === "felt" ? 0.97 : 0.94) * clamp01((1 - look.fade) / 0.8));
+    const dim = Math.max(lookDim() * veil, (DEEP_TONES.includes(filmTone) ? 0.97 : 0.94) * clamp01((1 - look.fade) / 0.8));
     if (dim > 0.003) {
       g.fillStyle = rgba(surface, dim);
       g.fillRect(0, 0, W, H);
@@ -1008,8 +1026,19 @@ function scene(port, gridOf) {
 
   // 꼴마다 바탕 전체를 가라앉히는 몫. 펠트 · 픽셀은 커버 판(영상이 글자 자리를 비워 두고 둘레를 그린 판) 위에서만 걸려
   // 덮지 않는다 — 펠트의 밝은 미리보기 칸에는 먹색 글자, 픽셀의 어두운 왼쪽에는 밝은 글자가 선다. 저녁 바다는 조금 더.
-  const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0 };
+  const OPEN_LOOKS = ["felt", "pixel", "chip", "dots", "topo"];
+  // Summary 에서 더 짙게 덮는 편 — 바탕이 밝거나 영상 속 타이틀이 큰 편.
+  const DEEP_TONES = ["felt", "chip", "contour", "dots", "topo"];
+  const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0, chip: 0, contour: 0, dots: 0, topo: 0 };
+  // 꼴이 서지 않는 창(좁은 화면 · 세로로 긴 창)에서 글자 자리를 덮는 색 — 밝은 두 편(칩 · 지형)은 그 편의 밝은 바탕색, 망점은
+  // 그 편의 파랑이다. 어두운 바탕색으로 덮으면 밝은 영상이 잿빛으로 보였다. 나머지 편은 장면 바탕색. 글자색은 CSS 가
+  // `data-film` 으로 맞춘다.
+  const VEIL_TONE = { chip: [236, 239, 238], topo: [223, 234, 238], dots: [23, 49, 180] };
+  function veilTone() {
+    return Object.prototype.hasOwnProperty.call(VEIL_TONE, filmTone) ? VEIL_TONE[filmTone] : surface;
+  }
   function lookDim() {
+    if (!filmLook && veilTone() !== surface) return 0;
     return W > 760 && Object.prototype.hasOwnProperty.call(LOOK_DIM, filmLook) ? LOOK_DIM[filmLook] : 0.2;
   }
 
@@ -1017,10 +1046,13 @@ function scene(port, gridOf) {
   function drawFilmVeil() {
     if (veil <= 0.003) return;
     g.globalAlpha = veil;
-    if (W <= 760) narrowVeil();
-    else if (filmLook === "felt" || filmLook === "pixel") {
-      // 커버 판이 글자 자리를 비워 두고 둘레를 그렸다 — 그늘을 얹지 않는다.
-    } else if (filmLook === "dusk") duskVeil();
+    // 지형 편은 좁은 화면에서도 위쪽 안개에 글자가 서고(CSS) 아래 산이 그대로 보인다 — 덮지 않는다.
+    if (W <= 760) {
+      if (filmTone !== "topo") narrowVeil();
+    } else if (OPEN_LOOKS.includes(filmLook)) {
+      // 영상이 글자 자리를 비워 두고 둘레를 그렸다(타이틀까지 그린 편도 있다) — 그늘을 얹지 않는다.
+    } else if (filmLook === "contour") contourVeil();
+    else if (filmLook === "dusk") duskVeil();
     else if (filmLook === "night") nightVeil();
     else sideVeil();
     if (W <= 760 || filmLook === "night" || !filmLook) topVeil(filmLook === "night" ? 0.4 : 0.5);
@@ -1029,11 +1061,12 @@ function scene(port, gridOf) {
 
   // 좁은 화면 — 아래 절반을 거의 덮는다(글자 묶음이 아래에 있다).
   function narrowVeil() {
+    const tone = veilTone();
     const up = g.createLinearGradient(0, H, 0, 0);
-    up.addColorStop(0, rgba(surface, 0.96));
-    up.addColorStop(0.3, rgba(surface, 0.9));
-    up.addColorStop(0.5, rgba(surface, 0.76));
-    up.addColorStop(0.86, rgba(surface, 0));
+    up.addColorStop(0, rgba(tone, 0.96));
+    up.addColorStop(0.3, rgba(tone, 0.9));
+    up.addColorStop(0.5, rgba(tone, 0.76));
+    up.addColorStop(0.86, rgba(tone, 0));
     g.fillStyle = up;
     g.fillRect(0, 0, W, H);
   }
@@ -1041,33 +1074,35 @@ function scene(port, gridOf) {
   // 꼴 없음 — 글자 쪽 왼쪽 단(타이틀 끝 +24px 까지 거의 덮고 — 영상 속 자막이 글자 밑에 비치지 않게 — 그 뒤 화면 폭
   // 30% 에 걸쳐 걷힘) · 바닥(단추 줄) · 왼쪽 아래 모서리.
   function sideVeil() {
+    const tone = veilTone();
     const hold = Math.min(0.52, Math.max(0.3, (titleRight + 24) / W));
     const side = g.createLinearGradient(0, 0, W, 0);
-    side.addColorStop(0, rgba(surface, 0.94));
-    side.addColorStop(hold * 0.85, rgba(surface, 0.88));
-    side.addColorStop(hold + 0.06, rgba(surface, 0.66));
-    side.addColorStop(Math.min(0.97, hold + 0.36), rgba(surface, 0));
+    side.addColorStop(0, rgba(tone, 0.94));
+    side.addColorStop(hold * 0.85, rgba(tone, 0.88));
+    side.addColorStop(hold + 0.06, rgba(tone, 0.66));
+    side.addColorStop(Math.min(0.97, hold + 0.36), rgba(tone, 0));
     g.fillStyle = side;
     g.fillRect(0, 0, W, H);
     const foot = g.createLinearGradient(0, H, 0, H * 0.6);
-    foot.addColorStop(0, rgba(surface, 0.72));
-    foot.addColorStop(1, rgba(surface, 0));
+    foot.addColorStop(0, rgba(tone, 0.72));
+    foot.addColorStop(1, rgba(tone, 0));
     g.fillStyle = foot;
     g.fillRect(0, H * 0.6, W, H * 0.4);
     // 왼쪽 아래 모서리 — 단추 밑 영상 속 자막(밝은 큰 글자)이 비치지 않게 한 겹 더.
     const corner = g.createRadialGradient(0, H, 0, 0, H, W * 0.55);
-    corner.addColorStop(0, rgba(surface, 0.8));
-    corner.addColorStop(0.6, rgba(surface, 0.5));
-    corner.addColorStop(1, rgba(surface, 0));
+    corner.addColorStop(0, rgba(tone, 0.8));
+    corner.addColorStop(0.6, rgba(tone, 0.5));
+    corner.addColorStop(1, rgba(tone, 0));
     g.fillStyle = corner;
     g.fillRect(0, H * 0.3, W * 0.55, H * 0.7);
   }
 
   // 머리 줄(위 132px) — 심볼 · 단추 줄이 밝은 하늘에서도 읽히게.
   function topVeil(alpha) {
+    const tone = filmLook ? surface : veilTone();
     const top = g.createLinearGradient(0, 0, 0, 132);
-    top.addColorStop(0, rgba(surface, alpha));
-    top.addColorStop(1, rgba(surface, 0));
+    top.addColorStop(0, rgba(tone, alpha));
+    top.addColorStop(1, rgba(tone, 0));
     g.fillStyle = top;
     g.fillRect(0, 0, W, 132);
   }
@@ -1103,6 +1138,22 @@ function scene(port, gridOf) {
     foot.addColorStop(1, rgba(surface, 0));
     g.fillStyle = foot;
     g.fillRect(0, H * 0.5, W, H * 0.5);
+  }
+
+  // 윤곽(타이틀은 영상 속 두 빗면에) — 단계 · 단추 뒤만 둥글게 조금. 가운데는 영상 좌표 960 · 850, 반지름 640 · 260 이다. 밝은
+  // 장면의 바닥까지 덮으면 그을린 듯해, 화면 폭으로 덮지 않고 영상 속 몸통이 스스로 어둡다.
+  function contourVeil() {
+    const u = Math.max(W, (H * 16) / 9) / 1920;
+    g.save();
+    g.translate(W / 2, H / 2 + (850 - 540) * u);
+    g.scale(640 * u, 260 * u);
+    const pool = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    pool.addColorStop(0, rgba(surface, 0.5));
+    pool.addColorStop(0.6, rgba(surface, 0.4));
+    pool.addColorStop(1, rgba(surface, 0));
+    g.fillStyle = pool;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
   }
 
   // 밤 능선(땅에 선 줄) — 글자 줄이 서는 아래쪽 땅을 짙게, 오른쪽 위 단추 줄 자리를 조금.
@@ -2626,9 +2677,14 @@ function createOverlay(api, data, initial, syncToolbar) {
       video: String(item.video),
       poster: item.poster ? String(item.poster) : null,
       until: Number(item.until) > 0 ? Number(item.until) : 0,
+      start: Number(item.start) > 0 ? Number(item.start) : 0,
+      still: item.still ? String(item.still) : null,
       look: FILM_LOOKS.includes(item.look) ? item.look : "",
       cover: item.cover ? String(item.cover) : null,
       coverPoster: item.cover_poster ? String(item.cover_poster) : null,
+      coverStill: item.cover_still ? String(item.cover_still) : null,
+      plain: item.plain ? String(item.plain) : null,
+      plainPoster: item.plain_poster ? String(item.plain_poster) : null,
     }));
   const backdrop = $(".backdrop");
   const filmBar = $(".film");
@@ -3140,8 +3196,8 @@ function createOverlay(api, data, initial, syncToolbar) {
   let teaserOrigin = null;
   let teaserOpener = null;
 
-  // 무작위로 고르되, 둘 이상이면 바로 전 편은 뺀다 — 넘겨받은 편(`current`, 바탕이 다음 편으로 넘어갈 때)이 없으면
-  // 이 브라우저가 바로 전에 본 편(`LAST_CLIP_KEY`)이다. 저장소를 못 쓰면 그냥 무작위다.
+  // 처음 거는 편 — 무작위로 고르되, 둘 이상이면 바로 전 편은 뺀다. 넘겨받은 편(`current`, 받지 못한 편을 건너뛸
+  // 때)이 없으면 이 브라우저가 바로 전에 본 편(`LAST_CLIP_KEY`)이다. 저장소를 못 쓰면 그냥 무작위다.
   function pickClip(list, current) {
     if (!list.length) return null;
     let last = current || null;
@@ -3157,6 +3213,14 @@ function createOverlay(api, data, initial, syncToolbar) {
     return from[Math.floor(Math.random() * from.length)];
   }
 
+  // 「다음 영상」 · 로딩 중 한 편이 끝났을 때 — 목록 차례로 지금 편의 다음 편, 끝에서는 처음으로 돈다(2026-12-16 사용자
+  // 요청 — 처음 거는 편만 무작위). 지금 편이 목록에 없으면 첫 편이다.
+  function followingClip(list, current) {
+    if (!list.length) return null;
+    const at = list.findIndex((item) => item.video === current);
+    return list[(at + 1) % list.length];
+  }
+
   // 바탕에 건 편을 「봤다」 로 적는다 — 다음에 여는 탭은 이 편을 빼고 고른다.
   function rememberClip() {
     try {
@@ -3170,35 +3234,77 @@ function createOverlay(api, data, initial, syncToolbar) {
     return !!film && !filmFailed;
   }
 
-  // 한 편을 바탕에 건다. 첫 장면 그림이 먼저 서고 영상이 받히는 대로 이어진다.
+  // 한 편을 바탕에 건다. 첫 장면 그림이 먼저 서고 영상이 받히는 대로 이어진다 — 처음 도는 초(`start`)가 있는 편은 영상 정보가
+  // 오면 그 자리로 옮긴다(첫 장면 그림이 그 장면이다). 받기 전에 다른 편 · 판으로 바뀌면 옮기지 않는다.
   function loadFilm(next) {
     dropCutRestore();
     film = next;
-    const cover = coverFits(film);
-    setLook(lookFor(film, cover));
-    const poster = cover ? film.coverPoster : film.poster;
-    if (poster) backdrop.poster = poster;
+    setLook(lookFor(film, coverFits(film)));
+    const cut = cutFor(film);
+    if (cut.poster) backdrop.poster = cut.poster;
     else backdrop.removeAttribute("poster");
-    backdrop.src = cover ? film.cover : film.video;
+    backdrop.src = cut.src;
+    if (film.start) {
+      const mine = film;
+      backdrop.addEventListener(
+        "loadedmetadata",
+        () => {
+          if (film !== mine || backdrop.getAttribute("src") !== cut.src || backdrop.currentTime >= mine.start) return;
+          try {
+            backdrop.currentTime = mine.start;
+          } catch (error) {
+            // 자리를 못 옮기면 처음부터 돈다.
+          }
+        },
+        { once: true },
+      );
+    }
     rememberClip();
     syncFilm();
   }
 
-  // 커버 판을 깔 수 있나 — 그 편에 커버 판이 있고, 넓은 화면이고, 이 문서에서 받지 못한 적이 없다.
+  // 커버 판을 깔 수 있나 — 그 편에 커버 판이 있고, 넓은 화면(통째로 맞추는 편은 `SPAN_QUERY`)이고, 이 문서에서 받지 못한 적이 없다.
   const wide = typeof window.matchMedia === "function" ? window.matchMedia(WIDE_QUERY) : null;
   const lookWide = typeof window.matchMedia === "function" ? window.matchMedia(LOOK_QUERY) : null;
+  const labelWide = typeof window.matchMedia === "function" ? window.matchMedia(LABEL_QUERY) : null;
+  const fitWide = typeof window.matchMedia === "function" ? window.matchMedia(FIT_QUERY) : null;
+  const spanWide = typeof window.matchMedia === "function" ? window.matchMedia(SPAN_QUERY) : null;
   const coverBroken = new Set();
   function coverFits(item) {
-    return !!(item && item.cover && wide && wide.matches && !coverBroken.has(item.cover));
+    if (!item || !item.cover || coverBroken.has(item.cover)) return false;
+    if (FIT_LOOKS.includes(item.look)) return !!spanWide && spanWide.matches;
+    return !!(wide && wide.matches);
+  }
+  // 통째로 맞추는 편이 그 꼴로 서는 창인가(`FIT_QUERY`).
+  function fitsWhole(item) {
+    return FIT_LOOKS.includes(item.look) && !!fitWide && fitWide.matches;
   }
   function looksOn() {
     return !lookWide || lookWide.matches;
   }
 
-  // 그 편에 걸 꼴 — 좁은 화면은 꼴이 없고, 커버 판 위에서만 서는 꼴(펠트 · 픽셀)은 그 판이 깔릴 때만 건다.
+  // 그 편에 걸 꼴 — 좁은 화면은 꼴이 없고, 커버 판 위에서만 서는 꼴(펠트 · 픽셀)은 그 판이 깔릴 때만 건다. 통째로 맞추는 펠트는
+  // 판이 그 꼴을 담을 만큼 클 때만(`FIT_QUERY`).
   function lookFor(item, cover) {
     if (!item || !looksOn()) return "";
-    return COVER_LOOKS.includes(item.look) ? (cover ? item.look : "") : item.look;
+    if (COVER_LOOKS.includes(item.look)) {
+      if (!cover) return "";
+      return !FIT_LOOKS.includes(item.look) || fitsWhole(item) ? item.look : "";
+    }
+    if (WIDE_LOOKS.includes(item.look)) return wide && wide.matches ? item.look : "";
+    return item.look;
+  }
+
+  // 바탕에 깔 판(영상 · 첫 장면 그림) — 커버 판이 들면 커버 판, 글자 없는 판이 있는 편이 꼴 없이 서거나(커버 타이틀과 영상 속
+  // 글자가 겹치지 않게) 이름표가 들어오지 않는 창이면 글자 없는 판, 그 밖은 원래 판. 세 판은 시각이 같다. 동작 줄이기에서는 그
+  // 판의 정지 그림이 있으면 그것을 건다(첫 장면이 어두운 판 — 멈춰 두면 영상을 받지 못한 것처럼 보인다).
+  function cutFor(item) {
+    const cover = coverFits(item);
+    if (cover) return { src: item.cover, poster: (reduce && item.coverStill) || item.coverPoster };
+    const look = lookFor(item, cover);
+    const bare = !look || (LABEL_LOOKS.includes(look) && !!labelWide && !labelWide.matches);
+    if (item.plain && bare && !coverBroken.has(item.plain)) return { src: item.plain, poster: item.plainPoster };
+    return { src: item.video, poster: (reduce && item.still) || item.poster };
   }
 
   // 지금 편을 다른 판(커버 판 ↔ 원래 판)으로 갈아 끼우고 꼴을 맞춘다 — 화면이 761px · 가로세로 비를 넘나들 때, 커버 판을
@@ -3214,14 +3320,14 @@ function createOverlay(api, data, initial, syncToolbar) {
     const cover = coverFits(film);
     const look = lookFor(film, cover);
     if ((stage.dataset.look || "") !== look) setLook(look);
-    const want = cover ? film.cover : film.video;
+    const cut = cutFor(film);
+    const want = cut.src;
     if (backdrop.getAttribute("src") === want) return;
     const at = cutRestore ? cutRestore.at : backdrop.currentTime || 0;
     const playing = cutRestore ? cutRestore.playing : !backdrop.paused;
     dropCutRestore();
     const muted = backdrop.muted;
-    const poster = cover ? film.coverPoster : film.poster;
-    if (poster) backdrop.poster = poster;
+    if (cut.poster) backdrop.poster = cut.poster;
     else backdrop.removeAttribute("poster");
     backdrop.src = want;
     backdrop.muted = muted;
@@ -3230,7 +3336,8 @@ function createOverlay(api, data, initial, syncToolbar) {
       cutRestore = null;
       if (!pending || backdrop.getAttribute("src") !== pending.want) return;
       try {
-        backdrop.currentTime = Math.min(pending.at, Math.max(0, (backdrop.duration || pending.at) - 0.2));
+        const at = Math.max(pending.at, film.start || 0);
+        backdrop.currentTime = Math.min(at, Math.max(0, (backdrop.duration || at) - 0.2));
       } catch (error) {
         // 자리를 못 옮기면 처음부터 돈다.
       }
@@ -3251,9 +3358,15 @@ function createOverlay(api, data, initial, syncToolbar) {
     };
     watch(wide, true);
     watch(lookWide, true);
+    watch(labelWide, true);
+    watch(fitWide, true);
+    watch(spanWide, true);
     offWide = () => {
       watch(wide, false);
       watch(lookWide, false);
+      watch(labelWide, false);
+      watch(fitWide, false);
+      watch(spanWide, false);
     };
   }
 
@@ -3297,12 +3410,12 @@ function createOverlay(api, data, initial, syncToolbar) {
     if (!reduce) filmBar.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 520, easing: OUT });
   }
 
-  // 바탕을 다음 편으로 — 로딩 중 한 편이 끝났을 때(`filmReachedEnd`) · 「다음 영상」. 바로 전 편은 빼고 고르고, 켜 둔
-  // 소리는 잇는다.
+  // 바탕을 다음 편으로 — 로딩 중 한 편이 끝났을 때(`filmReachedEnd`) · 「다음 영상」. 목록 차례로 다음 편이고(점이 한 칸씩
+  // 옮겨 간다), 켜 둔 소리는 잇는다.
   function nextFilm() {
     if (!clipReady() || films.length < 2 || swapping) return;
     const audible = !backdrop.muted;
-    const next = pickClip(films, film.video);
+    const next = followingClip(films, film.video);
     const change = () => {
       loadFilm(next);
       backdrop.muted = !audible;
@@ -3354,6 +3467,9 @@ function createOverlay(api, data, initial, syncToolbar) {
   function setLook(look) {
     if (look) stage.dataset.look = look;
     else delete stage.dataset.look;
+    // 꼴이 서지 않는 창에서도 어느 편인지 — 좁은 화면에서 영상의 어느 쪽을 남길지(CSS `object-position`)에만 쓴다.
+    if (film && film.look) stage.dataset.film = film.look;
+    else delete stage.dataset.film;
     // `tone` 은 그 편의 꼴(배치와 상관없이) — Summary 가 밝은 펠트 편을 더 짙게 덮는다.
     sceneHandle.post({ type: "film", on: clipReady(), look: look || "", tone: film ? film.look : "" });
     remeasure();
@@ -3399,11 +3515,11 @@ function createOverlay(api, data, initial, syncToolbar) {
     repeatFilm();
   }
 
-  // 지금 편을 처음으로 되감는다 — 엔드 카드 앞에서 감으므로 맨 영상의 `loop` 를 쓰지 않는다. 편 · 판 · 꼴 · 소리는
-  // 그대로이고, 커버가 보일 때만 이어 돈다(틀 · Summary 에서는 돌아올 때 `resumeFilm`).
+  // 지금 편을 처음(처음 도는 초 `start`)으로 되감는다 — 엔드 카드 앞에서 감으므로 맨 영상의 `loop` 를 쓰지 않는다. 편 · 판 ·
+  // 꼴 · 소리는 그대로이고, 커버가 보일 때만 이어 돈다(틀 · Summary 에서는 돌아올 때 `resumeFilm`).
   function repeatFilm() {
     try {
-      backdrop.currentTime = 0;
+      backdrop.currentTime = (film && film.start) || 0;
     } catch (error) {
       // 자리를 못 옮기면(영상 정보를 받기 전) 그대로 둔다.
     }
@@ -3413,7 +3529,10 @@ function createOverlay(api, data, initial, syncToolbar) {
   // 바탕에서는 엔드 카드(앱 이름 · 심볼) 앞에서 끝난 것으로 본다 — 커버 타이틀이 같은 이름을 맡는다. 옮겨 가는
   // 동안(`busy` — Summary · Home · 틀 · 꼴 바꿈)에는 받지 않는다: 멈출 때 오는 timeupdate 가 떠나는 바탕을 다시
   // 돌리거나, 꼴을 바꾸는 중 나가는 편을 되감지 않게. 놓친 끝은 커버에서 다시 돌 때 다음 timeupdate 가 받는다.
+  // 끝이 처음으로 이어지는 편(`until` 0 — 2026-12-15 의 새 편 넷)은 되감지 않고 브라우저가 이어 돌린다 — 되감을 때의 끊김이
+  // 없다. 들어갈 수 있게 되기 전에는 다른 편처럼 끝에서 넘어간다.
   backdrop.addEventListener("timeupdate", () => {
+    backdrop.loop = !!film && !film.until && (canEnter() || films.length < 2);
     if (mode === "intro" && !busy && film && film.until && backdrop.currentTime >= film.until) filmReachedEnd();
   });
   backdrop.addEventListener("ended", () => {
@@ -3423,9 +3542,10 @@ function createOverlay(api, data, initial, syncToolbar) {
   // 받지 못한 편(파일이 없거나 형식)은 목록에서 빼고 다른 편을 건다. 하나도 못 받으면 바탕을 웨이퍼 맵으로 되돌리고
   // 단추 줄과 Introduce 를 걷는다 — 앱은 그대로다.
   backdrop.addEventListener("error", () => {
-    // 커버 판을 받지 못하면 같은 편의 원래 판으로 갈아 끼운다(그 편은 기본 배치) — 편을 빼지 않는다.
-    if (film && film.cover && backdrop.getAttribute("src") === film.cover) {
-      coverBroken.add(film.cover);
+    // 커버 판 · 글자 없는 판을 받지 못하면 같은 편의 원래 판으로 갈아 끼운다(그 편은 기본 배치) — 편을 빼지 않는다.
+    const src = backdrop.getAttribute("src");
+    if (film && src && (src === film.cover || src === film.plain)) {
+      coverBroken.add(src);
       swapCut();
       return;
     }
@@ -3442,6 +3562,7 @@ function createOverlay(api, data, initial, syncToolbar) {
     filmBar.hidden = true;
     sceneHandle.post({ type: "film", on: false, look: "", tone: "" });
     delete stage.dataset.look;
+    delete stage.dataset.film;
     introduceButton.title = text.introduce_failed || "";
     render();
   });
@@ -3485,6 +3606,8 @@ function createOverlay(api, data, initial, syncToolbar) {
       // 영상 정보를 받기 전이면 처음부터 본다.
     }
     deckVideo.muted = false;
+    // 끝이 처음으로 이어지는 편은 틀에서도 이어 돈다 — 멈춘 끝 장면이 남지 않게.
+    deckVideo.loop = !film.until;
     mode = "teaser";
     tip.style.opacity = "0";
     const box = origin.getBoundingClientRect();
@@ -3804,12 +3927,13 @@ function createOverlay(api, data, initial, syncToolbar) {
   // 펠트 커버 판에서는 영상 머리 줄이 앱 이름 · 심볼을 그린다(커버 머리 심볼은 감춘다). 타이틀은 그 영상 속 앱 이름 자리로
   // 들어가고, 커버 라벨은 그 자리에 겹쳐 튀어나오지 않는다 — Summary 가 조립될 때 심볼과 함께 떠오른다(`brandLate`).
   let brandLate = false;
+  // 펠트 커버 판은 통째로 보이게 가운데 맞춘다(CSS `object-fit: contain`) — 영상 머리 줄은 어느 창에서나 보인다.
   function feltMarkRect() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const fw = Math.max(w, (h * 16) / 9);
+    const fw = Math.min(w, (h * 16) / 9);
     const u = fw / 1920;
-    const fx = w - fw;
+    const fx = (w - fw) / 2;
     const fy = (h - (fw * 9) / 16) / 2;
     const box = { left: fx + 66 * u, top: fy + 16 * u, width: 180 * u, height: 36 * u };
     return box.left >= 0 && box.top >= 0 ? box : null;
@@ -3820,7 +3944,11 @@ function createOverlay(api, data, initial, syncToolbar) {
     const brand = $(".head > .brand");
     const H = TITLE_HANDOFF;
     const filmMark = stage.dataset.look === "felt" ? feltMarkRect() : null;
-    brandLate = !!filmMark;
+    // 타이틀을 영상이 그린 꼴 — 커버 타이틀은 감춰져 있어 날아갈 글자가 없다. 영상 속 타이틀은 바탕과 함께 가라앉고 머리 줄
+    // 라벨은 Summary 가 조립될 때 떠오른다(`brandLate`).
+    const inFilm = FILM_TITLE_LOOKS.includes(stage.dataset.look);
+    brandLate = !!filmMark || inFilm;
+    if (inFilm) return;
     if (reduce) {
       // 떠오르기 애니메이션(채움 both)이 투명도를 쥐고 있어 먼저 걷는다.
       cancelAll([title]);

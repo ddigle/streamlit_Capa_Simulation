@@ -23,19 +23,24 @@ HOME 첫 로딩은 몇 초가 걸린다. 그동안 빈 화면이 반쯤 그려�
   `INTRO_VIDEOS` 셋째 칸, 2026-12-04 사용자 요청) — 편이 바뀌면 커버가 잠깐 옅어졌다가 새 꼴로 다시
   선다. 펠트 · 픽셀은 같은 편의 커버 판(`INTRO_COVER_CUTS`, 2026-12-05 사용자 요청)이 커버 자리를
   비워 두고 둘레를 그려 글자가 영상의 한 부분처럼 선다 — 넓은 화면의 바탕에만 깔고 전체 화면 틀은
-  원래 판이다. 처음 고르는 편은 무작위이되 이 브라우저가 바로 전에 띄운 편(`localStorage`)은 빼고,
-  한 편이 엔드 카드(앱 이름 · 심볼 — 커버 타이틀이 같은 일을 한다) 앞에 닿으면 로딩 중에는 바로 전
-  편을 뺀 다른 편으로 넘어가고, 들어갈 수 있게 된 뒤(`Home` 이 켜진 뒤)에는 그 편을 처음부터 다시
-  돈다 — 다른 편은 `다음 영상` 으로 본다. 단추 줄(자리는 꼴마다)은 몇째 편인지(점) · `소리 켜기` ·
-  `다음 영상` · `크게 보기`이고, `크게 보기`(와 셋째 단추 `Introduce`)는 같은 오버레이 안 전체 화면
-  틀에 지금 편을 소리와 함께 끝까지 띄운다 — 누른 단추에서 원이 퍼지고, 머리 `←`·`Esc` 는 원이 그
-  단추로 접히며 커버로, `Home` 은 곧장 앱으로 간다. 커버를 떠나면(Home · Summary · 감춤) 멈추고
-  소리를 끈다 — 오버레이는 걷지 않고 감추므로 두면 앱 뒤에서 계속 돈다. Summary 에서는 바탕이 멈춘
-  채 무채색으로 가라앉고, 커버로 돌아오면 소리 없이 이어 돈다. 동작 줄이기를 켠 브라우저는 첫 장면
-  그림 한 장에서 기다리고, 영상을 하나도 받지 못하면 바탕은 웨이퍼 맵으로 돌아간다. 목록은 처음 뜰
-  때의 값(`videos` — 있는 파일의 정적 서빙 주소와 끝으로 보는 초)에 실려 로딩 내내 바탕에 선다. 운영
-  서버에서도 누구에게나 선다(2026-12-02 사용자 결정 — 2026-11-24 의 「개발자에게만」 을 거뒀다. 펠트
-  영상 속 앱 화면은 합성 표본 수치이고 영상 안에 그 표지가 늘 떠 있다).
+  원래 판이다. 펠트 커버 판은 꼴이 서는 창(폭 1024 · 높이 576px 이상)에서 잘리지 않게 통째로 보이고
+  남는 띠는 영상 가장자리 색으로 잇는다(2026-12-16 사용자 요청 — 편집기가 가장자리까지 차 있어 창
+  비율 따라 머리 줄 · 타임라인이 잘렸다). 첫 장면 그림은 바탕이 처음 도는 장면이다 — 검은 화면에서
+  밝아지며 여는 지평선 둘은 다 밝아진 장면부터 돈다(`INTRO_START_AT`). 처음 고르는 편은 무작위이되
+  이 브라우저가 바로 전에 띄운 편(`localStorage`)은 빼고, 한 편이 엔드 카드(앱 이름 · 심볼 — 커버
+  타이틀이 같은 일을 한다) 앞에 닿으면 로딩 중에는 목록 차례로 다음 편으로 넘어가고, 들어갈 수 있게
+  된 뒤(`Home` 이 켜진 뒤)에는 그 편을 처음부터 다시 돈다 — 다른 편은 `다음 영상` 으로 목록 차례대로
+  본다(끝에서는 처음으로, 2026-12-16 사용자 요청). 단추 줄(자리는 꼴마다)은 몇째 편인지(점) ·
+  `소리 켜기` · `다음 영상` · `크게 보기`이고, `크게 보기`(와 셋째 단추 `Introduce`)는 같은 오버레이
+  안 전체 화면 틀에 지금 편을 소리와 함께 끝까지 띄운다 — 누른 단추에서 원이 퍼지고, 머리 `←`·`Esc`
+  는 원이 그 단추로 접히며 커버로, `Home` 은 곧장 앱으로 간다. 커버를 떠나면(Home · Summary · 감춤)
+  멈추고 소리를 끈다 — 오버레이는 걷지 않고 감추므로 두면 앱 뒤에서 계속 돈다. Summary 에서는 바탕이
+  멈춘 채 무채색으로 가라앉고, 커버로 돌아오면 소리 없이 이어 돈다. 동작 줄이기를 켠 브라우저는 그림
+  한 장(첫 장면 그림 — 첫 장면이 어두운 픽셀은 따로 둔 정지 그림)에서 기다리고, 영상을 하나도 받지
+  못하면 바탕은 웨이퍼 맵으로 돌아간다. 목록은 처음 뜰 때의 값(`videos` — 있는 파일의 정적 서빙
+  주소와 끝으로 보는 초)에 실려 로딩 내내 바탕에 선다. 운영 서버에서도 누구에게나 선다(2026-12-02
+  사용자 결정 — 2026-11-24 의 「개발자에게만」 을 거뒀다. 펠트 영상 속 앱 화면은 합성 표본 수치이고
+  영상 안에 그 표지가 늘 떠 있다).
 
 원래 화면으로 들어간 뒤에는 사이드바 머리칸의 앱 이름 라벨(`S.PKG CAPA` / `AX Management` 두 줄 —
 `intro_summary.summary_label_script`)이 같은 요약을 다시 연다 — 화면이 그 라벨 속으로 접히며
@@ -143,22 +148,52 @@ INTRO_VIDEO_URL_PREFIX = "app/static/intro/"
 # `dusk` 는 화면 가득한 영상 가운데(지평선 위 타이틀 · 아래 단추), `night` 는 지평선 아래 땅에 선
 # 줄, `felt` 는 영상 속 편집기의 빈 미리보기 칸, `pixel` 은 영상 속 타이틀 화면의 왼쪽 빈자리. 좁은
 # 화면(760px 이하)은 꼴과 상관없이 한 배치다.
+#
+# 새 편 넷(2026-12-15 사용자 요청 「칩, 윤곽, 망점, Topographic 이렇게 4개 진행해보자」)은 엔드
+# 카드가 없고 끝이 처음으로 이어진다 — 초가 0 이면 끝까지 돌고, 들어갈 수 있게 된 뒤에는 이음매
+# 없이 이어 돈다. `chip` 은 왼쪽 밝은 면, `topo` 는 골짜기 위 안개에 먹색 타이틀이 서고, `contour` ·
+# `dots` 는 타이틀을 영상이 그려 커버는 단계 · 단추만 얹는다.
+LOOPS = 0.0
 INTRO_VIDEOS: tuple[tuple[str, float, str], ...] = (
     ("capa-launch", 34.0, "felt"),
     ("capa-fable-dusk", 13.1, "dusk"),
     ("capa-fable-night", 13.0, "night"),
     ("capa-pixel", 26.4, "pixel"),
+    ("capa-chip", LOOPS, "chip"),
+    ("capa-contour", LOOPS, "contour"),
+    ("capa-dots", LOOPS, "dots"),
+    ("capa-topo", LOOPS, "topo"),
 )
 # 커버 판 — 넓은 화면의 바탕에만 까는 같은 편의 다른 판(2026-12-05 사용자 요청 — 「인터페이스가 영상
 # 내 구성요소처럼 배치되서 어우러지게끔 영상부터 다시 제작」). 영상이 커버 글자 · 단추 자리를 비워
 # 두고 둘레를 그린다 — 펠트는 편집기의 미리보기 칸이 비고, 픽셀은 타이틀 화면의 왼쪽이 비고 오른쪽
 # 창에서 원래 장면이 돈다. 원래 판과 시각이 같아(같은 박자 · 같은 장면 시각) 전체 화면 틀(원래 판)과
 # 자리를 주고받는다. 좁은 화면 · 가로세로 5:4~12:5 밖의 창(`intro.js` `WIDE_QUERY`) · 커버 판을 받지
-# 못한 브라우저는 원래 판에 기본 배치(꼴 없음)로 선다. `<커버 판>.mp4` 와 `<커버 판>-poster.jpg` 한
+# 못한 브라우저는 원래 판에 기본 배치(꼴 없음)로 선다. 펠트 커버 판은 통째로 맞추므로 12:5 보다
+# 납작한 창에도 깔고, 판이 폭 1024px · 높이 576px 아래로 줄어드는 창(`FIT_QUERY` 밖)에서는 꼴 없이
+# 덮어 맞춘다(기본 배치의 바탕일 뿐이라 잘려도 된다). `<커버 판>.mp4` 와 `<커버 판>-poster.jpg` 한
 # 쌍이다.
 INTRO_COVER_CUTS: dict[str, str] = {
     "capa-launch": "capa-launch-cover",
     "capa-pixel": "capa-pixel-cover",
+}
+# 글자 없는 판 — 타이틀을 영상이 그리는 편(윤곽 · 망점, 2026-12-15 사용자 요청 「영상내의 텍스트를
+# S.PKG CAPA로 반영하여 영상화 타이틀 배너를 합쳐서」)과 부품 이름표가 있는 칩 편에 있다. 꼴이
+# 서지 않는 창(좁은 화면 · 가로세로 5:4~12:5 밖)에서는 커버가 타이틀을 글자로 세우므로 이 판을
+# 깐다 — 영상 속 글자와 겹치지 않게. 칩은 이름표가 창 끝에 걸리는 7:5 보다 좁은 창에서도 깐다.
+# 시각은 원래 판과 같다.
+INTRO_PLAIN_CUTS: dict[str, str] = {
+    "capa-chip": "capa-chip-plain",
+    "capa-contour": "capa-contour-plain",
+    "capa-dots": "capa-dots-plain",
+}
+# 바탕에서 처음 돌기 시작하는 초 — 검은 화면에서 밝아지며 여는 편(지평선 둘 — 0.23초)은 다 밝아진
+# 장면부터 돈다. 첫 장면 그림이 그 장면이라, 그림이 보이다 재생이 시작될 때 검게 꺼졌다 밝아지지
+# 않는다(2026-12-16 사용자 지적 「처음 시작할때 … 나타났다가 사라지는데」). 처음으로 되감을 때도 이
+# 초다. 전체 화면 틀(Introduce)은 처음부터 본다. 없는 편은 0초부터.
+INTRO_START_AT: dict[str, float] = {
+    "capa-fable-dusk": 8 / 30,
+    "capa-fable-night": 8 / 30,
 }
 INTRO_VIDEO_NAMES = tuple(name for name, _, _ in INTRO_VIDEOS)
 
@@ -173,20 +208,35 @@ def intro_poster_path(name: str) -> Path:
     return INTRO_VIDEO_DIR / f"{name}-poster.jpg"
 
 
+def intro_still_path(name: str) -> Path:
+    """동작 줄이기 정지 그림 자리 — 첫 장면이 어두워(픽셀 — 빈 웨이퍼부터 그린다) 멈춰 두면 영상을
+    받지 못한 것처럼 보이는 판만 둔다. 없으면 첫 장면 그림이 정지 그림이다."""
+    return INTRO_VIDEO_DIR / f"{name}-still.jpg"
+
+
 def intro_video_entry(name: str) -> dict[str, Any]:
     """입장 화면 JS 가 받는 한 편 — 정적 서빙 주소(영상 · 첫 장면 그림), 끝으로 보는 초, 커버 꼴,
-    있으면 커버 판(영상 · 첫 장면 그림)."""
+    처음 도는 초, 있으면 정지 그림과 커버 판 · 글자 없는 판(영상 · 첫 장면 그림 · 정지 그림)."""
     until, look = next((u, k) for n, u, k in INTRO_VIDEOS if n == name)
     entry: dict[str, Any] = {
         "video": f"{INTRO_VIDEO_URL_PREFIX}{name}.mp4",
         "poster": f"{INTRO_VIDEO_URL_PREFIX}{name}-poster.jpg",
         "until": until,
         "look": look,
+        "start": INTRO_START_AT.get(name, 0.0),
     }
+    if intro_still_path(name).is_file():
+        entry["still"] = f"{INTRO_VIDEO_URL_PREFIX}{name}-still.jpg"
     cut = INTRO_COVER_CUTS.get(name)
     if cut and intro_video_path(cut).is_file():
         entry["cover"] = f"{INTRO_VIDEO_URL_PREFIX}{cut}.mp4"
         entry["cover_poster"] = f"{INTRO_VIDEO_URL_PREFIX}{cut}-poster.jpg"
+        if intro_still_path(cut).is_file():
+            entry["cover_still"] = f"{INTRO_VIDEO_URL_PREFIX}{cut}-still.jpg"
+    plain = INTRO_PLAIN_CUTS.get(name)
+    if plain and intro_video_path(plain).is_file():
+        entry["plain"] = f"{INTRO_VIDEO_URL_PREFIX}{plain}.mp4"
+        entry["plain_poster"] = f"{INTRO_VIDEO_URL_PREFIX}{plain}-poster.jpg"
     return entry
 
 
