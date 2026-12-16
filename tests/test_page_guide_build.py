@@ -50,7 +50,7 @@ VIEWPORT = (1440, 900)
 SKELETON = core.load_skeleton()
 # 리뷰 한 줄 · 기준 줄의 뼈대 판(`lob@1108` 꼴) — 원고 판을 올려도 시험 글을 고치지 않는다.
 VERSION = core.compact_version(SKELETON.version)
-INTERNAL_FIRST_PASS = 18
+INTERNAL_FIRST_PASS = 19
 DATE = "2026-10-22"
 
 
@@ -703,9 +703,9 @@ def test_a_new_session_replays_the_chain_when_the_previous_state_is_not_the_pare
     camera = FakeCamera(tmp_path)
     _run(camera)
 
-    # 첫 세션 + 04 · 05 · 06 · 07 · 08 · 15 · 19 앞(19 는 팝업이 뜬 17 이 아니라 16 에서
+    # 첫 세션 + 04 · 05 · 05b · 06 · 07 · 08 · 15 · 19 앞(19 는 팝업이 뜬 17 이 아니라 16 에서
     # 잇는다)
-    assert camera.calls.count("session") == 8
+    assert camera.calls.count("session") == 9
     first_08 = camera.calls.index("shot:08_ref_avail")
     session = max(i for i, call in enumerate(camera.calls[:first_08]) if call == "session")
     assert camera.calls[session + 1 : first_08] == [
@@ -2244,12 +2244,12 @@ def test_accept_keeps_the_old_record_of_a_place_not_compared_this_time(
     before = desk.baseline()["places"]["step:gap.gap_on"]
     examples = core.load_shots(example_dir / core.EXAMPLE_DIR)
     shots = core.load_shots(desk.work)
-    examples.states["05_lobcond_open"] = dataclasses.replace(
-        shots.states["05_lobcond_open"], substitute=False
+    examples.states["05b_lob_diff"] = dataclasses.replace(
+        shots.states["05b_lob_diff"], substitute=False
     )
     monkeypatch.setattr(core, "load_examples", lambda _skeleton: examples)
-    shots.states["05_lobcond_open"] = core.ShotState(
-        "05_lobcond_open", None, {}, failed="05_lobcond_open.ops.0 click CaptureError"
+    shots.states["05b_lob_diff"] = core.ShotState(
+        "05b_lob_diff", None, {}, failed="05b_lob_diff.ops.0 click CaptureError"
     )
     core.save_shots(shots, desk.work)
 

@@ -66,6 +66,7 @@ INTERNAL_FIRST_PASS = frozenset(
         "03b_process_detail_lower",
         "04_procfilter_open",
         "05_lobcond_open",
+        "05b_lob_diff",
         "06_home_pref",
         "07_sidebar_static_open",
         "08_ref_avail",
