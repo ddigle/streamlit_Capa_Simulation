@@ -31,15 +31,17 @@ WEB_HELPERS_JS: Final = (
 LOGIN_JS: Final = "!!document.querySelector('[data-key=dev_login_enter]')"
 TOAST_TIMEOUT_SECONDS: Final = 30.0
 SPACE_VIEW_PATTERN: Final = "**/views/space-status*"
+SPACE_CARD_PATH: Final = ("data", "screen", "card")
 
 
 def without_developer_choices(body: Any) -> Any:
-    """Space 현황 답에서 개발자에게만 서는 색 기준 묶음(`card.live`)을 걷는다 — 볼 수 없는 사람이
-    받는 답과 같은 꼴이다."""
-    data = body.get("data") if isinstance(body, dict) else None
-    card = data.get("card") if isinstance(data, dict) else None
-    if isinstance(card, dict) and card.get("live") is not None:
-        card["live"] = None
+    """Space 현황 답에서 개발자에게만 서는 색 기준 묶음(`screen.card.live`)을 걷는다 — 볼 수 없는
+    사람이 받는 답과 같은 꼴이다."""
+    node: Any = body
+    for name in SPACE_CARD_PATH:
+        node = node.get(name) if isinstance(node, dict) else None
+    if isinstance(node, dict) and node.get("live") is not None:
+        node["live"] = None
     return body
 
 

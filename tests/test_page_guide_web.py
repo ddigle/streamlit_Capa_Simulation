@@ -138,21 +138,3 @@ def test_the_shot_waits_until_the_toasts_are_gone(monkeypatch: pytest.MonkeyPatc
     with pytest.raises(capture.CaptureError):
         camera.mask()
     assert not any("hideAll" in expression for expression in page.seen)
-
-
-def test_the_guide_never_shows_the_choices_only_developers_see() -> None:
-    """가이드는 모든 사람이 본다 — 운영 서버에서 개발자에게만 서는 색 기준 묶음을 답에서 걷는다.
-    걷는 자리 이름은 서버가 짓는 카드와 같아야 한다."""
-    from capa_simulation.api import space_status
-
-    source = Path(space_status.__file__).read_text(encoding="utf-8")
-    assert '"live": space_live.card_parts(context)' in source and '"card": card(context)' in source
-    assert 'Route("/views/space-status"' in source
-
-    body = {"data": {"card": {"options": ["공정구분"], "live": {"options": ["설비 상태"]}}}}
-    assert capture_web.without_developer_choices(body) == {
-        "data": {"card": {"options": ["공정구분"], "live": None}}
-    }
-    others: tuple[Any, ...] = ({"data": {"card": None}}, {"error": "x"}, [])
-    for other in others:
-        assert capture_web.without_developer_choices(other) == other

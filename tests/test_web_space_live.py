@@ -16,6 +16,7 @@ from __future__ import annotations
 import ast
 import json
 import re
+import sys
 from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
@@ -159,6 +160,24 @@ def test_the_two_bases_stand_apart_from_the_shared_options(fleet: Path) -> None:
     (radio, *_groups) = answer["blocks"]["space_status/card"]
     assert radio[-len(COLOR_BASES) :] == list(COLOR_BASES)
     assert not any(basis in json.dumps(radio, ensure_ascii=False) for basis in LIVE_BASES)
+
+
+def test_the_guide_camera_drops_the_bases_only_developers_see(
+    fleet: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """따라하기 가이드는 모든 사람이 본다 — 촬영기가 이 창구의 실제 답에서 새 기준 둘만 걷고
+    나머지는 그대로 둔다(확인용 서버는 운영이 아니라 둘을 세운다)."""
+    monkeypatch.syspath_prepend(str(PROJECT_ROOT / "scripts"))
+    monkeypatch.delitem(sys.modules, "page_guide_capture_web", raising=False)
+    from page_guide_capture_web import without_developer_choices
+
+    body = {"data": _data(_api(fleet), "/views/space-status")}
+    rest = json.loads(json.dumps(body))
+    rest["data"]["screen"]["card"]["live"] = None
+    assert body["data"]["screen"]["card"]["live"] is not None
+    assert without_developer_choices(body) == rest
+    for other in ({"data": None}, {"error": "x"}):
+        assert without_developer_choices(dict(other)) == other
 
 
 @pytest.mark.parametrize(
