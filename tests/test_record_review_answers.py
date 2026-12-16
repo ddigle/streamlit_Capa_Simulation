@@ -9,6 +9,8 @@
   견주고 그것도 없으면 적지 않음.
 - 접힌 줄(`8장 =<stamp> 키 …` · `키 =<stamp>`)은 가리킨 판 값으로 채우고(stamp 없는 `키 =` 는
   바로 앞 판), 못 채우면 「못 가름」.
+- 그 판의 등록부(태그 `deploy/<stamp>`)가 묻지 않은 항목은 줄이 있어도 적지 않고, 태그가 없으면
+  모두 견준 것을 알린다.
 - 적는 것은 stamp · same 뿐이고 같은 stamp 는 갈아 쓰며 끝 `same_in_a_row` 개만 남긴다.
 - 세 번 이어 「같음」 이면 고르는 스크립트가 닫을 후보로 띄우고, `--keep` 뒤로는 다시 센다.
 """
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -169,6 +172,44 @@ def test_record_marks_same_and_different_without_values() -> None:
     assert "0.10%" not in text and "판 8" not in text and "모두정상" not in text
 
 
+def test_items_the_version_did_not_ask_get_no_mark() -> None:
+    """한 줄에 여러 항목이 실린다(`7-8`) — 그 판이 나간 뒤 세운 항목과 그때는 다른 줄을 가리키던
+    항목은 줄이 있어도 답이 아니다(묻지 않은 답이 연속 셈에 들면 닫을 후보가 헛선다)."""
+    registry = _registry()
+    asked = {item["id"]: recorder.item_lines(item) for item in registry["items"]}
+    registry["items"].append(_item("demo-later", "open", ["count:later"], "새 항목"))
+    asked["demo-count"] = set()
+    first, second = recorder.parse_summary(FIRST), recorder.parse_summary(SECOND)
+    report = recorder.record(registry, S2, second, first, (), asked)
+    assert not {"demo-later", "demo-count"} & set(_answers(registry))
+    assert report.unasked == 2
+    assert report.line().endswith("못 가름 0 · 그 판이 묻지 않음 2")
+    assert _answers(registry)["demo-open"] == [{"stamp": S2, "same": True}]
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def test_the_asked_lines_come_from_the_registry_at_the_deploy_tag(tmp_path: Path) -> None:
+    assert recorder.asked_lines(S2, tmp_path) is None
+    _git(tmp_path, "init", "-q")
+    for key, value in (("user.email", "demo@example.invalid"), ("user.name", "demo")):
+        _git(tmp_path, "config", key, value)
+    _git(tmp_path, "config", "commit.gpgsign", "false")
+    path = tmp_path / picker.REGISTRY
+    path.parent.mkdir(parents=True)
+    recorder.write_registry(path, _registry())
+    _git(tmp_path, "add", picker.REGISTRY.as_posix())
+    _git(tmp_path, "commit", "-q", "-m", "견본")
+    assert recorder.asked_lines(S2, tmp_path) is None
+    _git(tmp_path, "tag", f"deploy/{S2}")
+    recorder.write_registry(path, {"items": []})
+    asked = recorder.asked_lines(S2, tmp_path)
+    assert asked is not None
+    assert (asked["demo-count"], asked["demo-step"]) == ({"7-8"}, set())
+
+
 def test_folds_fill_from_the_pointed_summary_or_stay_unresolved() -> None:
     first, second, third = map(recorder.parse_summary, (FIRST, SECOND, THIRD))
     registry = _registry()
@@ -292,7 +333,9 @@ def test_main_records_keeps_and_refuses_bad_arguments(
     assert recorder.main([*record, "--stamp", S2, "--keep", "demo-none"]) == 2
     assert files["registry"].read_text(encoding="utf-8") == before
     assert recorder.main([*record, "--stamp", S2]) == 0
-    assert capsys.readouterr().out.startswith("답 표지 6(같음 5 · 다름 1)")
+    out = capsys.readouterr().out
+    assert out.startswith("답 표지 6(같음 5 · 다름 1)")
+    assert f"태그 deploy/{S2} 의 등록부를 읽지 못했다" in out
     written = json.loads(files["registry"].read_text(encoding="utf-8"))
     assert _answers(written)["demo-verdict"] == [{"stamp": S2, "same": True}]
     assert recorder.main([*base, "--keep", "demo-verdict"]) == 0
