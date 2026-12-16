@@ -144,7 +144,7 @@ SPOT_MIN: Final = (360, 150)
 SPOT_WIDTH: Final = 720
 
 # 사내판이 대신 끼우는 합성 예시 그림(배율 그대로 저장 — 사내 조립이 다시 자른다).
-EXAMPLE_QUALITY: Final = 88
+EXAMPLE_QUALITY: Final = 84
 
 DATA_SLOT: Final = "/*__DATA__*/null"
 SHOTS_FILE: Final = "shots.json"
