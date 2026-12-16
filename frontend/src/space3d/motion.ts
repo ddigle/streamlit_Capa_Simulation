@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 걷기의 움직임 · 시선 순수 함수 — 눌린 키를 움직임으로 바꾸고, 몸 원의 부딪힘 · 미끄러짐 · 도면 묶음, 시선이 향한 설비, 들어선 통로를 고른다.
+// Purpose: 3D 보기 걷기의 움직임 · 시선 순수 함수 — 눌린 키를 움직임으로 바꾸고, 몸 원의 부딪힘 · 미끄러짐 · 도면 묶음, 시선이 향한 설비, 겉면의 점이 보이는지, 들어선 통로를 낸다.
 // 방향 규약(그리는 쪽 renderer.ts 도 같은 식 — lookDirection 을 그대로 쓰면 된다): 도면에서 앞 = (cos yaw, sin yaw), 오른쪽 =
 // (−sin yaw, cos yaw). yaw 0 이면 앞이 +x, 오른쪽이 +y(도면 아래)이고 오른쪽으로 돌면 yaw 가 는다. 3D(X = x, Y 위, Z = y)에서
 // 눈길은 (cos yaw · cos pitch, sin pitch, sin yaw · cos pitch) 이고 화면 오른쪽은 (−sin yaw, 0, cos yaw) 다. yaw 는 [−π, π) 로 감는다.
