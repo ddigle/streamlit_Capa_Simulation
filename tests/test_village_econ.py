@@ -53,9 +53,13 @@ _RULES = (
 run(async () => {
   const E = await import(input.urls.econ), B = await import(input.urls.base);
   const Save = await import(input.urls.save);
+  const Look = await import(input.urls.look), Pet = await import(input.urls.pet);
   const V = input.v, DAY = 1000, realNow = Date.now;
   const out = {
-    table: E.ECON, edge: input.edges.map(([a, b]) => [B.realDay(a), B.realDay(b)]),
+    table: E.ECON,
+    wear: Object.values(Look.WEAR).flat().filter((w) => !w.free).map((w) => w.id),
+    pet_wear: Pet.PWEAR.map((w) => w.id),
+    edge: input.edges.map(([a, b]) => [B.realDay(a), B.realDay(b)]),
     stamp_pay: V.stamp_pay.map((_, i) => E.stampPay(i + 1)),
     gain: V.gain.map((c) => E.gain(c.coins, c.n)),
     fix_att: V.fix_att.map((c) => E.fixAtt(c.raw, DAY)),
@@ -152,7 +156,13 @@ def _ms(text: str) -> int:
 @pytest.fixture(scope="module")
 def rules() -> dict[str, Any]:
     data = {
-        "urls": _urls(econ="rules/econ.js", base="base.js", save="rules/save.js"),
+        "urls": _urls(
+            econ="rules/econ.js",
+            base="base.js",
+            save="rules/save.js",
+            look="rules/look.js",
+            pet="rules/pet.js",
+        ),
         "v": VECTORS,
         "edges": [[_ms(case["a"]), _ms(case["b"])] for case in VECTORS["day_edge"]],
         "noon": NOON,
@@ -179,6 +189,20 @@ def test_the_value_table_is_one_place(rules: dict[str, Any]) -> None:
     assert set(rules["table"]["win"]) - {"day"} == set(games.GAMES)
     assert rules["stamp_pay"] == VECTORS["stamp_pay"]
     assert sum(VECTORS["stamp_pay"][:10]) == 1300
+
+
+def test_every_thing_for_sale_has_a_price(rules: dict[str, Any]) -> None:
+    """값의 열쇠는 입는 것 표의 id 와 하나도 빠짐 · 남음 없이 같고, 값은 모두 0 보다 크다."""
+    table = rules["table"]
+    assert list(table["wear"]) == rules["wear"]
+    assert list(table["petWear"]) == rules["pet_wear"]
+    assert len({*table["wear"], *table["petWear"]}) == 24 + 12
+    assert sum(table["wear"].values()) == 70400
+    assert sum(table["petWear"].values()) == 5700
+    assert sum(table["stage"]["farm"] + table["stage"]["house"]) == 26500
+    assert len(table["goods"]) == 3
+    paid = [*table["wear"].values(), *table["petWear"].values(), *table["herd"].values()]
+    assert min(paid + table["goods"] + [table["feed"]]) > 0
 
 
 def test_the_real_day_turns_at_korean_midnight(rules: dict[str, Any]) -> None:

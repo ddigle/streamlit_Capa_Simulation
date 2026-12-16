@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판(놀이 판과 한 번에 하나) · 사람 카드 · 도구 띠 · 창의 틀(열기 · 닫기 · 초점)과 게시판 · 도움말 창을 맡는다.
+// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판(놀이 판과 한 번에 하나) · 사람 카드 · 도구 띠 · 창의 틀(열기 · 닫기 · 초점 · 갈래 줄)과 게시판 · 도움말 창을 맡는다.
 import { $, clamp, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
 import { ART, BRIDGE, NET, S, TOOLS, cv, V, UI, store } from './state.js';
 import { sceneLabelOf, everyoneHere, goToPeer, visitFarm, visitHouse, refreshMail } from './scenes.js';
@@ -12,8 +12,8 @@ import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { lookShirt } from './rules/look.js';
 import { stampInit, stampBoard } from './feats/stamp.js';
-import './feats/shop.js';
-import './feats/wardrobe.js';
+import { shopInit } from './feats/shop.js';
+import { wardrobeInit } from './feats/wardrobe.js';
 
 // ---- 화면 둘레: 머리 띠 · 알림 · 대화 · 도구 · 창 ------------------------------------
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -235,6 +235,23 @@ UI.trapTab = (ev) => {
   else if (ev.shiftKey && a === first) { ev.preventDefault(); last.focus(); }
   else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus(); }
 };
+// 창의 갈래 — list 가 하나면 줄 없이 host 를 그대로 채우고, 둘부터는 단추 줄(.<cls>-tabs)과 고른 갈래가 서는 칸(.<cls>-box)을 둔다. tab 은 처음 펼 갈래의 id(없으면 첫 갈래).
+// 돌려주는 함수는 지금 갈래를 비우고 다시 채운다 — 그 안에 있던 초점은 같은 차례의 단추로(꺼졌거나 없으면 닫기 단추로) 돌아간다
+export function tabbed(host, cls, list, tab, fill) {
+  let cur = list.find((t) => t.id === tab) || list[0], box = host; const many = list.length > 1, keep = many ? 0 : host.childNodes.length;
+  const again = () => {
+    const at = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+    while (box.childNodes.length > keep) box.lastChild.remove();
+    fill(cur, box); if (at < 0) return;
+    const b = box.querySelectorAll('button')[at]; (b && !b.disabled ? b : $('#card .x')).focus({ preventScroll: true });
+  };
+  if (many) {
+    const row = el('div', 'tabs ' + cls + '-tabs'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', '갈래'); box = el('div', cls + '-box');
+    const bs = list.map((t) => btn(t.n, 'ghost', () => { cur = t; mark(); again(); })), mark = () => bs.forEach((b, i) => { b.classList.toggle('on', list[i] === cur); b.setAttribute('aria-pressed', String(list[i] === cur)); });
+    row.append(...bs); mark(); host.append(row, box);
+  }
+  again(); return again;
+}
 UI.board = () => UI.open('마을 게시판', (card) => {
   stampBoard(card);
   card.append(el('h3', null, '날씨'));
@@ -291,6 +308,8 @@ UI.init = () => {
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; sendSay(); inp.focus({ preventScroll: true });
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
+  shopInit();
+  wardrobeInit();
   dmInit();
   playInit();
   UI.hotbar(); UI.emotes(); UI.net(); UI.hud();

@@ -1,11 +1,19 @@
 // Purpose: 동전 규칙 — 값 표(ECON) · 동전 더하기 · 이긴 보상(하루 합 · 보상 번호 하나에 한 번) · 놀이 전적 · 출석 도장(액수 · 하루 한 번)과 그 저장 칸(win · gs · att)을 하나씩 다시 맞추기(순수 — 날은 부르는 쪽이 today() 로 준다).
 
 // 값은 이 표 한 곳 — 화면은 여기서 읽어 적는다. max 동전 상한 · win 놀이마다 이긴 보상(om 오목 · sh 신발 · rp 가위바위보 · ho 홀짝)과 하루 합 ·
-// stamp 도장판 칸 수와 액수(보통 · 다섯째 · 열째)
+// stamp 도장판 칸 수와 액수(보통 · 다섯째 · 열째) · wear 사서 입는 것(열쇠는 rules/look.js WEAR 의 id) · stage 넓히기(0 → 1 · 1 → 2단계) · herd 새끼 한 마리와 첫 마리에
+// 얹는 우리 · goods 생산품을 파는 값(rules/herd.js KINDS 의 차례 — 달걀 · 양털 · 우유) · feed 먹이 한 끼 · petWear 강아지 고양이 옷(열쇠는 rules/pet.js PWEAR 의 id).
+// 씨앗 · 가구 · 농장 물건 · 칸 꾸밈의 값은 제 표(rules/farm.js · house.js · decor.js)에 있다
 export const ECON = {
   max: 999999,
   win: { om: 60, sh: 40, rp: 20, ho: 20, day: 200 },
   stamp: { card: 10, pay: 100, five: 200, ten: 300 },
+  wear: { hat_ribbon: 300, hat_flower: 300, hat_straw: 500, hat_wool: 500, hat_chef: 800, hat_crown: 1500, item_blush: 300, item_glasses: 500, item_scarf: 500, item_shades: 700,
+    head_bear: 2000, head_cat: 2000, head_dog: 2000, head_rabbit: 2500, head_chick: 2500, head_frog: 2500, head_panda: 3000, head_fox: 3000,
+    suit_bear: 6000, suit_rabbit: 7000, suit_cat: 7000, suit_penguin: 8000, suit_sheep: 8000, suit_dino: 9000 },
+  stage: { farm: [4000, 10000], house: [3500, 9000] },
+  herd: { hen: 400, sheep: 700, cow: 1000, coop: 200, barn: 400 }, goods: [25, 90, 60], feed: 4,
+  petWear: { pet_h_ribbon: 200, pet_h_straw: 400, pet_h_wool: 400, pet_h_crown: 1200, pet_n_bell: 150, pet_n_bandana: 200, pet_n_bow: 250, pet_n_scarf: 300, pet_c_stripe: 500, pet_c_knit: 600, pet_c_rain: 700, pet_c_cape: 800 },
 };
 const GAMES = ['om', 'rp', 'ho', 'sh'], ENDS = ['win', 'lose', 'draw'];
 const COUNT_MAX = 99999, IDS_KEEP = 30;
