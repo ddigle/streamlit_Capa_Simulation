@@ -150,7 +150,10 @@ _HINT = r"""
   S.dirty = false; S.hand = false;
   start(); run(3);
   const after = sys.length; run(30);
-  return { sys, again: sys.length - after, hi: S.save.pet ? S.save.pet.hi : null,
+  const hi = S.save.pet ? S.save.pet.hi : null;
+  // 다른 창의 판(안내 표가 아직 안 실린)을 받음 — 이 화면에서 적었으면 표를 다시 세운다
+  delete S.save.pet; St.tellAll('taken'); run(3);
+  return { sys, again: sys.length - after, hi, retaken: S.save.pet ? S.save.pet.hi : null,
     dirty: !!S.dirty, hand: !!S.hand };
 """
 
@@ -304,11 +307,13 @@ def test_pressing_a_neighbours_pet_opens_the_pet_card(card: Any) -> None:
 )
 def test_the_adopt_hint_is_told_once_without_a_save_mark(pet: Any, told: int) -> None:
     """데려온 적 없고 안내도 안 한 사람에게만 한 번, 대화창에만(화면 읽기 자리는 출석 도장 알림
-    몫) — 적었다는 것은 저장에 두되 저장 표시는 하지 않는다(손대기 전에는 쓰지 않는다)."""
+    몫) — 적었다는 것은 저장에 두되 저장 표시는 하지 않는다(손대기 전에는 쓰지 않는다).
+    다른 창의 판을 받아도 이 화면에서 적었으면 표를 다시 세운다."""
     got = _play(_HINT, "village pet hint", pet=pet)
     assert got["sys"] == [["강아지나 고양이를 데려올 수 있어요 — 내 모습 → 반려", True]] * told
     assert got["again"] == 0
     assert got["dirty"] is False and got["hand"] is False
+    assert got["retaken"] == (1 if told else None)
     if told:
         assert got["hi"] == 1
 

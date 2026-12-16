@@ -58,13 +58,15 @@ function stepOne(k, code, o, t, dt, now) {
 }
 // 동물을 데려온 적 없는 사람에게 대화창에 한 번 적는 줄 — 켠 뒤 첫 프레임(들어올 때의 알림 줄 뒤)에. 화면 읽기 자리는 출석 도장 알림 몫이라 대화창에만
 const HINT = '강아지나 고양이를 데려올 수 있어요 — 내 모습 → 반려';
-let hint = false;
+let hint = false, told = false;
 // 데려오기 문이 열렸고 두 칸이 다 비었고 아직 안 적었으면 — 적었다(hi)는 저장에만 두고 저장 표시는 안 한다(손대기 전에는 쓰지 않는다 · 다음 저장에 실린다)
 function hintOnce() {
   const pet = S.save && S.save.pet;
   if (!OPEN.pet || !S.save || (pet && (pet.hi || pet.a.some((x) => x)))) return;
-  UI.sys(HINT, true); if (!S.save.pet) S.save.pet = newPet(); S.save.pet.hi = 1;
+  UI.sys(HINT, true); told = true; markHi();
 }
+// 적었다는 표 — 다른 판을 받아 갈아 끼워도 이 화면에서 적었으면 다시 세운다(다음에 또 뜨지 않게)
+function markHi() { if (!S.save.pet) S.save.pet = newPet(); S.save.pet.hi = 1; }
 // 프레임마다 — 굽기 몫을 다시 채우고, 이 장면의 나와 이웃의 동물을 한 걸음씩. 장면을 떠난 사람의 동물은 버린다(돌아오면 곁에 새로 선다)
 function frame(dt, now) {
   if (hint) { hint = false; hintOnce(); }
@@ -220,6 +222,6 @@ export function petInit() {
     // 장면을 옮긴 때 — 앞 장면의 동물과 하트를 비운다. 내 새 자리를 알아야 놓으므로 다음 프레임에 곁에 새로 선다
     came: () => { PETS.clear(); shown.clear(); },
     // 다른 판을 받은 때 — 글을 새 판에서 다시 짓고 내 동물은 곁에 새로 놓는다. 띄워 둔 동물 카드는 닫는다(옛 판의 이름 · 날)
-    taken: () => { mine = myCode(); PETS.delete('me'); UI.petCardShut(); },
+    taken: () => { mine = myCode(); PETS.delete('me'); UI.petCardShut(); if (told && S.save) markHi(); },
   });
 }
