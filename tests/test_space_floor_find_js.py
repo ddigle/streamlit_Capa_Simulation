@@ -15,6 +15,7 @@ CI 에서는 실패). 칸 자리 · 확대 · 움직임은 브라우저로 본�
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from space_editor_js import JS, between
@@ -153,6 +154,81 @@ def test_the_found_unit_gets_one_look_after_the_view_has_moved() -> None:
     ring = _js_decl("function attractRing(item) {")
     assert "overlay.querySelector('.sle-group-box')" in ring and "'.sle-rect'" in ring
     assert "attractTo([ring.getBoundingClientRect()], 'pick')" in ring
+
+
+_FOCUS_RUNNER = """
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+process.stdout.write(JSON.stringify(input.cases.map((c) => {
+  const sent = []
+  const { VIEW = true, FLOOR_FIND = true, FAB = false } = c
+  const data = { focus: null }
+  const units = new Map(c.here.map((id) => [id, { id }]))
+  const groups = new Map(c.here.map((id) => [id, {
+    __visible: !(c.hidden || []).includes(id),
+    querySelector: () => ({ getBoundingClientRect: () => ({}) }),
+  }]))
+  const S = {
+    epoch: 'e1', items: units, groups, focusSeen: new Set(), covered: new Set(), sheetWin: null,
+  }
+  const isUnit = () => true
+  const onCanvas = () => true
+  const expanded = (list) => list
+  const bbox = (list) => list
+  const LIST_ROW_ZOOM = 3
+  const sheetBox = null
+  const stage = null
+  const select = (id) => sent.push(['select', id])
+  const zoomToBox = () => sent.push(['zoom'])
+  const panBy = () => sent.push(['pan'])
+  const unitsPerPx = () => 1
+  const clearOfSheet = () => null
+  const attractRing = (item) => sent.push(['ring', item.id])
+  const setTriggerValue = (name, value) => sent.push([name, value.id])
+  const queueMicrotask = (run) => run()
+  __DECLS__
+  for (const focus of c.focuses) applyFocus(focus)
+  return sent
+})))
+"""
+
+
+def _focus(*cases: dict[str, Any]) -> list[list[list[Any]]]:
+    decls = _js_decl("function focusPlan(focus, seen, known, hidden) {") + _js_decl(
+        "function applyFocus(focus = data.focus) {"
+    )
+    payload = {"cases": [{"here": ["DEMO-EQ-01", "DEMO-EQ-02"], **case} for case in cases]}
+    result: Any = _node(_FOCUS_RUNNER.replace("__DECLS__", decls), payload)
+    return list(result)
+
+
+def test_a_unit_handed_back_from_3d_gets_the_same_one_look() -> None:
+    """3D 를 끄고 도면으로 돌아오면 새 화면 층 보기가 보던 설비를 `focus`(토큰 `3d-n` — 끌 때마다
+    새 수)로 넘긴다. 「설비 찾기」 와 같은 길(`applyFocus`)이라 그 호기도 고르고 맞춘 뒤 시선 끌기
+    테가 한 번 선다 — 3D 에서 온 토큰이라고 거르지 않는다(총괄이 「둔다」 로 정한 거동). 같은 토큰은
+    다시 걸지 않고, 그 날 숨은 호기는 고르지도 걸지도 않으며, 「설비 찾기」 칸이 없는 지금 앱 층
+    보기에는 걸지 않는다."""
+    root = Path(__file__).resolve().parents[1]
+    screen = root / "frontend" / "src" / "screens" / "space_status" / "SpaceStatusScreen.tsx"
+    assert "token: `3d-${handedCount.current}`" in screen.read_text(encoding="utf-8")
+    first = {"id": "DEMO-EQ-01", "token": "3d-1"}
+    again = {"id": "DEMO-EQ-02", "token": "3d-2"}
+    handed, twice, hidden, old_app = _focus(
+        {"focuses": [first, again]},
+        {"focuses": [first, first]},
+        {"focuses": [first], "hidden": ["DEMO-EQ-01"]},
+        {"focuses": [first], "FLOOR_FIND": False},
+    )
+    assert handed == [
+        ["select", "DEMO-EQ-01"],
+        ["zoom"],
+        ["ring", "DEMO-EQ-01"],
+        ["select", "DEMO-EQ-02"],
+        ["zoom"],
+        ["ring", "DEMO-EQ-02"],
+    ]
+    assert twice == handed[:3]
+    assert hidden == [["focusHidden", "DEMO-EQ-01"]]
+    assert old_app == handed[:2]
 
 
 def test_the_floor_toolbar_folds_words_before_a_second_line() -> None:
