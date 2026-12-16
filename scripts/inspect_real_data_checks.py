@@ -164,6 +164,7 @@ from capa_simulation.services.capacity_reference_editor import (  # noqa: E402
 from capa_simulation.services.core_data_derivation import (  # noqa: E402
     CS_PRODUCTION_CLASSES,
     CUSTOM_BLANK,
+    EQUIPMENT_CHANGE_COLUMN,
     derive_q_core_data,
     normalize_custom_values,
     plan_row_mask,
@@ -6707,7 +6708,8 @@ _EMPTY: Final = "\x00"
 # RQ 16 표가 원천에서 읽는 칸(`services/reference_transformer.py`). 사본 확인의 「행이 다른
 # 키」는 이 칸만 견준다 — 계산에 들지 않는 스냅샷 칸(기준정보년월·설비대여평가DESC·기존 결과
 # `WF수(매)` 등)이 적재마다 흔들려도 값 바뀜으로 잡히지 않게 한다. `양산구분` 은 `CS` 에서,
-# `가용대수` 는 `설비보유 − 설비대여평가` 에서 나온다. 테스트가 그 모듈의 칸 이름과 대조한다.
+# 보유대수는 `설비보유 + 설비대수변화관리` 에서, `가용대수` 는 거기서 `설비대여평가` 를 빼 나온다.
+# 테스트가 그 모듈의 칸 이름과 대조한다.
 RQ_SOURCE_COLUMNS: Final[tuple[str, ...]] = (
     "계획기초정보여부",
     "생산계획년월",
@@ -6728,6 +6730,7 @@ RQ_SOURCE_COLUMNS: Final[tuple[str, ...]] = (
     "구분_EQ",
     "공정",
     "설비보유",
+    EQUIPMENT_CHANGE_COLUMN,
     "설비대여평가",
     "CAPA_RUN_RATE",
     "편중률",
@@ -6746,11 +6749,12 @@ RQ_SOURCE_COLUMNS: Final[tuple[str, ...]] = (
 
 @lru_cache(maxsize=1)
 def _numeric_columns() -> frozenset[str]:
-    """계약상 숫자 칸(`number`·`integer`). 숫자 정규화는 이 칸에만 한다."""
+    """계약상 숫자 칸(`number`·`integer`)과 파생이 수로 읽는 글자 칸(변화대수). 숫자 정규화는 이
+    칸에만 한다."""
     return frozenset(
         column.name
         for column in load_core_data_contract().columns
-        if column.dtype in {"number", "integer"}
+        if column.dtype in {"number", "integer"} or column.name == EQUIPMENT_CHANGE_COLUMN
     )
 
 

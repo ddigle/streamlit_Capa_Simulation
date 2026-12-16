@@ -14,9 +14,14 @@ import pandas as pd
 from capa_simulation.io.core_data_source import (
     CoreDataContract,
     normalize_core_data,
+    numeric_series,
 )
 from capa_simulation.services.frame_contracts import normalize_demand_basis
 from capa_simulation.services.product_type import apply_edp_wf_division
+
+# 원천 변화대수(DB 조회문의 `sum_chg_qty`) 칸 — 보유대수에 더하는 대수로, 줄면 음수다. 계약 · 원천
+# 스냅샷에서는 글자 칸이라 파생이 수로 읽는다(`_owned_with_change`).
+EQUIPMENT_CHANGE_COLUMN: Final = "설비대수변화관리"
 
 ACTIVE_CORE_COLUMNS = (
     "제품타입",
@@ -70,7 +75,7 @@ ACTIVE_CORE_COLUMNS = (
     "Side반영률",
     "편중률",
     "설비보유",
-    "설비대수변화관리",
+    EQUIPMENT_CHANGE_COLUMN,
     "설비대여평가",
     "설비대여평가항목",
     "설비대여평가DESC",
@@ -372,6 +377,7 @@ def derive_q_core_data(
     # 전에 해도 남는 행의 값이 같고, 뺀 경로 행을 남은 계획과 같은 꼴로 맞대려고 먼저 한다.
     core, blank_cs = _drop_blank_cs_rows(core)
     core["양산구분"] = core["CS"].map(dict(CS_PRODUCTION_CLASSES)).astype("string")
+    core["설비보유"] = _owned_with_change(core)
     core["가용대수"] = core["설비보유"] - core["설비대여평가"]
     core["WF 구분"] = unify_case_variants(core["WF 구분"])
     core["CUSTOM"] = normalize_custom_values(core["CUSTOM"])
@@ -379,6 +385,22 @@ def derive_q_core_data(
     # 받고 여기서 한 번만 바꾼다 — 아래로 내려가는 16개 RQ 표와 화면이 전부 같은 값을 본다.
     core = apply_edp_wf_division(core)
     return DerivedCoreData(frame=core, blank_cs=blank_cs)
+
+
+def _owned_with_change(core: pd.DataFrame) -> pd.Series:
+    """총 보유대수 = 원천 `설비보유` + 변화대수. 가용대수는 이 값에서 대여평가를 뺀 것이다.
+
+    원천 행에서 더해 두면 보유 · 가용 두 표와 빈 대여 채움(`blank_lent_as_zero`)이 모두 같은 보유를
+    보아 `보유 − 대여 = 가용` 이 그대로 선다. 원천 스냅샷에는 두 칸이 받은 값 그대로 남는다.
+
+    - 빈 변화대수는 0 대다 — 이 칸을 빈 글자로 받은 원천은 더하기 전과 같은 표가 된다.
+    - 빈 `설비보유` 는 모르는 값이라 변화대수가 있어도 빈 값이다.
+    - 수로 못 읽는 글자는 다른 대수 칸처럼 멈춘다 — 0 으로 보면 변화대수가 말없이 빠진다.
+    - 합이 음수여도 0 으로 자르지 않는다 — 대여가 보유보다 큰 원천과 같이 확보율 계산이 멈춰
+      알린다(`securement_rate`).
+    """
+    change = numeric_series(core[EQUIPMENT_CHANGE_COLUMN], EQUIPMENT_CHANGE_COLUMN, integer=False)
+    return core["설비보유"] + change.fillna(0.0)
 
 
 def build_q_core_data(
