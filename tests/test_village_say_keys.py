@@ -9,6 +9,11 @@
 - **온 1:1 에 답하기**: 안 읽은 1:1 이 있으면 게임 화면의 Enter 도, 빈 공개 말 칸의 Enter 도 그
   대화를 연다 — 이어 친 답은 그 사람에게 한 번 가고 공개 말로는 0번이다. 대화창의 「1:1」 줄을
   눌러도 같다. 1:1 쪽이나 놀이 판을 펴 둬 온 말이 이미 읽은 것이면 그 칸으로 간다.
+- **글을 쓰기 앞에 온 1:1**: 답하지 않은 채 공개 말 칸에서 보내면 누구에게 말할지 한 번 묻는다
+  (펴 둔 대화 · 놀이 판 상대의 말도). 그 사람에게만 하면 글이 그 대화 칸으로 옮겨 가고(보내지는
+  않음), 모두에게 하면 그대로 나가며 그때까지 온 말로는 다시 묻지 않는다(새로 오면 다시). 글을 쓰는
+  중에 온 것 · 조합을 끝내는 Enter 에서는 묻지 않고, 묻는 동안 친 글은 한 글자도 지워지지 않는다.
+  첫 초점은 창의 닫기 단추라 이어 친 Enter 는 창만 닫는다.
 - **쓰다 만 1:1 글**: 칸을 연 Enter 를 누른 채 두어도 저절로 나가지 않는다.
 - **받기를 꺼 둔 채 말 걸기 · 보내기**: 먼저 묻는다. 켜면 이어지고(허브에 켠 것이 글보다 먼저 닿음),
   그대로 두면 아무것도 나가지 않고 글은 칸에 남는다. 묻는 사이 상대가 떠났으면 알린다.
@@ -130,17 +135,22 @@ globalThis.matchMedia = () => ({ matches: false });
 const $ = (q) => body.querySelector(q);
 // 사건 하나 — 그 자리에서 위로 오르고, 막지 않았으면 창까지
 const fire = (at, type, more = {}) => {
-  let up = true; const ev = { type, target: at, preventDefault() {}, ...more };
+  let up = true, stopped = false;
+  const ev = { type, target: at, preventDefault: () => { stopped = true; }, ...more };
   ev.stopPropagation = () => { up = false; };
   for (let n = at; n && up; n = n.parent) {
     for (const f of n.on[type] || []) f(ev);
     if (type === 'click' && n.onclick) n.onclick(ev);
   }
   if (up) for (const f of heard[type] || []) f(ev);
+  return stopped;
 };
 const focused = () => document.activeElement.id || document.activeElement.tagName;
+// 막지 않은 Enter 는 초점이 있는 단추를 누른다 — 누르고 있어 되풀이되는 것도
 const key = (code, more) => {
-  fire(document.activeElement, 'keydown', { key: code, code, ...more }); return focused();
+  const at = document.activeElement, stopped = fire(at, 'keydown', { key: code, code, ...more });
+  if (!stopped && code === 'Enter' && at.tagName === 'BUTTON') fire(at, 'click');
+  return focused();
 };
 """
 
@@ -204,6 +214,15 @@ async function open({ features = { dm: true, play: true }, old = false, save = {
 }
 """
 
+# 감자와 마주 앉은 놀이 판 한 장
+_SHEET = r"""
+  const sheet = (more) => ({
+    k: 'room', tb: 't-1', g: 'rp', n: 1, me: 0, turn: true, ms: 10000, done: null, away: null,
+    seats: [{ by: 'by-me', name: '나' }, { by: 'by-1', name: '감자' }], again: null,
+    st: { past: 0, wins: [0, 0], did: [false, false], shown: null }, ...more,
+  });
+"""
+
 _SCENES: dict[str, str] = {}
 
 # 1:1 쪽을 펼쳐 둔 채 공개 말 칸에 잇달아 침 · 조합 · Esc
@@ -257,12 +276,165 @@ _SCENES["empty"] = r"""
   out.empty = again(() => key('Enter'));
   out.blank = again(() => B.line('  '));
   out.form = again(() => { fire($('#sayForm'), 'submit'); return focused(); });
-  // 글이 든 칸의 Enter 는 모두에게 — 보낸 뒤 빈 칸에서 다시 누르면 그 대화
-  B.close(); say.focus(); B.hear(1, '감자', '네');
+  // 쓰는 중에 온 1:1 이면 그 글의 Enter 는 모두에게 — 보낸 뒤 빈 칸에서 다시 누르면 그 대화
+  B.close(); say.focus(); B.type('모두'); B.hear(1, '감자', '네');
   out.typed = [B.line('모두 안녕'), B.out(), key('Enter', { repeat: true }), key('Enter')];
   B.close(); say.focus(); out.read = [key('Enter'), B.out()];
   return out;
 """
+
+# 공개로 한마디 한 뒤 초점이 남은 칸에서 1:1 을 받고 곧바로 답을 침
+_WHOM = r"""
+  const B = await open(), out = {}, say = $('#sayIn');
+  const [a, b] = [B.person(1, '감자'), B.person(2, '고구마')];
+  B.come(a, b); const asks = [], openUI = B.UI.open;
+  B.UI.open = (title, build) => { asks.push(title); openUI(title, build); };
+  const ME = '감자에게만', ALL = '모두에게';
+  // 공개로 한마디 한 뒤 — 대화 쪽은 닫혀 있고 초점은 빈 공개 말 칸
+  const choose = (label) => {
+    const n = $('#card').querySelectorAll('button').find((k) => k.textContent === label);
+    if (n) fire(n, 'click'); return focused();
+  };
+  // 앞 차례에 남은 물음은 모두에게로 걷는다
+  const start = () => {
+    B.close(); say.focus(); B.line('다들 안녕하세요'); if (B.asked()) choose(ALL);
+    B.out(); asks.length = 0;
+  };
+  const read = () => { B.stage(); key('Enter'); B.close(); };
+  const labels = () => (B.asked() ? $('#card .row').children.map((n) => n.textContent) : []);
+  const at = () => [B.asked(), say.value, focused(), B.out()];
+"""
+_SCENES["whom"] = (
+    _WHOM
+    + r"""
+  start(); B.hear(1, '감자', '저녁 7시에 볼까요'); B.line('좋아요 7시에 봬요');
+  out.ask = [B.asked(), labels(), document.activeElement.textContent, say.value, B.out()];
+  // 이어 누른 Enter 는 창만 닫는다(첫 초점이 닫기) — 글은 칸에 남는다
+  out.habit = [key('Enter'), B.asked(), say.value, B.out()]; key('Enter');
+  // 그 사람에게만 — 글이 그 대화 칸으로 옮겨 가고, Enter 를 한 번 더 눌러야 나간다
+  out.one = { at: choose(ME), who: $('#talkTo').textContent, box: $('#talkIn').value };
+  Object.assign(out.one, { say: say.value, out: B.out(), held: key('Enter', { repeat: true }) });
+  out.one.still = B.out(); key('Enter'); out.one.sent = B.out();
+  // 모두에게 — 그때까지 온 말로는 다시 묻지 않고, 새로 오면 다시 묻는다
+  start(); B.hear(1, '감자', '네'); B.line('하나');
+  out.all = [choose(ALL), say.value, B.out()]; B.line('두울'); out.quiet = at();
+  B.hear(1, '감자', '또 네'); B.line('세엣'); out.more = [...at(), choose(ALL), B.out()];
+  B.hear(2, '고구마', '저기요'); B.line('네엣');
+  out.other = [B.asked(), labels()[0], choose(ALL), B.out()];
+  B.hear(1, '감자', '저요'); B.hear(2, '고구마', '저도요'); B.line('다섯');
+  out.both = [B.asked(), labels()[0], choose(ALL), B.out()]; B.line('여섯'); out.after = at();
+  // 1:1 로 답하면 걷힌다
+  B.hear(1, '감자', '다시'); read(); B.Dm.talkTo(B.NET.peers.get('p-1')); B.line('응');
+  B.close(); say.focus(); B.out(); B.line('일곱'); out.again = at();
+  return out;
+"""
+)
+# Esc · 닫기 — 글은 칸에 남고 다음 Enter 에 다시 묻는다
+_SCENES["whom_stay"] = (
+    _WHOM
+    + r"""
+  start(); B.hear(1, '감자', '볼까요'); B.line('좋아요');
+  key('Escape'); out.esc = at(); key('Enter'); choose('닫기'); out.close = at();
+  // 묻는 동안 칸의 글이 늘었으면(조합하던 끝 글자가 늦게 듦) 그것까지 남고, 그것까지 옮긴다
+  const late = (m) => { say.value = m; fire(say, 'input'); };
+  key('Enter'); late('좋아요 네'); key('Escape'); out.late = at();
+  key('Enter'); late('좋아요 네엡'); choose(ME);
+  out.moved = [$('#talkIn').value, say.value, B.out()]; key('Enter'); B.out();
+  // 쓰다 만 1:1 글이 있으면 그 뒤에 잇는다
+  B.type('쓰다 만 글'); start(); B.hear(1, '감자', '바빠요?'); B.line('아니요'); choose(ME);
+  out.draft = [$('#talkIn').value, B.out()]; key('Enter'); out.draft.push(B.out());
+  // 이은 글이 한 번에 보낼 길이를 넘으면 나머지는 칸에 남아 다음 Enter 에 간다
+  B.type('가'.repeat(60)); start(); B.hear(1, '감자', '네?'); B.line('나'.repeat(60)); choose(ME);
+  key('Enter'); out.long = [$('#talkIn').value]; B.close(); B.stage();
+  B.Dm.talkTo(B.NET.peers.get('p-1')); out.long.push($('#talkIn').value); key('Enter');
+  out.long.push(B.out().one.map(([, m]) => m), $('#talkIn').value);
+  return out;
+"""
+)
+# 한 번만 선다 — 조합을 끝내는 Enter · 같은 Enter 의 submit · 누르고 있는 Enter
+_SCENES["whom_once"] = (
+    _WHOM
+    + r"""
+  start(); B.hear(1, '감자', '볼까요'); B.line('좋아요', { isComposing: true });
+  out.composing = [...at(), asks.length]; key('Enter', { keyCode: 229 });
+  out.code = [...at(), asks.length];
+  key('Enter'); fire($('#sayForm'), 'submit'); out.enter = [asks.length, labels(), B.out()];
+  for (let k = 0; k < 15; k++) key('Enter', { repeat: true });
+  out.held = [B.asked(), document.activeElement.textContent, say.value, asks.length, B.out()];
+  // 모두에게를 Enter 로 누르고 있으면 한 번만 나가고, 빈 칸의 되풀이는 그 대화를 열지 않는다
+  $('#card .row')?.lastChild.focus();
+  key('Enter'); for (let k = 0; k < 5; k++) key('Enter', { repeat: true });
+  out.all = [...at(), asks.length];
+  read(); start(); B.hear(1, '감자', '네'); B.type('좋아요'); fire($('#sayForm'), 'submit');
+  out.form = [B.asked(), asks.length, B.out()]; choose(ALL); out.form.push(B.out());
+  // 공개로만 잇달아 말하는 사람 — 한 사람의 1:1 다섯 · 공개 말 다섯 줄
+  read(); start(); const went = [];
+  for (let k = 0; k < 5; k++) {
+    B.hear(1, '감자', '저기요 ' + k); B.line('공개 ' + k); if (B.asked()) choose(ALL);
+    went.push(...B.out().all);
+  }
+  out.five = [asks.length, went];
+  return out;
+"""
+)
+# 묻는 때와 묻지 않는 때
+_SCENES["whom_when"] = (
+    _SHEET
+    + _WHOM
+    + r"""
+  // 쓰는 중에 온 것은 그 글에는 묻지 않고, 보낸 뒤 새로 쓰는 글에는 묻는다
+  start(); B.type('모두'); B.hear(1, '감자', '볼까요'); B.line('모두 안녕'); out.writing = at();
+  B.line('좋아요'); out.next = at(); choose(ALL);
+  // 쓰던 글을 다 지우고 새로 썼으면 새 글이다
+  read(); start(); B.type('음'); B.hear(1, '감자', '네?'); B.type(''); B.line('좋아요');
+  out.erased = at(); choose(ALL);
+  // 탭이 숨은 사이 온 것 · 무대에서 Enter 로 연 빈 칸
+  read(); start(); B.S.hidden = true; B.hear(1, '감자', '네?'); B.S.hidden = false; B.Dm.dmTick();
+  B.line('좋아요'); out.hidden = at(); choose(ALL); B.out();
+  read(); B.stage(); key('Enter'); B.hear(1, '감자', '네?'); B.line('좋아요');
+  out.stage = at(); choose(ALL);
+  // 안 읽은 사람이 여럿이면 가장 최근에 온 한 사람만 — 모두에게면 앞서 온 이로도 묻지 않는다
+  read(); start(); B.hear(1, '감자', '하나'); B.hear(2, '고구마', '두울');
+  B.hear(1, '감자', '세엣');
+  B.line('좋아요'); out.many = [labels(), asks.length]; choose(ALL); B.out();
+  B.line('둘째 줄'); out.rest = at(); B.hear(2, '고구마', '네엣'); B.line('셋째 줄');
+  out.fresh = [labels(), choose('고구마에게만'), $('#talkName').textContent];
+  key('Enter'); B.close(); read();
+  // 펴 둔 대화 · 놀이 판 상대의 말은 이미 읽은 것이다
+  B.Dm.talkTo(B.NET.peers.get('p-1')); say.focus(); B.out(); B.hear(1, '감자', '네');
+  B.line('쪽을 펴 둔 채'); out.pane = [...at(), choose(ALL), B.out()]; B.close();
+  B.mail([sheet()]); say.focus(); B.hear(1, '감자', '네');
+  B.line('판을 펴 둔 채'); out.board = [...at(), choose(ALL), B.out()];
+  fire($('#bPlFold'), 'click');
+  // 다른 창에서 막은 사람의 것은 치지 않는다
+  start(); B.hear(2, '고구마', '저기요'); B.leave(b);
+  Object.assign(B.S.save, { blk: ['고구마'], blkBy: { me: 'by-me', of: [['by-2', '고구마']] } });
+  B.Dm.dmSaved(); B.line('막은 뒤'); out.shut = at();
+  // 1:1 이 꺼진 허브로 바뀜(되돌림)
+  start(); B.hear(1, '감자', '네'); B.NET.feat = { ...B.NET.feat, dm: false }; B.line('꺼진 뒤');
+  out.off = at();
+  return out;
+"""
+)
+# 너무 빠른 말 · 묻는 사이 떠남 · 받기를 끔 · 다른 창에서 막음
+_SCENES["whom_stop"] = (
+    _WHOM
+    + r"""
+  start(); B.hear(1, '감자', '볼까요'); B.line('좋아요');
+  B.S.sayTok = 0; B.S.sayTokT = performance.now(); B.toasts.length = 0; choose(ALL);
+  out.fast = [...at(), B.toasts.splice(0)]; B.S.sayTok = 3; key('Enter');
+  out.retry = [...at(), asks.length];
+  read(); start(); B.hear(1, '감자', '네?'); B.line('좋아요'); B.leave(a); B.toasts.length = 0;
+  choose(ME); out.left = [...at(), B.toasts.splice(0), $('#side').hidden]; B.come(a); read();
+  start(); B.hear(1, '감자', '네?'); B.S.save.off = { dm: true }; B.Dm.dmSaved(); B.line('좋아요');
+  out.off = [B.asked(), choose(ME), $('#talkIn').value, key('Enter') && B.asked(), B.out()];
+  choose('켜기'); key('Enter'); out.off.push(B.out());
+  start(); B.hear(1, '감자', '네?'); B.line('좋아요');
+  Object.assign(B.S.save, { blk: ['감자'], blkBy: { me: 'by-me', of: [['by-1', '감자']] } });
+  B.Dm.dmSaved(); out.shut = [choose(ME), $('#talkIn').value, key('Enter') && B.asked(), B.out()];
+  return out;
+"""
+)
 
 # 대화창의 「1:1」 줄 누르기
 _SCENES["press"] = r"""
@@ -285,13 +457,6 @@ _SCENES["press"] = r"""
 """
 
 # 놀이 판 아래 한 줄 대화가 먼저이고, 거기서 읽은 말은 읽은 것이다
-_SHEET = r"""
-  const sheet = (more) => ({
-    k: 'room', tb: 't-1', g: 'rp', n: 1, me: 0, turn: true, ms: 10000, done: null, away: null,
-    seats: [{ by: 'by-me', name: '나' }, { by: 'by-1', name: '감자' }], again: null,
-    st: { past: 0, wins: [0, 0], did: [false, false], shown: null }, ...more,
-  });
-"""
 _SCENES["near"] = (
     _SHEET
     + r"""
@@ -320,7 +485,7 @@ _SCENES["beside"] = (
   B.Dm.talkTo(B.NET.peers.get('p-1')); out.pane = again();
   // 다른 사람의 안 읽은 말이 있으면 그것이 먼저다
   say.focus(); B.hear(2, '고구마', '저기요');
-  out.other = [key('Enter'), $('#talkName').textContent];
+  out.other = [key('Enter'), $('#talkName').textContent]; B.line('네');
   B.close(); B.mail([sheet()]); out.board = again();
   // 접거나 닫아 펼친 것이 없으면 빈 칸의 Enter 는 아무것도 하지 않는다
   fire($('#bPlFold'), 'click'); say.focus(); out.folded = key('Enter');
@@ -541,8 +706,98 @@ def test_enter_in_the_empty_say_box_opens_the_unread_talk(page: list[Any]) -> No
     assert {way: got[way] for way in ("empty", "blank", "form")} == {
         way: ["talkIn", private] for way in ("empty", "blank", "form")
     }
-    assert got["typed"] == ["sayIn", _out("모두 안녕"), "sayIn", "talkIn"], "글이 든 칸은 모두에게"
+    assert got["typed"] == ["sayIn", _out("모두 안녕"), "sayIn", "talkIn"], "쓰던 글은 모두에게"
     assert got["read"] == ["sayIn", _out()], "읽은 뒤 빈 칸의 Enter 는 아무것도 하지 않는다"
+
+
+# --------------------------------------------------------------------------- 글을 쓰기 앞에 온 1:1
+ASK_WHOM = "누구에게 말할까요?"
+
+
+@pytest.fixture(scope="module")
+def whom(page: list[Any]) -> dict[str, Any]:
+    return _run(page, "whom")
+
+
+def test_an_answer_typed_into_the_public_box_is_asked_about_first(whom: dict[str, Any]) -> None:
+    """공개로 한마디 한 뒤 온 1:1 에 곧바로 친 글 — 나가기 앞에 묻고, 첫 단추가 그 사람이다."""
+    labels = ["감자에게만", "모두에게"]
+    assert whom["ask"] == [ASK_WHOM, labels, "닫기", "좋아요 7시에 봬요", _out()]
+    habit = ["sayIn", None, "좋아요 7시에 봬요", _out()]
+    assert whom["habit"] == habit, "이어 누른 Enter 는 창만 닫는다"
+
+
+def test_only_to_that_person_moves_the_text_without_sending(whom: dict[str, Any]) -> None:
+    assert whom["one"] == {
+        "at": "talkIn",
+        "who": "감자에게",
+        "box": "좋아요 7시에 봬요",
+        "say": "",
+        "out": _out(),
+        "held": "talkIn",
+        "still": _out(),
+        "sent": _out(one=[["by-1", "좋아요 7시에 봬요"]]),
+    }
+
+
+def test_to_everyone_covers_only_what_came_so_far(whom: dict[str, Any]) -> None:
+    """모두에게면 그때까지 온 말로는 다시 묻지 않고, 같은 사람이든 남이든 새로 오면 다시 묻는다."""
+    assert whom["all"] == ["sayIn", "", _out("하나")]
+    assert whom["quiet"] == [None, "", "sayIn", _out("두울")]
+    assert whom["more"] == [ASK_WHOM, "세엣", "BUTTON", _out(), "sayIn", _out("세엣")]
+    assert whom["other"] == [ASK_WHOM, "고구마에게만", "sayIn", _out("네엣")]
+    assert whom["both"] == [ASK_WHOM, "고구마에게만", "sayIn", _out("다섯")]
+    assert whom["after"] == [None, "", "sayIn", _out("여섯")]
+    assert whom["again"] == [None, "", "sayIn", _out("일곱")], "1:1 로 답한 말로는 묻지 않는다"
+
+
+def test_nothing_typed_is_lost_around_the_question(page: list[Any]) -> None:
+    """Esc · 닫기는 아무것도 보내지 않고 글을 남긴다. 옮길 때는 쓰다 만 1:1 글 뒤에 잇는다."""
+    got = _run(page, "whom_stay")
+    assert got["esc"] == got["close"] == [None, "좋아요", "sayIn", _out()]
+    assert got["late"] == [None, "좋아요 네", "sayIn", _out()]
+    assert got["moved"] == ["좋아요 네엡", "", _out()]
+    joined = "쓰다 만 글 아니요"
+    assert got["draft"] == [joined, _out(), _out(one=[["by-1", joined]])]
+    whole = "가" * 60 + " " + "나" * 60
+    assert got["long"] == [whole[80:], whole[80:], [whole[:80], whole[80:]], ""]
+
+
+def test_the_question_opens_once(page: list[Any]) -> None:
+    """조합을 끝내는 Enter 에서는 서지 않고, 한 Enter 에 한 번만 서며, 누르고 있어도 안 눌린다."""
+    got = _run(page, "whom_once")
+    assert got["composing"] == got["code"] == [None, "좋아요", "sayIn", _out(), 0]
+    assert got["enter"] == [1, ["감자에게만", "모두에게"], _out()]
+    assert got["held"] == [ASK_WHOM, "닫기", "좋아요", 1, _out()]
+    assert got["all"] == [None, "", "sayIn", _out("좋아요"), 1]
+    assert got["form"] == [ASK_WHOM, 1, _out(), _out("좋아요")]
+    assert got["five"] == [5, [f"공개 {k}" for k in range(5)]], "새 1:1 마다 한 번 · 공개 다섯 줄"
+
+
+def test_only_a_talk_that_came_before_the_text_is_asked_about(page: list[Any]) -> None:
+    got, held = _run(page, "whom_when"), [ASK_WHOM, "좋아요", "BUTTON", _out()]
+    assert got["writing"] == [None, "", "sayIn", _out("모두 안녕")]
+    assert {way: got[way] for way in ("next", "erased", "hidden", "stage")} == dict.fromkeys(
+        ("next", "erased", "hidden", "stage"), held
+    )
+    assert got["many"] == [["감자에게만", "모두에게"], 1]
+    assert got["rest"] == [None, "", "sayIn", _out("둘째 줄")]
+    assert got["fresh"] == [["고구마에게만", "모두에게"], "talkIn", "고구마"]
+    for way, line in (("pane", "쪽을 펴 둔 채"), ("board", "판을 펴 둔 채")):
+        assert got[way] == [ASK_WHOM, line, "BUTTON", _out(), "sayIn", _out(line)], "펴 둔 상대도"
+    for way, line in (("shut", "막은 뒤"), ("off", "꺼진 뒤")):
+        assert got[way] == [None, "", "sayIn", _out(line)], way
+
+
+def test_the_question_keeps_the_ways_already_there(page: list[Any]) -> None:
+    """너무 빠른 말은 글이 남고, 떠난 사람 · 꺼 둔 받기 · 막은 사람은 1:1 이 늘 하던 대로다."""
+    got = _run(page, "whom_stop")
+    assert got["fast"] == [None, "좋아요", "sayIn", _out(), ["말이 너무 빨라요 — 잠깐 뒤에 말해요"]]
+    assert got["retry"] == [None, "", "sayIn", _out("좋아요"), 1], "다시 누를 때는 묻지 않는다"
+    assert got["left"] == [None, "좋아요", "sayIn", _out(), ["마을에 없어요"], True]
+    sent = _out(one=[["by-1", "좋아요"]])
+    assert got["off"] == [ASK_WHOM, "talkIn", "좋아요", ASK_TAKE, _out(), sent]
+    assert got["shut"] == ["talkIn", "좋아요", ASK_FREE, _out()]
 
 
 def test_pressing_a_talk_line_opens_that_talk(page: list[Any]) -> None:
