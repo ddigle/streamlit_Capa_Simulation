@@ -602,4 +602,5 @@ def test_the_fast_steps_run_for_real_on_a_synthetic_copy(
     assert _row(text, "counts")[4] == "0"
     assert _row(text, "counts")[7].startswith("줄 6 · 실패 0 · 번호 ")
     assert "```text\nmigration " in text
+    assert " dup_names 0 dup_baselines 0 " in text
     assert str(database.parent) not in text
