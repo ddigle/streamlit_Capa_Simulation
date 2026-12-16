@@ -59,7 +59,7 @@ export function pFloor(x, px, py, tx, ty, st) {
   if (ty === 2) { R(x, px, py, 16, 2, PAL.blackA20); for (let i = 0; i < 16; i += 2) R(x, px + i, py + 2, 1, 1, PAL.blackA20); }
 }
 // 물방울 하나 — 위가 뾰족하고 아래가 둥글며, 왼쪽 위가 반짝이고 오른쪽 아래에 그늘이 진다(st 3)
-const DROP = ['..a..', '..a..', '.aaa.', 'awaaa', 'awaab', '.abb.'];
+const DROP = ['..a..', '.aaa.', 'awaaa', 'awaab', '.abb.'];
 // 벽지 무늬(16×32 — 두 줄을 한 장으로 본다). y 는 벽 맨 위에서 센 줄
 function paper(st, i, y, tx, t) {
   if (st === 0 || st === 4) {

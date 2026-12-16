@@ -272,21 +272,22 @@ const THING = {
     k.P(s ? 11 : 5, 1, 4, 1, RAMP.leaf[1]); k.P(s ? 11 : 5, 0, 3, 1, RAMP.leaf[2]); k.px(s ? 12 : 6, 0, RAMP.leaf[3]);
     stamp(k, s ? 1 : 12, 9, ['.aaa.', 'awaab', 'aabwb', '.sst.', '.sst.'], { a: RAMP.apple[2], b: RAMP.apple[1], w: PAL.white, s: RAMP.cloth[4], t: RAMP.cloth[1] });
   },
-  // 정원 의자 — 부채처럼 편 등받이 널 다섯. 앉은 사람 머리보다 넓어 널과 넓은 팔걸이가 양옆과 위로 보인다. 앉는 판은 앉은 사람 엉덩이 줄(up + 10)에 온다
+  // 정원 의자 — 조개처럼 편 등받이 널 다섯. 탈 쓴 머리보다도 넓어 머리 양옆으로, 탈을 안 쓰면 위로도 보인다. 팔걸이는 등받이보다 안쪽이고, 담요를 왼쪽에 걸쳐 나란히 놓으면
+  // 오른쪽 의자가 덮는 자리를 비킨다. 앉는 판은 앉은 사람 엉덩이 줄(up + 10)에 온다
   garden_chair(k, s, f, W) {
     const M = FARM.mint, cx = (W - 1) / 2;
     for (let Y = 0; Y < 16; Y++) {
-      const half = 10.5 - Y * 0.2, slat = (X) => (Math.abs(X - cx) >= half ? -1 : Math.floor(((X - cx) / half + 1) * 2.5));
+      const half = 11.5 - Math.max(0, Y - 6) * 0.6, slat = (X) => (Math.abs(X - cx) >= half ? -1 : Math.floor(((X - cx) / half + 1) * 2.5));
       for (let X = 0; X < W; X++) {
-        const i = slat(X); if (i < 0) continue; const l = slat(X - 1) !== i, r = slat(X + 1) !== i && i < 4, t = Y - Math.round(((X - cx) / 10.5) ** 4 * 5) - (r ? 1 : 0); if (t < 0) continue;
-        k.px(X, Y, M[r ? 1 : t < 1 || (t < 2 && i < 3) ? 4 : l && i < 3 ? 4 : i === 4 ? 2 : 3]);
+        const i = slat(X); if (i < 0) continue; const l = slat(X - 1) !== i, r = slat(X + 1) !== i && i < 4, t = Y - Math.round(((X - cx) / 11) ** 4 * 5) - (r ? 1 : 0); if (t < 0) continue;
+        k.px(X, Y, M[r ? 1 : t < 2 ? 4 : l && i < 3 ? 4 : i === 4 && X > cx + half - 2 ? 2 : 3]);
       }
     }
     k.P(4, 10, W - 8, 1, M[1]); k.P(4, 16, W - 8, 1, M[0]); k.dots((W >> 1) - 2, 4, ['a.a.', 'aaa.', '.a..'], { a: 'bark.0' });
     // 앉는 판 · 팔걸이
     k.P(3, 17, W - 6, 1, M[4]); k.P(3, 18, W - 6, 1, M[3]); k.P(3, 19, W - 6, 1, M[1]); k.P(3, 20, W - 6, 1, M[0]); for (const X of [7, 11, 14]) k.P(X, 17, 1, 2, M[2]);
-    for (const X of [0, W - 4]) { const p = X ? W - 3 : 1; k.P(X, 12, 4, 1, M[4]); k.P(X, 13, 4, 1, M[2]); k.P(p, 14, 2, 9, M[2]); k.P(p, 14, 1, 9, M[3]); k.P(p + 1, 14, 1, 9, M[1]); }
-    const a = s ? 0 : W - 4, A = RAMP.blossom; k.P(a, 12, 4, 6, A[2]); for (const Y of [12, 14, 16]) k.P(a, Y, 4, 1, A[4]); k.P(a + 3, 13, 1, 5, A[1]); k.px(a, 18, A[3]); k.px(a + 2, 18, A[3]); // 팔걸이에 걸친 담요
+    for (const X of [1, W - 5]) { const p = X + 1; k.P(X, 12, 4, 1, M[4]); k.P(X, 13, 4, 1, M[2]); k.P(p, 14, 2, 9, M[2]); k.P(p, 14, 1, 9, M[3]); k.P(p + 1, 14, 1, 9, M[1]); }
+    const a = s ? W - 5 : 1, A = RAMP.blossom; k.P(a, 12, 4, 6, A[2]); for (const Y of [12, 14, 16]) k.P(a, Y, 4, 1, A[4]); k.P(a + 3, 13, 1, 5, A[1]); k.px(a, 18, A[3]); k.px(a + 2, 18, A[3]); // 팔걸이에 걸친 담요
   },
   // 파라솔 탁자 — 흰 둥근 탁자에 마실 것과 케이크. 차양은 칸 밖으로 넓게 편다
   parasol(k, s) {
@@ -328,7 +329,8 @@ const THING = {
     k.P(5, 0, 22, 1, F[4]); k.P(0, 11, 32, 1, F[3]); k.P(0, 12, 32, 1, F[0]);
     for (const [X, Y] of [[3, 37], [4, 40], [26, 41], [23, 36]]) { k.P(X, Y, 3, 1, RAMP.leaf[2]); k.P(X + 1, Y - 1, 1, 1, RAMP.leaf[3]); }
   },
-  // 그네 — 벌어진 두 다리에 들보 하나, 거기 밧줄 두 가닥으로 매단 긴 널. 널은 다리에 닿지 않고 바닥에서 떠 있어 사방으로 땅이 보인다. 앉는 판은 엉덩이 줄(up + 10), 두 칸에 한 사람씩
+  // 그네 — 벌어진 두 다리에 들보 하나, 거기 밧줄 두 가닥으로 매단 긴 널. 널은 다리에 닿지 않고 바닥에서 떠 있어 사방으로 땅이 보이고,
+  // 둘이 앉아도 사이로 보이게 도톰하다. 앉는 판은 엉덩이 줄(up + 10), 두 칸에 한 사람씩
   swing(k, s, f, W) {
     const B = RAMP.wood, N = RAMP.dirt, L = RAMP.leaf, A = RAMP.awning, Q = RAMP.blossom;
     for (let Y = 3; Y < 33; Y++) { const d = Math.round(((33 - Y) / 30) * 4); for (const [X, hi, lo] of [[d, 4, 1], [W - 3 - d, 3, 0]]) { k.P(X, Y, 3, 1, B[2]); k.px(X, Y, B[hi]); k.px(X + 2, Y, B[lo]); } }
@@ -338,12 +340,12 @@ const THING = {
     const ropes = [10, W - 12];
     for (const X of ropes) { k.P(X - 1, 1, 4, 4, N[3]); k.P(X - 1, 1, 4, 1, N[4]); k.P(X + 2, 2, 1, 2, N[2]); k.P(X - 1, 4, 4, 1, N[1]); for (let Y = 5; Y < 26; Y++) { const j = Y % 4; k.px(X, Y, N[j === 3 ? 2 : 4]); k.px(X + 1, Y, N[j === 1 ? 2 : j === 2 ? 1 : 3]); } }
     // 널
-    k.P(8, 26, W - 16, 1, A[4]); k.P(8, 27, W - 16, 1, A[2]); k.P(8, 28, W - 16, 1, A[1]);
-    for (const X of ropes) { k.P(X - 1, 25, 4, 1, N[4]); k.P(X, 26, 2, 2, N[3]); k.P(X, 28, 2, 1, N[1]); }
+    k.P(8, 26, W - 16, 1, A[4]); k.P(8, 27, W - 16, 1, A[3]); k.P(8, 28, W - 16, 1, A[2]); k.P(8, 29, W - 16, 1, A[1]);
+    for (const X of ropes) { k.P(X - 1, 25, 4, 1, N[4]); k.P(X, 26, 2, 3, N[3]); k.P(X, 29, 2, 1, N[1]); }
     // 한쪽 다리를 타고 오른 덩굴과 꽃
     const at = (X, w = 1) => (s ? W - X - w : X);
-    for (const [X, Y, w, c] of [[2, 27, 2, 2], [0, 26, 2, 3], [1, 22, 2, 2], [2, 21, 2, 3], [3, 17, 2, 2], [2, 16, 1, 3], [2, 12, 2, 3], [3, 11, 2, 2], [4, 8, 2, 2], [3, 7, 2, 3], [1, 3, 4, 2], [2, 2, 5, 3], [7, 3, 2, 1], [1, 31, 4, 2], [0, 32, 5, 1], [4, 30, 1, 3]]) k.P(at(X, w), Y, w, 1, L[c]);
-    for (const [X, Y, r] of [[1, 1, Q], [5, 0, RAMP.coin], [3, 13, Q], [0, 23, RAMP.cloth]]) stamp(k, at(X, 3), Y, ['.a.', 'ayb', '.b.'], { a: r[r === RAMP.coin ? 3 : 4], b: r[2], y: r === RAMP.coin ? RAMP.citrus[1] : RAMP.coin[2] });
+    for (const [X, Y, w, c] of [[1, 3, 4, 2], [2, 2, 5, 3], [7, 3, 2, 1], [2, 8, 2, 3], [3, 9, 2, 2], [1, 21, 2, 3], [2, 22, 2, 2], [0, 31, 2, 3], [0, 32, 4, 1]]) k.P(at(X, w), Y, w, 1, L[c]);
+    for (const [X, Y, r] of [[1, 1, Q], [5, 0, RAMP.coin], [2, 14, Q]]) stamp(k, at(X, 3), Y, ['.a.', 'ayb', '.b.'], { a: r[r === RAMP.coin ? 3 : 4], b: r[2], y: r === RAMP.coin ? RAMP.citrus[1] : RAMP.coin[2] });
   },
   // 작은 풍차 — 아래로 벌어진 흰 탑에 돌 주춧돌 · 문 · 창, 박하색 모자. 날개 넷이 f 마다 30도씩 돈다
   windmill(k, s, f) {
