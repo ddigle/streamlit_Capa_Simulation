@@ -63,6 +63,9 @@ const run = {
   bundleLook: (mods) => printBundleLook(mods),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
   liveSpot: ([box, label, width, mpu, namePt]) => printLiveSpot(box, label, width, mpu, namePt),
+  liveUnder: ([box, rim, y, option, text, mpu]) => printLiveUnder(
+    box, rim, y, option, em(text, 700), mpu,
+  ),
   splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
     const plan = printPlan({ ...body, em })
@@ -2417,17 +2420,20 @@ def test_the_printed_word_takes_only_the_room_the_name_leaves() -> None:
     mpu = 1.79
     size = 8 * 25.4 / 72 / mpu
     snug_room = 5.2 * 25.4 / 72 / mpu
-    roomy, full, tiny, snug = _run(
+    roomy, full, tiny, snug, capped = _run(
         {
             "liveSpot": [
                 [box, {"y": 22, "half": size * 0.55}, 2.1, mpu, 8],
                 [box, {"y": 22, "half": 1.8}, 2.1, mpu, 8],
                 [box, {"y": 22, "half": size * 0.55}, 2.1, 0.6, 8],
                 [box, {"y": 22, "half": 2 - snug_room}, 2.1, mpu, 8],
+                [{"x": 0, "top": 0, "w": 20, "h": 12}, {"y": 3, "half": 0.5}, 2.1, mpu, 6],
             ]
         }
     )["liveSpot"]
     assert full is None and tiny is None
+    # 띠 · 폭이 넉넉해도 이름 글자의 0.9 배에서 멈춘다 — 판정 글이 이름보다 크게 서지 않는다.
+    assert abs(capped["pt"] - 6 * 0.9) < 1e-9
     assert snug is not None and abs(snug["pt"] - 5.2) < 1e-6
     snug_below = box["top"] + box["h"] - (snug["y"] + snug["pt"] * 25.4 / 72 / mpu / 2 * 0.78)
     assert snug_below >= snug_room / 5 - 1e-9
@@ -2446,12 +2452,20 @@ def _judged_floor() -> list[dict[str, Any]]:
     return _grid_units(20, 10, prefix="", tags=("LGR-", "PBD-", "MNT-", "DCC-", "WBD-"))
 
 
-def _judged_plan(live: dict[str, Any] | None, **settings: Any) -> dict[str, Any]:
+def _judged_plan(
+    live: dict[str, Any] | None,
+    *,
+    units: list[dict[str, Any]] | None = None,
+    view: dict[str, float] | None = None,
+    zones: list[dict[str, Any]] | None = None,
+    columns: list[dict[str, Any]] | None = None,
+    **settings: Any,
+) -> dict[str, Any]:
     body: dict[str, Any] = {
-        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
-        "units": _judged_floor(),
-        "columns": [],
-        "zones": [],
+        "view": view or {"x": 0, "top": 0, "w": 160, "h": 100},
+        "units": _judged_floor() if units is None else units,
+        "columns": columns or [],
+        "zones": zones or [],
         "settings": {
             "paper": "A4",
             "pages": 1,
@@ -2536,3 +2550,152 @@ def test_a_print_without_judged_words_is_the_same_plan(paper: str, pages: int) -
     without = _judged_plan(None, paper=paper, pages=pages, minPt=None)
     empty = _judged_plan({}, paper=paper, pages=pages, minPt=None)
     assert empty == without
+
+
+def _ringed_floor() -> list[dict[str, Any]]:
+    """`_judged_floor` 와 같은 층에 상자만 6 × 5칸 — 두 줄 이름이 판정 글 자리를 다 쓰고, 다시
+    고를 한 줄 이름은 상자 폭을 거의 다 써 테 몫(mm)에 따라 테 안쪽에 들거나 넘는다."""
+    return [{**unit, "h": 5.0} for unit in _judged_floor()]
+
+
+def test_a_name_picked_again_for_its_word_stays_inside_the_ring() -> None:
+    """다시 고른 꼴(두 줄 → 한 줄)은 이름 폭이 좌우 테 안쪽에도 들어야 한다 — 두 줄보다 넓은 한
+    줄이 좁은 상자의 테에 올라타지 않게. 반출/이설 예정 테(2.5px ≈ 0.66mm) 안에는 드는 한 줄이
+    서고, 들여다볼 테와 겹친 테(3.25px ≈ 0.86mm)에는 올라타면 그 설비는 처음 두 줄 그대로이고
+    판정 글은 없다(이름이 먼저다)."""
+    live = {"u1": {"text": "고장", "rim": 0.66}, "u2": {"text": "−11%", "rim": 0.86}}
+    units = _ringed_floor()
+    plain, judged = _judged_plan(None, units=units), _judged_plan(live, units=units)
+    before = {unit["id"]: unit for unit in plain["units"]}
+    after = {unit["id"]: unit for unit in judged["units"]}
+    boxes = {unit["id"]: unit for unit in units}
+    for key in live:
+        assert len(before[key]["lines"]) == 2 and "live" not in before[key]
+    assert len(after["u1"]["lines"]) == 1 and after["u1"]["live"]["pt"] >= 5
+    assert after["u2"] == before["u2"]
+    for key, said in live.items():
+        label = after[key]
+        wide = max(_em(line, 600) for line in label["lines"]) * label["pt"] * 25.4 / 72
+        room = boxes[key]["w"] * judged["mpu"] - 2 * said["rim"]
+        assert wide <= room + 1e-9, (key, label, wide, room)
+
+
+def _roomy_demo_floor() -> list[dict[str, Any]]:
+    """공통 앞글자(`DEMO-`)를 가진 합성 층 — 14.5 × 7.2칸 상자(9 × 10대). 최소 글자 12pt 에서 온
+    이름 한 줄은 폭이 모자라 두 줄(12pt)로 서고, 그 아래에는 판정 글 자리가 없다."""
+    return [{**unit, "w": 14.5, "h": 7.2} for unit in _grid_units(9, 10, pitch=(17, 9))]
+
+
+def test_a_judged_unit_may_take_the_short_name_and_the_title_strip_says_so() -> None:
+    """다시 고를 꼴에는 공통 앞글자를 뗀 꼴도 든다(같은 셈 — 온 이름이 그 문턱에 안 들 때만).
+    최소 글자를 설비명 상한(9pt)보다 크게 적으면(12pt) 다시 고르기도 그 값을 상한으로 잰다. 앞글자를
+    뗀 이름이 종이에 서면 짜기의 앞글자(제목 칸 「설비명 앞 … 생략」)는 처음 꼴이 아니라 종이에
+    선 꼴로 정한다 — 판정 글이 없는 같은 인쇄에는 그 칸이 없다."""
+    live = {"u1": {"text": "고장", "rim": 0}, "u2": {"text": "−11%", "rim": 0.33}}
+    units = _roomy_demo_floor()
+    plain = _judged_plan(None, units=units, minPt=12)
+    judged = _judged_plan(live, units=units, minPt=12)
+    assert plain["prefix"] == "" and judged["prefix"] == "DEMO-"
+    before = {unit["id"]: unit for unit in plain["units"]}
+    after = {unit["id"]: unit for unit in judged["units"]}
+    for key in live:
+        number = f"LGR-{int(key[1:]):03d}"
+        assert before[key]["lines"] == ["DEMO-", number] and before[key]["pt"] == 12
+        assert "live" not in before[key]
+        assert after[key]["lines"] == [number] and after[key]["pt"] >= 12
+        assert after[key]["live"]["pt"] >= 5
+    rest = [unit for unit in judged["units"] if unit["id"] not in live]
+    assert rest == [unit for unit in plain["units"] if unit["id"] not in live]
+
+
+def test_a_judged_word_follows_the_name_under_a_badge_and_at_a_cut_edge() -> None:
+    """판정 글은 종이에 선 이름 아래에서 잰다 — 「!」 표지가 있으면 이름이 표지 몫만큼 내려 선
+    자리다(`printLiveUnder` 를 그 이름 y 로 부른 것과 같다). 「고른 곳」 범위 끝에 걸린 호기는 다시
+    고를 때도 범위 안 몫에서 잰다 — 다시 고른 한 줄 이름이 범위 밖으로 넘지 않는다."""
+    side = 2.17
+    units = [
+        {"id": "u1", "name": "LGR-001", "x": 10, "top": 10, "w": side, "h": side},
+        {"id": "u2", "name": "PBD-002", "x": 60 - side, "top": 10, "w": 4, "h": side},
+        {"id": "u3", "name": "MNT-003", "x": 10, "top": 25, "w": side, "h": side, "flag": True},
+    ]
+    units = [{"group": None, "flag": False, "offline": False, **unit} for unit in units]
+    live = {key: {"text": "고장", "rim": 0} for key in ("u1", "u2", "u3")}
+    view = {"x": 0, "top": 0, "w": 60, "h": 40}
+    plain = _judged_plan(None, units=units, view=view, scope="pick")
+    plan = _judged_plan(live, units=units, view=view, scope="pick")
+    before = {unit["id"]: unit for unit in plain["units"]}
+    after = {unit["id"]: unit for unit in plan["units"]}
+    mpu = plan["mpu"]
+    for key in live:
+        assert len(before[key]["lines"]) == 2 and "live" not in before[key]
+        assert len(after[key]["lines"]) == 1 and after[key]["live"]["pt"] >= 5
+    # 표지 아래로 내려 선 이름 — 판정 글은 그 이름 아래 남은 띠에서 잰다.
+    reserve = plan["badges"]["u3"]["reserve"]
+    flagged = after["u3"]
+    assert reserve > 0 and flagged["y"] == pytest.approx(25 + reserve + (side - reserve) / 2)
+    box = {"x": 10, "top": 25, "w": side, "h": side}
+    option = {"lines": flagged["lines"], "pt": flagged["pt"]}
+    expected = _run({"liveUnder": [[box, 0, flagged["y"], option, "고장", mpu]]})["liveUnder"][0]
+    assert flagged["live"] == expected
+    # 범위 끝에 걸린 호기 — 이름은 범위 안 몫(폭 side)의 `fillW` 안이다.
+    edge = after["u2"]
+    wide = max(_em(line, 600) for line in edge["lines"]) * edge["pt"] * 25.4 / 72 / mpu
+    assert wide <= side * 0.92 + 1e-9 and edge["x"] == pytest.approx(60 - side / 2)
+
+
+def test_zone_tags_and_column_names_step_off_a_judged_word() -> None:
+    """영역 꼬리표와 기둥 이름은 설비명뿐 아니라 그 아래 판정 글도 덮지 않는 자리로 비킨다 —
+    꼬리표의 첫 자리(고른 정렬의 위 변 안쪽)나 기둥 이름의 가운데 자리가 판정 글에 걸치면 다른
+    자리로 간다. 판정 글이 없는 설비 · 인쇄는 피할 것이 그대로다."""
+    units = [
+        {"id": "u1", "name": "LGR-001", "x": 20, "top": 20, "w": 6, "h": 5},
+        {"id": "u2", "name": "PBD-002", "x": 120, "top": 20, "w": 6, "h": 5},
+        {"id": "u3", "name": "MNT-003", "x": 20, "top": 80, "w": 6, "h": 5},
+        {"id": "u4", "name": "DCC-004", "x": 120, "top": 80, "w": 6, "h": 5},
+        {"id": "u5", "name": "WBD-005", "x": 10, "top": 30, "w": 30, "h": 26},
+    ]
+    units = [{"group": None, "flag": False, "offline": False, **unit} for unit in units]
+    live = {"u1": {"text": "고장", "rim": 0}}
+    first = _judged_plan(live, units=units)
+    mpu = first["mpu"]
+    word = next(unit for unit in first["units"] if unit["id"] == "u1")["live"]
+
+    def size(pt: float) -> float:
+        return pt * 25.4 / 72 / mpu
+
+    body = size(word["pt"])
+    word_box = {
+        "x": word["x"] - _em("고장", 700) * body / 2,
+        "y": word["y"] - body / 2,
+        "w": _em("고장", 700) * body,
+        "h": body,
+    }
+    tag_w = _em("영역 A", 700) * size(8) + size(8) * 0.9
+    tag_h = size(8) * 1.6
+    zone = {
+        "id": "z1",
+        "label": "영역 A",
+        "x": word["x"] - tag_w / 2,
+        "top": word["y"],
+        "w": tag_w,
+        "h": 30,
+        "align": "left",
+    }
+    column = {"id": "c1", "label": "C1", "x": word["x"] + 0.6, "top": word["y"] + 0.15}
+    column |= {"w": 0.5, "h": 0.5}
+    mark_w, mark_h = _em("C1", 700) * size(7), size(7) * 1.2
+    # 첫 자리 그대로면 판정 글에 걸친다.
+    assert _area(word_box, {"x": zone["x"], "y": zone["top"], "w": tag_w, "h": tag_h}) > 0
+    middle = {"x": column["x"] + 0.25 - mark_w / 2, "y": column["top"] + 0.25 - mark_h / 2}
+    assert _area(word_box, {**middle, "w": mark_w, "h": mark_h}) > 0
+    zoned = _judged_plan(live, units=units, zones=[zone])
+    columned = _judged_plan(live, units=units, columns=[column])
+    for plan in (zoned, columned):
+        assert next(unit for unit in plan["units"] if unit["id"] == "u1")["live"] == word
+    tag = zoned["zones"][0]
+    assert tag["spot"] != "top"
+    assert _area(word_box, {"x": tag["x"], "y": tag["y"], "w": tag["w"], "h": tag["h"]}) == 0
+    mark = columned["columns"][0]
+    assert mark["spot"] != "center"
+    spot = {"x": mark["x"] - mark["w"] / 2, "y": mark["y"] - mark["h"] / 2}
+    assert _area(word_box, {**spot, "w": mark["w"], "h": mark["h"]}) == 0
