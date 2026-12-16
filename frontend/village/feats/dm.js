@@ -164,6 +164,8 @@ function openLine(id, by) {
 }
 // 입력 칸으로 — 창이 낮아 쪽 전체가 구르면 칸이 있는 맨 아래를 보인다
 function toInput() { const u = DM.ui; u.side.scrollTop = u.side.scrollHeight; u.inp.focus({ preventScroll: true }); }
+// 펼쳐 둔 대화 쪽의 칸으로 — 펼친 것이 없으면 거짓
+export function toPane() { const u = DM.ui; if (u.side.hidden || u.pane.hidden) return false; toInput(); return true; }
 // 사람들 쪽으로 돌아가면 초점은 그 사람 줄의 「고르기」(없으면 맨 위 단추)로
 function backToPeople() {
   const t = talkOf(DM.book, DM.book.open), e = t && peerBy(t.by); readTalk(DM.book, 0); paint();
@@ -271,9 +273,8 @@ export function dmTick() {
 // 눌러서). 펼친 것이 없으면 안 읽은 1:1 을 연다. 대화 쪽 안의 다른 글쇠(화살표 · Space …)는 줄 목록을 굴리는 데 쓰고 걷기로 넘기지 않는다
 function talkKey(ev) {
   const u = DM.ui; if (ev.code !== 'Enter') return ev.code !== 'Escape' && u.pane.contains(document.activeElement);
-  const open = !u.side.hidden && !u.pane.hidden, eat = now() < DM.eat; DM.eat = 0; if (!open && !eat && !openUnread()) return false;
-  ev.preventDefault(); if (open) toInput();
-  return true;
+  const eat = now() < DM.eat; DM.eat = 0; if (!toPane() && !eat && !openUnread()) return false;
+  ev.preventDefault(); return true;
 }
 export function dmInit() {
   UI.talkKey = talkKey;

@@ -10,8 +10,8 @@ import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
-import { dmInit, dmOn, dmAway, hearsDm, isBlocked, openUnread, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
-import { askPlay, hearsPlay, playFold, playInit, playOn, unseenPay } from './feats/play.js';
+import { dmInit, dmOn, dmAway, hearsDm, isBlocked, openUnread, talkTo, toPane, block, unblock, paint as dmPaint } from './feats/dm.js';
+import { askPlay, hearsPlay, playFold, playInit, playOn, toNear, unseenPay } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
@@ -358,10 +358,11 @@ UI.init = () => {
   playInit();
   UI.hotbar(); UI.emotes(); UI.net(); UI.hud();
 };
-// 안 읽은 1:1 을 열었으면 참 — 공개 말을 보낸 뒤 초점이 이 칸에 남으므로, 빈 칸의 Enter 는 온 1:1 에 답하려는 것이다(held: 보낸 Enter 를 누른 채면 열지 않는다)
+// 1:1 칸으로 옮겨 갔으면 참 — 공개 말을 보낸 뒤 초점이 이 칸에 남으므로, 빈 칸의 Enter 는 온 1:1 에 답하려는 것이다. 안 읽은 대화를 열고, 없으면 무대의 Enter 처럼
+// 펴 둔 놀이 판 · 대화 쪽의 칸으로 간다 — 펴 둔 상대의 말은 오자마자 읽은 것이 되어 안 읽은 수로는 모른다(held: 보낸 Enter 를 누른 채면 옮기지 않는다)
 function sendSay(held) {
   const inp = $('#sayIn'); const m = cleanText(inp.value, SAY_MAX).trim();
-  if (!m && !held && openUnread()) { inp.value = ''; return true; }
+  if (!m && !held && (openUnread() || toNear() || toPane())) { inp.value = ''; return true; }
   // 너무 빨리 말하면 글을 그대로 둔다(허브가 받지 않는다)
   if (m && !say(m)) return false;
   inp.value = ''; inp.blur(); cv.focus(); return false;

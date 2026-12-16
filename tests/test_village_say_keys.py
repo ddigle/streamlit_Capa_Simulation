@@ -8,7 +8,7 @@
   조합을 끝내는 Enter 는 보내지도, 창으로 오르지도 않는다. Esc 는 칸에서 빠지기만 한다.
 - **온 1:1 에 답하기**: 안 읽은 1:1 이 있으면 게임 화면의 Enter 도, 빈 공개 말 칸의 Enter 도 그
   대화를 연다 — 이어 친 답은 그 사람에게 한 번 가고 공개 말로는 0번이다. 대화창의 「1:1」 줄을
-  눌러도 같다.
+  눌러도 같다. 1:1 쪽이나 놀이 판을 펴 둬 온 말이 이미 읽은 것이면 그 칸으로 간다.
 - **받기를 꺼 둔 채 말 걸기 · 보내기**: 먼저 묻는다. 켜면 이어지고(허브에 켠 것이 글보다 먼저 닿음),
   그대로 두면 아무것도 나가지 않고 글은 칸에 남는다.
 - **1:1 을 모르는 허브 · 옛 바깥 틀**: 글쇠도 칸의 안내 글도 첫째 판 그대로다.
@@ -302,6 +302,28 @@ _SCENES["near"] = (
 """
 )
 
+# 1:1 쪽 · 놀이 판을 펴 둔 채 공개 말 칸에 초점이 있음 — 그 상대의 말은 오자마자 읽은 것이 된다
+_SCENES["beside"] = (
+    _SHEET
+    + r"""
+  const B = await open(), out = {}, say = $('#sayIn');
+  B.come(B.person(1, '감자'), B.person(2, '고구마'));
+  const again = () => {
+    say.focus(); B.line('다들 안녕'); B.hear(1, '감자', '저녁 7시에 볼까요'); B.out();
+    const at = [B.unread(), key('Enter', { repeat: true }), key('Enter')];
+    B.line('좋아요'); return [...at, B.out()];
+  };
+  B.Dm.talkTo(B.NET.peers.get('p-1')); out.pane = again();
+  // 다른 사람의 안 읽은 말이 있으면 그것이 먼저다
+  say.focus(); B.hear(2, '고구마', '저기요');
+  out.other = [key('Enter'), $('#talkName').textContent];
+  B.close(); B.mail([sheet()]); out.board = again();
+  // 접거나 닫아 펼친 것이 없으면 빈 칸의 Enter 는 아무것도 하지 않는다
+  fire($('#bPlFold'), 'click'); say.focus(); out.folded = key('Enter');
+  return out;
+"""
+)
+
 # 내 「1:1 받기」 를 꺼 둔 채 말 걸기 · 두 칸에서 보내기
 _TAKE = r"""
   const off = () => { B.S.save.off = { dm: true }; B.Dm.dmSaved(); B.sent.length = 0; };
@@ -500,6 +522,15 @@ def test_the_talk_under_a_game_board_comes_first(page: list[Any]) -> None:
     assert got["board"] == ["plIn", _out(one=[["by-1", "잘 부탁해요"]])]
     assert got["back"] == [2, 1], "판 아래에서 본 말은 다시 보일 때 읽은 것이 된다"
     assert got["folded"] == ["talkIn", "고구마"]
+
+
+def test_an_empty_enter_goes_to_the_talk_already_open(page: list[Any]) -> None:
+    """펼쳐 둔 상대의 말은 안 읽은 수가 0 이다 — 그래도 빈 공개 말 칸의 Enter 는 그 칸으로 간다."""
+    got, private = _run(page, "beside"), _out(one=[["by-1", "좋아요"]])
+    assert got["pane"] == [0, "sayIn", "talkIn", private], "보낸 Enter 를 누른 채면 옮기지 않는다"
+    assert got["board"] == [0, "sayIn", "plIn", private]
+    assert got["other"] == ["talkIn", "고구마"]
+    assert got["folded"] == "sayIn"
 
 
 # --------------------------------------------------------------------------- 받기를 꺼 둔 채
