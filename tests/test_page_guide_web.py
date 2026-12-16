@@ -26,12 +26,19 @@ import page_guide_capture_web as capture_web  # noqa: E402
 import page_guide_core as core  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+GUIDES = tuple(sorted(path.parent.name for path in core.HOWTO_DIR.glob("*/plan.json")))
 # 새 화면 도우미만 두는 이름 — 나머지는 지금 화면 도우미의 같은 이름을 덮은 것이다.
 WEB_ONLY = {"web", "toasts", "pickOption", "gridScroll"}
 
 
 def _skeleton(**plan: Any) -> core.Skeleton:
     return core.Skeleton(name="demo", folder=Path("demo"), content={}, plan=plan)
+
+
+def test_every_guide_is_shot_from_the_new_screen() -> None:
+    """예시판 그림은 동료가 쓰는 새 화면이다 — 새 가이드도 `surface: web` 으로 시작한다."""
+    assert GUIDES
+    assert [name for name in GUIDES if not core.load_skeleton(name).on_web] == []
 
 
 def test_the_surface_picks_the_app_and_the_camera(

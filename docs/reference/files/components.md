@@ -857,7 +857,7 @@
     다시 조립한다(`--example --assemble-only`, 작업 폴더가 없으면 촬영부터) — 데이터 자리 밖이 틀과 같은지와 창이
     앱 테마 값(`capa-theme` 의 `"Dark"`·`"Light"`)을 대소문자 없이 따르는지를 `tests/test_page_guide_theme.py` 가 본다.
   - 생성기 `scripts/build_page_guide.py` 가 앱 사본을 띄워 찍고(`page_guide_capture.py` + 페이지 도우미
-    `page_guide_helpers.js`, Playwright 는 저장소 밖) 조립한다(`page_guide_core.py` — 자르기 · 상자 % · 덮어쓰기 ·
+    `page_guide_helpers.js`, 계획의 `surface` 가 `web` 이면 새 화면 서버를 띄워 `page_guide_capture_web.py` + `page_guide_helpers_web.js` — 여덟 가이드 모두, Playwright 는 저장소 밖) 조립한다(`page_guide_core.py` — 자르기 · 상자 % · 덮어쓰기 ·
     매개값 · 리뷰 한 줄). `--example` 은 `git archive` 사본 + 검수용 합성 샘플 시드(`scripts/generate_review_sample.py --out <사본>
     --no-csv --skip-inspect` — 사본 뿌리에 두 DB, 모듈은 자식 앱 환경이 끈다), `--internal` 은 런북 6-3 사본 트리에서만 돈다(사내판 —
     2026-11-02 부터 쉼, 다시 열 때를 위해 둔다). 결과는 늘 저장소 밖(`--dist`)에 쓰고, 예시판은 사람이 정본 자리로 복사해 커밋한다.
