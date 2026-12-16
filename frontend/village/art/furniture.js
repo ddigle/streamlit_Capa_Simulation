@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 집 안 그림 — 벽지 · 바닥 칸과 가구 그림(뒤집기 · 꺼진 등 · 바닥 그늘 · 캐시), 밤에 빛나는 가구의 빛 자리를 둔다.
+// Purpose: 텃밭마을 집 안 그림 — 벽지 · 바닥 · 벽 옆면 칸과 가구 그림(뒤집기 · 꺼진 등 · 바닥 그늘 · 캐시), 밤에 빛나는 가구의 빛 자리를 둔다.
 import { PAL, RAMP, ROOM } from '../palette.js';
 import { clamp, hexRGB, mulberry32, shade } from '../base.js';
 import { ART } from '../state.js';
@@ -58,6 +58,8 @@ export function pFloor(x, px, py, tx, ty, st) {
   // 벽 바로 아래 — 걸레받이가 드리운 그늘
   if (ty === 2) { R(x, px, py, 16, 2, PAL.blackA20); for (let i = 0; i < 16; i += 2) R(x, px + i, py + 2, 1, 1, PAL.blackA20); }
 }
+// 물방울 하나 — 위가 뾰족하고 아래가 둥글며, 왼쪽 위가 반짝이고 오른쪽 아래에 그늘이 진다(st 3)
+const DROP = ['..a..', '..a..', '.aaa.', 'awaaa', 'awaab', '.abb.'];
 // 벽지 무늬(16×32 — 두 줄을 한 장으로 본다). y 는 벽 맨 위에서 센 줄
 function paper(st, i, y, tx, t) {
   if (st === 0 || st === 4) {
@@ -71,7 +73,7 @@ function paper(st, i, y, tx, t) {
   }
   if (st === 1 || st === 5) { const a = i % 8; return a < 4 ? (a === 0 ? t.l2 : t.l1) : a === 4 ? t.d1 : null; }
   if (st === 2) { const a = (i + tx * 16) % 8, n = Math.floor((i + tx * 16) / 8); return a === 0 ? t.d2 : a === 1 ? t.l1 : (a === 4 && (y + n * 5) % 11 < 5) || (a === 6 && (y + n * 3) % 13 < 4) ? t.d1 : null; }
-  if (st === 3) { const a = (i + (Math.floor(y / 6) & 1 ? 4 : 0)) % 8, b = y % 6; return b === 2 && (a === 3 || a === 4) ? PAL.white : b === 3 && (a === 3 || a === 4) ? t.l2 : null; }
+  if (st === 3) { const r = Math.floor(y / 7), a = (i + (r & 1 ? 13 : 5)) % 16, q = r && (DROP[y % 7] || '')[a]; return { a: PAL.blue18, w: PAL.white, b: PAL.blue12 }[q] || null; }
   if (st === 6) {
     const r = Math.floor(y / 4), b = y % 4, a = (i + tx * 16 + (r & 1 ? 5 : 0)) % 10, n = Math.floor((i + tx * 16 + (r & 1 ? 5 : 0)) / 10), q = mulberry32(r * 57 + n * 13)();
     return b === 3 || a === 9 ? t.d2 : b === 0 ? t.l1 : q < 0.25 ? t.d1 : q > 0.85 ? t.l1 : null;
@@ -93,6 +95,12 @@ export function pWall(x, px, py, tx, ty, st) {
   } else {
     R(x, px, py + 11, 16, 1, w[0]); R(x, px, py + 12, 16, 1, w[4]); R(x, px, py + 13, 16, 2, w[2]); R(x, px, py + 15, 16, 1, w[0]);
   }
+}
+// 방을 두른 벽의 옆면 — 방을 보는 가장자리에만 밝은 테를 두 점 두른다. face 는 방이 있는 쪽(1 오른쪽 · -1 왼쪽 · 0 위), foot 은 맨 아래 줄 —
+// 거기 두 모서리에서는 테가 방 쪽으로 꺾여 옆 · 아래가 한 줄로 이어진다
+export function pSide(x, px, py, face, foot) {
+  R(x, px, py, 16, 16, PAL.brown05);
+  if (face) R(x, face > 0 ? px + 14 : px, py, 2, foot ? 2 : 16, PAL.brown17); else R(x, px, py, 16, 2, PAL.brown17);
 }
 
 // ---- 가구 붓 -------------------------------------------------------------------
@@ -518,12 +526,12 @@ const DRAW = {
     }
   },
   wall_lamp(k, H, on) {
-    const B = ROOM.brass, I = RAMP.iron, S = on ? RAMP.glow : RAMP.cloth;
-    // 벽에 박은 쇠 받침과 팔, 거기 매단 등
-    k.box(12, 2, 3, 12, I, 2); k.px(13, 4, I[4]); k.px(13, 11, I[4]); k.P(5, 2, 8, 1, I[3]); k.P(5, 3, 8, 1, I[1]); for (const [a, b] of [[11, 4], [10, 5], [11, 5]]) k.px(a, b, I[2]);
-    k.P(5, 4, 1, 1, B[3]); k.P(4, 5, 3, 1, I[3]); k.P(3, 6, 5, 1, I[2]); k.P(1, 7, 9, 1, I[2]); k.P(1, 8, 9, 1, I[0]);
-    if (on) { k.P(2, 9, 7, 6, S[2]); k.P(3, 9, 5, 5, S[3]); k.P(4, 10, 3, 3, S[4]); } else { k.P(2, 9, 7, 6, S[1]); k.P(2, 9, 5, 4, S[2]); k.raw(k.at(2, 7) + 1, 10, S[4]); } k.sides(1, 9, 9, 6, I[3], I[1]); k.P(5, 9, 1, 1, I[1]); k.P(1, 15, 9, 1, I[2]); k.P(4, 16, 3, 1, I[1]);
-    if (!on) k.P(5, 11, 1, 3, RAMP.iron[4]);
+    const B = ROOM.brass, S = on ? RAMP.glow : RAMP.cloth;
+    // 벽에 박은 놋쇠 판에서 굽은 팔이 나와 종 모양 갓을 받친다 — 판 · 팔 · 갓 테가 한 재료로 이어진다
+    k.fill(12, 4, 4, 12, B, (i, j) => ((i === 0 || i === 3) && (j === 0 || j === 11) ? null : i === 0 ? 4 : j === 11 || i === 3 ? 1 : j === 0 ? 3 : 2), 0); k.px(13, 6, B[0]); k.px(13, 13, B[0]);
+    k.dots(3, 9, ['ddddd....', '.aab.....', '.ab....ee', '.ab...eec', '.aab.eec.', '..eeeec..', '...ccd...'], { a: B[k.r ? 3 : 4], b: B[k.r ? 4 : 3], e: B[4], c: B[3], d: B[1] });
+    k.fill(0, 1, 11, 7, S, (i, j) => { const h = [2, 3, 3, 4, 4, 5, 5][j]; if (Math.abs(i - 5) > h) return null; return on ? 4.5 - Math.hypot((i - 4) / 5, (j - 3.6) / 5) * 2.4 : 3.4 - i * 0.16 - j * 0.05; }, 0.05);
+    for (const [X, Y, w] of [[3, 0, 5], [0, 8, 11]]) { k.P(X, Y, w, 1, B[3]); k.sides(X, Y, w, 1, B[4], B[2]); }
   },
 };
 // 그림 굽기 — 그리기 → 테두리 → 술(late) → 그늘. 꺼진 그림(off)은 빛나는 가구에만 따로 있다
@@ -536,7 +544,7 @@ function furnCanvas(f, r, off) {
 // 밤에 빛나는 것 — 그림 안 불꽃 · 갓 가운데 [x, y](붓 좌표)와 번지는 반지름
 const GLOW = {
   lamp: [8, 7, 46], nightstand: [6, 4, 38], fireplace: [16, 26, 60], string_lights: [19, 7, 42],
-  moon_lamp: [8, 7, 44], paper_lamp: [8, 11, 44], candles: [8, 2, 38], wall_lamp: [5, 12, 40],
+  moon_lamp: [8, 7, 44], paper_lamp: [8, 11, 44], candles: [8, 2, 38], wall_lamp: [5, 5, 40],
 };
 // 빛 자리 [dx, dy, 반지름] — 가구 왼쪽 위 칸의 모서리에서 잰 점(px). 안 빛나는 가구는 null
 export function furnLight(id, r) { const g = GLOW[id], f = FURN_BY[id]; return g ? [r ? f.w * 16 - g[0] : g[0], g[1] - f.up, g[2]] : null; }

@@ -12,7 +12,7 @@
   (`setWear`) 다른 자리의 모르는 글자와 열째 뒤 글자를 지킨다 — 뒤 판이 입힌 것이 남게.
 - **산 것 목록**: 줄지 않고, 반려동물 옷(`pet_…`) · 모르는 id 가 남고, 두 번 들지 않는다.
   저장 규칙(`rules/save.js`)을 거친 뒤에도 그렇다.
-- **모자 밑 머리**(`hairUnder`): 옛 머리 모양 「모자」 와 올림 머리가 모자마다 어떻게 바뀌나.
+- **모자 밑 머리**(`hairUnder`): 옛 머리 모양 「챙 모자」 와 올림 머리가 모자마다 어떻게 바뀌나.
 - **사람 상자**(`personBox`): 모자 · 머리 모양이 넓히는 만큼과 머리 위 글을 올릴 만큼. 그림과
   맞는지는 `test_village_wear_art.py` 가 본다.
 """
@@ -114,6 +114,13 @@ def _wrong(name: str, got: list[Any]) -> str:
 def test_the_five_digit_look_is_frozen(ran: dict[str, Any]) -> None:
     """다섯 자리 모습 글자는 칸마다의 가짓수까지 그대로 — 새로 고르는 것은 모두 `lx` 에 있다."""
     assert ran["lk"] == WEAR["lk"]
+
+
+def test_no_hair_is_called_a_hat(ran: dict[str, Any]) -> None:
+    """머리 모양을 고르는 줄의 이름이 모자 자리나 거기 걸친 것과 겹치지 않는다."""
+    hairs = [*ran["lk"]["hairs"], *(row["n"] for row in ran["wear"]["hair"][1:])]
+    assert len(hairs) == len(set(hairs)) == 7
+    assert not {"모자", *(row["n"] for row in ran["wear"]["hat"])} & set(hairs)
 
 
 def test_the_wear_table_order_is_pinned(ran: dict[str, Any]) -> None:

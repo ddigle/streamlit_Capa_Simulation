@@ -4,7 +4,7 @@ import { B64, ri } from '../base.js';
 
 // 모습 팔레트 — 모습 글자(5자리)는 피부 · 머리 모양 · 머리 색 · 윗옷 · 바지 번호다.
 export const SKIN = LOOK.skin;
-export const HAIRS = ['짧은 머리', '긴 머리', '올림 머리', '모자'];
+export const HAIRS = ['짧은 머리', '긴 머리', '올림 머리', '챙 모자'];
 export const HAIRC = LOOK.hair;
 export const SHIRT = LOOK.shirt;
 export const PANTS = LOOK.pants;
@@ -132,7 +132,7 @@ export function setWear(wear, slot, n) {
   const i = LX.indexOf(slot), full = t.padEnd(LX.length, B64[0]), out = full.slice(0, i) + B64[n] + full.slice(i + 1);
   return /^A*$/.test(out) ? '' : out;
 }
-// 그릴 머리 모양 번호 — 0 ~ 3 은 HAIRS, 4 부터는 더 고른 머리(WEAR.hair 의 줄 1 부터). 모자를 쓰면 옛 머리 모양 「모자」 는 짧은 머리로,
+// 그릴 머리 모양 번호 — 0 ~ 3 은 HAIRS, 4 부터는 더 고른 머리(WEAR.hair 의 줄 1 부터). 모자를 쓰면 옛 머리 모양 「챙 모자」 는 짧은 머리로,
 // 올림 머리는 뭉치를 숨기는 모자 밑에서 짧은 머리로 바뀐다
 const BUN = 2, CAP = 3;
 export function hairUnder(lk, lx) {

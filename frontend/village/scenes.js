@@ -8,7 +8,7 @@ import { toggleSide } from './ui.js';
 import { safeSpot, unstick, faceTo } from './input.js';
 import { chk, kit, mk, R } from './art/kit.js';
 import { SIZE } from './art/objects.js';
-import { pFloor, pWall } from './art/furniture.js';
+import { pFloor, pSide, pWall } from './art/furniture.js';
 import { cancelHold } from './feats/deco.js';
 import { benchSeats, rimSeats, stoolSeats, swingSeats } from './rules/pose.js';
 import { lookShirt } from './rules/look.js';
@@ -363,7 +363,7 @@ export function bakeGround(sc, f, style) {
     else if (t === G.WATER) pWater(x, px, py, r, nb, f);
     else if (t === G.FLOOR) pFloor(x, px, py, tx, ty, style[1]);
     else if (t === G.WALL) pWall(x, px, py, tx, ty, style[0]);
-    else if (t === G.SIDE) { R(x, px, py, 16, 16, PAL.brown05); R(x, px, py, 16, 2, PAL.brown17); if (tx === 0) R(x, px + 14, py, 2, 16, PAL.brown17); if (tx === sc.w - 1) R(x, px, py, 2, 16, PAL.brown17); }
+    else if (t === G.SIDE) pSide(x, px, py, tx === 0 ? 1 : tx === sc.w - 1 ? -1 : 0, ty === sc.h - 1);
     else if (t === G.MAT) { R(x, px, py, 16, 16, PAL.brown05); R(x, px + 1, py + 2, 14, 12, PAL.brown27); for (let k = 4; k < 14; k += 3) R(x, px + 1, py + k, 14, 1, PAL.brown39); }
   }
   sc.grounds.set(key, c); return c;

@@ -343,7 +343,7 @@ def test_hair_under_every_hat(ran: dict[str, Any]) -> None:
     assert _wrong(hats, "above", who) == []
     assert _wrong(hats, "below", who) == []
     assert _wrong(hats, "bun", who) == []
-    # 옛 머리 모양 「모자」 는 어느 모자 밑에서도 짧은 머리, 올림 머리는 덮는 모자 밑에서만
+    # 옛 머리 모양 「챙 모자」 는 어느 모자 밑에서도 짧은 머리, 올림 머리는 덮는 모자 밑에서만
     want = {(head, h["hat"]): head for head in range(7) for h in hats}
     want |= {(3, hat): 0 for _, hat in want} | {(2, hat): 0 for hat in COVERS}
     assert {(h["head"], h["hat"]): h["drawn"] for h in hats} == want

@@ -15,14 +15,18 @@ export const legOf = (...sets) => Object.fromEntries(sets.flatMap((set, i) => se
 export const face3 = (dir) => Math.min(dir, 2);
 
 // ---- 눈 ----------------------------------------------------------------------
-// 앞은 두 눈, 옆은 보는 쪽 하나(WEAR.eye 의 줄 차례) — [위 y, 앞 글자판(x 4 부터), 옆 글자판의 왼쪽 끝 x, 옆 글자판]. 눈에 비친 빛은 어느 쪽을 보든 왼쪽 위라 옆 글자판은 화면 자리로 적는다
-const EYE = legOf([PAL.outline, PAL.white]);
+// 앞은 두 눈, 옆은 보는 쪽 하나(WEAR.eye 의 줄 차례) — [위 y, 앞 글자판(x 4 부터), 옆 글자판의 왼쪽 끝 x, 옆 글자판]. 눈에 비친 빛은 어느 쪽을 보든 왼쪽 위라 옆 글자판은 화면 자리로 적는다.
+// a 는 모서리를 둥글리는 색 — 피부에 테두리 색을 조금 섞는다
+const eyeLeg = (k) => legOf([PAL.outline, PAL.white], [tint(k.sk, PAL.outline, 0.32)]);
 const EYES = [null,
-  [7, ['00....00', '00....00'], 4, ['00', '00']],
+  [6, ['a0a..a0a', '100..100', '000..000', 'a0a..a0a'], 4, ['a0a', '100', '000', 'a0a']],
   [6, ['10....10', '00....00', '00....00'], 5, ['10', '00', '00']],
   [7, ['.0....0.', '0.0..0.0'], 4, ['.0.', '0.0']],
 ];
-export function eyesOn(H, dir, k) { const [y, front, x, side] = EYES[k.eye]; dots(H, dir ? x : 4, y, dir ? side : front, EYE, k.flip); }
+// 동그란 눈은 안경 · 까만 안경 밑에서 알 안에 드는 두 줄로 작아진다(큰 눈 그대로면 안경알이 까맣게 찬다)
+const ROUND = 1, ROUND_IN = [7, ['10a..10a', 'a0a..a0a'], 4, ['10a', 'a0a']];
+const eyeOf = (k) => (k.eye === ROUND && (k.item === GLASSES || k.item === SHADES) ? ROUND_IN : EYES[k.eye]);
+export function eyesOn(H, dir, k) { const [y, front, x, side] = eyeOf(k); dots(H, dir ? x : 4, y, dir ? side : front, eyeLeg(k), k.flip); }
 
 // ---- 더 고른 머리 모양 ---------------------------------------------------------------
 // 단발 · 양 갈래 · 곱슬(WEAR.hair 의 줄 차례) — 방향(앞 · 뒤 · 옆)마다 [왼쪽 끝 x, 위 y, 글자판]. 소문자는 머리끈
@@ -79,9 +83,9 @@ const ITEMS = [null,
   },
   (H, dir, k) => { if (dir === 1) return; dots(H, 3, 6, dir ? ['11111.', '4210..', '2110..', '.10...'] : ['1111111111', '4210..4210', '2110..2110', '.10....10.'], DARK, k.flip); },
 ];
-const HEARTS = 1, GLASSES = 2;
-// 볼 하트를 붙이면 바탕 홍조는 뺀다(두 분홍이 뭉치지 않게)
-export const barecheek = (k) => k.item === HEARTS;
+const HEARTS = 1, GLASSES = 2, SHADES = 4;
+// 바탕 홍조의 줄 — 눈 바로 밑(큰 동그란 눈은 한 줄 아래). 볼 하트를 붙이면 0(두 분홍이 뭉치지 않게 뺀다)
+export const cheekRow = (k) => (k.item === HEARTS ? 0 : k.eye && eyeOf(k) === EYES[ROUND] ? 10 : 9);
 // 안경알 — 눈을 그리기 앞에 깐다. 피부에 하늘빛이 조금 도는 색이라 흰자처럼 보이지 않고, 왼쪽 위 한 점만 반짝인다
 const tint = (c, d, f) => { const a = hexRGB(c), b = hexRGB(d); return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join(''); };
 export function lensOn(H, dir, k) {

@@ -1,6 +1,6 @@
 {
   "about": "차림 글자 lx(frontend/village/rules/look.js 의 LX · WEAR · readLx · writeLx · fixWear · setWear · addOwn · hairUnder) 벡터. 글은 자리 열(눈 · 머리 모양 더 · 머리 색 더 · 윗옷 꼴 · 아랫도리 꼴 · 신발 색 · 모자 · 소품 · 머리탈 · 전신탈)에 B64 한 글자씩이고 글자는 그 자리 표의 줄 번호다(A 0 · B 1 · …). 줄 0 은 다섯 자리 모습 그대로 · 안 씀. table 은 자리마다 줄 1 부터의 id — 번호가 곧 부호라 끝에만 덧붙인다(차례를 바꾸거나 사이에 끼우면 남이 입은 것이 다른 것으로 보인다). 앞 여섯 자리는 공짜, 뒤 네 자리는 산 것 목록(own)에 id 가 있어야 입는다. box 는 차림을 걸친 사람의 상자(personBox — 발 점 기준, 자세 0 섬 · 1 바닥 · 2 자리)이고 up 은 머리 위 글을 올릴 만큼이다.",
-  "lk": {"skin": 4, "hairs": ["짧은 머리", "긴 머리", "올림 머리", "모자"], "hairc": 6, "shirt": 8, "pants": 5,
+  "lk": {"skin": 4, "hairs": ["짧은 머리", "긴 머리", "올림 머리", "챙 모자"], "hairc": 6, "shirt": 8, "pants": 5,
     "valid": [["00000", true], ["33574", true], ["40000", false], ["04000", false], ["00600", false], ["00080", false], ["00005", false], ["0000", false], ["000000", false], ["0000A", false], [0, false]]},
   "slots": ["eye", "hair", "hairc", "top", "bottom", "shoes", "hat", "item", "head", "suit"],
   "free": ["eye", "hair", "hairc", "top", "bottom", "shoes"],

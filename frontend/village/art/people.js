@@ -4,7 +4,7 @@ import { shade } from '../base.js';
 import { ART } from '../state.js';
 import { mk, outline, mirror, pen } from './kit.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, SIT, FIT, LX, BASE_LOOK, readLx, seenAs, hairUnder } from '../rules/look.js';
-import { barecheek, eyesOn, hairOn, hatOn, hatRest, itemOn, lensOn, dressOn } from './wear.js';
+import { cheekRow, eyesOn, hairOn, hatOn, hatRest, itemOn, lensOn, dressOn } from './wear.js';
 import { maskOn, suitOn } from './suits.js';
 
 // ---- 사람 --------------------------------------------------------------
@@ -129,7 +129,7 @@ function face(H, dir, k) {
   if (dir === 1) return;
   const brim = k.hs === 3;
   if (dir === 0) H(4, 5, brim ? 8 : 4, 1, k.skD); else if (brim) { H(3, 5, 4, 1, k.skD); H(7, 4, 2, 1, k.skD); } else { H(4, 5, 2, 1, k.skD); H(6, 4, 3, 1, k.skD); }
-  if (!barecheek(k)) { H(dir ? 5 : 4, 9, 2, 1, PAL.red14); if (dir === 0) H(10, 9, 2, 1, PAL.red14); }
+  const pink = cheekRow(k); if (pink) { H(dir ? 5 : 4, pink, 2, 1, PAL.red14); if (dir === 0) H(10, pink, 2, 1, PAL.red14); }
   if (k.item) lensOn(H, dir, k);
   if (k.eye) { eyesOn(H, dir, k); return; }
   H(5, 7, 1, 2, PAL.outline); if (dir === 0) H(10, 7, 1, 2, PAL.outline);
