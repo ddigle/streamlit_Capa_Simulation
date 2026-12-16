@@ -30,7 +30,7 @@ const BIG = { v: VILLAGE, f: FARM_STAGES[FARM_STAGES.length - 1], h: HOUSE_STAGE
 
 // ---- 덧칸: 기능마다 presence 에 거는 칸 ------------------------------------------------
 // addPres(칸 이름, { put, take, seen, land }) — 모듈이 읽히는 때나 입구가 부르는 시작 함수에서 한 번 건다
-// put() 은 보낼 때마다 불린다 — 이미 지어 둔 값만 낸다. null 이면 없는 칸: 이 문서가 보낸 적 있으면(NET.sent) null 을 실어 방에서 지우고, 없으면 칸째 안 싣는다
+// put() 은 보낼 때마다 불린다 — 이미 지어 둔 값만 낸다. null 이나 빈 글이면 없는 칸: 이 문서가 보낸 적 있으면(NET.sent) null 을 실어 방에서 지우고, 없으면 칸째 안 싣는다
 //   (아무도 새것을 안 가진 판의 바이트가 그대로다). 폴링은 잠깐 끊겼다 같은 세션으로 이어져 방에 옛 칸이 남아 있으므로 다시 이어져도 보낸 적을 잊지 않는다
 // take(받은 값, 받은 presence) → 값 · null — 꼴(길이 · 글자)만 본다. 장면을 알아야 푸는 것은 글 그대로 두고 구경할 때 푼다
 // seen(e, 값, 앞 값, 처음 봄) — 값이 바뀐 때(걷힌 때 포함 — null)와 그 사람을 처음 본 때만
@@ -71,7 +71,7 @@ function myPresence() {
   p.sy = says.length ? says : null; if (S.emo) p.em = S.emo; if (S.ac) p.ac = S.ac;
   // 자세 — 서 있으면 po · se 가 null 이라 방에서 지운다(서 있으면 칸 없음)
   Object.assign(p, poseFields(S.me.po, S.me.seat), awayField());
-  for (const { key, put } of PRES) { const v = put(); if (v != null) p[key] = v; else if (NET.sent.has(key)) p[key] = null; }
+  for (const { key, put } of PRES) { const v = put(); if (v != null && v !== '') p[key] = v; else if (NET.sent.has(key)) p[key] = null; }
   // 한도를 넘으면 오래된 말부터 덜어 낸다(허브는 넘는 고침을 말없이 버린다)
   while (p.sy && presBytes(p) > PRES_MAX) { p.sy = p.sy.length > 1 ? p.sy.slice(1) : null; }
   return p;

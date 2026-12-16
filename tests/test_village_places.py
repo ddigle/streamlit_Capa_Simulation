@@ -487,6 +487,12 @@ _SENDS = r"""
   out.cleared = g.tick();
   toy = 'abc'; g.tick(); onConnection(false); toy = null; sent = []; onConnection(true); g.tick();
   out.room = 'tz' in room; out.refresh = (NET.last = {}, g.tick().tz === null);
+  // 빈 글도 없는 칸 — 처음부터 빈 글이면 칸째 안 싣고, 보낸 뒤 빈 글이 되면 null 로 지운다
+  let blank = ''; N.addPres('ty', { put: () => blank, take: (v) => v });
+  NET.last = {}; const b0 = g.tick(); blank = 'x'; const b1 = g.tick(); blank = '';
+  const b2 = g.tick(); blank = 'x'; g.tick(); onConnection(false); blank = '';
+  onConnection(true); const b3 = (NET.last = {}, g.tick());
+  out.blank = ['ty' in b0, b1.ty, b2.ty, b3.ty, 'ty' in room];
   // 넓힌 농장 · 집 — 새 벽지 · 새 가구 · 넓힌 자리에 놓은 것까지
   const big = g.save(2);
   big.farm.t = big.farm.t.map((_, i) => (i % 5 ? 0 : Fa.mkTile(1, i & 1, i % 3, 1)));
@@ -538,6 +544,12 @@ def test_a_sent_key_is_wiped_not_forgotten(sends: Any) -> None:
     때에도."""
     assert (sends["sent"], sends["same"], sends["cleared"]) == ({"tz": "abc"}, {}, {"tz": None})
     assert sends["room"] is False and sends["refresh"] is True
+
+
+def test_an_empty_text_is_no_key(sends: Any) -> None:
+    """빈 글을 내는 칸은 없는 칸이다 — 한 번도 안 보냈으면 이름도 안 실리고, 보낸 뒤 빈 글이 되면
+    (끊긴 사이에 그랬어도) null 로 지워 방에 빈 칸이 남지 않는다."""
+    assert sends["blank"] == [False, "x", None, None, False]
 
 
 def test_a_wider_place_is_the_same_next_door(sends: Any) -> None:
@@ -926,7 +938,7 @@ _PEOPLE = r"""
   Sc.refarm(); out.stays = [S.me.po, Sc.meTile()]; items = []; Sc.refarm();
   out.gone = [S.me.po, Sc.blocked(...Sc.meTile()), Sit.spotsOf([])(null).stand];
   // 차림 — 나는 wearEnc, 이웃은 받은 lx. 그림 · 누르는 상자 · 머리 위 글이 함께 바뀐다
-  N.addPres('lx', { put: () => S.wearEnc || null,
+  N.addPres('lx', { put: () => S.wearEnc,
     take: (v) => (typeof v === 'string' ? v : null) });
   const hat = (n) => writeLx(LX.map((k) => (k === 'hat' ? n : 0))), cards = [];
   UI.card = (who) => cards.push(who); Object.assign(S.me, { dir: 0 }); g.stand(6, 13);
