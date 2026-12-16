@@ -6,12 +6,12 @@
 // 탭을 오른쪽 누르면(탭 줄 안만 — 밖은 브라우저 메뉴 그대로) 탭 메뉴 「다른 탭 모두 닫기」 · 「모두 닫기」, 키보드는 탭 이름 단추에서 메뉴 키 ·
 // Shift+F10(개편 shell-03 · close-many (가)). 고정 탭은 남고 「다른 탭」 은 누른 탭도 남는다 — 닫을지 묻는 것은 바깥 틀 몫.
 // 메뉴는 공용 작은 메뉴(ui/ContextMenu — 이음매 S2)에 탭 메뉴 꼴(.capa-tab-menu · 흐린 줄 · body 포털 · 바깥 누름은 닫기만)을 준다.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Manifest } from '../api/types.ts'
 import { ContextMenu } from '../ui/ContextMenu.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { focusLost } from '../ui/modal.ts'
-import { revealScroll } from '../ui/stripScroll.ts'
+import { moreOf, revealScroll, type StripMore } from '../ui/stripScroll.ts'
 import { Funnel } from './HeaderChips.tsx'
 
 /** 메뉴 자리 — 누른 자리(마우스) 또는 탭 아래 왼쪽 끝(키보드). 창 밖으로 나가면 부품이 안으로 들인다. */
@@ -54,6 +54,15 @@ export function focusActiveTab(): void {
 /** 탭 메뉴 여럿 닫기 — 「다른 탭 모두 닫기」(누른 탭 · 고정 탭 남음) · 「모두 닫기」(고정 탭 남음). */
 export type CloseManyMode = 'others' | 'all'
 
+/** 그 탭이 가장자리 흐림 밖에 다 보이게 목록만 옆으로 민다. */
+function reveal(list: HTMLElement, key: string): void {
+  const item = list.querySelector<HTMLElement>(`[data-tab="${CSS.escape(key)}"]`)
+  if (!item) return
+  const left = item.offsetLeft - list.offsetLeft
+  const next = revealScroll(left, left + item.offsetWidth, list.scrollLeft, list.clientWidth)
+  if (next !== list.scrollLeft) list.scrollLeft = next
+}
+
 export function PageTabs(props: {
   tabs: readonly TabView[]
   active: string
@@ -68,23 +77,33 @@ export function PageTabs(props: {
   const [dragging, setDragging] = useState<string | null>(null)
   const [announce, setAnnounce] = useState('')
   const list = useRef<HTMLDivElement>(null)
+  // 탭이 더 있는 쪽 — 그 가장자리를 흐리고 화살표 표지를 단다(화면 안 탭 줄 ui/kit/Tabs 와 같은 꼴, shell.css). 넘쳐 선 얇은 손잡이의 두께는 탭 높이 · 표지
+  // 자리가 쓴다(표지 · 탭이 손잡이와 겹치지 않게).
+  const [more, setMore] = useState<StripMore>('')
+  const [bar, setBar] = useState(0)
   // 지금 탭이 늘 보이게 목록의 가로 위치만 맞춘다(scrollIntoView 는 본문 세로 스크롤까지 움직인다) — 탭을 옮길 때와
-  // 목록 폭이 바뀔 때(창 · 사이드바). 지금 탭 줄 S.reveal 과 같다.
+  // 목록 폭이 바뀔 때(창 · 사이드바). 지금 탭 줄 S.reveal 과 같다. 탭 폭만 바뀌면(가리킴 · 점) 굴리지 않고 표지만 다시 본다.
   useEffect(() => {
     const element = list.current
-    if (!element || !props.tabs.some((tab) => tab.key === props.active)) return
-    const reveal = () => {
-      const item = element.querySelector<HTMLElement>(`[data-tab="${CSS.escape(props.active)}"]`)
-      if (!item) return
-      const left = item.offsetLeft - element.offsetLeft
-      const next = revealScroll(left, left + item.offsetWidth, element.scrollLeft, element.clientWidth)
-      if (next !== element.scrollLeft) element.scrollLeft = next
+    if (!element) return
+    const mark = () => {
+      setMore(moreOf(element))
+      setBar(element.offsetHeight - element.clientHeight)
     }
-    reveal()
+    const fit = () => {
+      if (props.tabs.some((tab) => tab.key === props.active)) reveal(element, props.active)
+      mark()
+    }
+    fit()
     if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(reveal)
-    observer.observe(element)
-    return () => observer.disconnect()
+    const row = new ResizeObserver(fit)
+    row.observe(element)
+    const items = new ResizeObserver(mark)
+    for (const item of element.children) items.observe(item)
+    return () => {
+      row.disconnect()
+      items.disconnect()
+    }
   }, [props.active, props.tabs])
 
   const texts: Manifest['texts']['tabs'] = props.texts
@@ -114,8 +133,8 @@ export function PageTabs(props: {
   const closable = (key: string) => props.tabs.some((tab) => tab.key !== key && !tab.pinned)
   return (
     // 글자 언어 ko — 지금 탭 줄 부품 뿌리(page_tabs.html <nav class="capa-tabs" lang="ko">)와 같다(문서는 en).
-    <div className="capa-page-tabs" lang="ko" data-testid="capa-shell-tabs">
-      <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list" ref={list}>
+    <div className="capa-page-tabs" lang="ko" data-more={more || undefined} data-testid="capa-shell-tabs" style={bar ? ({ '--page-tab-bar': `${bar}px` } as CSSProperties) : undefined}>
+      <div role="tablist" aria-label={props.texts.nav} className="capa-page-tab-list" ref={list} onScroll={(event) => setMore(moreOf(event.currentTarget))}>
         {props.tabs.map((tab, index) => (
           <div
             key={tab.key}
@@ -125,6 +144,10 @@ export function PageTabs(props: {
             data-active={props.active === tab.key || undefined}
             data-dragging={dragging === tab.key || undefined}
             draggable={!tab.pinned}
+            // 글쇠로 온 초점(이름 · 핀 · 닫기)은 흐림 밖에 다 보인다 — 마우스로 누르는 사이에는 밀지 않는다.
+            onFocus={(event) => {
+              if (list.current && event.target.matches(':focus-visible')) reveal(list.current, tab.key)
+            }}
             onDragStart={(event) => {
               setDragging(tab.key)
               event.dataTransfer.effectAllowed = 'move'

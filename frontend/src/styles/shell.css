@@ -881,6 +881,10 @@ a.capa-button {
 /* 탭 줄 — 지금 탭 줄은 본문 칸(stMainBlockContainer) 안 부품이라 좌우 본문 여백(지금 1.25rem) 안쪽에 서고 아래 선도 그 폭이다(두 앱 잼 outerprobe ·
    frameprobe — 넓은 창 x 317.5 · 폭 1105, 390 창 x 17.5 · 폭 355). */
 .capa-page-tabs {
+  /* 탭 높이 — 넘쳐서 얇은 손잡이가 서면(--page-tab-bar — 잰 두께) 그만큼 낮춘다. 줄 높이는 그대로이고 탭 윗부분이 잘리지 않는다. */
+  --page-tab-in: min(2.25rem, calc(var(--shell-tabs-height) - 2 * var(--capa-bar-outline-width) - var(--page-tab-bar, 0px)));
+  --page-tab-h: calc(var(--page-tab-in) + var(--capa-bar-outline-width));
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: 12px;
@@ -900,6 +904,49 @@ a.capa-button {
   overflow-y: hidden;
   scrollbar-width: thin;
 }
+/* 탭이 더 있는 쪽은 가장자리를 흐리고 화살표 표지를 단다 — 화면 안 탭 줄(ui/kit/tabs.css)과 같은 폭 · 꼴 · 색이고 표지는 누름을 받지 않는다. 흐림 · 표지는
+   손잡이 위까지만이라 얇은 손잡이는 흐려지지도 가려지지도 않는다(둘째 겹이 손잡이 자리를 그대로 보인다). */
+.capa-page-tabs[data-more] > .capa-page-tab-list {
+  mask:
+    var(--page-tab-fade) 0 0 / 100% calc(100% - var(--page-tab-bar, 0px)) no-repeat,
+    linear-gradient(black, black) 0 100% / 100% var(--page-tab-bar, 0px) no-repeat;
+}
+.capa-page-tabs[data-more='start'] {
+  --page-tab-fade: linear-gradient(to right, transparent var(--t-sp-5), black var(--t-sp-7));
+}
+.capa-page-tabs[data-more='end'] {
+  --page-tab-fade: linear-gradient(to left, transparent var(--t-sp-5), black var(--t-sp-7));
+}
+.capa-page-tabs[data-more='both'] {
+  --page-tab-fade: linear-gradient(
+    to right,
+    transparent var(--t-sp-5),
+    black var(--t-sp-7),
+    black calc(100% - var(--t-sp-7)),
+    transparent calc(100% - var(--t-sp-5))
+  );
+}
+.capa-page-tabs:is([data-more='start'], [data-more='both'])::before,
+.capa-page-tabs:is([data-more='end'], [data-more='both'])::after {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--page-tab-bar, 0px) + (var(--page-tab-h) - var(--t-sp-3)) / 2);
+  z-index: 1;
+  box-sizing: border-box;
+  width: var(--t-sp-3);
+  height: var(--t-sp-3);
+  border: solid var(--t-tab-text);
+  border-width: 0 0 var(--t-border-w-strong) var(--t-border-w-strong);
+  pointer-events: none;
+}
+.capa-page-tabs::before {
+  left: var(--t-sp-2);
+  transform: rotate(45deg);
+}
+.capa-page-tabs::after {
+  right: var(--t-sp-2);
+  transform: rotate(-135deg);
+}
 /* 칸은 지금 탭 줄과 같은 폭 규칙 — 줄어들되 최소 5.5rem · 최대 15rem(안 여백 · 테두리는 그 밖 — 지금처럼 content-box),
    이름은 말줄임(page_tabs.css .capa-tabs-item).
    지금 탭 · 고정 탭은 줄지 않는다(제 폭 — 줄면 이름부터 잘린다). 탭이 넘치면 줄이 옆으로 굴러 지금 탭을 보이게 둔다. */
@@ -912,7 +959,7 @@ a.capa-button {
   box-sizing: content-box;
   min-width: 5.5rem;
   max-width: 15rem;
-  height: 2.25rem;
+  height: var(--page-tab-in);
   padding: 0 0.25rem 0 0.625rem;
   border: var(--capa-bar-outline-width) solid transparent;
   border-bottom: 0;

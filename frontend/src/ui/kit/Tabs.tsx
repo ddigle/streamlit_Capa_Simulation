@@ -2,7 +2,7 @@
 // 앱 탭 줄(shell/PageTabs)은 틀이고, 짧은 보기 · 종류는 고르기 묶음(Segmented)이다.
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { Icon } from '../Icon.tsx'
-import { EDGE_PX, revealScroll, stripMore, type StripMore } from '../stripScroll.ts'
+import { EDGE_PX, moreOf, revealScroll, type StripMore } from '../stripScroll.ts'
 import './tabs.css'
 
 /** 글쇠 — roving(규격): 줄에 한 번 닿고 ← → · Home · End 로 옮김. arrows · each 는 글쇠를 한 꼴로 맞추기 전 자리만(장부) — 화살표만 · 탭마다 Tab 으로 닿음. */
@@ -59,9 +59,6 @@ function reveal(list: HTMLElement, tab: HTMLElement | null | undefined): void {
   const next = revealScroll(left, left + own.width, list.scrollLeft, box.width, room)
   if (next !== list.scrollLeft) list.scrollLeft = next
 }
-
-/** 줄의 어느 쪽에 탭이 더 있나. */
-const moreOf = (list: HTMLElement) => stripMore(list.scrollLeft, list.scrollWidth, list.clientWidth)
 
 export function Tabs<K extends string = string>(props: TabsProps<K>) {
   const { items, value, onChange, listRef, keys = 'roving' } = props
