@@ -6,14 +6,14 @@ import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inF
 import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
-import { shadowSprite } from './art/kit.js';
+import { shadowSprite, inked } from './art/kit.js';
 import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
-import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
+import { FURN_BY, encHouse, canPlace, bodyBox, pickItem, holdTile, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
@@ -39,18 +39,20 @@ export function measureInsets() {
   $('#stage').style.setProperty('--botH', Math.max(0, st.bottom - top) + 'px');
   // 좁은 화면에서 펼친 놀이 판은 아래 띠 자리에 붙는다(띠는 걷힌다)
   const p = $('#play'); if (!p.hidden && matchMedia('(max-width:700px)').matches) top = Math.min(top, p.getBoundingClientRect().top);
-  // 좁은 화면에서 펼친 꾸미기 판은 아래 띠 위에 붙고(그만큼 위로), 넓으면 왼쪽에 선다(그만큼 오른쪽으로)
+  // 펼친 꾸미기 판은 좁은 화면에서 폭을 다 차지해 아래 띠 위에 붙고(그만큼 위로), 넓거나 낮으면 왼쪽에 선다(그만큼 오른쪽으로)
   const d = $('#deco');
-  if (!d.hidden && d.classList.contains('open')) { const r = d.getBoundingClientRect(); if (matchMedia('(max-width:760px)').matches) top = Math.min(top, r.top); else right = Math.max(right, r.right + 8); }
+  if (!d.hidden && d.classList.contains('open')) { const r = d.getBoundingClientRect(); if (st.right - r.right < 24) top = Math.min(top, r.top); else right = Math.max(right, r.right + 8); }
   const k = V.dpr / V.S; V.insB = Math.max(0, st.bottom - top) * k; V.insL = Math.max(0, right - st.left) * k;
   cv.dataset.ins = V.insL.toFixed(2) + ',' + V.insB.toFixed(2);
 }
+// 벽 줄 ~ 문 앞 줄(왼쪽 · 오른쪽 벽 사이)은 장면의 양 끝 한 칸씩을 뺀 n - 2 칸이다 — 가장자리 칸이 반 넘게 보이면 방이 들어온 것으로 친다
+const roomFits = (n, room) => room >= (n - 3) * 16;
 function camTarget() {
   const sc = S.scene; V.vw = V.cw / V.S; V.vh = V.ch / V.S; const W = sc.w * 16, H = sc.h * 16;
   const aw = Math.max(16, V.vw - V.insL), ah = Math.max(16, V.vh - V.insB);
-  // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서.
-  // 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫)
-  const deco = S.deco.on && sc === SC.h, fx = deco ? sc.w * 8 : S.me.x, fy = deco ? sc.h * 8 + 12 : S.me.y;
+  // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서. 방이 다 안 들어오면
+  // 걷는 대로 나를 따라간다. 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫)
+  const deco = S.deco.on && sc === SC.h, fx = deco && roomFits(sc.w, aw) ? sc.w * 8 : S.me.x, fy = deco && roomFits(sc.h, ah) ? sc.h * 8 + 12 : S.me.y;
   const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw) : (W - aw) / 2 - V.insL;
   const ty = H > ah ? clamp(fy - 12 - ah / 2, 0, H - ah) : (H - ah) / 2;
   return [tx, ty];
@@ -72,6 +74,11 @@ export function hidesFace(o, x, y) {
 // 뒤에 사람이 들면 그 물건만 see 까지 서서히 옅어진다(사람이 나가면 되돌아온다)
 let fadeT = 0;
 function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
+
+// 놓인 가구의 그림 왼쪽 위 점 — 몸 상자에서 테두리 한 점만큼 밖이다
+const furnSpot = (it) => { const b = bodyBox(it); return [b.x - 1, b.y - 1]; };
+// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나 — 꾸미기에서 누른 가구(feats/deco.js)와 마우스를 올린 테가 함께 쓴다
+export function furnDrawn(it, wx, wy) { const [x, y] = furnSpot(it); return inked(furnSprite(it.t, it.r), Math.floor(wx) - x, Math.floor(wy) - y); }
 
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
@@ -104,8 +111,8 @@ function draw(t) {
   }
   // 집 안 가구
   if (house) {
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), it.x * 16 - 1, (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1); }
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x: it.x * 16 - 1, y: (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1 }); }
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), ...furnSpot(it)); }
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; const [x, y] = furnSpot(it); L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x, y }); }
   }
   for (const o of sc.objs) if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
   if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
@@ -191,13 +198,13 @@ function drawSpray(d, t) {
 }
 function drawCursor(sc, house, t) {
   if (house && S.deco.on && S.owner === S.sid) {
-    const h = S.hover; if (!h) return;
-    const tx = Math.floor(h.x / 16), ty = Math.floor(h.y / 16), hold = S.deco.hold;
+    // 든 가구는 집은 점이 마우스에 붙은 채 따라오고, 올린 자리가 없으면(손가락 · 아직 움직이지 않은 마우스) 마지막 자리(hold.last)에 비쳐 보인다
+    const hold = S.deco.hold, h = S.hover || (hold && hold.last); if (!h) return;
     if (hold) {
-      const f = FURN_BY[hold.t]; const ok = canPlace(house, hold.t, tx, ty, null, meBox());
-      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), tx * 16 - 1, (ty + f.h) * 16 - (f.h * 16 + f.up) - 1); ctx.globalAlpha = 1;
+      const f = FURN_BY[hold.t], [tx, ty] = holdTile(hold.t, h.x, h.y, hold.grip); const ok = canPlace(house, hold.t, tx, ty, null, meBox());
+      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), ...furnSpot({ t: hold.t, x: tx, y: ty })); ctx.globalAlpha = 1;
       ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
-    } else { const it = itemAt(house, tx, ty); if (it) { const f = FURN_BY[it.t]; ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(it.x * 16 + 0.5, it.y * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1); } }
+    } else { const it = pickItem(house, h.x, h.y, furnDrawn); if (it) { const b = bodyBox(it); ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } }
     return;
   }
   if (sc === SC.f && S.owner === S.sid) {

@@ -175,7 +175,7 @@ function personAt(wx, wy, tx, ty) {
 // 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 걷기
 export function clickWorld(wx, wy) {
   const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
-  if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty); return; }
+  if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty, [wx, wy]); return; }
   if (S.scene === SC.f && inField(tx, ty)) {
     standUp(); // 앉은 채 밭을 누르면 일어서서 도구를 쓴다
     if (reachTile(tx, ty)) { doTool(tx, ty); return; }
@@ -198,12 +198,20 @@ export function clickWorld(wx, wy) {
   if (!blocked(tx, ty)) walkTo([[tx, ty]]); else walkTo(around(tx, ty, 1, 1));
 }
 export function bindInput() {
+  let press = null; // 손가락이 누른 자리 [pointerId, 세상 점 x, y]
+  const onStage = (ev) => document.elementFromPoint(ev.clientX, ev.clientY) === cv;
   cv.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0) return; cv.focus({ preventScroll: true }); S.ptrType = ev.pointerType; S.ptrT = performance.now();
-    const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; clickWorld(wx, wy);
+    const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; press = ev.pointerType === 'mouse' ? null : [ev.pointerId, wx, wy]; clickWorld(wx, wy);
+  });
+  // 손가락으로 든 가구를 한 칸 넘게 끌었다 떼면 뗀 자리에 놓는다(못 놓는 자리면 든 채다). 판 위에서 떼면 놓지 않는다
+  cv.addEventListener('pointerup', (ev) => {
+    const p = press; if (!p || p[0] !== ev.pointerId) return; press = null;
+    const [wx, wy] = toWorld(ev); if (S.deco.hold && onStage(ev) && Math.hypot(wx - p[1], wy - p[2]) >= 16) clickWorld(wx, wy);
   });
   cv.addEventListener('pointermove', (ev) => { const [wx, wy] = toWorld(ev); S.hover = { x: wx, y: wy }; });
-  cv.addEventListener('pointerleave', () => (S.hover = null));
+  // 손가락을 떼면 올린 자리가 없어진다 — 아직 든 가구는 뗀 자리에 비쳐 보이게 그 자리를 넘겨준다
+  cv.addEventListener('pointerleave', (ev) => { if (S.deco.hold && S.hover && ev.pointerType !== 'mouse' && onStage(ev)) S.deco.hold.last = S.hover; S.hover = null; });
   cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
   addEventListener('keydown', (ev) => {
     if (UI.modalOpen()) { if (ev.key === 'Escape') { ev.preventDefault(); UI.close(); } else if (ev.key === 'Tab') UI.trapTab(ev); return; }
