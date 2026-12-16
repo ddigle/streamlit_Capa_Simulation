@@ -5,8 +5,8 @@
 - 켜는 것은 저장 줄이 있는 React 판 주인이 층 보기 data 에 얹은 `find` 다(`FLOOR_FIND`). 지금 앱은
   층 data 에 `find` 를 싣지 않아(`test_space_unit_search`) 섬이 지금 꼴 그대로다. 층 배치 편집에는
   없다.
-- 이 층 도면에 있는 호기는 보내지 않고 그 자리에서 맞추고, 다른 층 호기와 이 층 도면에 없는 호기는
-  FAB 처럼 `find` 를 보낸다.
+- 이 층 도면에 보이는 호기는 보내지 않고 그 자리에서 맞추고, 다른 층 호기와 이 층 도면에 없거나 그
+  날 숨은 호기는 FAB 처럼 `find` 를 보낸다.
 - 화면을 다 옮긴 뒤 그 호기 테에 시선을 한 번 끈다(「호기 정보」 목록 줄과 같은 테 · 같은 값).
 
 고르기 · 잠금은 `editor.js` 선언을 글자 그대로 떼어 node 로 돌린다(node·bun 이 없으면 건너뛰고
@@ -28,7 +28,8 @@ process.stdout.write(JSON.stringify(input.cases.map((c) => {
   const FAB = c.fab === true
   const FLOOR = c.floor
   const FIND = { names: Object.keys(c.units), floors: new Map(Object.entries(c.units)) }
-  const S = { epoch: 'e1', items: new Map(c.here.map((id) => [id, { id }])), note: '' }
+  const groups = new Map(c.here.map((id) => [id, { __visible: !(c.hidden || []).includes(id) }]))
+  const S = { epoch: 'e1', items: new Map(c.here.map((id) => [id, { id }])), groups, note: '' }
   const isUnit = () => true
   const findInput = { value: 'x', disabled: false, blur() { sent.push(['blur']) } }
   const pickBox = { textContent: '', title: '' }
@@ -95,11 +96,17 @@ def test_a_unit_of_another_floor_goes_the_fab_way_with_the_same_question() -> No
 
 
 def test_a_unit_of_this_floor_off_the_drawing_is_sent_without_the_opening_word() -> None:
-    """이 층이지만 도면에 없는 호기(미배치 · 제외 · 반출 마침) — 까닭을 말하게 `find` 를 보내되,
-    이미 연 층이라 확인 창도 「여는 중…」 글도 없다(도면이 다시 서지 않으면 그 글이 남는다)."""
-    (off,) = _run({"names": ["DEMO-EQ-02"], "OPEN_CONFIRM": "「{target}」 층을 열까요?"})
+    """이 층이지만 도면에 없는 호기(미배치 · 제외)와 그 날 숨은 호기(반출 마침 · 겹친 반입 예정) —
+    FAB 에서 찾은 때와 같은 까닭을 말하게 `find` 를 보내되, 이미 연 층이라 확인 창도 「여는 중…」
+    글도 없다(도면이 다시 서지 않으면 그 글이 남는다)."""
+    ask = "「{target}」 층을 열까요?"
+    off, hidden = _run(
+        {"names": ["DEMO-EQ-02"], "OPEN_CONFIRM": ask},
+        {"names": ["DEMO-EQ-01"], "OPEN_CONFIRM": ask, "hidden": ["DEMO-EQ-01"]},
+    )
     assert off["sent"] == [["find", {"epoch": "e1", "name": "DEMO-EQ-02", "discard": False}]]
-    assert off["text"] == ""
+    assert hidden["sent"] == [["find", {"epoch": "e1", "name": "DEMO-EQ-01", "discard": False}]]
+    assert off["text"] == hidden["text"] == ""
 
 
 def test_the_fab_box_keeps_its_way_and_a_wrong_name_is_quiet() -> None:

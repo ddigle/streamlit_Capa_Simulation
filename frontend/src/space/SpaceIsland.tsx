@@ -8,6 +8,7 @@
 // 왼쪽 끝 칸에 비치고(그 키는 섬 도면 단축키가 받지 않는다), `commandRef` 는 저장 줄이 섬의 숨은 「적용」 · 「처음 상태로」 를
 // 누르는 함수(그림자 뿌리 사건)를 받는다. 그 깃발은 `saveRow` 를 준 주인(저장 줄이 있는 화면)에게만 닿는다 — 주지 않은 주인의
 // 섬은 깃발을 걷어 「적용」 · 「처음 상태로」 가 제자리에 서고, 준 주인의 섬은 창구 답과 상관없이(못 받았거나 빼고 줘도) 그 깃발을 얹는다(`withSaveRow`).
+// `extra` 는 서버 부품 data 에 없는 칸을 주인이 섬 data 에 덧얹는 길이다 — 층 보기 「설비 찾기」 후보(`floorFind.ts`).
 import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import {
   ISLAND_COMMAND,

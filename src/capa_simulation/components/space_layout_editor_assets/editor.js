@@ -11193,8 +11193,9 @@ export default function (component) {
   // 편집에서는 적용하지 않은 FAB 편집이 있는 동안 잠긴다(선택 칸 [열기] 와 같다 — 열면 이 편집기가 내려가 그 편집이 사라진다).
   // 칸의 키는 도면 단축키(− 축소 · 0 · 방향키 · Esc · Delete)로 새지 않고, 한글 조합 중 Enter 는 고르지 않는다. 판 열림 · 친 글은
   // 보기 상태라 보내지 않는다. 후보가 많으면 판은 앞 `FIND_CHUNK` 줄만 그리고 굴리거나 ↓ 로 내려가면 더 그린다.
-  // 층 보기 칸(`FLOOR_FIND`)은 같은 칸 · 같은 거름 · 같은 후보(모든 동 · 층)다. 이 층 도면에 있는 호기를 고르면 층을 열 것이 없으므로
-  // 보내지 않고 그 자리에서 맞춘다(`applyFocus` — 확인 창도 없다). 다른 층 호기와 이 층 도면에 없는 호기는 FAB 처럼 `find` 를 보낸다.
+  // 층 보기 칸(`FLOOR_FIND`)은 같은 칸 · 같은 거름 · 같은 후보(모든 동 · 층)다. 이 층 도면에 보이는 호기를 고르면 층을 열 것이 없으므로
+  // 보내지 않고 그 자리에서 맞춘다(`applyFocus` — 확인 창도 없다). 다른 층 호기와, 이 층이라도 도면에 없거나 그 날 숨은 호기는 FAB 처럼
+  // `find` 를 보낸다 — 까닭(미배치 · 제외 · 반출 마침 · 겹쳐 숨김)은 받은 쪽이 말한다.
   // <unit-find>
   // 거름은 Streamlit 1.63 고르기 칸의 기본 퍼지 거름(번들 `fuzzyFilterSelectOptions` — fzy 점수)을 옮겼다(2026-11-27 결정 「거름은
   // 기본 퍼지 그대로」). 친 글자가 차례대로 든 이름만 남기고(대소문자 무시), 맞음 점수가 높은 차례 — 같으면 받은 차례다. 점수는
@@ -11371,7 +11372,7 @@ export default function (component) {
     findInput.value = ''
     if (!floor || findInput.disabled || (!VIEW && hasPendingEdits())) return
     const here = FLOOR_FIND && floor === FLOOR
-    if (here && S.items.has(name) && isUnit(S.items.get(name))) {
+    if (here && S.items.has(name) && isUnit(S.items.get(name)) && S.groups.get(name)?.__visible !== false) {
       findInput.blur()
       S.findHere = (S.findHere || 0) + 1
       applyFocus({ id: name, token: `here-${S.findHere}` })

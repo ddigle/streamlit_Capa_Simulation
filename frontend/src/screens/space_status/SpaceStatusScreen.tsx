@@ -626,7 +626,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   // 이름 · 빈 이름은 버린다. 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 연다 — 묻지 않고 온 값은 초안을 두고 열지
   // 않고 층 목록 알림 칸에 경고 한 줄을 낸다(지금 `_floor_opened` → `floor_open_allowed` — 글은 서버 판정 글 그대로, 말없이 버리지
   // 않는다). 비활성 층도 연다(배너가 말한다). 도면 밖 호기면 알림 한 마디, 「필요 단축」 이면 맞춘 호기를 그 층 칸의 누른 호기로도
-  // 쥔다(지금 `_pick_unit` — 이번 누름). 층 보기에서 고른 것이 연 층의 설비면(도면에 없는 호기 — 도면에 있으면 섬이 그 자리에서 맞춘다)
+  // 쥔다(지금 `_pick_unit` — 이번 누름). 층 보기에서 고른 것이 연 층의 설비면(도면에 보이지 않는 호기 — 보이면 섬이 그 자리에서 맞춘다)
   // 버릴 초안을 묻지 않고, 맞출 형제도 없으면 알림 한 마디뿐이다.
   const targets = view.data?.screen.search.targets
   const refusedTexts = floorEditor.data?.openRefused
