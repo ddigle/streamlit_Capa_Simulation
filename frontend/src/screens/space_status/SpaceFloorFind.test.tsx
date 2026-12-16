@@ -212,7 +212,7 @@ describe('층 보기 설비 찾기', () => {
   it('층 사용 초안을 든 채 온 층 — 섬에 확인 글을 얹지 않고, 이 층 설비는 묻지 않으며, 다른 층은 앱 안 확인창이 묻는다. 「확인」 한 것만 초안을 버리고 연다', async () => {
     const native = vi.fn<() => boolean>(() => true)
     vi.stubGlobal('confirm', native)
-    const { view, data, pick, floors, notices, follow } = setup(null)
+    const { view, calls, data, pick, floors, notices, follow } = setup(null)
     await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
     fireEvent.click(view.getByTestId('capa-space-floor-edit'))
     await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
@@ -223,6 +223,10 @@ describe('층 보기 설비 찾기', () => {
     await waitFor(() => expect(data()).toMatchObject({ epoch: 'floor|C1-2F|viewer', find: FIND }))
     expect('openConfirm' in data()).toBe(false)
     const ask = () => document.querySelector<HTMLDialogElement>('dialog[data-key=space_floor_open]') as HTMLDialogElement
+    // 섬이 받는 말 — 열지 않고 걷으면 섬이 적어 둔 「… 여는 중…」 을 걷으라고 한 번 알린다(act 'stay').
+    const acts: string[] = []
+    const root = calls.at(-1)?.parentElement as ShadowRoot
+    root.addEventListener('capa-island-command', (sent) => acts.push((sent as CustomEvent<{ act: string }>).detail.act))
     await pick('DEMO-TRAY')
     expect(notices.at(-1)?.code).toBe('SP-SEARCH')
     expect(ask().open).toBe(false)
@@ -231,6 +235,7 @@ describe('층 보기 설비 찾기', () => {
     expect(ask().querySelector('h2')?.textContent).toBe('C1 1F 열기')
     fireEvent.click(ask().querySelector('[data-key=space_floor_open_cancel]') as HTMLElement)
     expect(ask().open).toBe(false)
+    expect(acts).toEqual(['stay'])
     expect(floors.at(-1)).toBe('C1-2F')
     expect(screenValues.getState().values['space_status::floorState.draft']).not.toBeNull()
     await pick('DEMO-EQ-07')
