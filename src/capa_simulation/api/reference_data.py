@@ -671,7 +671,7 @@ def _conditions(ctx: Context | None, selected: tuple[int, int], period: Any) -> 
 
 
 def _error_note(message: str) -> dict[str, Any]:
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
 
     note = dict(data_error_note(message, code="ST-20"))
     note.setdefault("page", TITLE)
@@ -1517,7 +1517,7 @@ def _view(request: Request, dataset: str) -> JSONResponse:
 
         # 멈춘 회차와 같은 자리 꼴 — 빈 상태 글이라 마크 대신 회색 한 줄 「공식버전 없음」
         # (지금 place_html · empty_state_html) · 알림은 SC-01 하나(data_error_note 빈 상태 갈래).
-        # 빈 상태는 원문으로 가른다 — 새 화면 낱말은 거절 글(`_message`)에만.
+        # 빈 상태는 원문으로 가른다 — 새 화면 낱말은 거절 글(`_message`) · 알림(`react_note`)에만.
         message = _stop_message(NoActiveRevision(NO_OFFICIAL_MESSAGE))
         blocks = _stopped(
             {

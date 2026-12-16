@@ -488,7 +488,7 @@ def _error_block(message: str, *, code: str = CODE) -> dict[str, Any]:
 def _error_note(
     message: str, *, text: str | None = None, goto: tuple[str, str] | None = None
 ) -> dict[str, Any]:
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
 
     note = dict(data_error_note(message, code=CODE, text=text, goto=goto))
     if not note.get("page"):

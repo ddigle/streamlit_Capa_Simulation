@@ -750,7 +750,7 @@ def compute(source: calc_entry.CalcSource, selected: tuple[int, int], q: HomeQue
         stop = calculation_stop_notice(exc, labels=labels)
         message = bootstrap_error_message(exc, labels=labels) if stop is None else stop.message
         done.error = message
-        from capa_simulation.components.data_error_mark import data_error_note
+        from capa_simulation.api.react_words import data_error_note
 
         done.error_note = _paged(
             data_error_note(
@@ -2386,8 +2386,8 @@ def _open(request: Request) -> _Opened | JSONResponse:
 
 def _no_revision_blocks(database: str, opened: _Opened) -> dict[str, Any]:
     """공식버전이 없는 장면 — 계산 멈춤 화면과 같은 꼴, 값 칸은 빈 상태 글(「공식버전 없음」)."""
+    from capa_simulation.api.react_words import data_error_note
     from capa_simulation.api.static_capa_view import process_labels as read_labels
-    from capa_simulation.components.data_error_mark import data_error_note
     from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.persistence.cache import load_global_process_group

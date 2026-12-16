@@ -466,7 +466,7 @@ def event_note(
 
 
 def _error_note(message: str, *, text: str | None = None, goto: Any = None) -> dict[str, Any]:
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
 
     note = dict(data_error_note(message, code=ERROR_CODE, text=text, goto=goto))
     if not note.get("page"):

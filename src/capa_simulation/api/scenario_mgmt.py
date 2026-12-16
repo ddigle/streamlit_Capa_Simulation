@@ -131,6 +131,7 @@ def _handled(handler: Any) -> Any:
 
     def run(request: Request) -> Response:
         from capa_simulation.api import calc_entry
+        from capa_simulation.api.react_words import react_words
         from capa_simulation.api.write_gate import refusal_parts
         from capa_simulation.auth import grades
         from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
@@ -142,8 +143,9 @@ def _handled(handler: Any) -> Any:
             return _refusal(error.status, error.code, error.message)
         except grades.REFUSALS as error:
             # 저장소 벽(`@audited`)의 거절 — 감사 줄은 벽이 남겼다. 다른 쓰기 창구처럼 403 봉투로.
+            # 등급 거절 글은 지금 앱과 함께 쓴다 — 보관함 단추를 새 화면 이름으로.
             code, message = refusal_parts(error)
-            return _refusal(403, code, message)
+            return _refusal(403, code, react_words(message))
         except calc_entry.SourceError as error:
             return _refusal(error.status, error.code, error.message)
         except BOOTSTRAP_ERRORS as error:
@@ -574,7 +576,7 @@ def screen_texts() -> dict[str, Any]:
 def page_alerts(repository: DuckDBScenarioRepository, *, active_count: int) -> list[dict[str, Any]]:
     """탭 머리 상태 알림 — 공식버전 없음(`SC-01`, 지금 화면 `_report_missing_official` 와 같은
     갈래)."""
-    from capa_simulation.api.react_words import react_words
+    from capa_simulation.api.react_words import react_note
     from capa_simulation.page_bootstrap import missing_official_note
 
     official = repository.latest_official_release()
@@ -584,12 +586,9 @@ def page_alerts(repository: DuckDBScenarioRepository, *, active_count: int) -> l
         if active_count == 0:
             listed = bool(repository.list_scenarios(include_archived=True))
             missing = "archived_only" if listed else "empty"
-    note = dict(missing_official_note(missing))
-    note["page"], note["href"] = TITLE, "scenario_management"
     # 보관본만 남은 갈래의 글은 지금 앱과 함께 쓴다 — 보관함 단추를 새 화면 이름으로.
-    for part in ("short", "full"):
-        if part in note:
-            note[part] = react_words(str(note[part]))
+    note = dict(react_note(missing_official_note(missing)))
+    note["page"], note["href"] = TITLE, "scenario_management"
     return [note]
 
 

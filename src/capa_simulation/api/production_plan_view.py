@@ -464,7 +464,7 @@ def locked_yield_note(locked: pd.DataFrame, *, scope: Scope) -> tuple[dict[str, 
 
 def data_error_note(message: str, *, tab: str = "") -> dict[str, Any]:
     """「데이터 Error」 사건 알림(`render_data_error(..., code="ST-20")` 의 표지 — 안 그림)."""
-    from capa_simulation.components.data_error_mark import data_error_note as note_of
+    from capa_simulation.api.react_words import data_error_note as note_of
 
     note = note_of(message, code=ERROR_CODE, tab=tab)
     if not note.get("page"):

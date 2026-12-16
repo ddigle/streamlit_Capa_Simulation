@@ -205,3 +205,23 @@ def test_an_archive_only_store_is_one_grey_line_and_one_state_alert_on_every_scr
         ]
         assert places == [(None, state.line)], path
         assert len(_archive_alerts(blocks)) == 1, path
+
+
+def test_the_archive_only_alert_names_the_new_restore_button_on_every_screen(
+    archived_only: Any,
+) -> None:
+    """보관본만 남은 저장소의 SC-01 은 어느 화면이 내도 시나리오 관리 탭과 같은 줄 · 같은 글이고,
+    글이 가리키는 보관함 단추는 새 화면 이름(「되살리기」)이다 — 화면마다 글이 오가지 않는다. 지금
+    앱이 짓는 같은 알림은 원문(「되돌리기」) 그대로이고 지문도 같다."""
+    from capa_simulation.page_bootstrap import missing_official_note
+
+    told: set[tuple[str, str, str]] = set()
+    for path in (*REVISION_VIEWS, "scenario-management"):
+        [note] = _archive_alerts(_view(archived_only, path)["blocks"])
+        assert "「보관함」 › 「되살리기」" in note["short"], (path, note["short"])
+        assert "되돌리기" not in note["short"] + note["full"], path
+        told.add((note["short"], note["full"], note["fp"]))
+    assert len(told) == 1, told
+    shared = missing_official_note("archived_only")
+    assert "「보관함」 › 「되돌리기」" in shared["short"]
+    assert shared["fp"] == next(iter(told))[2]

@@ -199,8 +199,9 @@ def _repository() -> Any:
 
 def board(query: Mapping[str, Any]) -> dict[str, Any]:
     """화면 값 묶음 한 벌 — 덩이 · 글 줄 · 글 · 할 수 있는 동작."""
+    from capa_simulation.api.react_words import data_error_note
     from capa_simulation.auth import request_context
-    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.voc_draft_keeper import (
         DRAFT_STORAGE_KEY,
         RESTORED_ALERT_CODE,

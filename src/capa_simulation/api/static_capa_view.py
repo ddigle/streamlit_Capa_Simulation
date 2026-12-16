@@ -348,7 +348,7 @@ def compute(source: CalcSource, selected: tuple[int, int]) -> Computed:
     섰는데 확보율 · 요약 단계에서 난 오류면 「✓ 적용」 을 그대로 둔다. 알림 글은 지금 함수
     (`calculation_stop_notice` · `bootstrap_error_message` · `data_error_note`)가 짓는다.
     """
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
     from capa_simulation.page_bootstrap import (
         BOOTSTRAP_ERRORS,
         bootstrap_error_message,
@@ -527,8 +527,8 @@ def no_revision_blocks(database: str, selected: tuple[int, int]) -> dict[str, An
     `load_page_context` 가 `NoActiveRevision` 으로 멈추면 카드는 기간 없이(0, 0), 자리에는 빈 상태
     회색 줄(「공식버전 없음」 등 — `empty_state`), 알림은 `data_error_note` 가 고른 상태 알림
     `SC-01` 이다. 조건 줄은 「올라온 리비전 없음」 · 조회기간은 고른 값 그대로(「선택 · …」)."""
+    from capa_simulation.api.react_words import data_error_note
     from capa_simulation.api.shell_status import conditions
-    from capa_simulation.components.data_error_mark import data_error_note
     from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
     from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
     from capa_simulation.persistence.cache import load_global_securement_threshold

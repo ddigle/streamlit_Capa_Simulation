@@ -465,7 +465,9 @@ def test_order_and_revision_names_are_written_by_one_save(host: Any) -> None:
 
 def test_store_wall_refusals_come_back_as_a_403_with_the_grade_text(host: Any) -> None:
     """쓰기 일곱은 등급 벽을 저장소 `@audited` 에 맡긴다 — 그 벽의 거절이 500 이 아니라 다른 쓰기
-    창구와 같은 403 봉투 · 거절 글(「실무자부터 …」 · 로그인 끝남 글)로 오고 DB 는 그대로다."""
+    창구와 같은 403 봉투 · 거절 글(「실무자부터 …」 · 로그인 끝남 글)로 오고 DB 는 그대로다. 거절
+    글은 지금 앱과 함께 쓰는 글이라 보관함 단추는 새 화면 이름(「되살릴」)이다."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.auth import grades, request_context
 
     _status, body = _get(host, VIEW)
@@ -501,11 +503,15 @@ def test_store_wall_refusals_come_back_as_a_403_with_the_grade_text(host: Any) -
                 "scenario.create",
             ),
         ]
+        told: dict[str, str] = {}
         for path, payload, action in cases:
             status, refused = _post(host, path, payload)
             assert status == 403, (path, refused)
             assert refused["error"] == "grade"
-            assert refused["message"] == grades.refusal_text(action)
+            assert refused["message"] == react_words(grades.refusal_text(action))
+            told[action] = refused["message"]
+        assert "되돌릴" in grades.refusal_text("scenario.archive")
+        assert told["scenario.archive"] == "실무자부터 시나리오를 보관하거나 되살릴 수 있습니다"
         grades.install_caller_source(lambda: grades.Caller(grades.VIEWER, ended="expired"))
         status, ended = _post(host, cases[0][0], cases[0][1])
         assert status == 403 and ended["error"] == "signed_out"

@@ -317,7 +317,7 @@ def _static_source(opened: Opened) -> dict[str, Any]:
 
 def _error_note(message: str, *, text: str | None = None, tab: str = "") -> dict[str, Any]:
     """`render_data_error(..., code="EQ-09")` 의 사건 알림 표지(자리에는 마크만)."""
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
 
     note = dict(data_error_note(message, code="EQ-09", tab=tab, text=text))
     if not note.get("page"):
