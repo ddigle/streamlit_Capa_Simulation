@@ -199,9 +199,9 @@ Python은 **3.10.11 64-bit** 고정이고 실행은 `.venv`를 쓴다. 아래 Po
 `scripts/sync_object_storage.py`(두 DB 정본 도구 — 사내 PC 의 이관 `init` · 사본 `fetch-copy` · 세대 `generations` · `rollback`, 컨테이너의 `boot-pull`.
 `rollback` · `init` · `fetch-copy` · `prune` 은 끝에 감사 조각 한 줄을 버킷 `audit/v1/tool/` 에 올리고 `audit-list` 는 날짜 · 달의 감사 조각 수만 찍는다),
 `scripts/build_page_guide.py`(따라하기 가이드 생성기 — 앱 사본을 `127.0.0.1`·8552 부터 띄워 찍고 원고·사내 덮어쓰기와 한 파일
-HTML 로 묶는다. `--example` 은 `git archive` 사본 + 검수용 합성 샘플 시드 `scripts/generate_review_sample.py`, `--internal`(사내판 —
-2026-11-02 부터 쉼)은 런북 6-3 사본 트리에서만 돌고 사본 두 DB 지문이 앞뒤로 같아야 한다. 결과는 늘 저장소 밖 `--dist` — 부품은 `page_guide_core.py`·
-`page_guide_capture.py`·`page_guide_helpers.js`), `scripts/check_page_guide.py`(가이드 점검기 — 덮어쓰기·매개값·촬영 결과를
+HTML 로 묶는다. `--example` 은 `git archive` 사본 + 합성 샘플 시드 `scripts/generate_review_sample.py`, `--internal`(사내판 —
+쉼)은 런북 6-3 사본 트리에서만 돌고 사본 두 DB 지문이 앞뒤로 같아야 한다. 결과는 저장소 밖 — 부품은 `page_guide_core.py`·
+`page_guide_capture(_web).py`·`page_guide_helpers(_web).js`(`_web` 새 화면)), `scripts/check_page_guide.py`(가이드 점검기 — 덮어쓰기·매개값·촬영 결과를
 뼈대에 대 보고 리뷰 한 줄을 낸다(앱·브라우저 없이). `--accepted` 는 사내 검수 마친 판과 견줘 바뀐 자리만 `바뀜 n/N` 으로 —
 못 읽으면 `바뀜 na` 로 멈추지 않는다 — `--accept` 는 검수 끝 뒤 그 판을 쓴다).
 `scripts/build_deploy_package.py`(사내 배포 ZIP — 배포 세트 규칙과 금지 파일 검사를 갖고, 커밋하지 않은 수정이 있거나 HEAD 가

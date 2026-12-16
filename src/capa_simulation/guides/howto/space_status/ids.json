@@ -73,6 +73,8 @@
     "target:floor_stage@18_space_assume_floor",
     "target:floor_stage@19_space_compare",
     "target:floor_table@02_space_floor_list",
+    "target:layout_apply@04_space_fab_edit",
+    "target:layout_apply@15_space_edit",
     "target:layout_details@15_space_edit",
     "target:layout_edit@08_space_floor",
     "target:layout_edit@15_space_edit",

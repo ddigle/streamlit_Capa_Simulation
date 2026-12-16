@@ -82,6 +82,8 @@ NAMED_TARGETS: Final[dict[str, bool]] = {
     "PAGE_TITLE": False,
     "DIALOG": False,
     "DIALOG_SECTIONS": False,
+    "POPOVER": False,
+    "CHART": False,
     "GRID": False,
     "LAST_GRID": False,
     "EDIT_CELL": False,
@@ -129,8 +131,8 @@ SPLIT_W: Final = 760  # 표적이 이보다 넓게 흩어지면 무리마다 잘
 SPLIT_MIN_W: Final = 440
 SPLIT_MIN_H: Final = 150
 CLIP_W: Final = 700  # 한 표적이 이보다 넓으면(폼 · 넓은 표) 왼쪽(이름 · 입력 시작)만
-CROP_QUALITY: Final = 80
-FULL_QUALITY: Final = 72
+CROP_QUALITY: Final = 70
+FULL_QUALITY: Final = 58
 THUMB_PAD: Final = 28
 THUMB_MIN: Final = (420, 262)
 THUMB_CLIP_W: Final = 640
@@ -142,7 +144,7 @@ SPOT_MIN: Final = (360, 150)
 SPOT_WIDTH: Final = 720
 
 # 사내판이 대신 끼우는 합성 예시 그림(배율 그대로 저장 — 사내 조립이 다시 자른다).
-EXAMPLE_QUALITY: Final = 88
+EXAMPLE_QUALITY: Final = 84
 
 DATA_SLOT: Final = "/*__DATA__*/null"
 SHOTS_FILE: Final = "shots.json"
@@ -202,6 +204,11 @@ class Skeleton:
     @property
     def version(self) -> str:
         return str(self.plan["version"])
+
+    @property
+    def on_web(self) -> bool:
+        """새 화면(React)을 찍는 계획인가 — `surface` 가 없으면 지금 화면(Streamlit)이다."""
+        return self.plan.get("surface") == "web"
 
     @property
     def states(self) -> list[Mapping[str, Any]]:

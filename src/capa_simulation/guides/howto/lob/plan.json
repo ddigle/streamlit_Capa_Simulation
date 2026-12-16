@@ -1,6 +1,7 @@
 {
   "page": "Capa LOB Summary",
-  "version": "lob@2026-12-01",
+  "version": "lob@2026-12-16",
+  "surface": "web",
   "viewport": {"width": 1440, "height": 900, "scale": 2},
   "mask": ["named:SIDEBAR_FOOTER"],
   "params": {
@@ -31,11 +32,12 @@
         "sidebar_period": "key:condition_field_period",
         "sidebar_procfilter": "key:condition_field_process_filter",
         "sidebar_lobcond": "key:condition_card_home",
+        "lob_view": "key:home_lob_view",
         "sidebar_heatmap": "key:condition_field_key_process",
         "guide_btn": "button:Guide",
         "header_band": "named:HEADER_BAND",
         "sidebar_chips": "key:home_main_case_chips",
-        "sidebar_settings": "key:home_settings_open",
+        "sidebar_settings": "key:sidebar_dialog_box_home_settings",
         "lob_chart": "named:LOB_CHART",
         "lob_density": "named:LOB_LABEL(Density)",
         "lob_wafer_plan": "named:LOB_LABEL(Wafer 계획)",
@@ -77,15 +79,15 @@
     {
       "id": "03b_process_detail_lower",
       "page": "공정 Capa 상세",
-      "note": "공정 Capa 상세 아래 — 접힌 산출 근거 머리를 눌러 펼친 산출 근거와 「경로별 인자」",
+      "note": "공정 Capa 상세 — 「산출 근거」 를 눌러 표 오른쪽에 편 판과 「경로별 인자」",
       "from": "03_process_detail",
       "writes": "none",
       "ops": [
-        {"op": "click", "target": "named:EXPANDER(process_detail_evidence_box)"},
-        {"op": "scroll", "target": "key:process_detail_evidence", "block": "end", "offset": 24}
+        {"op": "click", "target": "button:산출 근거"},
+        {"op": "scroll", "target": "key:process_detail_route_factors", "block": "end", "offset": 24}
       ],
       "targets": {
-        "evidence": "key:process_detail_evidence",
+        "evidence": "key:process_detail_side_right",
         "path_factors": "key:process_detail_route_factors",
         "month_prev": "key:process_detail_previous_month",
         "month_next": "key:process_detail_next_month"
@@ -114,9 +116,20 @@
       "ops": [{"op": "scroll", "target": "named:EXPANDER(condition_card_home)", "block": "center"}],
       "targets": {
         "lc_card": "named:EXPANDER(condition_card_home)",
-        "lc_gap": "key:home_show_comparison",
         "lc_advance": "key:home_show_advance",
         "lc_correction": "key:home_show_execution"
+      }
+    },
+    {
+      "id": "05b_lob_diff",
+      "page": "HOME",
+      "note": "「Capa LOB 현황」 제목 옆 보기 「차이」 를 누른 표 — Density · Wafer 계획 아래 증감(합성 샘플은 비교 시나리오가 골라져 있다)",
+      "from": "01_home_main",
+      "writes": "none",
+      "ops": [{"op": "click", "target": "button:차이"}],
+      "targets": {
+        "lob_view": "key:home_lob_view",
+        "lob_diff_rows": ["named:LOB_ROW(Density)", "named:LOB_ROW(Wafer 계획)"]
       }
     },
     {
@@ -126,7 +139,7 @@
       "from": "01_home_main",
       "writes": "none",
       "ops": [
-        {"op": "open_popup", "target": "key:home_settings_open"},
+        {"op": "open_popup", "target": "key:sidebar_dialog_box_home_settings"},
         {"op": "tab", "text": "판정 기준", "scope": "dialog"},
         {"op": "scroll", "target": "named:HEAD_BOX(확보율 판정 기준)", "block": "start"}
       ],
@@ -216,7 +229,6 @@
       "writes": "session",
       "ops": [{"op": "click", "target": "button:변경사항 적용"}],
       "targets": {
-        "ref_success": "named:MAIN_ALERT(활성 시나리오에 적용했습니다)",
         "sidebar_scenario": "named:SIDEBAR_SCEN",
         "sidebar_badge": "named:SIDEBAR_BADGE",
         "header_band": "named:HEADER_BAND",
@@ -264,7 +276,6 @@
       "writes": "db",
       "ops": [{"op": "click", "target": "button:신규 리비전 저장"}],
       "targets": {
-        "save_success": "text:저장했습니다",
         "sidebar_scenario": "named:SIDEBAR_SCEN",
         "sidebar_badge": "named:SIDEBAR_BADGE",
         "header_band": "named:HEADER_BAND"
@@ -387,7 +398,7 @@
       "ops": [
         {"op": "key", "key": "Escape"},
         {"op": "nav", "text": "HOME"},
-        {"op": "open_popup", "target": "key:home_settings_open"},
+        {"op": "open_popup", "target": "key:sidebar_dialog_box_home_settings"},
         {"op": "tab", "text": "비교 · 주요 Case", "scope": "dialog"},
         {"op": "fill", "label": "비교 시나리오", "value": {"param": "compare_scenario", "default": "26년 10월 정기 Capa 검토"}},
         {"op": "scroll", "target": "named:HEAD_BOX(비교 시나리오)", "block": "start"}

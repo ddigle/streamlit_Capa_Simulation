@@ -18,6 +18,7 @@
     "param:open_scenario",
     "param:revision_memo",
     "param:revision_name",
+    "param:shift_scenario",
     "param:shift_years",
     "state:01_scen_main",
     "state:02_check",
@@ -99,7 +100,6 @@
     "target:off_name@14_official_dialog",
     "target:official_cell@15_official_done",
     "target:open_row@04_list_open",
-    "target:plans_group@03_check_rows",
     "target:popup@06_save_popup",
     "target:popup_memo@06_save_popup",
     "target:popup_name@06_save_popup",
@@ -113,6 +113,7 @@
     "target:revs@04_list_open",
     "target:revs@05_loaded",
     "target:rows_btn@03_check_rows",
+    "target:rows_group@03_check_rows",
     "target:shift_after@08_shift_pick",
     "target:shift_compare@08_shift_pick",
     "target:shift_name@09_shift_save",
@@ -142,5 +143,7 @@
     "task:set_official",
     "task:year_shift"
   ],
-  "retired": []
+  "retired": [
+    "target:plans_group@03_check_rows"
+  ]
 }

@@ -40,6 +40,11 @@
   바뀐 DB 를 새 기준으로 삼아 「DB 변화 없음」을 내는 길을 두지 않는다. 앱 오류 · 기동 실패로
   멈출 때도 사본 DB 를 기준과 견줘 `run.json` 에 적는다.
 
+**찍는 화면.** 계획의 `surface` 가 `web` 이면 사본의 새 화면 서버(`check_deploy_screens.web_app` —
+커밋한 `frontend/release`)를 띄워 `page_guide_capture_web.WebCamera` 로 찍고, 없으면 지금 화면
+(Streamlit)을 `page_guide_capture.Camera` 로 찍는다. 새 서버는 제 트리의 `data/` 를 거절하므로 그때
+여는 DB 는 사본 `guide_data/` 이고, 잠김 · 지문 확인도 그 폴더를 본다.
+
 **자리.** 앱은 `127.0.0.1` 에서만 듣는다. 포트는 `--port` 를 주지 않으면 8552 부터 빈 것을
 고르고, 8501(사용자 앱) · 8551(화면 확인 기본)은 거절한다. 자식 앱 환경에서
 `CAPA_AUTO_OFFICIAL_UPDATE` 를 뺀다(`check_deploy_screens.app_environment`). 앱 수명 · 프로세스
@@ -86,6 +91,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 import check_deploy_screens as screens  # noqa: E402 — 자식 앱 · 경로 거절 · Playwright 읽기
 import page_guide_capture as capture  # noqa: E402
+import page_guide_capture_web as capture_web  # noqa: E402
 import page_guide_core as core  # noqa: E402
 
 from capa_simulation.services.korean_particle import with_topic_particle  # noqa: E402
@@ -115,8 +121,17 @@ DB_CHANGED_MESSAGE: Final = (
 SEED_SCRIPT: Final = Path("scripts") / "generate_review_sample.py"
 SEED_ARGUMENTS: Final = ("--no-csv", "--skip-inspect")
 SEED_TIMEOUT_SECONDS: Final = 600
+WEB_DATA_FOLDER: Final = "guide_data"
 # 예시판 사본이 HEAD 와 견줄 앱 자리 — 여기에 커밋하지 않은 변경이 있으면 알린다.
-APP_PATHS: Final = ("app.py", "app_pages", "src", ".streamlit", "static", "config")
+APP_PATHS: Final = (
+    "app.py",
+    "app_pages",
+    "src",
+    ".streamlit",
+    "static",
+    "config",
+    "frontend/release",
+)
 INSTALL_HINT: Final = screens.INSTALL_HINT
 
 _PATH_OPTIONS: Final = (
@@ -485,6 +500,45 @@ def read_inputs(args: argparse.Namespace) -> Inputs:
     return Inputs(skeleton, content, report, params, param_report)
 
 
+def app_for(
+    skeleton: core.Skeleton,
+    port: int,
+    app_root: Path,
+    app_paths: tuple[Path, Path],
+    start_timeout: float,
+) -> screens.StreamlitApp:
+    """찍을 앱 — 계획의 `surface` 가 `web` 이면 새 화면 서버, 아니면 지금 화면(Streamlit)."""
+    if skeleton.on_web:
+        return screens.web_app(
+            port, app_paths[0].parent, start_timeout=start_timeout, root=app_root
+        )
+    return screens.StreamlitApp(
+        port, root=app_root, expected_paths=app_paths, start_timeout=start_timeout
+    )
+
+
+def web_data(data: Path) -> Path:
+    """새 화면 서버가 열 DB 폴더 — 사본 `data/` 의 두 DB 를 옆 폴더에 한 번 복사한다(새 서버는 제
+    트리의 `data/` 를 거절한다). 이미 있으면 그대로 쓴다 — 앞 실행이 바꾼 사본을 새 것으로 덮으면
+    기준 지문이 그 변화를 보지 못한다."""
+    folder = data.with_name(WEB_DATA_FOLDER)
+    folder.mkdir(exist_ok=True)
+    for name in DATABASE_NAMES:
+        if not (folder / name).exists():
+            shutil.copy2(data / name, folder / name)
+    return folder
+
+
+def app_data(skeleton: core.Skeleton, app_root: Path) -> Path:
+    """찍을 앱이 여는 DB 폴더 — 지문 · 잠김 확인도 이 폴더를 본다."""
+    return web_data(app_root / "data") if skeleton.on_web else app_root / "data"
+
+
+def camera_for(skeleton: core.Skeleton) -> type[capture.Camera]:
+    """계획의 `surface` 에 맞는 촬영기."""
+    return capture_web.WebCamera if skeleton.on_web else capture.Camera
+
+
 @contextmanager
 def open_browser(sync_api: Any, channel: str, no_sandbox: bool) -> Iterator[Any]:
     with sync_api.sync_playwright() as playwright:
@@ -708,8 +762,8 @@ def capture_states(
         app_root = example_copy
     else:
         app_root = args.copy_root
-        data = app_root / "data"
         try:
+            data = app_data(skeleton, app_root)
             locked = screens.locked_databases([data / name for name in DATABASE_NAMES])
         except Exception as exc:  # noqa: BLE001 — 종류만
             print(f"사본 DB 를 열지 못했습니다 — {type(exc).__name__}")
@@ -762,7 +816,7 @@ def _shoot(
         print("빈 포트가 없습니다 — --port 로 빈 포트를 줍니다(8501 · 8551 제외)")
         progress.stop("멈춤 — 빈 포트 없음")
         return EXIT_NOT_READY
-    data = app_root / "data"
+    data = app_data(skeleton, app_root)
     viewport_spec: Mapping[str, Any] = skeleton.plan["viewport"]
     fresh = core.ShotSet(
         viewport=(int(viewport_spec["width"]), int(viewport_spec["height"])),
@@ -822,12 +876,10 @@ def _shoot(
         _progress(f"앱을 {screens.APP_ADDRESS}:{port} 에 띄웁니다 …")
         app_paths = (data / DUCKDB_PATH.name, data / EQUIPMENT_DUCKDB_PATH.name)
         try:
-            with screens.StreamlitApp(
-                port, root=app_root, expected_paths=app_paths, start_timeout=args.start_timeout
-            ) as app:
+            with app_for(skeleton, port, app_root, app_paths, args.start_timeout) as app:
                 progress.note(f"앱 기동 {app.started_seconds:.1f}초")
                 with open_browser(sync_api, args.channel, args.no_chrome_sandbox) as browser:
-                    camera = capture.Camera(
+                    camera = camera_for(skeleton)(
                         browser,
                         app.base_url,
                         viewport=fresh.viewport,
