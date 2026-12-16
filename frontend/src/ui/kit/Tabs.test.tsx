@@ -1,7 +1,7 @@
 // Purpose: 공용 탭 줄(규격 K7) — 줄에 한 번 닿고 ← → · Home · End 로 옮기며(끝에서 돎), 고른 탭 · 몸 · 적용 전 점을 말하고, 밑줄이 줄 아래 선 위에 겹친다(세로로 구를 몫 없음).
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Tabs } from './Tabs.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -65,22 +65,87 @@ describe('공용 탭 줄', () => {
     expect(walked).toEqual([1, 2, 0, 2, 0, 2])
   })
 
-  it('넘친 줄은 고른 탭이 다 보일 만큼만 옆으로 밀린다 — 다 보이면 그대로', () => {
-    // 줄 폭 200, 탭 폭 150 씩 — 줄이 밀린 만큼 탭이 왼쪽으로 간다.
-    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      const list = this.closest('[role=tablist]') as HTMLElement | null
-      if (!list || this === list) return new DOMRect(0, 0, 200, 40)
-      return new DOMRect([...list.children].indexOf(this) * 150 - list.scrollLeft, 0, 150, 40)
+  describe('넘친 줄은 옆으로 밀려 고른 탭이 다 보인다', () => {
+    // 탭 폭 150 씩, 줄 폭은 시험이 정한다 — 줄이 밀린 만큼 탭이 왼쪽으로 간다.
+    const size = { width: 200 }
+    const watched: { fire: () => void; parts: Element[] }[] = []
+    class FakeResizeObserver {
+      private readonly own: { fire: () => void; parts: Element[] }
+      constructor(callback: ResizeObserverCallback) {
+        this.own = { fire: () => callback([], this as unknown as ResizeObserver), parts: [] }
+        watched.push(this.own)
+      }
+      observe(part: Element) {
+        this.own.parts.push(part)
+      }
+      unobserve() {}
+      disconnect() {
+        watched.splice(watched.indexOf(this.own), 1)
+      }
+    }
+    const resize = (width: number) => {
+      size.width = width
+      watched.forEach((item) => item.fire())
+    }
+    beforeEach(() => {
+      size.width = 200
+      watched.length = 0
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        const list = this.closest('[role=tablist]') as HTMLElement | null
+        if (!list || this === list) return new DOMRect(0, 0, size.width, 40)
+        return size.width ? new DOMRect([...list.children].indexOf(this) * 150 - list.scrollLeft, 0, 150, 40) : new DOMRect()
+      })
     })
-    const draw = (value: string) => <Tabs label="견본" items={ITEMS} value={value} onChange={() => undefined} />
-    const { getByRole, rerender } = render(draw('a'))
-    const list = getByRole('tablist')
-    const walked = ['a', 'b', 'c', 'b', 'a'].map((value) => {
-      rerender(draw(value))
-      return list.scrollLeft
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
     })
-    expect(walked).toEqual([0, 100, 250, 150, 0])
-    rect.mockRestore()
+    const draw = (value: string, items: typeof ITEMS = ITEMS) => <Tabs label="견본" items={items} value={value} onChange={() => undefined} />
+
+    it('탭을 옮기면 다 보일 만큼만 밀린다 — 다 보이면 그대로', () => {
+      const { getByRole, rerender } = render(draw('a'))
+      const list = getByRole('tablist')
+      const walked = ['a', 'b', 'c', 'b', 'a'].map((value) => {
+        rerender(draw(value))
+        return list.scrollLeft
+      })
+      expect(walked).toEqual([0, 100, 250, 150, 0])
+    })
+
+    it('줄 폭이 바뀌어도 다시 민다 — 좁아진 창, 폭 0 이던 닫힌 팝업이 열릴 때', () => {
+      size.width = 0
+      const list = render(draw('c')).getByRole('tablist')
+      expect(list.scrollLeft).toBe(0)
+      resize(200)
+      expect(list.scrollLeft).toBe(250)
+      resize(185)
+      expect(list.scrollLeft).toBe(265)
+    })
+
+    it('줄과 탭을 모두 지켜본다 — 탭이 늘거나 점이 서 탭 폭이 바뀌어도 다시 민다, 걷히면 놓는다', () => {
+      const { getByRole, rerender, unmount } = render(draw('c', ITEMS.slice(0, 2)))
+      const parts = () => watched.flatMap((item) => item.parts)
+      expect(parts()).toEqual([getByRole('tablist'), ...getByRole('tablist').children])
+      rerender(draw('c'))
+      expect(parts()).toEqual([getByRole('tablist'), ...getByRole('tablist').children])
+      expect(getByRole('tablist').scrollLeft).toBe(250)
+      unmount()
+      expect(watched).toEqual([])
+    })
+
+    it('글쇠로 초점이 간 탭도 다 보인다 — 마우스로 누르는 사이에는 밀리지 않는다', () => {
+      const { getAllByRole, getByRole } = render(draw('a'))
+      const tab = getAllByRole('tab')[2] as HTMLElement
+      const shown = vi.spyOn(tab, 'matches').mockReturnValue(false)
+      tab.focus()
+      expect(getByRole('tablist').scrollLeft).toBe(0)
+      tab.blur()
+      shown.mockReturnValue(true)
+      tab.focus()
+      expect(shown).toHaveBeenCalledWith(':focus-visible')
+      expect(getByRole('tablist').scrollLeft).toBe(250)
+    })
   })
 
   it('밑줄은 줄 아래 선 위에 겹친다 — 둘 다 안쪽 그림자이고 탭이 칸 밖으로 넘치지 않는다(UI-PRF-03)', () => {

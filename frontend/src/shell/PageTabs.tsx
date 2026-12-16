@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Manifest } from '../api/types.ts'
 import { ContextMenu } from '../ui/ContextMenu.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { revealScroll } from '../ui/stripScroll.ts'
 import { Funnel } from './HeaderChips.tsx'
 
 /** 메뉴 자리 — 누른 자리(마우스) 또는 탭 아래 왼쪽 끝(키보드). 창 밖으로 나가면 부품이 안으로 들인다. */
@@ -41,16 +42,6 @@ export function fill(template: string, values: Record<string, string | number>):
 export function shortText(value: string, limit: number): string {
   const flat = value.split(/\s+/).filter(Boolean).join(' ')
   return flat.length <= limit ? flat : `${flat.slice(0, limit - 1).trimEnd()}…`
-}
-
-/** 가장자리 흐림 폭(지금 탭 줄 EDGE_PX — 2rem). */
-export const EDGE_PX = 32
-
-/** 지금 탭이 보이게 할 가로 위치 — 보이면 그대로, 왼쪽 · 오른쪽으로 벗어나면 가장자리 폭만큼 들인다(지금 revealScroll). */
-export function revealScroll(left: number, right: number, scrollLeft: number, clientWidth: number, edge = EDGE_PX): number {
-  if (left < scrollLeft + edge) return Math.max(0, left - edge)
-  if (right > scrollLeft + clientWidth - edge) return right - clientWidth + edge
-  return scrollLeft
 }
 
 /** 탭 메뉴 여럿 닫기 — 「다른 탭 모두 닫기」(누른 탭 · 고정 탭 남음) · 「모두 닫기」(고정 탭 남음). */
