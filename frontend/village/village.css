@@ -217,6 +217,23 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .keys kbd{font:700 14px var(--font);background:var(--paper);color:var(--dark);border-radius:6px;padding:2px 8px;box-shadow:inset 0 -2px 0 var(--c-blackA20);white-space:nowrap}
 .mark{font-size:13px;color:var(--c-noteText)}
 .board p{background:var(--paper);border-radius:8px;padding:6px 10px;margin:5px 0;overflow-wrap:anywhere}
+/* 갈래 줄 · 가게(.tabs .sh-) — 줄은 갈래가 둘부터 선다. 좁은 창의 가게는 셋씩 선다 */
+.tabs{display:flex;gap:6px;margin:6px 0 8px}
+.tabs .btn{flex:1 1 0;padding:0 4px;font-size:15px}
+.panel .tabs .btn.on{background:var(--acc);box-shadow:inset 0 0 0 2px var(--c-goldEdge)}
+@media (max-width:700px){.sh-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+.sh-box .goods{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
+.sh-sell{position:sticky;bottom:0;z-index:1;width:100%}
+/* 옷장(.wd-) — 미리보기는 붙박이다. 넓으면 왼쪽 칸, 좁으면 창 위에 서고 오른쪽 64px 은 닫기 단추 자리로 비운다 — 굴러 올라온 것이 그 둘레로 비치지 않게 같은 빛깔
+   그림자로 덮는다(닫기 단추는 그 위다) */
+.wd-view{position:sticky;top:0;z-index:0;width:120px;height:180px;object-fit:contain;image-rendering:pixelated;background:var(--c-leaf);border-radius:12px;box-shadow:inset 0 0 0 3px var(--woodd)}
+.wd-av{clear:both;display:grid;grid-template-columns:120px minmax(0,1fr);gap:0 12px;align-items:start}
+.wd-tabs{margin-top:0}
+@media (max-width:700px){.wd-av{grid-template-columns:minmax(0,1fr)}.wd-view{top:-10px;width:calc(100% - 64px);height:90px;box-shadow:inset 0 0 0 3px var(--woodd),64px 0 0 var(--c-panelTop),0 -6px 0 var(--c-panelTop),64px -6px 0 var(--c-panelTop)}.wd-tabs{margin-top:8px}}
+@media (max-width:380px){.wd-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 꾸미기 판(.dk-) — 판의 자리 · 폭 · 목록 격자는 아래 낮은 창 · 좁은 창의 줄이 정한다 */
+/* 목장 창(.rn-) */
+/* 동물 카드(.pt-) */
 [hidden]{display:none!important}
 @media (max-width:760px){.deco.open{left:12px;right:12px;top:auto;width:auto;bottom:calc(var(--botH,120px) + 10px);max-height:36%}#stage.decoOpen .log,#stage.decoOpen .hotbar,#stage.decoOpen .emos,#stage.decoOpen .hud-tl,#stage.decoOpen .hud-tr{display:none}.deco.open .fl{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:64px;overflow-x:auto;padding-bottom:4px}}
 /* 낮은 창의 꾸미기 판 — 아래에 붙으면 벽에 건 것이 화면 밖으로 밀려나므로 방 왼쪽에 선다(오른쪽에 방 폭 320px 과 여백은 늘 남긴다). 시계 · 도구 띠는 걷고,

@@ -1,23 +1,19 @@
-// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판(놀이 판과 한 번에 하나) · 사람 카드 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
-import { PAL } from './palette.js';
+// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판(놀이 판과 한 번에 하나) · 사람 카드 · 도구 띠 · 창의 틀(열기 · 닫기 · 초점 · 갈래 줄)과 게시판 · 도움말 창을 맡는다.
 import { $, clamp, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
 import { ART, BRIDGE, NET, S, TOOLS, cv, V, UI, store } from './state.js';
 import { sceneLabelOf, everyoneHere, goToPeer, visitFarm, visitHouse, refreshMail } from './scenes.js';
-import { burst, float, markDirty } from './draw.js';
-import { netTick, nameOf, myName, say, emote } from './net.js';
+import { nameOf, myName, say, emote } from './net.js';
 import { keys, setTool } from './input.js';
-import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
-import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
 import { dmInit, dmOn, dmAway, hearsDm, isBlocked, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
 import { askPlay, hearsPlay, playFold, playInit, playOn, unseenPay } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
-import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
-import { CROPS } from './rules/farm.js';
-import { FURN } from './rules/house.js';
+import { lookShirt } from './rules/look.js';
 import { stampInit, stampBoard } from './feats/stamp.js';
+import { shopInit } from './feats/shop.js';
+import { wardrobeInit } from './feats/wardrobe.js';
 
 // ---- 화면 둘레: 머리 띠 · 알림 · 대화 · 도구 · 창 ------------------------------------
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -239,44 +235,23 @@ UI.trapTab = (ev) => {
   else if (ev.shiftKey && a === first) { ev.preventDefault(); last.focus(); }
   else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus(); }
 };
-function coinLine(card) { const p = el('p', 'mark', ''); const upd = () => (p.textContent = '가진 돈 ' + S.save.coins.toLocaleString('ko-KR') + '원'); upd(); card.append(p); return upd; }
-UI.shop = () => UI.open('씨앗 · 가구 가게', (card) => {
-  const upd = coinLine(card); const refreshers = [];
-  card.append(el('h3', null, '씨앗'));
-  const g1 = el('div', 'goods'); card.append(g1);
-  CROPS.forEach((c, ci) => {
-    const g = el('div', 'good'); const info = el('div'); const have = el('span');
-    info.append(el('b', null, c.n + ' 씨앗'), el('span', null, c.seed + '원 · ' + c.days + '일 · 팔면 ' + c.sell + '원' + (c.regrow ? ' · 다시 열림' : '')), el('br'), have);
-    const b = btn('사기', '', () => { if (S.save.coins < c.seed) return UI.toast('돈이 모자라요'); S.save.coins -= c.seed; S.save.seeds[ci]++; markDirty(); UI.hotbar(); all(); });
-    const r = () => { have.textContent = '가진 것 ' + S.save.seeds[ci] + '개'; b.disabled = S.save.coins < c.seed; }; refreshers.push(r);
-    g.append(thumb(ART.icon['seed' + ci], 40), info, b); g1.append(g);
-  });
-  card.append(el('h3', null, '가구'));
-  const g2 = el('div', 'goods'); card.append(g2);
-  for (const f of FURN) {
-    const g = el('div', 'good'); const info = el('div'); const have = el('span');
-    info.append(el('b', null, f.n), el('span', null, f.price + '원 · ' + f.w + '×' + f.h + '칸' + (f.layer === 'wall' ? ' · 벽' : f.layer === 'floor' ? ' · 바닥' : '')), el('br'), have);
-    const b = btn('사기', '', () => { if (S.save.coins < f.price) return UI.toast('돈이 모자라요'); S.save.coins -= f.price; S.save.inv[f.id] = (S.save.inv[f.id] || 0) + 1; markDirty(); UI.toast(f.n + ' 샀어요 — 집 창고에 들어갔어요'); all(); });
-    const r = () => { const placed = S.save.house.items.filter((it) => it.t === f.id).length; have.textContent = '창고 ' + (S.save.inv[f.id] || 0) + ' · 집에 ' + placed; b.disabled = S.save.coins < f.price; }; refreshers.push(r);
-    g.append(thumb(furnSprite(f.id, 0), 40), info, b); g2.append(g);
-  }
-  function all() { upd(); refreshers.forEach((r) => r()); }
-  all();
-});
-UI.bin = () => UI.open('출하 상자', (card) => {
-  const upd = coinLine(card); const box = el('div'); card.append(box);
-  const redraw = () => {
-    box.textContent = ''; let total = 0;
-    const g = el('div', 'goods');
-    CROPS.forEach((c, ci) => { const n = S.save.crops[ci]; total += n * c.sell; const it = el('div', 'good'); const info = el('div'); info.append(el('b', null, c.n + ' ' + n + '개'), el('span', null, '하나에 ' + c.sell + '원')); it.append(thumb(ART.crop[ci][c.days], 40), info); g.append(it); });
-    box.append(g);
-    const sell = btn(total ? '모두 팔기 · ' + total.toLocaleString('ko-KR') + '원' : '팔 것이 없어요', '', () => {
-      S.save.coins += total; S.save.crops = [0, 0, 0]; markDirty(); float(S.me.x, S.me.y - 30, '+' + total + '원'); burst(S.me.x, S.me.y - 20, PAL.gold, 14, true); UI.toast(total.toLocaleString('ko-KR') + '원 벌었어요'); upd(); redraw(); UI.hud();
-    });
-    sell.disabled = !total; sell.style.marginTop = '10px'; box.append(sell);
+// 창의 갈래 — list 가 하나면 줄 없이 host 를 그대로 채우고, 둘부터는 단추 줄(.<cls>-tabs)과 고른 갈래가 서는 칸(.<cls>-box)을 둔다. tab 은 처음 펼 갈래의 id(없으면 첫 갈래).
+// 돌려주는 함수는 지금 갈래를 비우고 다시 채운다 — 그 안에 있던 초점은 같은 차례의 단추로(꺼졌거나 없으면 닫기 단추로) 돌아간다
+export function tabbed(host, cls, list, tab, fill) {
+  let cur = list.find((t) => t.id === tab) || list[0], box = host; const many = list.length > 1, keep = many ? 0 : host.childNodes.length;
+  const again = () => {
+    const at = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+    while (box.childNodes.length > keep) box.lastChild.remove();
+    fill(cur, box); if (at < 0) return;
+    const b = box.querySelectorAll('button')[at]; (b && !b.disabled ? b : $('#card .x')).focus({ preventScroll: true });
   };
-  redraw();
-});
+  if (many) {
+    const row = el('div', 'tabs ' + cls + '-tabs'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', '갈래'); box = el('div', cls + '-box');
+    const bs = list.map((t) => btn(t.n, 'ghost', () => { cur = t; mark(); again(); })), mark = () => bs.forEach((b, i) => { b.classList.toggle('on', list[i] === cur); b.setAttribute('aria-pressed', String(list[i] === cur)); });
+    row.append(...bs); mark(); host.append(row, box);
+  }
+  again(); return again;
+}
 UI.board = () => UI.open('마을 게시판', (card) => {
   stampBoard(card);
   card.append(el('h3', null, '날씨'));
@@ -287,27 +262,6 @@ UI.board = () => UI.open('마을 게시판', (card) => {
   if (!S.talk.length) t.append(el('p', null, '아직 아무 말도 없어요'));
   for (const m of S.talk.slice().reverse()) { const p = el('p'); p.append(el('b', null, m.name + '  '), document.createTextNode(m.m)); t.append(p); }
   card.append(t, el('p', 'mark', '최근 이야기는 이 화면을 연 뒤에 오간 말만 보여요. 어디에도 남지 않아요.'));
-});
-UI.avatar = () => UI.open('내 모습', (card) => {
-  const look = S.save.look.split('').map(Number); let dir = 0, fr = 0;
-  const wrap = el('div', 'av'); const pv = document.createElement('canvas'); pv.width = 30; pv.height = 45; const px = pv.getContext('2d'); px.imageSmoothingEnabled = false;
-  const right = el('div'); wrap.append(pv, right); card.append(wrap);
-  const drawPv = () => { px.clearRect(0, 0, 30, 45); px.fillStyle = PAL.blackA13; px.beginPath(); px.ellipse(15, 37, 6, 2, 0, 0, Math.PI * 2); px.fill(); px.drawImage(charSprite(look.join(''), dir, fr), 15 - PERSON.ox, 36 - PERSON.oy); };
-  const id = el('p', 'field'); id.append(el('span', null, '아이디 '), el('b', null, myName())); right.append(id);
-  const rows = [['피부', SKIN.map((c) => ({ c }))], ['머리 모양', HAIRS.map((n) => ({ n }))], ['머리 색', HAIRC.map((c) => ({ c }))], ['윗옷', SHIRT.map((c) => ({ c }))], ['바지', PANTS.map((c) => ({ c }))]];
-  const pickers = [];
-  rows.forEach(([name, opts], ri2) => {
-    right.append(el('h3', null, name)); const box = el('div', 'pick'); right.append(box);
-    const paint = () => { box.textContent = ''; opts.forEach((o, i) => { const b = el('button', look[ri2] === i ? 'on' : '', o.n ? o.n[0] : ''); b.type = 'button'; b.title = o.n || name + ' ' + (i + 1); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(look[ri2] === i)); b.style.background = o.c || PAL.slot; b.onclick = () => { look[ri2] = i; paint(); drawPv(); }; box.append(b); }); };
-    pickers.push(paint); paint();
-  });
-  const DIRS = [0, 3, 1, 2];
-  const row = el('div', 'row'); row.style.marginTop = '14px';
-  row.append(btn('돌려 보기', 'ghost', () => { dir = DIRS[(DIRS.indexOf(dir) + 1) % 4]; drawPv(); }),
-    btn('아무렇게나', 'ghost', () => { randomLook().split('').forEach((v, i) => (look[i] = +v)); pickers.forEach((d) => d()); drawPv(); }),
-    btn('이대로 하기', 'on', () => { S.save.look = look.join(''); markDirty(); S.peopleDirty = true; netTick(); UI.close(); UI.toast('모습을 바꿨어요'); }));
-  card.append(row);
-  drawPv(); let n = 0; const iv = setInterval(() => { if (!UI.modalOpen() || !pv.isConnected) return clearInterval(iv); fr = [1, 0, 2, 0][n++ % 4]; drawPv(); }, 180);
 });
 UI.help = () => UI.open('도움말', (card) => {
   const k = el('div', 'keys'), dm = dmOn(), play = playOn();
@@ -354,6 +308,8 @@ UI.init = () => {
     if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; sendSay(); inp.focus({ preventScroll: true });
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
+  shopInit();
+  wardrobeInit();
   dmInit();
   playInit();
   UI.hotbar(); UI.emotes(); UI.net(); UI.hud();
