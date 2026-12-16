@@ -1509,7 +1509,7 @@
   - 보임 「FAB 전체 배치는 저장했지만」
   - 같음 「MINE」 차례
 - [ ] (the master tab lists the stale cells and saves nothing) — `tests/test_equipment_save_preflight.py::test_the_master_tab_lists_the_stale_cells_and_saves_nothing` · 확신 하
-  - 보임 「낡은 세션이 되기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다」
+  - 보임 「다른 사람이 저장하기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다」
   - 보임 「그 칸을 되돌리면(↶) 공통 칸은 저장됩니다」
   - 보임 「고쳐야 저장됩니다」
 - [ ] Space 「배치 저장」 — 배치는 빨리 감기로 저장할 수 있는 세션이라 단추가 서지만, 낡기 전에 고친 시나리오 칸이 있으면 쓰기 전에 같은 글로 멈춘다(예전에는 「다른 사용자가 먼저 … 저장해」). — `tests/test_equipment_save_preflight.py::test_the_space_layout_save_refuses_with_the_same_judgement` · 확신 하

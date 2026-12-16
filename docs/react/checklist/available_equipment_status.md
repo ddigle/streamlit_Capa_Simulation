@@ -221,7 +221,7 @@
   - 같음 「DA*01* — 0대를 새로 불러왔습니다(1대는 이미 목록에 있음)」 차례
   - 안 보임 「toast」 (소스 조각)
 - [ ] (the sidebar popup save refuses with the same judgement) — `tests/test_equipment_save_preflight.py::test_the_sidebar_popup_save_refuses_with_the_same_judgement` · 확신 상 · 규칙 UI-NTF-03
-  - 보임 「낡은 세션이 되기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다」
+  - 보임 「다른 사람이 저장하기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다」
   - 보임 「그 칸을 되돌리면(↶) 공통 칸은 저장됩니다」
   - 같음 「저장하지 못했습니다: …」 (틀) — session_state
 - [ ] 확인 체크 뒤 다른 사용자가 같은 r1 로 먼저 되돌려 최신이 r1 과 같아졌다 — 누른 회차에는 단추가 빠져 그 누름이 버려진다. 아무것도 하지 않았다는 것을 알림창 · Alarm 에 한 번 내고(설계 규칙 UI-NTF-03) 다음 회차에는 다시 내지 않는다. — `tests/test_equipment_scenario_screens.py::test_a_restore_confirmed_before_someone_else_restored_the_same_says_nothing_was_done` · 확신 중 · 규칙 UI-NTF-03
@@ -1748,7 +1748,7 @@
   - 보임 「FAB 전체 배치는 저장했지만」
   - 같음 「MINE」 차례
 - [ ] (the master tab lists the stale cells and saves nothing) — `tests/test_equipment_save_preflight.py::test_the_master_tab_lists_the_stale_cells_and_saves_nothing` · 확신 하
-  - 보임 「낡은 세션이 되기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다」
+  - 보임 「다른 사람이 저장하기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다」
   - 보임 「그 칸을 되돌리면(↶) 공통 칸은 저장됩니다」
   - 보임 「고쳐야 저장됩니다」
 - [ ] Space 「배치 저장」 — 배치는 빨리 감기로 저장할 수 있는 세션이라 단추가 서지만, 낡기 전에 고친 시나리오 칸이 있으면 쓰기 전에 같은 글로 멈춘다(예전에는 「다른 사용자가 먼저 … 저장해」). — `tests/test_equipment_save_preflight.py::test_the_space_layout_save_refuses_with_the_same_judgement` · 확신 하

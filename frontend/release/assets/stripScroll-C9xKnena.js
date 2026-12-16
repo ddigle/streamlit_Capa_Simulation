@@ -1,0 +1,1 @@
+function e(e,t,n,r,i=32){return e<n+i?Math.max(0,e-i):t>n+r-i?t-r+i:n}function t(e,t,n){let r=t-n;if(!(r>1))return``;let i=e>1,a=e<r-1;return i&&a?`both`:i?`start`:`end`}var n=e=>t(e.scrollLeft,e.scrollWidth,e.clientWidth);export{e as n,n as t};

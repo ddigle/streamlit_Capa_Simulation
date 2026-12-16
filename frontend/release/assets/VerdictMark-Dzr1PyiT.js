@@ -1,1 +1,0 @@
-import{n as e}from"./DataErrorMark-BiLusBY9.js";var t=e();function n(e){return(0,t.jsxs)(`span`,{className:`capa-metric-verdict`,"data-verdict":e.tone,children:[(0,t.jsx)(`span`,{className:`capa-metric-verdict-mark`,"aria-hidden":`true`,children:`■`}),e.text]})}export{n as t};
