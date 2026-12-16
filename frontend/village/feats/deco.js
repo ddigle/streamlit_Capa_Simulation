@@ -6,7 +6,7 @@ import { measureInsets, burst, markDirty, houseChanged, furnDrawn } from '../dra
 import { el, thumb } from '../ui.js';
 import { meBox } from '../input.js';
 import { furnSprite } from '../art/furniture.js';
-import { FLOORS, WALLS, FURN, FURN_BY, HOUSE_MAX, canPlace, itemAt, pickItem, holdTile, GRIP } from '../rules/house.js';
+import { FLOORS, WALLS, FURN, FURN_BY, HOUSE_MAX, canPlace, itemAt, pickItem, holdTile } from '../rules/house.js';
 
 // 꾸미기 판은 꾸미는 동안만 펼친다 — 평소에는 「집 꾸미기」 단추 하나라 방을 가리지 않는다
 UI.deco = () => {
@@ -51,7 +51,7 @@ export function stow() {
   S.save.inv[h.t] = (S.save.inv[h.t] || 0) + 1; markDirty(); UI.toast(FURN_BY[h.t].n + ' 창고에 넣었어요'); UI.deco();
 }
 // 빈손이면 집는다 — 누른 세상 점 at 이 있으면 그 점에 보이는 가구를, 없으면(글쇠) 칸 (tx, ty) 의 가구를. 들었으면 놓는다(글쇠로는 놓지 않는다).
-// 든 것(hold)은 집은 점 grip 과, 올린 자리가 없을 때 비쳐 보일 마지막 세상 점 last 를 함께 지닌다 — 창고에서 막 꺼낸 것에는 둘 다 없다
+// 든 것(hold)은 집은 점 grip(눌러 집었을 때만)과, 올린 자리가 없을 때 비쳐 보일 마지막 세상 점 last 를 함께 지닌다 — 창고에서 막 꺼낸 것에는 둘 다 없다
 export function decoClick(tx, ty, at) {
   const h = S.save.house, hold = S.deco.hold;
   if (hold) {
@@ -65,7 +65,7 @@ export function decoClick(tx, ty, at) {
   }
   const it = at ? pickItem(h, ...at, furnDrawn) : itemAt(h, tx, ty);
   if (!it) return;
-  const grip = at ? [at[0] - it.x * 16, at[1] - it.y * 16] : GRIP;
-  h.items.splice(h.items.indexOf(it), 1); S.deco.hold = { t: it.t, r: it.r, from: 'room', orig: it, grip, last: { x: it.x * 16 + grip[0], y: it.y * 16 + grip[1] } };
+  const [x, y] = at || [it.x * 16 + 8, it.y * 16 + 8];
+  h.items.splice(h.items.indexOf(it), 1); S.deco.hold = { t: it.t, r: it.r, from: 'room', orig: it, grip: at && [x - it.x * 16, y - it.y * 16], last: { x, y } };
   S.hover = null; houseChanged(); UI.deco();
 }

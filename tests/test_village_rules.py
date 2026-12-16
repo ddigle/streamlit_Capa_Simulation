@@ -406,7 +406,7 @@ def test_the_pressed_furniture_is_the_one_seen(ran: dict[str, Any]) -> None:
 
 def test_held_furniture_lands_where_it_was_gripped(ran: dict[str, Any]) -> None:
     """든 가구가 놓일 칸 — 집은 점이 누른 점에 오게 가까운 칸으로. 바닥을 눌렀는데 몸이 벽에
-    걸리면 방 안으로 밀고, 창고에서 꺼낸 것은 누른 칸이 왼쪽 위 칸이다."""
+    걸리면 방 안으로 민다. 집은 점이 없는 것(창고에서 꺼냄)은 누른 칸이 그대로 왼쪽 위 칸이다."""
     assert not _differ(HOUSE["hold"], ran["hold"])
 
 

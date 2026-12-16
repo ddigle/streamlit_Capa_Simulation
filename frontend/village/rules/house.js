@@ -94,11 +94,11 @@ export function pickItem(house, wx, wy, drawn, by = FURN_BY) {
   }
   return null;
 }
-// 든 가구 id 로 세상 점 (wx, wy) 를 눌렀을 때 놓일 왼쪽 위 칸 — grip(가구의 왼쪽 위 칸 모서리에서 집은 점까지)이 누른 점에 오게 가장 가까운 칸으로 맞춘다.
-// 창고에서 꺼낸 것은 왼쪽 위 칸의 가운데를 집은 것으로 쳐, 누른 칸이 곧 왼쪽 위 칸이다. 방바닥을 눌렀으면 몸이 벽에 걸리지 않게 방 안으로 민다
-export const GRIP = [8, 8];
-export function holdTile(id, wx, wy, [gx, gy] = GRIP) {
-  const f = FURN_BY[id], cell = (v) => Math.floor(v / 16), tx = cell(wx), ty = cell(wy), x = cell(wx - gx + 8), y = cell(wy - gy + 8);
+// 든 가구 id 로 세상 점 (wx, wy) 를 눌렀을 때 놓일 왼쪽 위 칸 — 집은 점 grip(가구의 왼쪽 위 칸 모서리에서 잰 [dx, dy])이 누른 점에 오게 가장 가까운 칸으로 맞추고,
+// 방바닥을 눌렀으면 몸이 벽에 걸리지 않게 방 안으로 민다. grip 이 없으면(창고에서 꺼냄 · 글쇠로 집음) 누른 칸이 그대로 왼쪽 위 칸이다
+export function holdTile(id, wx, wy, grip) {
+  const f = FURN_BY[id], cell = (v) => Math.floor(v / 16), tx = cell(wx), ty = cell(wy); if (!grip) return [tx, ty];
+  const x = cell(wx - grip[0] + 8), y = cell(wy - grip[1] + 8);
   if (f.layer === 'wall' || tx < ROOM.x || ty < ROOM.y || tx >= ROOM.x + ROOM.w || ty >= ROOM.y + ROOM.h) return [x, y];
   return [clamp(x, ROOM.x, ROOM.x + ROOM.w - f.w), clamp(y, ROOM.y, ROOM.y + ROOM.h - f.h)];
 }
