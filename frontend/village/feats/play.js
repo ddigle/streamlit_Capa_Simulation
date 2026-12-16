@@ -38,6 +38,9 @@ const now = () => performance.now();
 const can = (k) => !!BRIDGE && !!BRIDGE.room && typeof BRIDGE.room[k] === 'function';
 const num = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
 const slim = () => matchMedia('(max-width:700px)').matches;
+// 편 놀이 판과 편 꾸미기 판이 함께 설 자리가 없는 창 — 좁거나, 낮아서 놀이 판이 옆으로 누운(LOW) 창이다(950 = village.css 의 두 판 폭 300 · 620 과
+// 여백). 여기서는 둘 가운데 하나만 편다
+const tight = () => matchMedia('(max-width:700px),(max-width:950px) and (max-height:720px)').matches;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 을 · 를
 const eul = (w) => w + ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? '을' : '를');
@@ -200,14 +203,14 @@ function settle() {
   if (key !== PL.gaugeKey) { PL.gaugeKey = key; PL.gauge = key ? { a: null, t0: opening() ? PL.shownAt + openMs() : Math.max(now(), PL.freeAt) } : null; }
 }
 function clearHand() { Object.assign(PL, { pick: null, cur: null, gauge: null, gaugeKey: '', put: null, pend: null }); }
-// 새 판이 섰다 — 펼친다. 글을 쓰던 중이거나(말을 가로채지 않게) 좁은 화면에서 꾸미는 중이면 접은 채 알린다. 방금 「받기」 를 눌렀으면 늘 펼친다
+// 새 판이 섰다 — 펼친다. 글을 쓰던 중이거나(말을 가로채지 않게) 좁거나 낮은 화면에서 꾸미는 중이면 접은 채 알린다. 방금 「받기」 를 눌렀으면 늘 펼친다
 function begin(r) {
   const eager = now() - PL.eager < LATE_MS, u = PL.ui; PL.eager = -1e9; if (!u) return;
   const a = document.activeElement, typing = !!a && a.tagName === 'INPUT' && a !== u.inp;
   // 앞 상대에게 쓰던 글이 새 상대에게 가지 않게
   if (u.by !== rival().by) { u.by = rival().by; u.inp.value = ''; if (a === u.inp) { eatEnter(); cv.focus({ preventScroll: true }); } }
-  if (eager && slim() && S.deco.on) setDeco(false);
-  PL.fold = !eager && !r.done && (typing || (slim() && S.deco.on));
+  if (eager && tight() && S.deco.on) setDeco(false);
+  PL.fold = !eager && !r.done && (typing || (tight() && S.deco.on));
   if (eager && UI.modalOpen()) UI.close();
   if (PL.fold || UI.modalOpen()) UI.toast(rivalName() + ' 님과 ' + eul(GAMES[r.g]) + ' 시작해요');
 }
@@ -256,7 +259,7 @@ export function playTick(t) {
   if (playing() && !PL.back && !PL.look && t > PL.due + WAIT_MS && t - PL.lookAt > WAIT_MS) askLook();
   // 접어 둔 끝난 판은 다시 하기가 걷히면 저절로 닫는다 — 상대가 떠나 곧바로 닫히면 왜 없어졌는지 한 줄
   if (r && r.done && PL.fold && t >= PL.more && !opening()) { if (!r.again && !PL.ended) UI.toast(GAMES[r.g] + ' — ' + endText(r)); quit(); return; }
-  if (r && !PL.fold && PL.ui && S.deco.on && slim()) fold(true);
+  if (r && !PL.fold && PL.ui && S.deco.on && tight()) fold(true);
   settle(); tellNews(); paint();
 }
 
@@ -352,7 +355,7 @@ UI.playEsc = () => { if (!PL.room || PL.fold) return false; fold(true); return t
 function fold(on, byHand) {
   const u = PL.ui; if (!PL.room || PL.fold === on || !u) return;
   const had = u.pane.contains(document.activeElement);
-  if (!on && slim() && S.deco.on) setDeco(false);
+  if (!on && tight() && S.deco.on) setDeco(false);
   PL.fold = on; paint();
   if (on) { if (had) (byHand ? cv : u.chip).focus({ preventScroll: true }); } else if (byHand) cv.focus({ preventScroll: true }); else stand();
 }
