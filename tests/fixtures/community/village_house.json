@@ -1,5 +1,5 @@
 {
-  "about": "집 규칙(frontend/village/rules/house.js) 벡터. 집은 벽지 w · 바닥 f · 가구 items 이고 가구 한 줄은 [가구 id, x, y, r] 이다. code 는 B64 로 벽지 · 바닥 두 글자 + 가구마다 네 글자(가구 번호 · x · y · r). pick 은 손으로 셈한 것 — ink 는 가구마다 몸이 그려진 세상 점 사각 [목록 차례, x, y, w, h], at 은 누른 세상 점, table 은 가구 표를 바꿔 줄 때만.",
+  "about": "집 규칙(frontend/village/rules/house.js) 벡터. 집은 벽지 w · 바닥 f · 가구 items 이고 가구 한 줄은 [가구 id, x, y, r] 이다. code 는 B64 로 벽지 · 바닥 두 글자 + 가구마다 네 글자(가구 번호 · x · y · r). pick 은 손으로 셈한 것 — ink 는 가구마다 몸이 그려진 세상 점 사각 [목록 차례, x, y, w, h], at 은 누른 세상 점, table 은 가구 표를 바꿔 줄 때만. hold 도 손으로 셈한 것 — id 를 왼쪽 위 칸 모서리에서 grip(세상 점 [dx, dy], 없으면 창고에서 꺼낸 것)만큼 떨어진 곳을 집어 at 을 눌렀을 때 놓일 왼쪽 위 칸.",
   "limits": {"HOUSE_MAX":60,"walls":4,"floors":4,"furniture":[["bed",2,2,"solid"],["table",2,1,"solid"],["chair",1,1,"solid"],["plant",1,1,"solid"],["shelf",2,1,"solid"],["rug",3,2,"floor"],["lamp",1,1,"solid"],["sofa",2,1,"solid"],["frame",1,1,"wall"],["teddy",1,1,"solid"],["bowl",1,1,"solid"],["clock",1,1,"wall"]]},
   "encode": [
     {"why":"새 사람의 기본 집(defaultHouse)","house":{"w":0,"f":0,"items":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]]},"want":"AAFEEAAICAEBCABEFACGFBGHCAHBHAIDBADKHA"},
@@ -81,6 +81,21 @@
     {"why":"몸도 칸도 아닌 곳","items":[["shelf",1,2,0]],"ink":[[0,16,14,32,34]],"at":[100,20],"want":null},
     {"why":"표가 다른 물건 — 28점 솟은 것의 맨 위","table":{"mill":{"w":2,"h":2,"layer":"solid"}},"items":[["mill",10,6,0]],"ink":[[0,160,68,32,60]],"at":[170,70],"want":0},
     {"why":"표가 다른 물건 — 칸 옆으로 나온 차양","table":{"shade":{"w":1,"h":1,"layer":"solid"}},"items":[["shade",5,4,0]],"ink":[[0,72,44,32,12]],"at":[74,50],"want":0}
+  ],
+  "hold": [
+    {"why":"책장 (1,2) 을 몸 가운데로 집어 같은 점을 다시 — 제자리","id":"shelf","at":[32,31],"grip":[16,-1],"want":[1,2]},
+    {"why":"한 점만 움직여도 그대로","id":"shelf","at":[33,31],"grip":[16,-1],"want":[1,2]},
+    {"why":"반 칸 바로 앞까지도 그대로","id":"shelf","at":[39,38],"grip":[16,-1],"want":[1,2]},
+    {"why":"반 칸 넘으면 다음 칸","id":"shelf","at":[40,39],"grip":[16,-1],"want":[2,3]},
+    {"why":"침대를 오른쪽 아래로 집어 같은 점","id":"bed","at":[152,56],"grip":[24,24],"want":[8,2]},
+    {"why":"책장을 위쪽으로 집어 맨 아래 바닥 줄을 누름 — 방 안으로 밀어 맨 아래 줄","id":"shelf","at":[32,120],"grip":[16,-1],"want":[1,7]},
+    {"why":"침대를 오른쪽 아래로 집어 왼쪽 위 구석 바닥 칸을 누름 — 구석","id":"bed","at":[24,40],"grip":[24,24],"want":[1,2]},
+    {"why":"창고에서 꺼낸 것은 누른 칸이 왼쪽 위 칸","id":"shelf","at":[70,90],"grip":null,"want":[4,5]},
+    {"why":"창고에서 꺼낸 침대로 맨 오른쪽 바닥 칸을 누름 — 방 안으로 민다","id":"bed","at":[170,40],"grip":null,"want":[9,2]},
+    {"why":"바닥 물건으로 벽 줄을 누르면 밀지 않음(못 놓는 칸)","id":"teddy","at":[40,24],"grip":null,"want":[2,1]},
+    {"why":"옆 벽을 누르면 밀지 않음","id":"shelf","at":[5,60],"grip":null,"want":[0,3]},
+    {"why":"액자를 집어 같은 점","id":"frame","at":[56,20],"grip":[8,4],"want":[3,1]},
+    {"why":"액자로 바닥을 누르면 벽으로 밀지 않음","id":"frame","at":[56,90],"grip":[8,4],"want":[3,5]}
   ],
   "solid": [
     {"why":"기본 집 — 단단한 가구 칸(y*12+x)","house":{"w":0,"f":0,"items":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]]},"want":[25,26,31,32,33,44,45,64,65,66,85,86,94]},

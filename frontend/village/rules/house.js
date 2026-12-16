@@ -1,6 +1,6 @@
-// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표(앉는 자리 포함) · 집 부호 · 놓기 규칙 · 그림 상자 · 누른 가구 찾기 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표(앉는 자리 포함) · 집 부호 · 놓기 규칙 · 그림 상자 · 누른 가구 찾기 · 든 가구가 놓일 칸 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
 import { PAL } from '../palette.js';
-import { B64 } from '../base.js';
+import { B64, clamp } from '../base.js';
 import { HOUSE_STAGES } from './stages.js';
 
 export const FLOORS = [{ n: '밝은 나무', c: PAL.tan07 }, { n: '체크 타일', c: PAL.cream05 }, { n: '짙은 나무', c: PAL.brown22 }, { n: '분홍 카펫', c: PAL.pink03 }];
@@ -93,6 +93,14 @@ export function pickItem(house, wx, wy, drawn, by = FURN_BY) {
     if (body || tile) return body || tile;
   }
   return null;
+}
+// 든 가구 id 로 세상 점 (wx, wy) 를 눌렀을 때 놓일 왼쪽 위 칸 — grip(가구의 왼쪽 위 칸 모서리에서 집은 점까지)이 누른 점에 오게 가장 가까운 칸으로 맞춘다.
+// 창고에서 꺼낸 것은 왼쪽 위 칸의 가운데를 집은 것으로 쳐, 누른 칸이 곧 왼쪽 위 칸이다. 방바닥을 눌렀으면 몸이 벽에 걸리지 않게 방 안으로 민다
+export const GRIP = [8, 8];
+export function holdTile(id, wx, wy, [gx, gy] = GRIP) {
+  const f = FURN_BY[id], cell = (v) => Math.floor(v / 16), tx = cell(wx), ty = cell(wy), x = cell(wx - gx + 8), y = cell(wy - gy + 8);
+  if (f.layer === 'wall' || tx < ROOM.x || ty < ROOM.y || tx >= ROOM.x + ROOM.w || ty >= ROOM.y + ROOM.h) return [x, y];
+  return [clamp(x, ROOM.x, ROOM.x + ROOM.w - f.w), clamp(y, ROOM.y, ROOM.y + ROOM.h - f.h)];
 }
 export function houseSolid(house) {
   const s = new Set();

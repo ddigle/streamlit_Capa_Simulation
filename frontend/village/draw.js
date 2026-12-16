@@ -13,7 +13,7 @@ import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
-import { FURN_BY, encHouse, canPlace, bodyBox, pickItem, houseSolid } from './rules/house.js';
+import { FURN_BY, encHouse, canPlace, bodyBox, pickItem, holdTile, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
@@ -198,11 +198,10 @@ function drawSpray(d, t) {
 }
 function drawCursor(sc, house, t) {
   if (house && S.deco.on && S.owner === S.sid) {
-    // 집은 가구는 마우스가 움직일 때까지, 손가락이면 놓을 때까지 있던 자리에 비쳐 보인다(올린 자리가 없다)
-    const h = S.hover, hold = S.deco.hold, from = hold && hold.orig; if (!h && !from) return;
-    const [tx, ty] = h ? [Math.floor(h.x / 16), Math.floor(h.y / 16)] : [from.x, from.y];
+    // 든 가구는 집은 점이 마우스에 붙은 채 따라오고, 올린 자리가 없으면(손가락 · 아직 움직이지 않은 마우스) 마지막 자리(hold.last)에 비쳐 보인다
+    const hold = S.deco.hold, h = S.hover || (hold && hold.last); if (!h) return;
     if (hold) {
-      const f = FURN_BY[hold.t]; const ok = canPlace(house, hold.t, tx, ty, null, meBox());
+      const f = FURN_BY[hold.t], [tx, ty] = holdTile(hold.t, h.x, h.y, hold.grip); const ok = canPlace(house, hold.t, tx, ty, null, meBox());
       ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), ...furnSpot({ t: hold.t, x: tx, y: ty })); ctx.globalAlpha = 1;
       ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
     } else { const it = pickItem(house, h.x, h.y, furnDrawn); if (it) { const b = bodyBox(it); ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } }

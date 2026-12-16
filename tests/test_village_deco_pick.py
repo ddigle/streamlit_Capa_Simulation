@@ -13,6 +13,8 @@
   않는다.
 - **보이기**: 마우스를 올리면 금빛 테가 솟은 몸까지 두른다. 집은 가구는 올린 자리가 없을 때(손가락 ·
   아직 움직이지 않은 마우스) 있던 자리에 비쳐 보여 들린 줄을 알고, 마우스가 움직이면 따라간다.
+- **집은 점 그대로**: 비친 그림은 집은 점이 마우스에 붙은 채 따라온다 — 한 점 움직여도 튀지 않고,
+  아홉 가구 모두 몸의 어디를 집었든 같은 점을 다시 누르면 제자리에 놓인다.
 - **누르기**: 처음 집의 아홉을 몸의 위 · 가운데 · 아래에서 `clickWorld` 로 누르면 그것이 들리고,
   글쇠 길(칸만 줌)은 앞 칸의 가구를 그대로 집는다.
 - **꾸미는 동안의 카메라**: 벽 줄 ~ 문 앞 줄이 가장자리 칸의 반까지라도 들어오면 어디에 서 있든 방
@@ -169,6 +171,20 @@ async function main() {
       return lifted(() => Input.clickWorld(x + 0.5, row + 0.5));
     });
   }
+  // 집은 점을 그대로 다시 누름 — 아홉의 몸 네 귀퉁이 쪽과 가운데에서 [가구, 앞 자리, 뒤 자리]가 다른 것만
+  const strayed = [], loud = UI.toast; let again = 0; UI.toast = () => {};
+  const spots = () => JSON.stringify(S.save.house.items.map((it) => [it.t, it.x, it.y]).sort());
+  for (const name of S.save.house.items.map((it) => it.t)) {
+    const b = H.bodyBox(S.save.house.items.find((it) => it.t === name));
+    for (const [u, v] of [[0.15, 0.15], [0.85, 0.15], [0.5, 0.5], [0.15, 0.9], [0.85, 0.9]]) {
+      const at = [b.x + b.w * u, b.y + b.h * v], was = spots(); Input.clickWorld(...at);
+      if (!S.deco.hold) continue;
+      const got = S.deco.hold.t; again++; Input.clickWorld(...at);
+      if (S.deco.hold) { strayed.push([got, at, null]); Deco.cancelHold(); }
+      else if (spots() !== was) strayed.push([got, at, spots()]);
+    }
+  }
+  UI.toast = loud;
   const keys = [[1, 2], [1, 1], [6, 5], [7, 2]].map((t) => lifted(() => Deco.decoClick(...t)));
   const chair = lifted(() => Input.clickWorld(6 * 16 + 8, 5 * 16 + 8));
 
@@ -187,6 +203,7 @@ async function main() {
   S.hover = { x: top[0], y: top[1] }; show.over = frame('shelf');
   Input.clickWorld(...top); show.lifted = frame('shelf');
   S.hover = null; show.away = frame('shelf');
+  S.hover = { x: top[0] + 1, y: top[1] }; show.nudged = frame('shelf');
   S.hover = { x: 4 * 16 + 8, y: 3 * 16 + 8 }; show.carried = frame('shelf');
   Deco.cancelHold(); S.hover = null; show.back = frame('shelf');
   S.deco.hold = { t: 'teddy', r: 0, from: 'inv' }; show.taken = frame('teddy');
@@ -204,7 +221,7 @@ async function main() {
     thin: eye(280, 600, 0, 130, corners),
   };
   return {
-    boxes: fit, alone, presses, keys, chair, count: S.save.house.items.length, show, eyes,
+    boxes: fit, alone, presses, keys, strayed, again, chair, count: S.save.house.items.length, show, eyes,
     rooms: { first: sweep(H.defaultHouse().items), crowded: sweep(place(input.crowded)) },
     legal: H.settleItems(place(input.crowded)).length,
   };
@@ -259,6 +276,12 @@ def test_pressing_the_first_nine(ran: dict[str, Any]) -> None:
     assert ran["presses"] == {name: [name] * 3 for name in ran["presses"]}
 
 
+def test_pressing_the_same_point_again_puts_it_back(ran: dict[str, Any]) -> None:
+    """처음 집의 아홉을 몸의 다섯 곳에서 집어 그 점을 그대로 다시 누르면 모두 제자리에 놓인다."""
+    assert ran["again"] >= 40
+    assert ran["strayed"] == []
+
+
 def test_the_key_way_looks_at_the_tile(ran: dict[str, Any]) -> None:
     """글쇠(칸만 줌)는 앞 칸의 가구 — 책장의 바닥 칸은 책장, 책장 몸이 솟은 벽 칸은 빈손.
     깔개 위 의자 칸의 한가운데(다리 사이)를 눌러도 의자다."""
@@ -274,13 +297,13 @@ def test_the_hover_box_wraps_the_whole_body(ran: dict[str, Any]) -> None:
 
 
 def test_a_lifted_piece_stays_in_sight(ran: dict[str, Any]) -> None:
-    """집은 책장은 있던 자리에 비쳐 보이고(손가락을 떼어도), 마우스가 움직이면 그 칸으로 따라가며,
-    내려놓으면 다시 또렷하다. 창고에서 꺼낸 것은 있던 자리가 없어 올린 자리가 있을 때만 보인다."""
+    """집은 책장은 있던 자리에 비쳐 보이고(손가락을 떼어도), 마우스가 움직이면 집은 점이 마우스에
+    붙은 채 따라가며(몸 맨 위를 집어 세 칸 아래로 끌면 바닥 칸은 두 줄 아래), 내려놓으면 다시 또렷하다. 창고에서 꺼낸 것은 있던 자리가 없어 올린 자리가 있을 때만 보인다."""
     show = ran["show"]
     x, y, _, _ = show["body"]
     home = {"at": [[x - 1, y - 1, 0.75]], "boxes": [["placeOk", 16.5, 32.5, 31, 15]]}
-    assert show["lifted"] == show["away"] == home
-    assert show["carried"]["at"] == [[4 * 16 - 1, y + 16 - 1, 0.75]]
+    assert show["lifted"] == show["away"] == show["nudged"] == home
+    assert show["carried"]["at"] == [[4 * 16 - 1, y + 32 - 1, 0.75]]
     assert show["back"] == {"at": [[x - 1, y - 1, 1]], "boxes": []}
     assert show["taken"] == {"at": [], "boxes": []}
 
