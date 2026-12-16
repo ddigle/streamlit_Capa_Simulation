@@ -15,10 +15,14 @@
   아직 움직이지 않은 마우스) 있던 자리에 비쳐 보여 들린 줄을 알고, 마우스가 움직이면 따라간다.
 - **집은 점 그대로**: 비친 그림은 집은 점이 마우스에 붙은 채 따라온다 — 한 점 움직여도 튀지 않고,
   아홉 가구 모두 몸의 어디를 집었든 같은 점을 다시 누르면 제자리에 놓인다.
+- **끌어다 놓기**(손가락): 누른 채 한 칸 넘게 끌었다 떼면 그 자리에 놓인다. 못 놓는 자리면 든 채로
+  그 자리에 비쳐 보이고, 판 위에서 떼면 있던 자리에 비쳐 보인다. 톡 치기(한 칸 안)는 집기만 한다.
+  마우스는 떼어도 들고 있다.
 - **누르기**: 처음 집의 아홉을 몸의 위 · 가운데 · 아래에서 `clickWorld` 로 누르면 그것이 들리고,
   글쇠 길(칸만 줌)은 앞 칸의 가구를 그대로 집는다.
-- **꾸미는 동안의 카메라**: 벽 줄 ~ 문 앞 줄이 가장자리 칸의 반까지라도 들어오면 어디에 서 있든 방
-  가운데를 보고, 그만큼도 안 되는 낮은 창 · 좁은 창에서는 나를 따라가 벽 앞에 서면 벽 줄이 다 보인다.
+- **꾸미는 동안의 카메라**: 벽 줄 ~ 문 앞 줄이 가장자리 칸의 반까지라도 들어오면 어디에 서 있든
+  방 가운데를 보고, 그만큼도 안 되는 낮은 창 · 좁은 창에서는 나를 따라가 벽 앞에 서면 벽 줄이 다
+  보인다.
 
 겹침 · 빈 점의 손 셈 벡터는 `village_house.json` 의 `pick` 이고, 실제 화면에서 마우스 · 손가락으로
 누르는 것은 저장소 밖 하네스(`deco_pick.py`)가 본다.
@@ -171,7 +175,7 @@ async function main() {
       return lifted(() => Input.clickWorld(x + 0.5, row + 0.5));
     });
   }
-  // 집은 점을 그대로 다시 누름 — 아홉의 몸 네 귀퉁이 쪽과 가운데에서 [가구, 앞 자리, 뒤 자리]가 다른 것만
+  // 집은 점을 그대로 다시 누름 — 아홉의 몸 네 귀퉁이 쪽과 가운데에서. 제자리가 아닌 것만 적는다
   const strayed = [], loud = UI.toast; let again = 0; UI.toast = () => {};
   const spots = () => JSON.stringify(S.save.house.items.map((it) => [it.t, it.x, it.y]).sort());
   for (const name of S.save.house.items.map((it) => it.t)) {
@@ -208,8 +212,41 @@ async function main() {
   Deco.cancelHold(); S.hover = null; show.back = frame('shelf');
   S.deco.hold = { t: 'teddy', r: 0, from: 'inv' }; show.taken = frame('teddy');
 
-  // 꾸미는 동안 선 칸마다 보이는 자리 [왼쪽, 위, 오른쪽, 아래](세상 점) — 창은 배율 2, 판이 왼쪽 · 아래를
-  // 가린 만큼 뺀다
+  // 손가락 · 마우스로 끌기 — 캔버스가 듣는 사건을 차례로 준다. 배율 1 · 카메라 0 이라 화면 점이 곧
+  // 세상 점이다
+  const heard = {}, cv = { ...stage, focus() {} };
+  cv.getBoundingClientRect = () => ({ left: 0, top: 0 });
+  cv.addEventListener = (type, f) => { heard[type] = f; };
+  holdStage(cv, ctx, { width: 200, height: 150 }, ctx, bridge);
+  let over = cv; globalThis.addEventListener = () => {};
+  globalThis.ResizeObserver = class { observe() {} };
+  globalThis.document = { querySelector: () => null, elementFromPoint: () => over };
+  Input.bindInput();
+  UI.toast = (m) => { said.push(m); }; let said = [];
+  const drag = (pointerType, from, to, on = cv) => {
+    if (S.deco.hold) Deco.cancelHold();
+    Object.assign(V, { S: 1, camX: 0, camY: 0 }); // 앞 프레임이 카메라를 옮겼다
+    S.save.house = H.defaultHouse(); S.hover = null; said = []; over = cv;
+    const ev = ([x, y]) => (
+      { button: 0, pointerId: 7, pointerType, clientX: x, clientY: y, preventDefault() {} });
+    heard.pointerdown(ev(from)); heard.pointermove(ev(to)); over = on;
+    if (heard.pointerup) heard.pointerup(ev(to));
+    if (pointerType !== 'mouse') heard.pointerleave(ev(to));
+    const it = S.save.house.items.find((i) => i.t === 'shelf'), f = frame('shelf');
+    return { tile: it ? [it.x, it.y] : null, held: !!S.deco.hold, at: f.at, boxes: f.boxes, said };
+  };
+  const onShelf = [26, 20], drags = {
+    moved: drag('touch', onShelf, [26 + 48, 20 + 32]),
+    jittered: drag('touch', onShelf, [26 + 6, 20 + 5]),
+    refused: drag('touch', onShelf, [26 + 48, 10]),
+    off: drag('touch', onShelf, [26 + 48, 20 + 32], {}),
+    mouse: drag('mouse', onShelf, [26 + 48, 20 + 32]),
+  };
+  drag('touch', onShelf, onShelf); drags.hover = S.hover;
+  Deco.cancelHold(); S.hover = null;
+
+  // 꾸미는 동안 선 칸마다 보이는 자리 [왼쪽, 위, 오른쪽, 아래](세상 점) — 창은 배율 2, 판이 가린
+  // 왼쪽 · 아래는 뺀다
   const eye = (cw, ch, insL, insB, spots) => spots.map(([x, y]) => {
     Object.assign(V, { S: 2, cw, ch, insL, insB });
     Object.assign(S.me, { x: x * 16 + 8, y: y * 16 + 11 }); Draw.snapCamera();
@@ -221,7 +258,8 @@ async function main() {
     thin: eye(280, 600, 0, 130, corners),
   };
   return {
-    boxes: fit, alone, presses, keys, strayed, again, chair, count: S.save.house.items.length, show, eyes,
+    boxes: fit, alone, presses, keys, strayed, again, drags, chair, show, eyes,
+    count: S.save.house.items.length,
     rooms: { first: sweep(H.defaultHouse().items), crowded: sweep(place(input.crowded)) },
     legal: H.settleItems(place(input.crowded)).length,
   };
@@ -298,7 +336,8 @@ def test_the_hover_box_wraps_the_whole_body(ran: dict[str, Any]) -> None:
 
 def test_a_lifted_piece_stays_in_sight(ran: dict[str, Any]) -> None:
     """집은 책장은 있던 자리에 비쳐 보이고(손가락을 떼어도), 마우스가 움직이면 집은 점이 마우스에
-    붙은 채 따라가며(몸 맨 위를 집어 세 칸 아래로 끌면 바닥 칸은 두 줄 아래), 내려놓으면 다시 또렷하다. 창고에서 꺼낸 것은 있던 자리가 없어 올린 자리가 있을 때만 보인다."""
+    붙은 채 따라가며, 내려놓으면 다시 또렷하다. 창고에서 꺼낸 것은 있던 자리가 없어 올린 자리가
+    있을 때만 보인다."""
     show = ran["show"]
     x, y, _, _ = show["body"]
     home = {"at": [[x - 1, y - 1, 0.75]], "boxes": [["placeOk", 16.5, 32.5, 31, 15]]}
@@ -322,3 +361,33 @@ def test_the_eye_follows_me_when_the_room_does_not_fit(ran: dict[str, Any]) -> N
     assert left[1] == right[1] == 0 and left[3] == 79
     door, left, right = ran["eyes"]["thin"]
     assert left[0] <= 16 and right[2] >= 176
+
+
+def test_a_finger_drags_and_drops(ran: dict[str, Any]) -> None:
+    """책장을 (1,2) 에서 손가락으로 세 칸 오른쪽 · 두 칸 아래로 끌었다 떼면 (4,4) 에 놓인다.
+    한 칸 안에서 뗀 톡 치기는 집기만 하고 있던 자리에 비쳐 보인다."""
+    drags = ran["drags"]
+    assert (drags["moved"]["tile"], drags["moved"]["held"]) == ([4, 4], False)
+    assert (drags["jittered"]["tile"], drags["jittered"]["held"]) == (None, True)
+    assert drags["jittered"]["at"] == [[15, 13, 0.75]]
+
+
+def test_a_refused_drop_stays_in_hand_where_it_was_let_go(ran: dict[str, Any]) -> None:
+    """못 놓는 자리(벽)에서 떼면 글이 뜨고, 든 채로 그 자리에 빨간 테로 비쳐 보인다. 판 위에서 떼면
+    놓지 않고 있던 자리에 비쳐 보인다."""
+    refused, off = ran["drags"]["refused"], ran["drags"]["off"]
+    assert (refused["tile"], refused["held"]) == (None, True)
+    assert refused["said"] == ["여기엔 놓을 수 없어요"]
+    assert refused["at"][0][2] == 0.75 and refused["at"][0][:2] != [15, 13]
+    assert refused["boxes"][0][0] == "placeBad"
+    assert (off["tile"], off["held"], off["said"]) == (None, True, [])
+    assert off["at"] == [[15, 13, 0.75]]
+
+
+def test_a_mouse_keeps_holding_after_the_button(ran: dict[str, Any]) -> None:
+    """마우스는 끌었다 단추를 떼어도 놓지 않고 커서에 붙어 있다. 손가락을 떼면 올린 자리는 비운다 —
+    든 가구의 마지막 자리는 그 가구가 지닌다."""
+    mouse = ran["drags"]["mouse"]
+    assert (mouse["tile"], mouse["held"]) == (None, True)
+    assert mouse["at"] == [[63, 45, 0.75]]
+    assert ran["drags"]["hover"] is None
