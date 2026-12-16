@@ -698,9 +698,11 @@ export default function Space3DView(props: Space3DViewProps) {
     setRoom(next)
   }, [])
 
+  // 큰 지도를 열고 닫으면 범례 자리가 바뀌어 발치 높이가 달라진다 — 그리기 전에 다시 재야 지도가 옛 크기로 섰다가 커지지 않는다.
   useLayoutEffect(() => {
     measure()
-  }, [measure])
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- mapOpen 은 발치 높이가 달라졌다는 표지다.
+  }, [measure, mapOpen])
 
   // 칸 크기 → 그리는 쪽 크기 · 잰 칸(머리 조각이 줄을 바꾸거나 발치 줄이 서고 걷혀 높이가 바뀌어도 다시 잰다).
   useEffect(() => {

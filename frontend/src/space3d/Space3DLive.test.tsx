@@ -1,11 +1,11 @@
-// Purpose: 시험 — 3D 칸이 색 기준의 뜻을 말하는 자리: 발치 범례 줄 · 데이터 창의 원천 표지 · 덧표시 칩 · 합친 줄 접기 · 큰 지도 풍선 · 다시 물은 답에서 글만 바뀜(그리는 쪽만 흉내).
+// Purpose: 시험 — 3D 칸이 색 기준의 뜻을 말하는 자리: 발치 범례 줄 · 데이터 창의 원천 표지 · 덧표시 칩 · 합친 줄 접기 · 큰 지도 풍선 · 큰 지도를 열고 닫을 때 옮겨 서는 범례와 지도 크기 · 다시 물은 답에서 글만 바뀜(그리는 쪽만 흉내).
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
-import { PANEL_ROWS, panelFacts, panelMarks, unitWords } from './DataPanel.tsx'
+import { PANEL_EDGE_PX, PANEL_ROWS, panelFacts, panelMarks, unitWords } from './DataPanel.tsx'
 import { DEMO_FLOORS, DEMO_IDS, DEMO_LIVE_MARK, demoFloor1FData, demoFloorPaintData } from './fixtures.ts'
 import { legendCells, LegendRow } from './LegendRow.tsx'
-import { bigMapSize } from './Minimap.tsx'
+import { bigMapSize, MAP_FIND_GAP_PX, MAP_FIND_ROW_PX } from './Minimap.tsx'
 import { buildScene } from './scene.ts'
 import Space3DView, { SPACE3D_COMMAND, type Space3DViewProps } from './Space3DView.tsx'
 import { SPACE3D_TEXT } from './texts.ts'
@@ -38,6 +38,7 @@ vi.mock('./renderer.ts', () => ({
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   hold.scenes = []
 })
 
@@ -213,5 +214,42 @@ describe('데이터 창의 판정 · 덧표시', () => {
     watch.disconnect()
     expect(spoken).toEqual([])
     expect(said()).toBe(before)
+  })
+})
+
+describe('큰 지도를 열고 닫을 때의 자리', () => {
+  it('범례가 옆으로 비켜 발치가 낮아진 만큼 지도가 처음부터 큰 크기로 서고, 닫으면 데이터 창이 높아진 발치를 다시 비킨다', async () => {
+    // 칸 1200 × 700 — 발치는 범례가 위에 쌓인 동안(지도를 닫은 동안) 높이 144, 옆에 선 동안 42 다(아래 틈 8). 칸 크기 관찰자는 시험 창에 없다.
+    const ROOM = { w: 1200, h: 700 }
+    const isStage = (node: Element) => node.classList.contains('capa-space3d-stage')
+    const isFoot = (node: Element) => node.classList.contains('capa-space3d-foot')
+    const footH = (node: Element) => (node.closest('[data-testid="capa-space3d"]')?.querySelector('.capa-space3d-map') ? 42 : 144)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return isStage(this) ? ROOM.w : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return isStage(this) ? ROOM.h : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return isFoot(this) ? footH(this) : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return isFoot(this) ? ROOM.h - 8 - footH(this) : 0
+    })
+    const { view, pick } = await mount(paint())
+    pick(DEMO_IDS.liveDown)
+    const panelMax = () => view.getByTestId('capa-space3d-panel').style.maxHeight
+    const closed = panelMax()
+    expect(closed).toBe(`${ROOM.h - 152 - PANEL_EDGE_PX * 2}px`)
+
+    const toggle = view.getByTestId('capa-space3d-map-toggle')
+    fireEvent.click(toggle)
+    expect(view.getByTestId('capa-space3d-map').style.paddingBottom).toBe('50px')
+    const { size } = buildScene({ data: paint(), floors: DEMO_FLOORS })
+    const fit = bigMapSize(size, { w: ROOM.w, h: ROOM.h - MAP_FIND_ROW_PX - MAP_FIND_GAP_PX, bottom: 50 })
+    expect(view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' }).style.height).toBe(`${fit.h}px`)
+
+    fireEvent.click(toggle)
+    expect(panelMax()).toBe(closed)
   })
 })
