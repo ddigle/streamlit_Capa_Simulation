@@ -92,7 +92,7 @@ export type BoardLayout = {
   head?: { label: string; height: number; font: number }
 }
 
-/** 월 그림 올림 귀 — 짓개가 낸 처리기를 HomeBoard 가 그 월 그림(PlotlyFigure onHover · onUnhover)에 넘긴다(겹층 따라 보기). 받은 그림과 다른 덩이를
+/** 월 그림 올림 귀 — 짓개가 낸 처리기를 HomeBoard 가 그 월 그림(FigureFrame onHover · onUnhover)에 넘긴다(겹층 따라 보기). 받은 그림과 다른 덩이를
  *  그린 자리(접은 꼴 짝 — FoldDraw)는 올린 그림 덩이를 둘째 칸으로 함께 넘긴다(점 y 를 그 그림 높이로 읽게). */
 export type FigureHover = { onHover: (points: ChartPoint[], figure?: FigurePayload) => void; onUnhover: () => void }
 
@@ -113,7 +113,7 @@ export type BoardSlots = {
   bnMonths?: ReactNode
   /** 월 칸 전체 높이 겹층 — capa-home-month-canvas 안 맨 끝. */
   canvas?: ReactNode
-  /** 판을 내렸을 때 다시 세우는 달 머리 줄(StuckHead)의 달 칸 strip 안 맨 끝 — 가로 자리는 월 칸을 따라간다. */
+  /** 판을 내렸을 때 다시 세우는 달 머리 줄(SheetHead)의 달 칸 줄 안 맨 끝 — 가로 자리는 월 칸을 따라간다. */
   head?: ReactNode
   /** 손잡이 줄(capa-home-scrollbar) 오른쪽 끝. */
   scrollEnd?: ReactNode

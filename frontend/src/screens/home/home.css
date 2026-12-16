@@ -279,7 +279,7 @@
   height: 100%;
   background: var(--st-background-color);
 }
-/* 달 머리 줄 — 그림 안 머리는 붙일 수 없어 같은 글로 다시 세운 줄(HomeBoard StuckHead). 판 전체 높이를 칸으로 잡아 그 안에서 붙고,
+/* 달 머리 줄 — 그림 안 머리는 붙일 수 없어 같은 글로 다시 세운 줄(ui/kit/SheetHead). 판 전체 높이를 칸으로 잡아 그 안에서 붙고,
    판이 제자리일 때는 숨는다(아래 스크롤 연동 — 모르는 브라우저는 늘 숨어 지금처럼 그림 머리만). 바탕 · 글 · 선은 그림 머리에 구운 팔레트
    값(--capa-figure-head-* — charts/figureHead, 줄에 싣는다)이라 붙는 순간 색이 바뀌지 않는다. */
 .capa-home-head {

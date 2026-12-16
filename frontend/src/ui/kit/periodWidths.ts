@@ -2,7 +2,7 @@
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 
 /** 달 · 주차 칸 하나의 폭(px). */
-export const PERIOD_COLUMN_PX = 100
+export const PERIOD_COLUMN_PX = TOKENS.constants.MONTH_COLUMN_WIDTH_PX
 // 본문이 좁아도 달 칸에 남기는 폭(지금 monthly_table_base.MONTH_FLOOR_PX).
 export const MONTH_FLOOR_PX = 80
 // 본문이 분류 폭 + 이 몫보다 좁으면 분류 · 달 칸이 같은 비율로 준다(지금 MONTH_ROOM_COLUMNS × MONTH_COLUMN_WIDTH_PX).

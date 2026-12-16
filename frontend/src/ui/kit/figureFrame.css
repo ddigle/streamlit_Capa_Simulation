@@ -1,0 +1,174 @@
+/* 공용 그림 틀 · 월 시트 틀 규격 겉(K4 — docs/react/kit/k04-figure-frame.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 상자 · 제목 줄 · 범례 · 도구 자리와 시트의
+   라벨 칸 · 월 칸 격자, 붙는 머리 줄을 둔다. 그림 겉(글꼴 · 눈금 · 색 차례 · 바탕)은 서버가 굽는다(api/figure_look). 옛 겉(cs · plan · pcd · gap · split · home)의 꼴은 그 화면
+   CSS 그대로다. */
+.kit-figure {
+  min-width: 0;
+  border: var(--t-card-border-w) solid var(--t-border-subtle);
+  border-radius: var(--t-card-radius);
+  background: var(--t-bg);
+  color: var(--t-text);
+}
+.kit-figure-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t-sp-2) var(--t-sp-3);
+  padding: var(--t-sp-2) var(--t-pad-box);
+}
+.kit-figure-title {
+  margin: 0;
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-section-size);
+  font-weight: var(--t-type-section-weight);
+  line-height: var(--t-type-section-lh);
+}
+.kit-figure-note,
+.kit-figure-legend {
+  color: var(--t-text-2);
+  font-size: var(--t-type-small-size);
+  line-height: var(--t-type-small-lh);
+}
+.kit-figure-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t-sp-2);
+}
+/* 도구(「내려받기 ▾」)는 제목 줄 오른쪽 끝 — 자리가 모자라면 다음 줄 오른쪽 끝으로 내려간다. */
+.kit-figure-tools {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--t-toolbar-gap);
+  margin-left: auto;
+}
+.kit-figure-body {
+  min-width: 0;
+  padding: 0 var(--t-pad-box) var(--t-pad-box);
+}
+/* 줄이지 않는 그림 — 칸이 좁으면 칸 안에서만 가로로 민다. */
+.kit-figure-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* ---------------------------------------------------------------- 월 시트 틀 */
+.kit-sheet {
+  --c-sheet-label: 260px;
+  --c-sheet-label-narrow: 150px;
+  --c-sheet-bar: 10px;
+  /* 붙는 자리 — 화면 칸 위 안쪽 여백만큼 올려 탭 줄 바로 밑(ui/pageHead.css 와 같은 값). 머리 줄은 판이 1px 이라도 굴러 올라간 동안만 보인다. */
+  --c-sheet-top: -1rem;
+  --c-sheet-show: 1px;
+  display: grid;
+  grid-template-columns: var(--c-sheet-label) minmax(0, 1fr);
+  min-width: 0;
+}
+.kit-sheet-labels,
+.kit-sheet-months,
+.kit-sheet-head {
+  grid-row: 1;
+  min-width: 0;
+}
+.kit-sheet-labels {
+  position: relative;
+  z-index: 2;
+  grid-column: 1;
+  overflow: hidden;
+}
+/* 라벨 그림의 풍선은 칸 밖(월 칸 위)까지 펴진다. */
+.kit-sheet-labels .js-plotly-plot .hoverlayer {
+  overflow: visible;
+}
+.kit-sheet-months {
+  grid-column: 2;
+}
+.kit-sheet-scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.kit-sheet-content {
+  position: relative;
+}
+.kit-sheet-selected {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.kit-sheet-head-cell > .kit-sheet-selected {
+  left: 0;
+}
+/* 붙는 머리 줄 — 바탕 · 글 · 선은 그림 머리에 구운 값(--capa-figure-head-* — charts/figureHead 가 줄에 싣는다). */
+.kit-sheet-head {
+  position: sticky;
+  top: calc(var(--c-sheet-bar) + var(--c-sheet-top));
+  z-index: 4;
+  grid-column: 1 / -1;
+  align-self: start;
+  display: grid;
+  grid-template-columns: var(--c-sheet-label) minmax(0, 1fr);
+  box-sizing: border-box;
+  visibility: hidden;
+  border-bottom: var(--t-border-w) solid var(--capa-figure-head-line, var(--t-border-strong));
+  background: var(--capa-figure-head-bg, var(--t-table-head-bg));
+  color: var(--capa-figure-head-ink, var(--t-table-head-text));
+  font-weight: var(--t-th-weight);
+}
+.kit-sheet-head-label,
+.kit-sheet-head-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.kit-sheet-head-months {
+  min-width: 0;
+  overflow: hidden;
+}
+.kit-sheet-head-strip {
+  display: flex;
+  height: 100%;
+}
+.kit-sheet-head-cell {
+  flex: none;
+  justify-content: center;
+  border-left: var(--t-border-w) solid var(--capa-figure-head-grid, var(--t-grid-line));
+}
+.kit-sheet-head-shortage {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+@supports (animation-timeline: view()) {
+  .kit-sheet {
+    view-timeline: --kit-sheet block;
+  }
+  .kit-sheet-head {
+    animation: kit-sheet-head linear both;
+    animation-timeline: --kit-sheet;
+    animation-range: exit-crossing 0% exit-crossing var(--c-sheet-show);
+  }
+}
+@keyframes kit-sheet-head {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+@media print {
+  .kit-sheet-head {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .kit-sheet,
+  .kit-sheet-head {
+    grid-template-columns: var(--c-sheet-label-narrow) minmax(0, 1fr);
+  }
+}

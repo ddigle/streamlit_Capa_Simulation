@@ -1,8 +1,8 @@
 // Purpose: 개발용 경로 /_dev/kit — 공통 부품 규격 열세 갈래(docs/react/kit.md)를 고른 방향 겉(iX)으로 한 장에 그린다(「하나 더」 확인 그림 재료 · 화면 목록 밖).
-// 지은 갈래(팝업 · 단추 · 작업 줄 · 고르기 · 공정 고르기 판 · 탭 · 펼침 · 칩 · 배지)는 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
+// 지은 갈래(팝업 · 단추 · 작업 줄 · 고르기 · 공정 고르기 판 · 탭 · 펼침 · 칩 · 배지 · 표 · 그림 틀 · KPI 칸)는 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
 // 열린 채 선다. 아직 부품을 짓지 않은 갈래는 규격 견본 짜임(kitSpecimen.css)으로 그린다.
 // 질의: ?theme=dark · ?density=view(기본 work — 촘촘). 두 밀도는 「밀도」 띠에서 나란히 본다.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
 import { Badge } from '../ui/kit/Badge.tsx'
@@ -12,8 +12,10 @@ import { FIRST_PINNED_LOCKED, type ColumnChoice } from '../ui/kit/ColumnPicker.t
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { Expander } from '../ui/kit/Expander.tsx'
+import { FigureFrame } from '../ui/kit/FigureFrame.tsx'
 import { KpiCard } from '../ui/kit/KpiCard.tsx'
 import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
+import { MonthSheetFrame, SelectedMonth } from '../ui/kit/MonthSheetFrame.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
 import { PeriodTable } from '../ui/kit/PeriodTable.tsx'
 import { Pills } from '../ui/kit/Pills.tsx'
@@ -21,6 +23,7 @@ import { Popover } from '../ui/kit/Popover.tsx'
 import { ProcessBoard, ProcessPicker } from '../ui/kit/ProcessPicker.tsx'
 import { Radio } from '../ui/kit/Radio.tsx'
 import { Segmented } from '../ui/kit/Segmented.tsx'
+import { followStrip, SheetHead } from '../ui/kit/SheetHead.tsx'
 import { SmallTable } from '../ui/kit/SmallTable.tsx'
 import { EmptyLine, LoadingLine } from '../ui/kit/StateLine.tsx'
 import { TableTools } from '../ui/kit/TableTools.tsx'
@@ -174,6 +177,47 @@ function Bars() {
       ))}
       <line className="kx-plot-axis" x1="0" y1="88" x2="240" y2="88" />
     </svg>
+  )
+}
+
+const SHEET_ROWS = ['가용', '소요', '과부족']
+const SHEET_MONTHS = ['26.11', '26.12', '27.01', '27.02', '27.03', '27.04', '27.05', '27.06']
+/** 월 시트 견본 그림 — 라벨 쪽은 줄 이름, 월 쪽은 달마다 값(합성). */
+function SheetDrawing(props: { part: 'labels' | 'months' }) {
+  const columns = props.part === 'labels' ? ['구분'] : SHEET_MONTHS
+  return (
+    <svg className="kx-sheet" width={props.part === 'labels' ? '100%' : columns.length * 100} height={120} role="img" aria-label={props.part === 'labels' ? '줄 이름 견본' : '월 시트 견본'}>
+      {['머리', ...SHEET_ROWS].map((row, y) =>
+        columns.map((month, x) => (
+          <text key={`${row}-${month}`} x={x * 100 + 8} y={y * 30 + 20} data-head={y === 0 || undefined}>
+            {y === 0 ? month : props.part === 'labels' ? row : (x * 7 + y * 11) % 40}
+          </text>
+        )),
+      )}
+    </svg>
+  )
+}
+function Sheet() {
+  const scroller = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLDivElement>(null)
+  return (
+    <MonthSheetFrame
+      labelWidth={120}
+      narrowLabelWidth={90}
+      barPx={10}
+      width={SHEET_MONTHS.length * 100}
+      height={120}
+      scroller={scroller}
+      onScroll={(event) => followStrip(strip.current, event.currentTarget.scrollLeft)}
+      head={<SheetHead name="kit_sheet_head" label="구분" inset={8} cells={SHEET_MONTHS.map((text) => ({ text }))} columnPx={100} height={30} font={14} barPx={10} strip={strip} />}
+      labels={<SheetDrawing part="labels" />}
+      months={
+        <>
+          <SheetDrawing part="months" />
+          <SelectedMonth index={1} columnPx={100} height={120} headerPx={30} widths={{ border: 2, underline: 2, outer: 1 }} colors={{ accent: 'var(--t-brand)', strong: 'var(--t-border-strong)' }} />
+        </>
+      }
+    />
   )
 }
 
@@ -389,20 +433,26 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K4" title="그림 틀">
-          <div className="kx-figure">
-            <div className="kx-figure-head">
-              <span className="kx-figure-title">월별 확보율</span>
-              <span className="kx-legend">
+          <FigureFrame
+            title="월별 확보율"
+            help={<Help text="고른 공정의 달마다 확보율" />}
+            note="단위 %"
+            legend={
+              <>
                 <i className="kx-cat-1" />
                 Case1
                 <i className="kx-cat-2" />
                 Case2
-              </span>
-              <span className="kx-fill" />
-              <Button label="내려받기" icon="download" kind="tertiary" size="sm" trailing={<Icon name="expand_more" />} />
-            </div>
+              </>
+            }
+            tools={<DownloadMenu label="내려받기" size="sm" align="end" items={[{ label: 'CSV', href: '#csv', file: 'demo.csv' }]} />}
+          >
             <Bars />
-          </div>
+          </FigureFrame>
+          <FigureFrame title="히트맵" empty={<EmptyLine>고른 공정에 값이 없습니다</EmptyLine>} figure={null} />
+          <FigureFrame title="월별 시트" note="단위 대">
+            <Sheet />
+          </FigureFrame>
         </Section>
 
         <Section id="K8" title="옆 판" wide>

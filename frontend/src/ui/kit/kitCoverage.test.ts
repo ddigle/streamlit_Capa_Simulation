@@ -1,4 +1,4 @@
-// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 두고, 작은 부품(배지 · 칩 …)은 화면 정의 · 옛 겉 자리 · CSS 뿌리 · 손으로 지은 요소가 장부뿐이다(장부는 줄기만 한다 — 낡은 줄도 실패).
+// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 두고, 작은 부품(배지 · 칩 …) · 그림 틀 · 표는 화면 정의 · 옛 겉 자리 · CSS 뿌리 · 손으로 지은 요소가 장부뿐이다(장부는 줄기만 한다 — 낡은 줄도 실패).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -813,6 +813,68 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
   it('가로 막대는 공용 하나(ui/HScrollbar)다 — 손잡이를 손으로 짓는 자리는 장부뿐이다', () => {
     const hand = files(/\.tsx$/).filter((name) => /scrollbar-thumb|role="scrollbar"/.test(code(name)))
     expect(hand).toEqual(['ui/HScrollbar.tsx', ...BARS_LEFT].sort())
+  })
+})
+
+// ---------------------------------------------------------------- 그림(K4)
+// N6 — 화면이 그림을 부르는 창구는 공용 그림 틀(FigureFrame) 하나다. 그림 그릇(charts 의 PlotlyFigure · VegaFigure · SlotState)은 틀과 개발 견본만 부른다.
+const FIGURE_WINDOWS = ['ui/kit/FigureFrame.tsx']
+// 옛 겉 제목 줄(look)이 선 자리 — 겉을 걷을 때(규격 ④) 줄을 지운다.
+const FIGURE_LOOKS: Record<string, string> = {
+  'screens/constraint_simulation/index.tsx ConstraintSimulation': 'cs · cs',
+  'screens/load_conversion/ConversionTab.tsx ConversionTab': 'plan',
+}
+// 월 시트 틀 · 붙는 머리 줄의 옛 겉 자리.
+const SHEET_LOOKS: Record<string, string> = {
+  'screens/available_equipment_status/Gap.tsx SheetCanvas': 'gap',
+  'screens/constraint_simulation/index.tsx SheetCanvas': 'cs',
+  'screens/home/HomeBoard.tsx HomeBoard': 'home',
+  'screens/load_conversion/ConversionTab.tsx SplitTable': 'split',
+  'screens/process_capa_detail/Canvas.tsx Canvas': 'pcd · pcd',
+}
+// 틀 밖에서 라벨 칸 + 월 칸 격자를 쥔 자리 — HOME 판은 그림 여덟과 구획 제목 띠 · 겹층이 한 격자이고, 붙는 자리가 셋(손잡이 · 달 머리 · 구획 띠)이며 손잡이 줄 끝에 달
+// 넘기기 단추가 선다. 틀로 옮기면 굴림마다 판 전체가 다시 그려진다.
+const SHEETS_LEFT = ['screens/home/HomeBoard.tsx']
+// 공용 막대 대신 선 브라우저 막대 — Static 대비 일정(읽기 도구 · Tab 밖의 막대 — 공용 막대로 바꾸면 Tab 자리와 손잡이 꼴이 바뀐다).
+const NATIVE_BARS = ['screens/available_equipment_status/Gap.tsx']
+
+describe('갈라 쓰기 금지 그물 — 그림', () => {
+  const callers = (modules: string) => {
+    const looks: Record<string, string> = {}
+    for (const name of files(/\.tsx$/)) {
+      if (/^(?:ui\/kit|dev)\//.test(name)) continue
+      const body = code(name)
+      const held = kitImports(body, modules).flatMap(({ local }) => openings(body, local)).sort((a, b) => a.at - b.at)
+      for (const { at, attrs } of held) {
+        const look = written(attrs, 'look')
+        if (look === null) continue
+        const owner = `${name} ${definitionAt(body, at)}`
+        looks[owner] = looks[owner] ? `${looks[owner]} · ${look}` : look
+      }
+    }
+    return looks
+  }
+
+  it('화면이 그림을 부르는 창구는 공용 그림 틀 하나다 — 그림 그릇을 바로 부르는 화면이 없다(규격 N6)', () => {
+    const drawing = files(/\.tsx$/).filter((name) => !/^(?:charts|dev)\//.test(name) && /<(?:PlotlyFigure|VegaFigure|SlotState)[\s>]/.test(code(name)))
+    expect(drawing).toEqual(FIGURE_WINDOWS)
+  })
+
+  it('옛 겉 제목 줄 · 월 시트 틀은 장부의 자리에서만 부른다 — 새 그림은 look 없이(규격 겉) 부른다', () => {
+    expect(callers('FigureFrame')).toEqual(FIGURE_LOOKS)
+    expect(callers('MonthSheetFrame|SheetHead')).toEqual(SHEET_LOOKS)
+  })
+
+  it('라벨 칸 + 월 칸 격자를 손으로 짓는 자리와 공용 막대 대신 선 브라우저 막대는 장부뿐이다', () => {
+    const outside = files(/\.tsx$/).filter((name) => !/^(?:ui\/kit|dev)\//.test(name))
+    const panes = (name: string) => [...code(name).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`)/g)].flatMap((match) => (match[1] ?? match[2] ?? '').split(/\s+/))
+    expect(outside.filter((name) => panes(name).some((word) => /-(?:canvas-months|sheet-months|split-months|month-region|month-scroll)$/.test(word)))).toEqual(SHEETS_LEFT)
+    expect(outside.filter((name) => kitImports(code(name), 'MonthSheetFrame').some(({ local }) => openings(code(name), local).some(({ attrs }) => /(?:^|\s)bar=/.test(attrs))))).toEqual(NATIVE_BARS)
+  })
+
+  it('화면 CSS · 소스는 그림 틀 클래스(kit-figure… · kit-sheet…)를 달거나 고르지 않는다', () => {
+    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !/^(?:ui\/kit|dev)\//.test(name) && /\bkit-(?:figure|sheet)\b/.test(code(name)))
+    expect(touching).toEqual([])
   })
 })
 

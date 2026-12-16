@@ -17,7 +17,7 @@ export function MonthBand(props: { now: Now | null; monthWidth: number }) {
   return <div className="capa-home-month-band" aria-hidden="true" data-m={now.m} style={place(now, props.monthWidth)} />
 }
 
-/** 다시 세운 달 머리 줄(StuckHead strip) 안 — 같은 칸 위 3px 줄(가로 자리는 strip 이 월 칸을 따라감). */
+/** 다시 세운 달 머리 줄(SheetHead 달 칸 줄) 안 — 같은 칸 위 3px 줄(가로 자리는 strip 이 월 칸을 따라감). */
 export function MonthHeadLine(props: { now: Now | null; monthWidth: number }) {
   const { now } = props
   if (!now) return null

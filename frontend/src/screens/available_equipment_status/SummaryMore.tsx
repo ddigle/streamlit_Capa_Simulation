@@ -3,10 +3,10 @@
 // api/equipment_explore_views.py 로 지음)이고 고른 보기 · 표현 · 거름은 화면 값 칸에 둔다(탭을 다녀와도 남음). 서버는 한 볼 내용의 두
 // 보기 · 두 표현을 함께 주고 화면은 고른 것만 그린다. 보기 고르기 · 조건 칸 판정은 MainUnits(QUESTION_VIEWS · mainUses).
 import { useMemo } from 'react'
-import { VegaFigure } from '../../charts/VegaFigure.tsx'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import type { Metric, TableBlock } from '../../api/types.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
 import { KpiCard } from '../../ui/kit/KpiCard.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import { block, SCREEN, type ExploreQuery, type ViewData } from './api.ts'
@@ -151,7 +151,7 @@ function Expressed(props: {
 }) {
   const figure = block<VegaPayload>(props.data, `${S}/${props.figure}`) ?? null
   const table = block<TableBlock>(props.data, `${S}/${props.table}`)
-  if (props.expression === TEXT.expressions[0]) return <VegaFigure payload={figure} label={props.label} />
+  if (props.expression === TEXT.expressions[0]) return <FigureFrame vega={figure} label={props.label} />
   return table ? <DataTable screen={SCREEN} name={props.name} table={table} label={props.label} /> : null
 }
 

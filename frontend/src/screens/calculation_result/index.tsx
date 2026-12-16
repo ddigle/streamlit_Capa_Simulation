@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
-import { FIGURE_ROUTES, PlotlyFigure, figureBlock, useFigureBundle, useHeldFigure, type FigureQuery } from '../../charts/index.ts'
+import { FIGURE_ROUTES, figureBlock, useFigureBundle, useHeldFigure, type FigureQuery } from '../../charts/index.ts'
 import { screenOwns } from '../../shell/ScreenHost.tsx'
 import { SharedProcessPicker } from '../../shell/processField.tsx'
 import { SidebarCard } from '../../shell/slots.tsx'
@@ -38,6 +38,7 @@ import {
 import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
 import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
 import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'calculation_result'
@@ -193,15 +194,14 @@ function Heatmap(props: { source: Source; processes: string[]; label: string; op
   // 새 그림을 받는 동안 · 받지 못했을 때 앞 히트맵을 흐리게 남겨 칸 높이를 지킨다(T12 — 지금 앱 낡음 흐림). 앞 그림이 없으면 지금처럼.
   const held = useHeldFigure(figureBlock(bundle.data, route.block), bundle.isFetching || failure !== null)
   const empty = (bundle.data?.blocks[route.empty] as { items: string[] } | undefined)?.items[0]
-  if (held.figure) return <PlotlyFigure figure={held.figure} stale={held.stale} problem={failure} label={props.label} />
-  if (failure) {
-    return (
-      <EmptyLine look="line" alert>
-        {failure}
-      </EmptyLine>
-    )
-  }
-  return empty ? <EmptyLine look="line">{empty}</EmptyLine> : null
+  const missing = failure ? (
+    <EmptyLine look="line" alert>
+      {failure}
+    </EmptyLine>
+  ) : empty ? (
+    <EmptyLine look="line">{empty}</EmptyLine>
+  ) : null
+  return <FigureFrame figure={held.figure} stale={held.stale} problem={failure} label={props.label} empty={missing} />
 }
 
 export default function CalculationResult() {

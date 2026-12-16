@@ -74,4 +74,14 @@ describe('공통 부품 견본 — 표 막대 · 작은 표 · 옆 판 · 상태
     expect(['.kit-kpi-link', '.kit-kpi-unit', '.kit-kpi-compare', '.kit-kpi-spark', '.kit-kpi-figure', '.kit-kpi-line', '.kit-kpi-aside'].map((name) => document.querySelectorAll(name).length)).toEqual([1, 3, 1, 1, 1, 1, 1])
     expect(document.querySelectorAll('.kx-kpi, .kx-verdict')).toHaveLength(0)
   })
+
+  it('그림 틀은 공용 부품 그대로 — 제목 줄(ⓘ · 곁글 · 범례 · 내려받기) · 빈 그림 한 줄 · 월 시트 틀(막대 · 붙는 머리 줄 · 지금 보는 달)', () => {
+    render(<KitDevPage />)
+    const frames = [...document.querySelectorAll<HTMLElement>('.kit-figure')]
+    expect(frames.map((frame) => frame.querySelector('h3')?.textContent)).toEqual(['월별 확보율', '히트맵', '월별 시트'])
+    expect(frames[0]?.querySelector('.kit-figure-tools button')?.textContent).toContain('내려받기')
+    expect(frames[1]?.querySelector('.kit-figure-body')?.textContent).toBe('고른 공정에 값이 없습니다')
+    expect(['.kit-sheet-labels', '.capa-hscroll', '.kit-sheet-head', '.kit-sheet-selected'].map((name) => frames[2]?.querySelectorAll(name).length)).toEqual([1, 1, 1, 1])
+    expect(document.querySelectorAll('.kx-figure, .kx-figure-head')).toHaveLength(0)
+  })
 })

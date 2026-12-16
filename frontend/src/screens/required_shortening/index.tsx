@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import { ApiError } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
-import { PlotlyFigure, useDocumentTheme, useHeldFigure, type FigurePayload, type SlotPhase } from '../../charts/index.ts'
+import { useDocumentTheme, useHeldFigure, type FigurePayload, type SlotPhase } from '../../charts/index.ts'
 import { PageBoxSlotContext, SidebarCard } from '../../shell/slots.tsx'
 import { openAddress } from '../../shell/navigate.ts'
 import { alertsStore } from '../../state/alerts.ts'
@@ -23,6 +23,7 @@ import { ValueBand } from '../../ui/ValueBand.tsx'
 import { RailFrame } from '../../ui/SectionRail.tsx'
 import { Button } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
 import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
@@ -306,7 +307,7 @@ export default function RequiredShortening() {
           {weeklyFigure.figure || weeklySlot ? (
             // 누적 진척 띠는 진한 채(keep) 그 안 주차별 그림은 화면을 다시 읽는 동안에도 흐린다 — 지금 앱은 띠를 계산 앞에, 그림을 계산
             // 뒤에 다시 그린다(띠 진함 · 그림 낡음). 그림이 없는 동안은 자리 그릇이 같은 높이로 서고, 못 받음은 마크 둘뿐(까닭 글 없음).
-            <PlotlyFigure
+            <FigureFrame
               figure={weeklyFigure.figure}
               stale={weeklyFigure.stale || Boolean(staleMark(view))}
               problem={weeklyFigure.figure ? weeklyFailure : null}
