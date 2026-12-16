@@ -203,6 +203,136 @@ def test_typing_a_minimum_letter_does_not_rebuild_the_buttons() -> None:
     assert "replaceChildren" not in fit
 
 
+_SYNC_PRINT = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+let made = 0
+let active = null
+let panel = null
+function node(tag) {
+  const out = {
+    tagName: tag.toUpperCase(), className: '', type: '', dataset: {}, attrs: {}, children: [],
+    parentElement: null, textContent: '', disabled: false, onclick: null,
+    setAttribute(name, value) { out.attrs[name] = String(value) },
+    getAttribute(name) { return name in out.attrs ? out.attrs[name] : null },
+    removeAttribute(name) { delete out.attrs[name] },
+    append(...kids) { for (const kid of kids) { kid.parentElement = out; out.children.push(kid) } },
+    replaceChildren(...kids) {
+      for (const kid of out.children) kid.parentElement = null
+      out.children = []
+      out.append(...kids)
+    },
+    querySelectorAll() {
+      const found = []
+      const walk = (at) => {
+        for (const kid of at.children) {
+          if (kid.tagName === 'BUTTON' && kid.dataset.pick) found.push(kid)
+          walk(kid)
+        }
+      }
+      walk(out)
+      return found
+    },
+    focus() { active = out },
+    get isConnected() {
+      let at = out
+      while (at.parentElement) at = at.parentElement
+      return at === panel
+    },
+  }
+  return out
+}
+const document = { createElement: (tag) => { if (tag === 'button') made += 1; return node(tag) } }
+panel = node('section')
+const boxes = {}
+for (const [field] of input.fields) {
+  boxes[field] = node('div')
+  panel.append(boxes[field])
+}
+panel.querySelector = (selector) => boxes[/data-field="([^"]+)"/.exec(selector)[1]]
+const printPanel = panel
+const PRINT_FIELDS = input.fields
+const S = { printChoice: { ...input.choice } }
+const PRINT = {}
+const printGo = node('button')
+const printOpen = () => true
+const expanded = (list) => list
+const selectedItems = () => []
+const noPickReason = () => '고른 호기 없음'
+const printChoice = (choice) => choice
+const rememberPrint = () => {}
+const bindTip = () => {}
+const syncPrintPt = () => {}
+const printValueWord = (field, value) => `${field}:${value}`
+const lockWith = (button, reason) => { button.disabled = Boolean(reason) }
+const setText = (one, text) => { if (one.textContent !== text) one.textContent = text }
+const setAttr = (one, name, value) => {
+  if (one.getAttribute(name) !== value) one.setAttribute(name, value)
+}
+%s
+const pick = (key) => panel.querySelectorAll().find((button) => button.dataset.pick === key)
+const checked = () => panel.querySelectorAll()
+  .filter((button) => button.getAttribute('aria-checked') === 'true')
+  .map((button) => button.dataset.pick)
+syncPrint()
+const first = made
+pick('paper|A4').focus()
+const held = active
+pick('paper|A3').stamp = 'A3'
+syncPrint()
+const again = { made: made - first, held: active === held && held.isConnected, checked: checked() }
+pick('paper|A3').onclick()
+const pressed = { made: made - first, kept: pick('paper|A3').stamp === 'A3', checked: checked() }
+PRINT_FIELDS[1][1].push(9)
+syncPrint()
+const grown = {
+  made: made - first,
+  pages: boxes.pages.children.map((spot) => spot.children[0].dataset.pick),
+  paperKept: pick('paper|A3').stamp === 'A3',
+  locked: pick('scope|pick').disabled,
+}
+process.stdout.write(JSON.stringify({ first, again, pressed, grown }))
+"""
+
+
+def test_a_rerun_keeps_the_print_choice_buttons_and_the_focus_on_them() -> None:
+    """판이 열린 채 회차가 다시 와도(저절로 다시 묻는 색 기준 · 기준일 · 오늘 넘어감) 고를 단추를
+    다시 세우지 않는다 — 다시 세우면 초점을 쥔 단추가 문서에서 빠져 초점이 사라지고 Esc 가 판에 닿지
+    않는다. 같은 단추에 고른 표시 · 잠금만 고친다(누름도 그 단추 그대로). 고를 값이 바뀐 칸만 다시
+    세운다."""
+    start = JS.index("    printMiss.textContent = left ? `이름 빠짐 ${left}` : ''\n  }\n")
+    start = JS.index("\n  }\n", start) + len("\n  }\n")
+    code = JS[start : JS.index("  S.printSync = syncPrint", start)]
+    fields = [
+        ["paper", ["A4", "A3"]],
+        ["pages", [1, 2, 4]],
+        ["margin", [0, 5]],
+        ["scope", ["floor", "pick"]],
+    ]
+    choice = {"paper": "A4", "pages": 1, "margin": 5, "scope": "floor", "minPt": None}
+    out = run_js_json(
+        _SYNC_PRINT % code,
+        what="인쇄 판 단추 회차",
+        stdin=json.dumps({"fields": fields, "choice": choice}),
+    )
+    assert out["first"] == 9
+    assert out["again"] == {
+        "made": 0,
+        "held": True,
+        "checked": ["paper|A4", "pages|1", "margin|5", "scope|floor"],
+    }
+    assert out["pressed"] == {
+        "made": 0,
+        "kept": True,
+        "checked": ["paper|A3", "pages|1", "margin|5", "scope|floor"],
+    }
+    assert out["grown"] == {
+        "made": 4,
+        "pages": ["pages|1", "pages|2", "pages|4", "pages|9"],
+        "paperKept": True,
+        "locked": True,
+    }
+
+
 # ------------------------------------------------------------------------------- 인쇄 전용 문서
 
 

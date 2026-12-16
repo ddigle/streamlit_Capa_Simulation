@@ -9767,6 +9767,22 @@ export default function (component) {
     printMiss.hidden = !left
     printMiss.textContent = left ? `이름 빠짐 ${left}` : ''
   }
+  // 칸마다 고를 단추 하나(감싼 풍선 칸 속) — 처음 열 때만 세운다.
+  function printButton(field, value) {
+    const spot = document.createElement('span')
+    spot.className = 'sle-tiphost'
+    spot.setAttribute('aria-describedby', 'sle-tip')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.setAttribute('role', 'radio')
+    button.dataset.pick = `${field}|${value}`
+    spot.append(button)
+    bindTip(spot)
+    return button
+  }
+  // 고를 값이 같으면 선 단추를 그대로 두고 표시 · 잠금 · 누름만 고친다 — 회차마다(저절로 다시 묻는 색 기준 등) 단추를 다시
+  // 세우면 초점을 쥔 단추가 사라져 Esc 가 판에 닿지 않고, 새 단추로 초점을 옮겨 주면 화면 읽기가 같은 이름을 또 읽는다.
+  // 누름 함수는 이 회차의 것으로 바꿔 단다(지난 회차의 data 를 쥐지 않게).
   function syncPrint() {
     if (!printOpen()) return
     const choice = S.printChoice
@@ -9774,34 +9790,23 @@ export default function (component) {
     if (choice.scope === 'pick' && !picked) choice.scope = 'floor'
     for (const [field, values] of PRINT_FIELDS) {
       const box = printPanel.querySelector(`[data-field="${field}"]`)
-      const buttons = values.map((value) => {
-        const spot = document.createElement('span')
-        spot.className = 'sle-tiphost'
-        spot.setAttribute('aria-describedby', 'sle-tip')
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.setAttribute('role', 'radio')
-        button.setAttribute('aria-checked', String(choice[field] === value))
-        button.textContent = printValueWord(field, value)
-        button.dataset.pick = `${field}|${value}`
+      const picks = values.map((value) => `${field}|${value}`)
+      let buttons = [...box.querySelectorAll('button[data-pick]')]
+      if (buttons.length !== picks.length || buttons.some((button, at) => button.dataset.pick !== picks[at])) {
+        buttons = values.map((value) => printButton(field, value))
+        box.replaceChildren(...buttons.map((button) => button.parentElement))
+      }
+      values.forEach((value, at) => {
+        const button = buttons[at]
+        setAttr(button, 'aria-checked', String(choice[field] === value))
+        setText(button, printValueWord(field, value))
         button.onclick = () => {
           S.printChoice = printChoice({ ...S.printChoice, [field]: value })
           rememberPrint()
-          // 단추를 다시 세우므로 누른 단추에 초점을 돌려준다(키보드로 고르는 차례가 끊기지 않게).
-          S.printFocus = button.dataset.pick
           syncPrint()
         }
-        spot.append(button)
-        bindTip(spot)
         if (field === 'scope' && value === 'pick') lockWith(button, picked ? '' : noPickReason(selectedItems()))
-        return spot
       })
-      box.replaceChildren(...buttons)
-    }
-    if (S.printFocus) {
-      const again = [...printPanel.querySelectorAll('[data-pick]')].find((node) => node.dataset.pick === S.printFocus)
-      S.printFocus = null
-      if (again) again.focus({ preventScroll: true })
     }
     syncPrintPt()
     lockWith(printGo, PRINT ? '' : '인쇄 재료 없음')
