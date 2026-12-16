@@ -199,11 +199,16 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .veil.on{opacity:1}
 .modal{position:absolute;inset:0;background:var(--c-blackA60);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
 .modal.on{display:flex}
-.card{width:min(560px,100%);max-height:100%;overflow:auto;padding:16px 18px 18px;font:16px/1.5 var(--font)}
+.card{width:min(560px,100%);max-height:100%;overflow:auto;padding:16px 18px 18px;font:16px/1.5 var(--font);scroll-padding-top:52px}
 .card h2{font:700 24px/1.05 var(--font);margin:2px 0 10px}
+/* 창 제목은 머리 띠로 붙박인다 — 굴린 글 · 단추는 띠 밑으로 지나가 닫기 단추 아래에 서지 않는다(띠 0 ~ 52점 — 창 위 · 옆 테두리를 띠가 다시 그린다, 닫기 8 ~ 52점).
+   제목 · 첫 줄의 자리는 그대로이고, 글쇠로 위로 거슬러 간 초점은 띠 아래에 선다(scroll-padding-top) */
+.card>h2{position:sticky;top:-16px;z-index:1;margin:-16px -18px 1px;padding:18px 18px 9px;background:var(--c-panelTop);border-radius:12px 12px 0 0;box-shadow:inset 0 3px 0 var(--woodd),inset 3px 0 0 var(--woodd),inset -3px 0 0 var(--woodd)}
 .card h3{font:700 17px/1.1 var(--font);margin:14px 0 6px;color:var(--c-heading)}
 .card p{margin:6px 0}
-.card .x{float:right;position:sticky;top:0;z-index:1}
+.card .x{float:right;position:sticky;top:-8px;z-index:2;margin-top:-8px}
+/* 닫기는 머리 띠 빛깔 위의 옅은 단추 그대로 칠해 비치지 않는다 — 제목을 붙박지 않는 좁은 창 옷장 · 가게 「꾸밈」 에서 미리보기가 붙기 앞에도 */
+.panel .btn.ghost.x{background:linear-gradient(var(--c-woodEdgeA12),var(--c-woodEdgeA12)),var(--c-panelTop)}
 .goods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .good{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 8px;align-items:center;background:var(--c-slot);border-radius:10px;padding:8px;box-shadow:inset 0 0 0 2px var(--c-slotEdge)}
 .good .btn{grid-column:1/-1;min-height:44px;font-size:15px}
@@ -229,12 +234,14 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .sh-sell{position:sticky;bottom:0;z-index:1;width:100%}
 /* 옷장(.wd-) — 미리보기는 붙박이다. 넓으면 왼쪽 칸, 좁으면 창 위에 서고 오른쪽 64px 은 닫기 단추 자리로 비운다 — 굴러 올라온 것이 그 둘레로 비치지 않게 같은 빛깔
    그림자로 덮는다(닫기 단추는 그 위다) */
-.wd-view{position:sticky;top:0;z-index:0;width:120px;height:180px;object-fit:contain;image-rendering:pixelated;background:var(--c-leaf);border-radius:12px;box-shadow:inset 0 0 0 3px var(--woodd)}
+.wd-view{position:sticky;top:37px;z-index:0;width:120px;height:180px;object-fit:contain;image-rendering:pixelated;background:var(--c-leaf);border-radius:12px;box-shadow:inset 0 0 0 3px var(--woodd)}
 .wd-av{clear:both;display:grid;grid-template-columns:120px minmax(0,1fr);gap:0 12px;align-items:start}
 .wd-tabs{margin-top:0}
 /* 입어 보는 칸은 위에 붙는다 — 사서 「사기」 단추가 빠져 칸이 짧아져도 「입어 보기」 가 그 자리에 머물러, 빠르게 거듭 누른 손가락이 입어 보기로 떨어지지 않는다 */
 .wd-av .good{align-content:start}
 @media (max-width:700px){.wd-av{grid-template-columns:minmax(0,1fr)}.wd-view{top:-10px;width:calc(100% - 64px);height:90px;box-shadow:inset 0 0 0 3px var(--woodd),64px 0 0 var(--c-panelTop),0 -6px 0 var(--c-panelTop),64px -6px 0 var(--c-panelTop)}.wd-tabs{margin-top:8px}}
+/* 좁은 창에서 미리보기가 창 위에 서면 그것이 머리 띠다 — 제목은 붙박지 않는다 */
+@media (max-width:700px){.card:has(.wd-view)>h2{position:static}}
 @media (max-width:380px){.wd-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-height:440px) and (min-width:701px){.wd-view{height:120px}}
 /* 고르는 칸의 작은 그림(얼굴 · 머리 · 몸)은 단추 가운데에 꽉 차게 · 안 산 것을 입어 보는 동안 「이대로 하기」 는 흐리게(눌러도 까닭만 알린다) */
