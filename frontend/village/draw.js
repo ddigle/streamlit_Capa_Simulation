@@ -6,11 +6,11 @@ import { bakeGround, ownerEntry, viewedHouse, everyoneHere, inField, enter, refr
 import { drawFarm, farmLights, homeFront } from './scenes/farm.js';
 import { drawRoom, roomLights } from './scenes/house.js';
 import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
-import { keys, unstick, moveMe, cursorTile } from './input.js';
+import { keys, unstick, moveMe, cursorTile, hoverNow } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
 import { shadowSprite } from './art/kit.js';
 import { SIZE, mailSprite } from './art/objects.js';
-import { houseOps } from './feats/deco_house.js';
+import { decoOps, keepHold } from './feats/deco.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
@@ -52,16 +52,25 @@ export function measureInsets() {
 }
 // 벽 줄 ~ 문 앞 줄(왼쪽 · 오른쪽 벽 사이)은 장면의 양 끝 한 칸씩을 뺀 n - 2 칸이다 — 가장자리 칸이 반 넘게 보이면 방이 들어온 것으로 친다
 const roomFits = (n, room) => room >= (n - 3) * 16;
+// 판 · 띠에 가리지 않은 창의 크기(세상 점)
+const openView = () => [Math.max(16, V.cw / V.S - V.insL), Math.max(16, V.ch / V.S - V.insB)];
+// 꾸미는 동안 화면을 밀 수 있는 축 [가로, 세로] — 땅이나 방이 창에 다 들어온 축은 밀 데가 없다
+export function panAxes() {
+  const sc = S.scene, [aw, ah] = openView(), can = (n, room) => S.deco.on && n * 16 > room && !(sc === SC.h && roomFits(n, room));
+  return [can(sc.w, aw), can(sc.h, ah)];
+}
 function camTarget() {
-  const sc = S.scene; V.vw = V.cw / V.S; V.vh = V.ch / V.S; const W = sc.w * 16, H = sc.h * 16;
-  const aw = Math.max(16, V.vw - V.insL), ah = Math.max(16, V.vh - V.insB);
+  const sc = S.scene; V.vw = V.cw / V.S; V.vh = V.ch / V.S; const W = sc.w * 16, H = sc.h * 16, [aw, ah] = openView();
   // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서. 방이 다 안 들어오면
   // 걷는 대로 나를 따라간다. 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫).
   // 벽에 건 그림은 벽 줄 위로 반 칸 솟는다 — 그 위 끝이 잘리는 낮은 창에서는 잘리는 만큼(많아야 4점, 위아래가 똑같이 잘리는 데까지) 올려 본다
   const deco = S.deco.on && sc === SC.h, fx = deco && roomFits(sc.w, aw) ? sc.w * 8 : S.me.x, fy = deco && roomFits(sc.h, ah) ? sc.h * 8 + 12 - clamp((sc.h * 16 - 16 - ah) / 2, 0, 4) : S.me.y;
   const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw) : (W - aw) / 2 - V.insL;
   const ty = H > ah ? clamp(fy - 12 - ah / 2, 0, H - ah) : (H - ah) / 2;
-  return [tx, ty];
+  // 꾸미는 동안 민 만큼 더 — 끝에서 자르고 자른 값을 되적는다(끝을 넘겨 끈 몫이 쌓이면 되돌려 끌 때 한참 안 움직인다)
+  const pan = S.deco.pan, [px, py] = panAxes(), x = px ? clamp(tx + pan[0], -V.insL, W - V.vw) : tx, y = py ? clamp(ty + pan[1], 0, H - ah) : ty;
+  pan[0] = x - tx; pan[1] = y - ty;
+  return [x, y];
 }
 export function snapCamera() { if (!S.scene) return; const [x, y] = camTarget(); V.camX = x; V.camY = y; }
 const toScreen = (wx, wy) => [(wx - V.camX) * V.S, (wy - V.camY) * V.S];
@@ -124,7 +133,7 @@ function draw(t) {
     if (d.glow && Math.floor(t / 500) % 2) { ctx.fillStyle = PAL.sparkle; ctx.fillRect(d.x + 14, d.y + 14, 1, 1); ctx.fillRect(d.x + 3, d.y + 20, 1, 1); }
   }
   // 손에 든 칸 · 꾸미기 그림자
-  drawCursor(sc, house, t);
+  drawCursor(sc, t);
   // 튀는 알갱이
   for (const p of S.fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
@@ -187,8 +196,8 @@ function drawSpray(d, t) {
     ctx.fillStyle = k % 3 ? PAL.blue25 : PAL.white; ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
   }
 }
-function drawCursor(sc, house, t) {
-  if (house && S.deco.on && S.owner === S.sid) { houseOps.cursor(ctx); return; }
+function drawCursor(sc, t) {
+  const ops = S.deco.on && decoOps(); if (ops) { ops.cursor(ctx, sc, t); return; }
   if (sc === SC.f && S.owner === S.sid) {
     const [tx, ty] = cursorTile(); if (!inField(tx, ty)) return;
     const a = 0.55 + 0.35 * Math.sin(t / 180);
@@ -356,13 +365,11 @@ export function loadSave() {
 // 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
 function storedSave() { return parseSave(store.get(SAVE_PREFIX + S.saveKey), 2); }
 export const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
-// 적을 판 — 들고 있는 가구는 제자리(또는 창고)에 있는 것으로 치고(화면을 닫아도 잃지 않게), 넓힌 밭 · 집은 앞 판이 아는 몫과 나머지로 나눈다. 읽을 때는 거꾸로
+// 적을 판 — 들고 있는 것은 제자리(또는 창고)에 있는 것으로 치고, 넓힌 밭 · 집은 앞 판이 아는 몫과 나머지로 나눈다. 읽을 때는 거꾸로
 // 붙인다(rules/wide.js 의 splitSave · joinSave)
 function saveView() {
-  const h = S.deco.hold; if (!h) return splitSave(S.save);
-  const c = JSON.parse(JSON.stringify(S.save));
-  if (h.from === 'room') c.house.items.push(h.orig); else c.inv[h.t] = (c.inv[h.t] || 0) + 1;
-  return splitSave(c);
+  if (!S.deco.hold) return splitSave(S.save);
+  const c = JSON.parse(JSON.stringify(S.save)); keepHold(c); return splitSave(c);
 }
 // 2초 저장 · 숨음 · pagehide 가 모두 여기로 온다. 밀린 창은 쓰지 않고 손댄 표시를 남긴다(다시 들어오면 그때 쓴다 — 그사이 다른 창이 썼으면
 // gen 비교가 막는다). 64KB 를 넘는 판도 쓰지 않고 손댄 표시를 남긴다 — 알림은 넘을 때 한 번(줄어 다시 쓰면 다음에 넘을 때 또)
@@ -452,6 +459,7 @@ function update(dt) {
   const k = 1 - Math.exp(-dt * 12);
   for (const e of NET.peers.values()) if (e.p) { e.rx += (e.p.x - e.rx) * k; e.ry += (e.p.y - e.ry) * k; }
   tellParts('frame', dt, performance.now());
+  if (S.deco.on) hoverNow(); // 카메라를 옮기기 앞에 — 마우스는 방금까지 보인 화면을 가리킨다
   const [cx, cy] = camTarget(); const ck = 1 - Math.exp(-dt * 9); V.camX += (cx - V.camX) * ck; V.camY += (cy - V.camY) * ck;
   if (Math.abs(cx - V.camX) < 0.05) V.camX = cx; if (Math.abs(cy - V.camY) < 0.05) V.camY = cy;
   UI.cardTick();

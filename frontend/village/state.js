@@ -24,8 +24,9 @@ export const S = {
   me: { x: 0, y: 0, dir: 0, moving: false, anim: 0, path: null, pending: null, stuck: 0, act: null, emo: null, bubble: null, po: 0, seat: null },
   // 말 번호는 다시 열어도 앞 번호보다 크게(받는 쪽이 사람 · 번호로 겹친 말을 거른다)
   tool: 0, says: [], sayId: Date.now(), sayTok: SAY_TOKENS, sayTokT: 0, emo: null, emoId: 0, ac: null, acId: 0,
-  // pan: 꾸미는 동안 화면을 민 만큼(세상 점)
-  deco: { on: false, hold: null, pan: [0, 0] }, hover: null, fx: [], floats: [], cool: 0, dirty: false,
+  // 꾸미기 — hold: 손에 든 것, tab: 꾸미기 판에서 고른 갈래의 id, pan: 화면을 민 만큼(세상 점), keys: 마지막에 글쇠로 집거나 놓았나(비친 그림이 앞 칸에 선다)
+  // hover: 마우스 · 손가락이 있는 자리 { x, y 세상 점, cx, cy 화면 점 } — 없으면 null
+  deco: { on: false, hold: null, tab: '', pan: [0, 0], keys: false }, hover: null, fx: [], floats: [], cool: 0, dirty: false,
   mail: [], mailSolid: new Set(), houseSolid: new Set(), farmOver: bareOver(), lastHerd: null, drawn: 0, hidden: false, raf: 0, slowT: 0, actT: -1e9,
 };
 export const TOOLS = [{ k: 'hand', n: '손' }, { k: 'hoe', n: '괭이' }, { k: 'can', n: '물뿌리개' }, { k: 'seed0', n: '무 씨앗', seed: 0 }, { k: 'seed1', n: '딸기 씨앗', seed: 1 }, { k: 'seed2', n: '해바라기 씨앗', seed: 2 }];

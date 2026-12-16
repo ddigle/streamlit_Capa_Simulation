@@ -1,7 +1,7 @@
-// Purpose: 텃밭마을 집 안 장면 — 방을 짓고, 놓인 가구의 그림 자리 · 그리기 · 빛을 맡는다.
+// Purpose: 텃밭마을 집 안 장면 — 방을 짓고, 놓인 가구의 그림 자리 · 그리기와 켜 둘 빛 고르기를 맡는다.
 import { G, rectG, rectSolid, Scene } from '../scenes.js';
 import { inked } from '../art/kit.js';
-import { furnSprite } from '../art/furniture.js';
+import { furnLight, furnSprite } from '../art/furniture.js';
 import { bodyBox, FURN_BY } from '../rules/house.js';
 import { HOUSE_STAGES } from '../rules/stages.js';
 
@@ -22,14 +22,24 @@ export function buildHouse(z = 0) {
 
 // 놓인 가구의 그림 왼쪽 위 점 — 몸 상자에서 테두리 한 점만큼 밖이다
 export const furnSpot = (it) => { const b = bodyBox(it); return [b.x - 1, b.y - 1]; };
-// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나 — 꾸미기에서 누른 가구(feats/deco_house.js)와 마우스를 올린 테가 함께 쓴다
-export function furnDrawn(it, wx, wy) { const [x, y] = furnSpot(it); return inked(furnSprite(it.t, it.r), Math.floor(wx) - x, Math.floor(wy) - y); }
+// 켜 둘 빛 — 놓인 것 가운데 빛나는 것(shines(it))을 장면 하나에 여덟까지, (y, x) 차례로 앞의 것부터. 저장 · 전송이 목록의 차례를 바꾸므로 놓은 차례로 고르면 주인과
+// 이웃에게 켜진 등이 다르다. 넘는 것은 꺼진 그림으로 서고 빛을 내지 않는다
+const LIT_MAX = 8;
+export function litOf(items, shines) { return new Set(items.filter(shines).sort((a, b) => a.y - b.y || a.x - b.x).slice(0, LIT_MAX)); }
+const roomLit = (house) => litOf(house.items, (it) => !!FURN_BY[it.t].light);
+// 놓인 가구의 그림 — 빛나는 가구가 켠 것들(lit)에 안 들었으면 꺼진 그림. lit 이 없으면 켠 그림
+const furnPic = (it, lit) => furnSprite(it.t, it.r, !!lit && !lit.has(it));
+// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나
+export function furnDrawn(it, wx, wy, lit) { const [x, y] = furnSpot(it); return inked(furnPic(it, lit), Math.floor(wx) - x, Math.floor(wy) - y); }
+// 그 집에 지금 그려진 그림으로 보는 furnDrawn — 꾸미기에서 누른 가구와 마우스를 올린 테(feats/deco_house.js)가 함께 쓴다
+export function drawnIn(house) { const lit = roomLit(house); return (it, wx, wy) => furnDrawn(it, wx, wy, lit); }
 // 벽에 건 것 · 깔개는 바닥에 바로 그리고, 단단한 가구는 그리는 목록 L 에 넣는다
 export function drawRoom(ctx, house, L) {
-  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), ...furnSpot(it)); }
-  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; const [x, y] = furnSpot(it); L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x, y }); }
+  const lit = roomLit(house);
+  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnPic(it, lit), ...furnSpot(it)); }
+  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; const [x, y] = furnSpot(it); L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnPic(it, lit), x, y }); }
 }
-// 빛 나는 가구의 빛을 out 에 더한다
+// 켠 가구의 빛을 out 에 더한다 — 자리와 반지름은 그림 안 불꽃 · 갓에서(furnLight)
 export function roomLights(house, out) {
-  for (const it of house.items) if (FURN_BY[it.t].light) out.push([it.x * 16 + 8, it.y * 16 + 2, 44]);
+  for (const it of roomLit(house)) { const [dx, dy, r] = furnLight(it.t, it.r); out.push([it.x * 16 + dx, it.y * 16 + dy, r]); }
 }
