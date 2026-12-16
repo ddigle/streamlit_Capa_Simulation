@@ -604,6 +604,7 @@ export function Master(props: { data: ViewData | undefined; onDirty: (dirty: boo
         <Loader
           loader={loader}
           ready={Boolean(draft)}
+          readOnly={readOnly}
           selecting={selecting}
           onLoad={(body: LoadBody) => void load(body)}
           onClear={() => void load({ clear: true })}

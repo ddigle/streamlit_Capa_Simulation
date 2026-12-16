@@ -76,7 +76,9 @@ const LT = {
 /** 새 화면에만 있는 「일정 없음 n대」 글 — 위 `LT` 는 지금 표 글을 옮긴 표라 섞지 않는다. */
 const UNSCHEDULED = {
   button: (count: number) => `일정 없음 ${count.toLocaleString()}대`,
-  tip: '이 설비 시나리오에 일정이 없는 호기를 불러옵니다 — 「이 시나리오에 넣기」 로 넣습니다',
+  tip: '이 설비 시나리오에 일정이 없는 호기를 불러옵니다',
+  /** 넣는 단추가 서는 등급에만 잇는다. */
+  how: ' — 「이 시나리오에 넣기」 로 넣습니다',
   label: '일정 없음',
 } as const
 
@@ -419,6 +421,8 @@ function Conditions(props: { model: LoaderModel; onLoad: (body: LoadBody) => voi
 export function Loader(props: {
   loader: LoaderPayload | null
   ready: boolean
+  /** 열람 · 실무 등급(표를 고치지 못함) — 서지 않는 단추로 안내하지 않는다. */
+  readOnly?: boolean
   /** 표에서 줄을 고른 동안 — 찾기 줄 · 메뉴는 자리를 지킨 채 숨고(값 줄은 남음) 고른 줄 띠가 그 위에 선다. */
   selecting?: boolean
   onLoad: (body: LoadBody) => void
@@ -524,7 +528,7 @@ export function Loader(props: {
             {LT.alerts(alertIds.length)}
           </button>
           {unscheduledIds.length ? (
-            <button type="button" className="eql-btn eql-btn-warn" disabled={off} title={UNSCHEDULED.tip} onClick={loadUnscheduled} data-testid="equipment_loader_unscheduled">
+            <button type="button" className="eql-btn eql-btn-warn" disabled={off} title={UNSCHEDULED.tip + (props.readOnly ? '' : UNSCHEDULED.how)} onClick={loadUnscheduled} data-testid="equipment_loader_unscheduled">
               {UNSCHEDULED.button(unscheduledIds.length)}
             </button>
           ) : null}

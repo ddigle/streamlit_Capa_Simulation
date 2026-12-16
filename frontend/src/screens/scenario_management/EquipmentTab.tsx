@@ -6,7 +6,8 @@
 // 쓰기 뒤 리비전 상자를 새 리비전에 두고, 이 탭이 그 시나리오를 보고 있고 미저장 편집이 없으면 쌍도 옮긴다(서버 follow).
 // 거절은 탭 맨 위 칸과 알림창에 선다(지금 `_refused`).
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ARCHIVE_KEY } from '../../api/equipmentArchive.ts'
 import { TOOLS_KEY, useEquipmentTools, type ClearToken, type EquipmentTools, type WriteOutcome } from '../../api/equipmentScenario.ts'
 import {
   discardEquipmentEdits,
@@ -60,6 +61,9 @@ export function EquipmentTab(props: { active: boolean }) {
     setClearHeldState(token)
   }
   const [clearNote, setClearNote] = useState<{ text: string; clearable: boolean } | null>(null)
+  // 이 탭이 보관을 누른 시나리오와 그때의 세대 — 답이 와 세대가 오를 때까지 「견주기」 가 그것을 기준으로 부르지 않는다(그 뒤는 목록을 다시
+  // 받는 동안의 잠금이 잇는다).
+  const [archiving, setArchiving] = useState<{ scenario: string; version: number } | null>(null)
   // 새로 받은 확인 글마다(지금 회차) — 쥔 체크가 그 시나리오 · 최신의 것이 아니면 놓고, 실어 보낸 체크 값으로 체크가 풀린 까닭이
   // 실려 왔으면 그 한 줄을 세운다.
   const onToolsAnswer = (answer: EquipmentTools, sent: ClearToken | null) => {
@@ -83,6 +87,7 @@ export function EquipmentTab(props: { active: boolean }) {
   // 쓰기 뒤 — 알림창(성공 · 경고)과, 그 시나리오를 보던 탭의 쌍 옮기기, 리비전 상자를 새 리비전에. 거절은 탭 맨 위 칸 + 알림창.
   // 서버가 답했으면 결과가 무엇이든 팝오버를 닫고 다시 받는다(지금 _written · _refused — 세대를 올려 칸을 새로 세운다).
   const onWriteDone = (outcome: WriteOutcome, close: () => void): string | null => {
+    if (!outcome.ok) setArchiving(null)
     if (!outcome.ok && outcome.lost) {
       // 답을 받지 못했다(서버가 썼는지 모름) — 팝오버 · 확인 체크 · 칸을 그대로 두어 같은 내용으로 다시 누르면 같은 열쇠로 첫 쓰기의
       // 답을 받게 한다(EquipmentWrites useWrite). 다시 받지 않는다 — 확인 글 값(token)이 바뀌면 칸이 새로 서 같은 쓰기를 다시 보낼 수 없다.
@@ -132,6 +137,16 @@ export function EquipmentTab(props: { active: boolean }) {
     return null
   }
 
+  // 다른 시나리오를 고른 뒤 그 값이 오기 전(앞 값을 쥔 동안)에는 불러오기 · 쓰기를 잠근다 — 앞 시나리오에 닿지 않게.
+  const settling = view.isPlaceholderData
+  const chosenScenario = data?.picked ?? null
+  const leaving = archiving !== null && archiving.version === version && archiving.scenario === chosenScenario
+
+  // 견주던 리비전이 사라졌다(남이 보관 · 영구 삭제) — 시나리오 목록과 그 확인 글을 다시 받는다.
+  const reloadList = useCallback(() => {
+    for (const queryKey of [['scenario_management', 'equipment'], TOOLS_KEY, ARCHIVE_KEY]) void queryClient.invalidateQueries({ queryKey })
+  }, [queryClient])
+
   useEffect(() => {
     if (!data || !props.active) return
     const notes = (data.blocks[`${VIEW}/alerts`] as { items: AlertNote[] } | undefined)?.items ?? []
@@ -146,7 +161,6 @@ export function EquipmentTab(props: { active: boolean }) {
   const revisionItems = data.revisions ?? []
   const chosenRevision =
     revisionPick && revisionItems.some((item) => item.id === revisionPick) ? revisionPick : (data.revision_default ?? null)
-  const chosenScenario = data.picked ?? null
   const scenarioName = data.scenarios.find((item) => item.id === chosenScenario)?.name ?? ''
   // 표 도구 막대 CSV — 설비 화면 내려받기 등급부터(지금 grade_ui.toolbar_scope). 지금 보이는 값을 낸 주소(서버가 고른 시나리오)로 다시 짓는다.
   const csvSource = data.export ? equipmentViewPath(pair, data.picked ?? null) : null
@@ -177,8 +191,6 @@ export function EquipmentTab(props: { active: boolean }) {
     }
   }
 
-  // 다른 시나리오를 고른 뒤 그 값이 오기 전(앞 값을 쥔 동안)에는 불러오기 · 쓰기를 잠근다 — 앞 시나리오에 닿지 않게.
-  const settling = view.isPlaceholderData
   const toolData = !settling && tools.data && tools.data.scenario?.id === chosenScenario ? tools.data : undefined
 
   return (
@@ -226,6 +238,7 @@ export function EquipmentTab(props: { active: boolean }) {
           scenario={settling ? null : chosenScenario}
           active={props.active}
           generation={version}
+          onArchive={(scenario) => setArchiving({ scenario, version })}
           onDone={onWriteDone}
           onRestored={(id) => {
             setPicked(id)
@@ -296,8 +309,9 @@ export function EquipmentTab(props: { active: boolean }) {
             <EquipmentCompare
               base={{ scenario: chosenScenario, revision: chosenRevision }}
               newest={revisionItems.every((item) => item.no <= (revisionNo ?? 0))}
-              active={props.active}
+              active={props.active && !settling && !leaving}
               version={version}
+              onGone={reloadList}
             />
           ) : null}
         </>

@@ -126,6 +126,26 @@ describe('Preference — 설비 시나리오마다 따로', () => {
     expect(view.container.querySelector('.eq-flash')).toBeNull()
   })
 
+  it('적던 설비 시나리오가 사라져 저장하지 못한 까닭은 공식으로 바뀐 뒤에도 남고, 그다음 바꿈에 걷힌다', async () => {
+    const GONE = '저장하지 않았습니다 — 「셋업 가속안」은 보관한 설비 시나리오라 「운영 일정」 r3으로 열었습니다.'
+    sendMock.mockImplementation(async () => opened('assumed/a'))
+    saveMock.mockImplementation(async () => {
+      throw new ApiError(409, 'http', 'draft_gone', GONE)
+    })
+    const view = render(tree(new QueryClient(), 'assumed/a'))
+    await ready()
+    const shown = () => view.container.querySelector('.eq-flash')?.textContent ?? null
+
+    await pressSave()
+    expect(shown()).toBe(GONE)
+    view.rerender(tree(new QueryClient(), 'operations/a', true))
+    await settle()
+    expect(shown()).toBe(GONE)
+    view.rerender(tree(new QueryClient(), 'other/a'))
+    await settle()
+    expect(shown()).toBeNull()
+  })
+
   it('옮길 쌍이 없는 답(새 세션 기본값 — 공식을 저절로 따라감)이면 쌍을 세우지 않는다', async () => {
     appStore.setState({ equipment: null })
     sendMock.mockImplementation(async () => opened('operations/a'))

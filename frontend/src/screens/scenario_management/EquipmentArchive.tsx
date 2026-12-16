@@ -6,7 +6,7 @@ import type { Pair, WriteOutcome } from '../../api/equipmentScenario.ts'
 import { Caption, Checkbox, Notice as Place, Popover, Select, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { BlockedWrite, useWrite, type WriteDone } from './EquipmentWrites.tsx'
 
-function ArchiveForm(props: { scenarioId: string; tool: ArchiveTool; onDone: WriteDone; close: () => void }) {
+function ArchiveForm(props: { scenarioId: string; tool: ArchiveTool; onStart: (scenario: string) => void; onDone: WriteDone; close: () => void }) {
   const { tool } = props
   const [agreed, setAgreed] = useState(false)
   const { busy, run } = useWrite(props.onDone)
@@ -22,7 +22,10 @@ function ArchiveForm(props: { scenarioId: string; tool: ArchiveTool; onDone: Wri
         disabled={!agreed}
         help={agreed ? tool.help : tool.help_locked}
         name="equipment_scenario_manage_archive"
-        onClick={() => void run('/equipment-scenarios/archive', { scenario_id: props.scenarioId, confirmed: agreed }, props.close)}
+        onClick={() => {
+          props.onStart(props.scenarioId)
+          void run('/equipment-scenarios/archive', { scenario_id: props.scenarioId, confirmed: agreed }, props.close)
+        }}
       >
         {tool.button}
       </StButton>
@@ -77,6 +80,8 @@ export function ArchiveWrites(props: {
   scenario: string | null
   active: boolean
   generation: number
+  /** 그 시나리오를 보관하기 시작했다 — 답이 오기 전에 그것을 읽는 칸을 멈추게. */
+  onArchive: (scenario: string) => void
   onDone: WriteDone
   /** 되살린 시나리오를 탭의 고르기에 둔다. */
   onRestored: (scenario: string) => void
@@ -96,7 +101,7 @@ export function ArchiveWrites(props: {
     <>
       {archive && data.scenario === props.scenario ? (
         <Popover key={`archive-${props.generation}`} label={texts.archive ?? '보관…'} icon="archive" name="equipment_scenario_manage_archive_popover">
-          {(close) => <ArchiveForm key={data.scenario} scenarioId={data.scenario ?? ''} tool={archive} onDone={done} close={close} />}
+          {(close) => <ArchiveForm key={data.scenario} scenarioId={data.scenario ?? ''} tool={archive} onStart={props.onArchive} onDone={done} close={close} />}
         </Popover>
       ) : null}
       {box ? (

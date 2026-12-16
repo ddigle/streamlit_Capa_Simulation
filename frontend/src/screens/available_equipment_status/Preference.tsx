@@ -40,7 +40,8 @@ type Meta = {
 }
 type ManualDraft = DraftState & { value: string; dropped: string | null }
 type Loaded = { store: GridStore; sender: OpSender; draftId: string }
-type Flash = { kind: 'success' | 'info' | 'warning' | 'error'; text: string }
+/** 저장 줄 아래 결과 글. `stays` 는 다음에 설비 시나리오가 바뀌어도 한 번 남는다 — 그 바뀜이 이 글의 까닭이다. */
+type Flash = { kind: 'success' | 'info' | 'warning' | 'error'; text: string; stays?: boolean }
 
 export function Preference(props: { data: ViewData | undefined; source: Source; onDirty: (dirty: boolean) => void }) {
   const { data, source, onDirty } = props
@@ -70,9 +71,10 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
   // 값이면 서버가 같은 번호 · 같은 초안을 준다. 연 편집본이 이미 그 값의 것이면(저장 뒤 화면 값이 뒤따라 옴) 다시 열지 않는다.
   const value = meta?.value ?? null
   const openedFor = useRef('')
-  // 저장 줄 아래 알림은 그 저장의 결과다 — 다른 설비 시나리오를 열면 앞 시나리오의 글을 걷는다(제 저장이 값만 바꾼 것은 남긴다).
+  // 저장 줄 아래 알림은 그 저장의 결과다 — 다른 설비 시나리오를 열면 앞 시나리오의 글을 걷는다(제 저장이 값만 바꾼 것은 남긴다 · 시나리오가
+  // 사라져 저장하지 못한 까닭은 그 뒤 공식으로 바뀔 때까지 남긴다).
   const scenario = value === null ? null : (value.split('/')[0] ?? null)
-  useEffect(() => setFlash(null), [scenario])
+  useEffect(() => setFlash((held) => (held?.stays ? { ...held, stays: false } : null)), [scenario])
   useEffect(() => {
     const round = `${period}|${opening}|${lostGen}|`
     if (value === null || openedFor.current === round + value) return
@@ -129,7 +131,9 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
       }
     } catch (error) {
       const text = error instanceof ApiError ? (error.detail ?? TEXT.failed) : TEXT.failed
-      setFlash({ kind: 'warning', text })
+      // 화면이 아직 사라진 시나리오의 값을 보이면 공식으로 바뀌는 것은 이 뒤다.
+      const leaving = error instanceof ApiError && error.code === 'draft_gone' && value !== null && openedFor.current.endsWith(`|${value}`)
+      setFlash({ kind: 'warning', text, stays: leaving })
       if (error instanceof ApiError && (error.code === 'conflict' || error.code === 'locked')) {
         // 남이 먼저 이 시나리오의 입력 비가동을 저장했거나(또는 공식이 바뀜) 보는 리비전이 최신이 아니게 됐다 — 잠금 · 배지가 지금
         // 목록으로 서게 다시 받는다.
@@ -140,7 +144,7 @@ export function Preference(props: { data: ViewData | undefined; source: Source; 
     } finally {
       setBusy(false)
     }
-  }, [loaded, busy, source, savedBy, note, official, queryClient])
+  }, [loaded, busy, source, savedBy, note, official, queryClient, value])
 
   const revert = useCallback(async () => {
     if (!loaded) return

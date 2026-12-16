@@ -86,6 +86,24 @@ describe('설비 마스터 표 — 일정 없음', () => {
     expect(onOps).toHaveBeenCalledWith([{ op: 'include', ids: ['s:DEMO-B'] }])
   })
 
+  it('넣은 뒤에도 단추는 잠긴 채 그 자리에 남아, 이어진 누름이 「지우기」 로 가지 않는다', () => {
+    showGrid()
+    pick('DEMO-B')
+    const before = screen.getByTestId('equipment_grid_include')
+    const places = () => [...screen.getByTestId('equipment_grid_selection').querySelectorAll('button')].map((item) => item.textContent)
+    const order = places()
+    cleanup()
+    // 답이 와 고른 줄이 「넣음」 이 된 띠.
+    const onOps = showGrid({ rows: ROWS.map((row) => (row.id === 's:DEMO-B' ? { ...row, schedule: 'included' as const } : row)) })
+    pick('DEMO-B')
+    const after = screen.getByTestId<HTMLButtonElement>('equipment_grid_include')
+    expect(places()).toEqual(order)
+    expect([after.disabled, after.textContent]).toEqual([true, before.textContent])
+    expect(after.title).toContain('저장하면')
+    fireEvent.click(after)
+    expect(onOps).not.toHaveBeenCalled()
+  })
+
   it('낡은 세션이면 그 까닭으로 잠그고, 열람 등급에는 서지 않는다', () => {
     showGrid({ grid: { lockReasons: { stale: 'DEMO 더 새 리비전' } } })
     pick('DEMO-B')
@@ -214,12 +232,13 @@ describe('불러오기 줄 「일정 없음 n대」', () => {
     newRowsLocked: false,
   }
 
-  function showLoader(unscheduledIds: string[] | undefined) {
+  function showLoader(unscheduledIds: string[] | undefined, readOnly = false) {
     const onLoad = vi.fn<(body: LoadBody) => void>()
     render(
       <Loader
         loader={{ ...LOADER, ...(unscheduledIds ? { unscheduledIds } : {}) }}
         ready
+        readOnly={readOnly}
         onLoad={onLoad}
         onClear={vi.fn<() => void>()}
         onImport={vi.fn<() => void>()}
@@ -239,5 +258,13 @@ describe('불러오기 줄 「일정 없음 n대」', () => {
     expect(button.textContent).toBe('일정 없음 1대')
     fireEvent.click(button)
     expect(onLoad).toHaveBeenCalledWith({ kind: 'conditions', ids: ['s:DEMO-B'], missing: [], label: '일정 없음' })
+  })
+
+  it('넣는 단추가 서지 않는 등급에는 풍선이 그 단추를 대지 않는다', () => {
+    showLoader(['s:DEMO-B'])
+    expect(screen.getByTestId('equipment_loader_unscheduled').title).toContain('이 시나리오에 넣기')
+    cleanup()
+    showLoader(['s:DEMO-B'], true)
+    expect(screen.getByTestId('equipment_loader_unscheduled').title).toBe('이 설비 시나리오에 일정이 없는 호기를 불러옵니다')
   })
 })

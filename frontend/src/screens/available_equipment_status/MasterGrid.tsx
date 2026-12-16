@@ -928,6 +928,8 @@ function SelectionBand(props: {
   const deletable = rows.filter((row) => !(lock && row.tag !== 'new'))
   // 일정 칸을 잠그는 낡은 세션이면 넣기도 같은 까닭으로 잠근다(서버가 같은 글로 거절한다).
   const missing = rows.filter((row) => row.schedule === 'none')
+  // 넣은 뒤에도 단추는 잠긴 채 남는다 — 사라지면 「지우기」 가 그 자리로 밀려와 이어진 누름을 받는다.
+  const including = missing.length || rows.filter((row) => row.schedule === 'included').length
   const stale = grid.lockReasons['stale']
   return (
     <div className="eqm-band" data-testid="equipment_grid_selection">
@@ -946,16 +948,16 @@ function SelectionBand(props: {
             </button>
             {open === 'shift' ? <BulkShift grid={grid} rows={rows} editable={props.editable} locked={props.locked} onOps={onOps} done={() => setOpen(null)} /> : null}
           </div>
-          {missing.length ? (
+          {including ? (
             <button
               type="button"
               className="capa-button capa-button-small"
-              disabled={Boolean(stale)}
-              title={stale || MT.includeTip}
+              disabled={Boolean(stale) || !missing.length}
+              title={stale || (missing.length ? MT.includeTip : MT.includedTip)}
               onClick={() => onOps([{ op: 'include', ids: missing.map((row) => row.id) }])}
               data-testid="equipment_grid_include"
             >
-              {MT.include} ({missing.length.toLocaleString()}대)
+              {MT.include} ({including.toLocaleString()}대)
             </button>
           ) : null}
           <button

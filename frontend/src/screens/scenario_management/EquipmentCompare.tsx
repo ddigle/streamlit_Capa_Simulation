@@ -1,13 +1,14 @@
 // Purpose: 설비 시나리오 탭 「견주기」 칸 — 위에서 고른 리비전(기준)과 견줄 리비전의 호기별 날짜 · 한쪽에만 있는 호기 · 공정×월 가용 차이 표 셋과 엑셀 한 파일.
-// 접힌 동안은 부르지 않는다(가용을 두 번 세는 값). 고른 견줄 쪽 · 펼침 · 보던 표는 화면 값 칸이 들고, 고른 리비전이 없어지거나 기준이 되면 서버가 기본을 고른다.
-import { compareFileHref, useEquipmentCompare, type RevisionPair } from '../../api/equipmentCompare.ts'
+// 접힌 동안은 부르지 않는다(가용을 두 번 세는 값). 고른 견줄 쪽 · 펼침 · 보던 표는 화면 값 칸이 들고, 고른 리비전이 없어지거나 기준이 되면 서버가 기본을 고른다. 기준이 그 사이 사라졌으면(남이 보관) 탭에 알려 목록을 다시 받게 한다.
+import { useEffect, useState } from 'react'
+import { downloadCompareFile, revisionGone, useEquipmentCompare, type RevisionPair } from '../../api/equipmentCompare.ts'
 import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { Caption, Expander, Help, Notice as Place, Select, StButton, Tabs } from '../../ui/stlike/stlike.tsx'
-import { errorText, SCREEN } from './common.ts'
+import { announce, errorText, SCREEN } from './common.ts'
 import './compare.css'
 
 const LABEL = '견주기'
@@ -21,8 +22,8 @@ function liveChoice(held: Choice | null, { base, newest }: PanelProps): Revision
   return overtaken ? null : held
 }
 
-/** `newest` — 기준이 그 시나리오의 최신 리비전인가. */
-type PanelProps = { base: RevisionPair; newest: boolean; active: boolean; version: number }
+/** `newest` — 기준이 그 시나리오의 최신 리비전인가 · `onGone` — 견주던 리비전이 사라졌다(탭이 목록을 다시 받는다). */
+type PanelProps = { base: RevisionPair; newest: boolean; active: boolean; version: number; onGone: () => void }
 
 export function EquipmentCompare(props: PanelProps) {
   const [open, setOpen] = useScreenValue(SCREEN, 'eq_compare_open', false)
@@ -42,6 +43,25 @@ function CompareBody(props: PanelProps) {
   const view = useEquipmentCompare(source, props.base, liveChoice(held, props), props.active, props.version)
   const choose = (next: RevisionPair) => setHeld({ ...next, base: props.base.scenario })
   const data = view.data
+  const [saving, setSaving] = useState(false)
+  const { onGone } = props
+  const gone = revisionGone(view.error) ? view.error : null
+  useEffect(() => {
+    if (gone) onGone()
+    // 거절 하나에 한 번만 — 부르는 쪽 함수가 새로 서도 다시 부르지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone])
+  const save = async (other: RevisionPair, name: string) => {
+    setSaving(true)
+    try {
+      await downloadCompareFile(source, props.base, other, name)
+    } catch (error) {
+      announce([{ kind: 'error', text: errorText(error, '엑셀을 받지 못했습니다.') }])
+      if (revisionGone(error)) onGone()
+    } finally {
+      setSaving(false)
+    }
+  }
   if (view.isError) return <Place kind="error">{errorText(view.error)}</Place>
   if (!data) return <Caption>{SHELL_TEXT.loading}</Caption>
   if (data.empty) return <Caption>{data.empty}</Caption>
@@ -71,7 +91,7 @@ function CompareBody(props: PanelProps) {
         />
         {data.file && picked ? (
           <span className="smg-compare-file">
-            <StButton icon="download" href={compareFileHref(source, props.base, picked)} download={data.file} name="equipment_scenario_compare_file">
+            <StButton icon="download" busy={saving} name="equipment_scenario_compare_file" onClick={() => void save(picked, data.file ?? '')}>
               {data.texts.file}
             </StButton>
           </span>

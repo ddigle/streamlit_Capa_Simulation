@@ -187,11 +187,12 @@ export function capaHeaders(): Record<string, string> {
   return headers
 }
 
-export async function getJson<T>(path: string): Promise<T> {
+/** 읽기 창구 부르기 — 공통 머리를 싣고, 답이 아니거나 거절이면 ApiError 를 던진다. */
+async function getAnswer(path: string, accept: string): Promise<Response> {
   const ticket = draftTicket()
   const response = await fetch(`${API_PREFIX}${path}`, {
     credentials: 'same-origin',
-    headers: { Accept: 'application/json', ...capaHeaders() },
+    headers: { Accept: accept, ...capaHeaders() },
   })
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
   noteDraftHeader(response, ticket)
@@ -202,9 +203,18 @@ export async function getJson<T>(path: string): Promise<T> {
     if (code === 'draft_not_found') forgetDraft()
     throw new ApiError(response.status, 'http', code, detail, failure, retryAfterOf(response))
   }
-  const body = (await response.json()) as Envelope<T>
+  return response
+}
+
+export async function getJson<T>(path: string): Promise<T> {
+  const body = (await (await getAnswer(path, 'application/json')).json()) as Envelope<T>
   markTableCsv(body.data, path)
   return body.data
+}
+
+/** 파일 창구의 내용 — 실패하면 getJson 처럼 서버 글을 든 ApiError 다. */
+export async function getBlob(path: string): Promise<Blob> {
+  return (await getAnswer(path, '*/*')).blob()
 }
 
 /** 응답 안 읽기 표 덩이(칸 머리가 {name, label} 인 표) 가운데 서버가 내려받기를 세운 것(`csv: true` — 원본 프레임을 건넨 표)을
