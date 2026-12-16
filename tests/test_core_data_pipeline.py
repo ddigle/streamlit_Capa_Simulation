@@ -825,6 +825,55 @@ def test_a_change_count_that_pushes_available_below_zero_stops_the_securement_ra
         )
 
 
+@pytest.mark.parametrize(
+    ("owned", "change", "lent"),
+    [
+        (10.1, "0.2", 10.3),
+        (0.3, "-0.1", 0.2),
+        (10 / 3, "0.2", 53 / 15),
+        (0.1 + 0.2, "-0.3", 0.0),
+        (0.7 - 0.4, "-0.3", 0.0),
+    ],
+)
+def test_fractional_counts_that_cancel_out_leave_exactly_zero_available(
+    owned: float, change: str, lent: float
+) -> None:
+    """보유 + 변화대수 = 대여인 소수 대수는 가용이 딱 0 이다 — 더하기의 이진 찌꺼기로 음수가 되어
+    확보율이 멈추지 않는다. 소수가 9자리보다 긴 대여(3 으로 나눈 값)도 같고 `-0.0` 도 없다."""
+    from capa_simulation.services.securement_rate import calculate_securement_rate
+
+    source = _core_data_row()
+    source["설비보유"] = owned
+    source["설비대여평가"] = lent
+    source[EQUIPMENT_CHANGE_COLUMN] = change
+
+    tables = build_reference_tables(source, _display_order())
+    counted = float(tables["RQ_EQP_AVBL"]["가용대수"].iloc[0])
+    total = float(tables["RQ_EQP_OWN"]["설비보유"].iloc[0])
+    assert repr(counted) == "0.0"
+    assert repr(total) == repr(round(lent, 9))
+
+    required = pd.DataFrame({"생산계획년월": [202608], "공정": ["Process-A"], "소요대수": [1.0]})
+    rate = calculate_securement_rate(tables["RQ_EQP_AVBL"], required)
+    assert len(rate) == 1
+
+
+@pytest.mark.parametrize("change", [None, "", "0", "0.0"])
+def test_counts_without_a_change_keep_every_source_digit(change: str | None) -> None:
+    """변화대수가 비었거나 0 인 행은 맞추지 않는다 — 소수가 긴 보유 · 가용도 끝자리까지 그대로다."""
+    owned, lent = 10 / 3, 0.1 + 0.2
+    source = pd.concat([_core_data_row()] * 2, ignore_index=True)
+    source["생산계획년월"] = [202608, 202609]
+    source["설비보유"] = [owned, 10.0]
+    source["설비대여평가"] = [lent, 3.0]
+    source[EQUIPMENT_CHANGE_COLUMN] = pd.array([change, "2"], dtype="string")
+
+    assert _equipment_counts(source) == [
+        (202608, owned, lent, owned - lent),
+        (202609, 12.0, 3.0, 9.0),
+    ]
+
+
 def test_a_blank_lent_evaluation_counts_as_zero_lent_equipment() -> None:
     """대여평가가 비면 0 대로 본다 — 가용대수가 보유대수 그대로다(사내 감사 P7).
 

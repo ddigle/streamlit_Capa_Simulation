@@ -20,8 +20,10 @@ from capa_simulation.services.frame_contracts import normalize_demand_basis
 from capa_simulation.services.product_type import apply_edp_wf_division
 
 # 원천 변화대수(DB 조회문의 `sum_chg_qty`) 칸 — 보유대수에 더하는 대수로, 줄면 음수다. 계약 · 원천
-# 스냅샷에서는 글자 칸이라 파생이 수로 읽는다(`_owned_with_change`).
+# 스냅샷에서는 글자 칸이라 파생이 수로 읽는다(`_owned_and_available`).
 EQUIPMENT_CHANGE_COLUMN: Final = "설비대수변화관리"
+# 변화대수를 더한 대수의 소수 자리 — 확보율 과부족 반올림(`securement_balance`)과 같은 자리다.
+_CHANGED_COUNT_DECIMALS: Final = 9
 
 ACTIVE_CORE_COLUMNS = (
     "제품타입",
@@ -377,8 +379,7 @@ def derive_q_core_data(
     # 전에 해도 남는 행의 값이 같고, 뺀 경로 행을 남은 계획과 같은 꼴로 맞대려고 먼저 한다.
     core, blank_cs = _drop_blank_cs_rows(core)
     core["양산구분"] = core["CS"].map(dict(CS_PRODUCTION_CLASSES)).astype("string")
-    core["설비보유"] = _owned_with_change(core)
-    core["가용대수"] = core["설비보유"] - core["설비대여평가"]
+    core["설비보유"], core["가용대수"] = _owned_and_available(core)
     core["WF 구분"] = unify_case_variants(core["WF 구분"])
     core["CUSTOM"] = normalize_custom_values(core["CUSTOM"])
     # EDP-TSV 의 `Top` 을 `Top_e` 로 가른다. 원천에는 `Top_e` 가 없으므로 입력은 그대로
@@ -387,8 +388,8 @@ def derive_q_core_data(
     return DerivedCoreData(frame=core, blank_cs=blank_cs)
 
 
-def _owned_with_change(core: pd.DataFrame) -> pd.Series:
-    """총 보유대수 = 원천 `설비보유` + 변화대수. 가용대수는 이 값에서 대여평가를 뺀 것이다.
+def _owned_and_available(core: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """(총 보유대수, 가용대수) — 보유는 원천 `설비보유` + 변화대수, 가용은 거기서 대여평가를 뺀다.
 
     원천 행에서 더해 두면 보유 · 가용 두 표와 빈 대여 채움(`blank_lent_as_zero`)이 모두 같은 보유를
     보아 `보유 − 대여 = 가용` 이 그대로 선다. 원천 스냅샷에는 두 칸이 받은 값 그대로 남는다.
@@ -398,9 +399,22 @@ def _owned_with_change(core: pd.DataFrame) -> pd.Series:
     - 수로 못 읽는 글자는 다른 대수 칸처럼 멈춘다 — 0 으로 보면 변화대수가 말없이 빠진다.
     - 합이 음수여도 0 으로 자르지 않는다 — 대여가 보유보다 큰 원천과 같이 확보율 계산이 멈춰
       알린다(`securement_rate`).
+    - 변화대수가 더해진 행만 두 값을 소수 9자리로 맞춘다. 소수 대수는 더하면 이진 찌꺼기가 남아
+      (`10.1 + 0.2 − 10.3` 이 0 보다 조금 작다) 딱 0 인 가용이 음수가 되고 확보율이 멈춘다. 가용은
+      맞추기 전 합에서 뺀다 — 맞춘 보유에서 빼면 9자리보다 긴 대여에서 같은 음수가 난다.
     """
-    change = numeric_series(core[EQUIPMENT_CHANGE_COLUMN], EQUIPMENT_CHANGE_COLUMN, integer=False)
-    return core["설비보유"] + change.fillna(0.0)
+    change = numeric_series(
+        core[EQUIPMENT_CHANGE_COLUMN], EQUIPMENT_CHANGE_COLUMN, integer=False
+    ).fillna(0.0)
+    changed = change.ne(0.0)
+    owned = core["설비보유"] + change
+    available = owned - core["설비대여평가"]
+    return _rounded_where(owned, changed), _rounded_where(available, changed)
+
+
+def _rounded_where(counts: pd.Series, changed: pd.Series) -> pd.Series:
+    """`changed` 행만 소수 9자리로 맞춘다(`-0.0` 은 0). 나머지 행은 받은 값 그대로다."""
+    return counts.mask(changed, counts.round(_CHANGED_COUNT_DECIMALS) + 0.0)
 
 
 def build_q_core_data(
