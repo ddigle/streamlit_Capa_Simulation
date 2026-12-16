@@ -2,8 +2,8 @@
 
 > 새 화면(`frontend/`) 공용 부품을 갈래마다 한 벌로 짓는 규격의 정본이다. 규칙 id 는 [`docs/design_rules.md`](../design_rules.md),
 > 규칙이 답하지 않는 갈래는 [`docs/design_principles.md`](../design_principles.md) 가 이긴다. 지금 앱(Streamlit)은 밖이다. 수치는
-> 규칙집 4장 권하는 값(아침 보드 MA-NUM)이고 TODO 「iX 겉 · 수치 싣기」 가 입혔다. 이 문서는 색인 · 세 층 · 공통 규칙(맞춤 원칙 ·
-> 그물 · 견본)이고, 갈래 K1 ~ K13 규격은 하위 문서 한 장씩(`docs/react/kit/`)이다.
+> 규칙집 4장 권하는 값이다. 이 문서는 색인 · 세 층 · 맞춤 원칙 · 그물 · 견본이고, 갈래 K1 ~ K13 규격은 하위 문서 한 장씩
+> (`docs/react/kit/`)이다.
 
 ## 1. 세 층
 
@@ -45,7 +45,7 @@
 | [K4 그림 틀](kit/k04-figure-frame.md) | 견본 짜임(`dev/kitSpecimen.css`) | ① 초안 · 겉 값 한 곳(서버) |
 | [K5 단추 · 작업 줄 · 저장 줄](kit/k05-button.md) | `ui/kit/Button` · `ActionBar` | ② 끝 · 단추 부품 열다섯 ③ 끝 |
 | [K6 고르기 · 입력 칸](kit/k06-fields.md) · [K7 탭](kit/k07-tabs.md) | 견본 짜임 | ① 초안 |
-| [K8 옆 판](kit/k08-side-pane.md) · [K9 상태](kit/k09-state-box.md) | `ui/SidePane` · `ui/StateBox` · `StateLine` | ③ 끝 |
+| [K8 옆 판](kit/k08-side-pane.md) · [K9 상태](kit/k09-state-box.md) | `ui/SidePane` · `ui/StateBox` · `StateLine` | ③ 남음 — K8 시나리오 목록 그릇 · K9 빈 줄 · 점선 자리 · 기다리는 글 |
 | [K10 KPI 칸](kit/k10-kpi-card.md) · [K11 펼침](kit/k11-expander.md) · [K13 칩 · 배지](kit/k13-chip-badge.md) | 견본 짜임 | ① 초안 |
 | [K12 팝오버 · 메뉴](kit/k12-popover-menu.md) | `Popover` · `Menu` · `DownloadMenu` | ③ 끝 |
 
@@ -59,9 +59,8 @@
 
 ## 4. 갈래 규격
 
-갈래마다 하위 문서 한 장 — 칸: 부품 · 변형 · 상태 · 동작 · 키보드 · 접근성 · 토큰 ·
-해도 되는 · 안 되는 맞춤 · 지금 벌. 이 문서의 글을 다시 적지 않고,
-상한은 채운 크기다(`tests/test_doc_budget.py`).
+칸: 부품 · 변형 · 상태 · 동작 · 키보드 · 접근성 · 토큰 · 해도 되는 · 안 되는 맞춤 · 지금 벌(남은 몫 「③ 남음」 — 2장 표도).
+이 문서 글을 다시 적지 않고, 상한은 채운 크기다(`tests/test_doc_budget.py`).
 
 ## 5. 갈라 쓰기 금지 그물
 
