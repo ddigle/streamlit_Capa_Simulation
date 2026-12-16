@@ -1,4 +1,4 @@
-// Purpose: 시험 — 공용 풍선 부품으로 모은 두 갈래(표 부품 잠긴 단추 GridTip · HOME 공정 타일)가 지금 꼴 · 여는 길 그대로인지(개편 shell-13).
+// Purpose: 시험 — 공용 풍선 부품으로 모은 두 갈래(표 부품 잠긴 단추 GridTip — 제 상자 · 공정 고르기 판 타일 — 공용 상자)의 여는 길(개편 shell-13).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
