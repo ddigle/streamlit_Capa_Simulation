@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 장면 — 마을(광장과 남쪽 놀이 마당) · 농장 · 집 안을 짓고(앉는 자리 표 포함) 땅을 굽고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
+// Purpose: 텃밭마을 장면 — 마을(광장과 남쪽 놀이 마당)을 짓고(앉는 자리 표 포함 — 농장 · 집 안은 scenes/) 장면 짓기 도우미를 내고 땅을 굽고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
 import { PAL, RAMP } from './palette.js';
 import { $, clamp, mulberry32 } from './base.js';
 import { ART, NET, S, SC, UI } from './state.js';
@@ -14,10 +14,13 @@ import { benchSeats, rimSeats, stoolSeats, swingSeats } from './rules/pose.js';
 import { lookShirt } from './rules/look.js';
 import { FIELD } from './rules/farm.js';
 import { houseSolid, DOOR_FRONT } from './rules/house.js';
-import { VILLAGE, FARM_STAGES, FARM_WAYS, HOUSE_STAGES } from './rules/stages.js';
+import { VILLAGE, FARM_WAYS } from './rules/stages.js';
+
+export { buildFarm } from './scenes/farm.js';
+export { buildHouse } from './scenes/house.js';
 
 // ---- 땅 칸 ----------------------------------------------------------------
-const G = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, FIELD: 4, FLOOR: 5, WALL: 6, SIDE: 7, VOID: 8, MAT: 9 };
+export const G = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, FIELD: 4, FLOOR: 5, WALL: 6, SIDE: 7, VOID: 8, MAT: 9 };
 const TURF = RAMP.grass, DIRT = RAMP.dirt, PAVE = RAMP.pave, POND = RAMP.water;
 const r16 = (r) => (r() * 16) | 0;
 // 한 칸(16×16)을 점마다 정한 색으로 — 같은 색이 이어지면 한 번에 칠한다. at(가로, 세로) 가 빈 값이면 그대로 둔다
@@ -183,18 +186,18 @@ function pWater(x, px, py, r, nb, f) {
   });
 }
 
-// ---- 장면: 마을 · 농장 · 집 안 ---------------------------------------------------
+// ---- 장면 꼴과 짓기 도우미(농장 · 집 안은 scenes/ 의 파일이 이 도우미로 짓는다) · 마을 ----------------------------
 // deco 는 풀밭에 핀 꽃(1 한두 송이 · 2 꽃밭)이다
 // seats 는 앉는 자리 표(rules/pose.js 의 자리 꼴) — 물건을 놓는 줄이 물건과 함께 넣는다. 집 안 자리는 가구에서 따로 낸다(houseSeats)
-function Scene(id, w, h, name) {
+export function Scene(id, w, h, name) {
   return { id, w, h, name, g: new Uint8Array(w * h).fill(G.GRASS), deco: new Uint8Array(w * h), solid: new Uint8Array(w * h), objs: [], exits: [], acts: [], lights: [], seats: [], fence: new Uint8Array(w * h), grounds: new Map() };
 }
 export const inb = (sc, x, y) => x >= 0 && y >= 0 && x < sc.w && y < sc.h;
 const gAt = (sc, x, y) => (inb(sc, x, y) ? sc.g[y * sc.w + x] : G.VOID);
-function rectG(sc, x, y, w, h, t) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.g[j * sc.w + i] = t; }
-function rectSolid(sc, x, y, w, h, v = 1) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.solid[j * sc.w + i] = v; }
-function ellG(sc, cx, cy, rx, ry, t) { for (let j = 0; j < sc.h; j++) for (let i = 0; i < sc.w; i++) if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1) sc.g[j * sc.w + i] = t; }
-function obj(sc, o) { sc.objs.push(o); return o; }
+export function rectG(sc, x, y, w, h, t) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.g[j * sc.w + i] = t; }
+export function rectSolid(sc, x, y, w, h, v = 1) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.solid[j * sc.w + i] = v; }
+export function ellG(sc, cx, cy, rx, ry, t) { for (let j = 0; j < sc.h; j++) for (let i = 0; i < sc.w; i++) if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1) sc.g[j * sc.w + i] = t; }
+export function obj(sc, o) { sc.objs.push(o); return o; }
 // 뒤에 사람이 들면 비쳐 보이는 물건(draw.js hidesFace)의 진하기 see — 나무는 줄지어 서서 둘 · 셋이 겹치므로 더 옅다. fade 는 지금 진하기, pad 는 그림 양 끝에서
 // 얼굴을 가리지 않는 폭(가게는 차양보다 높은 간판만 가린다)
 const SEE = 0.4, SEE_LEAF = 0.2;
@@ -204,9 +207,9 @@ function tree(sc, tx, ty, v, low = false) {
   rectSolid(sc, tx, ty, 1, 1);
 }
 function freeAround(sc, x, y, r, ok) { for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) { const t = gAt(sc, i, j); if (!ok(t) || (inb(sc, i, j) && sc.solid[j * sc.w + i])) return false; } return true; }
-const bush = (sc, x, y) => { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 17 - SIZE.bush[1], sy: y * 16 + 13, sh: [x * 16 + 8, y * 16 + 14, 9, 2] }); rectSolid(sc, x, y, 1, 1); };
+export const bush = (sc, x, y) => { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 17 - SIZE.bush[1], sy: y * 16 + 13, sh: [x * 16 + 8, y * 16 + 14, 9, 2] }); rectSolid(sc, x, y, 1, 1); };
 const rock = (sc, x, y) => { obj(sc, { spr: ART.rock, x: x * 16 - 1, y: y * 16 + 17 - SIZE.rock[1], sy: y * 16 + 12, sh: [x * 16 + 8, y * 16 + 14, 8, 2] }); rectSolid(sc, x, y, 1, 1); };
-const lamp = (sc, x, y, r = 46) => { obj(sc, { spr: ART.lamp, x: x * 16 + 2, y: y * 16 + 17 - SIZE.lamp[1], sy: y * 16 + 14, sh: [x * 16 + 8, y * 16 + 14, 5, 2], see: SEE, fade: 1 }); rectSolid(sc, x, y, 1, 1); sc.lights.push([x * 16 + 8, y * 16 - 9, r]); };
+export const lamp = (sc, x, y, r = 46) => { obj(sc, { spr: ART.lamp, x: x * 16 + 2, y: y * 16 + 17 - SIZE.lamp[1], sy: y * 16 + 14, sh: [x * 16 + 8, y * 16 + 14, 5, 2], see: SEE, fade: 1 }); rectSolid(sc, x, y, 1, 1); sc.lights.push([x * 16 + 8, y * 16 - 9, r]); };
 const bench = (sc, x, y) => { obj(sc, { spr: ART.bench, x: x * 16 - 1, y: y * 16 + 17 - SIZE.bench[1], sy: y * 16 + 14, sh: [x * 16 + 16, y * 16 + 14, 15, 2] }); rectSolid(sc, x, y, 2, 1); sc.seats.push(...benchSeats(x, y)); };
 // 화단(가로 두 칸) — 쓸 거리
 const bed = (sc, x, y) => { obj(sc, { spr: ART.bed, x: x * 16 - 1, y: y * 16 + 17 - SIZE.bed[1], sy: y * 16 + 14, sh: [x * 16 + 16, y * 16 + 14, 15, 2] }); rectSolid(sc, x, y, 2, 1); sc.acts.push({ kind: 'bed', x, y, w: 2, h: 1, label: '화단' }); };
@@ -224,7 +227,7 @@ function swings(sc, x, y) {
   obj(sc, { spr: ART.swing, x: gx - 1, y: gy + 17 - SIZE.swing[1], sy: gy + 14, kind: 'swing', seats, feet });
   rectSolid(sc, x, y, 5, 1); sc.seats.push(...seats);
 }
-function scatter(sc, seed, n, reserve) {
+export function scatter(sc, seed, n, reserve) {
   const r = mulberry32(seed);
   for (let k = 0; k < n * 6 && n > 0; k++) {
     const x = 1 + Math.floor(r() * (sc.w - 2)), y = 1 + Math.floor(r() * (sc.h - 2));
@@ -237,13 +240,13 @@ function scatter(sc, seed, n, reserve) {
   }
 }
 // 테두리 나무 — 출구 ex 의 칸과 그 위아래 한 칸은 틈으로 두고, 틈 바로 아래 나무는 잎을 낮춰 길 어귀를 덮지 않게 한다
-function borderTrees(sc, seed, ex) {
+export function borderTrees(sc, seed, ex) {
   const r = mulberry32(seed), gap = (x, y) => x === ex.x && y >= ex.y - 1 && y <= ex.y + ex.h;
   for (let x = 0; x < sc.w; x++) for (const y of [0, sc.h - 1]) if (!gap(x, y) && gAt(sc, x, y) === G.GRASS) tree(sc, x, y, r() < 0.15 ? 1 : 0);
   for (let y = 1; y < sc.h - 1; y++) for (const x of [0, sc.w - 1]) if (!gap(x, y) && gAt(sc, x, y) === G.GRASS) tree(sc, x, y, r() < 0.15 ? 2 : 0, x === ex.x && y === ex.y + ex.h + 1);
 }
-function sprinkleFlowers(sc, seed, p, y0 = 0) { const r = mulberry32(seed); for (let i = y0 * sc.w; i < sc.w * sc.h; i++) if (sc.g[i] === G.GRASS && !sc.solid[i] && r() < p) sc.deco[i] = sc.deco[i] || 1; }
-function fence(sc, x, y) { sc.fence[y * sc.w + x] = 1; rectSolid(sc, x, y, 1, 1); }
+export function sprinkleFlowers(sc, seed, p, y0 = 0) { const r = mulberry32(seed); for (let i = y0 * sc.w; i < sc.w * sc.h; i++) if (sc.g[i] === G.GRASS && !sc.solid[i] && r() < p) sc.deco[i] = sc.deco[i] || 1; }
+export function fence(sc, x, y) { sc.fence[y * sc.w + x] = 1; rectSolid(sc, x, y, 1, 1); }
 
 // 마을은 광장(위 VILLAGE.yard 줄)을 제 크기로 먼저 다 지은 뒤 그 아래에 놀이 마당 줄을 잇는다 — 테두리 나무 · 흩뿌림 · 꽃은 난수 차례가 칸 수에 묶여
 // 있어, 한꺼번에 지으면 광장의 물건이 모두 다른 자리로 밀린다
@@ -307,41 +310,6 @@ function buildSquare() {
   borderTrees(sc, 7, VILLAGE.toFarm);
   scatter(sc, 11, 30, (x, y) => (x >= 11 && x <= 28 && y >= 2 && y <= 17) || (y >= 17 && y <= 23) || (x >= 27 && y >= 9 && y <= 14));
   sprinkleFlowers(sc, 5, 0.07);
-  return sc;
-}
-export function buildFarm() {
-  // 밭 F 는 울타리 한 줄이 둘러싸고, 마을 쪽 출구 줄(gate)에서 밭 울타리 틈까지 길이 난다
-  const st = FARM_STAGES[0], F = st.field, gate = FARM_WAYS.toVillage, door = FARM_WAYS.toHouse;
-  const sc = Scene('f', st.w, st.h, '농장');
-  rectG(sc, F.x, F.y, F.w, F.h, G.FIELD);
-  rectG(sc, 0, gate.y, F.x - 1, gate.h, G.PATH); rectG(sc, 5, 7, 2, 3, G.PATH);
-  ellG(sc, 4.5, 15.6, 3.4, 2.4, G.WATER);
-  obj(sc, { spr: ART.house, x: 3 * 16 - 1, y: 7 * 16 + 9 - SIZE.house[1], sy: 7 * 16 - 1, kind: 'house', sh: [6 * 16, 7 * 16, 46, 3] });
-  rectSolid(sc, 3, 2, 6, 5); sc.solid[door.y * sc.w + door.x] = 0;
-  sc.lights.push([3 * 16 + 19, 2 * 16 + 58, 30], [3 * 16 + 71, 2 * 16 + 58, 30]);
-  obj(sc, { spr: ART.bin, x: 9 * 16 - 5, y: 7 * 16 - 21, sy: 7 * 16 - 2, sh: [9 * 16 + 8, 7 * 16 - 2, 11, 2] });
-  rectSolid(sc, 9, 6, 1, 1);
-  sc.acts.push({ kind: 'bin', x: 9, y: 6, w: 1, h: 1, label: '출하 상자' });
-  for (let x = F.x - 1; x <= F.x + F.w; x++) { fence(sc, x, F.y - 1); fence(sc, x, F.y + F.h); }
-  for (let y = F.y; y < F.y + F.h; y++) { fence(sc, F.x + F.w, y); if (y < gate.y || y >= gate.y + gate.h) fence(sc, F.x - 1, y); }
-  sc.exits.push({ ...gate, to: 'village', label: '마을로' });
-  sc.exits.push({ ...door, to: 'house', label: '집 안으로' });
-  lamp(sc, 7, 8, 40);
-  for (const [x, y] of [[2, 7], [9, 3], [10, 4]]) bush(sc, x, y);
-  borderTrees(sc, 3, gate);
-  scatter(sc, 9, 10, (x, y) => (x >= 1 && x <= 11 && y >= 1 && y <= 12) || (x >= F.x - 2 && x <= F.x + F.w + 1 && y >= F.y - 2 && y <= F.y + F.h + 1));
-  sprinkleFlowers(sc, 13, 0.05);
-  return sc;
-}
-export function buildHouse() {
-  // 방 rm 위는 벽, 양옆 한 줄과 맨 아래 줄은 벽 옆면, 맨 아래 줄 가운데 문 dr 에 발판
-  const st = HOUSE_STAGES[0], rm = st.room, dr = st.door, W = st.w, H = st.h;
-  const sc = Scene('h', W, H, '집 안');
-  sc.g.fill(G.FLOOR); rectG(sc, rm.x, 0, rm.w, rm.y, G.WALL);
-  rectG(sc, 0, 0, 1, H, G.SIDE); rectG(sc, W - 1, 0, 1, H, G.SIDE); rectG(sc, rm.x, dr.y, rm.w, 1, G.SIDE); rectG(sc, dr.x, dr.y, dr.w, 1, G.MAT);
-  rectSolid(sc, 0, 0, W, rm.y); rectSolid(sc, 0, 0, 1, H); rectSolid(sc, W - 1, 0, 1, H); rectSolid(sc, rm.x, dr.y, dr.x - rm.x, 1); rectSolid(sc, dr.x + dr.w, dr.y, rm.x + rm.w - dr.x - dr.w, 1);
-  sc.exits.push({ x: dr.x, y: dr.y, w: dr.w, h: 1, to: 'farmDoor', label: '밖으로' });
-  sc.indoor = true;
   return sc;
 }
 

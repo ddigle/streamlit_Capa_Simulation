@@ -2,17 +2,19 @@
 import { PAL, RAMP, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
-import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
+import { bakeGround, ownerEntry, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
+import { drawFarm } from './scenes/farm.js';
+import { drawRoom, furnDrawn, furnSpot, roomLights } from './scenes/house.js';
 import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
-import { shadowSprite, inked } from './art/kit.js';
-import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
+import { shadowSprite } from './art/kit.js';
+import { SIZE, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
-import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
+import { encFarm, growDay } from './rules/farm.js';
 import { FURN_BY, encHouse, canPlace, bodyBox, pickItem, holdTile, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
@@ -21,6 +23,8 @@ import { SWING } from './rules/pose.js';
 import { stampSaved, stampTick } from './feats/stamp.js';
 import { daysAhead } from './rules/econ.js';
 import { today } from './base.js';
+
+export { furnDrawn } from './scenes/house.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -76,11 +80,6 @@ export function hidesFace(o, x, y) {
 let fadeT = 0;
 function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
 
-// 놓인 가구의 그림 왼쪽 위 점 — 몸 상자에서 테두리 한 점만큼 밖이다
-const furnSpot = (it) => { const b = bodyBox(it); return [b.x - 1, b.y - 1]; };
-// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나 — 꾸미기에서 누른 가구(feats/deco.js)와 마우스를 올린 테가 함께 쓴다
-export function furnDrawn(it, wx, wy) { const [x, y] = furnSpot(it); return inked(furnSprite(it.t, it.r), Math.floor(wx) - x, Math.floor(wy) - y); }
-
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -94,27 +93,10 @@ function draw(t) {
   const vis = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
   // 물건은 그림 상자가 화면에 걸치는 동안 그린다(4점은 그림 밖으로 나온 그림자 몫)
   const inView = (o) => o.x + o.spr.width > V.camX - 4 && o.x < V.camX + V.vw + 4 && o.y + o.spr.height > V.camY - 4 && o.y < V.camY + V.vh + 4;
-  const L = [], shadows = [], feet = [];
-  // 밭
-  const rain = isRaining(), realRain = weatherOf(dayNow()) === 'rain';
-  if (sc === SC.f) {
-    const farm = viewedFarm();
-    if (farm) for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) {
-      const v = farm[j * FW + i]; if (!tTill(v)) continue; const px = (FIELD.x + i) * 16, py = (FIELD.y + j) * 16;
-      ctx.drawImage(ART.soil[tWet(v) || realRain ? 1 : 0], px, py);
-      const c = tCrop(v); if (c >= 0) L.push({ sy: py + 13, spr: ART.crop[c][tStage(v)], x: px - 1, y: py - 18, glow: ripe(v) });
-    }
-    for (let ty = 0; ty < sc.h; ty++) for (let tx = 0; tx < sc.w; tx++) if (sc.fence[ty * sc.w + tx]) {
-      const f = (dx, dy) => inb(sc, tx + dx, ty + dy) && sc.fence[(ty + dy) * sc.w + tx + dx];
-      const m = (f(-1, 0) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, -1) ? 4 : 0) | (f(0, 1) ? 8 : 0);
-      L.push({ sy: ty * 16 + 12, spr: fenceSprite(m), x: tx * 16 - 1, y: ty * 16 + 17 - SIZE.fence[1] }); shadows.push([tx * 16 + 8, ty * 16 + 14, 3, 1]);
-    }
-  }
-  // 집 안 가구
-  if (house) {
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), ...furnSpot(it)); }
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; const [x, y] = furnSpot(it); L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x, y }); }
-  }
+  // L 에 넣는 차례 — 작물 · 울타리 · 가구 · 장면 물건 · 우편함 · 사람. 같은 줄(sy)에 선 것은 먼저 넣은 것이 뒤에 그려진다
+  const L = [], shadows = [], feet = [], rain = isRaining();
+  if (sc === SC.f) drawFarm(ctx, sc, L, shadows, rain);
+  if (house) drawRoom(ctx, house, L);
   for (const o of sc.objs) if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
   if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
   // 사람
@@ -217,7 +199,7 @@ function drawCursor(sc, house, t) {
 function isRaining() { return weatherOf(dayNow()) === 'rain'; }
 function lightsNow(sc, house) {
   const out = sc.lights.slice();
-  if (house) for (const it of house.items) if (FURN_BY[it.t].light) out.push([it.x * 16 + 8, it.y * 16 + 2, 44]);
+  if (house) roomLights(house, out);
   out.push([S.me.x, S.me.y - 12, sc.indoor ? 26 : 30]);
   return out;
 }
