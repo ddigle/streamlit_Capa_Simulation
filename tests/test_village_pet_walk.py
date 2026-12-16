@@ -111,6 +111,11 @@ _WALK = r"""
   out.seat = { at: [s[0].x, s[0].y], want: R.restSpot({ ...meT(), stand: seat.stand }, free),
     shot: which(s[0].spr, code), dir: seat.dir };
   g.sit.standUp();
+  // 좁은 곳 — 양옆이 막힌 칸(5, 16)에서 위를 보고 서면 곁 넷이 다 막혀 발치(아래)에 선다
+  g.stand(5, 16); S.me.dir = 1; s = run(240);
+  const tight = R.restSpot(meT(), free), [nx, ny] = [s[0].x, s[0].y];
+  out.tight = { at: [nx, ny], rest: tight, free: free(nx, ny),
+    walls: [free(4 * 16 + 8, 16 * 16 + 11), free(6 * 16 + 8, 16 * 16 + 11)] };
   // 장면 옮기기 — 마을 → 농장 → 집 → 농장(집 문 앞 [5, 7] 과 집 안 첫 칸이 같은 칸)
   const W = g.stages.FARM_WAYS, mine = 'f:' + S.sid, hops = [];
   const ways = [() => Sc.enter(mine, ...W.fromVillage), () => Sc.enter('h:' + S.sid, null, null, 1),
@@ -297,6 +302,13 @@ def test_a_pet_sits_where_its_owner_would_stand_up(walk: Any) -> None:
     seat = walk["seat"]
     assert seat["at"] == seat["want"]
     assert seat["shot"] == f"sit{seat['dir']}"
+
+
+def test_a_pet_finds_room_in_a_tight_spot(walk: Any) -> None:
+    """양옆이 막힌 칸에 선 주인 — 동물은 담을 넘지 않고 규칙이 낸 빈 칸(발치)에 선다."""
+    tight = walk["tight"]
+    assert tight["walls"] == [False, False]
+    assert tight["at"] == tight["rest"] and tight["free"] is True
 
 
 def test_a_pet_comes_along_to_each_place(walk: Any) -> None:
