@@ -398,9 +398,9 @@ const keyOf = (who, [d, n, pose]) => who + pose + d + n;
 const PETS_MAX = 1200, PETS = new Map();
 export const petCached = () => PETS.size;
 function recall(key) { const s = PETS.get(key); if (s) { PETS.delete(key); PETS.set(key, s); } return s; }
-function bake(look, at, key) { const s = paint(look, ...at); if (PETS.size >= PETS_MAX) PETS.delete(PETS.keys().next().value); PETS.set(key, s); return s; }
+function bakePet(look, at, key) { const s = paint(look, ...at); if (PETS.size >= PETS_MAX) PETS.delete(PETS.keys().next().value); PETS.set(key, s); return s; }
 // 굽기 몫과 상관없이 꺼내거나 굽는다(미리보기 · 카드)
-export function petArt(p, dir = 0, fr = 0, pose = 'stand') { const look = petLook(p), at = shot(dir, fr, pose), key = keyOf(whoOf(look), at); return recall(key) || bake(look, at, key); }
+export function petArt(p, dir = 0, fr = 0, pose = 'stand') { const look = petLook(p), at = shot(dir, fr, pose), key = keyOf(whoOf(look), at); return recall(key) || bakePet(look, at, key); }
 
 // 한 프레임에 새로 굽는 것은 4장까지 — 프레임마다 petTurn 을 한 번 부른다
 const BAKE_MAX = 4;
@@ -427,7 +427,7 @@ function heldOf(who, [d, , pose]) {
 // 그리기 돌림이 쓴다
 export function petSprite(p, dir, fr, pose) {
   const look = petLook(p), at = shot(dir, fr, pose), who = whoOf(look), key = keyOf(who, at), s = recall(key); if (s) return s;
-  if (left > 0) { left--; return bake(look, at, key); }
+  if (left > 0) { left--; return bakePet(look, at, key); }
   return heldOf(who, at) || baseAt(look, at);
 }
 
