@@ -84,6 +84,18 @@ describe('ProcessPicker', () => {
     expect(sent).toEqual([['MOLD', 'SAW', 'WF']])
   })
 
+  it('고르지 않음에서 모두 켜도 「적용」 이 열리고 켠 공정을 모두 보낸다 — 이 카드의 고르지 않음은 「전체」 가 아니다', () => {
+    const onApply = vi.fn<(values: string[]) => void>()
+    const view = render(<ProcessPicker name="공정" empty="공정 없음" clearLabel="선택 해제" options={OPTIONS} selected={[]} onApply={onApply} />)
+    fireEvent.click(view.getByRole('button', { name: /공정 없음/ }))
+    const apply = () => view.getByRole('button', { name: /적용/ }) as HTMLButtonElement
+    expect(apply().disabled).toBe(true)
+    for (const label of [/WF 입고검사/, /Wafer Saw/, /Mold/]) fireEvent.click(view.getByRole('option', { name: label }))
+    expect(apply().disabled).toBe(false)
+    fireEvent.click(apply())
+    expect(onApply.mock.calls).toEqual([[['WF', 'SAW', 'MOLD']]])
+  })
+
   it('찾기 글이 있을 때 첫 Esc 는 글만 지우고 팝오버를 둔다 — 다음 Esc 가 닫고 초점을 값 칸으로 돌린다', () => {
     const view = render(<Host />)
     const toggle = view.getByRole('button', { name: /WF 입고검사 외 2개/ })
