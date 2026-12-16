@@ -103,6 +103,8 @@ export type FloorScene = {
   columns: readonly Column[]
   decals: readonly Decal[]
   units: readonly UnitBox[]
+  /** 설비 상태 · 효율 차이를 켠 장면 — 정지 빗금을 그 상자 글자색으로 친다(도면과 같은 규칙). */
+  live?: boolean
   /** 부딪히는 것(벽 토막 · 설비 · 기둥)의 바닥 상자 — 몸 반지름은 motion 이 더한다. 구멍은 벽 상자에서 이미 비어 있다. */
   obstacles: readonly Rect[]
   /** 처음 설 자리(설비 · 기둥 밖, 가장 넓은 빈 곳 쪽을 봄). */

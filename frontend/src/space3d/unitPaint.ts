@@ -3,7 +3,7 @@
 import type { LiveMark } from '../space/live.ts'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import type { UnitState } from './scene.ts'
-import type { FloorScene, ViewerTheme } from './types.ts'
+import type { FloorScene, UnitBox, ViewerTheme } from './types.ts'
 
 /** 「필요 단축」 표시 구간(편집기 SHORT_LAYERS). */
 export type ShortBucket = 's' | 'm' | 'l' | 'x'
@@ -50,6 +50,25 @@ export function unitPaint(
   const fill = hexOrEmpty(item.fill)
   const ink = hexOrEmpty(item.ink) || tokens.SPACE_UNIT_DEFAULT_INK
   return fill ? { paint: 'given', fill, ink } : { paint: 'default', fill: tokens.SPACE_UNIT_DEFAULT_FILL, ink }
+}
+
+/** 빗금 줄이 기운 쪽 — `/` 정지 중, `\\` 판정(상태 모름 · 판정 안 함 · 모델 섞어 견줌). */
+export type HatchSlant = '/' | '\\'
+/** 빗금 한 벌 — 줄 색과 그 불투명도(면 색 위에 얹는 몫). */
+export type UnitHatch = { slant: HatchSlant; color: string; opacity: number }
+/** 도면 정지 빗금의 불투명도(편집기 `.sle-unit-hatch-line`) · 판정 빗금에 얹는 글자색의 몫. */
+export const STOPPED_HATCH_OPACITY = 0.75
+export const JUDGED_HATCH_OPACITY = 0.55
+
+/**
+ * 설비 하나의 빗금(그리는 차례) — 판정 빗금 위에 정지 빗금, 둘 다면 그물이다. 정지 빗금 색은 도면과 같은 `stopped` 이고, 설비 상태 · 효율 차이를 켠
+ * 장면(live)에서는 그 상자 글자색이다(면마다 밝기가 달라 한 색이 묻힌다). 판정 빗금은 늘 글자색이다.
+ */
+export function unitHatches(unit: Pick<UnitBox, 'ink' | 'marks' | 'live'>, live: boolean, stopped: string): UnitHatch[] {
+  const out: UnitHatch[] = []
+  if (unit.live?.hatch) out.push({ slant: '\\', color: unit.ink, opacity: JUDGED_HATCH_OPACITY })
+  if (unit.marks.includes('stopped')) out.push({ slant: '/', color: live ? unit.ink : stopped, opacity: STOPPED_HATCH_OPACITY })
+  return out
 }
 
 /** 신호등에서 켤 등 — 위부터 0 빨강(고장) · 1 노랑(대기) · 2 초록(가동) · 3 파랑(PM). 그 밖의 판정 · 판정 없음은 null(모두 꺼짐). */

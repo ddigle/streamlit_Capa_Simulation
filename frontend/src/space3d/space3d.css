@@ -601,3 +601,73 @@
 .capa-space3d[data-mode='orbit'][data-drag='pan'] .capa-space3d-stage {
   cursor: move;
 }
+
+/* 발치 범례 줄 — 기준일을 고정하는 색 기준에서만 순회 띠 · 기준일 줄 위에 선다. 견본은 서버가 준 스타일 글 그대로다(도면 범례와 같은 꼴). */
+.capa-space3d-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--capa-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--capa-surface) 90%, transparent);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  list-style: none;
+}
+
+.capa-space3d-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+
+/* 큰 지도가 열린 동안 넓은 창에서는 범례가 순회 띠 · 기준일 줄의 오른쪽에 선다(작은 지도가 걷혀 자리가 빈다) — 위에 쌓으면 지도가 그만큼 줄어 순회 번호가 숨는다. 단추 두 줄은 제자리다. */
+@media (min-width: 1200px) {
+  .capa-space3d-map ~ .capa-space3d-foot {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    justify-items: start;
+    max-width: calc(100% - 16px);
+  }
+
+  .capa-space3d-map ~ .capa-space3d-foot > * {
+    grid-column: 1;
+  }
+
+  .capa-space3d-map ~ .capa-space3d-foot > .capa-space3d-legend {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+}
+
+/* 기준 줄은 한 줄에 하나다. */
+.capa-space3d-legend .capa-tip {
+  white-space: pre-line;
+}
+
+/* 실제 값이 아닌 원천의 표지 — 범례 줄 · 데이터 창이 함께 쓰고 도면 범례의 표지와 같은 꼴이다. */
+.capa-space3d-virtual {
+  border: 1.5px solid var(--capa-text);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* 판정 빗금(상태 모름 · 판정 안 함 · 모델 섞어 견줌)의 색 점 — 원 안에서는 줄이 읽히지 않아 네모로 넓힌다. 줄 색은 그 상자 글자색이다. */
+.capa-space3d-dot[data-hatch] {
+  width: 14px;
+  height: 11px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background-image: repeating-linear-gradient(45deg, color-mix(in srgb, currentColor 55%, transparent) 0 1px, transparent 1px 4px);
+}

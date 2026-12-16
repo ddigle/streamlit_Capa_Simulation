@@ -887,6 +887,7 @@ export function buildScene(input: FloorInput): FloorScene {
     columns,
     decals,
     units,
+    live: readLiveHead(data.live) !== null,
     obstacles,
     spawn: spawnPose(room),
   }
