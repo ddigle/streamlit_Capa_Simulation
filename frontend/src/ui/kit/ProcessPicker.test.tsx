@@ -79,6 +79,7 @@ describe('어느 화면에서나 같은 판', () => {
     const { onApply, onClose } = show({ mode: 'single', options: [{ value: '전체 합계', label: '전체 합계', whole: true }, ...OPTIONS], selected: ['DEMO_P02'], clear: { kind: 'outer', ready: true, run: () => undefined } })
     expect([count(), key('all'), key('apply')]).toEqual(['4개 공정', null, null])
     expect(document.querySelector('[role=listbox]')?.getAttribute('aria-multiselectable')).toBe('false')
+    expect(document.querySelector('.kit-proc')?.getAttribute('lang')).toBe('ko')
     fireEvent.click(tile('DEMO_P02'))
     expect([onApply.mock.calls.length, onClose.mock.calls.length]).toEqual([0, 0])
     fireEvent.click(tile('전체 합계'))

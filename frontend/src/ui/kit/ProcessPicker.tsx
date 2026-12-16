@@ -268,6 +268,8 @@ export function ProcessBoard(
     <div
       ref={root}
       className="kit-proc"
+      // 글 언어 ko — 문서는 en 이고 지금 공정 판 뿌리(process_field.html)도 ko 다.
+      lang="ko"
       data-in={inDialog ? 'dialog' : 'popover'}
       data-bulk={props.bulk ? '' : undefined}
       data-key={`${name}_body`}
