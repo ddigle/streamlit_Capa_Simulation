@@ -1,6 +1,7 @@
 {
   "page": "필요 단축 일정",
-  "version": "required_shortening@2026-12-01",
+  "version": "required_shortening@2026-12-16",
+  "surface": "web",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -9,7 +10,7 @@
   "mask": [
     "named:SIDEBAR_FOOTER",
     "text:· 오늘",
-    "key:equipment_qualcalc_today_v1_date_panel",
+    "key:equipment_qualcalc_today_v1",
     "named:WIDGET(주차)"
   ],
   "params": {
@@ -46,10 +47,7 @@
       ],
       "targets": {
         "strip": "key:shortening_cumulative_strip_box",
-        "kpi_labels": [
-          "text:부족 공정",
-          "text:신규 필요"
-        ],
+        "kpi_labels": "key:shk-band",
         "downloads": "key:equipment_shortening_downloads",
         "baseline_btn": "button:기준선 저장",
         "board": "named:EXPANDER(equipment_shortening_board_box)"
@@ -85,7 +83,7 @@
         }
       ],
       "targets": {
-        "board_order": "key:equipment_shortening_board_order_v1"
+        "board_order": "named:WIDGET(카드 차례)"
       }
     },
     {
@@ -97,14 +95,14 @@
       "ops": [
         {
           "op": "scroll",
-          "target": "key:equipment_shortening_level_field",
+          "target": "key:condition_field_equipment_shortening_level",
           "block": "center"
         }
       ],
       "targets": {
-        "level_field": "key:equipment_shortening_level_field",
-        "calc_box": "key:required_shortening_qual_calculator_v1",
-        "cumulative_box": "key:required_shortening_cumulative_settings_v1",
+        "level_field": "key:condition_field_equipment_shortening_level",
+        "calc_box": "key:sidebar_dialog_box_qual_calculator",
+        "cumulative_box": "key:sidebar_dialog_box_shortening_cumulative",
         "basis_switch": "key:equipment_shortening_basis_v1",
         "compare_select": "key:equipment_shortening_compare_v1"
       }
@@ -120,19 +118,11 @@
           "op": "click",
           "target": "named:EXPANDER(equipment_shortening_board_box)"
         },
-        {
-          "op": "scroll",
-          "target": "text:최대 부족",
-          "block": "start",
-          "offset": -120
-        }
+        {"op": "scroll", "target": "key:shk-card", "block": "start", "offset": -20}
       ],
       "targets": {
-        "card": [
-          "text:최대 부족",
-          "named:MAIN_LINK(공정 Capa 상세에서 근거 보기)"
-        ],
-        "card_badge": "text:최대 부족",
+        "card": ["key:shk-card", "named:MAIN_LINK(공정 Capa 상세에서 근거 보기)"],
+        "card_badge": "text:대 · 단축",
         "detail_link": "named:MAIN_LINK(공정 Capa 상세에서 근거 보기)",
         "space_link": "named:MAIN_LINK(도면에서 보기)"
       }
@@ -146,12 +136,12 @@
       "ops": [
         {
           "op": "open_popup",
-          "target": "key:equipment_shortening_level_field"
+          "target": "key:condition_field_equipment_shortening_level"
         }
       ],
       "targets": {
-        "level_pick": "key:equipment_shortening_level_pick",
-        "level_entry": "key:equipment_shortening_level_pick_entry"
+        "level_pick": "named:DIALOG_SECTIONS",
+        "level_entry": "named:WIDGET(% 직접 입력)"
       }
     },
     {
@@ -171,12 +161,9 @@
         }
       ],
       "targets": {
-        "level_field": "key:equipment_shortening_level_field",
+        "level_field": "key:condition_field_equipment_shortening_level",
         "basis_switch": "key:equipment_shortening_basis_v1",
-        "kpi_labels": [
-          "text:부족 공정",
-          "text:신규 필요"
-        ]
+        "kpi_labels": "key:shk-band"
       }
     },
     {
@@ -193,16 +180,13 @@
       ],
       "targets": {
         "basis_switch": "key:equipment_shortening_basis_v1",
-        "kpi_labels": [
-          "text:부족 공정",
-          "text:신규 필요"
-        ]
+        "kpi_labels": "key:shk-band"
       }
     },
     {
       "id": "09_sidebar_scope",
       "page": "필요 단축 일정",
-      "note": "사이드바 맨 아래로 굴린 조건 카드 — 공용 설정 표지 · 시작 월 · 끝 월 · 공정 (표시순서)",
+      "note": "사이드바 맨 아래로 굴린 조건 카드 — 공용 설정 표지 · 기간 · 공정 · 모두의 기본으로 저장",
       "from": "01_shortening_main",
       "writes": "none",
       "ops": [
@@ -214,8 +198,8 @@
       ],
       "targets": {
         "shared_mark": "text:공용 설정",
-        "start_month": "key:equipment_shortening_start_month_v1",
-        "end_month": "key:equipment_shortening_end_month_v1",
+        "months": "key:equipment_shortening_months",
+        "share_default": "key:equipment_shortening_share_default",
         "process_field": "key:equipment_shortening_process_popover"
       }
     },
@@ -232,7 +216,7 @@
         }
       ],
       "targets": {
-        "process_board": "key:equipment_shortening_process_board"
+        "process_board": "named:POPOVER"
       }
     },
     {
@@ -252,11 +236,7 @@
         }
       ],
       "targets": {
-        "prog_summary": [
-          "text:단축 필요일수 합계",
-          "text:호기 변동",
-          "text:신규 투자(추가N)"
-        ],
+        "prog_summary": "key:shk-prog-summary",
         "prog_card": [
           "text:기준선과 견줌",
           "named:MAIN_LINK(공정 Capa 상세에서 근거 보기)"
@@ -309,7 +289,7 @@
       "ops": [
         {
           "op": "open_popup",
-          "target": "key:required_shortening_cumulative_settings_v1"
+          "target": "key:sidebar_dialog_box_shortening_cumulative"
         },
         {
           "op": "click",
@@ -334,7 +314,7 @@
       "ops": [
         {
           "op": "open_popup",
-          "target": "key:required_shortening_qual_calculator_v1"
+          "target": "key:sidebar_dialog_box_qual_calculator"
         }
       ],
       "targets": {

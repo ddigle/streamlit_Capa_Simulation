@@ -36,6 +36,7 @@
     "step:narrow_scope.apply",
     "step:narrow_scope.months",
     "step:narrow_scope.open_field",
+    "step:narrow_scope.share",
     "step:progress_board.open_board",
     "step:progress_board.order",
     "step:progress_board.read_board",
@@ -78,7 +79,6 @@
     "target:cumulative_box@04_sidebar_conditions",
     "target:detail_link@05_card_top",
     "target:downloads@01_shortening_main",
-    "target:end_month@09_sidebar_scope",
     "target:goal_days@13_cumulative_filled",
     "target:goal_save@13_cumulative_filled",
     "target:goal_week@13_cumulative_filled",
@@ -89,14 +89,15 @@
     "target:level_field@04_sidebar_conditions",
     "target:level_field@07_level_120",
     "target:level_pick@06_level_popup",
+    "target:months@09_sidebar_scope",
     "target:process_board@10_process_open",
     "target:process_field@09_sidebar_scope",
     "target:prog_card@11_compare",
     "target:prog_summary@11_compare",
     "target:report_xlsx@15_downloads_open",
+    "target:share_default@09_sidebar_scope",
     "target:shared_mark@09_sidebar_scope",
     "target:space_link@05_card_top",
-    "target:start_month@09_sidebar_scope",
     "target:strip@01_shortening_main",
     "task:change_view",
     "task:compare_baseline",
@@ -108,5 +109,8 @@
     "task:record_week",
     "task:save_baseline"
   ],
-  "retired": []
+  "retired": [
+    "target:end_month@09_sidebar_scope",
+    "target:start_month@09_sidebar_scope"
+  ]
 }
