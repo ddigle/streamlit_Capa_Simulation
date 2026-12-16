@@ -36,15 +36,15 @@ export function SharedProcessPicker(props: { row: ProcessFieldRow | null | undef
   if (!open || !row || row.disabled) return null
   const options = row.options ?? []
   const items = processOptions(options, row.texts)
+  // 원본 이름만 쓰는 화면(Space)은 글자를 싣지 않는다 — 머리 칩이 쥔 다른 화면의 표시명을 원본으로 덮지 않게.
+  const labels = items.some((item) => item.label !== item.value) ? Object.fromEntries(items.map((item) => [item.value, item.label])) : undefined
   return (
     <ProcessPicker
       options={items}
       selected={row.selected ?? []}
       clear={{ kind: 'outer', ready: held, run: () => sharedProcessStore.getState().clear() }}
       wholeIsAll={whole === undefined || whole.every((value) => options.includes(value))}
-      onApply={(chosen) =>
-        sharedProcessStore.getState().applyFromScreen(chosen, options, props.screen, Object.fromEntries(items.map((item) => [item.value, item.label])), whole)
-      }
+      onApply={(chosen) => sharedProcessStore.getState().applyFromScreen(chosen, options, props.screen, labels, whole)}
       onClose={close}
     />
   )

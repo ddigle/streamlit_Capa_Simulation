@@ -42,6 +42,16 @@ describe('여러 개 따라감', () => {
     expect(box()).toBeNull()
   })
 
+  it('원본 이름만 쓰는 화면(Space)의 「적용」 은 다른 화면이 실은 표시명을 덮지 않는다', () => {
+    sharedProcessStore.setState({ labels: { DEMO_P02: '표시 2' } })
+    render(<SharedProcessPicker row={{ ...ROW, texts: ROW.options ?? [] }} screen="Space" />)
+    fireEvent.click(field())
+    fireEvent.click(screen.getByRole('option', { name: /DEMO_P01/ }))
+    fireEvent.click(key('apply'))
+    expect(state().values).toEqual(['DEMO_P01', 'DEMO_P02', 'DEMO_OUT'])
+    expect(sharedProcessStore.getState().labels).toEqual({ DEMO_P02: '표시 2' })
+  })
+
   it('이 화면 공정을 모두 켜면 이 화면 몫은 전체다 — 판이 일부만 보이는 화면(whole)에서는 고른 그대로 보낸다', () => {
     const turnAll = () => {
       fireEvent.click(field())
