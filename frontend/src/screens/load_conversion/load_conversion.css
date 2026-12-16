@@ -301,7 +301,7 @@
   overflow-y: hidden;
 }
 /* ---------------------------------------------------------------- 표를 내리면 붙는 자리(보드 답 MA-FIT 줄 7 가 — UI-DAT-13 가칭)
-   칸마다 손잡이(붙박이 줄 — ui/pageHead.css capa-pagehead-bar)와 그 밑에 다시 세운 머리 줄(ConversionTab StuckHead)이 탭 줄 밑에 붙는다.
+   칸마다 손잡이(붙박이 줄 — ui/pageHead.css capa-pagehead-bar)와 그 밑에 다시 세운 머리 줄(ui/kit/SplitSheetHead)이 탭 줄 밑에 붙는다.
    머리 줄은 그림과 같은 칸(둘째 줄)에 겹쳐 서서 그 칸 안에서만 붙고(표 끝에서 함께 올라감), 표가 제자리일 때는 숨는다(아래 스크롤 연동 —
    모르는 브라우저는 늘 숨어 지금처럼 그림 머리만). 손잡이 바탕은 표 상자 바탕. 머리 줄 바탕 · 글 · 선은 그림 머리에 구운 팔레트 값
    (--capa-figure-head-* — charts/figureHead, 줄에 싣는다)이라 붙는 순간 색이 바뀌지 않는다. */
@@ -353,7 +353,7 @@
   overflow: hidden;
   white-space: nowrap;
 }
-/* 기준선에 놓는 글(서버 head baseline — 그림 머리 글자와 같은 셈): 그림을 머리 줄 위끝(위 테두리 바깥 — 그린 테두리 굵기는 StuckHead 가 재어
+/* 기준선에 놓는 글(서버 head baseline — 그림 머리 글자와 같은 셈): 그림을 머리 줄 위끝(위 테두리 바깥 — 그린 테두리 굵기는 SplitSheetHead 가 재어
    --capa-split-head-inset 에 적음)부터 잡아 표 위끝에서 잰 기준선이 그대로 맞는다. 글꼴 · 굵기 · 크기는 머리 줄을 물려받는다. */
 .capa-split-head-text {
   position: absolute;

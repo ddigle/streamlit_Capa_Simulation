@@ -6,7 +6,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Badge } from '../../ui/kit/Badge.tsx'
 import { Chip as KitChip } from '../../ui/kit/Chip.tsx'
 import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
-import { Sparkline } from '../../ui/KpiCard.tsx'
+import { Sparkline } from '../../ui/kit/KpiCard.tsx'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { Popover as KitPopover } from '../../ui/kit/Popover.tsx'
@@ -369,7 +369,7 @@ export function CumulativeStrip(props: { strip: Strip; open: boolean; onToggle: 
       <div className="shk-cum-line">
         <section className="shk-cum" aria-label={strip.label}>
           <span className="shk-cum-label">{strip.label}</span>
-          {/* 공용 꺾은선 부품(ui/KpiCard — 개편 views-20)을 이 띠 크기 · 이름으로 — 꼴 그대로. */}
+          {/* 공용 꺾은선 부품(ui/kit/KpiCard — 개편 views-20)을 이 띠 크기 · 이름으로 — 꼴 그대로. */}
           {strip.spark ? <Sparkline spark={strip.spark} width={SPARK_W} height={SPARK_H} className="shk-cum-spark" /> : null}
           {strip.latest ? (
             <span className="shk-cum-now">

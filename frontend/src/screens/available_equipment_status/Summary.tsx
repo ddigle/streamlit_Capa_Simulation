@@ -3,11 +3,10 @@
 // 공용 공정 칸이다(지금 shared_screen 「가용설비」 — 화면 index 가 그 줄 · 판을 단다). 값 · 글 · 그림은
 // 모두 서버 덩이(결정 4)이고 고른 값은 화면 값 칸(탭을 다녀와도 남음)에 둔다. 가용대수(주차별 추이 · 공정별 내역)는 화면 값 묶음 덩이,
 // 그 밖 볼 내용 넷(호기 현황 · 비가동 호기 · Qual 일정 · 단계 전환)은 Main 따로 창구 덩이(MainUnits · SummaryMore)다. 그림은 지금 앱
-// Altair 그림 그대로(서버가 Vega-Lite 명세를 짓고 VegaFigure 가 vega-embed 로 그림 — 끝 검토 R7 (가)). 카드 칸은 고른 볼 내용 · 보기가
+// Altair 그림 그대로(서버가 Vega-Lite 명세를 짓고 그림 틀이 vega-embed 로 그림 — 끝 검토 R7 (가)). 카드 칸은 고른 볼 내용 · 보기가
 // 쓰는 칸만 선다(지금 uses_period · uses_as_of · 단계 전환 거름). 호기 없는 설비 DB 는 지금 「샘플 데이터」 끈 모습(12-06 물음 1 (가)) — 카드에
 // 값 한 마디 「조회할 호기 없음」 + 풍선, 본문에 「등록된 호기가 없습니다.」 한 줄만(볼 내용 줄 · 카드 칸 · 공용 공정 줄 없음 — 서버 @Summary/no_units).
 import { useMemo } from 'react'
-import { VegaFigure } from '../../charts/VegaFigure.tsx'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import type { TableBlock } from '../../api/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
@@ -21,6 +20,7 @@ import { HeadingValue, MultiSelect, Segmented, Select, headingParts } from './co
 import { EXPRESSION_VIEWS, MainResult, mainUses, QUESTION_VIEWS, useQuestionView } from './MainUnits.tsx'
 import { AsOfField, PeriodField, TRANSITION, TransitionFields } from './SummaryMore.tsx'
 import { CARD_ICON, TEXT } from './text.ts'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
 
 const S = `${SCREEN}@Summary`
 
@@ -206,7 +206,7 @@ export function SummaryMain(props: {
           <>
             {weekly ? <HeadingValue {...headingParts(weekly)} title={headingParts(weekly).text} value={value} push /> : null}
             {expression === TEXT.expressions[0] ? (
-              <VegaFigure payload={figure} label={headingParts(weekly ?? '').text} />
+              <FigureFrame vega={figure} label={headingParts(weekly ?? '').text} />
             ) : trendTable ? (
               <DataTable screen={SCREEN} name="weekly_trend" table={trendTable} label={headingParts(weekly ?? '').text} pageHead pageBar />
             ) : null}
@@ -215,7 +215,7 @@ export function SummaryMain(props: {
           needFigure && !needLock ? (
             <>
               {weekly ? <HeadingValue {...headingParts(weekly)} title={headingParts(weekly).text} value={value} push /> : null}
-              <VegaFigure payload={needFigure} label={needView} />
+              <FigureFrame vega={needFigure} label={needView} />
             </>
           ) : (
             <p className="capa-caption eq-need-lock" data-testid="equipment_explorer_need_lock">

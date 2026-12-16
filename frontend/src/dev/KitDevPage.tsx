@@ -1,8 +1,8 @@
 // Purpose: 개발용 경로 /_dev/kit — 공통 부품 규격 열세 갈래(docs/react/kit.md)를 고른 방향 겉(iX)으로 한 장에 그린다(「하나 더」 확인 그림 재료 · 화면 목록 밖).
-// 지은 갈래(팝업 · 단추 · 작업 줄 · 고르기 · 공정 고르기 판 · 탭 · 펼침 · 칩 · 배지)는 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
+// 지은 갈래(팝업 · 단추 · 작업 줄 · 고르기 · 공정 고르기 판 · 탭 · 펼침 · 칩 · 배지 · 표 · 그림 틀 · KPI 칸)는 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
 // 열린 채 선다. 아직 부품을 짓지 않은 갈래는 규격 견본 짜임(kitSpecimen.css)으로 그린다.
 // 질의: ?theme=dark · ?density=view(기본 work — 촘촘). 두 밀도는 「밀도」 띠에서 나란히 본다.
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
 import { Badge } from '../ui/kit/Badge.tsx'
@@ -12,13 +12,18 @@ import { FIRST_PINNED_LOCKED, type ColumnChoice } from '../ui/kit/ColumnPicker.t
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { Expander } from '../ui/kit/Expander.tsx'
+import { FigureFrame } from '../ui/kit/FigureFrame.tsx'
+import { KpiCard } from '../ui/kit/KpiCard.tsx'
 import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
+import { MonthSheetFrame, SelectedMonth } from '../ui/kit/MonthSheetFrame.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
+import { PeriodTable } from '../ui/kit/PeriodTable.tsx'
 import { Pills } from '../ui/kit/Pills.tsx'
 import { Popover } from '../ui/kit/Popover.tsx'
 import { ProcessBoard, ProcessPicker } from '../ui/kit/ProcessPicker.tsx'
 import { Radio } from '../ui/kit/Radio.tsx'
 import { Segmented } from '../ui/kit/Segmented.tsx'
+import { followStrip, SheetHead } from '../ui/kit/SheetHead.tsx'
 import { SmallTable } from '../ui/kit/SmallTable.tsx'
 import { EmptyLine, LoadingLine } from '../ui/kit/StateLine.tsx'
 import { TableTools } from '../ui/kit/TableTools.tsx'
@@ -26,6 +31,7 @@ import { Tabs } from '../ui/kit/Tabs.tsx'
 import { Toggle } from '../ui/kit/Toggle.tsx'
 import { SidePane } from '../ui/SidePane.tsx'
 import { StateBox } from '../ui/StateBox.tsx'
+import { Help } from '../ui/Tip.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -55,6 +61,19 @@ function Field(props: { label: string; value: string; num?: boolean; trail?: str
   )
 }
 
+const PERIODS = {
+  labels: [
+    { name: 'process', label: '공정', width: 120 },
+    { name: 'product', label: '제품', width: 80 },
+  ],
+  periods: ['26.11', '26.12', '27.01', '27.02'].map((label) => ({ name: label, label, strong: label === '27.01' })),
+  skeleton: { before: [], after: ['27.03'], label: (name: string) => name },
+  rows: [
+    { names: [{ text: 'DEMO-PROC-A' }, { text: 'DEMO-A' }], values: ['103.2', '101.0', '98.4', '97.1'], group: 0, bound: null },
+    { names: [{ text: 'DEMO-PROC-A' }, { text: 'DEMO-B' }], values: ['110.5', '108.9', '106.0', ''], group: 0, bound: 1 },
+    { names: [{ text: 'DEMO-PROC-B' }, { text: 'DEMO-A' }], values: ['92.7', '94.3', '99.9', '104.8'], group: 1, bound: 0 },
+  ],
+}
 const VIEWS = [
   { value: 'value', label: '값' },
   { value: 'diff', label: '차이' },
@@ -158,6 +177,47 @@ function Bars() {
       ))}
       <line className="kx-plot-axis" x1="0" y1="88" x2="240" y2="88" />
     </svg>
+  )
+}
+
+const SHEET_ROWS = ['가용', '소요', '과부족']
+const SHEET_MONTHS = ['26.11', '26.12', '27.01', '27.02', '27.03', '27.04', '27.05', '27.06']
+/** 월 시트 견본 그림 — 라벨 쪽은 줄 이름, 월 쪽은 달마다 값(합성). */
+function SheetDrawing(props: { part: 'labels' | 'months' }) {
+  const columns = props.part === 'labels' ? ['구분'] : SHEET_MONTHS
+  return (
+    <svg className="kx-sheet" width={props.part === 'labels' ? '100%' : columns.length * 100} height={120} role="img" aria-label={props.part === 'labels' ? '줄 이름 견본' : '월 시트 견본'}>
+      {['머리', ...SHEET_ROWS].map((row, y) =>
+        columns.map((month, x) => (
+          <text key={`${row}-${month}`} x={props.part === 'labels' ? 8 : x * 100 + 50} y={y * 30 + 18} textAnchor={props.part === 'labels' ? 'start' : 'middle'} data-head={y === 0 || undefined}>
+            {y === 0 ? month : props.part === 'labels' ? row : (x * 7 + y * 11) % 40}
+          </text>
+        )),
+      )}
+    </svg>
+  )
+}
+function Sheet() {
+  const scroller = useRef<HTMLDivElement>(null)
+  const strip = useRef<HTMLDivElement>(null)
+  return (
+    <MonthSheetFrame
+      labelWidth={120}
+      narrowLabelWidth={90}
+      barPx={10}
+      width={SHEET_MONTHS.length * 100}
+      height={120}
+      scroller={scroller}
+      onScroll={(event) => followStrip(strip.current, event.currentTarget.scrollLeft)}
+      head={<SheetHead name="kit_sheet_head" label="구분" inset={8} cells={SHEET_MONTHS.map((text) => ({ text }))} columnPx={100} height={30} font={14} barPx={10} strip={strip} />}
+      labels={<SheetDrawing part="labels" />}
+      months={
+        <>
+          <SheetDrawing part="months" />
+          <SelectedMonth index={1} columnPx={100} height={120} headerPx={30} widths={{ border: 2, underline: 2, outer: 1 }} colors={{ accent: 'var(--t-brand)', strong: 'var(--t-border-strong)' }} />
+        </>
+      }
+    />
   )
 }
 
@@ -369,23 +429,30 @@ export default function KitDevPage() {
           <ReadTable row="compact" label="촘촘 줄 견본" />
           <ReadTable />
           <ReadTable row="relaxed" label="넉넉 줄 견본" />
+          <PeriodTable screen="kit-dev" name="kit_period" label="달 표 견본" {...PERIODS} />
         </Section>
 
         <Section id="K4" title="그림 틀">
-          <div className="kx-figure">
-            <div className="kx-figure-head">
-              <span className="kx-figure-title">월별 확보율</span>
-              <span className="kx-legend">
+          <FigureFrame
+            title="월별 확보율"
+            help={<Help text="고른 공정의 달마다 확보율" />}
+            note="단위 %"
+            legend={
+              <>
                 <i className="kx-cat-1" />
                 Case1
                 <i className="kx-cat-2" />
                 Case2
-              </span>
-              <span className="kx-fill" />
-              <Button label="내려받기" icon="download" kind="tertiary" size="sm" trailing={<Icon name="expand_more" />} />
-            </div>
+              </>
+            }
+            tools={<DownloadMenu label="내려받기" size="sm" align="end" quiet items={[{ label: 'CSV', href: '#csv', file: 'demo.csv' }]} />}
+          >
             <Bars />
-          </div>
+          </FigureFrame>
+          <FigureFrame title="히트맵" empty={<EmptyLine>고른 공정에 값이 없습니다</EmptyLine>} figure={null} />
+          <FigureFrame title="월별 시트" note="단위 대">
+            <Sheet />
+          </FigureFrame>
         </Section>
 
         <Section id="K8" title="옆 판" wide>
@@ -421,20 +488,29 @@ export default function KitDevPage() {
 
         <Section id="K10" title="KPI 칸">
           <div className="kx-kpis">
-            <div className="kx-kpi">
-              <span className="kx-kpi-label">평균 확보율</span>
-              <span className="kx-kpi-value">103.2%</span>
-              <span className="kx-verdict" data-tone="secure">
-                ■ 확보
-              </span>
-            </div>
-            <div className="kx-kpi">
-              <span className="kx-kpi-label">부족 공정</span>
-              <span className="kx-kpi-value">2</span>
-              <span className="kx-verdict" data-tone="shortage">
-                ■ 부족
-              </span>
-            </div>
+            <KpiCard
+              item={{ label: '최저 확보율', value: '93.8', unit: '%', verdict: { text: '부족', tone: 'shortage' }, note: '28.02', spark: { points: [[0, 0.2], [0.4, 0.5], [0.7, 1], [1, 0.4]], goal: 0.1, alt: '26.11–28.02 달별 확보율 꺾은선' } }}
+              help={<Help text="고른 공정의 달 가운데 가장 낮은 확보율" />}
+              link={{ href: '#K10' }}
+            />
+            <KpiCard
+              item={{
+                label: '평균 확보율',
+                aside: '(목표 110%)',
+                value: '103.2%',
+                verdict: { text: '경고', tone: 'warning' },
+                compare: [
+                  { label: '앞 달 대비', value: '−2.5%', mark: '▼', tone: 'increase' },
+                  { label: '확보 기준 대비', value: '−6.8%' },
+                ],
+              }}
+            />
+            <KpiCard item={{ label: '충족 공정', value: '9', unit: '개', verdict: { text: '확보', tone: 'secure' }, notes: ['26.12', '27.01'] }} />
+            <KpiCard
+              item={{ label: '단축 필요일수', value: '2,175', unit: '일' }}
+              more={[{ label: '신규 투자', value: <><b>0</b>대 → <b>6</b>대</> }]}
+              beside={<span>지난 기록보다 158일 늘어남</span>}
+            />
           </div>
         </Section>
 

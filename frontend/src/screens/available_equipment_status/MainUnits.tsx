@@ -8,9 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../../api/client.ts'
 import type { Source } from '../../api/queries.ts'
 import type { TableBlock } from '../../api/types.ts'
-import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
 import type { FigurePayload } from '../../charts/types.ts'
-import { VegaFigure } from '../../charts/VegaFigure.tsx'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import { sourceText } from '../../state/draftSource.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
@@ -21,6 +19,7 @@ import { block, RECHECK_MS, SCREEN, useStaleWhenHidden, type ExploreQuery, type 
 import { headingParts } from './controls.tsx'
 import { MORE_QUESTIONS, MoreResult, QUAL, QUAL_VIEWS, TRANSITION, TRANSITION_VIEWS } from './SummaryMore.tsx'
 import { TEXT } from './text.ts'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
 
 const S = `${SCREEN}@Summary`
 /** 이 창구가 답하는 볼 내용(가용대수는 화면 값 묶음). */
@@ -190,7 +189,7 @@ export function MainResult(props: { data: ViewData | undefined; question: string
         {list ? (
           <DataTable screen={SCREEN} name="unit_list" table={list} label={label} />
         ) : props.expression === TEXT.expressions[0] ? (
-          <VegaFigure payload={figure} label={label} />
+          <FigureFrame vega={figure} label={label} />
         ) : counts ? (
           <DataTable screen={SCREEN} name="unit_counts" table={counts} label={label} />
         ) : null}
@@ -205,7 +204,7 @@ export function MainResult(props: { data: ViewData | undefined; question: string
     return (
       <>
         <Heading markdown={lifecycle} />
-        {figure ? <PlotlyFigure figure={figure} label={headingParts(lifecycle).text} /> : null}
+        {figure ? <FigureFrame figure={figure} label={headingParts(lifecycle).text} /> : null}
         {empty ? <Line line={empty} /> : null}
         {more ? <Line line={more} /> : null}
       </>

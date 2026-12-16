@@ -6,14 +6,15 @@
 import { useRef } from 'react'
 import type { TableBlock } from '../../api/types.ts'
 import type { ChartPress } from '../../charts/index.ts'
-import { PlotlyFigure } from '../../charts/PlotlyFigure.tsx'
 import type { FigurePayload } from '../../charts/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { openAddress } from '../../shell/navigate.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
 import { DownloadMenu as KitDownloadMenu } from '../../ui/kit/Menu.tsx'
+import { MonthSheetFrame } from '../../ui/kit/MonthSheetFrame.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { block, gapFileHref, SCREEN, type ExploreQuery, type GapPicks, type ViewData } from './api.ts'
 import { MultiSelect, Segmented } from './controls.tsx'
@@ -195,30 +196,24 @@ function SheetCanvas(props: { frame: Frame; labels: FigurePayload | null; months
     }
   }
   return (
-    <div
-      className="eqg-canvas"
-      data-key="equipment_gap_sheet_frame"
-      style={
-        {
-          '--eqg-label-px': `${frame.label_px}px`,
-          '--eqg-narrow-label-px': `${frame.narrow_label_px}px`,
-        } as React.CSSProperties
-      }
-    >
-      <div className="eqg-canvas-labels" data-key="equipment_gap_sheet_label_canvas" style={{ paddingTop: frame.scrollbar_px }}>
-        <PlotlyFigure figure={props.labels} label="Static 대비 일정 시트 줄 이름" />
-      </div>
-      <div className="eqg-canvas-months" data-key="equipment_gap_sheet_month_region">
+    <MonthSheetFrame
+      look="gap"
+      names={{ root: 'equipment_gap_sheet_frame', labels: 'equipment_gap_sheet_label_canvas', months: 'equipment_gap_sheet_month_region' }}
+      labelWidth={frame.label_px}
+      narrowLabelWidth={frame.narrow_label_px}
+      barPx={frame.scrollbar_px}
+      width={width}
+      height={frame.height}
+      scroller={scroller}
+      onScroll={() => sync(scroller.current, bar.current)}
+      bar={
         <div className="eqg-scrollbar" ref={bar} style={{ height: frame.scrollbar_px }} onScroll={() => sync(bar.current, scroller.current)} aria-hidden="true">
           <div style={{ width, height: 1 }} />
         </div>
-        <div className="eqg-month-scroll" ref={scroller} onScroll={() => sync(scroller.current, bar.current)}>
-          <div style={{ width, height: frame.height }}>
-            <PlotlyFigure figure={props.months} label="Static 대비 일정 시트" onPress={onPress} />
-          </div>
-        </div>
-      </div>
-    </div>
+      }
+      labels={<FigureFrame figure={props.labels} label="Static 대비 일정 시트 줄 이름" />}
+      months={<FigureFrame figure={props.months} label="Static 대비 일정 시트" onPress={onPress} />}
+    />
   )
 }
 
@@ -372,7 +367,7 @@ export function GapMain(props: GapProps & { loading: boolean; search: string }) 
       {error ? (
         <DataErrorMark code={error.code} text={error.mark} next={error.next} />
       ) : null}
-      {figure ? <PlotlyFigure figure={figure} label="Static · 설비 일정 기준 가용대수 비교" /> : null}
+      {figure ? <FigureFrame figure={figure} label="Static · 설비 일정 기준 가용대수 비교" /> : null}
       {frame ? <SheetCanvas frame={frame} labels={labels} months={months} onCell={onCell} /> : null}
       {evidence ? <EvidenceCard evidence={evidence} /> : null}
       {units ? (

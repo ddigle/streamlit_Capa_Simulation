@@ -225,27 +225,7 @@
   box-shadow: inset 0 0 0 var(--t-border-w-strong) var(--t-changed-line);
 }
 /* 그림 틀 */
-.kx-figure {
-  border: var(--t-card-border-w) solid var(--t-border-subtle);
-  border-radius: var(--t-card-radius);
-}
-.kx-figure-head {
-  display: flex;
-  align-items: center;
-  gap: var(--t-sp-3);
-  padding: var(--t-sp-2) var(--t-sp-3);
-}
-.kx-figure-title {
-  font-weight: var(--t-type-section-weight);
-}
-.kx-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--t-sp-2);
-  color: var(--t-text-2);
-  font-size: var(--t-type-small-size);
-}
-.kx-legend i {
+.kit-figure-legend i {
   width: var(--t-sp-4);
   height: var(--t-sp-2);
 }
@@ -260,6 +240,16 @@
 }
 .kx-plot-axis {
   stroke: var(--t-border-strong);
+}
+.kx-sheet {
+  display: block;
+  font-size: var(--t-type-body-size);
+}
+.kx-sheet text {
+  fill: var(--t-text);
+}
+.kx-sheet text[data-head] {
+  font-weight: var(--t-th-weight);
 }
 .kx-cat-1 {
   fill: var(--t-cat-1);
@@ -316,30 +306,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--t-gap-block);
-}
-.kx-kpi {
-  display: grid;
-  gap: var(--t-sp-1);
-  padding: var(--t-sp-4);
-  border: var(--t-card-border-w) solid var(--t-border-subtle);
-  border-radius: var(--t-card-radius);
-}
-.kx-kpi-label {
-  color: var(--t-text-2);
-  font-size: var(--t-type-small-size);
-}
-.kx-kpi-value {
-  font-family: var(--t-font-num);
-  font-size: var(--t-fs-2xl);
-  font-variant-numeric: var(--t-num-variant);
-  font-weight: var(--t-fw-bold);
-  line-height: var(--t-lh-tight);
-}
-.kx-verdict[data-tone='secure'] {
-  color: var(--t-text-2);
-}
-.kx-verdict[data-tone='shortage'] {
-  color: var(--t-status-shortage);
 }
 /* 열린 판이 아래로 펴지는 자리 — 판은 흐름 밖이라 칸 높이를 따로 둔다. */
 .kx-pop-room {

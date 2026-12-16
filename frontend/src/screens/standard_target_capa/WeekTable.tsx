@@ -1,24 +1,24 @@
-// Purpose: 주차 표 — 지금 Plotly 표 쌍(분류 칸 붙박음 + 주차 칸 가로 스크롤)을 HTML 표 하나로(11-19 D3 방향 「단순 월 표는 HTML 표」).
+// Purpose: 주차 표 — 지금 Plotly 표 쌍(분류 칸 붙박음 + 주차 칸 가로 스크롤)을 공용 달 · 주차 표(ui/kit/PeriodTable 옛 겉 stc) 하나로 그리고 굴림 상자 · 손수 가로 막대를 얹는다(11-19 D3 방향 「단순 월 표는 HTML 표」).
 // 글 · 칸 폭 · 묶음 줄무늬 · 묶음 경계는 서버가 지은 그대로 그린다(결정 4) — 분류 칸 폭은 지금 셈(px), 주차 칸은
 // 100px, 머리 = 줄 27px(줄 높이 촘촘 단계 — views-01), 묶음 경계선은 바뀐 분류 칸부터 굵기를 줄여 긋는다(지금 `_add_table_grid`).
 // 가로 스크롤 자리는 화면 값 칸에 두어 탭을 다녀와도 남는다. 주차 칸 위에는 지금 표와 같은 손수 가로 막대(horizontal_scrollbar —
 // 높이 SCROLLBAR_HEIGHT_PX 10px)를 얹고 상자 자체 막대는 숨긴다 — 표가 길어도 막대가 표 끝에 떨어지지 않는다. 표준 목표는 보는 화면이라
 // 페이지째 구르되, 손잡이와 주차 머리 줄은 탭 줄 밑에 붙는다(ui/pageHead — UI-DAT-13 가칭 · 보드 답 D3-FIT 줄 1 · D3-BULK 줄 3).
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../../state/app.ts'
 import { readScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { PeriodTable } from '../../ui/kit/PeriodTable.tsx'
+import { PERIOD_COLUMN_PX } from '../../ui/kit/periodWidths.ts'
 import { newMonthColumns, newRangeColumns, newWeekColumns, useScreenFetching, type DayRange } from '../../ui/newColumns.ts'
 import { usePageHead } from '../../ui/pageHead.ts'
 import type { WeekTable as WeekTablePayload } from './api.ts'
 
-const WEEK_PX = 100
-const OUTER_PX = 1.8
 /** 지금 tokens.SCROLLBAR_HEIGHT_PX — 손수 가로 막대 높이. */
 const SCROLLBAR_PX = 10
 /** 키보드 화살표 한 번에 옮기는 폭 — 주차 칸 하나. */
-const STEP_PX = WEEK_PX
+const STEP_PX = PERIOD_COLUMN_PX
 
-/** 주차 칸 위 손수 가로 막대와 그 상자 — 상자 scrollLeft 를 잡는 얇은 손잡이(지금 horizontal_scrollbar 와 같은 동작: 손잡이 끌기 ·
+/** 주차 칸 위 손수 가로 막대와 그 상자 — 공용 막대(ui/HScrollbar)와 걸음(주차 칸 하나 ↔ 80px) · 손잡이 길이 셈 · 휠이 달라 따로 둔다. 상자 scrollLeft 를 잡는 얇은 손잡이(지금 horizontal_scrollbar 와 같은 동작: 손잡이 끌기 ·
  *  길 누르기 · 상자를 옮기면 손잡이가 따라감). 키보드는 ← → · Home · End. 상자 자리(scrollLeft)는 화면 값 칸에 둔다. */
 function ScrollRegion(props: {
   screen: string
@@ -148,36 +148,6 @@ function ScrollRegion(props: {
   )
 }
 
-function boundaryWidth(column: number): number {
-  return Math.max(1, OUTER_PX - column * 0.16)
-}
-
-function boundary(column: number): CSSProperties {
-  return {
-    borderTopWidth: `${Number(boundaryWidth(column).toFixed(2))}px`,
-    borderTopStyle: 'solid',
-    borderTopColor: 'var(--capa-border-strong)',
-  }
-}
-
-/** 뼈대 머리 칸 — 글 없이 막대, 접근성 이름은 그 열 이름. */
-function skeletonHead(name: string): ReactNode {
-  return (
-    <th key={`s${name}`} scope="col" className="capa-skeleton-cell" data-skeleton="" aria-label={name}>
-      <span className="capa-skeleton-bar" />
-    </th>
-  )
-}
-
-/** 뼈대 값 칸 — 그 줄 묶음 경계선은 값 칸과 같게. */
-function skeletonCell(name: string, line: number | null): ReactNode {
-  return (
-    <td key={`s${name}`} className="capa-skeleton-cell" data-skeleton="" aria-hidden="true" style={line !== null ? boundary(line) : undefined}>
-      <span className="capa-skeleton-bar" />
-    </td>
-  )
-}
-
 export function WeekTable(props: {
   screen: string
   name: string
@@ -191,10 +161,6 @@ export function WeekTable(props: {
   const { table } = props
   const key = `${props.name}.scrollLeft`
 
-  const lefts = table.widths.reduce<number[]>((acc, _width, index) => {
-    acc.push(index === 0 ? 0 : (acc[index - 1] ?? 0) + (table.widths[index - 1] ?? 0))
-    return acc
-  }, [])
   const frozen = table.widths.reduce((sum, width) => sum + width, 0)
   // 다시 받는 동안(조회일 · 조회기간을 늘림) 새로 생길 주차 · 달 열 — 회색 뼈대로 먼저 세운다(있던 칸은 흐림 그대로 · 받으면 서버 열로).
   // 화면 조회일을 주면 그 범위로 판정해 앞쪽 새 열은 분류 칸 뒤 · 주차 앞, 뒤쪽은 끝에(리드 L21 D9).
@@ -206,84 +172,19 @@ export function WeekTable(props: {
   const skeleton = ranged
     ? ranged.after
     : [...newWeekColumns(names, period, fetching), ...newMonthColumns(names, period, fetching)].filter((name) => name > (names[names.length - 1] ?? ''))
-  const total = frozen + (table.weeks.length + before.length + skeleton.length) * WEEK_PX
-  const last = table.columns.length - 1
 
   return (
     <ScrollRegion screen={props.screen} holdKey={key} offset={frozen} label="주차별 데이터 가로 스크롤">
-      <table aria-label={props.label} style={{ width: total, minWidth: total }}>
-        <colgroup>
-          {table.widths.map((width, index) => (
-            <col key={table.columns[index]?.name ?? index} style={{ width }} />
-          ))}
-          {before.map((name) => (
-            <col key={`s${name}`} style={{ width: WEEK_PX }} />
-          ))}
-          {table.weeks.map((week) => (
-            <col key={week.name} style={{ width: WEEK_PX }} />
-          ))}
-          {skeleton.map((name) => (
-            <col key={`s${name}`} style={{ width: WEEK_PX }} />
-          ))}
-        </colgroup>
-        <thead className="capa-pagehead-row">
-          <tr>
-            {table.columns.map((column, index) => (
-              <th
-                key={column.name}
-                scope="col"
-                className="stc-week-frozen"
-                data-last={index === last || undefined}
-                style={{ left: lefts[index] }}
-              >
-                {column.label}
-              </th>
-            ))}
-            {before.map(skeletonHead)}
-            {table.weeks.map((week) => (
-              <th key={week.name} scope="col">
-                {week.label}
-              </th>
-            ))}
-            {skeleton.map(skeletonHead)}
-          </tr>
-        </thead>
-        <tbody>
-          {table.rows.map((row, rowIndex) => {
-            const odd = row.group % 2 === 1
-            const line = row.boundary
-            return (
-              <tr key={rowIndex} data-group={odd ? 'odd' : 'even'}>
-                {row.cells.map((cell, index) => {
-                  const style: CSSProperties =
-                    line !== null && index >= line ? { left: lefts[index], ...boundary(line) } : { left: lefts[index] }
-                  return (
-                    <th
-                      key={table.columns[index]?.name ?? index}
-                      scope="row"
-                      className="stc-week-frozen"
-                      data-last={index === last || undefined}
-                      style={style}
-                    >
-                      {cell}
-                    </th>
-                  )
-                })}
-                {before.map((name) => skeletonCell(name, line))}
-                {row.values.map((value, index) => (
-                  <td
-                    key={table.weeks[index]?.name ?? index}
-                    style={line !== null ? boundary(line) : undefined}
-                  >
-                    {value}
-                  </td>
-                ))}
-                {skeleton.map((name) => skeletonCell(name, line))}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <PeriodTable
+        look="stc"
+        screen={props.screen}
+        name={props.name}
+        label={props.label}
+        labels={table.columns.map((column, index) => ({ name: column.name, label: column.label, width: table.widths[index] ?? 0 }))}
+        periods={table.weeks}
+        skeleton={{ before, after: skeleton, label: (name) => name }}
+        rows={table.rows.map((row) => ({ names: row.cells.map((text) => ({ text })), values: row.values, group: row.group, bound: row.boundary }))}
+      />
     </ScrollRegion>
   )
 }

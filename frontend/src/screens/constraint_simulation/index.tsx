@@ -7,7 +7,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, getJson } from '../../api/client.ts'
 import type { AlertNote, Conditions as ShellConditions } from '../../api/types.ts'
-import { PlotlyFigure, useDocumentTheme, type ChartPress, type FigurePayload } from '../../charts/index.ts'
+import { useDocumentTheme, type ChartPress, type FigurePayload } from '../../charts/index.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -46,9 +46,10 @@ import {
 } from './widgets.tsx'
 import { useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
-import { HScrollbar } from '../../ui/HScrollbar.tsx'
 import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
-import { KpiCard, type KpiCompare, type KpiVerdict } from '../../ui/KpiCard.tsx'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
+import { MonthSheetFrame } from '../../ui/kit/MonthSheetFrame.tsx'
+import { KpiCard, type KpiCompare, type KpiVerdict } from '../../ui/kit/KpiCard.tsx'
 import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'constraint_simulation'
@@ -188,10 +189,10 @@ function useConstraintView(search: string, enabled: boolean) {
 /** 요약 칸 — 공용 KPI 칸 부품(개편 views-19). */
 function Metric(props: { item: Kpi }) {
   const { item } = props
-  return <KpiCard item={item} dataKey={item.key} className="cs-metric" labelClass="cs-metric-label" noteClass="cs-metric-note" help={<Help text={item.help} />} labelSpan />
+  return <KpiCard look="card" item={item} dataKey={item.key} className="cs-metric" labelClass="cs-metric-label" noteClass="cs-metric-note" help={<Help text={item.help} />} labelSpan />
 }
 
-function SheetCanvas(props: {
+export function SheetCanvas(props: {
   frame: SheetFrame
   labels: FigurePayload | null
   months: FigurePayload | null
@@ -201,29 +202,17 @@ function SheetCanvas(props: {
   const scroll = useRef<HTMLDivElement>(null)
   const width = frame.months.length * frame.month_width
   return (
-    <div
-      className="cs-sheet"
-      style={
-        {
-          '--cs-label-width': `${frame.label_width}px`,
-          '--cs-label-width-narrow': `${frame.narrow_label_width}px`,
-          '--cs-month-region': `${frame.visible_months * frame.month_width}px`,
-        } as React.CSSProperties
-      }
-    >
-      <div className="cs-sheet-labels">
-        <PlotlyFigure figure={props.labels} label={`${frame.title} 라벨`} />
-      </div>
-      <div className="cs-sheet-months">
-        {/* 위 손수 가로 막대(지금 horizontal_scrollbar — ui/HScrollbar), 달 칸 상자 자체 막대는 숨김. */}
-        <HScrollbar target={scroll} dataKey="constraint_sheet_scrollbar" />
-        <div className="cs-sheet-scroll" ref={scroll}>
-          <div style={{ width }}>
-            <PlotlyFigure figure={props.months} label={frame.title} onPress={props.onPress} />
-          </div>
-        </div>
-      </div>
-    </div>
+    <MonthSheetFrame
+      look="cs"
+      names={{ bar: 'constraint_sheet_scrollbar' }}
+      labelWidth={frame.label_width}
+      narrowLabelWidth={frame.narrow_label_width}
+      style={{ ['--cs-month-region' as string]: `${frame.visible_months * frame.month_width}px` }}
+      width={width}
+      scroller={scroll}
+      labels={<FigureFrame figure={props.labels} label={`${frame.title} 라벨`} />}
+      months={<FigureFrame figure={props.months} label={frame.title} onPress={props.onPress} />}
+    />
   )
 }
 
@@ -433,23 +422,26 @@ export default function ConstraintSimulation() {
         </section>
       ) : null}
       {chartFrame ? (
-        <Box name="constraint_sim_chart_card" title={chartFrame.title} help={chartFrame.help}>
-          <div className="cs-chart-scroll">
-            <div style={{ minWidth: chartFrame.min_width }}>
-              <PlotlyFigure figure={chart} label={chartFrame.title} onPress={pressMonth} />
-            </div>
-          </div>
-        </Box>
+        <FigureFrame
+          look="cs"
+          name="constraint_sim_chart_card"
+          title={chartFrame.title}
+          help={<Help text={chartFrame.help} />}
+          figure={chart}
+          label={chartFrame.title}
+          minWidth={chartFrame.min_width}
+          onPress={pressMonth}
+        />
       ) : null}
       {sheetFrame ? (
-        <Box name="constraint_sim_sheet_card" title={sheetFrame.title} help={sheetFrame.help}>
+        <FigureFrame look="cs" name="constraint_sim_sheet_card" title={sheetFrame.title} help={<Help text={sheetFrame.help} />}>
           <SheetCanvas
             frame={sheetFrame}
             labels={block<FigurePayload>(data, 'sheet.labels') ?? null}
             months={block<FigurePayload>(data, 'sheet.months') ?? null}
             onPress={pressMonth}
           />
-        </Box>
+        </FigureFrame>
       ) : null}
       {short ? <ShortMonths short={short} /> : null}
       {scheduleList ? (

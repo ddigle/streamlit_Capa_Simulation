@@ -11,7 +11,7 @@ import { activateLoaded, EDITS_KEY, needsDiscard, type ScenarioEditsState } from
 import { noticeAlert } from '../../api/scenarioMgmt.ts'
 import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions } from '../../api/types.ts'
-import { PlotlyFigure, type FigurePayload } from '../../charts/index.ts'
+import type { FigurePayload } from '../../charts/index.ts'
 import { settleAllSenders } from '../../grid/history/sender.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
@@ -50,6 +50,7 @@ import { RailFrame } from '../../ui/SectionRail.tsx'
 import { homeRail } from './rail.ts'
 import { SummaryNote, type SummarySpans } from './SummaryNote.tsx'
 import type { FoldBlock } from './BottleneckFold.tsx'
+import { FigureFrame } from '../../ui/kit/FigureFrame.tsx'
 import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 const TITLE = 'HOME'
@@ -341,14 +342,12 @@ export default function Home() {
       ) : null}
       {!error && dumbbellLabel ? (
         <Expander label={dumbbellLabel.items[0] ?? ''} name="home_plan_comparison" className="capa-home-compare">
-          {dumbbell ? (
-            <>
-              <PlotlyFigure figure={dumbbell} label={dumbbellLabel.items[0] ?? ''} />
-              <p className="capa-caption">{dumbbellLabel.caption}</p>
-            </>
-          ) : (
-            <p className="capa-caption">{dumbbellEmpty?.items[0]}</p>
-          )}
+          <FigureFrame
+            figure={dumbbell}
+            label={dumbbellLabel.items[0] ?? ''}
+            caption={<p className="capa-caption">{dumbbellLabel.caption}</p>}
+            empty={<p className="capa-caption">{dumbbellEmpty?.items[0]}</p>}
+          />
         </Expander>
       ) : null}
       <ProcessFilterDialog open={openDialog === 'process_filter'} source={source} view={view} />

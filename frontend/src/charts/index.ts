@@ -1,4 +1,4 @@
-// Purpose: 그림 바닥의 겉 — 화면은 여기서만 들인다.
+// Purpose: 그림 바닥의 겉 — 화면은 여기서만 들인다. 그림 그릇(PlotlyFigure · VegaFigure · SlotState)은 공용 그림 틀(ui/kit/FigureFrame)만 부른다.
 // 이 파일과 여기서 내보내는 모듈은 엔진(plotly.ts · vega.ts)을 정적으로 들이지 않는다
 // (엔진은 loader.ts · vegaLoader.ts 의 import() 로만 — 첫 화면 묶음에 싣지 않는다).
 export { PlotlyFigure, CHART_TEXT, type ChartDrawn, type ChartPress, type PlotlyFigureProps } from './PlotlyFigure.tsx'

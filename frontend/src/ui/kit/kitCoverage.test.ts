@@ -1,4 +1,4 @@
-// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 두고, 작은 부품(배지 · 칩 …)은 화면 정의 · 옛 겉 자리 · CSS 뿌리 · 손으로 지은 요소가 장부뿐이다(장부는 줄기만 한다 — 낡은 줄도 실패).
+// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 두고, 작은 부품(배지 · 칩 …) · 그림 틀 · 표는 화면 정의 · 옛 겉 자리 · CSS 뿌리 · 손으로 지은 요소가 장부뿐이다(장부는 줄기만 한다 — 낡은 줄도 실패).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -259,7 +259,7 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
   it('화면 CSS · 소스는 부품 클래스(kit-…)를 고르거나 달지 않고 부품 크기 값(--c-…)을 덮지 않는다(보드 답 D2-Q3 가 — 값 읽기는 남의 화면 섬 몫)', () => {
     const touching = [...files(/\.css$/), ...files(/\.tsx?$/)]
       .filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/'))
-      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|proc|badge|chip|toggle|exp|seg|radio|pill|tab)/m.test(code(name)))
+      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|proc|badge|chip|toggle|exp|seg|radio|pill|tab|kpi|verdict)/m.test(code(name)))
     expect(touching).toEqual([])
   })
 
@@ -271,14 +271,14 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
           .split(/[;{}]/)
           .map((part) => part.trim())
           // 창 폭 갈림(@media)은 부품 크기 값으로 적을 수 없다 — 값은 규격 문서(K5 좁은 창)에.
-          .filter((part) => /\d(?:px|rem)\b/.test(part) && !/^--c-[\w-]+\s*:/.test(part) && !part.startsWith('@media'))
+          .filter((part) => /\d(?:px|rem)\b/.test(part) && !/^--c-[\w-]+\s*:/.test(part) && !/^@(?:media|container)/.test(part))
           .map((part) => `${name}: ${part}`),
       )
     expect(loose).toEqual([])
   })
 })
 
-// ------------------------------------------------------------------ 작은 부품(K6 · K7 · K11 · K13)
+// ------------------------------------------------------------------ 작은 부품(K6 · K7 · K10 · K11 · K13)
 // N1 — 이름이 그 갈래인 화면 부품(Badge · Chip …)은 공용 부품을 부르는 얇은 감싸개(wrappers)뿐이고, 그 갈래가 아닌데 이름이 겹치는 것은 others 에
 // 까닭과 함께 적는다. looks 는 화면이 공용 부품을 옛 겉(look)으로 바로 부르는 자리다 — 겉을 걷을 때(규격 ④) 줄을 지우고, 새 자리는 look 없이 부른다.
 // N2 — css 는 그 갈래 이름(roots)으로 끝나는 화면 CSS 뿌리(지금 벌). 새 뿌리는 짓지 않는다(겉은 공용 부품 · 부품 토큰으로).
@@ -524,6 +524,35 @@ const SMALL: Record<string, Small> = {
     css: ['capa-page-tabs'],
     drawn: ['shell/PageTabs.tsx capa-page-tabs'],
   },
+  KpiCard: {
+    names: 'KpiCard|Metric|Kpi',
+    roots: 'metric|kpi',
+    wrappers: ['screens/constraint_simulation/index.tsx Metric', 'screens/standard_target_capa/views.tsx Metric', 'ui/stlike/stlike.tsx Metric'],
+    others: [],
+    looks: {
+      'screens/available_equipment_status/SummaryMore.tsx MoreResult': 'card',
+      'screens/required_shortening/progress.tsx ProgressSummaryView': 'shk · shk · shk',
+      'screens/required_shortening/qual.tsx Kpis': 'card',
+      'screens/static_capa/index.tsx ResultBox': 'card',
+    },
+    css: ['capa-metric', 'shk-kpi', 'stc-metric'],
+    // 공용 칸에 덧붙인 자리 이름.
+    drawn: ['screens/constraint_simulation/index.tsx cs-metric'],
+  },
+  VerdictMark: {
+    names: 'Verdict|VerdictMark',
+    roots: 'verdict|verdict-mark',
+    wrappers: [],
+    others: [],
+    looks: {
+      'screens/home/SummaryNote.tsx SummaryNote': 'metric',
+      'screens/home/SummaryNote.tsx TipBody': 'metric',
+      'ui/ValueBand.tsx ValueBand': 'band',
+    },
+    css: ['adm-list-verdict', 'capa-band-verdict', 'capa-band-verdict-mark', 'capa-metric-verdict', 'capa-metric-verdict-mark'],
+    // Admin 왼쪽 목록의 상태 점 + 낱말(확보율 판정이 아님).
+    drawn: ['screens/admin_area/AdminList.tsx adm-list-verdict'],
+  },
 }
 
 // N3 — 작은 부품이 맡은 요소 · 역할을 화면이 바로 적는 자리. 공용 부품 밖에 남은 것은 부품과 일이 다른 것뿐이다.
@@ -637,6 +666,10 @@ describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
     expect([...drawn].sort()).toEqual([...small.drawn].sort())
   })
 
+  it('판정 네모 「■」 은 공용 판정 글자만 그린다 — 화면이 네모를 손으로 세우지 않는다(UI-DAT-03)', () => {
+    expect(outside(/\.tsx?$/).filter((name) => code(name).includes('■'))).toEqual([])
+  })
+
   it.each(Object.entries(ELEMENTS))('%s 을 바로 적는 화면은 장부뿐이다(N3)', (_name, { pattern, sites }) => {
     expect(outside(/\.tsx$/).filter((name) => pattern.test(code(name)))).toEqual([...sites].sort())
   })
@@ -723,16 +756,13 @@ describe('갈라 쓰기 금지 그물 — 팝오버 · 메뉴', () => {
 })
 
 // ---------------------------------------------------------------- 표(K2 · K3)
-// N3 — <table> 을 그리는 자리와 그 수. 공용 표 둘(읽기 표 바닥 · 작은 표)에 서고, 남은 자리는 아래 장부뿐이다 — 새 표는 공용 표로 짓는다.
-const SHARED_TABLES: Record<string, number> = { 'ui/DataTable.tsx': 1, 'ui/kit/SmallTable.tsx': 1 }
+// N3 — <table> 을 그리는 자리와 그 수. 공용 표 셋(읽기 표 바닥 · 작은 표 · 달 · 주차 표)에 서고, 남은 자리는 아래 장부뿐이다 — 새 표는 공용 표로 짓는다.
+const SHARED_TABLES: Record<string, number> = { 'ui/DataTable.tsx': 1, 'ui/kit/PeriodTable.tsx': 1, 'ui/kit/SmallTable.tsx': 1 }
 const TABLES_LEFT: Record<string, number> = {
   // 큰 표 · 층 읽기 표 — 바닥 옮김 때(설비 마스터 · 층 사용 편집 · 층 읽기 표).
   'screens/available_equipment_status/MasterGrid.tsx': 1,
   'screens/space_status/FloorList.tsx': 1,
   'screens/space_status/FloorTable.tsx': 1,
-  // 달 · 주차 표 — 이름 칸 + 달 칸(읽기 표 month 변형 몫).
-  'screens/calculation_result/MonthTable.tsx': 2,
-  'screens/standard_target_capa/WeekTable.tsx': 1,
   // 칸에 치는 작은 표 · 한 줄 고르는 목록.
   'screens/required_shortening/qual.tsx': 1,
   'screens/scenario_management/RegisterTab.tsx': 1,
@@ -740,6 +770,14 @@ const TABLES_LEFT: Record<string, number> = {
   'grid/view/GridToolbar.tsx': 1,
   'ui/Markdown.tsx': 1,
 }
+// 달 · 주차 표의 옛 겉 자리 — 겉을 걷을 때(규격 ④) 줄을 지운다.
+const PERIOD_TABLES: Record<string, string> = {
+  'screens/calculation_result/MonthTable.tsx MonthTable': 'calc',
+  'screens/standard_target_capa/WeekTable.tsx WeekTable': 'stc',
+}
+// 손으로 지은 가로 막대 — 공용 막대와 동작이 달라 옮기지 않는다: HOME 은 손잡이 줄 오른쪽 끝에 달 넘기기 단추 자리를 비우고 키보드는 그 단추가 맡는다(막대에 Tab 이
+// 닿지 않음), 표준 목표는 화살표 걸음이 주차 칸 하나(공용 80px)이고 손잡이 길이에 붙은 이름 칸 폭도 센다.
+const BARS_LEFT = ['screens/home/HomeBoard.tsx', 'screens/standard_target_capa/WeekTable.tsx']
 
 describe('갈라 쓰기 금지 그물 — 표', () => {
   it('표에 올리면 뜨는 막대는 공용 표 도구 막대 하나다 — 화면 · 표가 막대 · 칸 판 · 찾기 칸을 손으로 짓지 않는다', () => {
@@ -758,8 +796,90 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
     expect(drawing).toEqual({ ...SHARED_TABLES, ...TABLES_LEFT })
   })
 
-  it('화면 CSS · 소스는 공용 작은 표 클래스(kit-table)를 달거나 고르지 않는다', () => {
-    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-table\b/.test(code(name)))
+  it('화면 CSS · 소스는 공용 작은 표 · 달 · 주차 표 클래스(kit-table · kit-period…)를 달거나 고르지 않는다', () => {
+    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-(?:table|period)\b/.test(code(name)))
+    expect(touching).toEqual([])
+  })
+
+  it('달 · 주차 표의 옛 겉은 장부의 자리에서만 부른다 — 새 달 표는 look 없이(규격 겉) 부른다', () => {
+    const looks: Record<string, string> = {}
+    for (const name of files(/\.tsx$/)) {
+      if (name.startsWith('ui/kit/')) continue
+      const body = code(name)
+      for (const { local } of kitImports(body, 'PeriodTable')) {
+        for (const { at, attrs } of openings(body, local)) {
+          const look = written(attrs, 'look')
+          if (look !== null) looks[`${name} ${definitionAt(body, at)}`] = look
+        }
+      }
+    }
+    expect(looks).toEqual(PERIOD_TABLES)
+  })
+
+  it('가로 막대는 공용 하나(ui/HScrollbar)다 — 손잡이를 손으로 짓는 자리는 장부뿐이다', () => {
+    const hand = files(/\.tsx$/).filter((name) => /scrollbar-thumb|role="scrollbar"/.test(code(name)))
+    expect(hand).toEqual(['ui/HScrollbar.tsx', ...BARS_LEFT].sort())
+  })
+})
+
+// ---------------------------------------------------------------- 그림(K4)
+// N6 — 화면이 그림을 부르는 창구는 공용 그림 틀(FigureFrame) 하나다. 그림 그릇(charts 의 PlotlyFigure · VegaFigure · SlotState)은 틀과 개발 견본만 부른다.
+const FIGURE_WINDOWS = ['ui/kit/FigureFrame.tsx']
+// 옛 겉 제목 줄(look)이 선 자리 — 겉을 걷을 때(규격 ④) 줄을 지운다.
+const FIGURE_LOOKS: Record<string, string> = {
+  'screens/constraint_simulation/index.tsx ConstraintSimulation': 'cs · cs',
+  'screens/load_conversion/ConversionTab.tsx ConversionTab': 'plan',
+}
+// 월 시트 틀 · 붙는 머리 줄의 옛 겉 자리.
+const SHEET_LOOKS: Record<string, string> = {
+  'screens/available_equipment_status/Gap.tsx SheetCanvas': 'gap',
+  'screens/constraint_simulation/index.tsx SheetCanvas': 'cs',
+  'screens/home/HomeBoard.tsx HomeBoard': 'home',
+  'screens/load_conversion/ConversionTab.tsx SplitTable': 'split',
+  'screens/process_capa_detail/Canvas.tsx Canvas': 'pcd · pcd',
+}
+// 틀 밖에서 라벨 칸 + 월 칸 격자를 쥔 자리 — HOME 판은 그림 여덟과 구획 제목 띠 · 겹층이 한 격자이고, 붙는 자리가 셋(손잡이 · 달 머리 · 구획 띠)이며 손잡이 줄 끝에 달
+// 넘기기 단추가 선다. 틀로 옮기면 굴림마다 판 전체가 다시 그려진다.
+const SHEETS_LEFT = ['screens/home/HomeBoard.tsx']
+// 공용 막대 대신 선 브라우저 막대 — Static 대비 일정(읽기 도구 · Tab 밖의 막대 — 공용 막대로 바꾸면 Tab 자리와 손잡이 꼴이 바뀐다).
+const NATIVE_BARS = ['screens/available_equipment_status/Gap.tsx']
+
+describe('갈라 쓰기 금지 그물 — 그림', () => {
+  const callers = (modules: string) => {
+    const looks: Record<string, string> = {}
+    for (const name of files(/\.tsx$/)) {
+      if (/^(?:ui\/kit|dev)\//.test(name)) continue
+      const body = code(name)
+      const held = kitImports(body, modules).flatMap(({ local }) => openings(body, local)).sort((a, b) => a.at - b.at)
+      for (const { at, attrs } of held) {
+        const look = written(attrs, 'look')
+        if (look === null) continue
+        const owner = `${name} ${definitionAt(body, at)}`
+        looks[owner] = looks[owner] ? `${looks[owner]} · ${look}` : look
+      }
+    }
+    return looks
+  }
+
+  it('화면이 그림을 부르는 창구는 공용 그림 틀 하나다 — 그림 그릇을 바로 부르는 화면이 없다(규격 N6)', () => {
+    const drawing = files(/\.tsx$/).filter((name) => !/^(?:charts|dev)\//.test(name) && /<(?:PlotlyFigure|VegaFigure|SlotState)[\s>]/.test(code(name)))
+    expect(drawing).toEqual(FIGURE_WINDOWS)
+  })
+
+  it('옛 겉 제목 줄 · 월 시트 틀은 장부의 자리에서만 부른다 — 새 그림은 look 없이(규격 겉) 부른다', () => {
+    expect(callers('FigureFrame')).toEqual(FIGURE_LOOKS)
+    expect(callers('MonthSheetFrame|SheetHead')).toEqual(SHEET_LOOKS)
+  })
+
+  it('라벨 칸 + 월 칸 격자를 손으로 짓는 자리와 공용 막대 대신 선 브라우저 막대는 장부뿐이다', () => {
+    const outside = files(/\.tsx$/).filter((name) => !/^(?:ui\/kit|dev)\//.test(name))
+    const panes = (name: string) => [...code(name).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`)/g)].flatMap((match) => (match[1] ?? match[2] ?? '').split(/\s+/))
+    expect(outside.filter((name) => panes(name).some((word) => /-(?:canvas-months|sheet-months|split-months|month-region|month-scroll)$/.test(word)))).toEqual(SHEETS_LEFT)
+    expect(outside.filter((name) => kitImports(code(name), 'MonthSheetFrame').some(({ local }) => openings(code(name), local).some(({ attrs }) => /(?:^|\s)bar=/.test(attrs))))).toEqual(NATIVE_BARS)
+  })
+
+  it('화면 CSS · 소스는 그림 틀 클래스(kit-figure… · kit-sheet…)를 달거나 고르지 않는다', () => {
+    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !/^(?:ui\/kit|dev)\//.test(name) && /\bkit-(?:figure|sheet)\b/.test(code(name)))
     expect(touching).toEqual([])
   })
 })

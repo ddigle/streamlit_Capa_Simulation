@@ -1,13 +1,13 @@
-// Purpose: 시험 — 공용 KPI 칸(개편 views-19 · views-21 · views-20): 화면 KPI 자리가 한 부품을 쓰고(.capa-metric JSX 사본 0), 판정 칸은 색과 함께 「■ 부족」 글자, 비교는 최대 셋 · 앞 달 ▲▼ 는 유불리 tone(판정 3색 아님), 꺾은선은 대체 글만 · 좁으면 꺾은선만 숨고, st.metric 꼴 자리는 그 꼴 그대로.
-import { cleanup, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+// Purpose: 시험 — 공용 KPI 칸(규격 K10): 화면 KPI 자리가 한 부품을 쓰고(.capa-metric JSX 사본 0), 판정 칸은 색과 함께 「■ 부족」 글자, 비교는 최대 셋 · 앞 달 ▲▼ 는 유불리 tone(판정 3색 아님), 꺾은선은 대체 글만 · 좁으면 꺾은선만 숨고, st.metric 꼴 자리는 그 꼴 그대로, 규격 겉은 단위 · 갈 곳 · 둘째 값 · 곁 자리를 싣고 왼쪽 색 띠가 없다.
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { KpiCard, Sparkline, type KpiData } from './KpiCard.tsx'
 
 afterEach(cleanup)
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
-const src = here.slice(0, here.lastIndexOf('/ui/'))
+const src = here.slice(0, here.lastIndexOf('/ui/kit/'))
 const CSS = fs.readFileSync(`${src}/styles/screens.css`, 'utf8')
 
 function rule(css: string, selector: string): Record<string, string> {
@@ -51,7 +51,7 @@ describe('공용 KPI 칸 — 화면 자리가 한 부품', () => {
   ]
   it.each(SITES)('%s 는 KpiCard 를 부르고 지표 칸 JSX 사본이 없다', (file) => {
     const source = fs.readFileSync(`${src}/${file}`, 'utf8')
-    expect(source).toMatch(/import \{[^}]*\bKpiCard\b[^}]*\} from '[./]+(ui\/)?KpiCard\.tsx'/)
+    expect(source).toMatch(/import \{[^}]*\bKpiCard\b[^}]*\} from '[./]+(?:ui\/)?kit\/KpiCard\.tsx'/)
     for (const name of ['capa-metric-label', 'capa-metric-value', 'stc-metric-label', 'stl-metric-label', 'shk-kpi-label']) {
       expect(source.includes(`className="${name}`)).toBe(false)
     }
@@ -61,7 +61,7 @@ describe('공용 KPI 칸 — 화면 자리가 한 부품', () => {
 
 describe('판정 칸 — 색과 함께 글자', () => {
   it('판정 글자는 「■ 부족」 — 네모는 꾸밈(aria-hidden), 낱말이 뜻을 나른다', () => {
-    const view = render(<KpiCard item={LOWEST} dataKey="kpi_0" />)
+    const view = render(<KpiCard look="card" item={LOWEST} dataKey="kpi_0" />)
     const verdict = view.container.querySelector('.capa-metric-verdict') as HTMLElement
     expect(verdict.dataset.verdict).toBe('shortage')
     expect(verdict.textContent).toBe('■부족')
@@ -74,7 +74,7 @@ describe('판정 칸 — 색과 함께 글자', () => {
   })
 
   it('판정이 없는 칸(건수 · 원인)은 값 + 회색 줄만 — 판정 글자 · 비교 줄 없음', () => {
-    const view = render(<KpiCard item={{ label: '미달 공정', value: '3개', tone: 'attention' }} />)
+    const view = render(<KpiCard look="card" item={{ label: '미달 공정', value: '3개', tone: 'attention' }} />)
     expect(view.container.querySelector('.capa-metric-verdict')).toBeNull()
     expect(view.container.querySelector('.capa-metric-compare')).toBeNull()
     expect(view.container.querySelector('.capa-metric-value')?.textContent).toBe('3개')
@@ -85,13 +85,13 @@ describe('판정 칸 — 색과 함께 글자', () => {
 describe('비교 셋 · 방향', () => {
   it('비교는 앞 달 · 확보 기준 · 경고 기준 셋까지(넷째는 그리지 않음)', () => {
     const item = { ...LOWEST, compare: [...(LOWEST.compare ?? []), { label: '넷째', value: '+1.0%' }] }
-    const view = render(<KpiCard item={item} />)
+    const view = render(<KpiCard look="card" item={item} />)
     const lines = [...view.container.querySelectorAll('.capa-metric-compare li')].map((li) => li.textContent)
     expect(lines).toEqual([`앞 달 대비 ▼ ${MINUS}7.5%`, `확보 기준 대비 ${MINUS}16.3%`, `경고 기준 대비 ${MINUS}6.2%`])
   })
 
   it('앞 달 대비는 ▲▼ · 부호 글이 남고(색 없이도 읽힘) tone 은 유불리 — 칠은 판정 3색 토큰을 쓰지 않음', () => {
-    const view = render(<KpiCard item={LOWEST} />)
+    const view = render(<KpiCard look="card" item={LOWEST} />)
     const delta = view.container.querySelector('.capa-delta[data-tone]') as HTMLElement
     expect(delta.dataset.tone).toBe('increase')
     expect(delta.textContent).toBe(`▼ ${MINUS}7.5%`)
@@ -105,7 +105,7 @@ describe('비교 셋 · 방향', () => {
 
 describe('뒤 옅은 꺾은선', () => {
   it('꺾은선은 모양만 — 값 글자 · 풍선 · title 없이 대체 글(role=img)', () => {
-    const view = render(<KpiCard item={LOWEST} />)
+    const view = render(<KpiCard look="card" item={LOWEST} />)
     const svg = view.container.querySelector('svg.capa-metric-spark') as SVGElement
     expect(svg.getAttribute('role')).toBe('img')
     expect(svg.getAttribute('aria-label')).toBe('26.01–26.03 달별 확보율 꺾은선')
@@ -154,5 +154,52 @@ describe('st.metric 꼴 자리 — 같은 부품 · 꼴 그대로', () => {
     const root = view.container.firstElementChild as HTMLElement
     expect(root.className).toBe('stc-metric')
     expect(root.dataset.testid).toBe('stc-metric')
+  })
+})
+
+describe('규격 겉', () => {
+  const KIT = fs.readFileSync(`${src}/ui/kit/kpiCard.css`, 'utf8')
+
+  it('이름(조건 글) · 값 · 단위 · 판정 네모 · 회색 줄이 차례로 서고, 큰 값은 갈 곳을 여는 링크다', () => {
+    const open = vi.fn<() => void>()
+    const view = render(
+      <KpiCard
+        dataKey="kpi_demo"
+        item={{ label: '부족 호기', aside: '(목표 110%)', value: '1,240', unit: '대', tone: 'critical', verdict: { text: '부족', tone: 'shortage' }, notes: ['26.12', '27.01'] }}
+        link={{ href: '/process_capa_detail', onOpen: open }}
+      />,
+    )
+    const card = view.container.querySelector('[data-key=kpi_demo]') as HTMLElement
+    expect([...card.children].map((child) => [child.className, child.textContent])).toEqual([
+      ['kit-kpi-label', '부족 호기 (목표 110%)'],
+      ['kit-kpi-value', '1,240대■부족'],
+      ['kit-kpi-note', '26.12'],
+      ['kit-kpi-note', '27.01'],
+    ])
+    const link = view.getByRole('link', { name: '부족 호기 1,240대 열기' })
+    expect(link.getAttribute('href')).toBe('/process_capa_detail')
+    // 새 탭으로 여는 누름(Ctrl)은 브라우저 몫, 보통 누름은 앱 안에서 연다.
+    fireEvent.click(link, { ctrlKey: true })
+    expect(open).not.toHaveBeenCalled()
+    fireEvent.click(link)
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('둘째 값은 같은 칸에 이어 서고, 곁 자리를 주면 이름 · 값(둘째 값까지)이 한 묶음으로 왼쪽에 선다', () => {
+    const view = render(<KpiCard item={{ label: '호기 변동', value: <b>개선 2</b> }} more={[{ label: '신규 투자', value: '6', unit: '대' }]} beside={<i>막대</i>} />)
+    const card = view.container.firstElementChild as HTMLElement
+    expect([...card.children].map((child) => [child.className, child.textContent])).toEqual([
+      ['kit-kpi-figure', '호기 변동개선 2신규 투자6대'],
+      ['', '막대'],
+    ])
+    expect([...(card.firstElementChild?.children ?? [])].map((child) => child.className)).toEqual(['kit-kpi-label', 'kit-kpi-line', 'kit-kpi-label', 'kit-kpi-value'])
+  })
+
+  it('왼쪽 상태색 띠가 없고 판정 색은 네모에만 선다 — 큰 값 · 회색 줄은 글 색', () => {
+    const colored = [...KIT.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((match) => /--t-status-/.test(match[2] ?? '')).map((match) => (match[1] ?? '').trim())
+    expect(colored.every((selector) => selector.endsWith('.kit-verdict-mark'))).toBe(true)
+    expect(KIT).not.toContain('data-tone')
+    expect(rule(KIT, '.kit-kpi').color).toBe('var(--t-text)')
+    expect(rule(KIT, '.kit-kpi')['box-shadow']).toBeUndefined()
   })
 })

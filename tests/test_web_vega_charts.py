@@ -367,11 +367,12 @@ def _embed_call(payload: dict[str, Any]) -> dict[str, Any]:
     return dict(json.loads(json.dumps(call)))
 
 
-# 어둠에서 일부러 다른 설정 잎 — 범주 색 차례와 글자 크기(iX 값 — 값은 `test_web_figure_look`). 그림
-# 제목 글자 크기는 두 값이 같다(14).
+# 어둠에서 일부러 다른 설정 잎 — 범주 색 차례 · 글자 크기 · 그림 바탕(iX 값 — 값은
+# `test_web_figure_look`). 그림 제목 글자 크기는 두 값이 같다(14).
 IX_LEAVES = (
     "config.axis.labelFontSize",
     "config.axis.titleFontSize",
+    "config.background",
     "config.header.labelFontSize",
     "config.legend.labelFontSize",
     "config.legend.titleFontSize",

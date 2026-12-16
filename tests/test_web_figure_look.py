@@ -4,8 +4,8 @@
 
 - 그림 창구 둘(`api/figures` · `api/vega_charts`)의 소스에는 글자 크기 · 글꼴 낱값이 없다.
 - 표의 값 하나를 바꾸면 Plotly 견본과 Vega 설정이 함께 바뀐다.
-- 밝음은 지금 앱 겉 그대로이고, 어둠은 막대 · 선 색 차례와 글자 크기만 iX 원천 값이다(바탕 · 격자 ·
-  글자색 · 판정 색은 그대로).
+- 밝음은 지금 앱 겉 그대로이고, 어둠은 막대 · 선 색 차례와 글자 크기, 그림 바탕만 iX 원천 값이다
+  (격자 · 글자색 · 판정 색 · 칸 면은 그대로). 어둠 그림 바탕은 화면 바탕과 한 색이다.
 """
 
 from __future__ import annotations
@@ -80,10 +80,16 @@ def test_light_is_the_current_look_and_dark_moves_only_the_series_order_and_size
     small = source["base"]["--t-type-small-size"]
     assert f"{dark.tick_size}px" == f"{dark.label_size}px" == small
     assert f"{dark.title_size}px" == source["base"]["--t-type-body-size"]
-    # 나머지(글꼴 · 바탕 · 격자 · 글자색 · 연속 · 발산 · 증감)는 지금 앱 겉 그대로다.
+    # 그림 바탕 = 화면 바탕(테마 층이 잇는 --capa-surface-page · --capa-surface 의 원천).
+    assert dark.colors.background == source["dark"]["--t-bg"] == source["dark"]["--t-layer-1"]
+    # 나머지(글꼴 · 격자 · 글자색 · 연속 · 발산 · 증감)는 지금 앱 겉 그대로다.
     assert dataclasses.replace(
         dark,
-        colors=dataclasses.replace(dark.colors, categorical=now.colors.categorical),
+        colors=dataclasses.replace(
+            dark.colors,
+            categorical=now.colors.categorical,
+            background=now.colors.background,
+        ),
         tick_size=now.tick_size,
         label_size=now.label_size,
         title_size=now.title_size,
@@ -139,6 +145,76 @@ def test_dark_swaps_only_series_colours_and_light_stays_as_built() -> None:
     assert payload["data"][2:] == built["data"][2:]
     for part in ("shapes", "xaxis", "yaxis"):
         assert payload["layout"].get(part) == built["layout"].get(part)
+
+
+def _ground_places(payload: dict[str, Any], color: str) -> set[str]:
+    return _series_places(payload, {color.lower()})
+
+
+def test_dark_figure_ground_is_the_page_ground_everywhere_it_was_written() -> None:
+    """그림 함수가 바로 적은 바탕(종이 · 축 면 · 구획 줄 면 · 꼬리표 바탕 · 조각 사이 틈)이 어둠에서
+    함께 바뀐다. 칸 면처럼 바탕과 다른 면과, 바탕과 값이 같은 글자색(강조 칠 위 글)은 그대로다."""
+    import streamlit.elements.plotly_chart  # noqa: F401 — 「streamlit」 견본을 깐다
+
+    def build() -> go.Figure:
+        figure = go.Figure(
+            [
+                go.Bar(x=[1], y=[1], marker={"line": {"color": tokens.CHART_CANVAS, "width": 1}}),
+                go.Scatter(x=[1], y=[1], mode="text", textfont={"color": tokens.ACCENT_TEXT}),
+            ]
+        )
+        figure.add_shape(type="rect", fillcolor=tokens.CHART_CANVAS)
+        figure.add_shape(type="rect", fillcolor=tokens.SURFACE)
+        figure.add_annotation(
+            x=1, y=1, text="글", bgcolor=tokens.CHART_CANVAS, font={"color": tokens.ACCENT_TEXT}
+        )
+        figure.update_layout(paper_bgcolor=tokens.CHART_CANVAS, plot_bgcolor=tokens.CHART_CANVAS)
+        return figure
+
+    old = str(tokens.palette_value("dark", "CHART_CANVAS"))
+    new = figure_look.figure_look("dark").colors.background
+    text = {"/data/#/textfont/color", "/layout/annotations/#/font/color"}
+    ground = {
+        "/data/#/marker/line/color",
+        "/layout/shapes/#/fillcolor",
+        "/layout/annotations/#/bgcolor",
+        "/layout/paper_bgcolor",
+        "/layout/plot_bgcolor",
+    }
+    figure = figures.build_in_mode("dark", build)
+    # 어둠에서 바탕과 강조 칠 위 글자색은 값이 같다 — 그래서 색이 아니라 자리로 가린다.
+    assert old == tokens.palette_value("dark", "ACCENT_TEXT")
+    assert _ground_places(figures.spec_of(figure), old) == ground | text
+    payload = figures.figure_payload(figure, mode="dark", config={})
+    assert _ground_places(payload, old) == text
+    assert _ground_places(payload, new) == ground
+    assert payload["layout"]["shapes"][1]["fillcolor"] == tokens.palette_value("dark", "SURFACE")
+    assert payload["layout"]["template"]["layout"]["paper_bgcolor"] == new
+    assert vega_charts.FIGURE_VEGA_CONFIG["dark"]["background"] == new
+
+    light = figures.build_in_mode("light", build)
+    built, payload = figures.spec_of(light), figures.figure_payload(light, mode="light", config={})
+    for part in ("paper_bgcolor", "plot_bgcolor", "shapes", "annotations"):
+        assert payload["layout"][part] == built["layout"][part]
+
+
+def test_the_figure_ground_is_not_shared_with_other_surfaces() -> None:
+    """바탕으로 바꾸는 색은 칸 면 · 머리 면 · 과거 면 같은 다른 면과 값이 겹치지 않는다."""
+    (ground,) = figure_look.ground_colors("dark")
+    assert figure_look.ground_colors("light") == {}
+    for name in (
+        "SURFACE",
+        "SURFACE_SUBTLE",
+        "SURFACE_CLASSIFICATION",
+        "SURFACE_CLASSIFICATION_GROUP",
+        "SURFACE_YEAR_TOTAL",
+        "SURFACE_PAST",
+        "HEADER_BACKGROUND",
+        "BAR_TRACK",
+        "BORDER",
+        "TEXT",
+    ):
+        assert str(tokens.palette_value("dark", name)).lower() != ground, name
 
 
 def _constraint_chart() -> go.Figure:

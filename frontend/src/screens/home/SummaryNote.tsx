@@ -9,7 +9,7 @@ import { flushSync } from 'react-dom'
 import { writeScreenValue } from '../../state/screenValues.ts'
 import { useTip, TipBubble } from '../../ui/Tip.tsx'
 import { landing, type RailItem } from '../../ui/SectionRail.tsx'
-import { VerdictMark } from '../../ui/VerdictMark.tsx'
+import { VerdictMark } from '../../ui/kit/VerdictMark.tsx'
 import { BN_UNFOLD, type FoldBlock } from './BottleneckFold.tsx'
 import { SCREEN } from './types.ts'
 import './summary.css'
@@ -107,7 +107,7 @@ function TipBody(props: { item: SummaryLinkSpan }) {
       {parts.map((part, at) => (
         <Fragment key={at}>
           {at ? ' · ' : null}
-          {part.tone ? <VerdictMark tone={part.tone} text={part.text} /> : part.text}
+          {part.tone ? <VerdictMark look="metric" tone={part.tone} text={part.text} /> : part.text}
         </Fragment>
       ))}
     </>
@@ -162,7 +162,7 @@ export function SummaryNote(props: {
         <SummaryLink key={item.start} item={item as SummaryLinkSpan} text={text} rail={props.rail} monthWidth={props.monthWidth} fold={props.fold} />,
       )
     } else if (item.kind === 'verdict') {
-      parts.push(<VerdictMark key={item.start} tone={(item as SummaryVerdictSpan).tone} text={text} />)
+      parts.push(<VerdictMark look="metric" key={item.start} tone={(item as SummaryVerdictSpan).tone} text={text} />)
     } else if (item.kind === 'bold') {
       parts.push(<strong key={item.start}>{text}</strong>)
     } else {

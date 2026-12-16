@@ -35,13 +35,13 @@
 | ⑤ 옛 것 지움 | 옛 부품 · CSS 뿌리 · 옛 모음 | 없음 |
 | ⑥ 그물 조임 | 장부 0 · 들이기 금지 | 없음 |
 
-남은 차례: 그림 틀 · KPI → 옛 겉 걷기 → (따로) 큰 표 바닥 옮김.
+남은 차례: 옛 겉 걷기 → (따로) 큰 표 바닥 옮김.
 
 | 갈래(하위 문서) | 부품(`ui/kit/`) | 지금 단계 |
 |---|---|---|
 | [K1 팝업 · 확인창 · 붙여넣기 창](kit/k01-dialog.md) | `Dialog` · `ConfirmDialog` · `PasteWindow` | ② · ③ 끝 · 확인창은 ④ 까지 |
-| [K2 편집 표](kit/k02-edit-grid.md) · [K3 읽기 표](kit/k03-data-table.md) | `TableTools` · `ColumnPicker` · `SmallTable` | ③ 막대 · 작은 표 끝 |
-| [K4 그림 틀](kit/k04-figure-frame.md) · [K10 KPI 칸](kit/k10-kpi-card.md) | 견본 짜임(`dev/kitSpecimen.css`) | ① 초안 · K4 는 겉 값 한 곳(서버) |
+| [K2 편집 표](kit/k02-edit-grid.md) · [K3 읽기 표](kit/k03-data-table.md) | `TableTools` · `ColumnPicker` · `SmallTable` · `PeriodTable` | ③ 작은 표 · 달 표 끝 |
+| [K4 그림 틀](kit/k04-figure-frame.md) · [K10 KPI 칸](kit/k10-kpi-card.md) | `FigureFrame` · `MonthSheetFrame` · `KpiCard` | ③ 끝 |
 | [K5 단추 · 작업 줄 · 저장 줄](kit/k05-button.md) | `Button` · `ActionBar` | ② 끝 · 단추 부품 열다섯 ③ 끝 |
 | [K6 고르기 · 입력 칸](kit/k06-fields.md) | `Segmented` · `Radio` · `Pills` · `Toggle` · `ProcessPicker` | 고르기 ③ 끝 · 공정 판 ④ 끝 · 입력 칸 ① |
 | [K7 탭](kit/k07-tabs.md) | `Tabs` | ④ 끝 |
@@ -73,7 +73,7 @@
 | N3 | 원소 자리 — `<dialog>` · `<table>` · `<details>` · 탭 · 라디오 · 밀이 단추 · 붙여넣기 손잡이는 공용 부품 + 장부, 브라우저 확인 창 없음 | 같은 곳 · `ui/modalCoverage.test.ts` | 걸림 |
 | N4 | 낱값 치수 — 공용 부품 CSS 는 부품 크기 값(`--c-*`) 밖 px · rem 낱값 금지 | 같은 곳 | 걸림 |
 | N5 | 들이기 — 옮김이 끝난 옛 모음을 다시 들이지 못함 | — | ⑥ 때 |
-| N6 | 그림 — 새 화면 그림 창구 · 견본 하나 | — | K4 때 |
+| N6 | 그림 — 화면의 그림 창구는 그림 틀 하나 | 같은 곳 | 걸림 |
 | N7 | 규격 시험 — 부품마다 변형 · 토큰 이름 · 키보드 · 접근성 이름 | `ui/kit/*.test.tsx` | 지은 갈래 |
 | N8 | 견본 — 모든 부품 · 변형을 그림, 바탕 토큰 범위 · 이름 벌 | `tests/test_frontend_kit_tokens.py` · `dev/KitDevPage.test.tsx` | 걸림 |
 

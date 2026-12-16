@@ -6,9 +6,12 @@
 글꼴 · 글자 크기 · 글자색 · 격자색 · 범주 색 차례는 여기 표 하나(`FigureLook`)에서 읽는다. 그림
 창구(`api/figures` · `api/vega_charts`)는 값을 적지 않고 `plotly_layout` · `vega_config` 를 부른다.
 
-- 밝음은 지금 앱 겉 그대로(`streamlit_look`), 어둠은 그 위에 **막대 · 선 색 차례와 글자 크기만** iX
-  값으로 바꾼다(`figure_look` — 값은 생성물 `gen/figure_ix.json`, 원천은 공통 부품 바탕 토큰).
-  바탕 · 격자 · 글자색과 판정 색은 두 테마 모두 그대로다.
+- 밝음은 지금 앱 겉 그대로(`streamlit_look`), 어둠은 그 위에 **막대 · 선 색 차례와 글자 크기, 그림
+  바탕만** iX 값으로 바꾼다(`figure_look` — 값은 생성물 `gen/figure_ix.json`, 원천은 공통 부품 바탕
+  토큰). 격자 · 글자색 · 판정 색은 두 테마 모두 그대로다.
+- 그림 바탕은 화면 바탕과 한 색이라 어둠에서 그림 자리가 네모로 비치지 않는다. 그림 함수가 바로
+  적은 바탕(종이 · 축 면 · 시트 구획 줄 면 · 꼬리표 바탕 · 조각 사이 틈)도 같은 색으로 바꾼다
+  (`ground_colors` — 칸 면 · 머리 면 · 과거 면처럼 바탕과 다른 면과 글자색은 아니다).
 - 그림 함수가 trace(막대 · 점 · 선 · 테두리)와 주석 글 조각에 바로 적은 계열 색(강조 계열 ·
   표준 · 실효 · 실적)도 어둠에서는 같은 색 차례의 자리로 바꾼다(`series_colors`). 막대처럼 넓은
   면의 강조 계열은 같은 계열의 한 단 어두운 색이다(`face_colors`). 뜻이 정해진
@@ -115,7 +118,7 @@ def streamlit_look(mode: Mode) -> FigureLook:
 
 @cache
 def figure_look(mode: Mode) -> FigureLook:
-    """새 화면 그림이 읽는 겉 — 밝음은 지금 앱 겉, 어둠은 색 차례 · 글자 크기만 iX."""
+    """새 화면 그림이 읽는 겉 — 밝음은 지금 앱 겉, 어둠은 색 차례 · 바탕 · 글자 크기만 iX."""
     look = streamlit_look(mode)
     if mode == "light":
         return look
@@ -124,7 +127,7 @@ def figure_look(mode: Mode) -> FigureLook:
     slots = tuple(colors[index % len(colors)] for index in range(CATEGORY_SLOTS))
     return replace(
         look,
-        colors=replace(look.colors, categorical=slots),
+        colors=replace(look.colors, categorical=slots, background=held["background"]),
         tick_size=held["tick_size"],
         label_size=held["label_size"],
         title_size=held["title_size"],
@@ -163,6 +166,18 @@ def face_colors(mode: Mode) -> Mapping[str, str]:
     return {**colors, next(iter(colors)): str(held["face"])}
 
 
+@cache
+def ground_colors(mode: Mode) -> Mapping[str, str]:
+    """그림에 바로 적힌 그림 바탕 색(소문자) → 이 테마의 바탕 색. 밝음은 빈 표(그대로 둔다).
+    어둠에서는 강조 칠 위 글자색(`ACCENT_TEXT`)도 값이 같으므로 글자색 자리에는 쓰지 않는다."""
+    if mode == "light":
+        return {}
+    from capa_simulation.design import tokens
+
+    ground = str(tokens.palette_value(mode, "CHART_CANVAS")).lower()
+    return {ground: figure_look(mode).colors.background}
+
+
 def _swap(value: Any, colors: Mapping[str, str]) -> Any:
     if isinstance(value, str):
         return colors.get(value.lower(), value)
@@ -173,8 +188,8 @@ def _swap(value: Any, colors: Mapping[str, str]) -> Any:
 
 def recolor_traces(traces: list[dict[str, Any]], mode: Mode) -> list[dict[str, Any]]:
     """Plotly trace 의 막대 · 점 · 선 색(`marker.color` · `line.color`)과 점 · 막대 테두리 색
-    (`marker.line.color` — 선 색 테두리로 점을 가르는 그림)만 계열 색 표로 바꾼다. 막대는 넓은 면의
-    표(`face_colors`)를 읽는다."""
+    (`marker.line.color` — 선 색 테두리로 점을 가르거나 바탕 색으로 조각 사이를 트는 그림)만 계열
+    색 · 바탕 색 표로 바꾼다. 막대는 넓은 면의 표(`face_colors`)를 읽는다."""
     if not series_colors(mode):
         return traces
 
@@ -189,7 +204,8 @@ def recolor_traces(traces: list[dict[str, Any]], mode: Mode) -> list[dict[str, A
         return made
 
     def table(trace: Mapping[str, Any]) -> Mapping[str, str]:
-        return face_colors(mode) if trace.get("type") in FACE_TRACES else series_colors(mode)
+        series = face_colors(mode) if trace.get("type") in FACE_TRACES else series_colors(mode)
+        return {**series, **ground_colors(mode)}
 
     return [
         {
@@ -198,6 +214,33 @@ def recolor_traces(traces: list[dict[str, Any]], mode: Mode) -> list[dict[str, A
         }
         for trace in traces
     ]
+
+
+def recolor_ground(layout: dict[str, Any], mode: Mode) -> dict[str, Any]:
+    """Plotly 그림 layout 에 바로 적힌 바탕 색만 이 테마의 바탕으로 — 종이 · 축 면, 도형 면(시트
+    구획 줄), 주석 바탕(꼬리표). 글자색 · 선 · 다른 면은 그대로다."""
+    colors = ground_colors(mode)
+    if not colors:
+        return layout
+
+    def painted(items: Any, key: str) -> Any:
+        if not isinstance(items, list):
+            return items
+        return [
+            {**item, key: _swap(item[key], colors)}
+            if isinstance(item, dict) and key in item
+            else item
+            for item in items
+        ]
+
+    made = {
+        key: _swap(value, colors) if key in ("paper_bgcolor", "plot_bgcolor") else value
+        for key, value in layout.items()
+    }
+    for part, key in (("shapes", "fillcolor"), ("annotations", "bgcolor")):
+        if part in made:
+            made[part] = painted(made[part], key)
+    return made
 
 
 # 주석 글 안의 색 지시(`<span style="…color:#rrggbb…">`) — 바탕색(`background-color`)은 아니다.
