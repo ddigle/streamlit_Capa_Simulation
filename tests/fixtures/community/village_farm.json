@@ -1,0 +1,44 @@
+{
+  "about": "밭 규칙(frontend/village/rules/farm.js) 벡터. 밭은 12×7=84칸이고 칸 하나는 정수(1 갈림 · 2 물 · 4~12 작물+1 · 16~112 자란 단계)다. cells 는 0 이 아닌 칸만 [칸 번호, 값] 으로 적는다. code 는 칸마다 B64 두 글자(168자).",
+  "limits": {"FW":12,"FH":7,"FN":84,"days":[3,4,5]},
+  "tile": [
+    {"why":"빈 땅","till":0,"wet":0,"crop":-1,"stage":0,"want":{"v":0,"till":0,"wet":0,"crop":-1,"stage":0,"ripe":false}},
+    {"why":"갈기만 함","till":1,"wet":0,"crop":-1,"stage":0,"want":{"v":1,"till":1,"wet":0,"crop":-1,"stage":0,"ripe":false}},
+    {"why":"갈고 물 줌","till":1,"wet":1,"crop":-1,"stage":0,"want":{"v":3,"till":1,"wet":1,"crop":-1,"stage":0,"ripe":false}},
+    {"why":"무 다 자람(3일)","till":1,"wet":0,"crop":0,"stage":3,"want":{"v":53,"till":1,"wet":0,"crop":0,"stage":3,"ripe":true}},
+    {"why":"딸기 2일 · 물","till":1,"wet":1,"crop":1,"stage":2,"want":{"v":43,"till":1,"wet":1,"crop":1,"stage":2,"ripe":false}},
+    {"why":"딸기 다 자람(4일)","till":1,"wet":1,"crop":1,"stage":4,"want":{"v":75,"till":1,"wet":1,"crop":1,"stage":4,"ripe":true}},
+    {"why":"해바라기 다 자람(5일)","till":1,"wet":0,"crop":2,"stage":5,"want":{"v":93,"till":1,"wet":0,"crop":2,"stage":5,"ripe":true}},
+    {"why":"값 가장 큼(127) — 풀기는 단계가 날 수를 넘어 거절","till":1,"wet":1,"crop":2,"stage":7,"want":{"v":127,"till":1,"wet":1,"crop":2,"stage":7,"ripe":true}},
+    {"why":"갈지 않은 땅에 물 비트","till":0,"wet":1,"crop":-1,"stage":0,"want":{"v":2,"till":0,"wet":1,"crop":-1,"stage":0,"ripe":false}},
+    {"why":"작물 없이 단계만 — 풀기가 받아 줌","till":1,"wet":0,"crop":-1,"stage":7,"want":{"v":113,"till":1,"wet":0,"crop":-1,"stage":7,"ripe":false}}
+  ],
+  "encode": [
+    {"why":"빈 밭 — A 168자","cells":[],"want":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+    {"why":"새 사람의 기본 밭(defaultFarm 의 칸)","cells":[[13,53],[14,53],[15,53],[16,53],[18,1],[19,1],[20,1],[21,1],[37,43],[38,43],[39,43],[40,75],[42,3],[43,3],[44,3],[61,29],[62,29]],"want":"AAAAAAAAAAAAAAAAAAAAAAAAAAA1A1A1A1AAABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArArArBLAAADADADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"},
+    {"why":"첫 칸 · 끝 칸에 값 가장 큼(127)","cells":[[0,127],[83,127]],"want":"B_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB_"},
+    {"why":"꽉 찬 밭 — 84칸 모두 해바라기 다 자람 · 물","cells":[[0,95],[1,95],[2,95],[3,95],[4,95],[5,95],[6,95],[7,95],[8,95],[9,95],[10,95],[11,95],[12,95],[13,95],[14,95],[15,95],[16,95],[17,95],[18,95],[19,95],[20,95],[21,95],[22,95],[23,95],[24,95],[25,95],[26,95],[27,95],[28,95],[29,95],[30,95],[31,95],[32,95],[33,95],[34,95],[35,95],[36,95],[37,95],[38,95],[39,95],[40,95],[41,95],[42,95],[43,95],[44,95],[45,95],[46,95],[47,95],[48,95],[49,95],[50,95],[51,95],[52,95],[53,95],[54,95],[55,95],[56,95],[57,95],[58,95],[59,95],[60,95],[61,95],[62,95],[63,95],[64,95],[65,95],[66,95],[67,95],[68,95],[69,95],[70,95],[71,95],[72,95],[73,95],[74,95],[75,95],[76,95],[77,95],[78,95],[79,95],[80,95],[81,95],[82,95],[83,95]],"want":"BfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBfBf"}
+  ],
+  "decode": [
+    {"why":"기본 밭 부호","code":"AAAAAAAAAAAAAAAAAAAAAAAAAAA1A1A1A1AAABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArArArBLAAADADADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":[[13,53],[14,53],[15,53],[16,53],[18,1],[19,1],[20,1],[21,1],[37,43],[38,43],[39,43],[40,75],[42,3],[43,3],[44,3],[61,29],[62,29]]},
+    {"why":"빈 밭","code":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":[]},
+    {"why":"단계가 날 수와 같으면 받음(무 3일)","code":"AAAAAAAAAAA1AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":[[5,53]]},
+    {"why":"작물 없이 단계만 있는 칸은 받음","code":"AAAAAAAAAABxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":[[5,113]]},
+    {"why":"한 글자 모자람","code":"AAAAAAAAAAAAAAAAAAAAAAAAAA1A1A1A1AAABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArArArBLAAADADADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":null},
+    {"why":"한 글자 넘침","code":"AAAAAAAAAAAAAAAAAAAAAAAAAAA1A1A1A1AAABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArArArBLAAADADADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":null},
+    {"why":"빈 글","code":"","want":null},
+    {"why":"글이 아님(수)","code":168,"want":null},
+    {"why":"글이 아님(null)","code":null,"want":null},
+    {"why":"B64 밖 글자","code":"AAAAAAA!AAAAAAAAAAAAAAAAAAA1A1A1A1AAABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArArArBLAAADADADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":null},
+    {"why":"값이 127 을 넘음(128)","code":"AAAAAACAAAAAAAAAAAAAAAAAAAA1A1A1A1AAABABABABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArArArBLAAADADADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":null},
+    {"why":"단계가 날 수를 넘음(무 4일)","code":"AAAAAAAAAABFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","want":null},
+    {"why":"단계가 날 수를 넘음(해바라기 7일 — 값 127)","code":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB_","want":null}
+  ],
+  "grow": [
+    {"why":"기본 밭 · 맑음 — 물 준 칸만 하루 자라고 물이 마름","cells":[[13,53],[14,53],[15,53],[16,53],[18,1],[19,1],[20,1],[21,1],[37,43],[38,43],[39,43],[40,75],[42,3],[43,3],[44,3],[61,29],[62,29]],"rainy":false,"want":{"grown":3,"cells":[[13,53],[14,53],[15,53],[16,53],[18,1],[19,1],[20,1],[21,1],[37,57],[38,57],[39,57],[40,73],[42,1],[43,1],[44,1],[61,29],[62,29]]}},
+    {"why":"기본 밭 · 비 — 물 없어도 자람","cells":[[13,53],[14,53],[15,53],[16,53],[18,1],[19,1],[20,1],[21,1],[37,43],[38,43],[39,43],[40,75],[42,3],[43,3],[44,3],[61,29],[62,29]],"rainy":true,"want":{"grown":5,"cells":[[13,53],[14,53],[15,53],[16,53],[18,1],[19,1],[20,1],[21,1],[37,57],[38,57],[39,57],[40,73],[42,1],[43,1],[44,1],[61,45],[62,45]]}},
+    {"why":"다 자란 칸은 더 자라지 않고 물만 마름","cells":[[0,55],[1,75]],"rainy":false,"want":{"grown":0,"cells":[[0,53],[1,73]]}},
+    {"why":"갈지 않은 칸은 건드리지 않음(물 비트 그대로)","cells":[[0,2],[1,42]],"rainy":true,"want":{"grown":0,"cells":[[0,2],[1,42]]}},
+    {"why":"작물 없는 갈린 칸은 물만 마름","cells":[[0,3]],"rainy":true,"want":{"grown":0,"cells":[[0,1]]}}
+  ]
+}

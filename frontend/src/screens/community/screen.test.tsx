@@ -65,9 +65,16 @@ function deps(sockets: FakeSocket[]): Partial<TransportDeps> {
   }
 }
 
+/** 저장을 열 때 「이 서버는 브라우저 저장」 으로 답한다 — 서버 저장일 때는 storeScreen.test.tsx 가 본다. */
+function browserSaves(fetcher: typeof fetch): typeof fetch {
+  return async (input, init) =>
+    String(input).endsWith('/community/open') ? new Response(JSON.stringify({ data: { store: false }, alerts: [], versions: {} }), { headers: API }) : fetcher(input, init)
+}
+
 function mount(sockets: FakeSocket[], hidden = false, extra: Partial<TransportDeps> = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const made = { ...deps(sockets), ...extra }
+  made.fetch = browserSaves(made.fetch as typeof fetch)
   const tree = (hide: boolean) => (
     <QueryClientProvider client={client}>
       <Activity mode={hide ? 'hidden' : 'visible'}>
@@ -115,7 +122,8 @@ describe('커뮤니티 화면', () => {
     const sockets: FakeSocket[] = []
     const view = mount(sockets)
     const field = (await screen.findByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)) as HTMLInputElement
-    expect(window.capaVillage).toBeDefined()
+    // 다리는 폼이 그려진 바로 뒤 효과에서 선다 — 폼을 찾은 순간과 겹칠 수 있어 설 때까지 본다(들어가기 · 게임 창보다는 앞).
+    await waitFor(() => expect(window.capaVillage).toBeDefined())
     expect(sockets).toEqual([])
     expect(view.container.querySelector('iframe')).toBeNull()
     fireEvent.change(field, { target: { value: '감자' } })
@@ -123,7 +131,7 @@ describe('커뮤니티 화면', () => {
     expect(sockets).toHaveLength(1)
     expect(screen.getByRole('button', { name: COMMUNITY_TEXT.enter }).getAttribute('aria-busy')).toBe('true')
     welcome(sockets[0] as FakeSocket, '감자')
-    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false })
+    expect(sockets[0]?.sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta'] })
     const frame = screen.getByTestId('community-frame') as HTMLIFrameElement
     expect(frame.getAttribute('src')).toBe(VILLAGE_PATH)
     expect(VILLAGE_PATH).toBe('/village.html')

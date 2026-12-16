@@ -1,0 +1,72 @@
+{
+  "about": "집 규칙(frontend/village/rules/house.js) 벡터. 집은 벽지 w · 바닥 f · 가구 items 이고 가구 한 줄은 [가구 id, x, y, r] 이다. code 는 B64 로 벽지 · 바닥 두 글자 + 가구마다 네 글자(가구 번호 · x · y · r).",
+  "limits": {"HOUSE_MAX":60,"walls":4,"floors":4,"furniture":[["bed",2,2,"solid"],["table",2,1,"solid"],["chair",1,1,"solid"],["plant",1,1,"solid"],["shelf",2,1,"solid"],["rug",3,2,"floor"],["lamp",1,1,"solid"],["sofa",2,1,"solid"],["frame",1,1,"wall"],["teddy",1,1,"solid"],["bowl",1,1,"solid"],["clock",1,1,"wall"]]},
+  "encode": [
+    {"why":"새 사람의 기본 집(defaultHouse)","house":{"w":0,"f":0,"items":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]]},"want":"AAFEEAAICAEBCABEFACGFBGHCAHBHAIDBADKHA"},
+    {"why":"가구 없는 집 — 벽지 · 바닥 두 글자","house":{"w":3,"f":2,"items":[]},"want":"DC"},
+    {"why":"가구 가득(60개) — 242자","house":{"w":3,"f":3,"items":[["frame",1,1,0],["frame",2,1,0],["frame",3,1,0],["frame",4,1,0],["frame",5,1,0],["frame",6,1,0],["frame",7,1,0],["frame",8,1,0],["frame",9,1,0],["frame",10,1,0],["chair",1,2,1],["chair",2,2,1],["chair",3,2,1],["chair",4,2,1],["chair",5,2,1],["chair",6,2,1],["chair",7,2,1],["chair",8,2,1],["chair",9,2,1],["chair",10,2,1],["chair",1,3,1],["chair",2,3,1],["chair",3,3,1],["chair",4,3,1],["chair",5,3,1],["chair",6,3,1],["chair",7,3,1],["chair",8,3,1],["chair",9,3,1],["chair",10,3,1],["chair",1,4,1],["chair",2,4,1],["chair",3,4,1],["chair",4,4,1],["chair",5,4,1],["chair",6,4,1],["chair",7,4,1],["chair",8,4,1],["chair",9,4,1],["chair",10,4,1],["chair",1,5,1],["chair",2,5,1],["chair",3,5,1],["chair",4,5,1],["chair",5,5,1],["chair",6,5,1],["chair",7,5,1],["chair",8,5,1],["chair",9,5,1],["chair",10,5,1],["chair",1,6,1],["chair",2,6,1],["chair",3,6,1],["chair",4,6,1],["chair",5,6,1],["chair",6,6,1],["chair",7,6,1],["chair",8,6,1],["chair",9,6,1],["chair",10,6,1]]},"want":"DDIBBAICBAIDBAIEBAIFBAIGBAIHBAIIBAIJBAIKBACBCBCCCBCDCBCECBCFCBCGCBCHCBCICBCJCBCKCBCBDBCCDBCDDBCEDBCFDBCGDBCHDBCIDBCJDBCKDBCBEBCCEBCDEBCEEBCFEBCGEBCHEBCIEBCJEBCKEBCBFBCCFBCDFBCEFBCFFBCGFBCHFBCIFBCJFBCKFBCBGBCCGBCDGBCEGBCFGBCGGBCHGBCIGBCJGBCKGB"}
+  ],
+  "decode": [
+    {"why":"기본 집 부호","code":"AAFEEAAICAEBCABEFACGFBGHCAHBHAIDBADKHA","want":{"w":0,"f":0,"items":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]]}},
+    {"why":"가구 없는 집","code":"DC","want":{"w":3,"f":2,"items":[]}},
+    {"why":"가구 가득(60개)","code":"DDIBBAICBAIDBAIEBAIFBAIGBAIHBAIIBAIJBAIKBACBCBCCCBCDCBCECBCFCBCGCBCHCBCICBCJCBCKCBCBDBCCDBCDDBCEDBCFDBCGDBCHDBCIDBCJDBCKDBCBEBCCEBCDEBCEEBCFEBCGEBCHEBCIEBCJEBCKEBCBFBCCFBCDFBCEFBCFFBCGFBCHFBCIFBCJFBCKFBCBGBCCGBCDGBCEGBCFGBCGGBCHGBCIGBCJGBCKGB","want":{"w":3,"f":3,"items":[["frame",1,1,0],["frame",2,1,0],["frame",3,1,0],["frame",4,1,0],["frame",5,1,0],["frame",6,1,0],["frame",7,1,0],["frame",8,1,0],["frame",9,1,0],["frame",10,1,0],["chair",1,2,1],["chair",2,2,1],["chair",3,2,1],["chair",4,2,1],["chair",5,2,1],["chair",6,2,1],["chair",7,2,1],["chair",8,2,1],["chair",9,2,1],["chair",10,2,1],["chair",1,3,1],["chair",2,3,1],["chair",3,3,1],["chair",4,3,1],["chair",5,3,1],["chair",6,3,1],["chair",7,3,1],["chair",8,3,1],["chair",9,3,1],["chair",10,3,1],["chair",1,4,1],["chair",2,4,1],["chair",3,4,1],["chair",4,4,1],["chair",5,4,1],["chair",6,4,1],["chair",7,4,1],["chair",8,4,1],["chair",9,4,1],["chair",10,4,1],["chair",1,5,1],["chair",2,5,1],["chair",3,5,1],["chair",4,5,1],["chair",5,5,1],["chair",6,5,1],["chair",7,5,1],["chair",8,5,1],["chair",9,5,1],["chair",10,5,1],["chair",1,6,1],["chair",2,6,1],["chair",3,6,1],["chair",4,6,1],["chair",5,6,1],["chair",6,6,1],["chair",7,6,1],["chair",8,6,1],["chair",9,6,1],["chair",10,6,1]]}},
+    {"why":"빈 글","code":"","want":null},
+    {"why":"한 글자","code":"A","want":null},
+    {"why":"가구 칸이 네 글자로 안 끊김","code":"AAFEEAAICAEBCABEFACGFBGHCAHBHAIDBADKHAA","want":null},
+    {"why":"글이 아님(수)","code":0,"want":null},
+    {"why":"가구 61개 — 길이로 통째 거절","code":"AACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCACBCA","want":null},
+    {"why":"벽지 번호 넘음(4)","code":"EA","want":null},
+    {"why":"바닥 번호 넘음(4)","code":"AE","want":null},
+    {"why":"B64 밖 글자","code":"A!","want":null},
+    {"why":"가구 번호 넘음(12)","code":"AAMBCA","want":null},
+    {"why":"x 넘음(12)","code":"AACMCA","want":null},
+    {"why":"y 넘음(9)","code":"AACBJA","want":null},
+    {"why":"r 이 0 · 1 밖(2)","code":"AACBCC","want":null},
+    {"why":"같은 칸 의자 둘 — 뒤의 것만 빠짐","code":"AACCDACCDB","want":{"w":0,"f":0,"items":[["chair",2,3,0]]}},
+    {"why":"문 앞(5,7) 의자는 빠지고 러그는 남음","code":"AACFHAFEGA","want":{"w":0,"f":0,"items":[["rug",4,6,0]]}},
+    {"why":"액자는 벽 줄(y=1)에만 — y=2 는 빠짐","code":"AAIDBAIDCA","want":{"w":0,"f":0,"items":[["frame",3,1,0]]}},
+    {"why":"방 밖(x=0 · x=11) 의자는 빠짐 · 꼴은 맞아 집은 남음(가구 0)","code":"BCCADACLDA","want":{"w":1,"f":2,"items":[]}}
+  ],
+  "place": [
+    {"why":"빈 바닥 칸에 의자","house":"default","id":"chair","x":2,"y":4,"skip":null,"pbox":null,"want":true},
+    {"why":"방 왼쪽 밖(x=0)","house":"default","id":"chair","x":0,"y":4,"skip":null,"pbox":null,"want":false},
+    {"why":"방 아래 밖(y=8)","house":"default","id":"chair","x":2,"y":8,"skip":null,"pbox":null,"want":false},
+    {"why":"소파가 방 오른쪽을 넘음(x=10, 폭 2)","house":"default","id":"sofa","x":10,"y":3,"skip":null,"pbox":null,"want":false},
+    {"why":"문 앞(5,7)에 의자","house":"default","id":"chair","x":5,"y":7,"skip":null,"pbox":null,"want":false},
+    {"why":"문 앞(6,7)에 탁자(폭 2)가 걸침","house":"default","id":"table","x":6,"y":7,"skip":null,"pbox":null,"want":false},
+    {"why":"문 앞을 덮는 러그(바닥 층)는 됨","house":"default","id":"rug","x":4,"y":6,"skip":null,"pbox":null,"want":true},
+    {"why":"탁자와 겹치는 의자","house":"default","id":"chair","x":4,"y":5,"skip":null,"pbox":null,"want":false},
+    {"why":"러그 위 의자(층이 다름)","house":"default","id":"chair","x":5,"y":4,"skip":null,"pbox":null,"want":true},
+    {"why":"러그 위 러그(같은 바닥 층)","house":"default","id":"rug","x":5,"y":5,"skip":null,"pbox":null,"want":false},
+    {"why":"액자 자리 겹침(3,1)","house":"default","id":"frame","x":3,"y":1,"skip":null,"pbox":null,"want":false},
+    {"why":"액자 옆 벽(4,1)","house":"default","id":"frame","x":4,"y":1,"skip":null,"pbox":null,"want":true},
+    {"why":"벽 오른쪽 끝(10,1)","house":"default","id":"clock","x":10,"y":1,"skip":null,"pbox":null,"want":true},
+    {"why":"벽 오른쪽 밖(11,1)","house":"default","id":"clock","x":11,"y":1,"skip":null,"pbox":null,"want":false},
+    {"why":"액자를 바닥 줄에(y=2)","house":"default","id":"frame","x":2,"y":2,"skip":null,"pbox":null,"want":false},
+    {"why":"침대 자리 그대로 — 자기 자신을 빼면 됨","house":"default","id":"bed","x":8,"y":2,"skip":1,"pbox":null,"want":true},
+    {"why":"침대 자리 그대로 — 빼지 않으면 겹침","house":"default","id":"bed","x":8,"y":2,"skip":null,"pbox":null,"want":false},
+    {"why":"서 있는 사람 칸(2,4)에 의자","house":"default","id":"chair","x":2,"y":4,"skip":null,"pbox":[[2,4]],"want":false},
+    {"why":"서 있는 사람 칸(2,4)을 덮는 러그는 됨(바닥 층)","house":"default","id":"rug","x":1,"y":3,"skip":null,"pbox":[[2,4]],"want":true},
+    {"why":"모르는 가구 id","house":"default","id":"piano","x":2,"y":4,"skip":null,"pbox":null,"want":false},
+    {"why":"원형 이름 constructor","house":"default","id":"constructor","x":2,"y":4,"skip":null,"pbox":null,"want":false},
+    {"why":"원형 이름 __proto__","house":"default","id":"__proto__","x":2,"y":4,"skip":null,"pbox":null,"want":false}
+  ],
+  "settle": [
+    {"why":"기본 집은 그대로","items":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]],"want":{"kept":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]],"dropped":[]}},
+    {"why":"겹치는 것 · 문 앞 · 방 밖은 빠지고 차례는 그대로","items":[["chair",2,3,0],["table",2,3,0],["chair",6,7,1],["rug",1,2,0],["chair",1,2,0],["frame",0,1,0]],"want":{"kept":[["chair",2,3,0],["rug",1,2,0],["chair",1,2,0]],"dropped":[["table",2,3,0],["chair",6,7,1],["frame",0,1,0]]}},
+    {"why":"61번째 가구는 개수로 빠짐","items":[["frame",1,1,0],["frame",2,1,0],["frame",3,1,0],["frame",4,1,0],["frame",5,1,0],["frame",6,1,0],["frame",7,1,0],["frame",8,1,0],["frame",9,1,0],["frame",10,1,0],["chair",1,2,1],["chair",2,2,1],["chair",3,2,1],["chair",4,2,1],["chair",5,2,1],["chair",6,2,1],["chair",7,2,1],["chair",8,2,1],["chair",9,2,1],["chair",10,2,1],["chair",1,3,1],["chair",2,3,1],["chair",3,3,1],["chair",4,3,1],["chair",5,3,1],["chair",6,3,1],["chair",7,3,1],["chair",8,3,1],["chair",9,3,1],["chair",10,3,1],["chair",1,4,1],["chair",2,4,1],["chair",3,4,1],["chair",4,4,1],["chair",5,4,1],["chair",6,4,1],["chair",7,4,1],["chair",8,4,1],["chair",9,4,1],["chair",10,4,1],["chair",1,5,1],["chair",2,5,1],["chair",3,5,1],["chair",4,5,1],["chair",5,5,1],["chair",6,5,1],["chair",7,5,1],["chair",8,5,1],["chair",9,5,1],["chair",10,5,1],["chair",1,6,1],["chair",2,6,1],["chair",3,6,1],["chair",4,6,1],["chair",5,6,1],["chair",6,6,1],["chair",7,6,1],["chair",8,6,1],["chair",9,6,1],["chair",10,6,1],["rug",1,2,0]],"want":{"kept":[["frame",1,1,0],["frame",2,1,0],["frame",3,1,0],["frame",4,1,0],["frame",5,1,0],["frame",6,1,0],["frame",7,1,0],["frame",8,1,0],["frame",9,1,0],["frame",10,1,0],["chair",1,2,1],["chair",2,2,1],["chair",3,2,1],["chair",4,2,1],["chair",5,2,1],["chair",6,2,1],["chair",7,2,1],["chair",8,2,1],["chair",9,2,1],["chair",10,2,1],["chair",1,3,1],["chair",2,3,1],["chair",3,3,1],["chair",4,3,1],["chair",5,3,1],["chair",6,3,1],["chair",7,3,1],["chair",8,3,1],["chair",9,3,1],["chair",10,3,1],["chair",1,4,1],["chair",2,4,1],["chair",3,4,1],["chair",4,4,1],["chair",5,4,1],["chair",6,4,1],["chair",7,4,1],["chair",8,4,1],["chair",9,4,1],["chair",10,4,1],["chair",1,5,1],["chair",2,5,1],["chair",3,5,1],["chair",4,5,1],["chair",5,5,1],["chair",6,5,1],["chair",7,5,1],["chair",8,5,1],["chair",9,5,1],["chair",10,5,1],["chair",1,6,1],["chair",2,6,1],["chair",3,6,1],["chair",4,6,1],["chair",5,6,1],["chair",6,6,1],["chair",7,6,1],["chair",8,6,1],["chair",9,6,1],["chair",10,6,1]],"dropped":[["rug",1,2,0]]}}
+  ],
+  "item_at": [
+    {"why":"러그 위 탁자 — 단단한 것 먼저","house":"default","x":4,"y":5,"want":3},
+    {"why":"러그만 있는 칸","house":"default","x":6,"y":4,"want":0},
+    {"why":"벽의 액자","house":"default","x":3,"y":1,"want":7},
+    {"why":"침대 둘째 칸","house":"default","x":9,"y":3,"want":1},
+    {"why":"빈 칸","house":"default","x":2,"y":4,"want":null},
+    {"why":"방 밖","house":"default","x":0,"y":0,"want":null}
+  ],
+  "solid": [
+    {"why":"기본 집 — 단단한 가구 칸(y*12+x)","house":{"w":0,"f":0,"items":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]]},"want":[25,26,31,32,33,44,45,64,65,66,85,86,94]},
+    {"why":"가구 없는 집","house":{"w":0,"f":0,"items":[]},"want":[]}
+  ],
+  "houses": {"default":{"w":0,"f":0,"items":[["rug",4,4,0],["bed",8,2,0],["shelf",1,2,0],["table",4,5,0],["chair",6,5,1],["lamp",7,2,0],["sofa",1,7,0],["frame",3,1,0],["plant",10,7,0]]}}
+}

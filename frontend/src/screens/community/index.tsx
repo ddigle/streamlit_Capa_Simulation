@@ -3,19 +3,22 @@
 // (다른 창에 옮겨 갔거나 · 꺼졌거나 · 아이디가 거절된 뒤는 아니다). 통로 · 다리 물건은 화면 수명 동안 하나 — 폴링으로 물러선 것이 숨었다
 // 보여도 남는다. 다리는 게임 창을 띄우기 전에 세우고, 탭을 닫으면 바깥 틀이 걷는다(AppShell). 게임 창은 처음 들어간 뒤에만 띄운다
 // (게임이 부팅 때 me() 를 읽는다).
+// 들어가기는 저장(store.ts)이 열린 뒤다 — 서버 저장이면 서버의 별명으로 바로 들어가고(별명은 서버 · 이 브라우저 · 폼 차례), 아직 못 읽었으면 가운데 판이 기다린다.
+// 숨거나 문서가 닫힐 때는 저장이 먼저 마지막 판을 보낸 뒤 통로를 닫는다. 앞뒤로 가기로 되살아난 문서는 숨었다 다시 보인 것과 똑같이 다룬다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useMe } from '../../api/client.ts'
 import { appPath } from '../../api/root.ts'
 import { StateBox } from '../../ui/StateBox.tsx'
 import { createVillageBridge, installVillageBridge } from './bridge.ts'
-import { ConnectionMark } from './ConnectionMark.tsx'
+import { ConnectionMark, type Mark } from './ConnectionMark.tsx'
 import { focusFrame, forwardFrameInput } from './frameInput.ts'
 import { IdForm } from './IdForm.tsx'
 import { identityOf, saveName, savedName, type Identity } from './identity.ts'
 import { STATUS_QUERY_KEY } from './status.ts'
+import { VillageStore } from './store.ts'
 import { COMMUNITY_TEXT } from './texts.ts'
-import { CommunityTransport, type TransportDeps } from './transport.ts'
+import { CommunityTransport, defaultDeps, type TransportDeps } from './transport.ts'
 import './community.css'
 
 /** 게임 문서 주소(Vite 둘째 입구 frontend/village.html). */
@@ -35,24 +38,41 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   const [sent, setSent] = useState<{ name: string; from: string | null } | null>(null)
   const [held] = useState(() => {
     const keys: { identity: Identity | null } = { identity: null }
+    const { now, random, setTimer, clearTimer } = { ...defaultDeps(), ...props.deps }
+    const store: VillageStore = new VillageStore({
+      post: (path, body, keepalive) => transport.post(path, body, keepalive),
+      stepAside: (kind) => transport.stepAside(kind),
+      reconnect: () => transport.reconnect(),
+      now,
+      random,
+      setTimer,
+      clearTimer,
+    })
     const transport = new CommunityTransport({
       key: () => keys.identity?.deviceKey ?? null,
       // 허브가 꺼짐을 알리면 상태를 다시 묻는다 — 꺼짐이 서면 바깥 틀이 이 탭을 걷고 HOME 을 연다.
       onOff: () => void client.invalidateQueries({ queryKey: STATUS_QUERY_KEY }),
+      gate: () => store.gate(),
+      onMoved: () => store.stop(),
       ...props.deps,
     })
     const village = createVillageBridge({
       transport,
       saveKey: () => keys.identity?.saveKey ?? '',
+      store,
       onRename: () => {
         setSent(null)
         setRenaming(true)
       },
     })
-    return { keys, transport, village }
+    return { keys, transport, village, store }
   })
-  const { keys, transport, village } = held
+  const { keys, transport, village, store } = held
   const state = useSyncExternalStore(transport.subscribe, transport.getState)
+  const phase = useSyncExternalStore(store.subscribe, store.getPhase)
+  const shut = useSyncExternalStore(store.subscribe, store.getShut)
+  // 저장이 열렸다 — 서버 저장(ready)이거나 브라우저 저장(off)이다. 그 전에는 들어가지도 폼을 세우지도 않는다.
+  const opened = phase === 'ready' || phase === 'off'
   const frame = useRef<HTMLIFrameElement>(null)
   // 앞 그림에서 게임 창이 서 있었고 폼 · 가운데 판이 그 앞을 막았나 — 막음이 걷히면 초점을 게임으로 돌린다.
   const lastBlock = useRef({ shown: false, blocked: false })
@@ -74,19 +94,39 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
     }
   }, [me, keys])
 
-  // 보임 · 숨음 — 보이면 다리를 세우고 그 아이디로 들어가며, 숨으면(탭 닫기 포함) 통로를 닫고 게임에 알린다.
+  // 되살아난 문서 — 신원 물건을 새로 지어 아래 보임 · 들어가기 효과를 다시 돌린다.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) setIdentity((before) => before && { ...before })
+    }
+    window.addEventListener('pageshow', back)
+    return () => window.removeEventListener('pageshow', back)
+  }, [])
+
+  // 보임 · 숨음 — 보이면 다리를 세우고 저장을 열며, 숨으면(탭 닫기 포함) 마지막 판을 보내고 통로를 닫고 게임에 알린다. 저장이 먼저다 — 게임은
+  // 보임을 듣는 자리에서 판을 적을 수 있고(날 넘김), 그것이 떠나는 저장으로 나가면 안 된다.
   useEffect(() => {
     if (!identity) return undefined
     installVillageBridge(window, village.bridge)
+    store.start(identity)
     village.setHidden(false)
-    const now = transport.getState()
-    const want = now.name ?? savedName(identity.saveKey)
-    if (want && !now.refusal && now.status !== 'moved' && now.status !== 'off') transport.enter(want)
+    const last = () => store.leave()
+    window.addEventListener('pagehide', last)
     return () => {
+      window.removeEventListener('pagehide', last)
+      store.leave()
       transport.leave()
       village.setHidden(true)
     }
-  }, [identity, transport, village])
+  }, [identity, store, transport, village])
+
+  // 저장이 열린 뒤 · 다시 보일 때마다 그 아이디로 들어간다.
+  useEffect(() => {
+    if (!identity || !opened) return
+    const now = transport.getState()
+    const want = now.name ?? store.name ?? savedName(identity.saveKey)
+    if (want && !now.refusal && now.status !== 'moved' && now.status !== 'off') transport.enter(want)
+  }, [identity, opened, store, transport])
 
   // 들어가 이어지면 그 사람 아이디로 적어 둔다.
   const joined = joinedName(state)
@@ -101,28 +141,34 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
     return gameShown && node ? forwardFrameInput(node) : undefined
   }, [gameShown])
 
-  const saved = identity ? savedName(identity.saveKey) : null
+  const saved = identity ? (store.name ?? savedName(identity.saveKey)) : null
   // 보낸 아이디로 새로 들어갔나 — 한 번 들어가면 뒤의 끊김 · 숨김 · 다른 창으로 풀리지 않는다.
   const sentDone = sent !== null && state.me !== null && state.me.peer !== sent.from && state.refusal === null
   // 아이디 바꾸기 폼은 보낸 아이디로 들어가면 닫힌다.
   const renameOpen = renaming && !sentDone
   // 폼에서 처음 들어가는 동안은 폼을 두고 단추만 흐린다(거절이면 그 자리에 글).
   const firstWait = sent !== null && state.me === null && !state.ended
-  const formOpen = identity !== null && (renameOpen || firstWait || state.refusal !== null || (state.name === null && saved === null))
+  // 서버 저장에서 다른 곳이 이어받았으면 폼을 보내도 문이 거절한다 — 폼을 걷고 판의 「여기서 다시 하기」 를 먼저 누르게 한다.
+  const taken = phase === 'ready' && state.status === 'moved' && !state.ended
+  const formOpen = identity !== null && opened && !taken && (renameOpen || firstWait || state.refusal !== null || (state.name === null && saved === null))
   const busy = sent !== null && !sentDone && state.refusal === null && !state.ended
   // 허브 글이 먼저, 비었으면 갈래 글.
   const refusal = state.refusal ? state.refusal.message || COMMUNITY_TEXT.refusal[state.refusal.code] || null : null
   // 다른 창 · 꽉 참은 가운데 판. 게임 창이 선 뒤의 실시간 · 느린 연결 · 다시 붙는 중은 게임 창 머리 띠가 다리의 status() 로 그린다 — 화면이
   // 그 위에 표지를 또 겹치면 게임 머리 단추를 가린다.
-  const marked =
-    state.name !== null &&
-    state.refusal === null &&
-    !renameOpen &&
-    !state.ended &&
-    (state.status === 'moved' || state.status === 'full')
+  const entered = state.name !== null && state.refusal === null && !state.ended
+  const marked = taken || (entered && !renameOpen && (state.status === 'moved' || state.status === 'full'))
   // 저장된 아이디로 들어가는 동안(게임 창이 아직 없음) — 표지를 그릴 게임 머리가 없으니 가운데 판이 「다시 붙는 중」 을 맡는다.
-  const waiting = !formOpen && !gameShown && state.name !== null && state.refusal === null && !state.ended && state.status === 'retry'
-  const blocked = formOpen || marked
+  const waiting = !formOpen && !gameShown && entered && state.status === 'retry'
+  // 저장이 닫힌 채거나 쥔 판이 낡았을 수 있는데 문의 답이 아직이다(「여기서 다시 하기」 · 다시 보임 · 서버가 차례표를 모름) — 게임을 만지지 못하게 둔다.
+  const reopening = !formOpen && gameShown && entered && shut && state.status === 'retry'
+  const blocked = formOpen || marked || reopening
+  let mark: Mark | null = null
+  if (phase === 'broken') mark = 'broken'
+  else if (!opened) mark = state.ended || state.status === 'off' ? null : 'load'
+  else if (marked) mark = taken ? 'taken' : state.status === 'full' ? 'full' : 'moved'
+  else if (reopening) mark = 'load'
+  else if (waiting) mark = 'retry'
   useEffect(() => {
     const was = lastBlock.current
     lastBlock.current = { shown: gameShown, blocked }
@@ -143,7 +189,7 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
           busy={busy}
           onSubmit={(name) => {
             setSent({ name, from: transport.getState().me?.peer ?? null })
-            transport.enter(name)
+            transport.enter(name, true)
           }}
           onCancel={
             renameOpen
@@ -169,14 +215,24 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
           title={COMMUNITY_TEXT.frameTitle}
           src={VILLAGE_PATH}
           hidden={formOpen}
-          // 다른 창 · 꽉 참 판이 선 동안은 게임이 입력을 받지 않는다(끊긴 채 친 말이 보낸 것처럼 남지 않게).
-          inert={marked || undefined}
+          // 가운데 판이 선 동안은 게임이 입력을 받지 않는다(끊긴 채 친 말이 보낸 것처럼 남지 않게).
+          inert={marked || reopening || undefined}
         />
       ) : null}
-      {marked || waiting ? (
+      {mark ? (
         <ConnectionMark
-          status={state.status}
+          mark={mark}
           onBack={() => {
+            if (mark === 'broken') {
+              store.start(identity)
+              return
+            }
+            if (mark === 'taken') {
+              // 닫히기 앞에 연 폼은 버린다 — 그 폼에 남은 별명이 그사이 다른 곳에서 바꾼 별명을 되돌린다.
+              setRenaming(false)
+              setSent(null)
+              store.takeOver()
+            }
             if (state.name) transport.enter(state.name)
           }}
         />
