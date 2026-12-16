@@ -8,6 +8,7 @@ import { postJson, useShiftPreview, useShiftSources, type Notice } from '../../a
 import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Expander, Metric, Notice as Place, NumberInput, Select, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, asTable, errorText, SCREEN } from './common.ts'
 
@@ -127,7 +128,7 @@ export function ShiftPanel(props: { texts: Record<string, string>; canCreate: bo
               )}
             </>
           ) : preview.isFetching ? (
-            <Spinner text="" />
+            <LoadingLine />
           ) : null}
         </>
       ) : null}

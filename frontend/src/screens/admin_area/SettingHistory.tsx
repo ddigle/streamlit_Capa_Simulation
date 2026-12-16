@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getJson } from '../../api/client.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Segmented } from '../../ui/stlike/stlike.tsx'
 import '../../ui/stlike/stlike.css'
 import { SCREEN, type RawTable } from './api.ts'
@@ -52,7 +53,7 @@ export function SettingHistoryPane(props: { enabled: boolean; onOpen: (target: s
   const history = query.data?.blocks[SETTING_HISTORY_BLOCK]
   const [pick, setPick] = useScreenValue(SCREEN, 'setting_history.pick', ALL)
   if (query.isError) return <p className="adm-caption">설정 판 이력을 읽지 못했습니다</p>
-  if (!history) return null
+  if (!history) return query.isLoading ? <LoadingLine /> : null
   const options = [ALL, ...history.settings]
   const chosen = options.includes(pick) ? pick : ALL
   const shown = filtered(history, chosen)

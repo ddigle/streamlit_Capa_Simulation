@@ -305,7 +305,7 @@ def notes(context: SpaceContext, loaded: Loaded) -> list[dict[str, Any]]:
     """보기 회차의 알림 — 그린 회차는 맞대지 못한 공정(`RS-02` · `RS-07` — 필요 단축 일정과 같은
     함수 · 같은 범위), 못 칠한 회차는 마크의 사건 알림(`EQ-10` — `render_layer_stop` 과 같은 글)."""
     from capa_simulation.api import alert_capture
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
     from capa_simulation.components.required_shortening_panel import (
         report_unmatched_processes,
     )

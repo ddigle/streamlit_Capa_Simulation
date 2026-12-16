@@ -562,13 +562,22 @@ const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
   },
 }
 
-// 탭 줄 글쇠를 한 꼴(줄에 한 번 닿고 ← → · Home · End)로 맞추기 전 자리 — 화살표만(arrows) · 탭마다 Tab 으로 닿음(each). 새 탭 줄은 keys 없이 부른다.
-const TAB_KEYS: Record<string, string> = {
-  'screens/available_equipment_status/controls.tsx ScreenTabs': 'each',
-  'screens/calculation_result/controls.tsx InnerTabs': 'arrows',
-  'screens/home_settings/index.tsx HomeSettingsDialog': 'each',
-  'screens/load_conversion/index.tsx LoadConversion': 'each',
-}
+// 손 고르기(manual — 화살표는 초점만 옮기고 Enter · Space 로 고름)인 고르기 묶음 · 탭 줄 — 고르면 무거운 계산이 돌거나, 편집 표가 열려 초점을 받거나, 하던 것이 바뀌는
+// 자리뿐이다. 나머지는 모두 화살표로 바로 고른다(잇달아 누르면 마지막 고름 한 번 — ui/kit/roving).
+const MANUAL_PICKS = [
+  // 생산 계획 탭 — PKG PLAN · 수율 편집 표를 열고 표가 초점을 받는다.
+  'screens/load_conversion/index.tsx LoadConversion',
+  // 기준 정보 종류 — 종류마다 편집 표를 새로 열고 표가 초점을 받는다.
+  'screens/reference_data/index.tsx ReferenceData',
+  // 점검 — 고른 리비전의 전체 기간 계산.
+  'screens/scenario_management/ListManagement.tsx ListManagement',
+  // 겹친 달 처리 — 합치기를 다시 셈한다.
+  'screens/scenario_management/MergePanel.tsx MergePanel',
+  // 등록 길 — 바꾸면 올린 파일을 놓는다.
+  'screens/scenario_management/RegisterTab.tsx RegisterTab',
+  // 동 묶음 — 그 동의 모든 층 사용을 한꺼번에 바꾼다.
+  'screens/space_status/FloorList.tsx Buildings',
+]
 
 describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
   /** 화면 · 틀의 소스(공용 부품 · 개발 견본 밖). */
@@ -632,18 +641,15 @@ describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
     expect(outside(/\.tsx$/).filter((name) => pattern.test(code(name)))).toEqual([...sites].sort())
   })
 
-  it('탭 줄 글쇠를 규격과 달리 두는 자리는 장부뿐이다', () => {
-    const keys: Record<string, string> = {}
+  it('고르기 묶음 · 탭 줄의 글쇠는 공용 한 벌이다 — 손 고르기로 두는 자리는 장부뿐이다', () => {
+    const manual: string[] = []
     for (const name of outside(/\.tsx$/)) {
       const body = code(name)
-      for (const { local } of kitImports(body, 'Tabs')) {
-        for (const { at, attrs } of openings(body, local)) {
-          const held = written(attrs, 'keys')
-          if (held !== null) keys[`${name} ${definitionAt(body, at)}`] = held
-        }
+      for (const part of ['Segmented', 'KitSegmented', 'Tabs', 'KitTabs', 'ScreenTabs', 'InnerTabs', 'StSegmented']) {
+        for (const { at, attrs } of openings(body, part)) if (/(?:^|\s)manual(?:\s|$)/.test(attrs)) manual.push(`${name} ${definitionAt(body, at)}`)
       }
     }
-    expect(keys).toEqual(TAB_KEYS)
+    expect(manual.sort()).toEqual(MANUAL_PICKS)
   })
 })
 
@@ -759,33 +765,48 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
 })
 
 // ---------------------------------------------------------------- 상태(K9)
-// 「불러오는 중…」 글(틀 글 `SHELL_TEXT.loading` 도) · 「…」 · 도는 표지가 서는 파일과 수 — 처음 받는 동안(화면 · 옆 칸 · 팝업 · 펼침 · 탭)과 누른 일이 도는 동안. 줄기만 한다.
+// 「불러오는 중…」 글(틀 글 `SHELL_TEXT.loading` 도) · 「…」 · 도는 표지가 서는 파일과 수 — 계산이 도는 자리(점검 · 부대공정 얹기)와 누른 일이 도는 동안(복제 · 파생 저장 ·
+// 공식 지정 · 자동 갱신 · 파일 읽기 · 등록 · 조회 · 빠진 수요 셈)이고 무엇을 기다리는지 적는다. 처음 받는 동안은 공용 뼈대다(SKELETONS). 줄기만 한다.
 // 텃밭마을의 가운데 판(`community/ConnectionMark`)은 게임 창 앞을 막는 연결 판이라 이 줄이 아니다.
 const WAITING_LEFT: Record<string, number> = {
+  'screens/load_conversion/GridTab.tsx': 1,
+  'screens/scenario_management/AutoUpdateTab.tsx': 1,
+  'screens/scenario_management/CheckPanel.tsx': 1,
+  'screens/scenario_management/ClonePanel.tsx': 1,
+  'screens/scenario_management/DeriveSave.tsx': 1,
+  'screens/scenario_management/ExtraPanel.tsx': 1,
+  'screens/scenario_management/OfficialDialog.tsx': 1,
+  'screens/scenario_management/RegisterTab.tsx': 5,
+  'screens/scenario_management/ShiftPanel.tsx': 1,
+  // 앱 틀 — 신원 · 화면 목록을 받기 전의 첫 글.
+  'shell/AppShell.tsx': 2,
+}
+// 처음 받는 동안의 뼈대(LoadingLine)가 서는 파일과 수 — 높이를 미리 모르는 팝업 · 옆 칸 · 펼침 · 처음 여는 탭(UI-PRF-05). 높이를 아는 표 · 그림은 같은 높이 빈 자리(StateBox)다.
+const SKELETONS: Record<string, number> = {
+  'screens/admin_area/SettingHistory.tsx': 1,
   'screens/available_equipment_status/Baseline.tsx': 1,
+  'screens/available_equipment_status/CutoffDialog.tsx': 1,
   'screens/available_equipment_status/NewUnit.tsx': 1,
   'screens/available_equipment_status/SaveHistory.tsx': 1,
   'screens/available_equipment_status/UnitDetail.tsx': 1,
-  // 공정 판이 받는 동안의 한 줄(`waiting`) · 프리셋 목록.
-  'screens/home/HomeDialogs.tsx': 2,
-  'screens/load_conversion/GridTab.tsx': 1,
+  'screens/home/HomeDialogs.tsx': 1,
+  'screens/home_settings/index.tsx': 1,
   'screens/process_capa_detail/Evidence.tsx': 1,
   'screens/required_shortening/qual.tsx': 1,
-  'screens/scenario_management/AutoUpdateTab.tsx': 2,
-  'screens/scenario_management/CheckPanel.tsx': 2,
-  'screens/scenario_management/ClonePanel.tsx': 1,
-  'screens/scenario_management/DeriveSave.tsx': 1,
-  // 「견주기」 칸을 처음 폈을 때.
+  'screens/scenario_management/AutoUpdateTab.tsx': 1,
+  'screens/scenario_management/CheckPanel.tsx': 1,
   'screens/scenario_management/EquipmentCompare.tsx': 1,
-  'screens/scenario_management/ExtraPanel.tsx': 1,
+  'screens/scenario_management/EquipmentTab.tsx': 1,
   'screens/scenario_management/MergePanel.tsx': 1,
-  'screens/scenario_management/OfficialDialog.tsx': 2,
-  'screens/scenario_management/RegisterTab.tsx': 6,
-  'screens/scenario_management/ShiftPanel.tsx': 2,
-  // 화면을 처음 열었을 때.
+  'screens/scenario_management/OfficialDialog.tsx': 1,
+  'screens/scenario_management/RegisterTab.tsx': 1,
+  'screens/scenario_management/ShiftPanel.tsx': 1,
+  'screens/scenario_management/SidePanels.tsx': 2,
   'screens/scenario_management/index.tsx': 1,
-  // 앱 틀 — 신원 · 화면 목록을 받기 전의 첫 글.
-  'shell/AppShell.tsx': 2,
+  'shell/ConditionPopups.tsx': 2,
+  'shell/EquipmentPopup.tsx': 1,
+  'shell/GuideDialog.tsx': 1,
+  'ui/kit/ProcessPicker.tsx': 1,
 }
 
 describe('갈라 쓰기 금지 그물 — 상태', () => {
@@ -799,9 +820,17 @@ describe('갈라 쓰기 금지 그물 — 상태', () => {
     expect(waiting).toEqual(WAITING_LEFT)
   })
 
-  it('처음 받는 동안의 뼈대(LoadingLine)는 견본에만 선다 — 이 자리의 꼴을 정하기 전이라 화면은 제자리 글 · 도는 표지 그대로다', () => {
-    const using = files(/\.tsx$/).filter((name) => !name.startsWith('ui/kit/') && /<LoadingLine[\s/>]/.test(code(name)))
-    expect(using).toEqual(['dev/KitDevPage.tsx'])
+  it('처음 받는 동안의 뼈대는 공용 하나(LoadingLine)이고, 서는 곳은 장부뿐이다 — 화면이 뼈대 줄을 손으로 짓지 않는다', () => {
+    const using: Record<string, number> = {}
+    const hand: string[] = []
+    for (const name of files(/\.tsx$/)) {
+      if (name.startsWith('dev/')) continue
+      const count = [...code(name).matchAll(/<LoadingLine[\s/>]/g)].length
+      if (count) using[name] = count
+      if (name !== 'ui/kit/StateLine.tsx' && /\bkit-(?:loading|bone)\b/.test(code(name))) hand.push(name)
+    }
+    expect(using).toEqual(SKELETONS)
+    expect(hand).toEqual([])
   })
 
   it('빈 결과 한 줄은 공용 상태 줄(EmptyLine)로만 그린다 — 화면이 그 클래스를 손으로 달지 않는다', () => {

@@ -2050,7 +2050,7 @@ def _page_error(
     함수에 그대로 맡기고, 나머지(설비 일정 없음 · 계산 멈춤 글)는 `alerts.page_error_note` 를 세션
     없이 한 벌 짓는다."""
     from capa_simulation import alerts
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
     from capa_simulation.page_bootstrap import (
         empty_state,
         screen_error_goto,

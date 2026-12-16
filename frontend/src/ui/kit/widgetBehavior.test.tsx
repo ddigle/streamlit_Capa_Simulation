@@ -1,5 +1,5 @@
-// Purpose: 화면의 고르기 묶음 · 칩 고르기 · 토글 · 탭 줄 · 펼침이 공용 부품으로 그려도 그림에 보이지 않는 거동이 옮기기 전 그대로인지 — 고른 것을 다시 누름 · 다시 눌러 비움 · 잠긴 것 · 탭 줄 글쇠 · 접힌 몸을 그려 두나.
-import { cleanup, fireEvent, render } from '@testing-library/react'
+// Purpose: 화면의 고르기 묶음 · 칩 고르기 · 토글 · 탭 줄 · 펼침이 공용 부품으로 그려도 그림에 보이지 않는 거동 — 고른 것을 다시 누름 · 다시 눌러 비움 · 잠긴 것 · 접힌 몸을 그려 두나는 옮기기 전 그대로이고, 고르기 묶음 · 탭 줄의 글쇠는 어느 화면에서나 한 벌이다.
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ScreenTabs, Segmented as EqSegmented } from '../../screens/available_equipment_status/controls.tsx'
@@ -13,8 +13,12 @@ import { StExpander, StRadio, StToggle } from '../../screens/space_status/widget
 import { Expander as TargetExpander, Segmented as TargetSegmented } from '../../screens/standard_target_capa/widgets.tsx'
 import { Expander as WidgetExpander } from '../controls.tsx'
 import { Expander as LikeExpander, Segmented as LikeSegmented, Tabs } from '../stlike/stlike.tsx'
+import { PICK_SETTLE_MS } from './roving.ts'
 
-afterEach(cleanup)
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
 
 const AB = ['A', 'B']
 const PAIRS: [string, string][] = [
@@ -62,17 +66,30 @@ describe('고르기 묶음 — 고른 것을 다시 누르면', () => {
 })
 
 describe('고르기 묶음 글쇠', () => {
-  it('공정 Capa 상세도 단추마다 Tab 으로 닿고 화살표 키로 옮기지 않는다 — 숨은 라디오는 지금 앱 꼴 묶음에만 남는다', () => {
-    const { container, rerender } = render(<DetailSegmented label="보기" options={PAIRS} value="A" dataKey="demo" onChange={() => undefined} />)
-    expect([container.querySelector('input'), items(container).map((item) => [item.tagName, item.tabIndex, item.getAttribute('aria-pressed')])]).toEqual([
-      null,
-      [
-        ['BUTTON', 0, 'true'],
-        ['BUTTON', 0, 'false'],
-      ],
-    ])
-    rerender(<LikeSegmented label="보기" options={AB} value="A" onChange={() => undefined} />)
-    expect(items(container).map((item) => item.tagName)).toEqual(['INPUT', 'INPUT'])
+  // 화면의 감싸개마다 — Tab 한 번으로 고른 갈래에 닿고, → 는 다음 갈래로 옮겨 멈춘 뒤 한 번 알린다.
+  // 숨은 라디오는 브라우저가 묶음에 한 번만 닿아 tabindex 를 두지 않는다.
+  const ROVING = [0, -1]
+  const NATIVE = [0, 0]
+  const WRAPPED: [string, (pick: Pick) => ReactElement, number[]][] = [
+    ['산출 결과', (pick) => <CalcSegmented label="보기" options={AB} value="A" onPick={pick} name="demo" />, ROVING],
+    ['가용설비', (pick) => <EqSegmented label="보기" options={AB} value="A" onChange={pick} testId="demo" />, ROVING],
+    ['표준 목표', (pick) => <TargetSegmented label="보기" options={AB} value="A" onChange={pick} />, ROVING],
+    ['제약 시뮬레이션', (pick) => <ConstraintSegmented name="demo" label="보기" options={TEXTS} value="A" onChange={pick} />, ROVING],
+    ['Space 층', (pick) => <StSegmented label="보기" options={AB} value="A" onChange={pick} />, ROVING],
+    ['지금 앱 꼴(숨은 라디오)', (pick) => <LikeSegmented label="보기" options={AB} value="A" onChange={pick} />, NATIVE],
+    ['공정 Capa 상세', (pick) => <DetailSegmented label="보기" options={PAIRS} value="A" dataKey="demo" onChange={pick} />, ROVING],
+  ]
+  it.each(WRAPPED)('%s', (_name, draw, stops) => {
+    vi.useFakeTimers()
+    const pick = vi.fn<Pick>()
+    const { container } = render(draw(pick))
+    const [first, second] = items(container)
+    expect([first?.tabIndex, second?.tabIndex]).toEqual(stops)
+    act(() => first?.focus())
+    fireEvent.keyDown(first as HTMLElement, { key: 'ArrowRight' })
+    expect([document.activeElement, pick.mock.calls.length]).toEqual([second, 0])
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+    expect(pick.mock.calls.map(([value]) => value)).toEqual(['B'])
   })
 })
 
@@ -115,38 +132,33 @@ describe('토글', () => {
 })
 
 describe('탭 줄 글쇠', () => {
-  const keys = ['ArrowRight', 'ArrowLeft', 'End', 'Home']
-  const press = (draw: (pick: Pick) => ReactElement) => {
+  // 어느 화면에서나 — 한 번에 닿고 ← → · Home · End 로 옮긴다(끝에서 돎).
+  const three = ['a', 'b', 'c']
+  const STRIPS: [string, (pick: Pick) => ReactElement][] = [
+    ['시나리오 관리', (pick) => <Tabs label="탭" tabs={three.map((key) => ({ key, label: key }))} value="a" onChange={pick} />],
+    ['산출 결과', (pick) => <InnerTabs tabs={three.map((label) => ({ label, icon: 'list' }))} active="a" onPick={pick} />],
+    ['가용설비', (pick) => <ScreenTabs label="탭" items={three.map((id) => ({ id, label: id, icon: 'list' }))} value="a" onChange={pick} testId="demo" />],
+  ]
+  it.each(STRIPS)('%s', (_name, draw) => {
+    vi.useFakeTimers()
     const pick = vi.fn<Pick>()
     const { container } = render(draw(pick))
     const tabs = [...container.querySelectorAll<HTMLElement>('[role=tab]')]
-    const out = keys.map((key) => {
-      tabs[0]?.focus()
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1])
+    const out = ['ArrowRight', 'ArrowLeft', 'End', 'Home'].map((key) => {
+      act(() => tabs[0]?.focus())
       fireEvent.keyDown(tabs[0] as HTMLElement, { key })
-      return [pick.mock.calls.at(-1)?.[0] ?? null, tabs.indexOf(document.activeElement as HTMLElement), pick.mockClear()].slice(0, 2)
+      act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+      const told = [pick.mock.calls.at(-1)?.[0] ?? null, tabs.indexOf(document.activeElement as HTMLElement)]
+      pick.mockClear()
+      return told
     })
-    return { out, stops: tabs.map((tab) => tab.tabIndex) }
-  }
-  it('시나리오 관리 — 한 번에 닿고 화살표 · Home · End 로 옮긴다(끝에서 돎)', () => {
-    const tabs = ['a', 'b', 'c'].map((key) => ({ key, label: key }))
-    expect(press((pick) => <Tabs label="탭" tabs={tabs} value="a" onChange={pick} />)).toEqual({
-      out: [['b', 1], ['c', 2], ['c', 2], ['a', 0]],
-      stops: [0, -1, -1],
-    })
-  })
-  it('산출 결과 — 한 번에 닿고 화살표로만 옮긴다', () => {
-    const tabs = ['a', 'b', 'c'].map((label) => ({ label, icon: 'list' }))
-    expect(press((pick) => <InnerTabs tabs={tabs} active="a" onPick={pick} />)).toEqual({
-      out: [['b', 1], ['c', 2], [null, 0], [null, 0]],
-      stops: [0, -1, -1],
-    })
-  })
-  it('가용설비 — 탭마다 Tab 으로 닿는다', () => {
-    const tabs = ['a', 'b', 'c'].map((id) => ({ id, label: id, icon: 'list' }))
-    expect(press((pick) => <ScreenTabs label="탭" items={tabs} value="a" onChange={pick} testId="demo" />)).toEqual({
-      out: [[null, 0], [null, 0], [null, 0], [null, 0]],
-      stops: [0, 0, 0],
-    })
+    expect(out).toEqual([
+      ['b', 1],
+      ['c', 2],
+      ['c', 2],
+      [null, 0],
+    ])
   })
 })
 

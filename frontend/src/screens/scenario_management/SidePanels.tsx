@@ -1,4 +1,4 @@
-// Purpose: 오른쪽 칸 셋 — 「저장 전 변경」(수 넷 · 옛 값 → 새 값 · 줄 되돌리기 · 「모두 버리기」 팝오버 · 「변경 저장」 · 결과 칸), 「공식 이력」(최근 20건 읽기 표), 「보관함」(보관본 고르기 · 「되돌리기」 · 영구 삭제 — 지워질 양 한 줄 · 이름 입력 · 「영구 삭제 실행」).
+// Purpose: 오른쪽 칸 셋 — 「저장 전 변경」(수 넷 · 옛 값 → 새 값 · 줄 되돌리기 · 「모두 버리기」 팝오버 · 「변경 저장」 · 결과 칸), 「공식 이력」(최근 20건 읽기 표), 「보관함」(보관본 고르기 · 「되살리기」 · 영구 삭제 — 지워질 양 한 줄 · 이름 입력 · 「영구 삭제 실행」).
 // 쓰기는 지금 저장소 함수를 부르는 새 서버 창구다.
 import { useState } from 'react'
 import { postJson, useArchived, useHistory, type Changes, type ListDraft, type Notice, type ScenarioView } from '../../api/scenarioMgmt.ts'
@@ -6,6 +6,7 @@ import type { TableBlock } from '../../api/types.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Caption, Notice as Place, Popover, Select, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, asTable, block, errorText, SCREEN } from './common.ts'
 
@@ -121,7 +122,7 @@ export function HistoryPanel() {
   const history = useHistory(true, 0)
   const table = block<TableBlock>(history.data?.blocks, 'history')
   if (history.isError) return <Place kind="error">{errorText(history.error)}</Place>
-  if (!table) return null
+  if (!table) return history.isLoading ? <LoadingLine /> : null
   return <DataTable screen={SCREEN} name="official_history" table={asTable(table)} label="공식 이력" />
 }
 
@@ -134,7 +135,7 @@ export function ArchivePanel(props: { view: ScenarioView; refresh: () => void })
   const [failure, setFailure] = useState<string | null>(null)
   const data = archived.data
   if (archived.isError) return <Place kind="error">{errorText(archived.error)}</Place>
-  if (!data) return null
+  if (!data) return archived.isLoading ? <LoadingLine /> : null
   if (!data.items.length) return <Caption>{texts.archived_empty}</Caption>
   const current = data.items.find((item) => item.id === data.chosen) ?? data.items[0]
   if (!current) return null

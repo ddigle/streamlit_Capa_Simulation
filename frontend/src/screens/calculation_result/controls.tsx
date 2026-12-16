@@ -22,7 +22,6 @@ export function InnerTabs(props: {
       <KitTabs
         label="산출 결과"
         name="calculation_result_active_tab"
-        keys="arrows"
         items={props.tabs.map((tab) => ({ key: tab.label, label: tab.label, icon: tab.icon }))}
         value={props.active}
         onChange={props.onPick}

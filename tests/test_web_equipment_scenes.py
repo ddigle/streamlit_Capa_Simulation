@@ -40,7 +40,7 @@ from capa_simulation.persistence.equipment_repository import DuckDBEquipmentRepo
 
 TAB = "t-eqscenes-0001"
 # 세 저장 길이 함께 쓰는 판정의 몸통(`test_equipment_save_preflight`).
-CORE = "낡은 세션이 되기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다"
+CORE = "다른 사람이 저장하기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다"
 WAY_OUT = "그 칸을 되돌리면(↶) 공통 칸은 저장됩니다"
 SPOTS = "EQ-01 시나리오 메모"
 

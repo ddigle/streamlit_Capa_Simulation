@@ -318,7 +318,7 @@ def test_clone_shift_archive_restore_and_delete(host: Any) -> None:
     assert box["data"]["confirm"] == "확인: 「시험 복제본」을 그대로 입력하세요"
     assert re.search(r"리비전 \d+개", box["data"]["scope"])
     status, restored = _post(host, "/api/v1/scenario-mgmt/restore", {"scenario_id": clone_id})
-    assert status == 200 and restored["data"]["notices"][0]["text"].endswith("되돌렸습니다.")
+    assert status == 200 and restored["data"]["notices"][0]["text"].endswith("되살렸습니다.")
     _post(host, "/api/v1/scenario-mgmt/archive", {"scenario_id": clone_id, "confirmed": True})
     status, wrong = _post(
         host, "/api/v1/scenario-mgmt/delete", {"scenario_id": clone_id, "typed": "아님"}
@@ -465,7 +465,9 @@ def test_order_and_revision_names_are_written_by_one_save(host: Any) -> None:
 
 def test_store_wall_refusals_come_back_as_a_403_with_the_grade_text(host: Any) -> None:
     """쓰기 일곱은 등급 벽을 저장소 `@audited` 에 맡긴다 — 그 벽의 거절이 500 이 아니라 다른 쓰기
-    창구와 같은 403 봉투 · 거절 글(「실무자부터 …」 · 로그인 끝남 글)로 오고 DB 는 그대로다."""
+    창구와 같은 403 봉투 · 거절 글(「실무자부터 …」 · 로그인 끝남 글)로 오고 DB 는 그대로다. 거절
+    글은 지금 앱과 함께 쓰는 글이라 보관함 단추는 새 화면 이름(「되살릴」)이다."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.auth import grades, request_context
 
     _status, body = _get(host, VIEW)
@@ -501,11 +503,15 @@ def test_store_wall_refusals_come_back_as_a_403_with_the_grade_text(host: Any) -
                 "scenario.create",
             ),
         ]
+        told: dict[str, str] = {}
         for path, payload, action in cases:
             status, refused = _post(host, path, payload)
             assert status == 403, (path, refused)
             assert refused["error"] == "grade"
-            assert refused["message"] == grades.refusal_text(action)
+            assert refused["message"] == react_words(grades.refusal_text(action))
+            told[action] = refused["message"]
+        assert "되돌릴" in grades.refusal_text("scenario.archive")
+        assert told["scenario.archive"] == "실무자부터 시나리오를 보관하거나 되살릴 수 있습니다"
         grades.install_caller_source(lambda: grades.Caller(grades.VIEWER, ended="expired"))
         status, ended = _post(host, cases[0][0], cases[0][1])
         assert status == 403 and ended["error"] == "signed_out"
@@ -524,7 +530,7 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
     같은 열쇠 거름(write_gate)은 이 창구들의 둘째 요청을 거르지 않는다. 장부
     (`test_write_entry_points.LEDGER`)에 적은 거름이 같은 본문의 둘째 요청을 막는다: 같은 본문
     (복제 · 연도 Shift — 첫 성공 답을 그대로 받는다), 버전 대조(목록 저장 · 공식 지정), 상태
-    바꾸기(보관 · 되돌리기 · 영구 삭제). 저장소는 한 번만 바뀐다. 같은 이름의 다른 본문은 새 쓰기라
+    바꾸기(보관 · 되살리기 · 영구 삭제). 저장소는 한 번만 바뀐다. 같은 이름의 다른 본문은 새 쓰기라
     이름 유일이 받고, 다른 이름은 따로 선다."""
     repository = _repository()
     _status, body = _get(host, VIEW)
@@ -597,7 +603,7 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
     assert (status, again["error"]) == (409, "official_moved")
     assert repository.latest_official_release().release_no == latest.release_no + 1
 
-    # 상태 바꾸기 — 보관 · 되돌리기 · 영구 삭제(이미 바뀐 대상은 「없음」 거절).
+    # 상태 바꾸기 — 보관 · 되살리기 · 영구 삭제(이미 바뀐 대상은 「없음」 거절).
     archive = {"scenario_id": clone_id, "confirmed": True}
     restore = {"scenario_id": clone_id}
     delete = {"scenario_id": clone_id, "typed": "두 번 고친 이름"}

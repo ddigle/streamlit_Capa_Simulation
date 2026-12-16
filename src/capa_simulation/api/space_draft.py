@@ -116,9 +116,9 @@ CARRIED_REFUSAL: Final = (
 # 함께 넣은 것(새 비가동).
 SAVED_CAUSE: Final = "다른 사용자가 {number} 저장해"
 SPREAD_CAUSE: Final = "다른 시나리오의 「함께 넣기」 {number} 들어와"
-# 낡은 세션이 되기 전에 넣은 호기 — 지금 앱에는 없는 편집이라 `stale_save_reasons` 가 모른다.
+# 다른 사람이 저장하기 전에 넣은 호기 — 지금 앱에는 없는 편집이라 `stale_save_reasons` 가 모른다.
 STALE_INCLUDED_LINE: Final = (
-    "낡은 세션이 되기 전에 「이 시나리오에 넣기」 로 넣은 호기 {count:,}대({names})는 저장되지 "
+    "다른 사람이 저장하기 전에 「이 시나리오에 넣기」 로 넣은 호기 {count:,}대({names})는 저장되지 "
     "않습니다 — {place} 그 호기를 되돌리면(↶) 공통 칸은 저장됩니다. 넣으려면 최신을 불러와 다시 "
     "넣습니다"
 )

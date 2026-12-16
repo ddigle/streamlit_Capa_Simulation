@@ -21,3 +21,6 @@ export function stripMore(scrollLeft: number, scrollWidth: number, clientWidth: 
   const end = scrollLeft < max - 1
   return start && end ? 'both' : start ? 'start' : 'end'
 }
+
+/** 그 줄의 어느 쪽에 칸이 더 있나. */
+export const moreOf = (list: HTMLElement): StripMore => stripMore(list.scrollLeft, list.scrollWidth, list.clientWidth)

@@ -68,7 +68,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 TAB_PAGE = PROJECT_ROOT / "app_pages" / "available_equipment_status.py"
 SPACE_PAGE = PROJECT_ROOT / "app_pages" / "space_status.py"
 # 세 길이 함께 쓰는 판정의 몸통 — 고칠 자리만 길마다 다르다.
-CORE = "낡은 세션이 되기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다"
+CORE = "다른 사람이 저장하기 전에 고친 일정·시나리오 메모 칸 1개(호기 1대)는 저장되지 않습니다"
 WAY_OUT = "그 칸을 되돌리면(↶) 공통 칸은 저장됩니다"
 EDITS = [("EQ-01", "시나리오 메모", "낡기 전 메모"), ("EQ-01", "X좌표", 41.0)]
 # 버려질 칸 — 배치 칸(X좌표)은 시나리오 일곱 칸이 아니라 들지 않는다. 탭 줄은 평문 자리라 이름을

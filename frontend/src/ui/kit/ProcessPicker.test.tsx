@@ -257,10 +257,13 @@ describe('HOME 변형', () => {
     expect(await said()).toBe('켠 글\n둘째 줄')
   })
 
-  it('재료를 아직 받지 못한 동안은 한 줄만 서고, 받으면 같은 팝업 안에 판이 선다', () => {
-    const { rerender } = render(<ProcessPicker options={[]} selected={[]} onApply={() => undefined} onClose={() => undefined} waiting="불러오는 중…" />)
+  it('재료가 오기 전에는 받는 중 뼈대만, 받지 못했으면 그 까닭 한 줄만 서고, 받으면 같은 팝업 안에 판이 선다', () => {
+    const idle = { options: [], selected: [], onApply: () => undefined, onClose: () => undefined }
+    const { rerender } = render(<ProcessPicker {...idle} waiting />)
     const held = box()
-    expect([screen.getByText('불러오는 중…').tagName, document.querySelector('[role=listbox]')]).toEqual(['P', null])
+    expect([screen.getByRole('status', { name: '불러오는 중' }).textContent, document.querySelector('[role=listbox]')]).toEqual(['', null])
+    rerender(<ProcessPicker {...idle} waiting failed="받지 못했습니다" />)
+    expect([screen.getByText('받지 못했습니다').tagName, screen.queryByRole('status')]).toEqual(['P', null])
     rerender(<ProcessPicker options={OPTIONS} selected={['DEMO_P02']} onApply={() => undefined} onClose={() => undefined} />)
     expect([box() === held, on()]).toEqual([true, ['DEMO_P02']])
   })

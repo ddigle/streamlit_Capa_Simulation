@@ -1168,7 +1168,8 @@ READ_FAILED_TEXT = "HOME 설정을 읽지 못했습니다"
 def read_failure(message: str) -> dict[str, Any]:
     """공용 프로필을 읽지 못한 팝업 — 500 대신 지금 화면 꼴(「데이터 Error」 마크 + `HM-01` 알림 —
     `render_data_error(code="HM-01")`)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
+    from capa_simulation.api.react_words import data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
 
     note = dict(data_error_note(message, code="HM-01", text=READ_FAILED_TEXT))
     if not note.get("page"):

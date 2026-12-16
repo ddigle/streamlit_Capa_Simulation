@@ -22,6 +22,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { blockPointer, DataTable } from '../../ui/DataTable.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Caption, Checkbox, Notice as Place, Popover, Select, StButton } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN, TITLE } from './common.ts'
 import { ArchiveWrites } from './EquipmentArchive.tsx'
@@ -154,7 +155,7 @@ export function EquipmentTab(props: { active: boolean }) {
   }, [data, props.active])
 
   if (view.isError) return <Place kind="error">{errorText(view.error)}</Place>
-  if (!data) return null
+  if (!data) return view.isLoading ? <LoadingLine /> : null
   if (data.empty) return <Caption>{data.empty}</Caption>
   const scenarios = data.blocks[`${VIEW}/scenarios`] as TableBlock | undefined
   const revisions = data.blocks[`${VIEW}/revisions`] as TableBlock | undefined

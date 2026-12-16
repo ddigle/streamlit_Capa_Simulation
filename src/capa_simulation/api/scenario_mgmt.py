@@ -14,7 +14,7 @@
 - **올라와 있는 리비전**은 요청 `source` 다(`calc_entry` — 빈 값 = 최신 공식버전). 「불러오기」 는
   쓰기가 아니라 브라우저가 고른 리비전을 바꾸는 일이고, 이 창구는 그 전에 막힘 까닭
   (`revision_block_reason`) · 프리셋 조회기간을 준다(`/scenario-mgmt/activation`).
-- **쓰기**(공식 지정 · 목록 저장 · 복제 · 연도 Shift · 보관 · 되돌리기)는 지금 화면이 부르는 저장소
+- **쓰기**(공식 지정 · 목록 저장 · 복제 · 연도 Shift · 보관 · 되살리기)는 지금 화면이 부르는 저장소
   함수 그대로다. 등급 벽은 저장소 감사 표지(`@audited`)가 실제 등급으로 선다 — 화면 등급
   칸(`ui.can`)은 단추를 숨길 뿐이다. 뒤처리는 지금 화면이 비우는 프로세스 캐시를 같이
   비운다(세션 칸 비우기는
@@ -131,6 +131,7 @@ def _handled(handler: Any) -> Any:
 
     def run(request: Request) -> Response:
         from capa_simulation.api import calc_entry
+        from capa_simulation.api.react_words import react_words
         from capa_simulation.api.write_gate import refusal_parts
         from capa_simulation.auth import grades
         from capa_simulation.page_bootstrap import BOOTSTRAP_ERRORS, bootstrap_error_message
@@ -142,8 +143,9 @@ def _handled(handler: Any) -> Any:
             return _refusal(error.status, error.code, error.message)
         except grades.REFUSALS as error:
             # 저장소 벽(`@audited`)의 거절 — 감사 줄은 벽이 남겼다. 다른 쓰기 창구처럼 403 봉투로.
+            # 등급 거절 글은 지금 앱과 함께 쓴다 — 보관함 단추를 새 화면 이름으로.
             code, message = refusal_parts(error)
-            return _refusal(403, code, message)
+            return _refusal(403, code, react_words(message))
         except calc_entry.SourceError as error:
             return _refusal(error.status, error.code, error.message)
         except BOOTSTRAP_ERRORS as error:
@@ -489,6 +491,7 @@ def list_payload(
 def screen_texts() -> dict[str, Any]:
     """화면 글 — 지금 화면 상수 그대로(결정 4). 상수가 없는 단추 글은 화면 조각의 글을 옮겨 적고
     시험이 그 글이 조각 원문에 있는지 맞댄다(`tests/test_web_scenario_mgmt.py`)."""
+    from capa_simulation.api.react_words import ARCHIVE_RESTORE_LABEL
     from capa_simulation.api.scenario_derive import derive_texts
     from capa_simulation.components import scenario_management as sm
     from capa_simulation.components.scenario_input_check import (
@@ -511,7 +514,7 @@ def screen_texts() -> dict[str, Any]:
         "archive_lock_help": sm.ARCHIVE_LOCK_HELP,
         "delete_lock_help": sm.DELETE_LOCK_HELP,
         "delete_run": sm.DELETE_BUTTON_LABEL,
-        "restore": "되돌리기",
+        "restore": ARCHIVE_RESTORE_LABEL,
         "archived_label": "보관본",
         "archived_empty": "보관된 시나리오가 없습니다.",
         "list_empty": "저장된 시나리오가 없습니다.",
@@ -573,6 +576,7 @@ def screen_texts() -> dict[str, Any]:
 def page_alerts(repository: DuckDBScenarioRepository, *, active_count: int) -> list[dict[str, Any]]:
     """탭 머리 상태 알림 — 공식버전 없음(`SC-01`, 지금 화면 `_report_missing_official` 와 같은
     갈래)."""
+    from capa_simulation.api.react_words import react_note
     from capa_simulation.page_bootstrap import missing_official_note
 
     official = repository.latest_official_release()
@@ -582,7 +586,8 @@ def page_alerts(repository: DuckDBScenarioRepository, *, active_count: int) -> l
         if active_count == 0:
             listed = bool(repository.list_scenarios(include_archived=True))
             missing = "archived_only" if listed else "empty"
-    note = dict(missing_official_note(missing))
+    # 보관본만 남은 갈래의 글은 지금 앱과 함께 쓴다 — 보관함 단추를 새 화면 이름으로.
+    note = dict(react_note(missing_official_note(missing)))
     note["page"], note["href"] = TITLE, "scenario_management"
     return [note]
 
@@ -1017,7 +1022,8 @@ def archive_route(request: Request, body: Mapping[str, Any]) -> Response:
 
 
 def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
-    """보관함 「되돌리기」(`POST /scenario-mgmt/restore {scenario_id}`)."""
+    """보관함 「되살리기」(`POST /scenario-mgmt/restore {scenario_id}`)."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import ARCHIVED_GONE_MESSAGE
     from capa_simulation.services.korean_particle import object_particle
@@ -1033,21 +1039,22 @@ def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
         None,
     )
     if summary is None:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE)
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE))
     try:
         repository.restore_scenario(scenario_id)
         tab_wrote()
     except KeyError as error:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE) from error
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE)) from error
     _after_archive()
     name = summary.scenario_name
-    message = f"{literal_markdown(name)}{object_particle(name)} 목록으로 되돌렸습니다."
+    message = f"{literal_markdown(name)}{object_particle(name)} 되살렸습니다."
     return _envelope({"notices": [_notice("success", _plain(message))]})
 
 
 def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
     """보관함 「영구 삭제 실행」(`POST /scenario-mgmt/delete {scenario_id, typed}`) — 이름을 그대로
     적어야 연다(지금 `_render_delete`). 보관본만 지운다."""
+    from capa_simulation.api.react_words import react_words
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import ARCHIVED_GONE_MESSAGE
     from capa_simulation.services.korean_particle import object_particle
@@ -1064,7 +1071,7 @@ def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
         None,
     )
     if summary is None:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE)
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE))
     if typed.strip() != summary.scenario_name:
         from capa_simulation.components.scenario_management import DELETE_LOCK_HELP
 
@@ -1073,7 +1080,7 @@ def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
         repository.delete_scenario(scenario_id)
         tab_wrote()
     except KeyError as error:
-        raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE) from error
+        raise Refused(409, "archived_gone", react_words(ARCHIVED_GONE_MESSAGE)) from error
     _after_archive()
     name = summary.scenario_name
     message = f"{literal_markdown(name)}{object_particle(name)} 영구 삭제했습니다."
@@ -1081,7 +1088,7 @@ def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
 
 
 def _after_archive() -> None:
-    """보관 · 되돌리기 뒤 프로세스 캐시 — 지금 화면이 비우는 것과 같다."""
+    """보관 · 되살리기 뒤 프로세스 캐시 — 지금 화면이 비우는 것과 같다."""
     from capa_simulation.persistence.cache import (
         clear_global_comparison_scenario_cache,
         clear_global_main_cases_cache,

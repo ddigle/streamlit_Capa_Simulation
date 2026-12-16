@@ -1390,7 +1390,8 @@ def tab_failure(label: str, message: str, *, text: str, with_tab: bool) -> dict[
     `render_data_error(code="AD-07")`). 화면은 열린 탭의 것만 마크를 세우고 알린다(닫힌 탭은 그
     회차에 알리지
     않는다 — UI-NTF-08)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
+    from capa_simulation.api.react_words import data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.components.state_alerts import tab_name
 
     name = tab_name(label) if with_tab else ""

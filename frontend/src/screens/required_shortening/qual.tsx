@@ -14,6 +14,7 @@ import { Badge, Button, Expander, Help, TextArea } from '../../ui/controls.tsx'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { KpiCard } from '../../ui/KpiCard.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { sendJson } from './api.ts'
@@ -91,7 +92,7 @@ function QualBody() {
     if (example.isError) {
       return <p className="shk-caption">{example.error instanceof ApiError ? (example.error.detail ?? '계산기를 열지 못했습니다.') : '계산기를 열지 못했습니다.'}</p>
     }
-    return <p className="shk-caption">불러오는 중…</p>
+    return <LoadingLine />
   }
   const blocks = answer.blocks
   const isExample = Boolean(blocks[`${PREFIX}.example`])

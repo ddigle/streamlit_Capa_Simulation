@@ -138,6 +138,38 @@ def test_mb_reset_4_the_register_guide_says_clear_the_input() -> None:
     assert "**선택 해제 · 폼 초기화** 를 누르면" in source
 
 
+def test_the_archive_box_says_revive_only_in_the_new_screen() -> None:
+    """Capa 시나리오 보관함에서 꺼내는 단추는 새 화면만 「되살리기」(설비 시나리오 보관함과 같은
+    말)다. 새 화면 판 Guide 와 공식버전 없음 알림이 그 이름을 가리키고, 같은 화면의 「이
+    리비전으로 되돌리기」 와 지금 앱 글은 그대로다."""
+    from capa_simulation import page_bootstrap
+
+    source = _source("scenario_management")
+    shown = " ".join(react_guide("scenario_management", source).split())
+    plain = " ".join(source.split())
+    for place in (
+        "보관함 **{}** · 줄 옮기기",
+        "보관함 **{}**. 남이 만든",
+        "`보관함` 의 **{}** 를 먼저",
+        "보관본을 고르고 **{}** 또는",
+    ):
+        assert place.format("되살리기") in shown and place.format("되돌리기") in plain, place
+    assert "`보관함` 에서 되살린 뒤" in shown and "`보관함` 에서 되살릴 수 있습니다" in shown
+    assert "이 리비전으로 되돌리기" in shown
+    assert "보관 · 되살리기 · 리비전 이름" in react_guide("home", _source("home"))
+    told = [
+        text
+        for by_grade in (
+            page_bootstrap._MISSING_OFFICIAL_TEXTS,
+            page_bootstrap._EDITOR_MISSING_OFFICIAL_TEXTS,
+            page_bootstrap._VIEWER_MISSING_OFFICIAL_TEXTS,
+        )
+        for text in by_grade["archived_only"]
+    ]
+    assert all("되돌리기" in text for text in told)
+    assert all("되살리기" in text and "되돌" not in text for text in map(react_words, told))
+
+
 def test_space_guide_tells_the_new_screen_save_row() -> None:
     """Space 새 화면 판 — 「배치 편집」 켜기 자리(저장 줄 왼쪽 끝 · 도면 첫 줄 왼쪽
     끝), 「버리기 ▾」 › 「편집 취소」 · 「모두 버리기」, 화면 고정 중에도 남는 저장 줄

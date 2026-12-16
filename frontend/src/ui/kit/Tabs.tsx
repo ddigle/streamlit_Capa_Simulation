@@ -1,12 +1,10 @@
-// Purpose: 공용 탭 줄 부품(규격 K7) — 한 화면 · 한 팝업 안의 갈래를 밑줄 탭으로 바꾼다(그림 + 이름 + 적용 전 점). 몸(tabpanel)과 고른 탭 값은 부르는 쪽이 쥔다.
+// Purpose: 공용 탭 줄 부품(규격 K7) — 한 화면 · 한 팝업 안의 갈래를 밑줄 탭으로 바꾼다(그림 + 이름 + 적용 전 점). 글쇠는 고르기 묶음과 한 벌(roving)이다. 몸(tabpanel)과 고른 탭 값은 부르는 쪽이 쥔다.
 // 앱 탭 줄(shell/PageTabs)은 틀이고, 짧은 보기 · 종류는 고르기 묶음(Segmented)이다.
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react'
 import { Icon } from '../Icon.tsx'
-import { EDGE_PX, revealScroll, stripMore, type StripMore } from '../stripScroll.ts'
+import { EDGE_PX, moreOf, revealScroll, type StripMore } from '../stripScroll.ts'
+import { useRoving } from './roving.ts'
 import './tabs.css'
-
-/** 글쇠 — roving(규격): 줄에 한 번 닿고 ← → · Home · End 로 옮김. arrows · each 는 글쇠를 한 꼴로 맞추기 전 자리만(장부) — 화살표만 · 탭마다 Tab 으로 닿음. */
-export type TabKeys = 'roving' | 'arrows' | 'each'
 
 export type TabItem<K extends string = string> = {
   key: K
@@ -31,22 +29,15 @@ export type TabsProps<K extends string = string> = {
   /** 구르는 칸(팝업 몸) 위끝에 붙박는다. */
   sticky?: boolean | undefined
   listRef?: Ref<HTMLDivElement> | undefined
-  keys?: TabKeys | undefined
-}
-
-/** 누른 글쇠가 가리키는 탭 차례 — 옮기지 않는 글쇠면 null. */
-function stepTo(key: string, at: number, count: number, keys: TabKeys): number | null {
-  if (keys === 'each') return null
-  if (key === 'ArrowRight') return (at + 1) % count
-  if (key === 'ArrowLeft') return (at - 1 + count) % count
-  if (keys === 'arrows') return null
-  if (key === 'Home') return 0
-  if (key === 'End') return count - 1
-  return null
+  /** 손 고르기 — 화살표는 초점만 옮기고 Enter · Space 로 고른다(roving). 고르면 편집 표가 열려 초점을 받는 줄만. */
+  manual?: boolean | undefined
 }
 
 /** 고른 탭 옆에 남기는 폭 — 가장자리 흐림 + 탭 안 여백. 고른 탭은 흐림 밖이고 이웃 탭은 그림이 비쳐 이어서 누를 수 있다. */
 const ROOM_PX = EDGE_PX + 24
+
+/** 줄의 몇째 탭. */
+const tabAt = (list: HTMLElement, index: number) => (index < 0 ? null : (list.children[index] as HTMLElement | undefined))
 
 /** 그 탭이 다 보이게 줄만 옆으로 민다(화면은 구르지 않는다). 줄이 아직 안 보이면(닫힌 팝업) 잴 것이 없다. */
 function reveal(list: HTMLElement, tab: HTMLElement | null | undefined): void {
@@ -60,13 +51,10 @@ function reveal(list: HTMLElement, tab: HTMLElement | null | undefined): void {
   if (next !== list.scrollLeft) list.scrollLeft = next
 }
 
-/** 줄의 어느 쪽에 탭이 더 있나. */
-const moreOf = (list: HTMLElement) => stripMore(list.scrollLeft, list.scrollWidth, list.clientWidth)
-
 export function Tabs<K extends string = string>(props: TabsProps<K>) {
-  const { items, value, onChange, listRef, keys = 'roving' } = props
+  const { items, value, onChange, listRef } = props
   const list = useRef<HTMLDivElement>(null)
-  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const roving = useRoving<K>({ keys: items.map((item) => item.key), value, onPick: onChange, manual: props.manual })
   const at = items.findIndex((item) => item.key === value)
   const count = items.length
   const [more, setMore] = useState<StripMore>('')
@@ -76,13 +64,13 @@ export function Tabs<K extends string = string>(props: TabsProps<K>) {
     const row = list.current
     if (!row) return
     const fit = () => {
-      reveal(row, tabs.current[at])
+      reveal(row, tabAt(row, at))
       setMore(moreOf(row))
     }
     fit()
     if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(fit)
-    for (const part of [row, ...tabs.current.slice(0, count)]) if (part) observer.observe(part)
+    for (const part of [row, ...[...row.children].slice(0, count)]) observer.observe(part)
     return () => observer.disconnect()
   }, [at, count])
   return (
@@ -91,30 +79,26 @@ export function Tabs<K extends string = string>(props: TabsProps<K>) {
         {items.map((item, index) => (
           <button
             key={item.key}
-            ref={(element) => {
-              tabs.current[index] = element
-            }}
+            ref={roving.item(index).ref}
             type="button"
             role="tab"
             id={item.id}
             className="kit-tab"
-            aria-selected={item.key === value}
+            aria-selected={item.key === roving.shown}
             aria-controls={item.panel}
-            tabIndex={keys === 'each' ? undefined : item.key === value ? 0 : -1}
+            tabIndex={roving.tabIndex(index)}
             data-key={item.name}
-            onClick={() => onChange(item.key)}
+            onClick={() => {
+              roving.cancel()
+              onChange(item.key)
+            }}
             // 글쇠로 온 초점만 — 마우스로 누르는 사이 줄이 밀리면 뗀 자리가 다른 탭이다.
             onFocus={(event) => {
+              roving.item(index).onFocus()
               if (list.current && event.currentTarget.matches(':focus-visible')) reveal(list.current, event.currentTarget)
             }}
-            onKeyDown={(event) => {
-              const next = stepTo(event.key, index, items.length, keys)
-              const target = next === null ? undefined : items[next]
-              if (next === null || !target) return
-              event.preventDefault()
-              onChange(target.key)
-              tabs.current[next]?.focus()
-            }}
+            onBlur={roving.item(index).onBlur}
+            onKeyDown={roving.item(index).onKeyDown}
           >
             <Icon name={item.icon} />
             <span>{item.label}</span>

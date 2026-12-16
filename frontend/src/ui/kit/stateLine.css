@@ -5,7 +5,13 @@
   font-size: var(--t-type-body-size);
   line-height: var(--t-type-body-lh);
 }
-/* 뼈대 — 새로 생길 열의 뼈대(styles/screens.css capa-skeleton-bar)와 같은 굵기 · 색, 움직임 없음. */
+/* 뼈대 — 새로 생길 열의 뼈대(styles/screens.css capa-skeleton-bar)와 같은 굵기 · 색, 움직임 없음. 다시 받는 동안의 흐림(capa-stale-dim)처럼 0.3초 뒤에
+   보인다 — 그 안에 온 내용 앞에서 번쩍이지 않게. 자리는 처음부터 잡는다. */
+@keyframes kit-loading-wait {
+  from {
+    visibility: hidden;
+  }
+}
 .kit-loading {
   --c-loading-max-w: 360px;
   display: grid;
@@ -13,6 +19,7 @@
   gap: var(--t-sp-3);
   max-width: var(--c-loading-max-w);
   padding: var(--t-sp-3) 0;
+  animation: kit-loading-wait 0s linear 0.3s backwards;
 }
 .kit-bone {
   height: var(--t-sp-3);

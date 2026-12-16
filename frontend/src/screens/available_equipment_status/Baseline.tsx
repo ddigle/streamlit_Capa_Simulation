@@ -19,6 +19,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { viewButton, viewRows } from '../../ui/tableView.ts'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { isDraftMoved, reopenedRefusal, send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import { flash, MT, type ChangesPayload, type FlashKind, type Summary } from './masterTypes.ts'
@@ -176,7 +177,7 @@ export function Baseline(props: {
   const visibleRows = useMemo(() => (filtered ? Int32Array.from(visible.map(({ index }) => index)) : null), [filtered, visible])
   const view = viewButton(filtered)
   const options = (at: 0 | 1) => [...new Set(shown.map((row) => row[at]).filter(Boolean))].map((value) => ({ value, label: value }))
-  if (!data || !table) return <p className="eqm-side-empty">…</p>
+  if (!data || !table) return <LoadingLine />
   const readOnly = data.readOnly
 
   const adopt = (reply: ApplyReply) => {

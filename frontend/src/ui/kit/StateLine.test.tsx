@@ -3,6 +3,10 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EmptyLine, LoadingLine } from './StateLine.tsx'
 
+const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
+const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
+const src = here.slice(0, here.lastIndexOf('/ui/kit/'))
+
 afterEach(cleanup)
 
 describe('빈 결과 한 줄', () => {
@@ -49,5 +53,13 @@ describe('처음 받는 중', () => {
       ['추가 공정을 합치는 중', 'true', '', 2],
     ])
     expect(view.container.querySelector('[class*=spin]')).toBeNull()
+  })
+
+  it('0.3초 뒤에 보인다(다시 받는 동안의 흐림과 같은 때) — 그 안에 온 내용 앞에서 번쩍이지 않고, 자리는 처음부터 잡는다', () => {
+    const css = (file: string) => fs.readFileSync(`${src}/${file}`, 'utf8')
+    const wait = /\.kit-loading \{[^}]*animation: kit-loading-wait 0s linear ([\d.]+s) backwards/.exec(css('ui/kit/stateLine.css'))?.[1]
+    const dim = /\[data-stale='true'\] \{\s*animation: capa-stale-dim 0s linear ([\d.]+s)/.exec(css('styles/screens.css'))?.[1]
+    expect([wait, /@keyframes kit-loading-wait \{\s*from \{\s*visibility: hidden;/.test(css('ui/kit/stateLine.css'))]).toEqual([dim, true])
+    expect(dim).toBe('0.3s')
   })
 })

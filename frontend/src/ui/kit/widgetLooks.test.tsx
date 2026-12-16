@@ -337,6 +337,8 @@ function markup(item: ReactElement): string {
   return html
     .replace(/(\s)(id|aria-describedby|aria-controls|aria-labelledby|for)="[^"]*"/g, '$1$2="ID"')
     .replace(/(<input[^>]*type="radio"[^>]*?) name="[^"]*"/g, '$1 name="ID"')
+    // 고르기 묶음의 Tab 자리는 겉이 아니라 글쇠다(Segmented · widgetBehavior 시험이 본다).
+    .replace(/(<button)(?=[^>]*(?:aria-pressed|role="radio"))([^>]*?) tabindex="-?\d"/g, '$1$2')
 }
 
 /** 속성 차례를 보지 않는 견줌. */

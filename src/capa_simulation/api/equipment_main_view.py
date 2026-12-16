@@ -557,7 +557,8 @@ def data_error_blocks(message: str, notes: list[dict[str, Any]]) -> dict[str, An
     """`data_error_mark.render_data_error(message, code="EQ-09", text=DATA_ERROR_TEXT)` 의 새 앱 꼴
     — 자리 덩이 `main.data_error`(마크 · 둘째 칸 글, 빈 상태 글이면 회색 한 줄)와 사건 알림 한
     칸(`notes` 끝)."""
-    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT, data_error_note
+    from capa_simulation.api.react_words import data_error_note
+    from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.page_bootstrap import empty_state
 
     note = dict(data_error_note(message, code="EQ-09", text=DATA_ERROR_TEXT))

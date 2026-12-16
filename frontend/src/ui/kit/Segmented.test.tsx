@@ -1,9 +1,10 @@
-// Purpose: 공용 고르기 묶음 · 라디오 · 칩 고르기(규격 K6)의 변형과 글쇠 — 묶음은 단추마다 Tab 으로 닿고 잠긴 갈래가 까닭을 말하며, 라디오는 브라우저 라디오 그대로고, 칩은 켬을 부르는 쪽이 쥔다.
+// Purpose: 공용 고르기 묶음 · 라디오 · 칩 고르기(규격 K6)의 변형과 글쇠 — 묶음은 Tab 한 번으로 닿아 화살표로 고르고(잇달아 누르면 마지막 한 번) 잠긴 갈래가 까닭을 말하며, 라디오는 브라우저 라디오 그대로고, 칩은 켬을 부르는 쪽이 쥔다.
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TIP_DELAY_FALLBACK_MS } from '../Tip.tsx'
 import { Pills } from './Pills.tsx'
 import { Radio } from './Radio.tsx'
+import { PICK_HOLD_MS, PICK_SETTLE_MS } from './roving.ts'
 import { Segmented } from './Segmented.tsx'
 
 afterEach(() => {
@@ -18,22 +19,153 @@ const VIEWS = [
 ]
 
 describe('공용 고르기 묶음', () => {
-  it('단추마다 Tab 으로 닿고(화살표 키 없음), 고른 것을 다시 눌러도 알리지 않는다', () => {
+  const stops = (items: HTMLElement[]) => items.map((item) => item.tabIndex)
+  const key = (item: Element | null, name: string, init: object = {}) => fireEvent.keyDown(item as HTMLElement, { key: name, ...init })
+
+  it('Tab 한 번으로 고른 갈래에 닿고, 고른 것을 다시 눌러도 알리지 않는다', () => {
     const pick = vi.fn<(value: string) => void>()
     const { getAllByRole, getByRole } = render(<Segmented label="보기" options={VIEWS} value="value" onChange={pick} size="sm" name="demo" />)
     const group = getByRole('group', { name: '보기' })
     expect([group.dataset.size, group.dataset.key]).toEqual(['sm', 'demo'])
     const items = getAllByRole('button')
-    expect(items.map((item) => [item.getAttribute('aria-pressed'), item.tabIndex])).toEqual([
-      ['true', 0],
-      ['false', 0],
-      ['false', 0],
+    expect([items.map((item) => item.getAttribute('aria-pressed')), stops(items)]).toEqual([
+      ['true', 'false', 'false'],
+      [0, -1, -1],
     ])
-    items[0]?.focus()
-    fireEvent.keyDown(items[0] as HTMLElement, { key: 'ArrowRight' })
-    expect(document.activeElement).toBe(items[0])
     for (const item of items) fireEvent.click(item)
     expect(pick.mock.calls).toEqual([['percent']])
+  })
+
+  it('화살표는 곧바로 고름을 옮기고, 잇달아 눌러도 멈춘 뒤 마지막 고름을 한 번만 알린다(UI-PRF-02)', () => {
+    vi.useFakeTimers()
+    const pick = vi.fn<(value: string) => void>()
+    const options = ['a', 'b', 'c', 'd'].map((value) => ({ value, label: value }))
+    const draw = (value: string) => <Segmented label="보기" options={options} value={value} onChange={pick} />
+    const { getAllByRole, rerender } = render(draw('a'))
+    const items = getAllByRole('button')
+    const pressed = () => items.findIndex((item) => item.getAttribute('aria-pressed') === 'true')
+    act(() => items[0]?.focus())
+    const walked = ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'Home', 'End'].map((name) => {
+      key(document.activeElement, name)
+      act(() => vi.advanceTimersByTime(PICK_SETTLE_MS - 1))
+      return [items.indexOf(document.activeElement as HTMLElement), pressed()]
+    })
+    expect(walked).toEqual([1, 2, 3, 0, 3, 0, 3].map((at) => [at, at]))
+    expect(pick).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
+    expect(pick.mock.calls).toEqual([['d']])
+    // 값이 따라오기 전에도 옮긴 고름이 보이고, 따라오면 값이 고름이다.
+    expect([pressed(), stops(items)]).toEqual([3, [-1, -1, -1, 0]])
+    rerender(draw('d'))
+    expect(pressed()).toBe(3)
+    rerender(draw('b'))
+    expect(pressed()).toBe(1)
+    // 제자리로 돌아오면 알릴 것이 없다.
+    act(() => items[1]?.focus())
+    key(items[1] ?? null, 'ArrowRight')
+    key(items[2] ?? null, 'ArrowLeft')
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+    expect(pick).toHaveBeenCalledTimes(1)
+  })
+
+  it('Enter · Space · 마우스로 누르거나 묶음을 떠나거나 화면이 걷히면 기다리지 않고 한 번 알린다', () => {
+    vi.useFakeTimers()
+    const options = ['a', 'b', 'c'].map((value) => ({ value, label: value }))
+    const told = (leave: (items: HTMLElement[], unmount: () => void) => void) => {
+      const pick = vi.fn<(value: string) => void>()
+      const view = render(<Segmented label="보기" options={options} value="a" onChange={pick} />)
+      const items = view.getAllByRole('button')
+      act(() => items[0]?.focus())
+      key(items[0] ?? null, 'ArrowRight')
+      act(() => leave(items, view.unmount))
+      const calls = pick.mock.calls.map(([value]) => value)
+      act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+      expect(pick).toHaveBeenCalledTimes(calls.length)
+      view.unmount()
+      return calls
+    }
+    expect(told((items) => fireEvent.click(items[1] as HTMLElement))).toEqual(['b'])
+    expect(told((items) => fireEvent.click(items[2] as HTMLElement))).toEqual(['c'])
+    expect(told((items) => items[1]?.blur())).toEqual(['b'])
+    expect(told((_items, unmount) => unmount())).toEqual(['b'])
+  })
+
+  it('알린 고름을 서버가 되써 값이 그대로면 다시 값을 보인다 — 고르지 않은 갈래가 고른 것처럼 남지 않는다', () => {
+    vi.useFakeTimers()
+    const options = ['a', 'b'].map((value) => ({ value, label: value }))
+    const { getAllByRole } = render(<Segmented label="보기" options={options} value="a" onChange={() => undefined} />)
+    const items = getAllByRole('button')
+    const pressed = () => items.map((item) => item.getAttribute('aria-pressed'))
+    act(() => items[0]?.focus())
+    key(items[0] ?? null, 'ArrowRight')
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS + PICK_HOLD_MS - 1))
+    expect(pressed()).toEqual(['false', 'true'])
+    act(() => vi.advanceTimersByTime(1))
+    expect([pressed(), document.activeElement]).toEqual([['true', 'false'], items[1]])
+  })
+
+  it('손 고르기 묶음은 화살표가 초점만 옮긴다 — Enter · Space(누름)로 고른다', () => {
+    vi.useFakeTimers()
+    const pick = vi.fn<(value: string) => void>()
+    const options = ['a', 'b', 'c'].map((value) => ({ value, label: value }))
+    const { getAllByRole } = render(<Segmented label="보기" options={options} value="a" onChange={pick} manual />)
+    const items = getAllByRole('button')
+    act(() => items[0]?.focus())
+    key(items[0] ?? null, 'End')
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS * 2))
+    expect([document.activeElement, items.map((item) => item.getAttribute('aria-pressed')), stops(items)]).toEqual([items[2], ['true', 'false', 'false'], [-1, -1, 0]])
+    expect(pick).not.toHaveBeenCalled()
+    fireEvent.click(items[2] as HTMLElement)
+    expect(pick.mock.calls).toEqual([['c']])
+    act(() => items[2]?.blur())
+    expect(stops(items)).toEqual([0, -1, -1])
+  })
+
+  it('숨은 라디오 겉도 같은 글쇠다 — ↑ ↓ 도 옮기고, 초점만 옮긴 갈래는 Enter 로도 고른다', () => {
+    vi.useFakeTimers()
+    const pick = vi.fn<(value: string) => void>()
+    const options = ['a', 'b', 'c'].map((value) => ({ value, label: value }))
+    const draw = (manual: boolean) => <Segmented look="stl" label="보기" options={options} value="a" onChange={pick} manual={manual} />
+    const { getAllByRole, rerender } = render(draw(false))
+    const items = getAllByRole('radio') as HTMLInputElement[]
+    act(() => items[0]?.focus())
+    key(items[0] ?? null, 'ArrowDown')
+    key(items[1] ?? null, 'ArrowDown')
+    expect(items.map((item) => item.checked)).toEqual([false, false, true])
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+    expect(pick.mock.calls).toEqual([['c']])
+    act(() => items[2]?.blur())
+    rerender(draw(true))
+    act(() => items[0]?.focus())
+    key(items[0] ?? null, 'ArrowRight')
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+    expect([document.activeElement, pick.mock.calls.length]).toEqual([items[1], 1])
+    key(items[1] ?? null, 'Enter')
+    expect(pick.mock.calls).toEqual([['c'], ['b']])
+  })
+
+  it('잠겨 초점을 못 받는 갈래는 건너뛰고, 까닭이 있는 잠긴 갈래는 초점만 받는다 — 조합 키는 브라우저에 남긴다', () => {
+    vi.useFakeTimers()
+    const pick = vi.fn<(value: string) => void>()
+    const options = [
+      { value: 'a', label: 'A' },
+      { value: 'b', label: 'B', disabled: true },
+      { value: 'c', label: 'C', why: '비교 시나리오가 없습니다' },
+    ]
+    const { getAllByRole, rerender } = render(<Segmented label="보기" options={options} value="a" onChange={pick} />)
+    const items = getAllByRole('button')
+    act(() => items[0]?.focus())
+    expect(key(items[0] ?? null, 'ArrowRight', { altKey: true })).toBe(true)
+    expect(document.activeElement).toBe(items[0])
+    expect(key(items[0] ?? null, 'ArrowRight')).toBe(false)
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS))
+    expect([document.activeElement, pick.mock.calls.length]).toEqual([items[2], 0])
+    act(() => items[2]?.blur())
+    // 고른 갈래가 없거나 잠겼어도 Tab 이 닿는 자리는 하나 있다.
+    rerender(<Segmented label="보기" options={options} value={null} onChange={pick} />)
+    expect(stops(items)).toEqual([0, -1, -1])
+    rerender(<Segmented label="보기" options={options} value="b" onChange={pick} />)
+    expect(stops(items)).toEqual([0, -1, -1])
   })
 
   it('잠긴 갈래는 초점을 받아 까닭 풍선을 열고 누름만 막는다', () => {

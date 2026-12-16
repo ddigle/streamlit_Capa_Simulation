@@ -297,6 +297,7 @@ export default function ReferenceData() {
         options={kinds.map(([name, label]) => ({ value: name, label, pending: pending.has(name) }))}
         value={dataset}
         onChange={pick}
+        manual
       />
       {view.isError ? (
         <div className="capa-data-error" role="alert">

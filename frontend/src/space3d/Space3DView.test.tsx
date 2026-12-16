@@ -490,9 +490,7 @@ describe('3D 보기 화면', () => {
     // 키로 고른 것(radio 묶음 이동)은 초점을 옮기지 않는다.
     act(() => walk.focus())
     fireEvent.keyDown(walk, { code: 'ArrowRight', key: 'ArrowRight' })
-    act(() => orbit.focus())
-    fireEvent.click(orbit)
-    expect(box().dataset['mode']).toBe('orbit')
+    await waitFor(() => expect(box().dataset['mode']).toBe('orbit'))
     expect(document.activeElement).toBe(orbit)
     // 이미 고른 칸을 다시 눌러도(값이 그대로라 바뀜 사건이 없음) 마우스면 칸으로 돌아오고, 키면 그 칸에 둔다.
     fireEvent.keyDown(orbit, { code: 'Space', key: ' ' })

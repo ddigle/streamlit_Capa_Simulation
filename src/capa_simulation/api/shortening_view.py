@@ -923,7 +923,7 @@ def stop_note(
     opened: Opened, text: str, brief: str, goto: tuple[str, str] | None
 ) -> dict[str, Any]:
     """멈춤 마크의 알림(`RS-01` 사건 — `data_error_mark.data_error_note` 와 같은 꼴)."""
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
 
     note = dict(data_error_note(text, code=STOP_CODE, text=brief, goto=goto))
     return _paged(note)

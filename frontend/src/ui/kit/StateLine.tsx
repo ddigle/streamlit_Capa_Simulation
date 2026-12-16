@@ -1,4 +1,4 @@
-// Purpose: 공용 상태 줄(규격 K9) — 목록 · 구획의 빈 결과 한 줄(EmptyLine — 회색 평문, 하는 법 · 길 안내 없음 UI-TXT-04)과 처음 받는 동안의 뼈대 두 줄(LoadingLine — 견본에만 선다). 자리 높이를 지키는 빈 · 받는 중 · 못 그림 칸은 상태 그릇 ui/StateBox 다.
+// Purpose: 공용 상태 줄(규격 K9) — 목록 · 구획의 빈 결과 한 줄(EmptyLine — 회색 평문, 하는 법 · 길 안내 없음 UI-TXT-04)과 처음 받는 동안의 뼈대 두 줄(LoadingLine). 자리 높이를 지키는 빈 · 받는 중 · 못 그림 칸은 상태 그릇 ui/StateBox 다.
 // look 은 옮기는 동안만 쓰는 옛 겉 이름이다 — 그 자리 지금 클래스를 그대로 달아 꼴 바뀜 0 으로 한 벌에 모은다(팝업 · 단추 선례).
 import type { ReactNode } from 'react'
 import './stateLine.css'
@@ -30,8 +30,8 @@ export function EmptyLine(props: {
   )
 }
 
-/** 처음 받는 중 — 흐릴 앞 내용이 없고 높이를 모르는 칸 안 자리(옆 칸 · 팝업 · 펼침 · 탭)의 규격 겉. 회색 뼈대 두 줄이고 움직임이 없다(글은 읽기 도구 이름으로).
- *  화면은 아직 부르지 않는다 — 이 자리의 꼴을 정하기 전이라 화면은 제자리 글 · 도는 표지 그대로다(kitCoverage 장부 WAITING_LEFT). */
+/** 처음 받는 중 — 흐릴 앞 내용이 없고 높이를 미리 모르는 자리(팝업 · 옆 칸 · 펼침 · 처음 여는 탭)의 회색 뼈대 두 줄(UI-PRF-05). 0.3초 안에 온 답 앞에서는 보이지
+ *  않고(CSS) 움직임이 없다. 무엇을 기다리는지는 읽기 도구 이름(label)으로만 — 계산이 돌거나 누른 일이 오래 도는 자리는 이 줄 대신 글이 있는 도는 표지다. */
 export function LoadingLine(props: { label?: string | undefined; testId?: string | undefined }) {
   return (
     <output className="kit-loading" aria-busy="true" aria-label={props.label || '불러오는 중'} data-testid={props.testId}>

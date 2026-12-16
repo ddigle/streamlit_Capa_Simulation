@@ -19,6 +19,7 @@ import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Caption, Help, Notice as Place, Spinner, StButton } from '../../ui/stlike/stlike.tsx'
 import { needsDiscard, useScenarioEdits } from '../../api/scenarioEdits.ts'
 import { asTable, DISCARD_REFUSAL, errorText, goToScreen, loadRevision, SCREEN } from './common.ts'
@@ -248,7 +249,7 @@ export function CheckPanel(props: { view: ScenarioView; revisions: RevisionsBloc
         ) : wideView.isError ? (
           <Place kind="error">{errorText(wideView.error)}</Place>
         ) : (
-          <Spinner text="" />
+          <LoadingLine />
         )}
       </Dialog>
     </div>

@@ -27,6 +27,7 @@ import { readStandardTargetPreset } from '../screens/standard_target_capa/condit
 import { MonthRangePicker } from '../ui/stlike/MonthRangePicker.tsx'
 import { clampRange, fromNumber, toNumber } from '../ui/stlike/monthRange.ts'
 import { Dialog } from '../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../ui/kit/StateLine.tsx'
 import { Badge, Caption, Checkbox, Notice, Radio, Segmented, Select, StButton, TextArea, TextInput } from '../ui/stlike/stlike.tsx'
 import { EquipmentPopup } from './EquipmentPopup.tsx'
 
@@ -294,7 +295,9 @@ function ScenarioPopup(props: { onClose: () => void; onManagement: (() => void) 
         </>
       ) : picker.isError ? (
         <Notice kind="error">불러오지 못했습니다</Notice>
-      ) : null}
+      ) : (
+        <LoadingLine />
+      )}
     </Dialog>
   )
 }
@@ -317,6 +320,8 @@ function PeriodPopup(props: { onClose: () => void }) {
             props.onClose()
           }}
         />
+      ) : bounds.isPending ? (
+        <LoadingLine />
       ) : null}
     </Dialog>
   )

@@ -17,6 +17,7 @@ import { LocalTable, type LocalColumn } from '../../grid/model/local.ts'
 import { EditGrid } from '../../grid/view/EditGrid.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Popover } from '../../ui/stlike/stlike.tsx'
 import { Help, Tipped } from '../../ui/Tip.tsx'
 import { narrowed, viewButton } from '../../ui/tableView.ts'
@@ -232,10 +233,15 @@ export function CutoffDialog(props: { open: boolean; onClose: () => void }) {
       onClose={close}
       name="equipment_settings_dialog"
     >
-      <h4 className="eq-heading">
-        {heading.icon ? <Icon name={heading.icon} /> : null}
-        <span>{heading.text}</span>
-      </h4>
+      {/* 처음 받는 동안은 몸 높이를 모른다 — 빈 몸 대신 공용 뼈대(UI-PRF-05). 받기가 꺼져 있거나 답이 오면 서지 않는다. */}
+      {!data && cutoff.isLoading ? (
+        <LoadingLine />
+      ) : (
+        <h4 className="eq-heading">
+          {heading.icon ? <Icon name={heading.icon} /> : null}
+          <span>{heading.text}</span>
+        </h4>
+      )}
       {cutoff.isError ? <p className="eq-error">{TEXT.failed}</p> : null}
       {editable && data?.missing_text ? (
         <div className="eq-flash" data-kind="warning">

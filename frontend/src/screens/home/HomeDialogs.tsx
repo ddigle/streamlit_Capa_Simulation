@@ -4,7 +4,7 @@
 // 주요공정 히트맵 프리셋은 열 때마다 다시 받는다(지금 팝업은 열 때 공용 프리셋을 다시 읽는다 — 남이 바꾼 이름이 옛 이름으로 남지 않게).
 // 두 번째 열기부터는 받는 동안 앞서 받은 목록을 흐리게 먼저 보이고(0.3초 뒤 0.33 — 화면 낡음 흐림과 같은 표지) 받으면 갈아 끼운다
 // (개편 reload-look (가)) — 흐린 목록은 aria-busy 이고 고르기를 받지 않는다(남이 바꿨을 낡은 이름을 적용하지 않게). 처음 열기는
-// 앞 목록이 없어 「불러오는 중…」.
+// 앞 목록이 없어 받는 중 뼈대다.
 import { useState } from 'react'
 import type { Source } from '../../api/queries.ts'
 import { homeStore } from '../../state/home.ts'
@@ -12,6 +12,7 @@ import { sharedProcessStore } from '../../state/sharedProcess.ts'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { ProcessPicker } from '../../ui/kit/ProcessPicker.tsx'
 import { Radio } from '../../ui/kit/Radio.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { useKeyProcessPresets, useProcessFilter, type HomeView } from './api.ts'
 import { applyDialogSelection, SCREEN, type Presets, type ProcessFilter } from './types.ts'
@@ -36,7 +37,8 @@ export function ProcessFilterDialog(props: { open: boolean; source: Source; view
   return (
     <ProcessPicker
       open={props.open}
-      waiting={data ? null : query.isError ? '공정 목록을 받지 못했습니다.' : '불러오는 중…'}
+      waiting={!data}
+      failed={query.isError ? '공정 목록을 받지 못했습니다.' : null}
       options={(data?.items ?? []).map((item) => ({
         value: item.process,
         label: item.label,
@@ -103,7 +105,7 @@ export function KeyProcessDialog(props: { open: boolean; source: Source; view: H
       {query.isError ? (
         <p className="capa-caption">프리셋 목록을 받지 못했습니다.</p>
       ) : !presets ? (
-        <p className="capa-caption">불러오는 중…</p>
+        <LoadingLine />
       ) : (
         <Radio
           look="home"

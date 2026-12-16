@@ -11,6 +11,7 @@ import { Icon } from '../Icon.tsx'
 import { Help, TipBubble, useTip } from '../Tip.tsx'
 import { Button } from './Button.tsx'
 import { DialogBox } from './Dialog.tsx'
+import { LoadingLine } from './StateLine.tsx'
 import './processPicker.css'
 
 export type ProcessOption = {
@@ -397,10 +398,10 @@ export function ProcessBoard(
   )
 }
 
-/** 공정 고르기 팝업 — 어느 화면에서 열어도 같은 제목 · 폭 · 차례 · 키. 재료를 아직 받지 못했으면 `waiting` 한 줄만 선다. */
-export function ProcessPicker(props: Omit<ProcessBoardProps, 'name'> & { onClose: () => void; open?: boolean | undefined; waiting?: string | null | undefined; name?: string | undefined }) {
+/** 공정 고르기 팝업 — 어느 화면에서 열어도 같은 제목 · 폭 · 차례 · 키. 재료가 오기 전(`waiting`)에는 받는 중 뼈대, 받지 못했으면 그 까닭(`failed`) 한 줄만 선다. */
+export function ProcessPicker(props: Omit<ProcessBoardProps, 'name'> & { onClose: () => void; open?: boolean | undefined; waiting?: boolean | undefined; failed?: string | null | undefined; name?: string | undefined }) {
   const board = useRef<ProcessBoardHandle>(null)
-  const { onClose, open = true, waiting, name = 'sidebar_process', ...rest } = props
+  const { onClose, open = true, waiting, failed, name = 'sidebar_process', ...rest } = props
   return (
     <DialogBox
       open={open}
@@ -412,7 +413,7 @@ export function ProcessPicker(props: Omit<ProcessBoardProps, 'name'> & { onClose
       name={`${name}_dialog`}
       onKeyDown={(event) => board.current?.onKeyDown(event)}
     >
-      {waiting ? <p className="kit-proc-line">{waiting}</p> : <ProcessBoard {...rest} name={name} handle={board} inDialog onDone={onClose} />}
+      {waiting && failed ? <p className="kit-proc-line">{failed}</p> : waiting ? <LoadingLine /> : <ProcessBoard {...rest} name={name} handle={board} inDialog onDone={onClose} />}
     </DialogBox>
   )
 }

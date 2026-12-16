@@ -179,7 +179,7 @@ def file_name(source: CalcSource, name: str) -> str:
 
 def stop_note(message: str, *, stop: Any = None, tab: str = "") -> dict[str, Any]:
     """「데이터 Error」 마크 자리의 ST-20 알림(`data_error_note` — 그리지 않음)."""
-    from capa_simulation.components.data_error_mark import data_error_note
+    from capa_simulation.api.react_words import data_error_note
 
     with alert_capture.captured(TITLE, VIEW):
         note = dict(

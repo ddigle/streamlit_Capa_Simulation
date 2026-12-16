@@ -13,15 +13,22 @@ N-2(「처음 상태로」 → 「편집 취소」)는 Space 저장 줄에 이�
 「…초기화」 넷은 N-5 「지우기」 — 얹은 것을 걷는다는 낱말, 모두 나). 이것도 줄마다 아래 한 덩이 ·
 한 커밋이다.
 
-- `RENAMED` — 지금 앱과 함께 쓰는 글(새 화면 판 Guide · 붙여넣기 거부 글)의 옛 이름 → 새 이름.
+- `RENAMED` — 지금 앱과 함께 쓰는 글(새 화면 판 Guide · 붙여넣기 거부 글 · 알림 · 등급 거절 글)의
+  옛 이름 → 새 이름.
 - `react_words` — 그 글에 남은 옛 이름을 새 이름으로 갈아 끼운다(UI-CON-02 — 이름을 바꾸면 그
   이름을 가리키던 글도 함께).
+- `react_note` · `data_error_note` — 지금 앱이 짓는 알림 표지가 새 화면 창구를 나갈 때 그 글을 갈아
+  끼우는 한 곳(판정은 원문으로 끝낸 뒤).
 - 낱말 덩이가 새 서버 창구에 싣는 이름 상수(지금 앱 공용 부품의 같은 이름 상수 대신).
 """
 
 from __future__ import annotations
 
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from capa_simulation.alerts import AlertNote
+    from capa_simulation.components.data_error_mark import ErrorGoto
 
 # 옛 이름 → 새 이름. 아래 낱말 덩이가 채운다.
 RENAMED: Final[dict[str, str]] = {}
@@ -33,6 +40,41 @@ def react_words(text: str) -> str:
     for old in sorted(RENAMED, key=len, reverse=True):
         text = text.replace(old, RENAMED[old])
     return text
+
+
+# 글이 새 화면 단추를 가리키는 지금 앱 알림 — 공식버전 없음(보관본만 남은 갈래는 보관함 단추를
+# 가리킨다). 어느 화면이 내도 같은 줄이라 새 화면 창구는 모두 이 한 곳을 지난다.
+SHARED_NOTE_CODES: Final = frozenset({"SC-01"})
+
+
+def react_note(note: AlertNote) -> AlertNote:
+    """지금 앱이 지은 알림 표지의 짧은 글 · 전문을 새 화면 이름으로(`SHARED_NOTE_CODES` 만).
+
+    빈 상태 · `SC-01` 판정은 원문 대조(`page_bootstrap.empty_state`)라 글을 먼저 바꾸면 빗나간다 —
+    판정이 끝난 표지에만 건다. 지문 · id 는 원문에서 나와 그대로다."""
+    if note.get("code") not in SHARED_NOTE_CODES:
+        return note
+    out = note.copy()
+    if "short" in out:
+        out["short"] = react_words(out["short"])
+    if "full" in out:
+        out["full"] = react_words(out["full"])
+    return out
+
+
+def data_error_note(
+    message: str,
+    *,
+    code: str,
+    tab: str = "",
+    text: str | None = None,
+    goto: ErrorGoto | None = None,
+) -> AlertNote:
+    """새 화면 창구의 「데이터 Error」 · 빈 상태 알림 — 지금 앱 `data_error_mark.data_error_note` 가
+    원문으로 갈래를 고른 뒤 `react_note` 를 건다. 새 서버 창구는 이것만 부른다."""
+    from capa_simulation.components.data_error_mark import data_error_note as shared
+
+    return react_note(shared(message, code=code, tab=tab, text=text, goto=goto))
 
 
 # ---------------------------------------------------------------- N-1 한 걸음 거꾸로는 「되돌리기」
@@ -94,3 +136,22 @@ RENAMED["선택 해제 · 폼 초기화"] = REGISTER_RESET_LABEL
 # Guide 는 여러 화면에서 그 단추를 가리키므로 어느 판의 「적용」 인지 자리까지 적는다(Guide 의
 # 「칸 → 단추」 꼴. HOME 짝 목록이 판 안을 풀어 적는다).
 RENAMED["선택 공정 적용"] = "공정 필터 → 적용"
+
+# -------------------------------- Capa 시나리오 보관함에서 꺼내는 것은 「되살리기」
+# 설비 시나리오 보관함과 같은 말이다 — 같은 화면의 「이 리비전으로 되돌리기」 는 앞 리비전으로
+# 돌아가는 일이라 그대로다. 「되돌리기」 는 다른 자리(N-1)에서도 쓰는 말이라 보관함을 가리키는
+# 꼴만 갈아 끼우고, 줄이 갈린 Guide 자리는 시나리오 관리 짝 목록이 맡는다. 공식버전 없음 알림은
+# `react_note`, 등급 거절 글은 시나리오 관리 창구의 거절 길이 이 표를 지난다.
+ARCHIVE_RESTORE_LABEL: Final = "되살리기"
+RENAMED.update(
+    {
+        "「보관함」 › 「되돌리기」": f"「보관함」 › 「{ARCHIVE_RESTORE_LABEL}」",
+        "「보관함」 에서 「되돌리기」": f"「보관함」 에서 「{ARCHIVE_RESTORE_LABEL}」",
+        "보관함 **되돌리기**": f"보관함 **{ARCHIVE_RESTORE_LABEL}**",
+        "보관본만 있음 · 되돌리기는": f"보관본만 있음 · {ARCHIVE_RESTORE_LABEL}는",
+        "보관본 되돌리기는": f"보관본 {ARCHIVE_RESTORE_LABEL}는",
+        "보관 · 되돌리기 · 리비전 이름": f"보관 · {ARCHIVE_RESTORE_LABEL} · 리비전 이름",
+        "목록으로 되돌렸거나": "되살렸거나",
+        "시나리오를 보관하거나 되돌릴": "시나리오를 보관하거나 되살릴",
+    }
+)

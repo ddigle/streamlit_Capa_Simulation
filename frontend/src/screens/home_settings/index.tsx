@@ -15,6 +15,7 @@ import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { useApp } from '../../state/app.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Tabs } from '../../ui/kit/Tabs.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 import { refusalText, settingsKey, useHomeSettings, useHomeSettingsBox, type SettingsData, type Toggles } from './api.ts'
@@ -150,7 +151,6 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
           <Tabs
             listRef={tabRow}
             sticky
-            keys="each"
             label={data.texts.title}
             items={tabs.map((item, index) => ({
               key: String(index),
@@ -186,9 +186,8 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
           <span>{refusalText(settings.error, 'HOME 설정을 읽지 못했습니다')}</span>
         </p>
       ) : props.open ? (
-        // 처음 열기(받을 앞 내용이 없음)는 스피너 없이 빈 본문이다 — 지금 앱 st.dialog 도 회차가 닿기 전까지 빈 자리이고 스피너를
-        // 세우지 않는다(ui/stale.ts 머리말 — 처음 읽기는 빈 자리).
-        <div className="hs-loading" aria-busy="true" />
+        // 처음 열기(앞 내용이 없음) — 받는 중 뼈대.
+        <LoadingLine />
       ) : null}
     </Dialog>
   )
