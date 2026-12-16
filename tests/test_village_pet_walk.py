@@ -203,6 +203,32 @@ _ACTS = r"""
 """
 
 
+# 61명 + 61마리 — 생김새 · 옷 · 종류 · 새끼가 저마다 다른 이웃 60이 서 있다가 오간다
+_CROWD = r"""
+  start();
+  plant({ k: 0, out: 1, hi: 1, a: [one({ g: 1 }), null] });
+  const B = g.base.B64, codes = [];
+  const put = (i, r, m) => {
+    const x = 4 + (i % 15) * 2 + (r % 2), y = 4 + Math.floor(i / 15) * 3;
+    g.peer('n' + i, g.presOf(g.save(), { x: x * 16 + 8, y: y * 16 + 11, d: m ? 3 - (r % 2) : i % 4,
+      m, pt: codes[i] }));
+  };
+  for (let i = 0; i < 60; i++) {
+    const f = [8, 8, 8, 4, 4, 6, 4].map((m, j) => B[(i * (j + 3)) % m]).join('');
+    const w = [5, 5, 5].map((m, j) => B[(i + j * 2) % m]).join('');
+    codes.push(B[(i % 2) + 2 * ((i >> 1) % 2)] + f + w + ':');
+    put(i, 0, 0);
+  }
+  const cached = [];
+  const still = run(300).length; cached.push(A.petCached());
+  for (let r = 1; r <= 6; r++) {
+    for (let i = 0; i < 60; i++) put(i, r, 1);
+    run(40); cached.push(A.petCached());
+  }
+  return { still, walking: run(1).length, cached, err: !!S.err };
+"""
+
+
 def _play(body: str, what: str, root: Path = GAME_DIR) -> Any:
     urls = {name: (root / path).as_uri() for name, path in PET_FILES.items()}
     source = f"{_STAGE}\ndone(async () => {{ const g = await setup();\n{_PETS}\n{body}\n}});"
@@ -222,6 +248,14 @@ def peers() -> Any:
 @pytest.fixture(scope="module")
 def acts() -> Any:
     return _play(_ACTS, "village pet acts")
+
+
+def test_a_crowd_of_pets_keeps_drawing() -> None:
+    """61명 + 61마리가 서 있다가 오가도 멈추지 않고, 구운 그림은 그림 쪽 상한(1,200장) 안이다."""
+    got = _play(_CROWD, "village pet crowd")
+    assert got["err"] is False
+    assert got["still"] >= 40 and got["walking"] >= 40
+    assert max(got["cached"]) <= 1200
 
 
 def test_no_pet_sends_and_draws_nothing_new(walk: Any) -> None:
