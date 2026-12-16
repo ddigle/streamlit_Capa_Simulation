@@ -303,7 +303,7 @@ def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
         ("reference_data", "새로고침에는 남습니다", "· 새로고침을 하면 사라집니다"),
         (
             "home",
-            "적용 전 편집, 저장하지 않은 설비 편집은 이어지고",
+            "적용 전 편집, 저장하지 않은 설비 편집은 이어집니다",
             "새 세션이라 저장 · 적용하지 않은",
         ),
         (
