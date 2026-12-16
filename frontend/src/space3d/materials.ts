@@ -285,6 +285,11 @@ export function fitFontPx(width100: number, cellW: number, cellH: number): numbe
   return Math.max(1, Math.min(byHeight, ((cellW - pad * 2) / width100) * 100))
 }
 
+/** 글꼴에 적는 글자 px(0.1 단위) — 내려 적는다. 올리면 칸 폭에 꼭 맞춘 글이 칸을 넘겨 끝 글자가 「…」 로 잘린다. */
+export function fontPx(size: number): string {
+  return (Math.floor(size * 10) / 10).toFixed(1)
+}
+
 /** 칸보다 긴 글은 끝을 「…」 로 줄인다 — measure 는 지금 글꼴의 글 폭. */
 export function truncateToFit(text: string, measure: (value: string) => number, maxWidth: number): string {
   if (measure(text) <= maxWidth) return text
@@ -565,7 +570,7 @@ function paintLabel(ctx: CanvasRenderingContext2D, cell: AtlasCell, plan: AtlasP
   ctx.font = `600 100px ${font}`
   const width100 = ctx.measureText(entry.text).width
   const size = Math.max(cellH * 0.3, fitFontPx(width100, cellW, cellH))
-  ctx.font = `600 ${size.toFixed(1)}px ${font}`
+  ctx.font = `600 ${fontPx(size)}px ${font}`
   const pad = cellH * 0.22
   const shown = truncateToFit(entry.text, (value) => ctx.measureText(value).width, cellW - pad * 2)
   ctx.textAlign = 'center'
@@ -614,7 +619,7 @@ export function makeSignTexture(main: string, sub: string, locked: boolean, pale
   }
   ctx.font = `700 100px ${font}`
   const size = Math.min(sub ? 50 : 62, ((w - pad * 2) / Math.max(1, ctx.measureText(main).width)) * 100)
-  ctx.font = `700 ${size.toFixed(1)}px ${font}`
+  ctx.font = `700 ${fontPx(size)}px ${font}`
   ctx.fillText(truncateToFit(main, (v) => ctx.measureText(v).width, w - pad * 2), w / 2, sub ? 84 : h / 2 + 2)
   return texture(canvas, false, anisotropy)
 }
