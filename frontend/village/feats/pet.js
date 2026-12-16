@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 동물 누르기(동물 카드) · 쓰다듬기(하트 · 이름 — 막은 사람 것은 거름) · 새끼가 자라는 순간(내 것은 때가 되고 사람이 보고 있을 때, 이웃 것은 받은 글이 새끼에서 다 자람으로 바뀐 때 종류마다 한 번)과 밥 주기 · 다 자라게 하기 동작을 내보낸다.
+// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 동물 누르기(동물 카드) · 쓰다듬기(하트 · 이름 — 막은 사람 것은 거름) · 새끼가 자라는 순간(내 것은 때가 되고 사람이 보고 있을 때, 이웃 것은 받은 글이 새끼에서 다 자람으로 바뀐 때 종류마다 한 번) · 하루 한 번 밥(카드 단추 — 밥그릇 앞에서 먹고 하트, 이웃 화면에도 같은 모습, 처음 본 사람 · 막은 사람 것은 거름)과 다 자라게 하기 동작을 내보낸다.
 import { today } from '../base.js';
 import { PAL, RAMP } from '../palette.js';
 import { OPEN } from '../rules/open.js';
@@ -9,8 +9,8 @@ import { burst, markDirty, markQuiet, movedAway } from '../draw.js';
 import { around, faceTo, walkTo } from '../input.js';
 import { isBlocked } from './dm.js';
 import { spotsOf, standUp } from './sit.js';
-import { canGrow, decPa, decPet, encPa, encPet, fedToday, feedPet, growPet, isBaby, newPet, PET_GROW, petDays, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
-import { buildPets, heartSprite, petBox, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
+import { canGrow, decPa, decPet, encPa, encPet, fedToday, feedPet, growPet, isBaby, newPet, PET_GROW, petDays, petNew, petOf, petPose, petStep, STILL, weekOf } from '../rules/pet.js';
+import { buildPets, DISH, dishAt, dishBack, dishFront, heartSprite, petBox, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
 
 // 내가 보내고 그리는 동물 글 — 저장을 읽은 뒤 · 다른 판을 받은 뒤 · 바뀐 때만 짓는다(빈 글이면 동물 없음 · 숨김). 그리는 모습도 이 글을 푼 것이라 이웃 화면과 같다
 let mine = '';
@@ -56,6 +56,7 @@ function stepOne(k, code, o, t, dt, now) {
   } else if (st.still >= STILL) q.dir = st.at.d; // 쉬는 동안은 주인이 보는 쪽(몸만 돌린 것은 TURN 초 뒤에 따라온다)
   q.pose = petPose(st, !!o.po);
   q.fr = q.pose === 'walk' ? GAIT[Math.floor(now / 111) % 4] : q.pose === 'sit' && !calm.matches ? Math.floor(now / 250) % 2 : 0;
+  if (q.eat) eating(k, q);
 }
 // 동물을 데려온 적 없는 사람에게 대화창에 한 번 적는 줄 — 켠 뒤 첫 프레임(들어올 때의 알림 줄 뒤)에. 화면 읽기 자리는 출석 도장 알림 몫이라 대화창에만
 const HINT = '강아지나 고양이를 데려올 수 있어요 — 내 모습 → 반려';
@@ -93,6 +94,7 @@ function list(L, shadows) {
     if (x + w < V.camX - 4 || x > V.camX + V.vw + 4 || y + h < V.camY - 4 || y > V.camY + V.vh + 4) continue;
     const [rx, ry] = petShade(q.look, q.pose); shadows.push([st.x, st.y - 1, rx, ry]);
     L.push({ sy: st.y + 0.01, spr: petSprite(q.look, q.dir, q.fr, q.pose), x, y });
+    if (q.eat) dish(L, shadows, q);
   }
 }
 
@@ -150,10 +152,12 @@ function space() {
   if (best === null) return false;
   touch(best); return true;
 }
-// 이웃이 한 쓰다듬기(pa) — 처음 본 사람의 지난 동작 · 밥(PE5b) · 막은 사람이 한 것 · 막은 사람의 동물에 한 것은 그리지 않는다. 남의 동물이면 그 주인 열쇠로
-// 이 장면의 동물을 찾는다(내 동물이면 'me'). 한 사람의 동작은 0.7초에 하나, 동물 하나에 하트는 하나다
+// 이웃이 한 쓰다듬기 · 밥(pa) — 처음 본 사람의 지난 동작 · 막은 사람이 한 것 · 막은 사람의 동물에 한 것은 그리지 않는다. 밥(k: 1)은 그 사람의 동물이
+// 먹는다(남의 주인 열쇠가 붙은 밥은 decPa 가 버린다). 쓰다듬기는 남의 동물이면 그 주인 열쇠로 이 장면의 동물을 찾는다(내 동물이면 'me'). 한 사람의
+// 쓰다듬기는 0.7초에 하나, 동물 하나에 하트는 하나다
 function seenPa(e, v, was, first) {
-  if (!v || first || v.k || isBlocked(e)) return;
+  if (!v || first || isBlocked(e)) return;
+  if (v.k) { if (v.k === 1 && !v.o) eatStart(e.peer); return; }
   let k = e.peer;
   if (v.o) { k = v.o === S.sid ? 'me' : null; for (const p of NET.peers.values()) if (k === null && p.key === v.o && p.p) k = p.peer; }
   if (k === null || !PETS.has(k) || shut(k)) return;
@@ -177,13 +181,15 @@ export function petTags(tag) {
 }
 // 카드를 세울 발 점 — 이 장면에 없으면 null(카드를 닫는다)
 export function petSpot(k) { const q = PETS.get(k); if (!q || !q.st) return null; const [x, y] = footOf(q); return { x, y }; }
-// 동물 카드의 글과 단추 — { head, line, acts: [[표지, 글, 하는 일]] }. 부르는 이름은 받은(내 것은 보내는) 글 그대로라 새끼면 「아기 …」, 자라기 문이 닫히면 다 자란 이름이다.
-// 내 동물: 「콩이 · 내 아기 강아지」 · 함께한 날 · 쓰다듬기 · 꾸미기. 남의 동물: 「콩이 · 보리네 고양이」 · 쓰다듬기 · 주인 카드. 막은 사람의 동물: 「보리네 고양이」 · 주인 카드
+// 동물 카드의 글과 단추 — { head, line, acts: [[표지, 글, 하는 일, 끈 까닭]] }. 부르는 이름은 받은(내 것은 보내는) 글 그대로라 새끼면 「아기 …」, 자라기 문이
+// 닫히면 다 자란 이름이다. 내 동물: 「콩이 · 내 아기 강아지」 · 함께한 날 · 쓰다듬기 · 밥 주기(오늘 먹었으면 흐린 단추와 「수요일 밥은 먹었어요」 — 안 준 날은
+// 처음 데려온 날과 같은 글 · 같은 단추) · 꾸미기. 남의 동물: 「콩이 · 보리네 고양이」 · 쓰다듬기 · 주인 카드. 막은 사람의 동물: 「보리네 고양이」 · 주인 카드
 export function petCard(k) {
   const q = PETS.get(k); if (!q || !q.st) return null;
   const kind = kindOf(q.look), e = ownerOf(k);
   if (k === 'me') {
-    const one = myOne(), n = one ? petDays(one, today()) : 0, acts = [['pet', '쓰다듬기', () => petTouch(k)]];
+    const one = myOne(), d = today(), n = one ? petDays(one, d) : 0, acts = [['pet', '쓰다듬기', () => petTouch(k)]];
+    if (OPEN.feed && one) acts.push(['feed', '밥 주기', feedNow, fedToday(one, d) ? weekOf(d) + ' 밥은 먹었어요' : '']);
     if (OPEN.pet) acts.push(['dress', '꾸미기', () => UI.avatar('pet')]);
     return { head: calledOf(q) + ' · 내 ' + kind, line: n ? '함께한 지 ' + n + '일째' : '', acts };
   }
@@ -191,6 +197,34 @@ export function petCard(k) {
   const owner = nameOf(e), card = ['owner', owner + ' 카드', () => UI.card(k, 'stage')];
   if (shut(k)) return { head: owner + '네 ' + kind, line: '', acts: [card] };
   return { head: calledOf(q) + ' · ' + owner + '네 ' + kind, line: '', acts: [['pet', '쓰다듬기', () => petTouch(k)], card] };
+}
+
+// ---- 밥 먹는 모습 ------------------------------------------------------------------
+// 밥을 주면 그 동물이 옆을 보고 코앞에 놓인 그릇에서 고개를 까딱이며 먹다가, 그릇이 사라지고 하트 · 이름(쓰다듬기와 같은 그림)이 뜬다. 새 타이머 없이
+// 시작한 때(q.eat.t)를 그리기 돌림이 본다. 먹는 때(ms) · 까딱이는 한 장의 때(ms)
+const EAT_MS = 2500, BITE_MS = 250;
+// 먹기 시작 — 그 동물이 이 장면에 서 있고 먹는 중이 아니면. 주인 반대쪽을 보고(곧바로 위 · 아래면 오른쪽), 그릇 자리가 막혔으면 주인 쪽을 본다.
+// 쪽은 받은 · 보낸 자리로 셈한 쉬는 자리(st.spot)와 주인 자리(st.at)로만 정해 어느 화면이나 같다. 한 마리의 밥은 먹는 동안 또 안 받는다
+function eatStart(k) {
+  const q = PETS.get(k); if (!q || !q.st || q.eat || shut(k)) return;
+  const [x, y] = q.st.spot, free = (w) => freeHere(x + dishAt(q.look, w)[0], y + 1);
+  let way = x >= q.st.at.x ? 1 : -1; if (!free(way) && free(-way)) way = -way;
+  q.eat = { t: performance.now(), way };
+}
+// 먹는 동안 프레임마다 — 주인이 걷기 시작하거나(동물이 따라 움직임) 막은 사람의 것이 되면 그 자리에서 끝낸다(따라가기 셈은 그대로라 곧 따라온다).
+// 다 먹으면 그릇을 걷고 하트 · 이름. 먹는 동안은 옆모습 먹는 장 둘을 번갈아(움직임을 줄인 화면은 한 장)
+function eating(k, q) {
+  const st = q.st, age = performance.now() - q.eat.t;
+  if (st.v > 6 || st.still < STILL || shut(k)) { q.eat = null; return; }
+  if (age >= EAT_MS) { q.eat = null; shown.set(k, performance.now()); return; }
+  q.pose = 'eat'; q.dir = q.eat.way > 0 ? 3 : 2; q.fr = calm.matches ? 0 : Math.floor(age / BITE_MS) % 2;
+}
+// 먹는 동안의 그릇 — 동물 뒤(sy − 0.2)에 그릇 안쪽과 밥, 앞(sy + 0.2)에 그릇 앞면이라 숙인 주둥이가 그 사이로 든다. 밥은 가득 → 반 → 빔
+function dish(L, shadows, q) {
+  const [fx, fy] = footOf(q), [dx, dy] = dishAt(q.look, q.eat.way), x = fx + dx, y = fy + dy, sy = q.st.y + 0.01;
+  const food = 2 - Math.min(2, Math.floor(((performance.now() - q.eat.t) * 3) / EAT_MS)), at = { x: x - DISH.ox, y: y - DISH.oy };
+  shadows.push([x, y - 1, ...DISH.shade]);
+  L.push({ sy: sy - 0.2, spr: dishBack(food), ...at }, { sy: sy + 0.2, spr: dishFront(), ...at });
 }
 
 // ---- 자라는 순간 ------------------------------------------------------------------
@@ -210,12 +244,12 @@ function grown(one) {
   petChanged(); moment('me');
   const m = one.n + ' · 다 자랐어요'; UI.toast(m); UI.sys(m, true);
 }
-// 0.5초마다 — 자라기 문이 열렸고 데리고 나와 이 장면에 서 있는 새끼가 때가 됐으면, 사람이 보고 있고 열린 창 · 놀이 판 · 청하기 카드가 없고 밀린 창이
-// 아닐 때 걸쇠를 세운다. 사람이 손댄 것이 아니라 날 넘김 표시(markQuiet — 열어만 둔 PC 가 다른 PC 의 판을 덮지 않게)
+// 0.5초마다 — 자라기 문이 열렸고 데리고 나와 이 장면에 서 있는 새끼가 때가 됐으면, 사람이 보고 있고 먹는 중이 아니고 열린 창 · 놀이 판 · 청하기
+// 카드가 없고 밀린 창이 아닐 때 걸쇠를 세운다. 사람이 손댄 것이 아니라 날 넘김 표시(markQuiet — 열어만 둔 PC 가 다른 PC 의 판을 덮지 않게)
 function slow(now) {
   const pet = S.save && S.save.pet, one = petOf(pet), q = PETS.get('me'), d = today();
   if (!OPEN.grow || !one || !pet.out || !q || !q.st || !canGrow(one, d)) return;
-  if (now - S.actT >= LOOK_MS || UI.modalOpen() || (UI.playBusy && UI.playBusy()) || movedAway()) return;
+  if (now - S.actT >= LOOK_MS || q.eat || UI.modalOpen() || (UI.playBusy && UI.playBusy()) || movedAway()) return;
   growPet(one, d); markQuiet(); grown(one);
 }
 // 이웃 동물이 자란 순간 — 받은 글이 같은 종류의 새끼에서 다 자람으로 바뀐 때 그 동물 둘레에 반짝임 · 하트. 따로 오는 칸은 없다. 처음 본 글(앞 글 없음)은 다 자란
@@ -234,10 +268,10 @@ function seenPt(e, v, was) {
 export function petChanged() { mine = myCode(); }
 // 오늘 밥을 줄 수 있나 — 밥 문이 열렸고 데리고 있는 동물이 오늘(실제 날) 아직 안 먹었으면
 export function canFeed() { const one = myOne(); return !!OPEN.feed && !!one && !fedToday(one, today()); }
-// 밥 주기 — 오늘 날을 적고(사람이 한 일이라 markDirty) 이웃에게 밥 동작을 한 번 보낸다. 줬으면 참
+// 밥 주기 — 오늘 날을 적고(사람이 한 일이라 markDirty) 이웃에게 밥 동작을 한 번 보내며, 데리고 나와 이 장면에 서 있으면 내 화면에서도 먹는다. 줬으면 참
 export function feedNow() {
   const one = myOne(); if (!OPEN.feed || !one || !feedPet(one, today())) return false;
-  markDirty(); act = { i: ++actN, k: 1 }; return true;
+  markDirty(); act = encPa({ i: ++actN, k: 1 }); eatStart('me'); return true;
 }
 // 기다리지 않고 다 자라게 — 새끼의 걸쇠를 세운다(되돌릴 수 없고 공짜). 사람이 누른 것이라 markDirty. 저절로 자랄 때와 같은 순간이 보인다. 자랐으면 참
 export function growNow() {
@@ -258,7 +292,7 @@ export function petInit() {
     hit: (wx, wy) => pick(wx, wy) !== null,
     // 장면을 옮긴 때 — 앞 장면의 동물과 하트를 비운다. 내 새 자리를 알아야 놓으므로 다음 프레임에 곁에 새로 선다
     came: () => { PETS.clear(); shown.clear(); },
-    // 다른 판을 받은 때 — 글을 새 판에서 다시 짓고 내 동물은 곁에 새로 놓는다. 띄워 둔 동물 카드는 닫는다(옛 판의 이름 · 날)
+    // 다른 판을 받은 때 — 글을 새 판에서 다시 짓고 내 동물은 곁에 새로 놓는다(먹던 모습도 끊는다). 띄워 둔 동물 카드는 닫는다(옛 판의 이름 · 날 · 밥)
     taken: () => { mine = myCode(); PETS.delete('me'); UI.petCardShut(); if (told && S.save) markHi(); },
   });
 }
