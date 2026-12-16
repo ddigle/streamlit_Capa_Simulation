@@ -1,7 +1,7 @@
 // Purpose: 「STEP 추가·삭제」 팝업(large) — 지금 _step_dialog 꼴.
 // 버려질 편집 값 줄 → 작업 고르기(STEP 추가 · STEP 삭제) → 경로 고르기 →
 // 수요 변형 수 값 줄 → (추가: 신규 MCP_SEQ · 신규 STEP_SEQ) → 일괄 단추. 삭제는 일괄 단추가 공용 확인창을 이 팝업 위에 세워 한 번 묻는다(지울
-// 경로 · 결과). 거부는 창 안 오류 상자(지금 st.error).
+// 경로 · 결과 · 함께 버려지는 편집 줄). 거부는 창 안 오류 상자(지금 st.error).
 // 값은 경로 키이고 글자만 표시명이다(서버가 지은 고를 목록 그대로).
 import { useState, type ReactNode } from 'react'
 import type { Source } from '../../api/queries.ts'
@@ -42,6 +42,10 @@ export function StepDialog(props: {
   const route = routes.find((item) => item.id === routeId) ?? routes[0]
   const droppedCells = props.dropped.reduce((sum, item) => sum + item.cells, 0)
   const dropHelp = droppedCells ? texts.dropHelp : undefined
+  // 함께 버려지는 적용 안 한 편집 — 팝업 첫 줄과 확인창에 같은 줄을 둔다(좁은 창에서는 확인창이 팝업의 줄을 덮는다).
+  const droppedLine = droppedCells
+    ? (texts.dropped ?? '').replace('{n}', droppedCells.toLocaleString('en-US')).replace('{tables}', props.dropped.map((item) => item.label).join(' · '))
+    : null
 
   const submit = async () => {
     if (!route || busy) return
@@ -66,11 +70,7 @@ export function StepDialog(props: {
   return (
     <>
       <Dialog look="ref" size="lg" open title={texts.title} onClose={props.onClose} name="capacity_step_dialog">
-        {droppedCells ? (
-          <p className="capa-caption">
-            {(texts.dropped ?? '').replace('{n}', droppedCells.toLocaleString('en-US')).replace('{tables}', props.dropped.map((item) => item.label).join(' · '))}
-          </p>
-        ) : null}
+        {droppedLine ? <p className="capa-caption">{droppedLine}</p> : null}
         <span className="capa-field-label">{texts.mode}</span>
         <div className="capa-segments" role="radiogroup" aria-label={texts.mode} data-key="capacity_step_mode">
           {(['add', 'delete'] as const).map((value) => (
@@ -138,6 +138,7 @@ export function StepDialog(props: {
       >
         <p>{texts.confirm}</p>
         <p>{route?.text}</p>
+        {droppedLine ? <p>{droppedLine}</p> : null}
       </ConfirmDialog>
     </>
   )

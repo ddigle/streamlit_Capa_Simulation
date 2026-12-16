@@ -1,4 +1,4 @@
-// Purpose: 시험 — STEP 삭제는 「STEP 일괄 삭제」 가 공용 확인창을 팝업 위에 세워 한 번 묻는다: 지울 경로 · 결과를 보이고, 취소 · Esc 면 확인창만 닫히고 팝업과 고른 경로가 남으며, 확인하면 확인을 실어 한 번 보내고, 거절 글은 팝업 안에 선다. STEP 추가는 묻지 않는다.
+// Purpose: 시험 — STEP 삭제는 「STEP 일괄 삭제」 가 공용 확인창을 팝업 위에 세워 한 번 묻는다: 지울 경로 · 결과와 함께 버려지는 적용 안 한 편집을 보이고, 취소 · Esc 면 확인창만 닫히고 팝업과 고른 경로가 남으며, 확인하면 확인을 실어 한 번 보내고, 거절 글은 팝업 안에 선다. STEP 추가는 묻지 않는다.
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { StepDialog } from './StepDialog.tsx'
@@ -15,6 +15,8 @@ const TEXTS = {
   submitDelete: 'STEP 일괄 삭제',
   confirm: '선택한 STEP을 조회기간의 모든 연결 수요에서 삭제합니다.',
   variants: '수요 변형 {n}개',
+  dropped: '적용 안 한 편집 {n}개 버림 · {tables}',
+  dropHelp: '서버에서 바로 처리해 적용 안 한 편집을 버립니다.',
 }
 const ROUTES = [
   { id: 'r1', text: 'DEMO 경로 1', variants: 2 },
@@ -43,10 +45,11 @@ const form = () => document.querySelector('dialog[data-key=capacity_step_dialog]
 const ask = () => document.querySelector('dialog[data-key=capacity_step_delete]') as HTMLDialogElement
 const submit = () => document.querySelector('[data-key=capacity_step_submit]') as HTMLButtonElement
 
-function show() {
+type Dropped = Parameters<typeof StepDialog>[0]['dropped']
+function show(dropped: Dropped = []) {
   const onClose = vi.fn<() => void>()
   const onDone = vi.fn<(reply: unknown) => void>()
-  render(<StepDialog texts={TEXTS} routes={ROUTES} source={{ revision: null, period: null }} dropped={[]} onClose={onClose} onDone={onDone} />)
+  render(<StepDialog texts={TEXTS} routes={ROUTES} source={{ revision: null, period: null }} dropped={dropped} onClose={onClose} onDone={onDone} />)
   const modes = [...document.querySelectorAll<HTMLElement>('[data-key=capacity_step_mode] button')]
   return { onClose, onDone, modes }
 }
@@ -69,6 +72,18 @@ describe('STEP 삭제 확인', () => {
     expect(onClose).not.toHaveBeenCalled()
     expect(sent).toEqual([])
     expect((document.querySelector('[data-key=capacity_step_route]') as HTMLSelectElement).value).toBe('r2')
+  })
+
+  it('적용 안 한 편집이 있으면 함께 버려진다는 줄이 확인창에도 선다 — 좁은 창에서는 확인창이 팝업의 그 줄을 덮는다', () => {
+    const { modes } = show([
+      { name: 'upeh', label: 'UPEH', cells: 1200 },
+      { name: 'yield', label: '수율', cells: 2 },
+    ])
+    const line = '적용 안 한 편집 1,202개 버림 · UPEH · 수율'
+    expect(form().querySelector('p.capa-caption')?.textContent).toBe(line)
+    fireEvent.click(modes[1]!)
+    fireEvent.click(submit())
+    expect([...ask().querySelectorAll('.kit-dialog-body p')].map((node) => node.textContent)).toEqual([TEXTS.confirm, 'DEMO 경로 1', line])
   })
 
   it('확인하면 확인을 실어 한 번 보내고, 거절되면 확인창은 닫히고 까닭이 팝업 안에 선다', async () => {
