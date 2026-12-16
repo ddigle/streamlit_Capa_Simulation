@@ -808,6 +808,7 @@ export function NoticeTab(props: { blocks: Blocks }) {
         busy={saver.busy}
         onConfirm={() => void submit()}
         onClose={() => setPending(null)}
+        returnTo={() => document.querySelector<HTMLElement>('[data-key="notice_admin_send"]')}
         name="notice_admin"
       >
         <p>{pending?.confirm}</p>

@@ -102,6 +102,29 @@ describe('공용 확인창', () => {
     }
   })
 
+  it('누른 단추가 묻기 전 확인을 기다리며 잠겨 초점을 잃었으면 닫은 뒤 준 자리(returnTo)로 간다 — 사용자가 다른 곳에 둔 초점은 그대로', () => {
+    const shown = (open: boolean) => (
+      <>
+        <button type="button">보내기 단추</button>
+        <button type="button">다른 단추</button>
+        <ConfirmDialog open={open} title="DEMO 보내기" confirmLabel="보내기" onConfirm={() => undefined} onClose={() => undefined} returnTo={() => screen.getByText('보내기 단추')}>
+          <p>DEMO 한 줄</p>
+        </ConfirmDialog>
+      </>
+    )
+    // 문서에 떨어진 초점에서 열린다(단추가 잠겨 초점을 잃음).
+    const { rerender } = render(shown(false))
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    rerender(shown(true))
+    expect(document.activeElement).toBe(box())
+    rerender(shown(false))
+    expect(document.activeElement).toBe(screen.getByText('보내기 단추'))
+    screen.getByText('다른 단추').focus()
+    rerender(shown(true))
+    rerender(shown(false))
+    expect(document.activeElement).toBe(screen.getByText('다른 단추'))
+  })
+
   it('몸의 글 문단은 브라우저 바깥 여백을 걷는다 — 틈은 팝업 몸의 한 값(--c-dialog-gap)', () => {
     expect(CSS).toMatch(/\.kit-dialog-body > p \{\s*margin: 0;\s*\}/)
   })

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Manifest } from '../api/types.ts'
 import { ContextMenu } from '../ui/ContextMenu.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { focusLost } from '../ui/modal.ts'
 import { Funnel } from './HeaderChips.tsx'
 
 /** 메뉴 자리 — 누른 자리(마우스) 또는 탭 아래 왼쪽 끝(키보드). 창 밖으로 나가면 부품이 안으로 들인다. */
@@ -55,9 +56,7 @@ export function revealScroll(left: number, right: number, scrollLeft: number, cl
 
 /** 초점 둘 곳이 사라졌으면(닫은 탭의 단추가 함께 걷혀 문서나 닫힌 확인창 칸에 남음) 지금 탭 단추에 초점을 둔다 — 사용자가 다른 곳에 둔 초점은 그대로. */
 export function focusActiveTab(): void {
-  const held = document.activeElement
-  const lost = held === null || held === document.body || (held instanceof HTMLDialogElement && !held.open)
-  if (!lost) return
+  if (!focusLost()) return
   document.querySelector<HTMLElement>('[data-testid="capa-shell-tabs"] [data-active] .capa-page-tab-label')?.focus({ preventScroll: true })
 }
 

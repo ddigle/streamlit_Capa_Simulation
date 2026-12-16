@@ -241,6 +241,7 @@ export function FloorList(props: {
             busy={props.saving}
             onConfirm={() => void props.onSave(props.confirm?.floors ?? null)}
             onClose={props.onCancelConfirm}
+            returnTo={() => document.querySelector<HTMLElement>('[data-testid="capa-space-floor-save"]')}
             name="space_floor_off"
             testId="capa-space-floor-confirm"
             confirmTestId="capa-space-floor-confirm-save"
