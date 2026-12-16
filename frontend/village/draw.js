@@ -4,18 +4,18 @@ import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darkness
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
 import { bakeGround, ownerEntry, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
 import { drawFarm } from './scenes/farm.js';
-import { drawRoom, furnDrawn, furnSpot, roomLights } from './scenes/house.js';
+import { drawRoom, roomLights } from './scenes/house.js';
 import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
-import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
+import { keys, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
 import { shadowSprite } from './art/kit.js';
 import { SIZE, mailSprite } from './art/objects.js';
-import { furnSprite } from './art/furniture.js';
+import { houseOps } from './feats/deco_house.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
 import { encFarm, growDay } from './rules/farm.js';
-import { FURN_BY, encHouse, canPlace, bodyBox, pickItem, holdTile, houseSolid } from './rules/house.js';
+import { encHouse, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
@@ -180,16 +180,7 @@ function drawSpray(d, t) {
   }
 }
 function drawCursor(sc, house, t) {
-  if (house && S.deco.on && S.owner === S.sid) {
-    // 든 가구는 집은 점이 마우스에 붙은 채 따라오고, 올린 자리가 없으면(손가락 · 아직 움직이지 않은 마우스) 마지막 자리(hold.last)에 비쳐 보인다
-    const hold = S.deco.hold, h = S.hover || (hold && hold.last); if (!h) return;
-    if (hold) {
-      const f = FURN_BY[hold.t], [tx, ty] = holdTile(hold.t, h.x, h.y, hold.grip, house.z); const ok = canPlace(house, hold.t, tx, ty, null, meBox(), house.z);
-      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), ...furnSpot({ t: hold.t, x: tx, y: ty })); ctx.globalAlpha = 1;
-      ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
-    } else { const it = pickItem(house, h.x, h.y, furnDrawn); if (it) { const b = bodyBox(it); ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } }
-    return;
-  }
+  if (house && S.deco.on && S.owner === S.sid) { houseOps.cursor(ctx); return; }
   if (sc === SC.f && S.owner === S.sid) {
     const [tx, ty] = cursorTile(); if (!inField(tx, ty)) return;
     const a = 0.55 + 0.35 * Math.sin(t / 180);

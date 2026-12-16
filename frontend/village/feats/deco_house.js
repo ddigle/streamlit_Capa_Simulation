@@ -1,0 +1,71 @@
+// Purpose: 텃밭마을 집 꾸미기의 집 몫 — 가구 목록 · 벽지와 바닥 단추 · 안내 글, 가구 놓기 · 집기 · 제자리나 창고로 되돌리기, 올린 가구의 테와 든 가구의 비친 그림을 맡는다.
+import { PAL } from '../palette.js';
+import { $ } from '../base.js';
+import { S, SC, UI } from '../state.js';
+import { furnDrawn, furnSpot } from '../scenes/house.js';
+import { burst, markDirty, houseChanged } from '../draw.js';
+import { el, thumb } from '../ui.js';
+import { meBox } from '../input.js';
+import { takeFromInv } from './deco.js';
+import { furnSprite } from '../art/furniture.js';
+import { FLOORS, WALLS, FURN, FURN_BY, HOUSE_MAX, bodyBox, canPlace, itemAt, pickItem, holdTile } from '../rules/house.js';
+
+// 공통(feats/deco.js)과 그리기(draw.js)가 부르는 한 벌 — 남의 집은 꾸밀 수 없으니 집은 늘 내 집(S.save.house)이다. 이 파일들과 서로 들이므로 그 이름은 함수 안에서만 쓴다
+export const houseOps = {
+  // 꾸미기 판의 목록 fl 에 창고의 가구(든 것도)를 늘어놓고, 벽지 · 바닥 단추를 새로 짓는다
+  fill(fl) {
+    const h = S.save.house, hold = S.deco.hold;
+    const ids = FURN.filter((f) => S.save.inv[f.id] || (hold && hold.t === f.id));
+    for (const f of ids) {
+      const b = el('button', 'fi' + (hold && hold.t === f.id ? ' on' : '')); b.type = 'button';
+      b.append(thumb(furnSprite(f.id, 0), 34), el('span', null, f.n), el('span', 'n', String(S.save.inv[f.id] || 0)));
+      b.onclick = () => takeFromInv(f.id);
+      fl.append(b);
+    }
+    if (!ids.length) fl.append(el('p', 'note', '창고가 비었어요 — 마을 가게에서 가구를 사요'));
+    const sw = (box, arr, cur, set) => { box.textContent = ''; arr.forEach((a, i) => { const b = el('button', i === cur ? 'on' : ''); b.type = 'button'; b.style.background = a.c; b.title = a.n; b.setAttribute('aria-label', a.n); b.setAttribute('aria-pressed', String(i === cur)); b.onclick = () => { set(i); houseChanged(); UI.deco(); }; box.append(b); }); };
+    sw($('#wallSw'), WALLS, h.w, (i) => (h.w = i)); sw($('#floorSw'), FLOORS, h.f, (i) => (h.f = i));
+  },
+  hint() {
+    const hold = S.deco.hold;
+    return hold ? FURN_BY[hold.t].n + ' 들고 있어요 — 방바닥을 누르면 놓여요 · R 방향 · Del 창고 · Esc 취소' : '가구를 고르고 방바닥을 누르면 놓여요. 놓인 가구를 누르면 다시 집어요. 가구는 ' + HOUSE_MAX + '개까지 둘 수 있어요.';
+  },
+  // 빈손이면 집는다 — 누른 세상 점 at 이 있으면 그 점에 보이는 가구를, 없으면(글쇠) 칸 (tx, ty) 의 가구를. 들었으면 놓는다(글쇠로는 놓지 않는다).
+  // 든 것(hold)은 집은 점 grip(눌러 집었을 때만)과, 올린 자리가 없을 때 비쳐 보일 마지막 세상 점 last 를 함께 지닌다 — 창고에서 막 꺼낸 것에는 둘 다 없다
+  press(tx, ty, at) {
+    const h = S.save.house, hold = S.deco.hold;
+    if (hold) {
+      if (h.items.length >= HOUSE_MAX) { UI.toast('집에는 가구를 ' + HOUSE_MAX + '개까지 둘 수 있어요'); return; }
+      const [x, y] = holdTile(hold.t, ...at, hold.grip, h.z);
+      if (canPlace(h, hold.t, x, y, null, meBox(), h.z)) {
+        h.items.push({ t: hold.t, x, y, r: hold.r }); S.deco.hold = null; houseChanged();
+        const f = FURN_BY[hold.t]; burst((x + f.w / 2) * 16, (y + f.h) * 16 - 4, PAL.sparkle, 8, true); UI.deco();
+      } else UI.toast('여기엔 놓을 수 없어요');
+      return;
+    }
+    const it = at ? pickItem(h, ...at, furnDrawn) : itemAt(h, tx, ty);
+    if (!it) return;
+    const [x, y] = at || [it.x * 16 + 8, it.y * 16 + 8];
+    h.items.splice(h.items.indexOf(it), 1); S.deco.hold = { t: it.t, r: it.r, from: 'room', orig: it, grip: at && [x - it.x * 16, y - it.y * 16], last: { x, y } };
+    S.hover = null; houseChanged(); UI.deco();
+  },
+  // 들던 것 h 를 온 데로 — 창고에서 꺼낸 것은 창고로 조용히, 집은 것은 제자리로. 제자리에 그사이 내가 서 있으면 되돌리지 않고 거짓(그때는 stow)
+  back(h) {
+    if (h.from !== 'room') { toInv(h); return true; }
+    if (!canPlace(S.save.house, h.orig.t, h.orig.x, h.orig.y, null, S.scene === SC.h ? meBox() : null)) return false;
+    S.save.house.items.push(h.orig); houseChanged(); return true;
+  },
+  // 들던 것 h 를 창고에 넣고 알린다
+  stow(h) { toInv(h); UI.toast(FURN_BY[h.t].n + ' 창고에 넣었어요'); },
+  // 빈손이면 올린 가구에 테를, 들었으면 놓일 칸에 비친 그림과 놓을 수 있는지의 테를 그린다
+  cursor(ctx) {
+    // 든 가구는 집은 점이 마우스에 붙은 채 따라오고, 올린 자리가 없으면(손가락 · 아직 움직이지 않은 마우스) 마지막 자리(hold.last)에 비쳐 보인다
+    const house = S.save.house, hold = S.deco.hold, h = S.hover || (hold && hold.last); if (!h) return;
+    if (hold) {
+      const f = FURN_BY[hold.t], [tx, ty] = holdTile(hold.t, h.x, h.y, hold.grip, house.z); const ok = canPlace(house, hold.t, tx, ty, null, meBox(), house.z);
+      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), ...furnSpot({ t: hold.t, x: tx, y: ty })); ctx.globalAlpha = 1;
+      ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
+    } else { const it = pickItem(house, h.x, h.y, furnDrawn); if (it) { const b = bodyBox(it); ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } }
+  },
+};
+function toInv(h) { S.save.inv[h.t] = (S.save.inv[h.t] || 0) + 1; markDirty(); }

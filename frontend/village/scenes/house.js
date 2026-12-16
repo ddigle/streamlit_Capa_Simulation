@@ -21,7 +21,7 @@ export function buildHouse() {
 
 // 놓인 가구의 그림 왼쪽 위 점 — 몸 상자에서 테두리 한 점만큼 밖이다
 export const furnSpot = (it) => { const b = bodyBox(it); return [b.x - 1, b.y - 1]; };
-// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나 — 꾸미기에서 누른 가구(feats/deco.js)와 마우스를 올린 테가 함께 쓴다
+// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나 — 꾸미기에서 누른 가구(feats/deco_house.js)와 마우스를 올린 테가 함께 쓴다
 export function furnDrawn(it, wx, wy) { const [x, y] = furnSpot(it); return inked(furnSprite(it.t, it.r), Math.floor(wx) - x, Math.floor(wy) - y); }
 // 벽에 건 것 · 깔개는 바닥에 바로 그리고, 단단한 가구는 그리는 목록 L 에 넣는다
 export function drawRoom(ctx, house, L) {
