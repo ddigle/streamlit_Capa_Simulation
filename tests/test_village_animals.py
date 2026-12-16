@@ -5,12 +5,16 @@
 
 - **고른 그림 그대로**: 보드에서 고른 그림 41장의 지문(`village_herd_art.json` — 게임 코드를 안
   거치고 구운 것)과 크기 · 점이 하나도 다르지 않다.
+- **새로 그린 그림 그대로**: 보드에 없는 45장(뒷모습 · 앞으로 걷는 두 걸음 · 쉬기 · 빈 먹이통 ·
+  조금 남은 먹이통 · 먹이 자루)의 지문(`village_herd_own.json`)은 정본이 없어 이 코드가 낸 점이다.
+  지문 없는 그림은 하나도 없다.
 - **빠짐없이**: `rules/herd.js` 의 종류 × 꼴 셋 × 방향 넷 × 걸음 셋 × 자세 넷에 그림이 있다. 표에
   줄이 늘면 그림 없이는 이 시험이 멈추고, 모르는 종류는 `walk` 처럼 null 이다.
 - **잘리지 않음**: 그림 상자 밖으로 찍는 점이 없고 둘레에 테두리 자리(1점)가 남는다.
 - **자리 · 상자**: 발 점이 그림 가운데 맨 아랫줄에 오고, 누르기 상자는 세 걸음의 점을 딱 감싼다.
   우리 집은 제 네모 위에 서고 지붕이 장면 위로 나가지 않는다.
-- **구운 그림 한 벌**: 다시 부르면 같은 그림이 오고 다 구워도 1MB 아래다.
+- **구운 그림 한 벌**: 다시 부르면 같은 그림이 오고 다 구워도 1MB 아래다. 없는 걸음 · 먹이 양은 있는
+  그림으로 접혀 새로 굽지 않고, 모르는 우리는 null 이다.
 """
 
 from __future__ import annotations
@@ -24,10 +28,9 @@ from js_runner import run_js_json
 from test_village_scene_table import CANVAS_JS
 
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "community"
 SHOTS: dict[str, dict[str, Any]] = json.loads(
-    (Path(__file__).parent / "fixtures" / "community" / "village_herd_art.json").read_text(
-        encoding="utf-8"
-    )
+    (FIXTURES / "village_herd_art.json").read_text(encoding="utf-8")
 )["shots"]
 KINDS = ("hen", "sheep", "cow")
 POSES = ("walk", "stand", "eat", "rest")
@@ -40,7 +43,17 @@ THINGS = {
     "egg": "good.0",
     "wool": "good.1",
     "milk": "good.2",
+    "trough-empty": "trough.0",
+    "trough-low": "trough.1",
+    "feed": "feed",
 }
+HERD = ("hen", "hen-baby", "sheep", "sheep-thin", "sheep-baby", "cow", "cow-baby")
+# 보드에 없어 새로 그린 장의 이름
+OWN_NAMES = [
+    f"{who}/{view}"
+    for who in HERD
+    for view in ("front1", "front2", "back0", "back1", "back2", "rest")
+] + ["trough-empty", "trough-low", "feed"]
 
 _RUNNER = (
     CANVAS_JS
@@ -112,11 +125,18 @@ async function main() {
     A.herdSprite(k, 1, 2, 0, 'walk'), A.goodSprite(k),
     A.herdSpot(k, 1, p), A.herdBox(k, 1, 2, 'walk'),
   ]);
+  // 표에 없는 걸음 · 먹이 양 — 새로 굽지 않고 있는 그림이 온다
+  const step = (f) => A.herdSprite(0, 1, 2, f, 'walk'), fill = (n) => A.troughSprite(n);
+  const folds = {
+    steps: [3, -1, 0.5, undefined].map((f) => step(f) === step(0)),
+    fills: [-1, undefined, 0.5, 5].map((n) => [0, 1, 2].findIndex((k) => fill(n) === fill(k))),
+    houses: ['sheep', 'toString', undefined].map((id) => A.penHouseSprite(id)),
+  };
   const houses = ['hen', 'big'].map((id) => (
     { id, rect: P[id].house, spot: A.penHouseSpot(id, P[id].house) }));
   console.log(JSON.stringify({
     kinds: H.KINDS.map((k) => k.id), beasts, boxes, flip, things, walks, bytes, strange, houses,
-    trough: { cell: H.TROUGH, spot: A.troughSpot() },
+    trough: { cell: H.TROUGH, spot: A.troughSpot() }, folds,
   }));
 }
 main().catch((e) => { console.error(e.stack || e); process.exit(1); });
@@ -141,24 +161,38 @@ def _beast(art: dict[str, Any], kind: str, st: int, way: int, pose: str, fr: int
 
 
 def _shot(art: dict[str, Any], name: str) -> Any:
-    """고른 그림의 이름(`sheep-thin/walk1` · `barn`)에 맞는 게임의 부름."""
+    """그림의 이름(`sheep-thin/walk1` · `cow/back2` · `barn`)에 맞는 게임의 부름."""
     who, _, view = name.partition("/")
     if not view:
         return art["things"][THINGS[who]]
     kind, _, look = who.partition("-")
     st = {"baby": 0, "thin": 1, "": 2}[look]
-    if view == "front":
-        return _beast(art, kind, st, DOWN, "stand")
-    if view == "eat":
-        return _beast(art, kind, st, LEFT, "eat")
-    return _beast(art, kind, st, LEFT, "walk", int(view.removeprefix("walk")))
+    side = view.rstrip("012")
+    way = {"front": DOWN, "back": UP}.get(side, LEFT)
+    pose = side if side in ("eat", "rest") else "walk"
+    return _beast(art, kind, st, way, pose, int(view[len(side) :] or 0))
+
+
+def _off(art: dict[str, Any], shots: dict[str, dict[str, Any]]) -> list[str]:
+    got = {name: {k: _shot(art, name)[k] for k in ("w", "h", "px")} for name in shots}
+    return [name for name in shots if got[name] != shots[name]]
 
 
 def test_the_chosen_pictures_are_kept_to_the_dot(art: dict[str, Any]) -> None:
     assert len(SHOTS) == 41
     assert len({shot["px"] for shot in SHOTS.values()}) == 41
-    got = {name: {k: _shot(art, name)[k] for k in ("w", "h", "px")} for name in SHOTS}
-    assert [name for name in SHOTS if got[name] != SHOTS[name]] == []
+    assert _off(art, SHOTS) == []
+
+
+def test_the_pictures_drawn_here_are_kept_to_the_dot(art: dict[str, Any]) -> None:
+    own = json.loads((FIXTURES / "village_herd_own.json").read_text(encoding="utf-8"))["shots"]
+    assert list(own) == OWN_NAMES
+    assert _off(art, own) == []
+    # 오른쪽(왼쪽을 뒤집은 것)을 빼고 나오는 모든 그림에 지문이 있다
+    kept = {shot["px"] for shot in [*SHOTS.values(), *own.values()]}
+    beasts = [s for name, s in art["beasts"].items() if name.split(",")[2] != str(RIGHT)]
+    shown = {s["px"] for s in [*beasts, *art["things"].values()]}
+    assert len(kept) == 41 + 45 and shown == kept
 
 
 def test_every_kind_has_a_picture_for_every_step(art: dict[str, Any]) -> None:
@@ -182,6 +216,11 @@ def test_baked_once_and_light(art: dict[str, Any]) -> None:
     rows = [*art["beasts"].values(), *art["things"].values()]
     assert all(s["again"] for s in rows), "구워 둔 그림을 다시 쓰지 않는다"
     assert art["bytes"] < 1024 * 1024
+    assert art["folds"] == {
+        "steps": [True] * 4,
+        "fills": [0, 0, 1, 2],
+        "houses": [None] * 3,
+    }
 
 
 @pytest.mark.parametrize("kind", KINDS)

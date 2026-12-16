@@ -695,7 +695,7 @@ function feedArt() { // 먹이 자루 — 목을 묶고 이름표 띠에 낟알�
 
 // ---- 내보내는 것 -----------------------------------------------------------------
 // 동물 — kind 는 rules/herd.js KINDS 의 줄, st 는 decHerd 의 꼴(0 새끼 · 1 다 자람 · 2 거둘 것 있음), dir · frame · pose 는 walk 가 낸 그대로다. 모르는 종류(뒤 판이 더한 것)는
-// walk 처럼 null 을 낸다. 양만 거둘 것이 차면 북슬북슬하고 아니면 홀쭉하다. 먹기 · 쉬기는 옆 모습뿐이라 앞 · 뒤로 온 동물은 왼쪽을 보고 먹고 쉰다
+// walk 처럼 null 을 낸다. 걸음이 1 · 2 가 아니면 선 장이다. 양만 거둘 것이 차면 북슬북슬하고 아니면 홀쭉하다. 먹기 · 쉬기는 옆 모습뿐이라 앞 · 뒤로 온 동물은 왼쪽을 보고 먹고 쉰다
 const PAINT = { hen: henArt, sheep: sheepArt, cow: cowArt };
 const BAKED = new Map();
 const baked = (key, fn) => { let s = BAKED.get(key); if (!s) BAKED.set(key, (s = fn())); return s; };
@@ -703,14 +703,15 @@ const lookOf = (id, st) => (!st ? 'baby' : id === 'sheep' && st === 1 ? 'thin' :
 const viewOf = (dir, pose) => (pose === 'eat' || pose === 'rest' ? pose : dir === 0 ? 'front' : dir === 1 ? 'back' : 'walk');
 export function herdSprite(kind, st, dir, frame, pose) {
   const k = KINDS[kind]; if (!k) return null;
-  const look = lookOf(k.id, st), po = viewOf(dir, pose), fr = po === 'eat' || po === 'rest' ? 0 : frame, key = k.id + '.' + look + '.' + po + fr;
+  const look = lookOf(k.id, st), po = viewOf(dir, pose), fr = po !== 'eat' && po !== 'rest' && (frame === 1 || frame === 2) ? frame : 0, key = k.id + '.' + look + '.' + po + fr;
   const left = baked(key, () => PAINT[k.id]({ [look]: 1, po, fr }));
   return dir === 3 ? baked(key + 'r', () => mirror(left)) : left;
 }
-// 우리 집 — id 는 pens 의 우리(hen 닭장 · big 외양간)
-export const penHouseSprite = (id) => baked(id, id === 'hen' ? coopArt : barnArt);
-// 먹이통 — fill 0 빔 · 1 조금 · 2 가득
-export const troughSprite = (fill) => baked('trough' + fill, () => troughArt(fill));
+// 우리 집 — id 는 pens 의 우리(hen 닭장 · big 외양간). 모르는 우리는 null
+const HOUSES = { hen: coopArt, big: barnArt };
+export const penHouseSprite = (id) => (Object.hasOwn(HOUSES, id) ? baked('house.' + id, HOUSES[id]) : null);
+// 먹이통 — fill 0 아래 빔 · 2 아래 조금 · 2 부터 가득(그림은 셋뿐이다)
+export const troughSprite = (fill) => { const n = fill >= 2 ? 2 : fill > 0 ? 1 : 0; return baked('trough' + n, () => troughArt(n)); };
 // 생산품 — KINDS 의 줄(달걀 · 양털 · 우유) · 먹이
 const GOODS = { hen: eggArt, sheep: woolArt, cow: milkArt };
 export const goodSprite = (kind) => (KINDS[kind] ? baked('good' + kind, GOODS[KINDS[kind].id]) : null);
