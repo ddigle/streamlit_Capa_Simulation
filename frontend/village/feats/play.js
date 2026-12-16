@@ -445,7 +445,7 @@ function paintTalk(u) {
   if (u.pane.hidden || u.talk.hidden || !PL.room) return;
   const list = nearLines(rival().by), last = list[list.length - 1] || null, label = rivalName() + '에게 1:1 로 말하기';
   fitList(u.log, u.lineOf, list, (l) => { const p = el('p', l.mine ? 'mine' : ''); p.append(el('span', 'm', l.m), el('i')); return p; }, (p, l) => setText(p.lastChild, lineNote(l)));
-  if (u.inp.placeholder !== label) { u.inp.placeholder = label; u.inp.setAttribute('aria-label', label); u.log.setAttribute('aria-label', rivalName() + ' 1:1 대화'); }
+  if (u.inp.getAttribute('aria-label') !== label) { u.inp.setAttribute('aria-label', label); u.log.setAttribute('aria-label', rivalName() + ' 1:1 대화'); }
   // 새 줄이 왔거나 줄 자리 · 줄 접힘이 바뀌면(창 크기 · 단추 줄 수) 맨 끝 줄로
   const fit = u.log.clientHeight + '|' + u.log.scrollHeight; if (u.last !== last || u.logFit !== fit) { u.last = last; u.logFit = fit; u.log.scrollTop = u.log.scrollHeight; }
 }

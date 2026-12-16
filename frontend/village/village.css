@@ -85,7 +85,8 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 #bPeople{position:relative}
 .cnt{min-width:20px;height:20px;padding:0 5px;border-radius:99px;display:inline-grid;place-items:center;background:var(--c-badge);color:var(--c-white);font:700 13px/1 var(--font)}
 #nDm{position:absolute;right:-5px;top:-5px}
-.side .top{margin-bottom:10px}
+.side .top{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.side .top .btn{padding:0 10px;font-size:15px}
 .talkhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .talkhead h2{order:1;flex:1 1 100%;margin:4px 0;font-size:18px}
 .talkhead .btn{padding:0 10px;font-size:15px}
