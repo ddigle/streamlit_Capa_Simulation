@@ -440,6 +440,9 @@ def test_only_the_new_screen_guide_tells_the_3d_view() -> None:
     층 옮기기를 말한다(짝 목록이 더한다)."""
     source = _source("space_status")
     assert source.count("3D") == 0
+    # 「3D」 낱말 없이 3D 에만 있는 것을 말하는 글도 원문에 두지 않는다.
+    for only_3d in ("걷기", "둘러보기", "순회", "통로", "데이터 창", "이름판"):
+        assert only_3d not in source, only_3d
     assert "이은 반입구·문\n    곁에 「→ C1 2F」 가 붙습니다.\n" in source
     for unfinished in (False, True):
         shown = react_guide("space_status", source, unfinished=unfinished)
