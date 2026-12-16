@@ -10,7 +10,7 @@ import { houseOps } from './deco_house.js';
 //   press(tx, ty, at) → 집었거나 놓았으면 참. at 은 누른 세상 점이고, 없으면 글쇠다(보는 쪽 앞 칸 — input.js frontSpot)
 //   drag(tx, ty) · dragEnd() 칸 꾸밈 붓(hold.tile)을 든 채 누르고 지나는 칸마다 한 번 · 뗀 때 한 번
 //   back(hold) → 온 데로 되돌렸나 · stow(hold) 창고에 넣고 알림 · keep(copy, hold) 든 것을 저장할 사본에 되돌려 셈 · cursor(ctx, sc, t) 올린 테 · 비친 그림
-// 손에 든 것 hold = { t: id, r: 방향, from: 'inv' | 'room', orig: 집은 것, grip?: 집은 점, last?: 비칠 세상 점, tile?: 칸 꾸밈 붓의 번호 }
+// 손에 든 것 hold = { t: id, r: 방향, from: 'inv' | 'room', orig: 집은 것, grip?: 집은 점, last?: 비칠 세상 점, tile?: 칸 꾸밈 붓의 번호, pin?: 공통이 적음 }
 const farm = { ops: null };
 export function addDeco(at, ops) { if (at === 'f') farm.ops = ops; }
 // 지금 장면이 내 집 · 내 농장이면 그 몫, 아니면 null — 꾸밀 수 있는 곳인가를 가르는 자리는 이것 하나다
@@ -61,16 +61,25 @@ export function takeFromInv(id, byKey) {
   S.save.inv[id]--; if (!S.save.inv[id]) delete S.save.inv[id];
   markDirty(); takeUp({ t: id, r: 0, from: 'inv' }, byKey);
 }
+// 눌러 집은 때 올려 둔 마우스 자리는 든 것이 쥔다(pin) — 들고 있는 동안은 비친 그림이 그 마우스를 따라가고, 손을 놓았을 때 마우스가 그대로면
+// 그 자리를 걷는다. 집기 앞처럼 마우스를 움직여야 그 아래 가구에 테가 선다
+const unpin = (h) => { if (h && h.pin && S.hover === h.pin) S.hover = null; };
+// 손을 비운다 — 놓은 것을 낸다(온 데로 돌리는 일은 부르는 쪽이)
+export function letGo() { const h = S.deco.hold; S.deco.hold = null; unpin(h); return h; }
 // 들기 취소 — 온 데로 되돌리고, 제자리에 못 돌아가면 창고에
 export function cancelHold() {
-  const h = S.deco.hold; if (!h) return; const ops = holder(); S.deco.hold = null;
+  if (!S.deco.hold) return; const ops = holder(), h = letGo();
   if (!ops.back(h)) ops.stow(h);
 }
 export function stow() {
-  const h = S.deco.hold; if (!h) return; const ops = holder(); S.deco.hold = null;
+  if (!S.deco.hold) return; const ops = holder(), h = letGo();
   ops.stow(h); UI.deco();
 }
 // 든 것을 저장할 사본 copy 에 제자리(또는 창고)에 있는 것으로 되돌려 센다 — 화면을 닫아도 잃지 않게
 export function keepHold(copy) { const h = S.deco.hold; if (h) holder().keep(copy, h); }
 // 꾸미는 동안 칸 (tx, ty) 를 눌렀다 — at 은 누른 세상 점(글쇠면 없음). 집었거나 놓았으면 참
-export function decoClick(tx, ty, at) { const ops = decoOps(); return !!ops && !!ops.press(tx, ty, at); }
+export function decoClick(tx, ty, at) {
+  const ops = decoOps(), had = S.deco.hold; if (!ops || !ops.press(tx, ty, at)) return false;
+  const now = S.deco.hold; if (!had && now && at) now.pin = S.hover; else if (had && !now) unpin(had);
+  return true;
+}

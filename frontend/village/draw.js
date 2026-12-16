@@ -10,7 +10,7 @@ import { keys, unstick, moveMe, cursorTile, hoverNow } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
 import { shadowSprite } from './art/kit.js';
 import { SIZE, mailSprite } from './art/objects.js';
-import { decoOps, keepHold } from './feats/deco.js';
+import { decoOps, keepHold, letGo } from './feats/deco.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
@@ -397,7 +397,7 @@ function sendSave() {
 // 열린 창은 닫는다(창이 쥔 옛 값으로 다시 쓰지 않게). 표시 · 부호 · 부딪힘만 다시 짓고 손댄 표시는 남기지 않는다 — 두 창이 다시 읽고 쓰기를 주고받지 않게
 const OTHER_WINDOW = '다른 창에서 바뀐 것을 불러왔어요';
 function takeSave(raw, note) {
-  S.save = joinSave(fixSave(raw), dayNow()); S.saveGen = genOf(raw); S.dirty = false; S.hand = false; S.deco.hold = null;
+  S.save = joinSave(fixSave(raw), dayNow()); S.saveGen = genOf(raw); S.dirty = false; S.hand = false; letGo();
   growHerd(dayNow()); encSave(); tellAll('taken'); if (S.owner === S.sid) restage();
   if (UI.modalOpen()) UI.close();
   if (daysAhead(raw, today())) markQuiet(); stampSaved();

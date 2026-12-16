@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을을 꾸미는 동안의 끌기 · 글쇠 · 화면 밀기와 켤 등 고르기를 지킨다.
+# Purpose: 텃밭마을을 꾸미는 동안의 끌기 · 글쇠 · 화면 밀기 · 손을 놓은 뒤의 테 · 켤 등을 지킨다.
 
 """게임 문서(`frontend/village/`)를 node 에서 그대로 들여 손놀림을 겪는다. 화면 · 부모 다리의 흉내는
 `test_village_places.py` 의 것이고, 캔버스가 듣는 사건(`pointerdown` …)은 이 파일이 차례로 준다.
@@ -9,6 +9,8 @@
 - **밀기**: 방이 다 들어온 축은 안 밀리고, 끝에서 자른 몫은 쌓이지 않으며, 다른 곳으로 가거나 다시
   켜면 처음 자리다.
 - **비친 그림**: 걷거나 밀어도 마우스 아래에 남고, 글쇠로 하면 보는 쪽 앞 칸에 선다.
+- **손을 놓은 뒤**: 마우스로 집은 뒤 그대로 Esc · Del · 다른 곳의 판으로 손을 놓으면 마우스를 움직일
+  때까지 테가 없다(움직인 뒤 놓았으면 바로 선다).
 - **글쇠로 놓기**: 네 방향 어디를 보든 바로 앞에 놓인다(왼쪽 · 위는 폭 · 깊이만큼 물린다).
 - **꾸미기 몫**(`addDeco`): 농장 몫을 걸면 판 · 누르기 · 글쇠 · 그리기 · 저장 · 취소가 모두 그것을
   부르고, 걸지 않으면 농장은 지금 그대로다.
@@ -370,6 +372,69 @@ def test_walking_next_to_something_looks_at_open_tiles_only(keys: Any) -> None:
     """가까운 여섯이 모두 막혀도 그 너머의 빈칸으로 걸어가고, 닿은 때 맡긴 일을 한 번 부른다."""
     assert keys["around"] == [6, True, [5, 11]]
     assert keys["run"] == [0, 1, 2] and keys["came"] == [5, 11]
+
+
+# ---- 손을 놓은 뒤의 테 -------------------------------------------------------------------
+
+_RINGS = (
+    _HANDS
+    + r"""
+  const mouse = { pointerType: 'mouse' }, steps = (n) => { for (let i = 0; i < n; i++) g.frame(); };
+  const key = (code) => {
+    for (const f of heard.keydown) f({ code, key: code, target: {}, preventDefault() {} });
+  };
+  // 빈손일 때 그린 테가 있나 — 올린 가구를 두른 금빛 테
+  const ring = () => ghost() !== null;
+  let load = null;
+  // 깔개 위의 곰 인형을 마우스로 집고 손을 놓는다(go). moved 면 놓기 앞에 마우스를 조금 움직였다
+  const lift = (go, moved) => {
+    room(2, [['rug', 9, 3], ['teddy', 10, 4]]); const at = tileAt(10, 4);
+    ev('pointerdown', at, mouse); ev('pointerup', at, mouse); const held = hold();
+    if (moved) ev('pointermove', [at[0] + 1, at[1]], mouse);
+    go(); const now = ring(); ev('pointermove', [at[0], at[1] + 1], mouse);
+    return [held, hold(), now, ring()];
+  };
+  out.esc = lift(() => key('Escape')); out.del = lift(() => key('Delete'));
+  out.moved = lift(() => key('Escape'), true);
+  // 다른 곳에서 이어 한 판 — 곰 인형이 제자리에 있는 판
+  S.srv = { first: () => false, onLoad: (f) => { load = f; }, onLast() {}, read: () => null,
+    write: () => true, state: () => 'ok' };
+  Dr.watchSave();
+  out.take = lift(() => {
+    const other = { ...JSON.parse(JSON.stringify(S.save)), v: 2 };
+    other.house.items.push({ t: 'teddy', x: 10, y: 4, r: 0 }); load(W.splitSave(other));
+  });
+  S.srv = null;
+  // 집고 마우스를 그대로 둔 채 걸어도 비친 그림은 마우스 아래에 남는다
+  room(2, [['teddy', 10, 4]]); steps(60); const at = tileAt(10, 4);
+  ev('pointerdown', at, mouse); ev('pointerup', at, mouse); const cam0 = cam();
+  In.keys.add('ArrowRight'); steps(70); In.keys.clear(); steps(90);
+  const mine = [Math.floor((at[0] / V.S + V.camX) / 16), Math.floor((at[1] / V.S + V.camY) / 16)];
+  out.walk = { moved: V.camX - cam0[0] > 32, held: hold(), now: ghost(), want: mine };
+  return out;
+"""
+)
+
+
+@pytest.fixture(scope="module")
+def rings() -> Any:
+    return _play(_RINGS, "village deco rings")
+
+
+def test_letting_go_without_moving_the_mouse_shows_no_ring(rings: Any) -> None:
+    """[집은 것, 손에 남은 것, 놓은 바로 뒤의 테, 마우스를 움직인 뒤의 테] — 마우스로 집은 뒤 그대로
+    Esc · Del · 다른 곳의 판으로 손을 놓으면 테가 없다가, 마우스를 움직이면 그 아래 가구에 선다."""
+    for case in ("esc", "del", "take"):
+        assert rings[case] == ["teddy", None, False, True], case
+
+
+def test_letting_go_after_moving_the_mouse_shows_the_ring(rings: Any) -> None:
+    assert rings["moved"] == ["teddy", None, True, True]
+
+
+def test_the_ghost_follows_an_unmoved_mouse_while_walking(rings: Any) -> None:
+    walk = rings["walk"]
+    assert walk["moved"] and walk["held"] == "teddy" and walk["now"] == walk["want"]
 
 
 # ---- 농장 꾸미기가 걸리는 자리 · 꾸미기 판 ------------------------------------------------
