@@ -34,8 +34,8 @@ SPACE_VIEW_PATTERN: Final = "**/views/space-status*"
 
 
 def without_developer_choices(body: Any) -> Any:
-    """Space 현황 답에서 개발자에게만 서는 색 기준 묶음(`card.live`)을 걷는다 — 볼 수 없는 사람이 받는
-    답과 같은 꼴이다."""
+    """Space 현황 답에서 개발자에게만 서는 색 기준 묶음(`card.live`)을 걷는다 — 볼 수 없는 사람이
+    받는 답과 같은 꼴이다."""
     data = body.get("data") if isinstance(body, dict) else None
     card = data.get("card") if isinstance(data, dict) else None
     if isinstance(card, dict) and card.get("live") is not None:
