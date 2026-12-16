@@ -15,7 +15,7 @@ import { alertsStore, currentPage, notePage, unreadLevel, useAlerts, type AlarmP
 import { appStore, useApp } from '../state/app.ts'
 import { useChanges } from '../state/changes.ts'
 import { noteExpiredSeen, setActiveTab, setWriteGate } from '../api/writeWatch.ts'
-import { closeAsk, localEditsStore, mergeChanges, useLocalEdits } from '../state/localEdits.ts'
+import { mergeChanges, useLocalEdits } from '../state/localEdits.ts'
 import { conditionClaimed } from '../state/conditionClaims.ts'
 import { adoptEquipmentPair, forgetExpiredDrafts, noteRestart } from '../state/draftExpiry.ts'
 import { gotoStore, gotoTarget, settleStep } from '../state/goto.ts'
@@ -41,7 +41,6 @@ import { announceLeaving, setTabGate } from './navigate.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { AlarmPanel, AlertToasts } from './AlertCenter.tsx'
 import { useAlarmKey } from './alarmKey.ts'
-import { runCloseMany } from './closeMany.ts'
 import { ConditionPopups, type ConditionSlug } from './ConditionPopups.tsx'
 import { GuideDialog, GuideSettingsTrigger } from './GuideDialog.tsx'
 import { openGuideWindow } from './guideWindow.ts'
@@ -51,7 +50,8 @@ import { HomeProgress } from './HomeProgress.tsx'
 import { ChangesChip, NoticeChip, ProcessChip, processChipOf } from './HeaderChips.tsx'
 import { screenLabelOf } from '../state/processLabels.ts'
 import { LoginGate } from './LoginGate.tsx'
-import { fill, PageTabs, shortText, type CloseManyMode } from './PageTabs.tsx'
+import { fill, PageTabs, shortText } from './PageTabs.tsx'
+import { useTabClose } from './tabClose.tsx'
 import { limitNotice } from './tabTexts.ts'
 import { Placeholder } from './Placeholder.tsx'
 import { QueueMark } from './QueueMark.tsx'
@@ -425,35 +425,13 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
     [store, settleSidebar],
   )
 
-  // 화면 탭 × — 그 화면에만 있는 적용 전 편집(작은 편집표)이 있으면 한 번 묻고(지금 탭 줄 leaveOk — UI-STA-02), 취소면 그대로
-  // 둔다. 닫을 수 없는 탭(고정 · 마지막)은 묻지 않는다. 확인해 닫으면 그 편집 표지를 곧바로 걷는다(칩 · 탭 점 · 떠나기).
-  const close = useCallback(
-    (key: TabKey) => {
-      const state = store.getState()
-      if (!state.tabs.includes(key) || state.pinned.includes(key) || state.tabs.length <= 1) return
-      // 지금 탭 닫기는 떠나는 누름 — 붙들기(떠나기 확인) 판정 전에 떠나기 신호(지금 page_tabs.js).
-      if (key === state.active) announceLeaving()
-      const ask = closeAsk(key, manifest.texts.tabs.leave)
-      if (ask !== null && !window.confirm(ask)) return
-      const before = state.active
-      store.getState().close(key)
-      if (ask !== null) localEditsStore.getState().set(key, null)
-      const after = store.getState().active
-      if (after !== before) window.history.replaceState(null, '', pathOf(after))
-    },
-    [store, manifest],
-  )
-
-  // 탭 메뉴 여럿 닫기(개편 shell-03 · close-many (가) — shell/closeMany.ts): 닫을 탭들에 적용 전 편집이 있으면 한 번만 묻고, 지금 탭이
-  // 바뀌었으면 주소를 그 탭으로.
-  const closeMany = useCallback(
-    (target: TabKey, mode: CloseManyMode) => {
-      const before = store.getState().active
-      if (!runCloseMany(store, target, mode, manifest.texts.tabs.leave)) return
-      const after = store.getState().active
-      if (after !== before) window.history.replaceState(null, '', pathOf(after))
-    },
-    [store, manifest],
+  // 화면 탭 × · 탭 메뉴 여럿 닫기(shell/tabClose) — 그 화면에만 있는 적용 전 편집이 사라지면 앱 안 확인창으로 한 번 묻고, 지금 탭이 바뀌었으면
+  // 주소를 그 탭으로.
+  const tabClose = useTabClose(
+    store,
+    manifest.texts.tabs,
+    useCallback((key: TabKey) => tabLabel.current(key), []),
+    useCallback((key: TabKey) => window.history.replaceState(null, '', pathOf(key)), []),
   )
 
   // 알림 줄 · 변경 칩 줄의 「그 화면으로」 — 그 화면을 탭 길로 열고(상한 거름), 줄이 든 안쪽 탭 · 대상을 맡긴다. 열지 못하면
@@ -694,8 +672,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
               active={active}
               texts={manifest.texts.tabs}
               onGo={go}
-              onClose={close}
-              onCloseMany={closeMany}
+              onClose={tabClose.close}
+              onCloseMany={tabClose.close}
               onPin={(key) => store.getState().togglePin(key)}
               onMove={(key, index) => store.getState().move(key, index)}
             />
@@ -744,6 +722,7 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
           {/* 따라하기 창의 「설정 사전」 이 앱 창에서 누르는 숨은 단추(지금 page_guide.TRIGGER_SELECTOR) — md 대화상자를 연다. */}
           {decl?.has_guide ? <GuideSettingsTrigger onOpen={() => setGuide(active)} /> : null}
           </PageConditionSlotContext.Provider>
+          {tabClose.confirm}
           <ConditionPopups open={condition} activeScreen={active} onClose={() => setCondition(null)} onGo={go} />
         </PageBoxSlotContext.Provider>
       </CardSlotContext.Provider>

@@ -8689,7 +8689,6 @@
   "available_equipment_status@Summary/transition.empty": "단계 전환 빈 결과 한 줄(고정 글) — 서버 시험 test_web_equipment_explore 가 지킴",
   "available_equipment_status@Summary/lifecycle.empty": "빈 결과 한 줄(고정 글) — 서버 시험 test_web_equipment_main 이 지킴",
   "available_equipment_status@Summary/inactive.empty": "빈 결과 한 줄(고정 글 둘) — 서버 시험 test_web_equipment_main 이 지킴",
-  "available_equipment_status@Summary/picker": "공용 공정 판 글(고정 — 지금 process_field 판 글, 산출 결과 판과 같은 글)",
   "available_equipment_status@Summary/first_data": "첫 데이터 안내(저장본 없는 빈 설비 DB 에서만 — 합성 표본에는 서지 않음, 단추 · 건수 줄 글은 서버 시험 test_web_equipment_first_data 가 페이지 상수와 맞댐)"
  },
  "rounds": {

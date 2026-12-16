@@ -96,11 +96,3 @@ def process_row(
         "help": " · ".join(names) if len(names) >= 2 else None,
         "selected": hits,
     }
-
-
-def picker_texts() -> dict[str, str]:
-    """여러 개 고름 판(산출 결과와 같은 판)의 글."""
-    from capa_simulation.api.calculation_result_view import PICKER_TEXTS
-    from capa_simulation.components.process_field import FIELD_LABEL
-
-    return {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS}

@@ -1,7 +1,8 @@
-// Purpose: FAB 전체 아래 층 목록 — 보기(사용 층 표 · 접힌 「비활성 층 n개」, 행을 누르면 그 층을 연다)와 「사용 편집」(저장 줄 · 끄기 확인 · 알림 · 동 머리 · 30줄 편집표).
+// Purpose: FAB 전체 아래 층 목록 — 보기(사용 층 표 · 접힌 「비활성 층 n개」, 행을 누르면 그 층을 연다)와 「사용 편집」(저장 줄 · 호기가 남은 층을 끌 때의 확인창 · 알림 · 동 머리 · 30줄 편집표).
 // 지금 화면 `components/space_floor_list.py` 와 같은 칸 · 같은 규칙이고 글은 서버가 짓는다.
 // 편집 초안(층 → 사유)은 화면 값 칸에 둔다 — 화면이 살아 있어 다른 탭에 다녀와도 그대로다(지금은 위젯 밖 세션 칸).
 import { useMemo, useState } from 'react'
+import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
 import type { FloorStateAnswer, FloorStateEditor, ScreenData } from './api.ts'
 import { FloorTableView, HeadCell } from './FloorTable.tsx'
 import { StButton, StCaption, StExpander, StNotice, StToggle } from './widgets.tsx'
@@ -231,25 +232,25 @@ export function FloorList(props: {
             <StButton label="되돌리기" icon="undo" onClick={() => props.onDraft(null)} testId="capa-space-floor-revert" />
             <StCaption text={`바뀐 층 ${changedCount(draft, saved, editor)}개`} />
           </div>
-          {props.confirm ? (
-            <div className="st-bordered" data-testid="capa-space-floor-confirm">
-              <StCaption text={props.confirm.line} />
-              {props.confirm.overlays.map((line) => (
-                <StCaption key={line} icon="layers" text={line} />
-              ))}
-              <div className="capa-space-row">
-                <StButton
-                  label="끄고 저장"
-                  kind="primary"
-                  help={props.confirm.help}
-                  disabled={props.saving}
-                  onClick={() => void props.onSave(props.confirm?.floors ?? null)}
-                  testId="capa-space-floor-confirm-save"
-                />
-                <StButton label="취소" onClick={props.onCancelConfirm} />
-              </div>
-            </div>
-          ) : null}
+          {/* 호기가 남은 층을 끄는 저장은 한 번 묻는다 — 서버가 지은 줄(층 · 호기 수)과 가정 시나리오 배치에 걸리는 줄. */}
+          <ConfirmDialog
+            open={props.confirm !== null}
+            title="층 끄기"
+            confirmLabel="끄고 저장"
+            help={props.confirm?.help}
+            busy={props.saving}
+            onConfirm={() => void props.onSave(props.confirm?.floors ?? null)}
+            onClose={props.onCancelConfirm}
+            returnTo={() => document.querySelector<HTMLElement>('[data-testid="capa-space-floor-save"]')}
+            name="space_floor_off"
+            testId="capa-space-floor-confirm"
+            confirmTestId="capa-space-floor-confirm-save"
+          >
+            <p>{props.confirm?.line}</p>
+            {props.confirm?.overlays.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </ConfirmDialog>
           {props.notice ? <StNotice kind={props.notice.kind} text={props.notice.text} testId="capa-space-floor-notice" /> : null}
           <Buildings editor={editor} draft={draft} onDraft={props.onDraft} />
           <FloorStateEditTable editor={editor} draft={draft} onDraft={props.onDraft} />

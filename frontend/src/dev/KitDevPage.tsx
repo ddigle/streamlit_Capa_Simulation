@@ -1,5 +1,5 @@
 // Purpose: 개발용 경로 /_dev/kit — 공통 부품 규격 열세 갈래(docs/react/kit.md)를 고른 방향 겉(iX)으로 한 장에 그린다(「하나 더」 확인 그림 재료 · 화면 목록 밖).
-// 팝업 · 확인창 · 붙여넣기 창(손잡이 포함) · 단추 · 작업 줄 · 저장 줄은 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
+// 팝업 · 확인창 · 붙여넣기 창(손잡이 포함) · 단추 · 작업 줄 · 저장 줄 · 공정 고르기 판은 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
 // 열린 채 선다. 아직 부품을 짓지 않은 갈래는 규격 견본 짜임(kitSpecimen.css)으로 그린다.
 // 질의: ?theme=dark · ?density=view(기본 work — 촘촘). 두 밀도는 「밀도」 띠에서 나란히 본다.
 import { useEffect, useState, type ReactNode } from 'react'
@@ -9,6 +9,7 @@ import { Button } from '../ui/kit/Button.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
+import { ProcessBoard, ProcessPicker } from '../ui/kit/ProcessPicker.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -77,6 +78,11 @@ function Table(props: { edit?: boolean }) {
     </div>
   )
 }
+
+const PROCESSES = [
+  ...['A', 'B', 'C', 'D', 'E'].map((name) => ({ value: `DEMO-PROC-${name}`, label: `DEMO-PROC-${name}` })),
+  { value: 'DEMO-PROC-F', label: 'DEMO-PROC-A (DEMO-PROC-F)' },
+]
 
 function Toolbar() {
   return (
@@ -174,18 +180,13 @@ export default function KitDevPage() {
               <ConfirmDialog open title="입력 초기화" confirmLabel="초기화" confirmIcon="delete" danger onConfirm={shut} onClose={shut}>
                 <p className="kx-line">DEMO 표 입력 12칸을 비웁니다. 되돌릴 수 없습니다.</p>
               </ConfirmDialog>
-              <Dialog
-                open
-                size="sm"
-                kind="picker"
-                icon="filter_alt"
-                title="공정 고르기"
+              <ProcessPicker
+                options={PROCESSES}
+                selected={['DEMO-PROC-B']}
+                clear={{ kind: 'outer', ready: true, run: shut }}
+                onApply={shut}
                 onClose={shut}
-                footer={<Button label="적용" icon="check" kind="primary" />}
-              >
-                <Field label="찾기" value="DEMO-PROC" trail="search" />
-                <p className="kx-line">DEMO-PROC-A · DEMO-PROC-B · DEMO-PROC-C</p>
-              </Dialog>
+              />
               <Dialog open size="md" kind="viewer" icon="help" title="Guide · DEMO 화면" onClose={shut}>
                 <p className="kx-line">보는 팝업 — 작업 단추 없이 닫기만.</p>
               </Dialog>
@@ -243,6 +244,33 @@ export default function KitDevPage() {
               <span>Past 포함</span>
             </span>
           </div>
+          {/* 공정 고르기 판 — 조건 카드 팝오버 속 · HOME 변형(구역 · 전체 ON · OFF · 복원 · 그룹). 팝업 꼴은 K1 칸. */}
+          <div className="kx-popover">
+            <ProcessBoard
+              name="specimen_card"
+              options={PROCESSES}
+              selected={['DEMO-PROC-B', 'DEMO-PROC-A']}
+              order="picked"
+              wholeIsAll={false}
+              clear={{ kind: 'draft', label: '선택 해제' }}
+              onApply={shut}
+            />
+          </div>
+          <ProcessBoard
+            name="specimen_home"
+            options={PROCESSES.map((item, index) => ({ ...item, note: index < 3 ? `${96 + index}%` : null, marked: index === 0 }))}
+            selected={['DEMO-PROC-B', 'DEMO-PROC-D']}
+            clear={{ kind: 'outer', ready: true, run: shut }}
+            bulk={{ applied: ['DEMO-PROC-B'] }}
+            presets={[{ key: 'FRONT', label: 'FRONT', values: ['DEMO-PROC-A'], why: null }]}
+            groups={[
+              { key: 'shortfall', title: '확보 기준 미달', values: PROCESSES.slice(0, 3).map((item) => item.value) },
+              { key: 'sufficient', title: '확보 기준 충족', values: PROCESSES.slice(3).map((item) => item.value) },
+            ]}
+            notes={() => ['공식버전 자동 갱신이 뺀 공정 1개']}
+            resend
+            onApply={shut}
+          />
         </Section>
 
         <Section id="K7" title="탭">

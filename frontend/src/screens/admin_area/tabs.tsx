@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { AlertNote, Blocks, Cell, TableBlock } from '../../api/types.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import { ADMIN_KEY, block, fileHref, invalidateAfterWrite, send, SCREEN, type RawTable, type WriteAnswer } from './api.ts'
 import { Button, flash, flashNote, HeadingRow, Help, InlineMarkdown, LinkButton, Notice, Popover } from './parts.tsx'
@@ -799,15 +799,20 @@ export function NoticeTab(props: { blocks: Blocks }) {
           {refusal}
         </Notice>
       ) : null}
-      {pending ? (
-        <Dialog look="adm" open title={notice.confirm_title} onClose={() => setPending(null)}>
-          <p className="adm-caption">{pending.confirm}</p>
-          <div className="adm-row">
-            <Button label={notice.send} icon="campaign" kind="primary" name="notice_admin_confirm" onClick={submit} />
-            <Button label={notice.cancel} name="notice_admin_cancel" onClick={() => setPending(null)} />
-          </div>
-        </Dialog>
-      ) : null}
+      <ConfirmDialog
+        open={pending !== null}
+        title={notice.confirm_title}
+        confirmLabel={notice.send}
+        confirmIcon="campaign"
+        cancelLabel={notice.cancel}
+        busy={saver.busy}
+        onConfirm={() => void submit()}
+        onClose={() => setPending(null)}
+        returnTo={() => document.querySelector<HTMLElement>('[data-key="notice_admin_send"]')}
+        name="notice_admin"
+      >
+        <p>{pending?.confirm}</p>
+      </ConfirmDialog>
     </div>
   )
 }

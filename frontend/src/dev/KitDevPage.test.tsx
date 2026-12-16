@@ -13,7 +13,7 @@ describe('공통 부품 견본 — K1 팝업 갈래', () => {
       ['lg', 'paste'],
       ['md', 'form'],
       ['sm', 'confirm'],
-      ['sm', 'picker'],
+      ['md', 'picker'],
       ['md', 'viewer'],
       ['full', 'viewer'],
     ])

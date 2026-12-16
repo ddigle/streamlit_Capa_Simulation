@@ -11,6 +11,7 @@ import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions, TableBlock } from '../../api/types.ts'
 import { FIGURE_ROUTES, PlotlyFigure, figureBlock, useFigureBundle, useHeldFigure, type FigureQuery } from '../../charts/index.ts'
 import { screenOwns } from '../../shell/ScreenHost.tsx'
+import { SharedProcessPicker } from '../../shell/processField.tsx'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { StopPanel } from '../../shell/StopPanel.tsx'
 import { alertsStore } from '../../state/alerts.ts'
@@ -35,7 +36,6 @@ import {
   WideButton,
 } from './controls.tsx'
 import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
-import { ProcessPicker, type PickerTexts } from './ProcessPicker.tsx'
 import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 
@@ -54,7 +54,6 @@ type Texts = {
   placeholder: string
   select_all: string
   heatmap: string
-  picker: PickerTexts
 }
 type TabsBlock = { items: string[]; icons: string[]; slugs: TabSlug[]; open: string }
 type Heading = { title: string; caption?: string; help?: string; files: { csv: string; xlsx?: string } }
@@ -216,7 +215,6 @@ export default function CalculationResult() {
   const [filters, setFilters] = useScreenValue<Record<string, string[]>>(SCREEN, 'filters', {})
   const [page, setPage] = useScreenValue(SCREEN, 'page', 0)
   const [heatmapOpen, setHeatmapOpen] = useScreenValue(SCREEN, 'heatmap.open', false)
-  const [picking, setPicking] = useState(false)
   const shared = useSharedProcess((state) => state.values)
   const origin = useSharedProcess((state) => state.origin)
   const conditions: TabConditions = { process: shared, origin, view, level, detail, filters, page }
@@ -244,19 +242,6 @@ export default function CalculationResult() {
     const notes = (blocks[`${SCREEN}@${label}/alerts`] as { items: AlertNote[] } | undefined)?.items ?? []
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
   }, [blocks, label])
-
-  // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 판을 띄운다 — 이 화면이 보일 때만 귀 기울인다
-  // (숨으면 <Activity> 가 effect 를 걷는다).
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      const target = (event.target as Element | null)?.closest?.('[data-key="sidebar_process_field"]')
-      if (!target) return
-      event.preventDefault()
-      setPicking(true)
-    }
-    document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
-  }, [])
 
   const error = pick<ErrorBlock>(blocks, 'error') ?? pick<ErrorBlock>(blocks, at('error'))
   const heading = pick<Heading>(blocks, at('heading'))
@@ -373,27 +358,7 @@ export default function CalculationResult() {
           ) : null}
         </SidebarCard>
       ) : null}
-      {picking && texts && processRow && !processRow.disabled ? (
-        <ProcessPicker
-          texts={texts.picker}
-          options={processRow.options ?? []}
-          labels={processRow.texts ?? []}
-          selected={processRow.selected ?? []}
-          hasShared={shared.length > 0}
-          onClear={() => sharedProcessStore.getState().clear()}
-          onApply={(chosen) =>
-            sharedProcessStore
-              .getState()
-              .applyFromScreen(
-                chosen,
-                processRow.options ?? [],
-                processRow.screen ?? title,
-                Object.fromEntries((processRow.options ?? []).map((option, index) => [option, processRow.texts?.[index] ?? option])),
-              )
-          }
-          onClose={() => setPicking(false)}
-        />
-      ) : null}
+      <SharedProcessPicker row={processRow} screen={processRow?.screen ?? title} />
       {query.isError ? (
         <div className="capa-data-error" role="alert">
           {(query.error instanceof ApiError ? query.error.detail : null) ?? SHELL_TEXT.failed}

@@ -5,9 +5,9 @@
 // 끝(섬 칸 `lead`)에 선다 — 본문 위에 켜기 혼자 한 줄을 세우지 않는다(UI-LAY-13). 저장 줄의 「적용」 · 「편집 취소」 는
 // 섬의 숨은 두 단추를 누르고(`commandRef`), 섬이 알린 적용 전 상태(`edits`)를 그린 편집기 · epoch 의 것만 쓴다.
 // 「설비 찾기」 칸은 FAB 도면 도구 줄(섬 — 후보는 도면 data `find`)이다. 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
-//   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안이 있으면 섬 확인 창의 답 discard
-//   만 열고 초안을 버림 — 묻지 않고 온 값은 열지 않고 층 목록 알림 칸에 경고 한 줄, 지금 `_open_unless_inactive` → `floor_open_allowed`) ·
-//   find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 · 도면 밖 알림 — 지금 `_find_unit`, 층 사용 초안은 섬 확인 창의 답 discard) ·
+//   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음) · find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 ·
+//   도면 밖 알림 — 지금 `_find_unit`). 둘 다 층 사용 초안이 있으면 열기 전에 앱 안 확인창으로 묻고 확인한 때만 초안을 버리고 연다(섬의 브라우저
+//   확인 글은 받지 않아 섬은 묻지 않는다) ·
 //   apply → 서버 편집본에 얹는다(새 epoch 로 편집기가 다시 선다 — 「호기 정보」 창 칸이 막혀 거부되면 같은 epoch 에 막힌 칸 판정을 싣는다) ·
 //   sheetCheck(「호기 정보」 창 칸 「확인만」) → 서버 판정을 같은 epoch 편집기 data `sheetVerdict` 로 · 새로 막힌 칸 EQ-25 는 알림 칸으로 ·
 //   focusHidden → 알림 · pick → 쥔다(이 판에서는 오지 않음) ·
@@ -38,9 +38,8 @@ import { appStore, useApp } from '../../state/app.ts'
 import { useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { noteFloorDraftPending } from '../../state/spaceFloorDraft.ts'
 import { sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
-import { ProcessPicker } from '../calculation_result/ProcessPicker.tsx'
-// 공용 공정 판 꼴(calc- 접두 규칙만 — 다른 화면에 닿지 않는다).
-import '../calculation_result/calc.css'
+import { SharedProcessPicker } from '../../shell/processField.tsx'
+import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
 import { LevelDialog } from '../required_shortening/dialogs.tsx'
 import { FIRST_ASK, type Ask as ShorteningAsk } from '../required_shortening/api.ts'
 import '../required_shortening/shortening.css'
@@ -151,6 +150,12 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
+/** FAB 도면 도구 줄 「설비 찾기」 칸 — 섬(그림자 뿌리) 안에 있다. */
+function findField(): HTMLElement | null {
+  const island = document.querySelector('[data-testid="capa-space-screen"] .capa-space-island-host')
+  return island?.shadowRoot?.querySelector<HTMLElement>('.sle-find-input') ?? null
+}
+
 /** 서버가 돌려준 「호기 정보」 창 칸 판정 — 그린 편집기(열쇠 · epoch)에만 싣는다(지금 화면은 같은 epoch 의 다음 회차 data 에 싣는다). */
 type SheetBack = { key: string; epoch: string; verdict: Record<string, unknown> | null; refused: Record<string, unknown> | null }
 
@@ -251,7 +256,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   // 공용 공정 값(B7) — 이 화면 선택지에 있는 것만 서버가 도면에 건다(지금 render_process_filter · _space_rows).
   const processes = useSharedProcess((state) => state.values)
   const processOrigin = useSharedProcess((state) => state.origin)
-  const [picking, setPicking] = useState(false)
   // 주소 낱말 `?floor=` 를 연 층에 맞춘다 — 탭을 옮겼다 돌아오면(<Activity> 가 효과를 다시 돌린다) 껍데기가 화면 path 만
   // 적은 주소에 연 층을 다시 단다(새로고침 · 즐겨찾기로 그 층이 열린다 — 지금 화면 FLOOR_PARAM).
   useEffect(() => {
@@ -276,7 +280,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       // 잠긴 토글 값은 쥔 채 보내지 않는다 — 견주기는 편집 중이 아닐 때, 반입 일정은 층 보기에서만.
       compare: compare && !editing,
       arrival: arrival && !editing && target.scope === 'floor',
-      openConfirm: floorPending,
       processes,
       origin: processOrigin,
       revision,
@@ -285,7 +288,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       layer: editing ? null : layer,
       floorLayer: editing ? null : floorLayer,
     }),
-    [theme, target, editing, asOf, basis, off, compare, arrival, floorPending, processes, processOrigin, revision, period, layer, floorLayer],
+    [theme, target, editing, asOf, basis, off, compare, arrival, processes, processOrigin, revision, period, layer, floorLayer],
   )
   const focusQuery = focus && target.scope === 'floor' && focus.floor === target.floor && !editing ? focus : null
   const assets = useEditorAssets()
@@ -424,17 +427,6 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     document.addEventListener('click', onClick)
     return () => document.removeEventListener('click', onClick)
   }, [readsCommon, resting])
-  // 조회 조건 패널의 「공정」 칸(껍데기가 그린 단추)을 누르면 이 화면이 공용 공정 판을 띄운다 — 보일 때만 귀 기울인다.
-  useEffect(() => {
-    const onClick = (event: MouseEvent) => {
-      const found = (event.target as Element | null)?.closest?.('[data-key="sidebar_process_field"]')
-      if (!found) return
-      event.preventDefault()
-      setPicking(true)
-    }
-    document.addEventListener('click', onClick)
-    return () => document.removeEventListener('click', onClick)
-  }, [])
   const summary = useDraftSummary(canEdit && Boolean(meta))
   // 도면 답이 편집본을 다시 세웠거나(남의 저장 — 번호 · 세대가 바뀜) 층 배치 편집 잠김이 바뀌었으면 저장 안 한 배치 상자 재료도
   // 다시 받는다(「배치 저장 잠김」 · 한 단계 불러오기 · 다시 얹은 건수). 표지마다 한 번만 — 상자 답이 표지를 바꾸지 않아 되돌지
@@ -620,11 +612,26 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [call, cellRoundOf, ingestCellAlerts, query, target],
   )
 
+  // FAB 도면에서 층을 연다(블록 누름 · 「설비 찾기」) — 층 사용 초안이 있으면 열기 전에 앱 안 확인창으로 묻고, 확인을 받은 때만 초안을 버리고
+  // 연다(`open(true)`). 초안이 없으면 곧바로 연다. 「설비 찾기」 는 섬이 고른 뒤 칸을 놓아(pickFind) 확인창이 돌아갈 연 자리가 없다 — 그
+  // 물음은 열지 않고 걷으면 찾기 칸으로 돌린다(블록은 연 자리인 도면으로 저절로 돌아간다).
+  const [floorAsk, setFloorAsk] = useState<{ floor: string; open: () => void } | null>(null)
+  const backToFind = useRef(false)
+  const openOrAsk = useCallback(
+    (from: 'block' | 'find', floor: string, open: (discard: boolean) => void) => {
+      if (!floorPending) {
+        open(false)
+        return
+      }
+      backToFind.current = from === 'find'
+      setFloorAsk({ floor, open: () => open(true) })
+    },
+    [floorPending],
+  )
+
   // FAB 도면 도구 줄 「설비 찾기」 에서 고른 설비(섬 `find` — 지금 `_dispatch_find` → `_find_unit`). 그린 epoch 와 다른 값 · 후보 밖
-  // 이름 · 빈 이름은 버린다. 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 연다 — 묻지 않고 온 값은 초안을 두고 열지
-  // 않고 층 목록 알림 칸에 경고 한 줄을 낸다(지금 `_floor_opened` → `floor_open_allowed` — 글은 서버 판정 글 그대로, 말없이 버리지
-  // 않는다). 비활성 층도 연다(배너가 말한다). 도면 밖 호기면 알림 한 마디, 「필요 단축」 이면 맞춘 호기를 그 층 칸의 누른 호기로도
-  // 쥔다(지금 `_pick_unit` — 이번 누름).
+  // 이름 · 빈 이름은 버린다. 비활성 층도 연다(배너가 말한다). 도면 밖 호기면 알림 한 마디, 「필요 단축」 이면 맞춘 호기를 그 층 칸의 누른
+  // 호기로도 쥔다(지금 `_pick_unit` — 이번 누름).
   const targets = view.data?.screen.search.targets
   const refusedTexts = floorEditor.data?.openRefused
   const findUnit = useCallback(
@@ -633,20 +640,16 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       const name = typeof value['name'] === 'string' ? value['name'] : ''
       const found = name ? targets?.[name] : undefined
       if (!found) return
-      const discard = value['discard'] === true
-      if (floorPending && !discard) {
-        const refused = refusedTexts?.[found.floor]
-        if (refused) showFloorNotice('warning', refused)
-        return
-      }
-      if (found.message) notify('info', 'SP-SEARCH', found.message)
-      openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
-      if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
-      // 찾은 호기는 도면에서 맞춘다 — 3D 를 켜 두었어도 끄고 도면으로 연다(3D 는 맞춤을 그리지 않는다).
-      setView3d(false)
-      setArrival3d(null)
+      openOrAsk('find', found.floor, (discard) => {
+        if (found.message) notify('info', 'SP-SEARCH', found.message)
+        openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
+        if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
+        // 찾은 호기는 도면에서 맞춘다 — 3D 를 켜 두었어도 끄고 도면으로 연다(3D 는 맞춤을 그리지 않는다).
+        setView3d(false)
+        setArrival3d(null)
+      })
     },
-    [epoch, target, targets, floorPending, refusedTexts, notify, showFloorNotice, openTarget, readsCommon, setPicked, setView3d],
+    [epoch, target, targets, openOrAsk, notify, openTarget, readsCommon, setPicked, setView3d],
   )
 
   const onEvent = useCallback(
@@ -672,15 +675,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const param = floorParam(value['target'])
         const entry = meta?.floors.find((floor) => floor.param === param)
         if (!entry || entry.inactive) return
-        // 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 누름(discard)만 연다 — 확인 글이 data 에 닿기 전 누른 블록은 초안을 두고
-        // 열지 않고 경고 한 줄을 낸다(설비 찾기와 같은 판정 · 같은 글 — 지금 `floor_open_allowed`).
-        const discard = value['discard'] === true
-        if (floorPending && !discard) {
-          const refused = refusedTexts?.[param]
-          if (refused) showFloorNotice('warning', refused)
-          return
-        }
-        openTarget({ scope: 'floor', floor: param }, { discard })
+        openOrAsk('block', param, (discard) => openTarget({ scope: 'floor', floor: param }, { discard }))
       } else if (event.name === 'find') {
         findUnit(value)
       } else if (event.name === 'focusHidden') {
@@ -712,7 +707,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         })
       }
     },
-    [apply, call, checkSheet, epoch, findUnit, floorPending, meta, notify, openTarget, refusedTexts, setPicked, showFloorNotice, target],
+    [apply, call, checkSheet, epoch, findUnit, meta, notify, openOrAsk, openTarget, setPicked, target],
   )
 
   // 필요 단축 일정 「도면에서 보기」 도착 — 색 기준 = 필요 단축, 목표 = target(받을 수 있는 값만), 그 층의 칩 = proc, 누른
@@ -857,6 +852,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         }
         return answer
       } catch (error) {
+        // 확인창을 걷는다 — 거절 글은 그 뒤 층 목록 알림 칸에 선다.
+        setFloorConfirm(null)
         showFloorNotice('error', refusalText(error))
         return null
       } finally {
@@ -1123,19 +1120,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           {conditions}
         </div>
       )}
-      {picking && processRow && !processRow.disabled ? (
-        <ProcessPicker
-          texts={processRow.picker}
-          options={processRow.options}
-          labels={processRow.texts}
-          selected={processRow.selected}
-          onApply={(chosen) => {
-            sharedProcessStore.getState().applyFromScreen(chosen, processRow.options, processRow.screen)
-            setPicking(false)
-          }}
-          onClose={() => setPicking(false)}
-        />
-      ) : null}
+      {processRow ? <SharedProcessPicker row={processRow} screen={processRow.screen} /> : null}
       {screen?.pending ? (
         // 호기 없는 화면의 본문 머리 — 제목(아이콘 · 풍선) + 점선 「설비 운영 DB 연결 대기」(지금 render_pending_source).
         <div className="capa-space-pending" data-testid="capa-space-pending">
@@ -1239,6 +1224,22 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           />
         </>
       ) : null}
+      {/* 층 사용 초안이 있는 동안 FAB 도면에서 층을 열 때(UI-STA-02) — 취소 · Esc 면 열지 않고 초안을 둔다. */}
+      <ConfirmDialog
+        open={floorAsk !== null && target.scope === 'fab'}
+        title={`${floors.find((floor) => floor.param === floorAsk?.floor)?.label ?? ''} 열기`}
+        confirmLabel={discardLabel}
+        onConfirm={() => {
+          backToFind.current = false
+          setFloorAsk(null)
+          floorAsk?.open()
+        }}
+        onClose={() => setFloorAsk(null)}
+        returnTo={() => (backToFind.current ? findField() : null)}
+        name="space_floor_open"
+      >
+        <p>{floorEditor.data?.openLost}</p>
+      </ConfirmDialog>
       {readsCommon && screenLayer ? (
         <LevelDialog
           open={levelOpen}

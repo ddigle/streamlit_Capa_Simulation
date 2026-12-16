@@ -147,6 +147,10 @@
   overscroll-behavior: contain;
   padding: 0 var(--c-dialog-pad) var(--c-dialog-pad);
 }
+/* 글 문단 — 문단 사이 틈은 몸의 한 값이다(브라우저 바깥 여백은 걷는다). */
+.kit-dialog-body > p {
+  margin: 0;
+}
 .kit-dialog[data-kind='confirm'] .kit-dialog-foot > .kit-btn {
   min-width: var(--c-dialog-confirm-btn-min-w);
 }

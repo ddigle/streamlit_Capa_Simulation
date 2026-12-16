@@ -85,30 +85,25 @@ const OUTSIDE = [
 
 // D2-Q3 가 — 옛 겉(look)으로 여는 팝업(컴포넌트 이름까지)과 그 겉 · 크기 단계 — 옮기기 전 그 자리 폭 · 크기 표지를 단계 이름으로 적은 것이다(한
 // 컴포넌트가 여럿이면 「·」 로 차례대로). 「없음」 은 폭을 그 자리 CSS 가 쥐는 겉, 「제 폭」 은 창 폭을 따라 넓히는 팝업, 「붙여넣기」 는 크기를 공용
-// 붙여넣기 창이 쥔 것. 화면마다 겉을 걷을 때(규격 ④) 줄을 지운다 — 새 팝업은 look 없이(규격 겉) 부른다. 겉 밖 탈출구(폭 · 닫기 이름 · 키 먼저
-// 받기)를 쓰는 줄은 LEGACY_HATCHES 가 따로 센다.
+// 붙여넣기 창이 쥔 것. 화면마다 겉을 걷을 때(규격 ④) 줄을 지운다 — 새 팝업은 look 없이(규격 겉) 부른다. 겉 밖 탈출구(폭 · 닫기 이름)를
+// 쓰는 줄은 LEGACY_HATCHES 가 따로 센다.
 const LEGACY_LOOK_CALLERS: Record<string, string> = {
   'screens/admin_area/StartCheck.tsx TokenRow': 'adm 없음',
-  'screens/admin_area/tabs.tsx NoticeTab': 'adm 없음',
   'screens/admin_area/tabs.tsx PasteDialog': 'adm 붙여넣기',
   'screens/available_equipment_status/CutoffDialog.tsx CutoffDialog': 'eq 없음',
   'screens/available_equipment_status/ImportDialog.tsx ImportDialog': 'stl 붙여넣기',
   'screens/available_equipment_status/SaveHistory.tsx SaveHistory': 'stl lg',
-  'screens/calculation_result/ProcessPicker.tsx ProcessPicker': 'calc 없음',
   'screens/home/HomeDialogs.tsx KeyProcessDialog': 'home sm',
-  'screens/home/HomeDialogs.tsx ProcessFilterDialog': 'home lg',
   'screens/home_settings/index.tsx HomeSettingsDialog': 'hs 없음',
   'screens/load_conversion/dialogs.tsx PasteDialog': 'st 붙여넣기',
   'screens/load_conversion/dialogs.tsx VirtualProductDialog': 'st md',
   'screens/reference_data/PasteDialog.tsx PasteDialog': 'paste 붙여넣기',
   'screens/reference_data/StepDialog.tsx StepDialog': 'ref lg',
-  'screens/reference_data/pickers.tsx ProcessDialog': 'ref sm',
   'screens/required_shortening/dialogs.tsx CumulativeDialog': 'shk md',
   'screens/required_shortening/dialogs.tsx LevelDialog': 'shk sm',
   'screens/required_shortening/qual.tsx QualDialog': 'shk 제 폭',
   'screens/scenario_management/CheckPanel.tsx CheckPanel': 'stl lg',
   'screens/scenario_management/OfficialDialog.tsx OfficialDialog': 'stl md',
-  'screens/standard_target_capa/dialogs.tsx ClearDialog': 'stc sm',
   'screens/standard_target_capa/dialogs.tsx PasteDialog': 'stc lg · stc 붙여넣기',
   'screens/voc/postDialog.tsx NewPost': 'stl md',
   'screens/voc/postDialog.tsx VocPostDialog': 'stl md',
@@ -121,9 +116,7 @@ const LEGACY_LOOK_CALLERS: Record<string, string> = {
 /** 옛 겉과 함께만 여는 탈출구를 쓰는 자리(속성 이름까지). */
 const LEGACY_HATCHES = [
   'screens/available_equipment_status/CutoffDialog.tsx closeLabel',
-  'screens/calculation_result/ProcessPicker.tsx onKeyDown',
   'screens/load_conversion/dialogs.tsx closeLabel',
-  'screens/reference_data/pickers.tsx onKeyDown',
   'screens/required_shortening/qual.tsx width',
   'shell/GuideDialog.tsx closeLabel',
 ]
@@ -225,6 +218,11 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
     expect(handles).toEqual([])
   })
 
+  it('브라우저 확인 창(confirm · alert · prompt)은 새 화면 소스에 없다 — 묻는 자리는 앱 안 확인창이다', () => {
+    const native = files(/\.tsx?$/).filter((name) => /(?:\bwindow\.|(?<![\w.]))(?:confirm|alert|prompt)\(/.test(code(name)))
+    expect(native).toEqual([])
+  })
+
   it('팝업 CSS 뿌리 이름(…-dialog)은 장부 밖에서 새로 생기지 않는다', () => {
     const roots = new Set(
       files(/\.css$/).flatMap((name) => [...code(name).matchAll(/\.([a-z][a-z0-9-]*-dialog)\b/g)].map((match) => match[1] ?? '')),
@@ -248,7 +246,7 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
           const owner = `${name} ${definitionAt(body, at)}`
           const step = imported === 'PasteWindow' ? '붙여넣기' : (written(attrs, 'size') ?? (written(attrs, 'width') === null ? '없음' : '제 폭'))
           legacy[owner] = legacy[owner] ? `${legacy[owner]} · ${look} ${step}` : `${look} ${step}`
-          for (const match of attrs.matchAll(/(?:^|\s)(width|closeLabel|onKeyDown)=/g)) hatches.add(`${name} ${match[1] ?? ''}`)
+          for (const match of attrs.matchAll(/(?:^|\s)(width|closeLabel)=/g)) hatches.add(`${name} ${match[1] ?? ''}`)
         }
       }
     }
@@ -261,7 +259,7 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
   it('화면 CSS · 소스는 부품 클래스(kit-…)를 고르거나 달지 않고 부품 크기 값(--c-…)을 덮지 않는다(보드 답 D2-Q3 가 — 값 읽기는 남의 화면 섬 몫)', () => {
     const touching = [...files(/\.css$/), ...files(/\.tsx?$/)]
       .filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/'))
-      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn)/m.test(code(name)))
+      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|proc)/m.test(code(name)))
     expect(touching).toEqual([])
   })
 

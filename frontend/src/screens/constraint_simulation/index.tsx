@@ -13,7 +13,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore, useApp } from '../../state/app.ts'
 import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
-import { ProcessPicker } from '../process_capa_detail/ProcessPicker.tsx'
+import { SingleProcessPicker } from '../../shell/processField.tsx'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import {
@@ -381,7 +381,7 @@ export default function ConstraintSimulation() {
         />
       ) : null}
       {meta?.processes?.length ? (
-        <ProcessPicker
+        <SingleProcessPicker
           options={meta.processes.map((option): [string, string] => [option.value, option.text])}
           current={meta.process}
           onPick={(value) => {

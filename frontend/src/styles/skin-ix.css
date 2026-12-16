@@ -66,6 +66,12 @@
   --st-sidebar-base-radius: var(--t-radius-md);
   --st-button-radius: var(--t-btn-radius);
   --st-dialog-shadow: var(--t-dialog-shadow);
+  /* 규격 겉 부품(ui/kit)이 화면에 함께 서는 동안 — 글꼴은 지금 앱 글꼴(꾸러미를 고르기 전에는 iX 글꼴 이름이 대체 글꼴로 그려진다), 팝업 가림막은 옛
+     겉 팝업과 한 값(두 겉이 번갈아 떠도 뒤 화면이 같은 만큼 흐리다). 옛 겉을 모두 걷을 때 바탕 토큰 값으로 돌린다. */
+  --t-font-sans: var(--st-font);
+  --t-font-num: var(--st-font);
+  --t-font-display: var(--st-font);
+  --t-scrim: var(--capa-nav-shadow);
   /* 치수 — 단추 높이 단계(보드 MA-NUM ② 가): 보통 32(단추 · 글 칸 · 고르기 상자 · 지금 앱 꼴 칸 · 고르기 줄(.stl-segment — 같은 줄 단추 ·
      칸과 한 높이)과 그 높이를 읽는 줄 · 화면 고유 단추 · 칸) · 사이드바 조회 조건 값 칸 32 · 작은 24(표 도구 막대 · 화면 고유 작은 단추 ·
      화면 고유 촘촘 고르기 줄 · 알약 · 칩) · 큰 40(기간 · 달 범위 팝업 발 적용 단추 · 넘김 단추) · 머리 띠 48. 27px 단추 셋(접힌 칸
@@ -101,6 +107,11 @@
   /* 본문 좌우 여백 12(iX 단) — 화면 칸 · 탭 줄 · 머리 띠가 한 값(iX 본문 틀 32 는 지금보다 넓어 쓰지 않음 — 보드 줄 답). */
   --shell-main-pad-x: var(--t-page-pad-x);
   --shell-band-pad-x: var(--t-page-pad-x);
+}
+
+/* 어둠도 같은 가림막 한 값 — 바탕 토큰의 어둠 덩이가 뿌리 규칙보다 무거워 따로 적는다. */
+:root[data-kit-theme='ix'][data-theme='dark'] {
+  --t-scrim: var(--capa-nav-shadow);
 }
 
 /* 밀도 표지를 단 칸(화면 칸 · 팝업)은 제 밀도의 덩이 사이 · 상자 안 여백을 다시 읽는다 — 뿌리에서 풀린 값이 물려 내려오지 않게. */

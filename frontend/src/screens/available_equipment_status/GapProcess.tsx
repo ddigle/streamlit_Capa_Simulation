@@ -5,7 +5,7 @@
 import { useEffect, useMemo } from 'react'
 import type { ConditionRow } from '../../api/types.ts'
 import { sharedProcessStore, singleMarks, useSharedProcess } from '../../state/sharedProcess.ts'
-import { ProcessPicker } from '../process_capa_detail/ProcessPicker.tsx'
+import { SingleProcessPicker } from '../../shell/processField.tsx'
 import type { GapPicks } from './api.ts'
 
 /** 공용 공정 칸의 이 탭 이름(서버 availability_gap_view.SHARED_PROCESS_SCREEN — 화면 선언 FOLLOWERS 밖). */
@@ -52,7 +52,7 @@ export function GapProcessPicker(props: { row: GapProcessRow | undefined; picks:
   if (!row?.options.length) return null
   const whole = row.whole ?? null
   return (
-    <ProcessPicker
+    <SingleProcessPicker
       options={row.options.map((value, index) => [value, row.texts[index] ?? value])}
       whole={whole}
       current={row.selected[0] ?? whole}

@@ -1803,11 +1803,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "두 앱 브라우저 장면(G단계 g-ui 2026-12-09 — worklog react-cdep-1209/g-ui scene_new.py · scene_st.py, 합성 표본): 초안이 선 뒤의 FAB 도면 답(openConfirm=1)을 붙든 채 누른 블록은 새 화면 · 지금 화면 모두 확인 창 없이 층을 열지 않고 초안을 두며 층 목록 알림 칸과 알림창 · Alarm(FL-03 한 번)에 같은 글 「저장하지 않은 층 사용 편집이 있어 「C3 2F」 층을 열지 않았습니다.」, 확인 창 「취소」 는 그대로 · 「확인」 은 열고 초안을 버림 · 초안이 없으면 묻지 않고 엶. 고치기 전 판(18b1452c0)은 같은 누름이 말없이 층을 열었다 · vitest(SpaceStatus.test.tsx 「FAB 블록 누름 — 층 사용 초안이 있으면 …」)",
+   "evidence": "코드(SpaceStatusScreen openOrAsk — 층 사용 초안이 있으면 섬 navigate 를 앱 안 확인창이 받아 묻는다) · vitest(SpaceStatus.test.tsx 「블록 누름 — 층 사용 초안이 있으면 앱 안 확인창이 한 번 묻는다: 취소 · Esc 면 열지 않고 초안을 두고, 확인하면 초안을 버리고 그 층을 연다」) · 서버 시험(tests/test_web_space_status.py::test_the_fab_find_rides_the_drawing_and_never_asks_with_the_browser — 섬의 브라우저 확인 글 openConfirm 은 늘 빔) · 브라우저(합성 표본 — C1 2F 블록 누름 → 확인창, Esc 면 초안 그대로 · 초점은 도면)",
    "id": "test_space_floor_state_page::test_a_block_press_that_was_not_asked_keeps_the_draft_and_says_so",
    "confidence": "중",
    "verdict": "통과",
-   "note": "G단계 g-ui(2026-12-09 react/reform 57d925bbe) — 새 화면도 블록 누름(섬 navigate)을 floor_open_allowed 와 같은 판정 · 같은 글로 막음(설비 찾기 Y5 와 같음). 곁 경고는 새 화면에서 다음 층 열기 · 저장 · 편집 끄기까지 남고, 지금 화면은 다음 회차에 걷힌다",
+   "note": "새 화면은 묻는 것이 섬의 브라우저 창이 아니라 화면의 앱 안 확인창이라 「확인 창 글이 닿기 전」 이 없다 — 초안이 서 있으면 누름마다 묻고, 확인을 받은 때만 버린다(설비 찾기와 같은 길). 「층을 열지 않았습니다」 경고 줄(FL-03)은 3D 통로로 옮기려 할 때만 선다",
    "sentence": "확인 창 글이 브라우저에 닿기 전에 누른 블록(`discard` 없음)은 초안을 두고 층을 열지 않으며 층 목록 알림 칸에 한 줄 알린다 — 말없이 버리지 않는다. 확인 창에 「확인」 을 받은 누름 (`discard`)은 초안을 버리고 연다."
   },
   {
@@ -3700,11 +3700,11 @@
   },
   {
    "owner": "space_status",
-   "evidence": "vitest(SpaceStatus.test.tsx 「설비 찾기 — 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 열고」 — 초안이 서면 FAB 도면 요청 openConfirm=1) · 서버 시험(tests/test_web_space_status.py::test_the_fab_find_rides_the_drawing_and_asks_like_a_block_while_a_floor_draft_waits — data openConfirm = 지금 FLOOR_OPEN_CONFIRM · {target})",
+   "evidence": "코드(SpaceStatusScreen findUnit · openOrAsk) · vitest(SpaceStatus.test.tsx 「설비 찾기 — 층 사용 초안이 있으면 앱 안 확인창이 한 번 묻는다: …」 · 「「설비 찾기」 물음을 걷으면(취소 · Esc) 초점이 찾기 칸으로 돌아간다 …」) · 서버 시험(tests/test_web_space_status.py::test_the_fab_find_rides_the_drawing_and_never_asks_with_the_browser — 섬의 openConfirm 은 늘 비고 확인창 글은 편집표 재료 openLost)",
    "id": "test_space_unit_search::test_the_search_asks_like_a_block_while_a_floor_draft_waits",
    "confidence": "중",
    "verdict": "통과",
-   "note": "d3-port(2026-12-09 cdep/d3-port — main 「설비 찾기」 자리 옮김을 React 로 옮김, 포팅 틈 P1) — 확인 창은 섬(editor.js pickFind — 블록 열기와 같은 openConfirm), discard 없는 find 는 초안을 두고 열지 않음 · discard find 는 열고 초안을 버림",
+   "note": "찾기 칸은 FAB 도면 도구 줄(섬)이고 묻는 것은 화면의 앱 안 확인창이다(블록 열기와 같은 창) — 취소 · Esc 면 초안을 두고 열지 않으며 초점은 찾기 칸으로, 「변경을 버리고 열기」 면 초안을 버리고 연다",
    "sentence": "층 사용 편집 초안이 있는 동안은 블록 열기와 같은 확인 창 글이 FAB 도면 data 에 실리고(설계 규칙 UI-STA-02 · UI-NTF-09), 「확인」 을 받은 고르기(`discard`)만 연다 — 묻지 않고 온 값은 초안을 두고 열지 않는다."
   },
   {

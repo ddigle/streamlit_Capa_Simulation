@@ -29,7 +29,7 @@ import { Canvas } from './Canvas.tsx'
 import { ConditionCard } from './ConditionCard.tsx'
 import { Badge, Caption, Download, ErrorMark, Help, Menu, PageLink, Pills, Segmented, TertiaryButton, Toggle } from './Controls.tsx'
 import { EvidenceBody, EvidenceHead } from './Evidence.tsx'
-import { ProcessPicker } from './ProcessPicker.tsx'
+import { SingleProcessPicker } from '../../shell/processField.tsx'
 import './process_capa_detail.css'
 import {
   askFromSearch,
@@ -334,7 +334,7 @@ export default function ProcessCapaDetail() {
           today={result.data?.meta.today}
         />
       ) : null}
-      {entry ? <ProcessPicker options={entry.options} current={entry.process} onPick={pickProcess} /> : null}
+      {entry ? <SingleProcessPicker options={entry.options} current={entry.process} onPick={pickProcess} /> : null}
       {result.isError ? (
         <div className="capa-data-error" role="alert">
           {(result.error instanceof ApiError ? result.error.detail : null) ?? SHELL_TEXT.failed}

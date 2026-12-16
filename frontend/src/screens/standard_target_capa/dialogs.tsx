@@ -1,8 +1,9 @@
-// Purpose: 「가용설비 붙여넣기」(공용 붙여넣기 창 — 제목 옆 「붙여넣기 적용」 · 양식 내려받기 · 붙여넣기 글 칸) · 「입력 지우기」(작은 창 — 확인 체크) 팝업.
+// Purpose: 「가용설비 붙여넣기」(공용 붙여넣기 창 — 제목 옆 「붙여넣기 적용」 · 양식 내려받기 · 붙여넣기 글 칸) · 「입력 지우기」(공용 확인창 — 확인 체크를 켜야 단추가 풀림) 팝업.
 // 여는 회차의 알림(PA-01)과 결과 · 거절 알림(FL-01 · FL-04)은 서버가 지어 보낸다(결정 4) — 창 안에는 글을 두지
 // 않는다(UI-NTF-09). 쓰기마다 멱등 키를 싣는다(같은 창의 두 번 누름 = 한 번 쓰기 — 지금 세대 칸의 짝).
 import { useState } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { PasteWindow } from '../../ui/kit/PasteWindow.tsx'
 import type { Texts } from './api.ts'
@@ -84,25 +85,23 @@ export function ClearDialog(props: {
     props.onClose()
   }
   return (
-    <Dialog look="stc" size="sm" title={props.texts.clear_title} open={props.open} onClose={close} testId="stc-clear-dialog">
+    <ConfirmDialog
+      open={props.open}
+      title={props.texts.clear_title}
+      confirmLabel={props.texts.clear_title}
+      confirmIcon="delete"
+      danger
+      locked={confirmed ? null : props.texts.clear_confirm_help}
+      busy={props.busy}
+      onConfirm={() => {
+        props.onClear()
+        setConfirmed(false)
+      }}
+      onClose={close}
+      testId="stc-clear-dialog"
+      confirmTestId="stc-clear-apply"
+    >
       <Checkbox label={props.texts.clear_confirm} checked={confirmed} onChange={setConfirmed} testId="stc-clear-confirm" />
-      <div className="stc-dialog-foot">
-        <WithReason reason={confirmed ? null : props.texts.clear_confirm_help}>
-          <button
-            type="button"
-            className="stc-button stc-button-primary"
-            disabled={!confirmed || props.busy}
-            onClick={() => {
-              props.onClear()
-              setConfirmed(false)
-            }}
-            data-testid="stc-clear-apply"
-          >
-            <Icon name="delete" />
-            <span>{props.texts.clear_title}</span>
-          </button>
-        </WithReason>
-      </div>
-    </Dialog>
+    </ConfirmDialog>
   )
 }

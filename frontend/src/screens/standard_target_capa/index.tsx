@@ -35,8 +35,9 @@ import {
 } from './api.ts'
 import { noteResolved, useConditions, weekDates } from './conditions.ts'
 import { ClearDialog, PasteDialog } from './dialogs.tsx'
-import { noteProcessRow, SharedProcessPicker, useSharedAsk } from './SharedProcess.tsx'
+import { noteProcessRow, SHARED_NAME, useSharedAsk } from './SharedProcess.tsx'
 import '../required_shortening/shortening.css'
+import { SharedProcessPicker } from '../../shell/processField.tsx'
 import { ProcessPicker as CardProcessPicker } from '../required_shortening/dialogs.tsx'
 import './standard_target.css'
 import { asTable, ErrorMark, LogicBody, WeeklyBody } from './views.tsx'
@@ -260,7 +261,7 @@ export default function StandardTarget() {
           </div>
         </SidebarCard>
       ) : null}
-      <SharedProcessPicker process={shown?.process} whole={(shown?.filter?.options ?? []).map((option) => option.value)} />
+      <SharedProcessPicker row={shown?.process?.row} screen={SHARED_NAME} whole={(shown?.filter?.options ?? []).map((option) => option.value)} />
       {view.isError ? (
         <div className="capa-data-error" role="alert">
           {(view.error instanceof ApiError ? view.error.detail : null) ?? SHELL_TEXT.failed}

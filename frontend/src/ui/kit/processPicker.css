@@ -1,0 +1,170 @@
+/* 공용 공정 고르기 판 규격 겉(K6 — docs/react/kit.md) — 바탕 토큰(--t-*)만 읽고 낱값 치수는 부품 크기 값(--c-proc-*)에만 둔다. 차례는 찾기 →
+   「전체」 → 「적용」 → 타일이고, 팝업에서는 그 줄이 몸을 굴려도 위에 붙는다. 조건 카드 팝오버 속에서는 좁은 타일 두 줄과 제 굴림을 쓴다. */
+.kit-proc {
+  --c-proc-find-w: 180px;
+  --c-proc-tile-w: 152px;
+  --c-proc-list-h: none;
+  --c-proc-reveal: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--t-gap-block);
+  min-width: 0;
+  color: var(--t-text);
+  font-family: var(--t-font-sans);
+  font-size: var(--t-type-body-size);
+  line-height: var(--t-type-body-lh);
+}
+.kit-proc[data-in='popover'] {
+  --c-proc-find-w: 100%;
+  --c-proc-tile-w: 100px;
+  --c-proc-list-h: 260px;
+  gap: var(--t-sp-3);
+  scroll-margin-bottom: var(--c-proc-reveal);
+}
+/* HOME 은 단추 셋이 더 서서 찾기 칸을 줄여 수까지 한 줄에 둔다. */
+.kit-proc[data-bulk] {
+  --c-proc-find-w: 124px;
+}
+.kit-proc-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--t-toolbar-gap);
+}
+/* 팝업 몸을 굴려도 찾기 · 「적용」 은 늘 손에 닿는다(위아래 안쪽은 초점 테두리가 잘리지 않을 만큼). */
+.kit-proc[data-in='dialog'] > .kit-proc-bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: var(--t-sp-2) 0;
+  background: var(--t-dialog-bg);
+}
+.kit-proc-find {
+  box-sizing: border-box;
+  flex: 0 1 var(--c-proc-find-w);
+  min-width: 0;
+  height: var(--t-control-h);
+  padding: 0 var(--t-field-pad-x);
+  border: var(--t-field-border-w) solid var(--t-field-border);
+  border-bottom: var(--t-field-bottom-w) solid var(--t-field-bottom);
+  border-radius: var(--t-field-radius);
+  background: var(--t-field);
+  color: inherit;
+  font: inherit;
+}
+.kit-proc-find::placeholder {
+  color: var(--t-text-3);
+}
+.kit-proc[data-in='popover'] .kit-proc-find {
+  flex: 1 0 var(--c-proc-find-w);
+}
+.kit-proc-find:focus-visible,
+.kit-proc-tile:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+.kit-proc-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--t-sp-2);
+  margin-left: auto;
+  color: var(--t-text-2);
+  font-variant-numeric: var(--t-num-variant);
+  white-space: nowrap;
+}
+.kit-proc-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--t-toolbar-gap);
+}
+.kit-proc-line,
+.kit-proc-group-title {
+  margin: 0;
+}
+.kit-proc-line {
+  color: var(--t-text-2);
+}
+.kit-proc-group-title {
+  margin-bottom: var(--t-sp-2);
+  font-weight: var(--t-fw-bold);
+}
+.kit-proc-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--t-gap-block);
+  min-width: 0;
+  max-height: var(--c-proc-list-h);
+}
+.kit-proc[data-in='popover'] .kit-proc-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* 타일은 폭이 같은 칸에 서고 긴 이름은 한 줄로 줄인다 — 이름 하나가 판 높이를 바꾸지 않는다. */
+.kit-proc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--c-proc-tile-w), 100%), 1fr));
+  gap: var(--t-sp-2);
+}
+.kit-proc-tile {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--t-sp-2);
+  min-width: 0;
+  height: var(--t-control-h);
+  margin: 0;
+  padding: 0 var(--t-sp-3);
+  border: var(--t-border-w) solid var(--t-border-subtle);
+  border-radius: var(--t-btn-radius);
+  background: var(--t-layer-1);
+  color: var(--t-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.kit-proc-tile[hidden],
+.kit-proc-group[hidden] {
+  display: none;
+}
+.kit-proc-tile:hover {
+  border-color: var(--t-btn-secondary-border);
+}
+.kit-proc-mark {
+  flex: none;
+  color: var(--t-text-3);
+  font-size: var(--t-icon-md);
+}
+/* 좁은 팝오버에서는 표식 자리를 이름에 준다 — 고른 타일은 면이 말한다. */
+.kit-proc[data-in='popover'] .kit-proc-mark {
+  display: none;
+}
+.kit-proc-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-proc-note {
+  flex: none;
+  color: var(--t-text-2);
+  font-size: var(--t-type-small-size);
+  font-variant-numeric: var(--t-num-variant);
+  white-space: nowrap;
+}
+/* 풍선 줄은 글의 줄바꿈 그대로(이름 · 최저 확보율 · 켬 · 끔). */
+.kit-proc-tip {
+  white-space: pre-line;
+}
+.kit-proc-tile[aria-selected='true'] {
+  border-color: var(--t-btn-primary-border);
+  background: var(--t-btn-primary-bg);
+  color: var(--t-btn-primary-text);
+}
+.kit-proc-tile[aria-selected='true'] > .kit-proc-mark,
+.kit-proc-tile[aria-selected='true'] > .kit-proc-note {
+  color: inherit;
+}
+.kit-proc-tile[aria-selected='true']:hover {
+  background: var(--t-btn-primary-hover);
+}

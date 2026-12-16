@@ -64,7 +64,7 @@ describe('Admin 「공지」 빈 글 거절', () => {
     fireEvent.click(view.getByRole('button', { name: '보내기' }))
     await waitFor(() => expect(view.container.querySelector('.adm-notice[data-kind="error"]')?.textContent).toContain(BLANK))
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(view.container.querySelector('dialog.adm-dialog')).toBeNull()
+    expect(view.container.querySelector('dialog[open]')).toBeNull()
     expect(alertsStore.getState().rows).toHaveLength(0)
     expect((view.container.querySelector('input[type=time]') as HTMLInputElement).value).toBe('15:00')
   })

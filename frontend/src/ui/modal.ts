@@ -23,6 +23,12 @@ export function restoreFocus(dialog: HTMLDialogElement): void {
   if (active === null || active === document.body || dialog.contains(active)) opener.focus({ preventScroll: true })
 }
 
+/** 초점 둘 곳을 잃었나 — 쥔 요소가 걷히거나 잠겨 문서에 떨어졌거나, 닫힌 팝업 칸에 남았다. */
+export function focusLost(): boolean {
+  const held = document.activeElement
+  return held === null || held === document.body || (held instanceof HTMLDialogElement && !held.open)
+}
+
 /** 모달로 연다 — 연 자리를 적고 팝업 칸 자신에 초점을 둔다. 어느 길로 닫히든(Esc · 가림막 · close()) 연 자리로 돌아간다. */
 export function openModal(dialog: HTMLDialogElement): void {
   if (dialog.open) return

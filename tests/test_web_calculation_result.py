@@ -32,15 +32,6 @@ from capa_simulation.api.host import create_host
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 PAGE = PROJECT_ROOT / "app_pages" / "calculation_result.py"
-PICKER_HTML = (
-    PROJECT_ROOT
-    / "src"
-    / "capa_simulation"
-    / "components"
-    / "process_field_assets"
-    / "process_field.html"
-)
-PICKER_JS = PICKER_HTML.with_suffix(".js")
 BASE = "/api/v1/views/calculation-result"
 
 
@@ -114,19 +105,6 @@ def test_screen_texts_match_the_page_file() -> None:
     assert view.VIEW_MODES == ("공정별", "STEP별")
     assert view.REQUIRED_PAGE_SIZE == 60
     assert view.REQUIRED_SUMMARY_DIMENSIONS == ("Area_Name", "공정")
-
-
-def test_picker_texts_match_the_current_board() -> None:
-    html = PICKER_HTML.read_text(encoding="utf-8")
-    js = PICKER_JS.read_text(encoding="utf-8")
-    texts = view.PICKER_TEXTS
-    assert f'placeholder="{texts["search"]}"' in html
-    assert f'aria-label="{texts["search_label"]}"' in html
-    assert f"</span>{texts['all']}</button>" in html
-    assert f"</span>{texts['apply']}</button>" in html
-    assert f">{texts['none']}</p>" in html
-    assert "'선택 ' + draftCount + ' / ' + total" in js
-    assert texts["count"] == "선택 {n} / {total}"
 
 
 def _frame() -> tuple[pd.DataFrame, list[str]]:

@@ -148,7 +148,7 @@ function LineClassRow(props: { row: LineClass }) {
     // 칠한 단추가 없을 때 누르면 그 순간의 판정 대상을 기준값으로 기억한다 — 칠한 채 다른 그룹을 누르면 처음 것 그대로.
     store.setLineClassBase(painted && base ? base : row.applied)
     store.applyProcesses(applyDialogSelection(item.members, row.options, current))
-    // 라인 그룹 단추도 「선택 공정 적용」 과 한 길이다 — 좁힌 공정을 공용 공정 칸으로 복사만 한다(지금 apply_process_selection).
+    // 라인 그룹 단추도 공정 필터 「적용」 과 한 길이다 — 좁힌 공정을 공용 공정 칸으로 복사만 한다(지금 apply_process_selection).
     sharedProcessStore.getState().publishFromHome(item.members, row.options)
   }
   return (

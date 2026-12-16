@@ -26,7 +26,7 @@ def test_the_process_row_reads_all_processes_without_a_shared_value(fleet: Path)
     options = row["options"]
     assert options and row["value"] == f"전체 {len(options)}공정"
     assert row["status"] is None and row["selected"] == [] and row["accent"] is False
-    assert row["icon"] == "filter_alt" and row["picker"]["count"] == "선택 {n} / {total}"
+    assert row["icon"] == "filter_alt"
 
 
 def test_a_shared_process_filters_the_drawing_and_marks_the_summary(fleet: Path) -> None:  # noqa: F811

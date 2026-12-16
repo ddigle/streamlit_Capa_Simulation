@@ -12,7 +12,6 @@ import StandardTarget from './index.tsx'
 
 const SCREEN = 'standard_target_capa'
 const OPTIONS = ['Saw', 'DA', 'Mold']
-const PICKER = { title: '공정', icon: 'filter_alt', search: '찾기', search_label: '공정 찾기', all: '전체', apply: '적용', none: '없음', count: '선택 {n} / {total}' }
 const SOURCE = { revision: 'r1', period: [202611, 202712] as const }
 
 const TABLE = {
@@ -73,7 +72,6 @@ function viewOf(url: string): Record<string, unknown> {
             }
           : null,
       options: card,
-      picker: PICKER,
     },
   }
 }
@@ -178,7 +176,7 @@ describe('표준 목표 — 공용 공정은 주차 표 · CSV 만 좁힌다', (
       fireEvent.click(shown.getByRole('button', { name: metric }))
       await waitFor(() => expect(slugs()).toEqual(['period']))
       act(() => pressField())
-      expect(shown.container.querySelector('dialog.calc-picker')).toBeNull()
+      expect(document.querySelector('dialog[data-key=sidebar_process_dialog]')).toBeNull()
       expect(sharedProcessStore.getState().drawn['표준 목표']?.options).toEqual(OPTIONS)
       fireEvent.click(shown.getByRole('button', { name: '대당 일 Capa' }))
       await waitFor(() => expect(slugs()).toEqual(['period', 'process']))
@@ -205,7 +203,7 @@ describe('판 「전체」', () => {
     act(() => pressField())
     fireEvent.click(shown.getByRole('button', { name: /전체/ }))
     expect(sharedProcessStore.getState()).toMatchObject({ values: [], origin: '' })
-    expect(shown.container.querySelector('dialog.calc-picker')).toBeNull()
+    expect(document.querySelector('dialog[data-key=sidebar_process_dialog]')).toBeNull()
     await waitFor(() => expect(params(asked.at(-1) ?? '').has('process')).toBe(false))
     expect(params(asked.at(-1) ?? '').get('processes')).toBe('["DA","Mold"]')
   })
@@ -249,7 +247,7 @@ describe('카드 「공정 필터」 — 한 줄 값 칸 + 고르기 판', () =>
     await waitFor(() => expect(cell()?.textContent).toContain('전체 공정'))
     fireEvent.click(cell() as HTMLButtonElement)
     const panel = document.querySelector('[data-key="stc-filter"] .shk-popover-panel') as HTMLElement
-    for (const name of ['DA', 'Saw']) fireEvent.click([...panel.querySelectorAll<HTMLButtonElement>('.shk-tile')].find((tile) => tile.textContent === name) as HTMLButtonElement)
+    for (const name of ['DA', 'Saw']) fireEvent.click(panel.querySelector(`[role=option][data-value="${name}"]`) as HTMLButtonElement)
     expect(params(asked.at(-1) ?? '').has('processes')).toBe(false)
     fireEvent.click(shown.getByRole('button', { name: /적용/ }))
     await waitFor(() => expect(cell()?.textContent).toContain('DA 외 1개'))
@@ -265,7 +263,7 @@ describe('멈춘 회차', () => {
     const before = globalThis.fetch
     vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
       const body = (await (await before(input)).json()) as { data: { view: Record<string, unknown> } }
-      const view = { body: { kind: 'error' }, process: { row: { slug: 'process', name: '공정', status: null, value: '계산 멈춤', pending: false, disabled: true, options: [], texts: [], selected: [] }, options: [], picker: PICKER } }
+      const view = { body: { kind: 'error' }, process: { row: { slug: 'process', name: '공정', status: null, value: '계산 멈춤', pending: false, disabled: true, options: [], texts: [], selected: [] }, options: [] } }
       return new Response(JSON.stringify({ ...body, data: { ...body.data, view } }), { status: 200, headers: { 'Content-Type': 'application/json', 'X-Capa-Api': '1' } })
     })
     const shown = await mount()

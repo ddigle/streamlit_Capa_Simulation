@@ -264,13 +264,13 @@ def test_search_targets_open_the_floor_the_page_opens(
     assert page.session_state["space_status_selected_floor"] == "2F"
 
 
-def test_the_fab_find_rides_the_drawing_and_asks_like_a_block_while_a_floor_draft_waits(
+def test_the_fab_find_rides_the_drawing_and_never_asks_with_the_browser(
     edge_fleet: Path,
 ) -> None:
     """「설비 찾기」 칸은 FAB 도면 섬 도구 줄이다 — 후보는 도면 data `find`(층 이름 한 번씩 · 줄마다
-    층 번호)이고 화면 묶음 후보(열 층 · 맞춤 · 알림)와 이름 · 층이 같다. 층 사용 초안을 든 화면
-    (`openConfirm=1`)이면 블록 열기와 같은 확인 글(`{target}` 은 그 설비의 층)이 실려 섬이 묻고
-    「확인」 을 `discard` 로 보낸다. 섬이 보내는 `find` 는 이벤트 목록에 있다."""
+    층 번호)이고 화면 묶음 후보(열 층 · 맞춤 · 알림)와 이름 · 층이 같다. 섬이 보내는 `find` 는
+    이벤트 목록에 있다. 층 사용 초안이 있을 때 열기 전에 묻는 것은 화면의 앱 안 확인창이라(편집표
+    재료 `openLost` — 지금 확인 글의 첫 줄) 섬의 브라우저 확인 글은 어느 요청에도 비어 있다."""
     from capa_simulation.components.space_floor_list import FLOOR_OPEN_CONFIRM
 
     app = _api(edge_fleet)
@@ -284,9 +284,9 @@ def test_the_fab_find_rides_the_drawing_and_asks_like_a_block_while_a_floor_draf
             name: floor_param(space_editor.parse_floor(found["floors"][index].replace(" ", "-")))
             for name, index in found["units"]
         } == {name: item["floor"] for name, item in targets.items()}
-        confirm = editor["data"]["openConfirm"]
-        assert confirm == (FLOOR_OPEN_CONFIRM if path.endswith("=1") else "")
-    assert "{target}" in FLOOR_OPEN_CONFIRM
+        assert editor["data"]["openConfirm"] == ""
+    lost = _get(app, "/space/floor-states")["openLost"]
+    assert FLOOR_OPEN_CONFIRM.startswith(f"{lost}\n") and "{target}" not in lost
 
 
 def test_the_floor_state_reason_help_is_plain_text(fleet: Path) -> None:
@@ -313,8 +313,8 @@ def test_the_plain_text_undoes_every_markdown_escape() -> None:
 def test_a_refused_open_warns_with_the_page_line_for_every_floor(
     fleet: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """층 사용 초안이 있는데 확인 없이 온 열기(섬 확인 글이 닿기 전의 「설비 찾기」)는 지금 화면처럼
-    초안을 두고 층 목록 알림 칸에 경고 한 줄을 낸다 — 편집표 재료 `openRefused` 의 글은 층마다 지금
+    """층 사용 초안이 있는데 3D 통로로 옮기려 하면 지금 화면의 확인 없이 온 열기처럼 초안을 두고
+    층 목록 알림 칸에 경고 한 줄을 낸다 — 편집표 재료 `openRefused` 의 글은 층마다 지금
     `floor_open_allowed` 가 내는 글(맨 글)과 같다."""
     from capa_simulation.api.space_draft import plain_text
     from capa_simulation.components import space_floor_list as sfl

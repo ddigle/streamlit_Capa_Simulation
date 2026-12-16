@@ -1,7 +1,7 @@
 // Purpose: 공용 팝업 부품(규격 K1) — <dialog> 한 벌이 머리(아이콘 · 제목 · 작업 줄 · 닫기 그림) · 몸 · 아래 작업 줄을 그리고, 여닫기 · 초점 · Esc · 칸 하나짜리 Enter 는 ui/modal.ts 한 벌로 한다.
 // 화면은 정해 둔 변형만 고른다(DialogProps — size · kind · actions · footer · onEnter · 이름표, docs/react/kit.md K1 — 화면이 머리 · 닫기 · 모서리를
 // 따로 바꾸지 못함). look 은 옮기는 동안만 쓰는 옛 겉 이름이다 — 그 자리 지금 꼴(짜임 · 클래스)을 그대로 그려 꼴 바뀜 0 으로 한 벌에 모으고
-// (KPI 카드 · 옆 판 선례), 옛 겉과 함께만 탈출구(LegacyDialogProps — 폭 · 옛 크기 표지 · Esc 먼저 받기 …)가 열린다. 겉 입힘(규격 ④)에서
+// (KPI 카드 · 옆 판 선례), 옛 겉과 함께만 탈출구(LegacyDialogProps — 폭 · 닫기 이름)가 열린다. 겉 입힘(규격 ④)에서
 // 'kit' 하나로 걷는다. 부품 안 배관(손잡이 꼬리 · 상자 ref)은 DialogBox — ui/kit 안에서만(kitCoverage 그물).
 import { createContext, useContext, useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from 'react'
 import { Icon } from '../Icon.tsx'
@@ -15,11 +15,11 @@ export type DialogSize = 'sm' | 'md' | 'lg' | 'full'
 export type DialogKind = 'form' | 'picker' | 'paste' | 'confirm' | 'viewer'
 /** 겉 — kit = 규격 겉. 나머지는 옮기는 동안만 쓰는 옛 겉(규격 ④ 에서 걷는다). */
 export type DialogLook = 'kit' | LegacyLook
-export type LegacyLook = 'stl' | 'stc' | 'st' | 'adm' | 'home' | 'shk' | 'paste' | 'ref' | 'guide' | 'eq' | 'calc' | 'hs'
+export type LegacyLook = 'stl' | 'stc' | 'st' | 'adm' | 'home' | 'shk' | 'paste' | 'ref' | 'guide' | 'eq' | 'hs'
 
 /** 크기 단계를 지닌 옛 겉 → 그 겉이 지닌 단계. 이 겉들은 폭이 단계에서만 온다 — 부르는 쪽이 꼭 하나를 고른다(타입이 막는다). 빠뜨리면 내용
  *  폭으로 줄어든 팝업이 선다. */
-type LegacySteps = { stl: 'sm' | 'md' | 'lg'; stc: 'sm' | 'lg'; st: 'md' | 'lg'; home: 'sm' | 'lg'; ref: 'sm' | 'lg'; shk: 'sm' | 'md' }
+type LegacySteps = { stl: 'sm' | 'md' | 'lg'; stc: 'lg'; st: 'md' | 'lg'; home: 'sm'; ref: 'lg'; shk: 'sm' | 'md' }
 /** 옛 겉의 크기 단계 — 그 자리 CSS 가 읽는 표지(data-size · 뿌리 · 몸 클래스)나 그 자리 폭. 부르는 쪽은 규격과 같은 단계 이름(size)만 준다. */
 type LegacySize = { data?: string; width?: string; root?: string; body?: string }
 /** st.dialog 세 폭 — 값은 바깥 틀 CSS 의 단계 이름(--capa-dialog-w-*), 좁은 창에서는 양옆 14px 안으로. */
@@ -41,8 +41,6 @@ type Skin = {
   /** 닫기 그림 — x: 규격 선 그림, stl: 지금 st.dialog 번들 그림, icon: 아이콘 글꼴 close. */
   glyph: 'x' | 'stl' | 'icon'
   body: string
-  /** 몸 글 언어 — 문서 언어와 다른 겉만. */
-  bodyLang?: string
   /** 몸 내용이 없을 때도 몸 칸을 그리나. */
   bodyWhenEmpty: boolean
   foot?: string
@@ -107,7 +105,7 @@ const SKINS: { [L in DialogLook]: SkinOf<L> } = {
     mount: 'open',
     escape: 'native',
     closeVia: 'call',
-    sizes: { sm: { data: 'small' }, lg: { data: 'large' } },
+    sizes: { lg: { data: 'large' } },
   },
   st: {
     root: 'capa-st-dialog',
@@ -151,7 +149,7 @@ const SKINS: { [L in DialogLook]: SkinOf<L> } = {
     mount: 'frame',
     escape: 'native',
     closeVia: 'call',
-    sizes: { sm: { data: 'small' }, lg: { data: 'large' } },
+    sizes: { sm: { data: 'small' } },
   },
   shk: {
     root: 'capa-dialog',
@@ -199,7 +197,7 @@ const SKINS: { [L in DialogLook]: SkinOf<L> } = {
     mount: 'frame',
     escape: 'native',
     closeVia: 'call',
-    sizes: { sm: { root: 'capa-dialog-small' }, lg: { root: 'capa-dialog-large', body: 'capa-step-body' } },
+    sizes: { lg: { root: 'capa-dialog-large', body: 'capa-step-body' } },
   },
   guide: {
     root: 'capa-dialog capa-dialog-st capa-dialog-sthead capa-guide-dialog',
@@ -223,21 +221,6 @@ const SKINS: { [L in DialogLook]: SkinOf<L> } = {
     closeTitle: true,
     glyph: 'icon',
     body: 'capa-dialog-body',
-    bodyWhenEmpty: true,
-    mount: 'frame',
-    escape: 'native',
-    closeVia: 'call',
-  },
-  // 공용 공정 판 — 몸은 ko(지금 판 부품 뿌리 process_field.html <div class="capa-proc-root" lang="ko">, 머리는 st.dialog — 문서 en).
-  calc: {
-    root: 'capa-dialog calc-picker',
-    head: 'capa-dialog-head calc-picker-title',
-    headTag: 'header',
-    icon: 'span',
-    close: 'calc-picker-close',
-    glyph: 'icon',
-    body: 'calc-picker-body',
-    bodyLang: 'ko',
     bodyWhenEmpty: true,
     mount: 'frame',
     escape: 'native',
@@ -365,7 +348,7 @@ function DialogFrame(props: FrameProps) {
         </button>
       </Head>
       {hasBody || skin.bodyWhenEmpty ? (
-        <div className={sized?.body ? `${skin.body} ${sized.body}` : skin.body} lang={skin.bodyLang}>
+        <div className={sized?.body ? `${skin.body} ${sized.body}` : skin.body}>
           {props.showBody ? props.children : null}
           {skin.foot ? null : footer}
         </div>
@@ -408,10 +391,6 @@ type LegacyHatches = {
   width?: string | undefined
   /** 닫기 그림 이름을 지금 앱 글로(서버 글 「닫기」 등). */
   closeLabel?: string | undefined
-  /** 키를 먼저 받는 자리 — Esc 를 먼저 받는 곳(찾기 글 지우기 등)은 keydown 을 preventDefault() 해 막는다: 팝업 키(modalKeyDown)로 가지
-   *  않고 브라우저 닫기 요청(cancel)도 서지 않아 팝업이 남는다. cancel 을 막는 탈출구는 두지 않는다 — Chrome 은 막은 cancel 을 거듭 받지
-   *  않아(cancelable=false 로 옴) 둘째나 셋째 Esc 에 팝업까지 닫힌다(ui/modal.ts usePopoverDismiss · reference_data/pickers.tsx 공정 팝업). */
-  onKeyDown?: ((event: KeyboardEvent<HTMLDialogElement>) => void) | undefined
 }
 
 type NoHatches = { look?: 'kit' | undefined } & { [K in keyof LegacyHatches]?: never }
@@ -427,12 +406,16 @@ export type DialogProps = DialogVariant & NoHatches
 /** 옛 겉 팝업 — 옮기는 동안만(장부). */
 export type LegacyDialogProps = Omit<DialogVariant, 'size'> & Omit<LegacyHatches, 'width'> & LegacyWidth
 
-/** 부품 안 배관 — 공용 붙여넣기 창 손잡이(몸 뒤 꼬리 · 상자 ref). ui/kit 안에서만 쓴다(kitCoverage 그물). */
+/** 부품 안 배관 — 공용 붙여넣기 창 손잡이(몸 뒤 꼬리 · 상자 ref), 공정 고르기 판의 글쇠. ui/kit 안에서만 쓴다(kitCoverage 그물). */
 type BoxProps = DialogVariant &
   LegacyHatches & {
     look?: DialogLook | undefined
     tail?: ReactNode
     dialogRef?: RefObject<HTMLDialogElement | null> | undefined
+    /** 키를 먼저 받는 자리 — Esc 를 먼저 받는 곳(찾기 글 지우기 등)은 keydown 을 preventDefault() 해 막는다: 팝업 키(modalKeyDown)로 가지
+     *  않고 브라우저 닫기 요청(cancel)도 서지 않아 팝업이 남는다. cancel 을 막는 탈출구는 두지 않는다 — Chrome 은 막은 cancel 을 거듭 받지
+     *  않아(cancelable=false 로 옴) 둘째나 셋째 Esc 에 팝업까지 닫힌다(ui/modal.ts usePopoverDismiss). */
+    onKeyDown?: ((event: KeyboardEvent<HTMLDialogElement>) => void) | undefined
   }
 
 /** 견본 화면 표지 — 이 칸 안의 공용 팝업은 모달이 아니라 제자리에 열린 채 선다(개발 길 /_dev/kit 만 — kitCoverage 그물). */
@@ -467,7 +450,7 @@ export function DialogBox(props: BoxProps) {
   const titleId = props.titleId ?? ownTitleId
   const onKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
     props.onKeyDown?.(event)
-    // 먼저 받은 자리(옛 겉 onKeyDown · 안쪽 칸)가 이미 막은 키는 팝업 몫이 아니다 — Enter 주 동작 · 팝업 키(되풀이 Esc 막음 · Tab 돌리기)로
+    // 먼저 받은 자리(공정 고르기 판 · 안쪽 칸)가 이미 막은 키는 팝업 몫이 아니다 — Enter 주 동작 · 팝업 키(되풀이 Esc 막음 · Tab 돌리기)로
     // 가지 않는다(팝업 키도 막은 키는 건드리지 않는다).
     if (event.defaultPrevented) return
     if (props.onEnter && props.kind !== 'confirm' && isSingleFieldEnter(event)) {

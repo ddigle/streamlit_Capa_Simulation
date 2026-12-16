@@ -657,11 +657,10 @@ def process_condition(
 ) -> dict[str, Any] | None:
     """조회 조건 패널의 공용 공정 줄(B7 — 지금 `render_process_filter(…, screen="Space")` 의 이름 ·
     값 「전체 n공정」 · 「Mold 외 2개」 · 출처 「… 에서」 · 아이콘 · 풍선). 글자는 원본
-    공정소분류다(표시명 없음 — 2026-10-24 D10 · D11). 판 글은 산출 결과와 같은 공용 판 글이다. 호기
-    없는 화면은 줄을 세우지 않는다(None — 지금 `no_fleet` 은 공정 칸을 부르지 않음)."""
+    공정소분류다(표시명 없음 — 2026-10-24 D10 · D11). 호기 없는 화면은 줄을 세우지 않는다(None —
+    지금 `no_fleet` 은 공정 칸을 부르지 않음)."""
     if context.no_fleet:
         return None
-    from capa_simulation.api.calculation_result_view import PICKER_TEXTS
     from capa_simulation.components.process_field import (
         FIELD_LABEL,
         filter_value,
@@ -690,7 +689,6 @@ def process_condition(
         "texts": list(options),
         "selected": hits,
         "missing": gone,
-        "picker": {"title": FIELD_LABEL, "icon": "filter_alt", **PICKER_TEXTS},
     }
 
 
@@ -1037,12 +1035,11 @@ def fab_view(
     *,
     compare: bool = False,
     pending_save: bool = False,
-    open_confirm: str = "",
 ) -> EditorCall:
     """FAB 전체 **뷰어** data(진입 **FV**). 보기는 저장본이다(저장 안 한 FAB 편집은 편집기와 저장
-    안 한 배치 상자가 말한다). `open_confirm` 은 층 사용 편집 초안이 있을 때 블록 · 도구 줄 「설비
-    찾기」 로 열기 전에 묻는 글이다(`floor_open_confirm`). 「설비 찾기」 후보는 data `find`
-    (`find_floors`)이고, 고르면 섬이 `find` 를 보낸다 — 화면이 받아 그 층을 연다."""
+    안 한 배치 상자가 말한다). 「설비 찾기」 후보는 data `find`(`find_floors`)이고, 고르면 섬이
+    `find` 를 보낸다 — 화면이 받아 그 층을 연다. 층 사용 편집 초안이 있을 때 열기 전에 묻는 것은
+    화면의 앱 안 확인창 몫이라 섬 확인 글(`open_confirm`)은 싣지 않는다."""
     from capa_simulation.api import space_layer
     from capa_simulation.components.space_layout_editor import render_fab_layout_viewer
 
@@ -1069,7 +1066,6 @@ def fab_view(
         unconfirmed=_unconfirmed(context),
         on_as_of=_ignore,
         pending_save=pending_save,
-        open_confirm=open_confirm,
         find=find_floors(context),
         on_find=_ignore,
     )
@@ -1104,9 +1100,7 @@ def _fab_edit_epoch(canvas: Any, marks: Any, stored_canvas: Any, stored_marks: A
     )
 
 
-def fab_editor(
-    context: SpaceContext, draft: SpaceDraft | None = None, *, open_confirm: str = ""
-) -> EditorCall:
+def fab_editor(context: SpaceContext, draft: SpaceDraft | None = None) -> EditorCall:
     """FAB 전체 **편집기** data(진입 **FE**) — 공식 설비 시나리오에서만 연다(G5). 서버 편집본의
     FAB 대기분이 있으면 그것을 그린다. 도구 줄 「설비 찾기」 후보(`find`)는 보기와 같다 — 적용하지
     않은 편집이 있는 동안의 잠금은 섬 몫이다."""
@@ -1126,7 +1120,6 @@ def fab_editor(
         link_stats=parts["stats"],
         on_open=_ignore,
         pending_save=draft is not None and draft.has_changes(),
-        open_confirm=open_confirm,
         find=find_floors(context),
         on_find=_ignore,
     )
@@ -2312,15 +2305,6 @@ def _draft_meta(draft: SpaceDraft | None, rebuilt: str | None) -> dict[str, Any]
     }
 
 
-def _open_confirm(request: Request) -> str:
-    """층 사용 편집 초안을 든 화면(질의 `openConfirm=1`)이면 블록을 열기 전에 묻는 글."""
-    if request.query_params.get("openConfirm") != "1":
-        return ""
-    from capa_simulation.components.space_floor_list import FLOOR_OPEN_CONFIRM
-
-    return FLOOR_OPEN_CONFIRM
-
-
 # 지금 화면 글(`app_pages/space_status.py` `INACTIVE_FLOOR_HELP` · `_search_hidden`).
 INACTIVE_FLOOR_HELP: Final = (
     "FAB 도면·층 바로 가기·「다른 층으로 보내기」에서 빠집니다. 호기는 그대로이고 FAB 전체 층 목록 "
@@ -2406,7 +2390,7 @@ def _floor_layer_meta(context: SpaceContext) -> dict[str, Any] | None:
 
 
 def fab_view_route(request: Request) -> JSONResponse:
-    """FAB 전체 보기 data — 질의 `asOf` · `compare=1` · `openConfirm=1`(· 스위치 판 `today`)."""
+    """FAB 전체 보기 data — 질의 `asOf` · `compare=1`(· 스위치 판 `today`)."""
 
     def handle(request: Request) -> dict[str, Any]:
         context = _context_from(request)
@@ -2415,7 +2399,6 @@ def fab_view_route(request: Request) -> JSONResponse:
             context,
             compare=request.query_params.get("compare") == "1",
             pending_save=draft is not None and draft.has_changes(),
-            open_confirm=_open_confirm(request),
         )
         meta = _meta(context, scope="fab", editing=False)
         return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
@@ -2469,7 +2452,7 @@ def fab_editor_route(request: Request) -> JSONResponse:
     def handle(request: Request) -> dict[str, Any]:
         context = _context_from(request, editing=True)
         draft, rebuilt = _opened(context, create=False)
-        call = fab_editor(context, draft, open_confirm=_open_confirm(request))
+        call = fab_editor(context, draft)
         meta = _meta(context, scope="fab", editing=True)
         return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
 
