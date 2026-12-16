@@ -234,7 +234,17 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .wd-tabs{margin-top:0}
 @media (max-width:700px){.wd-av{grid-template-columns:minmax(0,1fr)}.wd-view{top:-10px;width:calc(100% - 64px);height:90px;box-shadow:inset 0 0 0 3px var(--woodd),64px 0 0 var(--c-panelTop),0 -6px 0 var(--c-panelTop),64px -6px 0 var(--c-panelTop)}.wd-tabs{margin-top:8px}}
 @media (max-width:380px){.wd-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
-/* 꾸미기 판(.dk-) — 판의 자리 · 폭 · 목록 격자는 아래 낮은 창 · 좁은 창의 줄이 정한다 */
+/* 꾸미기 판(.dk-) — 판의 자리 · 폭 · 목록 격자는 아래 낮은 창 · 좁은 창의 줄이 정한다. 갈래 줄은 셋씩(갈래가 둘 · 넷이면 한 줄) 서고, 낮은 창에서는 일곱 · 여덟을
+   넷씩 두 줄로(긴 이름은 두 줄로 접힘), 좁은 창(판이 아래 36%)과 폭 700 아래의 낮은 창(판이 좁고 짧아 두 줄이면 목록이 판 밖으로 밀림)에서는 한 줄로 옆으로 민다 — 갈래 수는 data-n(feats/deco.js). 갈래 줄이 서면 벽지 · 바닥의 제목은
+   그 갈래 단추가 대신한다. 무늬 단추는 테 안에 무늬를 둔다 */
+.dk-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.dk-tabs[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dk-tabs[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dk-tabs .btn{min-width:0;padding:2px 3px;font-size:14px;line-height:1.08;white-space:normal;text-wrap:balance}
+.dk-tabs:not([hidden])~div>.dh{display:none}
+.dk-pat{display:block;width:36px;height:36px;margin:auto;border-radius:6px;image-rendering:pixelated;pointer-events:none}
+@media (max-width:760px){.dk-tabs{display:flex;overflow-x:auto;padding-bottom:3px}.dk-tabs .btn{flex:0 0 auto;padding:0 12px;white-space:nowrap}}
+@media (min-width:700px) and (max-width:900px) and (max-height:600px){.dk-tabs{display:grid;overflow-x:visible;padding-bottom:0}.dk-tabs[data-n="7"],.dk-tabs[data-n="8"]{grid-template-columns:repeat(4,minmax(0,1fr))}.dk-tabs .btn{padding:2px;font-size:13px;white-space:normal}}
 /* 목장 창(.rn-) */
 /* 동물 카드(.pt-) */
 [hidden]{display:none!important}

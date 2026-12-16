@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 집 꾸미기의 집 몫 — 가구 목록 · 벽지와 바닥 단추 · 안내 글, 가구 놓기 · 집기 · 제자리나 창고로 되돌리기(저장할 사본에도), 올린 가구의 테와 든 가구의 비친 그림을 맡는다.
+// Purpose: 텃밭마을 집 꾸미기의 집 몫 — 가구 갈래 여섯과 벽지 · 바닥으로 고르는 목록 · 안내 글, 가구 놓기 · 집기 · 제자리나 창고로 되돌리기(저장할 사본에도), 올린 가구의 테와 든 가구의 비친 그림을 맡는다.
 import { PAL } from '../palette.js';
 import { $ } from '../base.js';
 import { S, SC, UI } from '../state.js';
@@ -7,8 +7,24 @@ import { burst, markDirty, houseChanged } from '../draw.js';
 import { el, thumb } from '../ui.js';
 import { frontSpot, meBox } from '../input.js';
 import { takeFromInv } from './deco.js';
-import { furnSprite } from '../art/furniture.js';
-import { FLOORS, WALLS, FURN_ALL, FURN_BY, houseMax, bodyBox, canPlace, itemAt, pickItem, holdTile } from '../rules/house.js';
+import { furnSprite, pFloor, pWall } from '../art/furniture.js';
+import { mk } from '../art/kit.js';
+import { FLOORS_ALL, WALLS_ALL, FURN_ALL, FURN_BY, houseMax, bodyBox, canPlace, itemAt, pickItem, holdTile } from '../rules/house.js';
+
+// 꾸미기 판의 갈래 — 가구는 고르는 갈래(표의 kind) 여섯, 그 뒤에 벽지 · 바닥
+const KINDS = [['bed', '침실'], ['living', '거실'], ['kitchen', '부엌'], ['wall', '벽에 거는 것'], ['floor', '깔개'], ['light', '불 켜는 것']];
+const PAPERS = { wallpaper: ['#decoWalls', '#wallSw', WALLS_ALL, 'w'], flooring: ['#decoFloors', '#floorSw', FLOORS_ALL, 'f'] };
+// 창고에 있거나 손에 든 가구 — 목록에 서는 것
+const ready = (f) => S.save.inv[f.id] || (S.deco.hold && S.deco.hold.t === f.id);
+// 벽지 · 바닥 단추에 서는 무늬 — 방에 까는 칸 넷을 구워 가운데 18점 네모를 두 배로 보인다(벽은 천장 몰딩 · 걸레받이를 뺀 무늬 자리). 처음 펼 때 한 번 굽는다
+const PATTERN = new Map();
+function patternOf(key, i) {
+  const k = key + i; let c = PATTERN.get(k); if (c) return c;
+  const [src, x] = mk(32, 32), wall = key === 'w';
+  for (const [tx, ty] of [[0, 0], [1, 0], [0, 1], [1, 1]]) (wall ? pWall : pFloor)(x, tx * 16, ty * 16, tx, wall ? ty : ty + 3, i);
+  c = el('canvas', 'dk-pat'); c.width = 18; c.height = 18; c.getContext('2d').drawImage(src, -7, -7);
+  PATTERN.set(k, c); return c;
+}
 
 // 내 집에 둘 수 있는 가구 수 — 집 단계마다 다르다
 const most = () => houseMax(S.save.house.z || 0);
@@ -17,20 +33,19 @@ function landing(hold, at) { const f = FURN_BY[hold.t]; return at ? holdTile(hol
 // 공통(feats/deco.js)이 부르는 한 벌(꼴은 그 파일 머리에) — 남의 집은 꾸밀 수 없으니 집은 늘 내 집(S.save.house)이다. 서로 들이는 파일의 이름은 함수 안에서만 쓴다
 export const houseOps = {
   label: '집 꾸미기',
-  tabs: () => [{ id: 'furn', n: '가구' }],
-  // 목록 fl 에 창고의 가구(든 것도)를 늘어놓고, 벽지 · 바닥 단추를 새로 짓는다
+  // 갈래 여섯은 창고에 그 갈래 가구가 있거나 들고 있으면 has — 처음 펼 때 그리로 간다
+  tabs: () => [...KINDS.map(([id, n]) => ({ id, n, has: FURN_ALL.some((f) => f.kind === id && ready(f)) })), { id: 'wallpaper', n: '벽지' }, { id: 'flooring', n: '바닥' }],
+  // 목록 fl 에 고른 갈래의 창고 가구(든 것도)를 늘어놓는다. 벽지 · 바닥 갈래면 목록 대신 그 칸을 펴고 단추를 새로 짓는다
   fill(tab, fl) {
-    const h = S.save.house, hold = S.deco.hold;
-    const ids = FURN_ALL.filter((f) => S.save.inv[f.id] || (hold && hold.t === f.id));
+    if (PAPERS[tab]) { paperRow(...PAPERS[tab]); return; }
+    const hold = S.deco.hold, ids = FURN_ALL.filter((f) => f.kind === tab && ready(f));
     for (const f of ids) {
       const b = el('button', 'fi' + (hold && hold.t === f.id ? ' on' : '')); b.type = 'button';
-      b.append(thumb(furnSprite(f.id, 0), 34), el('span', null, f.n), el('span', 'n', String(S.save.inv[f.id] || 0)));
+      b.append(thumb(furnSprite(f.id, 0), 54), el('span', null, f.n), el('span', 'n', String(S.save.inv[f.id] || 0)));
       b.onclick = (ev) => takeFromInv(f.id, !!ev && ev.detail === 0);
       fl.append(b);
     }
-    if (!ids.length) fl.append(el('p', 'note', '창고가 비었어요 — 마을 가게에서 가구를 사요'));
-    const sw = (box, arr, cur, set) => { box.textContent = ''; arr.forEach((a, i) => { const b = el('button', i === cur ? 'on' : ''); b.type = 'button'; b.style.background = a.c; b.title = a.n; b.setAttribute('aria-label', a.n); b.setAttribute('aria-pressed', String(i === cur)); b.onclick = () => { set(i); houseChanged(); UI.deco(); }; box.append(b); }); };
-    sw($('#wallSw'), WALLS, h.w, (i) => (h.w = i)); sw($('#floorSw'), FLOORS, h.f, (i) => (h.f = i));
+    if (!ids.length) fl.append(el('p', 'note', FURN_ALL.some(ready) ? '창고에 이 갈래 가구가 없어요' : '창고가 비었어요 — 마을 가게에서 가구를 사요'));
   },
   hint() {
     const hold = S.deco.hold;
@@ -76,3 +91,14 @@ export const houseOps = {
   },
 };
 function toInv(h) { S.save.inv[h.t] = (S.save.inv[h.t] || 0) + 1; markDirty(); }
+// 벽지 · 바닥 갈래 — 그 칸을 펴고 여덟 단추(무늬)를 새로 짓는다. 누르면 바로 바른다. 글쇠로 눌렀으면 새로 지은 단추에 초점을 둔다
+function paperRow(wrap, row, list, key) {
+  const h = S.save.house, w = $(wrap), box = $(row); if (w) w.hidden = false; if (!box) return;
+  box.textContent = '';
+  list.forEach((a, i) => {
+    const b = el('button', i === h[key] ? 'on' : ''); b.type = 'button'; b.style.background = a.c; b.title = a.n; b.setAttribute('aria-label', a.n); b.setAttribute('aria-pressed', String(i === h[key]));
+    b.append(patternOf(key, i));
+    b.onclick = (ev) => { h[key] = i; houseChanged(); UI.deco(); if (ev && ev.detail === 0) { const now = $(row + ' .on'); if (now) now.focus(); } };
+    box.append(b);
+  });
+}

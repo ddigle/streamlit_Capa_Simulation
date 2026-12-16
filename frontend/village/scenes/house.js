@@ -1,5 +1,5 @@
-// Purpose: 텃밭마을 집 안 장면 — 방을 짓고, 놓인 가구의 그림 자리 · 그리기와 켜 둘 빛 고르기를 맡는다.
-import { G, rectG, rectSolid, Scene } from '../scenes.js';
+// Purpose: 텃밭마을 집 안 장면 — 방을 짓고, 놓인 가구의 그림 자리 · 그리기(키 큰 가구 뒤에 든 얼굴은 비쳐 보이게)와 켜 둘 빛 고르기를 맡는다.
+import { G, rectG, rectSolid, Scene, SEE } from '../scenes.js';
 import { inked } from '../art/kit.js';
 import { furnLight, furnSprite } from '../art/furniture.js';
 import { bodyBox, FURN_BY } from '../rules/house.js';
@@ -33,11 +33,18 @@ const furnPic = (it, lit) => furnSprite(it.t, it.r, !!lit && !lit.has(it));
 export function furnDrawn(it, wx, wy, lit) { const [x, y] = furnSpot(it); return inked(furnPic(it, lit), Math.floor(wx) - x, Math.floor(wy) - y); }
 // 그 집에 지금 그려진 그림으로 보는 furnDrawn — 꾸미기에서 누른 가구와 마우스를 올린 테(feats/deco_house.js)가 함께 쓴다
 export function drawnIn(house) { const lit = roomLit(house); return (it, wx, wy) => furnDrawn(it, wx, wy, lit); }
+// 단단한 가구가 그리는 목록에 서는 물건 — 뒤에 사람의 얼굴이 들면 그 가구만 see 까지 옅어진다(draw.js hidesFace · seeAlpha). 목록은 프레임마다 새로 짓지만
+// 지금 진하기(fade)는 가구가 기억해야 서서히 옅어지므로 가구마다 한 물건을 두고 자리 · 그림만 고쳐 쓴다. 키가 낮은 가구는 얼굴이 그림 위로 나와 옅어질 일이 없다
+const STAND = new WeakMap();
+function standOf(it, f, lit) {
+  let o = STAND.get(it); if (!o) STAND.set(it, (o = { see: SEE, fade: 1 }));
+  const [x, y] = furnSpot(it); o.sy = (it.y + f.h) * 16 - 2; o.spr = furnPic(it, lit); o.x = x; o.y = y; return o;
+}
 // 벽에 건 것 · 깔개는 바닥에 바로 그리고, 단단한 가구는 그리는 목록 L 에 넣는다
 export function drawRoom(ctx, house, L) {
   const lit = roomLit(house);
   for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnPic(it, lit), ...furnSpot(it)); }
-  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; const [x, y] = furnSpot(it); L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnPic(it, lit), x, y }); }
+  for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push(standOf(it, f, lit)); }
 }
 // 켠 가구의 빛을 out 에 더한다 — 자리와 반지름은 그림 안 불꽃 · 갓에서(furnLight)
 export function roomLights(house, out) {
