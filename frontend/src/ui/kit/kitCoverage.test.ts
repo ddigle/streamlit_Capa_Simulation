@@ -785,6 +785,7 @@ const WAITING_LEFT: Record<string, number> = {
 const SKELETONS: Record<string, number> = {
   'screens/admin_area/SettingHistory.tsx': 1,
   'screens/available_equipment_status/Baseline.tsx': 1,
+  'screens/available_equipment_status/CutoffDialog.tsx': 1,
   'screens/available_equipment_status/NewUnit.tsx': 1,
   'screens/available_equipment_status/SaveHistory.tsx': 1,
   'screens/available_equipment_status/UnitDetail.tsx': 1,
