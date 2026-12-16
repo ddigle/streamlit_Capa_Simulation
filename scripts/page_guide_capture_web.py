@@ -10,6 +10,8 @@
 - 쉼은 새 화면이 내는 `data-test-script-state` 와 머리 진행 줄이 함께 멎은 때다.
 - 찍기 전에 오른쪽 아래 알림창이 걷힐 때까지 기다린다(그림을 가리고 찍을 때마다 달라진다).
 - 화면을 여는 길은 사이드바 링크다. 접힌 묶음은 펴고, 개발 로그인이 서면 누른다.
+- 운영 서버에서 개발자에게만 서는 선택지(Space 조건 카드의 `live`)는 답에서 걷고 찍는다 — 확인용
+  서버는 운영이 아니라 모두 세우는데 가이드는 모든 사람이 본다.
 """
 
 from __future__ import annotations
@@ -28,6 +30,25 @@ WEB_HELPERS_JS: Final = (
 )
 LOGIN_JS: Final = "!!document.querySelector('[data-key=dev_login_enter]')"
 TOAST_TIMEOUT_SECONDS: Final = 30.0
+SPACE_VIEW_PATTERN: Final = "**/views/space-status*"
+
+
+def without_developer_choices(body: Any) -> Any:
+    """Space 현황 답에서 개발자에게만 서는 색 기준 묶음(`card.live`)을 걷는다 — 볼 수 없는 사람이 받는
+    답과 같은 꼴이다."""
+    data = body.get("data") if isinstance(body, dict) else None
+    card = data.get("card") if isinstance(data, dict) else None
+    if isinstance(card, dict) and card.get("live") is not None:
+        card["live"] = None
+    return body
+
+
+def _answer_without_developer_choices(route: Any) -> None:
+    response = route.fetch()
+    if "application/json" not in response.headers.get("content-type", ""):
+        route.fulfill(response=response)
+        return
+    route.fulfill(response=response, json=without_developer_choices(response.json()))
 
 
 class WebCamera(base.Camera):
@@ -36,6 +57,7 @@ class WebCamera(base.Camera):
     helpers = WEB_HELPERS_JS
 
     def _enter_app(self, op: Mapping[str, Any]) -> None:
+        self.page.route(SPACE_VIEW_PATTERN, _answer_without_developer_choices)
         self.page.goto(
             self.base_url,
             wait_until="domcontentloaded",
