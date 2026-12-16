@@ -409,20 +409,14 @@
   같은 인자 — 캔버스 · 오늘) 차이로 **새로** 생긴 막는 결과만 그 칸에 짚는다(입력 차례를 타지 않고 다른 호기의 기존
   오류로 막히지 않는다). 편집본은 고치지 않고 얹은 새 프레임을 돌려준다. `tests/test_space_sheet_edit.py`.
 - `src/capa_simulation/services/space_color_basis.py` — Space 「색 기준」 그룹(공정구분·투자Capa·필요 단축 — 셋째 값은 그룹이
-  없다)을 정한다. 색 값은 모른다. 투자Capa 수 읽기 `capa_number` 는 설비 마스터 표 투자Capa 머리 정렬의 JS `capaNumber` 와 한
-  읽기다 — 고치면 둘을 함께 고친다(`tests/test_equipment_master_grid_assets.py` 가 맞댄다). 꼬리 K · M 은 곱하지
-  않고 지수(e3 · e6)로 붙여 한 번에 읽는다 — 같은 십진수는 꼴이 달라도(「1.005K」 · 「1,005」) 같은 수 · 같은 그룹이다.
+  없다)을 정한다. 색 값은 모른다. 투자Capa 수 읽기 `capa_number` 는 설비 마스터 표 머리 정렬의 JS `capaNumber` 와 한 읽기다 —
+  함께 고친다(`tests/test_equipment_master_grid_assets.py`).
 - `src/capa_simulation/services/space_shortening_layer.py` — Space 「필요 단축」 보기의 순수 규칙 — 계획의 단축 호기를 구간
   (1–7일·8–14일·15일 이상·기한 지남)·D-n·임박(필요 단축 일정 「기한 임박」 날수)으로 나누고, 층 행의 「설비키」 로 붙여 배지(설비키마다
   하나)·흐림·「이 층에서 단축할 호기」·자리 없는 호기·추가N(그 공정 호기가 그려진 사용 층마다, FAB 합계 한 번)·층 대수·FAB
   요약을 낸다. 「도면에서 보기」 층(`shortening_space_floors` — 공정 전부 한 번, 단축 호기 다수 사용 층 → 추가N 만이면 그려지는
   설비키 다수 사용 층, 비활성 층은 대상 아님)도 여기다. Streamlit·DB·색·공정 표시명을 모른다.
-- `src/capa_simulation/services/space_live_layer.py` — Space 「설비 상태」 · 「효율 차이」 의 판정 — 설비 열쇠 · 상태 없음 까닭 · 상태
-  묶음 · 무리 견줌(가운데 값 · 1.4826 × MAD) · 구간 · 대수 · 풍선 줄.
-  - 원천이 무엇이든 같다 — 약속은 `StateReading` · `EfficiencyReading` 이고 원천은 `api/space_live.py` 만 들인다.
-  - 설비 마스터 전체로 셈한다(층 · 공정 거름은 결과에). 캐시는 `simulation_cache.get_space_live_roster` · `get_space_efficiency`.
-- `src/capa_simulation/services/space_virtual_source.py` — 위 판정에 넣는 시연용 가상 원천(설비 열쇠 · 때 · 시드의 순수 함수).
-  - 해시 바이트의 정수 셈만 쓰고 아무것도 저장하지 않는다. 값을 바꾸면 `test_pinned_values` 를 함께 고친다.
+- `src/capa_simulation/services/space_live_layer.py` · `space_virtual_source.py` — Space 「설비 상태」 · 「효율 차이」 판정과 가상 원천.
 - `src/capa_simulation/services/usage_basis.py` — 사용기준이 HBM·EDP 가 아니어서 일정 기준 가용대수에 세지 않는 설비를
   고정 지분으로 세고 알림 한 줄을 만든다(`simulation_cache.get_usage_excluded_equipment`).
 - `src/capa_simulation/services/equipment_bulk_delete.py` — 일괄 삭제·되돌리기를 업무 키로 한다(9장, 비가동 일정도 뺀다).
