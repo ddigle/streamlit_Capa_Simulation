@@ -79,14 +79,16 @@ describe('큰 지도 표지 글(signBoxes)', () => {
     expect(signBoxes({ units: [unit({})] }, 10, measure, [])).toEqual([])
   })
 
-  it('좁은 상자에서는 글 길이와 상관없이 함께 숨는다 — 짧은 표지만 남아 긴 표지보다 튀지 않는다', () => {
-    const pair = (w: number) => {
-      const units = ['고장고장', '?'].map((text, i) => unit({ id: text, sign: sign(text), rect: { x: i * 20, y: 0, w, h: 4 } }))
+  it('상태 낱말은 좁은 상자에서 함께 숨고(짧은 「?」 만 남아 「고장」 보다 튀지 않음) 수는 저마다 제 폭으로 가른다', () => {
+    const pair = (texts: string[], w: number) => {
+      const units = texts.map((text, i) => unit({ id: text, sign: sign(text), rect: { x: i * 20, y: 0, w, h: 4 } }))
       return signBoxes({ units }, 10, measure, []).map((box) => box.text)
     }
-    const need = (measure('고장고장') + 2) / 10
-    expect(pair(need)).toEqual(['고장고장', '?'])
-    expect(pair(need - 0.01)).toEqual([])
+    const need = (text: string) => (measure(text) + 2) / 10
+    expect(pair(['고장고장', '?'], need('고장고장'))).toEqual(['고장고장', '?'])
+    expect(pair(['고장고장', '?'], need('고장고장') - 0.01)).toEqual([])
+    // 유난히 긴 일수 하나가 층의 나머지 일수를 지우지 않는다.
+    expect(pair(['−121일', '−10일'], need('−121일') - 0.01)).toEqual(['−10일'])
   })
 
   it('이름이 그려진 상자는 이름 아래 줄에 들 때만 글이 선다', () => {
