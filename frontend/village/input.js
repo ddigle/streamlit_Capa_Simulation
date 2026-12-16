@@ -180,6 +180,10 @@ function personAt(wx, wy, tx, ty) {
   const [mx, my] = meTile(); if (tx === mx && ty === my) return who;
   return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) || askParts('hit', wx, wy) ? pickPerson(list, wx, wy) : who;
 }
+// 손가락으로 사람을 눌러 띄운 카드의 「막기」 — 묻지 않고 막는 단추라, 잇달아 누른 손가락이 카드 위에 떨어져도 막히지 않게 연 뒤 이만큼(ms)은 버린다.
+// 다른 단추는 ui.js 의 짧은 잠금 그대로다. cardT 는 그 카드를 연 때(마우스 · 글쇠면 0)
+const BLOCK_HOLD = 1200;
+let cardT = 0;
 // 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 부품(press) · 걷기. 부품에는 한 번의 누름에 한 번만 묻는다
 export function clickWorld(wx, wy) {
   let asked = false; const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
@@ -190,7 +194,7 @@ export function clickWorld(wx, wy) {
     walkTo(around(tx, ty, 1, 1), { tile: [tx, ty] }); return;
   }
   const who = personAt(wx, wy, tx, ty);
-  if (who) { UI.card(who, 'stage'); return; }
+  if (who) { cardT = S.ptrType && S.ptrType !== 'mouse' ? performance.now() : 0; UI.card(who, 'stage'); return; }
   // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 마주 앉은 놀이 탁자를 누르면 Space 와 같고(두는 중이면 아무것도 하지 않는다), 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
   if (mode() === 'sit') {
     const [mx, my] = meTile(); if (tx === mx && ty === my) return;
@@ -262,6 +266,10 @@ export function bindInput() {
     if (S.deco.hold && h && ev.pointerType !== 'mouse' && onStage(ev)) S.deco.hold.last = { x: h.x, y: h.y }; S.hover = null;
   });
   cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  addEventListener('click', (ev) => {
+    const t = ev.target;
+    if (cardT && performance.now() - cardT < BLOCK_HOLD && t instanceof Element && t.closest('#stage > #pmenu [data-act="block"]')) { ev.stopImmediatePropagation(); ev.preventDefault(); }
+  }, true);
   addEventListener('keydown', (ev) => {
     if (UI.modalOpen()) { if (ev.key === 'Escape') { ev.preventDefault(); UI.close(); } else if (ev.key === 'Tab') UI.trapTab(ev); return; }
     if (typing()) return;
