@@ -18,7 +18,7 @@ export const FTILE = [
   { id: 'hedge', n: '생울타리', price: 120, solid: 1, join: 1 },
 ];
 export const FTILE_BY = index(FTILE);
-// 농장 물건 — 칸은 가구 표와 같다(w · h 바닥 칸 수, up 칸 위로 솟는 높이(px), light 밤에 빛남, seat 앉는 자리 [[물건 안 dx, dy, 보는 쪽]]). 모두 막힌다(solid)
+// 농장 물건 — 칸은 가구 표와 같다(w · h 바닥 칸 수, up 칸 위로 솟는 높이(px), light 밤에 빛남, seat 앉는 자리 [[물건 안 dx, dy, 보는 쪽]], start 처음부터 있던 것). 모두 막힌다(solid)
 export const FDECO = [
   { id: 'scarecrow', n: '허수아비', w: 1, h: 1, up: 16, price: 200, layer: 'solid' },
   { id: 'birdhouse', n: '새집', w: 1, h: 1, up: 16, price: 150, layer: 'solid' },
@@ -32,6 +32,9 @@ export const FDECO = [
   { id: 'swing', n: '그네', w: 2, h: 1, up: 18, price: 700, layer: 'solid', seat: [[0, 0, 0], [1, 0, 0]] },
   { id: 'windmill', n: '작은 풍차', w: 2, h: 2, up: 28, price: 1500, layer: 'solid' },
   { id: 'signpost', n: '그림 표지판', w: 1, h: 1, up: 8, price: 150, layer: 'solid' },
+  // 처음부터 농장에 서 있던 등 · 덤불을 집어 옮긴 것(scenes/farm.js START) — 값 0 이고 가게에 안 나온다(start)
+  { id: 'farm_lamp', n: '농장 등', w: 1, h: 1, up: 22, price: 0, layer: 'solid', light: 1, start: 1 },
+  { id: 'farm_bush', n: '덤불', w: 1, h: 1, up: 4, price: 0, layer: 'solid', start: 1 },
 ];
 export const FDECO_BY = index(FDECO);
 // 농장 단계(0 · 1 · 2)마다 놓을 수 있는 칸 꾸밈 · 물건 수

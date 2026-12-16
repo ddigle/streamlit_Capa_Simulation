@@ -1,7 +1,9 @@
-// Purpose: 텃밭마을 농장 꾸밈 그림 — 칸 꾸밈(길 · 데크 · 꽃밭 · 울타리 · 돌담 · 생울타리)의 이웃 이음 열여섯 꼴과 농장 물건 열둘을 그려 캐시하고, 놓을 자리 · 바닥 그림자 · 밤 빛 자리를 낸다.
+// Purpose: 텃밭마을 농장 꾸밈 그림 — 칸 꾸밈(길 · 데크 · 꽃밭 · 울타리 · 돌담 · 생울타리)의 이웃 이음 열여섯 꼴과 농장 물건 열둘을 그려 캐시하고(처음부터 있던 등 · 덤불은 장면 그림 그대로), 놓을 자리 · 바닥 그림자 · 밤 빛 자리를 낸다.
 import { FARM, PAL, RAMP } from '../palette.js';
 import { clamp, mulberry32 } from '../base.js';
-import { chk, kit, mk, rim } from './kit.js';
+import { chk, kit, mirror, mk, rim } from './kit.js';
+import { ART } from '../state.js';
+import { SIZE } from './objects.js';
 import { FDECO_BY, FTILE_BY } from '../rules/decor.js';
 
 // 글자 도트판 — 범례가 색을 바로 준다(사다리는 digits 로 0 ~ 4 를 한 번에). flip 이면 좌우로 뒤집어 찍는다
@@ -179,18 +181,24 @@ const sideOf = (id) => SIDE[id] || 0;
 const SHADE = { lantern: 4, birdhouse: 4, planter: 5, parasol: 9, signpost: 4, scarecrow: 5, garden_chair: 7 };
 // 놓인 물건 it({ t, x, y, r })의 그림 왼쪽 위 점 · 그리는 차례 · 바닥 그림자
 export function decoSpot(it) {
-  const f = FDECO_BY[it.t], foot = (it.y + f.h) * 16;
+  const f = FDECO_BY[it.t], foot = (it.y + f.h) * 16, at = BORN[it.t];
+  if (at) { const [, dx, dy] = at; return { x: it.x * 16 + dx, y: foot + 1 - SIZE[at[0]][1], sy: foot - 2 - dy, sh: [it.x * 16 + 8, foot - 2, at[3], 2] }; }
   return { x: it.x * 16 - 1 - sideOf(it.t), y: foot - f.h * 16 - f.up - 1, sy: foot - 2, sh: [it.x * 16 + f.w * 8, foot - 2, SHADE[it.t] || f.w * 8 - 1, 2] };
 }
-// 밤 빛 [가로, 세로, 반지름] — 켠 정원 등의 유리 가운데. 빛이 없는 물건은 null
+// 밤 빛 [가로, 세로, 반지름] — 켠 정원 등의 유리 가운데. 빛이 없는 물건은 null. 농장 등은 장면의 등과 같은 자리 · 반지름이다(돌리면 유리를 따라 한 점)
 const LANTERN = [10, 10];
 export function decoLight(it) {
   if (!FDECO_BY[it.t].light) return null;
+  if (it.t === 'farm_lamp') return [it.x * 16 + (it.r ? 7 : 8), it.y * 16 - 9, 40];
   return [it.x * 16 + (it.r ? 15 - LANTERN[0] : LANTERN[0]), (it.y + 1) * 16 - 16 - FDECO_BY[it.t].up + LANTERN[1], 42];
 }
+// 처음부터 서 있던 것(표의 start) — 장면의 등 · 덤불 그림(ART.lamp · ART.bush) 그대로를 장면과 같은 자리에 세운다. [그림, 칸 왼쪽에서 x, sy 를 발 줄
+// 위로 더 올림, 그림자 반지름]. 꺼진 그림이 따로 없어 장 번호(f)는 안 본다
+const BORN = Object.freeze({ farm_lamp: ['lamp', 2, 0, 5], farm_bush: ['bush', -3, 1, 9] });
 const DECOS = new Map();
 export function decoSprite(id, r = 0, f = 0) {
-  const s = r ? 1 : 0, key = id + s + f; let c = DECOS.get(key); if (c) return c;
+  const s = r ? 1 : 0, born = BORN[id], key = id + s + (born ? 0 : f); let c = DECOS.get(key); if (c) return c;
+  if (born) { const base = ART[born[0]]; if (!base) throw new Error('장면 그림을 아직 안 구웠다 ' + id); DECOS.set(key, (c = s ? mirror(base) : base)); return c; }
   const o = FDECO_BY[id], W = o.w * 16 + sideOf(id) * 2, H = o.h * 16 + o.up, [cv, x] = mk(W + 2, H + 2);
   THING[id](kit(x), s, f, W, H); DECOS.set(key, (c = rim(cv))); return c;
 }

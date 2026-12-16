@@ -3,7 +3,7 @@
   "tables": {
     "PACK": 10,
     "FTILE": [["dirt",30,0,0],["stone",50,0,0],["deck",80,0,0],["bloom_pink",60,0,0],["bloom_yellow",60,0,0],["bloom_violet",60,0,0],["fence",60,1,1],["wall",100,1,1],["hedge",120,1,1]],
-    "FDECO": [["scarecrow",1,1,0,[]],["birdhouse",1,1,0,[]],["lantern",1,1,1,[]],["haybale",1,1,0,[]],["planter",1,1,0,[]],["woodpile",1,1,0,[]],["garden_chair",1,1,0,[[0,0,0]]],["parasol",1,1,0,[]],["well",2,2,0,[]],["swing",2,1,0,[[0,0,0],[1,0,0]]],["windmill",2,2,0,[]],["signpost",1,1,0,[]]],
+    "FDECO": [["scarecrow",1,1,0,[]],["birdhouse",1,1,0,[]],["lantern",1,1,1,[]],["haybale",1,1,0,[]],["planter",1,1,0,[]],["woodpile",1,1,0,[]],["garden_chair",1,1,0,[[0,0,0]]],["parasol",1,1,0,[]],["well",2,2,0,[]],["swing",2,1,0,[[0,0,0],[1,0,0]]],["windmill",2,2,0,[]],["signpost",1,1,0,[]],["farm_lamp",1,1,1,[]],["farm_bush",1,1,0,[]]],
     "DECO_MAX": [{"tiles":80,"items":20},{"tiles":120,"items":30},{"tiles":160,"items":40}]
   },
   "traps": [
@@ -70,7 +70,7 @@
     {"why":"방향이 0 · 1 밖이면 방향만 0","deco":{"k":"AAB","o":"CDEF"},"tiles":[[0,0,1]],"items":[["lantern",3,4,0]],"more":{"k":"","o":""},"write":{"k":"AAB","o":"CDEA"}},
     {"why":"B64 밖 글자가 든 토막은 그 하나만","deco":{"k":"GDCG?CACB","o":"C!JAECCA"},"tiles":[[6,3,2],[0,2,1]],"items":[["planter",2,2,0]],"more":{"k":"","o":""},"write":{"k":"ACBGDC","o":"ECCA"}},
     {"why":"끝의 자투리는 자투리만","deco":{"k":"GDCAC","o":"CEJAE"},"tiles":[[6,3,2]],"items":[["lantern",4,9,0]],"more":{"k":"","o":""},"write":{"k":"GDC","o":"CEJA"}},
-    {"why":"모르는 번호는 글 그대로 남아 끝에 붙는다","deco":{"k":"JBBGDCkcc","o":"MAAFCEJA"},"tiles":[[6,3,2]],"items":[["lantern",4,9,0]],"more":{"k":"JBBkcc","o":"MAAF"},"write":{"k":"GDCJBBkcc","o":"CEJAMAAF"}},
+    {"why":"모르는 번호는 글 그대로 남아 끝에 붙는다","deco":{"k":"JBBGDCkcc","o":"ZAAFCEJA"},"tiles":[[6,3,2]],"items":[["lantern",4,9,0]],"more":{"k":"JBBkcc","o":"ZAAF"},"write":{"k":"GDCJBBkcc","o":"CEJAZAAF"}},
     {"why":"모르는 칸도 남는다","deco":{"k":"GDC","tint":{"a":1}},"tiles":[[6,3,2]],"items":[],"more":{"k":"","o":"","tint":{"a":1}},"write":{"k":"GDC","tint":{"a":1}}}
   ],
   "seen": {
@@ -81,7 +81,7 @@
       {"why":"fk 길이가 3으로 안 끊기면 fk 째 — fo 는 그대로","fk":"ACBGD","fo":"CECA","tiles":[],"items":[["lantern",4,2,0]]},
       {"why":"fo 길이가 4로 안 끊기면 fo 째 — fk 는 그대로","fk":"ACB","fo":"CEC","tiles":[[0,2,1]],"items":[]},
       {"why":"글이 아님","fk":["A","C","B"],"fo":12,"tiles":[],"items":[]},
-      {"why":"모르는 번호 · 틀린 글자는 그 하나만","fk":"JBBACB?AA","fo":"MAAACECA","tiles":[[0,2,1]],"items":[["lantern",4,2,0]]},
+      {"why":"모르는 번호 · 틀린 글자는 그 하나만","fk":"JBBACB?AA","fo":"ZAAACECA","tiles":[[0,2,1]],"items":[["lantern",4,2,0]]},
       {"why":"못 서는 것(밭 · 벽 · 장면 밖 · 겹침)은 그 하나만","fk":"ACDAAAA9BACBBCB","fo":"CGCACGCA","tiles":[[0,2,1]],"items":[["lantern",6,2,0]]},
       {"why":"길을 막는 담 — 담과 물건을 모두 빼고 밟는 칸만","fk":"ACBHDBHDCHDD","fo":"CFDA","tiles":[[0,2,1]],"items":[]}
     ]
