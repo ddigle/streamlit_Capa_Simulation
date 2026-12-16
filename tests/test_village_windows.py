@@ -97,7 +97,7 @@ run(async () => {
 )
 
 # 밖에서 갈래를 더하지 않은 세 창 — 가게(첫 갈래 「씨앗」) · 출하 상자 · 「내 모습」
-# (옷장은 제 갈래 다섯 — 모습 · 옷 · 모자 · 소품 · 탈 — 을 시작 함수에서 스스로 건다)
+# (옷장은 제 갈래 여섯 — 모습 · 옷 · 모자 · 소품 · 탈 · 반려 — 을 시작 함수에서 스스로 건다)
 WINDOWS = {
     "shop": """
 div [가게]
@@ -159,6 +159,7 @@ div [내 모습]
     button.btn.ghost - ! "모자"
     button.btn.ghost - ! "소품"
     button.btn.ghost - ! "탈"
+    button.btn.ghost - ! "반려"
    div.wd-box
     p.field(span "아이디 ", b "보라")
     h3 "피부"
