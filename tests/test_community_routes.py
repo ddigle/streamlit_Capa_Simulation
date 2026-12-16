@@ -1,4 +1,4 @@
-# Purpose: 커뮤니티 창구를 새 서버로 — 경로 차례 · 끄개 · 문지기 · 등급 · ws 말 · 이름표 · 바뀐 칸.
+# Purpose: 커뮤니티 창구를 새 서버로 — 경로 차례 · 끄개 · 문지기 · 등급 · ws 말 · 이름표 · 봉투.
 
 """커뮤니티 경로(`api/community.py`)를 새 서버 앱(`host.create_host`)에 그대로 꽂아 부른다.
 
@@ -9,6 +9,8 @@
 - 켜짐(`web_sso_support.plugged` · `start_operational`): 로그인 없는 http 401 · ws 받기 전 닫힘 ·
   탭 표지 없는 POST 403, 열람 등급도 들어온다. loginid 는 어느 답에도 없다. ws 말 차례 · refuse
   4001 · moved 4002. 허브가 말 없는 ws 를 닫아도(1008) 세션이 살아 있으면 상태 창구는 200 이다.
+- 봉투(1:1 · 놀이): 꺼짐 · 켜짐 모두 보낸 이는 허브가 확인한 사람뿐이고, 남의 세션 표로는 보내지
+  못한다. 오간 글 · 둔 수 · 이름은 로그에 없다.
 - 거듭 묻는 경로(상태 · 폴링)는 「화면 응답」 부하 표본에 들지 않는다.
 
 이 창구는 창구 묶음(`api_app`) 밖이라 등급 그물(`test_web_route_grade_net`)이 훑지 않는다 — 등급
@@ -43,7 +45,7 @@ from starlette.routing import Mount
 from web_sso_support import api_headers, plugged, session_cookie, start_operational, write_www
 
 from capa_simulation import load_metrics
-from capa_simulation.api import community, host
+from capa_simulation.api import community, community_relay, host
 from capa_simulation.api.app import API_PREFIX
 from capa_simulation.auth import grades, runtime
 
@@ -168,6 +170,44 @@ def test_a_delta_poll_guest_gets_only_changed_fields_through_the_server(app: Any
     assert again["updated"] == [{"peer": second["me"]["peer"], "presence": {"x": 5}}]
 
 
+_CAPS = {"caps": ["delta", "dm"]}
+
+
+def _dm(i: int, to: str, text: str, **extra: Any) -> dict[str, Any]:
+    return {"t": "x", "i": i, "k": "dm", "to": to, "b": {"m": text}, **extra}
+
+
+def test_off_mode_letters_go_through_the_server_for_polls_and_sockets(app: Any) -> None:
+    first = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **_CAPS}, WRITE))["data"]
+    second = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **_CAPS}, WRITE))["data"]
+    assert first["caps"] == ["delta", "dm", "play"] and second["me"]["cp"] == ["delta", "dm"]
+    ask = {"session": first["session"], "since": second["v"]}
+    quiet = _body(_post(app, C.SYNC_PATH, ask, WRITE))["data"]
+    assert list(quiet) == ["instance", "v", "joined", "updated", "left"]
+    out = [_dm(1, second["me"]["by"], "창구를 지난 말")]
+    sent = _body(_post(app, C.SYNC_PATH, {**ask, "out": out}, WRITE))["data"]
+    assert sent["in"] == [{"k": "ack", "i": 1, "ok": True}]
+    hear = {"session": second["session"], "since": second["v"]}
+    got = _body(_post(app, C.SYNC_PATH, hear, WRITE))["data"]["in"]
+    sender = {"by": first["me"]["by"], "name": "감자"}
+    assert got == [{"k": "dm", "from": sender, "i": 1, "m": "창구를 지난 말"}]
+    assert "in" not in _body(_post(app, C.SYNC_PATH, hear, WRITE))["data"], "한 번만"
+
+
+def test_the_village_value_keeps_the_desk_open_without_letters(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(C.COMMUNITY_SWITCH_ENV, "village")
+    status = http(app, "GET", C.STATUS_PATH)
+    assert status.status == 200 and _body(status)["data"]["enabled"] is True
+    joined = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **_CAPS}, WRITE))["data"]
+    assert joined["caps"] == ["delta"] and joined["me"]["cp"] == ["delta"]
+    body = {"session": joined["session"], "since": joined["v"], "out": [_dm(1, "누구", "말")]}
+    answer = _body(_post(app, C.SYNC_PATH, body, WRITE))["data"]
+    assert answer["in"] == [{"k": "ack", "i": 1, "ok": False, "code": "off"}]
+    assert websocket_connect(app, C.SOCKET_PATH, headers=SAME_ORIGIN) == "accepted"
+
+
 def _runs() -> int:
     """부하 표본 수(`response_view` 는 5초 기억이라 날 표본을 센다)."""
     return len(load_metrics._STATE.runs)
@@ -205,6 +245,78 @@ def test_no_chat_name_or_key_reaches_the_server_log(
     run(scene)
     for secret in (line, "감자", "고구마", device(1), device(2)):
         assert secret not in caplog.text
+
+
+def test_no_letter_text_name_or_key_reaches_the_server_log(
+    app: Any, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """1:1 — 오간 글 · 막힌 글 · 넘어진 글(처리기 · 창구 전체) 어디서도 로그에 글 · 이름이 없다."""
+    caplog.set_level(logging.DEBUG)
+    line = "둘만 아는 말"
+    one = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **_CAPS}, WRITE))["data"]
+    two = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **_CAPS}, WRITE))["data"]
+    body = {"session": one["session"], "since": one["v"]}
+
+    def send(i: int) -> AsgiResponse:
+        return _post(app, C.SYNC_PATH, {**body, "out": [_dm(i, two["me"]["by"], line)]}, WRITE)
+
+    assert _body(send(1))["data"]["in"] == [{"k": "ack", "i": 1, "ok": True}]
+    heard = _post(app, C.SYNC_PATH, {"session": two["session"], "since": 0}, WRITE)
+    assert line in heard.text
+    block = {"i": 1, "k": "blk", "b": {"n": "감자", "on": True}}
+    _post(app, C.SYNC_PATH, {"session": two["session"], "since": 0, "out": [block]}, WRITE)
+    assert _body(send(2))["data"]["in"][0]["code"] == "closed"
+
+    def broken(*args: object, **kwargs: object) -> str:
+        raise ValueError(f"{line} 감자 {args} {kwargs}")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(community_relay, "clean_line", broken)
+        assert _body(send(3))["data"]["in"][0]["code"] == "bad", "그 말만 넘어진다"
+    with monkeypatch.context() as patched:
+        patched.setattr(C.current().relay, "drain", broken)
+        assert send(4).status == 500
+    assert caplog.text.count("ValueError") == 2
+    for secret in (line, "감자", "고구마", one["me"]["by"], two["me"]["by"], one["session"]):
+        assert secret not in caplog.text, secret
+
+
+def test_a_whole_game_goes_through_the_server_and_leaves_no_trace(
+    app: Any, caplog: pytest.LogCaptureFixture, clock: Clock
+) -> None:
+    """놀이 — 폴링 둘이 새 서버를 지나 청하고 두고 끝낸다. 이름 · 번호 · 둔 수는 로그에 없다."""
+    caplog.set_level(logging.DEBUG)
+    caps = {"caps": ["delta", "dm", "play"]}
+    one = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **caps}, WRITE))["data"]
+    two = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **caps}, WRITE))["data"]
+    numbers = iter(range(1, 100))
+    heard: dict[str, list[dict[str, Any]]] = {"감자": [], "고구마": []}
+
+    def send(who: dict[str, Any], k: str, b: dict[str, Any], to: str | None = None) -> None:
+        clock.advance(0.4)
+        letter = {"t": "x", "i": next(numbers), "k": k, "b": b, **({"to": to} if to else {})}
+        body = {"session": who["session"], "since": who["v"], "out": [letter]}
+        got = _body(_post(app, C.SYNC_PATH, body, WRITE))["data"]["in"]
+        assert got[0]["k"] == "ack" and got[0]["ok"] is True, got
+        heard[who["me"]["name"]] += got[1:]
+
+    send(one, "inv", {"g": "rp"}, two["me"]["by"])
+    send(two, "look", {})
+    ask = next(item for item in heard["고구마"] if item["k"] == "asked")
+    assert ask["from"] == {"by": one["me"]["by"], "name": "감자"}
+    send(two, "ans", {"ask": ask["ask"], "yes": True})
+    for _ in range(2):
+        for who, hand in ((one, 1), (two, 0)):
+            send(who, "look", {})
+            sheet = heard[who["me"]["name"]][-1]
+            send(who, "mv", {"tb": sheet["tb"], "n": sheet["n"], "h": hand})
+    send(one, "look", {})
+    won, lost = heard["감자"][-1], heard["고구마"][-1]
+    assert won["done"] == lost["done"] == {"win": 0, "why": "end"}
+    assert won["rw"] and "rw" not in lost
+    secrets = (one["me"]["by"], two["me"]["by"], won["tb"], won["rw"], ask["ask"], '"h"')
+    for secret in ("감자", "고구마", *secrets):
+        assert secret not in caplog.text, secret
 
 
 # --------------------------------------------------------------------------- 기능 이름표
@@ -362,6 +474,52 @@ def test_on_mode_binds_a_poll_session_to_its_person(gated: tuple[Any, Any]) -> N
     kept = _post(served, C.LEAVE_PATH, {"session": data["session"]}, api_headers(other))
     assert kept.status == 200
     assert json.loads(C.current().status())["online"] == 1
+
+
+def test_on_mode_letters_carry_the_checked_person_only(gated: tuple[Any, Any]) -> None:
+    """켜짐 — 사람은 문지기 신원이다. 기기 열쇠를 남의 것으로 적어도 · 남의 세션 표를 들고 와도 남의
+    이름으로 보낼 수 없고, loginid 는 어느 글에도 없다."""
+    served, cfg = gated
+    accounts = [GRADE_ACCOUNTS[grade] for grade in grades.GRADES[:3]]
+    a, b, c = (api_headers(session_cookie(cfg, account)) for account in accounts)
+
+    def join(name: str, headers: dict[str, str]) -> dict[str, Any]:
+        body = {"name": name, "key": device(1), **_CAPS}
+        return dict(_body(_post(served, C.JOIN_PATH, body, headers))["data"])
+
+    def sync(who: dict[str, Any], headers: dict[str, str], *out: dict[str, Any]) -> AsgiResponse:
+        body = {"session": who["session"], "since": who["v"], "out": list(out)}
+        return _post(served, C.SYNC_PATH, body, headers)
+
+    one, two, three = join("감자", a), join("고구마", b), join("옥수수", c)
+    assert len({who["me"]["by"] for who in (one, two, three)}) == 3, "같은 기기 열쇠여도 딴 사람"
+    to = two["me"]["by"]
+    stolen = sync(one, c, _dm(1, to, "남의 표로"))
+    assert stolen.status == 410 and "in" not in _body(sync(two, b))["data"]
+    forged = {"by": one["me"]["by"], "name": "감자"}
+    sent = sync(three, c, _dm(1, to, "나는 감자", **{"from": forged, **forged}))
+    assert _body(sent)["data"]["in"] == [{"k": "ack", "i": 1, "ok": True}]
+    heard = sync(two, b)
+    assert [item["from"] for item in _body(heard)["data"]["in"]] == [
+        {"by": three["me"]["by"], "name": "옥수수"}
+    ]
+
+    async def scene() -> None:
+        headers = {**_socket_headers(session_cookie(cfg, accounts[0]))}
+        guest = await Guest(served, C.SOCKET_PATH, headers).connect()
+        await guest.say({"t": "join", "name": "감자", "key": device(3), "fellback": False, **_CAPS})
+        assert guest.last("welcome")["me"]["by"] == one["me"]["by"], "다시 들어와도 같은 사람"
+        await guest.say(_dm(1, to, "소켓에서"))
+        C.current().tick()
+        await settle()
+        assert guest.last("peers")["in"] == [{"k": "ack", "i": 1, "ok": True}]
+        await guest.stop()
+
+    run(scene)
+    last = sync(two, b)
+    assert _body(last)["data"]["in"][0]["from"] == {"by": one["me"]["by"], "name": "감자"}
+    for text in (sent.text, heard.text, last.text):
+        assert not any(account in text for account in accounts)
 
 
 def test_on_mode_polling_adds_no_sso_event_per_request(gated: tuple[Any, Any]) -> None:

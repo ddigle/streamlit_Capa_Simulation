@@ -13,6 +13,11 @@ function unit(id: string, label = id): UnitBox {
     height: 2.4,
     fill: tokens.SPACE_UNIT_DEFAULT_FILL,
     ink: tokens.SPACE_UNIT_DEFAULT_INK,
+    paint: 'default',
+    dim: false,
+    marks: [],
+    sign: null,
+    live: null,
     stage: '가용',
     detail: '',
     storage: false,
@@ -20,6 +25,7 @@ function unit(id: string, label = id): UnitBox {
     exitPlan: false,
     legend: null,
     facts: [],
+    lead: [],
   }
 }
 

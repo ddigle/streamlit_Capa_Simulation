@@ -126,6 +126,21 @@
 .sle.is-view .sle-unit.is-exitplan .sle-ring-out { display: inline; stroke: var(--sle-ring-exit-outline); stroke-width: 5; }
 .sle.is-view .sle-unit.is-exitplan .sle-ring { display: inline; stroke: var(--sle-ring-exit); stroke-width: 3; }
 .sle.is-view .sle-unit.is-stopped .sle-hatch { display: inline; }
+/* 색 기준 「설비 상태」 · 「효율 차이」(보기만 — 부품은 판정이 온 호기에만 JS 가 만든다): 빗금은 값을 다 믿을 수 없는 상자(글자색 선),
+   들여다볼 설비는 굵은 테(면과의 사이에 바탕색 한 겹)다. 반출/이설 예정과 겹치면 노랑을 굵은 테가 감싼다. `sle-watch` 는 붙어 선 이웃
+   상자가 덮지 못하게 호기 겹 위에 한 벌 더 둔 테다(JS `raiseWatch`). */
+.sle-live-hatch, .sle-live-text { pointer-events: none; }
+.sle-live-hatch { fill: none; stroke-width: 0.17; stroke-opacity: 0.55; }
+.sle-live-text { text-anchor: middle; dominant-baseline: central; font-weight: 700; }
+.sle-unit.is-hatched .sle-label, .sle-unit.is-hatched .sle-live-text { paint-order: stroke; stroke: var(--live-fill); stroke-width: 0.35em; stroke-linejoin: round; }
+.sle.is-view .sle-unit.is-watch .sle-rect { stroke: none; }
+.sle-watches { pointer-events: none; }
+.sle-watch-out, .sle-watch-in { fill: none; vector-effect: non-scaling-stroke; }
+.sle-watch.is-filter-out { display: none; }
+.sle-watch-out, .sle.is-view .sle-unit.is-watch .sle-ring-out { display: inline; stroke: var(--sle-surface); stroke-width: calc(var(--watch-w) + 2.5px); }
+.sle-watch-in, .sle.is-view .sle-unit.is-watch .sle-ring { display: inline; stroke: var(--sle-short-imminent); stroke-width: var(--watch-w); }
+.sle.is-view .sle-unit.is-watch.is-exitplan .sle-ring-out { stroke: var(--sle-short-imminent); stroke-width: calc(var(--watch-w) + 4.5px); }
+.sle.is-view .sle-unit.is-watch.is-exitplan .sle-ring { stroke: var(--sle-ring-exit); stroke-width: 3; }
 .sle-unit-hatch-line { stroke: var(--sle-hatch); stroke-opacity: 0.75; stroke-width: 0.16; }
 .sle.is-view .sle-unit.has-flag .sle-flag, .sle.is-view .sle-unit.is-offline .sle-offline,
 .sle.is-view .sle-unit.is-overlap .sle-corner { display: inline; }
@@ -697,6 +712,14 @@
   overflow: hidden; font-variant-numeric: tabular-nums;
 }
 .sle-pinned-note { color: var(--sle-muted); overflow: hidden; text-overflow: ellipsis; }
+/* 「가상 데이터」 표지 — 무대 오른쪽 아래 모서리(화면 고정 · 누름 통과 — 도면만 잘라 찍어도 남는다)와 범례 첫 줄. */
+.sle-virtual {
+  flex: none; padding: 1px 6px; border: 1.5px solid var(--sle-ui-text); border-radius: 4px;
+  color: var(--sle-ui-text); background: var(--sle-surface); font-size: 0.78rem; line-height: 1.3; white-space: nowrap;
+}
+.sle-virtual[hidden] { display: none; }
+.sle-stage > .sle-virtual { position: absolute; right: 6px; bottom: 5px; pointer-events: none; }
+.sle-legend > .sle-virtual { align-self: flex-start; }
 /* 「필요 단축」 보기는 기준일이 오늘로 고정이다 — 페이더 대신 같은 높이의 고정 줄이 선다(풍선은 JS 가 `data.asOfPinned`).
    보기의 편집 전용 숨김(`.sle.is-view .sle-edit-only`)을 이기려면 같은 `!important` + 더 높은 선택자다. */
 .sle.is-view.is-pinned .sle-fader { display: none !important; }
@@ -916,7 +939,7 @@
 .sle-keys-list b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sle-keys-list span { color: var(--sle-muted); }
 /* 레이아웃 인쇄(층 보기 도구 줄) — 단추를 누르면 단축키 판과 같은 꼴로 단추 아래(몸 안)에 겹쳐 뜨는 작은 설정 판(JS `placePrint`).
-   칸 이름 · 고를 단추만 두고 설명 글은 풍선이다. 인쇄 전용 문서를 싣는 숨은 틀은 투명하고 눌림을 받지 않으며, 크기는 고른 용지다(JS `runPrint`). */
+   칸 이름 · 고를 단추 · 숫자 칸만 두고 설명 글은 풍선이다. 인쇄 전용 문서를 싣는 숨은 틀은 투명하고 눌림을 받지 않으며, 크기는 고른 용지다(JS `runPrint`). */
 .sle-print-toggle svg { width: 13px; height: 13px; flex: none; }
 .sle button.sle-print-toggle[aria-expanded="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
 .sle-print {
@@ -930,7 +953,10 @@
 .sle button.sle-print-close { height: 23px; min-width: 23px; padding: 0 6px; font-size: 14px; }
 .sle-print-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 10px; }
 .sle-print-name { font-weight: 600; white-space: nowrap; }
-.sle-print-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+.sle-print-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.sle input.sle-print-minpt { width: 6.2em; }
+.sle-print-miss { margin-left: 6px; color: var(--sle-accent); font-weight: 600; white-space: nowrap; }
+.sle-print-miss[hidden] { display: none; }
 .sle-print-opts button[aria-checked="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
 .sle-print-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
 .sle-print-frame { position: fixed; right: 0; bottom: 0; border: 0; opacity: 0; pointer-events: none; }

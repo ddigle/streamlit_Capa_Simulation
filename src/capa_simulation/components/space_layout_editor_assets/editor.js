@@ -61,8 +61,11 @@ export default function (component) {
   const LINK_STATS = data.linkStats || {}
   // 층을 열기 전 확인 창 글(`{target}` 자리 — 「C1 3F」). 버려질 층 사용 편집이 있을 때만 오고 epoch 밖이다.
   const OPEN_CONFIRM = typeof data.openConfirm === 'string' ? data.openConfirm : ''
-  // FAB 도구 줄 「설비 찾기」 후보 — 설비명(받은 차례 — 자연 정렬)과 그 층 이름(확인 창 `{target}`). epoch 밖이고 층 범위에는 없다.
-  const FIND = findUnits(FAB ? data.find : null)
+  // 층 보기에도 「설비 찾기」 칸을 세우는가 — 저장 줄이 있는 React 판 주인이 층 보기 data 에 `find` 를 얹은 때만이다(후보를 아직 받지
+  // 못했으면 null 을 얹고 칸은 잠긴 채 선다). 지금 앱은 층 data 에 이 칸이 없어 서지 않는다. 층 배치 편집에는 없다.
+  const FLOOR_FIND = SAVE_ROW && VIEW && !FAB && data.find !== undefined
+  // 도구 줄 「설비 찾기」 후보 — 설비명(받은 차례 — 자연 정렬)과 그 층 이름(확인 창 `{target}`). epoch 밖이다.
+  const FIND = findUnits(FAB || FLOOR_FIND ? data.find : null)
   const palette = data.palette || {}
   // 팔레트(테마)는 바뀐 회차에만 다시 단다 — 같은 값을 다시 달아도 도면 전체의 스타일 계산이 다시 돌 수 있다.
   const paletteKey = JSON.stringify(palette)
@@ -109,6 +112,28 @@ export default function (component) {
   host.classList.toggle('is-pinned', ASOF_PINNED)
   const SHORT_BADGES = ASOF_PINNED && Array.isArray(data.shortBadges) ? data.shortBadges : []
   const SHORT_LAYERS = new Set(['s', 'm', 'l', 'x'])
+  // 색 기준 「설비 상태」 · 「효율 차이」 의 호기 판정(`items[].live` — 파이썬 `_clean_live`) — 면 · 글자색은 `fill` · `ink` 로 온다. 모르는
+  // 부호는 버린다. `layer` 와 따로 둔다 — 겹친 반입 예정 숨김(`coveredBy`)의 예외가 아니다.
+  const LIVE_CODES = new Set(['run', 'idle', 'down', 'pm', 'unknown', 'low2', 'low1', 'mid', 'high1', 'high2', 'none'])
+  const liveOf = (raw) => {
+    if (!raw || typeof raw !== 'object' || !LIVE_CODES.has(raw.code)) return null
+    return {
+      code: raw.code, name: String(raw.name || ''), text: typeof raw.text === 'string' ? raw.text : '', hatch: raw.hatch === true,
+      watch: raw.watch === 'low' || raw.watch === 'high' ? raw.watch : '',
+      lines: (Array.isArray(raw.lines) ? raw.lines : []).filter((line) => Array.isArray(line) && line.length === 2).map(([name, value]) => [String(name), String(value)]),
+    }
+  }
+  // 도면 전체의 판정 머리(`data.live`) — 표지 글(「가상 데이터」, 실제 원천이면 빈 글)과 짧은 줄들. 무대 오른쪽 아래 표지(층 · FAB) ·
+  // 범례 첫 줄 · 풍선 · 인쇄 제목 칸이 이 값 하나를 읽는다.
+  const LIVE = VIEW && data.live && typeof data.live === 'object' ? data.live : null
+  const LIVE_MARK = LIVE && typeof LIVE.mark === 'string' ? LIVE.mark : ''
+  const LIVE_NOTES = LIVE && Array.isArray(LIVE.notes) ? LIVE.notes.filter((note) => typeof note === 'string' && note) : []
+  for (const node of host.querySelectorAll('.sle-stage > .sle-virtual')) {
+    node.hidden = !LIVE_MARK
+    node.textContent = LIVE_MARK
+  }
+  // 새 색 기준을 끈 회차 — 글자색 정지 빗금 무늬(`stopHatch`)를 걷는다. 이 회차에 모든 호기의 면이 바뀌어 기본 무늬로 다시 칠한다.
+  if (!LIVE) for (const node of host.querySelectorAll('pattern[id^="sle-unit-hatch-"]')) node.remove()
   const FADER = VIEW && !FAB && !ASOF_PINNED && Boolean(TODAY && RANGE.min && RANGE.max && RANGE.min <= TODAY && TODAY <= RANGE.max)
   const PINNED = (!VIEW && !FAB) || ASOF_PINNED
   // 키로 옮긴 기준일은 멈춘 뒤 이만큼 지나 한 번 보낸다(누를 때마다 회차를 돌리지 않게).
@@ -222,6 +247,12 @@ export default function (component) {
   const BADGE_SUB_PX = 9.5
   const BADGE_PAD_PX = 5
   const BADGE_GAP_PX = 3
+  // 들여다볼 설비 테의 굵기(화면 px) — 상자 짧은 변의 0.15 배, 2 ~ 4px(좁은 창에서 면을 다 덮지 않게).
+  const WATCH_PX = [2, 4]
+  // 판정 빗금의 선 사이(칸).
+  const LIVE_HATCH_STEP = 1.2
+  // 종이에서 들여다볼 테의 굵기 — 이름이 상자를 거의 채우므로 화면보다 가늘다.
+  const PRINT_WATCH_PX = 2
   // 호기 이름표의 가장 작은 크기(화면 px) — 이보다 작으면 숨긴다(밀집 층, 확대하면 다시 보인다).
   const UNIT_LABEL_MIN_PX = 7
   const fontInk = (item) => (item.fontColor && markColors[item.fontColor] ? `var(--sle-mark-text-${item.fontColor})` : '')
@@ -2348,7 +2379,9 @@ export default function (component) {
   //   (단축 줄 몫을 나눈 크기로 판정해 대수 줄까지 빼던 것 — 2026-11-02 E2E), 그래도 7px 아래면 이름 줄만 남긴다(풍선에
   //   남는다). 비활성 층(`off`)이면 이름 앞에 「⊘」 를 달아 사유 줄이 빠진 좁은 화면에서도 사용 층과 가른다(390px — E2E r1).
   // - 단축 줄이 화면 6px 아래면 그 줄만 숨긴다. 이름 줄이 6px 아래면 부르는 쪽이 숨긴다.
-  function blockTextLayout(main, short, off, lw, lh, upp, em, maxPx = 13) {
+  // - short 가 설비 상태 · 효율 차이의 판정 줄이면(`judged`) 그 줄보다 「미배치 n대」(main 셋째 줄)를 먼저 뺀다 — 판정 줄이 없는 블록은
+  //   판정이 없는 층이라는 뜻이라, 좁아서 빠지면 고장이 없는 층으로 읽힌다.
+  function blockTextLayout(main, short, off, lw, lh, upp, em, maxPx = 13, judged = false) {
     const fit = (rows, count) => Math.min((lh * 0.8) / (count * 1.3), (lw * 0.9) / Math.max(...rows.map(em), 1), maxPx * upp)
     const widthFit = (rows) => (lw * 0.9) / Math.max(...rows.map(em), 1)
     const splitTwo = (text) => {
@@ -2367,13 +2400,17 @@ export default function (component) {
       const shortSize = shortRows.length ? Math.min(size, widthFit(shortRows)) : 0
       return { head, shortRows, size, shortSize }
     }
-    let pick = lay(main, [])
-    if (short) {
-      const one = lay(main, [short])
+    const layShort = (head) => {
+      const one = lay(head, [short])
       const two = splitTwo(short)
-      const split = two ? lay(main, two) : null
+      const split = two ? lay(head, two) : null
       const better = split && split.shortSize > one.shortSize * 1.15 && split.size >= one.size * 0.9 && split.size / upp >= 7
-      pick = better && one.shortSize < one.size * 0.75 ? split : one
+      return better && one.shortSize < one.size * 0.75 ? split : one
+    }
+    let pick = short ? layShort(main) : lay(main, [])
+    if (short && judged && main.length > 2 && pick.size / upp < 7) {
+      const less = layShort(main.slice(0, 2))
+      if (less.size / upp >= 7) pick = less
     }
     if (main.length > 1 && pick.size / upp < 7 && pick.shortRows.length) {
       const bare = lay(main, [])
@@ -2548,6 +2585,161 @@ export default function (component) {
       late.textContent = ' 지연'
       node.append(late)
     }
+  }
+
+  // <live-text>
+  // 상태 · 차이 글자의 자리(화면 px — 상자 왼쪽 위가 0). 이름표가 서 있으면(name > 0) 이름은 그 자리 그대로이고 글자는 이름 아래
+  // 띠에, 이름이 숨은 배율에서는 상자 가운데다. 가운데 글자가 위 모서리 표식(「!」 오른쪽 · 비가동 왼쪽)에 닿으면 옆으로 비킨 자리와
+  // 표식 아래 띠 가운데 글자가 더 커지는 쪽을 쓴다. 겹친 호기는 오른쪽 위에 변 corner 의 삼각이 서고 「!」 가 그만큼 왼쪽으로 온다
+  // (`positionUnitMarks`) — 그때는 삼각의 빗변에도 닿지 않는 자리만 쓴다. 7px 아래면 null(면 · 범례 · 풍선이 말한다).
+  const LIVE_MIN_PX = 7
+  const LIVE_MAX_PX = 12
+  function liveSpot({ w, h, em, name, flag, offline, corner, rim, cap }) {
+    const r = Math.min(7, w * 0.3, h * 0.3)
+    const mark = r < 3 ? 0 : r * 2 + 1.5
+    const left = offline ? mark : 0
+    const right = flag ? mark + corner : 0
+    const fit = (x0, x1, y0, y1) => ({
+      px: Math.min((x1 - x0 - 3) / Math.max(em, 0.5), (y1 - y0) * 0.86, h * 0.46, cap, LIVE_MAX_PX), x: (x0 + x1) / 2, y: (y0 + y1) / 2,
+    })
+    // 글자의 오른쪽 위 끝이 삼각 밖인가(빗변은 왼쪽 위 → 오른쪽 아래, 1 은 삼각의 테).
+    const clear = (s) => !corner || s.x + (s.px * em) / 2 + 1 - (w - corner) <= s.y - s.px * 0.39
+    const spots = name > 0
+      ? [fit(rim, w - rim, h / 2 + name * 0.6, h - rim)]
+      : [
+        fit(rim + left, w - rim - right, rim, h - rim),
+        ...(corner && !flag ? [fit(rim + left, w - rim - corner, rim, h - rim)] : []),
+        ...(left || right || corner ? [fit(rim, w - rim, Math.max(left || flag ? mark : 0, corner, rim), h - rim)] : []),
+      ]
+    const best = spots.filter(clear).reduce((a, b) => (!a || b.px > a.px + 0.25 ? b : a), null)
+    return best && best.px >= LIVE_MIN_PX ? best : null
+  }
+  // 값을 다 믿을 수 없는 상자(상태 모름 · 판정 안 함 · 모델 섞어 견줌)의 빗금 길 — 상자 안에서 자른 선들의 `d`(칸 단위). 정지 중
+  // 빗금(`#sle-unit-hatch`)과 반대로 왼쪽 위에서 오른쪽 아래로 기운다. 가운데 선은 비워 글자(「?」)가 선 위에 서지 않는다.
+  function liveHatch(x0, top0, w0, h0, step) {
+    // 선 굵기만큼 안으로 들인다 — 크게 키웠을 때 선 끝이 상자 밖으로 나오지 않는다.
+    const inset = step * 0.1
+    const [x, top, w, h] = [x0 + inset, top0 + inset, w0 - inset * 2, h0 - inset * 2]
+    const gap = step * Math.SQRT2
+    const mid = x + w / 2 - (top + h / 2)
+    const half = Math.floor((w + h) / 2 / gap + 0.5)
+    const out = []
+    for (let k = -half; k < half; k += 1) {
+      const c = mid + (k + 0.5) * gap
+      const a = Math.max(x, top + c)
+      const b = Math.min(x + w, top + h + c)
+      if (b - a > 0.05) out.push(`M${a.toFixed(3)} ${(a - c).toFixed(3)}L${b.toFixed(3)} ${(b - c).toFixed(3)}`)
+    }
+    return out.join('')
+  }
+  // </live-text>
+
+  // 정지 빗금 무늬 — 새 색 기준의 면 위에서는 그 상자 글자색 선이다(기본 선 색은 짙은 면에 묻힌다). 글자색이 검정 · 흰색뿐이라
+  // 무늬도 둘까지이고 처음 쓸 때 짓는다. root 는 무늬를 둘 도면(인쇄는 떠 낸 사본)이다.
+  function stopHatch(ink, root = svg) {
+    const id = `sle-unit-hatch-${ink.slice(1).toLowerCase()}`
+    if (!root.querySelector(`#${id}`)) {
+      const pattern = root.querySelector('#sle-unit-hatch').cloneNode(true)
+      pattern.id = id
+      pattern.firstElementChild.style.stroke = ink
+      root.querySelector('defs').append(pattern)
+    }
+    return `url(#${id})`
+  }
+  // 들여다볼 테의 위 겹 — 붙어 선 이웃은 나중에 그린 상자가 바깥 테를 덮어 두 변만 남는다. 테만 호기 겹 바로 위에 한 벌 더 두어
+  // 네 변이 다 선다(호기의 차례는 Tab · 겹친 호기의 누름이 기대어 있어 옮기지 않는다). 겹도 테도 있을 때만 DOM 에 있다. 필터로
+  // 흐린 호기는 위 겹의 테를 숨기고 제 상자의 흐린 테만 남긴다(CSS).
+  function raiseWatch(group, on, ring, around) {
+    const held = group.__watchRing
+    if (!on) {
+      if (!held) return
+      const box = held.parentNode
+      held.remove()
+      group.__watchRing = null
+      if (box && !box.childElementCount) box.remove()
+      return
+    }
+    const rings = held || el('g', { class: 'sle-watch' })
+    if (!held) {
+      group.__watchRing = rings
+      rings.append(el('rect', { class: 'sle-watch-out', rx: 0.4 }), el('rect', { class: 'sle-watch-in', rx: 0.4 }))
+      // 겹은 늘 호기 겹 바로 뒤다 — 테마다 도면 전체를 뒤지지 않는다.
+      let box = layer.nextElementSibling
+      if (!box || !box.classList.contains('sle-watches')) {
+        box = el('g', { class: 'sle-watches', 'aria-hidden': 'true' })
+        layer.after(box)
+      }
+      box.append(rings)
+    }
+    rings.style.setProperty('--watch-w', `${ring.toFixed(2)}px`)
+    rings.classList.toggle('is-filter-out', group.classList.contains('is-filter-out'))
+    for (const node of rings.children) around(node)
+  }
+  // 판정(`item.live`)의 글자 · 빗금 · 들여다볼 테 굵기를 이 상자에 맞춘다. 부품은 빗금 · 글 · 들여다볼 테가 있는 호기에만 그때 만들고
+  // 그 판정이 걷히면 부품째 걷는다 — 다른 색 기준의 도면은 DOM 이 그대로다. 글자 · 빗금 색은 면의 글자색이고, 빗금 위 글자는 면 색
+  // 테를 둘러 선과 떼어 놓는다. 배율은 부르는 쪽이 재어 준다(`measure`) — 호기마다 다시 재면 그때마다 화면 배치를 새로 셈하게 된다.
+  function syncLive(group, item, measure) {
+    const parts = group.__parts
+    const live = item.live
+    const marked = Boolean(live && (live.hatch || live.text || live.watch))
+    if (!parts || (!marked && !parts.liveText)) return
+    const upp = measure()
+    if (!parts.liveText) {
+      parts.liveHatch = el('path', { class: 'sle-live-hatch' })
+      parts.liveText = el('text', { class: 'sle-live-text' })
+      parts.hatch.before(parts.liveHatch)
+      parts.arrival.after(parts.liveText)
+    }
+    const top = svgTop(item)
+    const hatch = Boolean(live && live.hatch)
+    parts.liveHatch.style.display = hatch ? '' : 'none'
+    group.classList.toggle('is-hatched', hatch)
+    if (hatch) {
+      group.style.setProperty('--live-fill', item.fill)
+      parts.liveHatch.setAttribute('d', liveHatch(item.x, top, item.w, item.h, LIVE_HATCH_STEP))
+      parts.liveHatch.style.stroke = item.ink
+    }
+    const watch = group.classList.contains('is-watch')
+    const ring = Math.min(WATCH_PX[1], Math.max(WATCH_PX[0], (Math.min(item.w, item.h) / upp) * 0.15))
+    if (watch) group.style.setProperty('--watch-w', `${ring.toFixed(2)}px`)
+    else group.style.removeProperty('--watch-w')
+    const exit = group.classList.contains('is-exitplan')
+    // 테는 상자 바깥에 두른다 — 이름이 상자 폭을 거의 채워 안쪽에 두르면 첫 글자 · 끝 글자가 가린다. 노랑 테와 겹치면 가장자리 그대로.
+    const grow = watch && !exit ? (ring / 2) * upp : 0
+    const around = (node, gap) => setBox(node, item.x - gap, top - gap, item.w + gap * 2, item.h + gap * 2)
+    for (const node of [parts.ringOut, parts.ring]) around(node, grow)
+    raiseWatch(group, watch && !exit && group.__visible !== false, ring, (node) => around(node, grow))
+    // 고른 호기 후광 · 초점 테 · 필터 테는 굵은 테 밖으로 그만큼 더 띄운다(노랑 테를 감싼 꼴은 가장자리 밖이 그 굵기의 절반이다).
+    group.__watchOut = watch ? (exit ? ring / 2 + 2.25 : ring) * upp : 0
+    around(parts.halo, HALO_GAP_PX * upp + group.__watchOut)
+    const focusRing = group.querySelector('.sle-focus-ring')
+    if (focusRing) around(focusRing, FOCUS_GAP_PX * upp + group.__watchOut)
+    const filterRing = group.querySelector('.sle-filter-ring')
+    if (filterRing) around(filterRing, FILTER_GAP_PX * upp + group.__watchOut)
+    if (!marked) {
+      // 빗금 · 글 · 테가 모두 걷힌 호기 — 테 · 후광 틈을 되돌린 뒤 부품을 치운다.
+      parts.liveHatch.remove()
+      parts.liveText.remove()
+      delete parts.liveHatch
+      delete parts.liveText
+      group.style.removeProperty('--live-fill')
+      return
+    }
+    const label = group.querySelector('.sle-label')
+    const spot = live && live.text ? liveSpot({
+      w: item.w / upp, h: item.h / upp, em: labelEm(live.text) * 1.06,
+      name: label.style.display === 'none' ? 0 : Number(label.getAttribute('font-size')) / upp,
+      flag: group.classList.contains('has-flag'), offline: group.classList.contains('is-offline'),
+      corner: group.classList.contains('is-overlap') ? Math.min(CORNER_PX, (item.w / upp) * 0.4, (item.h / upp) * 0.4) : 0,
+      rim: exit ? (watch ? ring / 2 + 2.25 : 2.5) : watch ? 1.25 : 0, cap: 14 * textScale(1 / upp),
+    }) : null
+    parts.liveText.style.display = spot ? '' : 'none'
+    if (!spot) return
+    if (parts.liveText.textContent !== live.text) parts.liveText.textContent = live.text
+    parts.liveText.setAttribute('x', item.x + spot.x * upp)
+    parts.liveText.setAttribute('y', top + spot.y * upp)
+    parts.liveText.setAttribute('font-size', spot.px * upp)
+    parts.liveText.style.fill = item.ink
   }
 
   // ---------------------------------------------------------------- 공식과 견주기(층 상세 보기, 순수 함수)
@@ -3289,6 +3481,8 @@ export default function (component) {
   // 정지만 적힌 「정지 예정」이면 도면 이탈 날짜를 이름에 붙이고, 「정지」·「보관 설비」·「운영 비가동」이면
   // 정지 중·보관·운영 비가동 낱말을 뺀다. 상태 이름은 파이썬이 쥔 기준일(S.dataAsOf)의 것이다 — 페이더로 다른 날을
   // 보는 동안에는 이름 뒤에 「(그날 기준)」을 달고 이름으로 낱말을 빼지 않는다(판정 낱말은 지금 칠한 날의 것).
+  // 판정 한 마디 — 「고장(가상 데이터)」 · 「−14% · 들여다볼 설비(가상 데이터)」(앞의 글은 서버가 다 짓는다). 자세한 줄(`live.lines`)은 풍선에만 선다.
+  const liveWords = (live) => `${live.name}${LIVE_MARK ? `(${LIVE_MARK})` : ''}`
   function unitWords(item) {
     const named = item.stage || ''
     if (!VIEW) return { stage: named, words: '' }
@@ -3296,7 +3490,7 @@ export default function (component) {
     const stage = current ? named : ''
     const st = unitState(item, S.asOf)
     const exitNamed = st.exitPlan && (stage === '반출/이설 예정' || (stage === '정지 예정' && !item.stopOn))
-    const words = []
+    const words = item.live ? [liveWords(item.live)] : []
     if (!st.real) words.push('반입 전(실물 없음)', arrivalTipWords(item.arrivalPlan, item.arrivalDelayed))
     if (st.exitPlan && !exitNamed) words.push(`반출/이설 예정 ${item.exitOn}`)
     if (st.stopped && stage !== '정지') words.push('정지 중')
@@ -3405,12 +3599,13 @@ export default function (component) {
     // 켠 동안은 단축 줄(`stats.short` — 비활성 층에는 오지 않는다)이 붙는다.
     if (blockOff(item)) return [blockHead(item), '비활성', blockOff(item), stats.placed, stats.unplaced, stats.layout].filter(Boolean).join(' · ')
     const parts = [blockHead(item), stats.placed, stats.unplaced, stats.occupancy, stats.short, stats.layout].filter(Boolean)
+      .map((part) => (part === stats.short && LIVE_MARK ? `${part}(${LIVE_MARK})` : part))
     return parts.join(' · ') + (opensFloor(item) ? ' · 누르면 열기' : '')
   }
   const hasSize = (item) => Number.isFinite(item.w) && item.w > 0 && Number.isFinite(item.h) && item.h > 0
   const unitTip = (item) => {
     const { stage, words } = unitWords(item)
-    return `${item.label} · ${stage}${words ? ` · ${words}` : ''}${item.detail ? ` · ${item.detail}` : ''}${item.group ? ` · Main 설비 ${item.group}` : ''}${item.arrived ? ' · 다른 층에서 옴' : ''}`
+    return `${item.label} · ${stage}${words ? ` · ${words}` : ''}${item.detail ? ` · ${item.detail}` : ''}${item.group ? ` · Main 설비 ${item.group}` : ''}${item.arrived ? ' · 다른 층에서 옴' : ''}${item.live ? item.live.lines.filter(([, value]) => value !== item.live.name).map(([name, value]) => `\n${name} ${value}`).join('') : ''}`
   }
   const sameGeometry = (a, b) => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
   const sameNumber = (p, q) => p === q || (Number.isNaN(p) && Number.isNaN(q))
@@ -3997,6 +4192,9 @@ export default function (component) {
 }
 .sle-toolbar.has-lead.is-hfit2:not(.is-fit6) > .sle-find { min-width: 100px; }
 .sle-toolbar.has-lead.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }
+.sle-toolbar.has-floor-find:not(.is-hfit2) > .sle-pick { min-width: 120px; }
+.sle-toolbar.has-floor-find.is-hfit2:not(.is-fit6) > .sle-find { flex-basis: 120px; min-width: 100px; }
+.sle-toolbar.has-floor-find.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }
 `
   if (EVEN_GAP || SELECT_PANE || DISTANCE || SAVE_ROW) adoptReformCss()
   function adoptReformCss() {
@@ -4289,7 +4487,7 @@ export default function (component) {
   function positionHandles(group, item, top) {
     const ring = group.querySelector('.sle-focus-ring')
     if (ring) {
-      const gap = FOCUS_GAP_PX * unitsPerPx()
+      const gap = FOCUS_GAP_PX * unitsPerPx() + (group.__watchOut || 0)
       setBox(ring, item.x - gap, top - gap, item.w + gap * 2, item.h + gap * 2)
     }
     // 손잡이는 화면 px 로 크기를 정해 작은 호기에서도 잡힌다. 모서리·변의 가운데에 걸친다.
@@ -4344,6 +4542,7 @@ export default function (component) {
         const gap = FILTER_GAP_PX * upp
         setBox(ring, item.x - gap, top - gap, item.w + gap * 2, item.h + gap * 2)
       }
+      syncLive(group, item, () => upp)
     } else {
       drawMark(group, item, top)
     }
@@ -4597,7 +4796,7 @@ export default function (component) {
       const { main, short } = blockLines(item)
       const rows = item.fontSize
         ? [...main, ...(short ? [short] : [])].map((value, k) => ({ text: value, size: fs, role: k === 0 ? 'head' : (k < main.length ? 'sub' : 'short') }))
-        : blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts)
+        : blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts, Boolean(LIVE))
       const total = rows.reduce((sum, row) => sum + row.size * 1.3, 0)
       let y = lh / 2 - total / 2
       for (const row of rows) {
@@ -4731,6 +4930,8 @@ export default function (component) {
     // (<title>)이다. 보기에서 기준일에 숨은 상자(visibility)는 초점도 받지 않는다.
     group.setAttribute('tabindex', '0')
     group.setAttribute('role', 'button')
+    // 상자는 회차를 넘어 남는다 — 지금 회차의 함수를 부른다(그 회차의 표지 · 기준일로 쓰게).
+    if (VIEW) group.onfocus = () => S.freshenTip(group)
     appendHandles(group)
     paintUnit(group, item)
     position(group, item)
@@ -4743,13 +4944,14 @@ export default function (component) {
   // 면·글자 색과 보기 화면의 의미 class 를 기준일로 다시 정한다. 의미 class 는 보기 화면에만 단다 — 편집 화면은
   // 채우기만 같은 규칙이고 테·덧표시를 그리지 않는다. 테는 실물 없음(is-pre)이 반출/이설 예정(is-exitplan)을 이긴다.
   // 판정·색을 한 글자 부호로 모아 지난 칠과 같으면 DOM 을 건드리지 않는다 — 페이더를 끄는 프레임마다 모든 호기를
-  // 부르지만 실제로 바뀐 상자만 고친다.
+  // 부르지만 실제로 바뀐 상자만 고친다. 판정 부품(`syncLive`)은 여기서 만지지 않는다 — 바로 뒤의 `position` 이나 `paintUnits` 가
+  // 맞춘다(화면 배율을 호기마다 재지 않게).
   function paintUnit(group, item) {
     const st = unitState(item, S.asOf)
     const look = unitColors(item, st)
     // 층 상세 보기에서 그날 보이는 호기와 겹친 반입 예정 호기는 숨긴다(`coveredBy`). 숨긴 호기의 몫은 요약 줄에 센다.
     const covered = VIEW && !FAB && coveredAt(item, st)
-    const code = `${look.fill}|${look.ink}|${+st.visible}${+st.real}${+st.exitPlan}${+st.stopped}${+st.flag}${+st.offline}${+covered}|${item.layer || ''}${+Boolean(item.dim)}|${item.arrivalPlan || ''}${+Boolean(item.arrivalDelayed)}`
+    const code = `${look.fill}|${look.ink}|${+st.visible}${+st.real}${+st.exitPlan}${+st.stopped}${+st.flag}${+st.offline}${+covered}|${item.layer || ''}${+Boolean(item.dim)}|${item.arrivalPlan || ''}${+Boolean(item.arrivalDelayed)}|${LIVE ? 'L' : ''}${item.live ? `${item.live.code}${+item.live.hatch}${item.live.watch}${item.live.text}` : ''}`
     group.__visible = st.visible && !covered
     if (covered) S.covered.set(item.id, item.share)
     else S.covered.delete(item.id)
@@ -4763,11 +4965,13 @@ export default function (component) {
     group.classList.toggle('is-pre', !st.real)
     group.classList.toggle('is-exitplan', st.real && st.exitPlan)
     group.classList.toggle('is-stopped', st.stopped)
+    group.__parts.hatch.setAttribute('fill', LIVE && st.stopped ? stopHatch(look.ink) : 'url(#sle-unit-hatch)')
     group.classList.toggle('has-flag', st.flag)
     group.classList.toggle('is-offline', st.offline)
     // 「필요 단축」 — 표시된 호기·흐릴 호기(파이썬이 정해 보낸다 — 공정 칩 논리는 JS 에 없다).
     group.classList.toggle('is-layer', Boolean(item.layer))
     group.classList.toggle('is-dim', Boolean(item.dim))
+    group.classList.toggle('is-watch', st.real && Boolean(item.live && item.live.watch))
     syncArrival(group, item)
   }
 
@@ -4994,6 +5198,7 @@ export default function (component) {
     zonesLayer.replaceChildren()
     marksLayer.replaceChildren()
     zoneTagsLayer.replaceChildren()
+    svg.querySelector('.sle-watches')?.remove()
     trayList.replaceChildren()
     leavingList.replaceChildren()
     S.groups = new Map()
@@ -5095,6 +5300,9 @@ export default function (component) {
   // 크기(`position`)는 건드리지 않는다. 숨김이 바뀐 때만 겹침을 다시 센다.
   function paintUnits(ids) {
     const flipped = []
+    // 배율은 판정 부품을 맞출 호기가 있을 때 한 번만 잰다.
+    let upp = 0
+    const measure = () => upp || (upp = unitsPerPx())
     // 반입 일정을 쓰는 동안 묶음 모듈의 칠(반입 전 · 후 · 반입 일정)이 바뀌면 묶음 날짜 자리(한 번 · 모듈마다)도 다시 정한다.
     let arrivalTurned = false
     const paintOne = (id) => {
@@ -5104,6 +5312,7 @@ export default function (component) {
       const was = group.__visible
       const wasCode = group.__paint
       paintUnit(group, item)
+      if (wasCode !== group.__paint) syncLive(group, item, measure)
       if (was !== group.__visible) flipped.push(id)
       else if (ARRIVAL_ON && item.group && wasCode !== group.__paint) arrivalTurned = true
     }
@@ -5135,7 +5344,7 @@ export default function (component) {
     paintUnits(previous && S.events ? changedBetween(previous, S.asOf) : null)
   }
 
-  // 풍선 글은 올려 둘 때 쓴다 — 페이더를 끄는 프레임마다 1천여 호기의 풍선을 다시 쓰지 않는다. 칠한 날·파이썬의 날이
+  // 풍선 글은 올려 둘 때와 키보드 초점이 올 때(이 글이 화면 읽기 이름이다) 쓴다 — 페이더를 끄는 프레임마다 1천여 호기의 풍선을 다시 쓰지 않는다. 칠한 날·파이썬의 날이
   // 그대로이고 받은 값이 바뀌지 않았으면 그대로 둔다.
   function freshenTip(group) {
     const stamp = `${S.asOf}|${S.dataAsOf}`
@@ -5146,6 +5355,7 @@ export default function (component) {
     group.__tipAt = stamp
     tip.textContent = unitTip(item)
   }
+  S.freshenTip = freshenTip
 
   // 같은 epoch 회차에 받은 호기 값이 쥔 값과 같은가 — 단계·공정 글자·이름표·면·글자·경계 날짜·설비지분을 견준다.
   const sameSpans = (a, b) => a.length === b.length && a.every((span, k) => span[0] === b[k][0] && span[1] === b[k][1])
@@ -5153,6 +5363,7 @@ export default function (component) {
     && o.fill === n.fill && o.ink === n.ink && Boolean(o.storage) === Boolean(n.storage) && Boolean(o.flag) === Boolean(n.flag)
     && o.realFrom === n.realFrom && o.exitOn === n.exitOn && o.stopOn === n.stopOn && o.share === n.share
     && (o.layer || '') === (n.layer || '') && Boolean(o.dim) === Boolean(n.dim)
+    && JSON.stringify(o.live || null) === JSON.stringify(n.live || null)
     && (o.arrivalPlan || null) === (n.arrivalPlan || null) && Boolean(o.arrivalDelayed) === Boolean(n.arrivalDelayed)
     && sameSpans(o.delays || [], n.delays || []) && sameSpans(o.offline || [], n.offline || [])
 
@@ -5471,15 +5682,19 @@ export default function (component) {
         for (const id of flipped) for (const other of pairs.get(id) || []) near.add(other)
         targets = near
       }
+      let upp = 0
+      const measure = () => upp || (upp = unitsPerPx())
       for (const id of targets) {
         const group = S.groups.get(id)
         if (!group) continue
         const hit = shown(id) && (pairs.get(id) || []).some(shown)
         if (group.classList.contains('is-overlap') === hit) continue
         group.classList.toggle('is-overlap', hit)
-        // 「!」는 겹침 삼각 옆으로 비킨다.
+        // 「!」는 겹침 삼각 옆으로 비킨다. 판정 글은 그 「!」 를 다시 비키고, 되돌아온 테 · 후광은 다시 바깥으로 민다.
         const item = S.items.get(id)
-        if (item && isUnit(item)) positionUnitMarks(group, item, svgTop(item))
+        if (!item || !isUnit(item)) continue
+        positionUnitMarks(group, item, svgTop(item))
+        syncLive(group, item, measure)
       }
       S.overlapPairs = 0
       S.blocked = 0
@@ -6184,13 +6399,15 @@ export default function (component) {
       const chosen = selectedItems()
       // 호기 정보 줄은 마지막에 누른 것 하나(여러 대를 골라도 — 필요 단축 칸에 알린 것과 같다).
       const primary = S.selected && S.selection.has(S.selected) ? S.items.get(S.selected) : null
-      pickBox.textContent = primary ? pickText(primary) : ''
+      // 글이 같으면 다시 쓰지 않는다 — 알림 칸(aria-live)이라, 저절로 다시 묻는 색 기준의 회차마다 같은 글을 또 읽지 않게.
+      setText(pickBox, primary ? pickText(primary) : '')
       // 한 줄에서 잘리면 전체 문구는 풍선으로, 비었으면 안내 풍선(`pickTip`).
-      pickBox.title = pickBox.textContent || pickTip
+      setAttr(pickBox, 'title', pickBox.textContent || pickTip)
       lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))
       // 레이아웃 인쇄 판이 열려 있으면 「고른 곳」 잠금 · 쪽 수를 고른 것에 맞춘다(판 구획이 실행마다 다시 건다).
       if (S.printSync) S.printSync()
       renderSheet()
+      reportChosen()
       return
     }
     const chosen = selectedItems()
@@ -6283,6 +6500,18 @@ export default function (component) {
     if (S.hostEditsSign === sign) return
     S.hostEditsSign = sign
     setStateValue('edits', edits)
+  }
+  // 저장 줄 깃발(층 보기) — 지금 고른 호기 하나(여럿이면 마지막에 누른 것 — 호기 정보 줄과 같다)를 상태 값 `chosen` 으로 화면에 알린다.
+  // 화면은 「3D 보기」 를 켤 때 그 설비로 데려간다(서버로 보내지 않는다 — 필요 단축 칸의 `pick` 과 따로다). 고른 호기가 없으면(도면 요소 ·
+  // 빈 곳 · Esc) id 는 null 이고, 그린 epoch 와 함께 바뀐 때만 보낸다.
+  function reportChosen() {
+    if (!SAVE_ROW || !VIEW || FAB) return
+    const item = S.selected && S.selection.has(S.selected) ? S.items.get(S.selected) : null
+    const chosen = { epoch: S.epoch, id: item && isUnit(item) ? item.id : null }
+    const sign = JSON.stringify(chosen)
+    if (S.hostChosenSign === sign) return
+    S.hostChosenSign = sign
+    setStateValue('chosen', chosen)
   }
 
   // 이름 칸(호기 `이름`·요소 `이름`)에 적던 글자는 그 칸에 들어갈 때 고른 대상의 것이다. 고르는 것이 바뀌기 전에 칸을
@@ -7463,7 +7692,7 @@ export default function (component) {
     fill: hexOr(raw.fill), ink: hexOr(raw.ink), storage: Boolean(raw.storage), flag: Boolean(raw.flag),
     realFrom: dayOr(raw.realFrom), exitOn: dayOr(raw.exitOn), stopOn: dayOr(raw.stopOn),
     delays: spansOf(raw.delays), offline: spansOf(raw.offline), share: shareOf(raw.share),
-    layer: SHORT_LAYERS.has(raw.layer) ? raw.layer : '', dim: raw.dim === true,
+    layer: SHORT_LAYERS.has(raw.layer) ? raw.layer : '', dim: raw.dim === true, live: liveOf(raw.live),
     arrivalPlan: dayOr(raw.arrivalPlan), arrivalDelayed: raw.arrivalDelayed === true,
   })
   const readUnit = (raw) => ({
@@ -8899,7 +9128,7 @@ export default function (component) {
   function drawLegend() {
     const legend = data.legend && Array.isArray(data.legend.entries) ? data.legend : null
     legendSection.hidden = !legend
-    const key = legend ? JSON.stringify(legend) : ''
+    const key = legend ? JSON.stringify([legend, LIVE_MARK, LIVE_NOTES]) : ''
     if (S.legendKey === key) return
     S.legendKey = key
     if (!legend) { legendBox.replaceChildren(); return }
@@ -8915,6 +9144,18 @@ export default function (component) {
       row.append(swatch, text)
       return row
     })
+    if (LIVE_MARK) {
+      const mark = document.createElement('b')
+      mark.className = 'sle-virtual'
+      mark.textContent = LIVE_MARK
+      nodes.unshift(mark)
+    }
+    for (const note of LIVE_NOTES) {
+      const line = document.createElement('div')
+      line.className = 'sle-legend-asof'
+      line.textContent = note
+      nodes.push(line)
+    }
     if (legend.asOf) {
       const day = document.createElement('div')
       day.className = 'sle-legend-asof'
@@ -8986,10 +9227,10 @@ export default function (component) {
   }
 
   // ---------------------------------------------------------------- 레이아웃 인쇄(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청)
-  // 단추를 누르면 작은 설정 판(용지 · 최소 글자 · 여백 · 범위 — 설명 글 없이 풍선만)이 뜨고, 「인쇄」 를 누르면 이 층 도면만 종이
+  // 단추를 누르면 작은 설정 판(용지 · 장수 · 최소 글자 · 여백 · 범위 — 설명 글 없이 풍선만)이 뜨고, 「인쇄」 를 누르면 이 층 도면만 종이
   // 크기로 다시 그린 인쇄 전용 문서(숨은 iframe — 그 문서만의 `@page` 용지 · 여백 0, 앱 전역 인쇄 여백과 부딪히지 않는다)를 브라우저
   // 인쇄 창으로 보낸다. 화면을 찍지 않는다 — 이름(설비명 · 기둥 · 영역 · 요소 이름표)은 도면 재료(`S.items`)에서 다시 쓰고, 모듈로
-  // 나뉜 설비는 Main 설비 하나로 모으며, 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 ·
+  // 나뉜 설비는 Main 설비 하나로 모으며, 고른 장수로 나누기 · 1칸 mm · 이름 꼴 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 ·
   // 요소 모양은 지금 화면 SVG 를 떠서 쓰되(그리기를 두 벌 두지 않는다) 화면 전용 꾸밈과 글자를 걷고, 색은 파이썬이 실은 밝은
   // 팔레트(`data.print`)로 바꾼다 — 어두운 테마여도 늘 밝다. 서식은 편집기 서식(그림자 뿌리의 것)을 그대로 옮긴다. 판 열림은 보기
   // 상태라 보내지 않고, 고른 값은 이 브라우저에만 기억한다(`PRINT_STORE_KEY`). 빠진 설비명 · 인쇄 실패는 `printNote` 를 한 번 보내
@@ -8999,6 +9240,8 @@ export default function (component) {
   const printToggle = q('.sle-print-toggle')
   const printPanel = q('.sle-print')
   const printGo = q('.sle-print-go')
+  const printMinInput = q('.sle-print-minpt')
+  const printMiss = q('.sle-print-miss')
   const printOpen = () => !printPanel.hidden
   if (!S.printChoice) {
     let stored = null
@@ -9079,7 +9322,8 @@ export default function (component) {
   // `printTitleCells` 가 짓는다(여기서는 값만 모은다).
   function printTitle() {
     const entries = data.legend && Array.isArray(data.legend.entries) ? data.legend.entries : []
-    const values = { asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption) }
+    const values = { asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption),
+      live: { mark: LIVE_MARK, notes: LIVE_NOTES } }
     return { words: PRINT && PRINT.words, entries, values }
   }
   // 쪽 하나의 제목 칸 칸 — 짜기가 정한 1칸 · 쪽 · 뗀 앞글자를 끼운다.
@@ -9091,7 +9335,28 @@ export default function (component) {
   function printPlanFor(choice, material, em) {
     const view = printView(choice.scope)
     if (!view || !(view.w > 0) || !(view.h > 0)) return null
-    return printPlan({ ...material, view, settings: choice, title: printTitle(), em })
+    return printPlan({ ...material, view, settings: choice, title: printTitle(), em, live: printLiveOf })
+  }
+  // 반출/이설 예정 · 들여다볼 테가 종이에서 상자 안으로 들어온 몫(px — 테는 화면 px 굵기 그대로 찍힌다, `editor.css`). 반출/이설 예정 테는
+  // 상자 변에 서고(들여다볼 테와 겹치면 더 굵다), 들여다볼 테는 굵기 절반만큼 상자 밖으로 넓힌 자리에 서되 바탕색 한 겹(굵기 + 2.5px)이
+  // 그만큼 안으로 들어온다.
+  function printRimPx(exit, watch) {
+    if (exit) return watch ? PRINT_WATCH_PX / 2 + 2.25 : 2.5
+    return watch ? (PRINT_WATCH_PX + 2.5) / 2 - PRINT_WATCH_PX / 2 : 0
+  }
+  // 판정 글 재료(짜기 `printPlan` 의 live) — 종이에 그릴 설비 unit(`printObjects` 의 것)의 상태 · 차이 글과 테가 상자 안으로 들어온
+  // 몫(mm). 그리기(`printDrawing`)와 같은 판정이다: 묶음(ids)은 판정이 있는 첫 모듈(`faceOf`)의 글 · 들여다볼 테와 짜기가 정한 꼴
+  // (look — 반입 전이면 들여다볼 테 없음), 낱 설비는 화면 상자의 class 다. 새 색 기준이 아니거나 글이 없으면 null.
+  function printLiveOf(unit) {
+    if (!LIVE) return null
+    const face = (unit.ids && unit.ids.map((id) => S.items.get(id)).find((one) => one && one.live)) || S.items.get(unit.id)
+    const text = face && face.live && face.live.text
+    if (!text) return null
+    const looks = (unit.ids ? unit.look : unit.looks) || []
+    const on = unit.ids ? null : S.groups.get(unit.id)?.classList
+    const exit = on ? on.contains('is-exitplan') : looks.includes('is-exitplan')
+    const watch = on ? on.contains('is-watch') : Boolean(face.live.watch) && !looks.includes('is-pre')
+    return { text: String(text), rim: (printRimPx(exit, watch) * 25.4) / 96 }
   }
   // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. 선 자리가 찍을 범위 밖으로
   // 나가면(도면 끝 「출입문」 — 여백 0 이면 종이 밖) 기둥 이름처럼 안으로 민다(순수 셈 `printCaptionInside`, 글 폭은 굵은 글 — `.sle-mark-text`
@@ -9159,7 +9424,7 @@ export default function (component) {
     return parts.join('\n')
   }
   // 범례 견본(제목 칸 SVG, mm) — 화면 범례(테 · 빗금 · 비가동 · 「!」)와 같은 뜻의 모양을 밝은 팔레트 색으로.
-  function printSwatch(look, fill, x, y, size, pal, recolor) {
+  function printSwatch({ look, fill, hatch }, x, y, size, pal, recolor) {
     const s = size
     const top = y - s / 2
     const nodes = []
@@ -9184,7 +9449,12 @@ export default function (component) {
     } else if (look === 'dim') {
       // 「흐림 = 단축 없음」 — 도면의 흐린 호기(`is-dim`)와 같은 비침.
       nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06, opacity: pal['short-dim-opacity'] }))
-    } else nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
+    } else if (look === 'watch') nodes.push(box({ fill: 'none', stroke: pal['short-imminent'], 'stroke-width': s * 0.26 }))
+    else {
+      nodes.push(box({ fill: printRecolor(fill, recolor) || pal['unit-default-fill'], stroke: pal.frame, 'stroke-width': s * 0.06 }))
+      // 판정 빗금 견본 — 도면과 같은 쪽으로 기운 선(화면 범례의 `hatch` 칸).
+      if (hatch) nodes.push(el('path', { d: liveHatch(x, top, s * 1.3, s, s * 0.32), fill: 'none', stroke: pal['unit-default-ink'], 'stroke-opacity': 0.55, 'stroke-width': s * 0.08 }))
+    }
     return nodes
   }
   // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리. 자리는 순수 셈
@@ -9198,7 +9468,7 @@ export default function (component) {
     for (const item of layout.items) {
       const size = item.pt * PRINT_PT_MM
       if (item.swatch) {
-        for (const part of printSwatch(item.swatch.look, item.swatch.fill, item.x, item.y, size, pal, recolor)) node.append(part)
+        for (const part of printSwatch(item.swatch, item.x, item.y, size, pal, recolor)) node.append(part)
       }
       const text = el('text', { x: item.tx, y: item.y, 'font-size': size, 'font-weight': item.weight || 400, 'dominant-baseline': 'central', fill: item.strong ? (pal.accent || pal.text) : pal.text })
       text.textContent = item.text
@@ -9206,9 +9476,9 @@ export default function (component) {
     }
     const mini = layout.mini
     if (mini) {
-      node.append(el('rect', { x: mini.x, y: mini.y, width: mini.w, height: mini.h, fill: pal.surface, stroke: pal.frame, 'stroke-width': 0.2 }))
+      node.append(el('rect', { x: mini.x, y: mini.y, width: mini.w, height: mini.h, fill: pal.surface, stroke: pal.frame, 'stroke-width': PRINT_SETTINGS.miniLine }))
       const f = mini.frame
-      node.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': 0.3 }))
+      node.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': PRINT_SETTINGS.miniFrameLine }))
     }
     return node
   }
@@ -9219,7 +9489,7 @@ export default function (component) {
     base.setAttribute('class', 'sle-canvas lp-map')
     const shown = new Set(printMaterial().units.map((unit) => unit.id))
     const drop = ['.sle-grid > *', '.sle-compare > *', '.sle-overlay > *', '.sle-guides > *', '.sle-short-badges > *',
-      '.sle-group-names > *', '.sle-zone-tags > *', '.sle-handle', '.sle-focus-ring', '.sle-halo', '.sle-filter-ring', '.sle-corner',
+      '.sle-group-names > *', '.sle-zone-tags > *', '.sle-watches', '.sle-handle', '.sle-focus-ring', '.sle-halo', '.sle-filter-ring', '.sle-corner',
       '.sle-arrival', '.sle-zone-select', '.sle-zone-tag', '.sle-adjusts', 'text', 'title']
     for (const selector of drop) for (const node of base.querySelectorAll(selector)) node.remove()
     for (const group of base.querySelectorAll('.sle-unit')) {
@@ -9231,6 +9501,12 @@ export default function (component) {
     // 모듈 상자는 걷는다. 테 · 빗금은 짜기가 정한 꼴(`bundle.look` — 모듈 가운데 가장 무거운 상태)대로
     // `PRINT_BUNDLE_LOOKS` class 를 모두 다시 단다(꼴에 없는 것은 걷는다 — 첫 모듈의 반입 전 점선이 반출 노란 테에 섞이지 않게).
     // 「!」 · 운영 비가동은 모듈 가운데 하나라도 있으면 단다(자리는 아래 표지 다시 놓기).
+    // 새 색 기준에서 한 객체로 묶은 설비의 면 · 글 · 판정 빗금 · 들여다볼 테는 판정이 있는 첫 모듈 것이다(첫 모듈만 멈춘 묶음이 빈
+    // 면으로 남지 않게). 들여다볼 테는 반입 전 점선 테와 섞지 않는다.
+    const faceOf = (id) => {
+      const bundle = LIVE && (plan.merged || []).find((one) => one.lead === id)
+      return (bundle && bundle.ids.map((one) => S.items.get(one)).find((one) => one && one.live)) || S.items.get(id)
+    }
     for (const bundle of plan.merged || []) {
       const units = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node]))
       const lead = units.get(bundle.lead)
@@ -9238,6 +9514,11 @@ export default function (component) {
       if (!lead) continue
       for (const node of lead.querySelectorAll('.sle-rect, .sle-hatch, .sle-ring-out, .sle-ring')) setBox(node, bundle.x, bundle.top, bundle.w, bundle.h)
       for (const look of PRINT_BUNDLE_LOOKS.flat()) lead.classList.toggle(look, (bundle.look || []).includes(look))
+      const face = LIVE && faceOf(bundle.lead)
+      if (face) {
+        lead.querySelector('.sle-rect').style.fill = face.fill
+        lead.classList.toggle('is-watch', Boolean(face.live && face.live.watch) && !lead.classList.contains('is-pre'))
+      }
       const badge = (plan.badges || {})[bundle.lead]
       lead.classList.toggle('has-flag', Boolean(badge && badge.flag))
       lead.classList.toggle('is-offline', Boolean(badge && badge.offline))
@@ -9280,13 +9561,57 @@ export default function (component) {
         offline.removeAttribute('style')
       }
     }
+    // 판정 빗금 · 테 — 모듈 묶음은 감싼 범위로 다시 긋고, 선 색은 밝은 면의 글자색으로, 테는 이름을 덮지 않게 가늘게.
+    const inks = (PRINT && PRINT.inks) || {}
+    const inkOf = (item) => inks[String(item.fill || '').toUpperCase()] || ''
+    for (const group of base.querySelectorAll('.sle-unit')) {
+      const item = faceOf(group.dataset.id)
+      if (!item || !LIVE) continue
+      group.querySelector('.sle-hatch')?.setAttribute('fill', stopHatch(inkOf(item) || item.ink, base))
+      if (!item.live) continue
+      group.style.removeProperty('--live-fill')
+      const box = (plan.merged || []).find((one) => one.lead === group.dataset.id) || { x: item.x, top: svgTop(item), w: item.w, h: item.h }
+      if (group.classList.contains('is-watch')) {
+        const grow = group.classList.contains('is-exitplan') ? 0 : (PRINT_WATCH_PX / 2) * (25.4 / 96 / plan.mpu)
+        group.style.setProperty('--watch-w', `${PRINT_WATCH_PX}px`)
+        for (const node of group.querySelectorAll('.sle-ring-out, .sle-ring')) setBox(node, box.x - grow, box.top - grow, box.w + grow * 2, box.h + grow * 2)
+      }
+      if (!item.live.hatch) continue
+      const lines = group.querySelector('.sle-live-hatch') || el('path', { class: 'sle-live-hatch' })
+      if (!lines.parentNode) group.querySelector('.sle-hatch').before(lines)
+      lines.style.stroke = item.ink
+      lines.setAttribute('d', liveHatch(box.x, box.top, box.w, box.h, LIVE_HATCH_STEP))
+      if (inkOf(item)) lines.style.stroke = inkOf(item)
+    }
+    // 들여다볼 테는 종이에서도 호기 겹 위다(`raiseWatch` 와 같은 까닭) — 떠 낸 사본이라 제 상자의 테를 그대로 옮긴다.
+    const raised = el('g', { class: 'sle-watches' })
+    for (const group of base.querySelectorAll('.sle-unit.is-watch:not(.is-exitplan)')) {
+      const rings = el('g', { class: 'sle-watch' })
+      rings.style.setProperty('--watch-w', `${PRINT_WATCH_PX}px`)
+      for (const [from, name] of [['.sle-ring-out', 'sle-watch-out'], ['.sle-ring', 'sle-watch-in']]) {
+        const node = group.querySelector(from)
+        node.setAttribute('class', name)
+        rings.append(node)
+      }
+      raised.append(rings)
+    }
+    if (raised.childElementCount) base.querySelector('.sle-items').after(raised)
     const labels = el('g', { class: 'lp-labels' })
-    // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로.
+    // 반출/이설 예정 테가 상자 안으로 들어온 만큼(칸) — 그 테에 닿는 이름의 테두리를 가늘게 한다(판정 글 자리는 짜기가 같은 테 몫
+    // `printLiveOf` 를 빼고 잡는다).
+    const drawn = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node.classList]))
+    const exitRim = (id) => {
+      const on = drawn.get(id)
+      return on && on.contains('is-exitplan') ? (printRimPx(true, on.contains('is-watch')) * 25.4) / 96 / plan.mpu : 0
+    }
+    // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로. 새 색 기준은 면을
+    // 준 모듈(`faceOf`)의 글자색이다.
     for (const label of plan.units || []) {
       const live = S.groups.get(label.id)?.querySelector('.sle-label')
       const size = units(label.pt)
       const text = el('text', { class: 'sle-label', 'font-size': size })
-      const ink = printRecolor(live && live.style.fill, recolor)
+      const unit = faceOf(label.id)
+      const ink = (unit && inkOf(unit)) || printRecolor((LIVE && unit && unit.ink) || (live && live.style.fill), recolor)
       if (ink) text.style.fill = ink
       const gap = size * PRINT_SETTINGS.lineGap
       label.lines.forEach((line, k) => {
@@ -9294,7 +9619,21 @@ export default function (component) {
         span.textContent = line
         text.append(span)
       })
+      // 빗금 위 이름 — 밝은 면 색 테를 둘러 선과 떼어 놓는다. 반출/이설 예정은 이름이 테에 닿아 있어 테를 덮지 않게 가늘게 두른다.
+      const rim = exitRim(label.id)
+      const halo = rim ? 0.15 : 0.35
+      if (unit && unit.live && unit.live.hatch) text.setAttribute('style', `${text.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${size * halo};stroke-linejoin:round`)
       labels.append(text)
+      // 상태 · 차이 글자 — 짜기가 이름 아래 남은 자리에 놓은 것(`printPlan` 의 units[].live). 자리가 없으면 쓰지 않는다(면 · 테 · 범례가 말한다).
+      const said = unit && unit.live && unit.live.text
+      const spot = said ? label.live : null
+      if (spot) {
+        const tone = el('text', { class: 'sle-live-text', x: spot.x, y: spot.y, 'font-size': units(spot.pt) })
+        if (ink) tone.style.fill = ink
+        if (unit.live.hatch) tone.setAttribute('style', `${tone.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${units(spot.pt) * halo};stroke-linejoin:round`)
+        tone.textContent = said
+        labels.append(tone)
+      }
     }
     // 영역 이름표 — 위 변 안쪽 꼬리표.
     for (const zone of plan.zones || []) {
@@ -9305,7 +9644,7 @@ export default function (component) {
       labels.append(text)
     }
     // 그 밖 요소 이름표.
-    for (const caption of printCaptions(plan.view, plan.mpu, plan.minPt, em)) {
+    for (const caption of printCaptions(plan.view, plan.mpu, plan.markMinPt, em)) {
       const text = el('text', { class: 'sle-mark-text', x: caption.x, y: caption.y, 'font-size': caption.size, 'text-anchor': caption.anchor, 'dominant-baseline': 'central' })
       if (caption.ink) text.style.fill = caption.ink
       text.textContent = caption.text
@@ -9406,71 +9745,91 @@ export default function (component) {
     frame.srcdoc = doc
     host.append(frame)
   }
-  // 설정 판 — 칸마다 고를 단추(용지 단추에는 그 용지로 찍을 쪽 수가 값으로 붙는다 — 고르지 않은 용지는 고르면 돌아갈 그 용지의
-  // 최소 글자로 센다). 용지를 고르면 최소 글자가 그 용지 값(`printPaperMinPt`)으로 돌아간다. 고른 호기가 없으면 「고른 곳」 은 잠근다.
+  // 설정 판 — 칸마다 고를 단추와 「최소 글자」 숫자 칸. 고른 호기가 없으면 「고른 곳」 은 잠근다.
   const PRINT_FIELDS = [
     ['paper', PRINT_SETTINGS.papers.map((paper) => paper.id)],
-    ['minPt', PRINT_SETTINGS.minPts],
+    ['pages', PRINT_SETTINGS.pageCounts],
     ['margin', PRINT_SETTINGS.margins],
     ['scope', PRINT_SETTINGS.scopes],
   ]
-  const printValueWord = (field, value, pages) => {
-    if (field === 'paper') return pages ? `${value} · ${pages}장` : String(value)
-    if (field === 'minPt') return `${value}pt`
+  const printValueWord = (field, value) => {
+    if (field === 'paper') return String(value)
+    if (field === 'pages') return `${value}장`
     if (field === 'margin') return value ? `${value}mm` : '표기 자리만'
     return value === 'pick' ? '고른 곳' : '층 전체'
   }
+  // 「최소 글자」 칸 — 비면 안내 글이 지금 고른 값에서 종이에 설 가장 작은 설비명 글자(「자동 5.5」)이고, 들지 않아 빠질 설비명이 있으면
+  // 칸 곁에 그 수를 값으로 보인다. 단추를 다시 세우지 않는다(값을 적다가 단추를 누를 때 그 단추가 바뀌면 누름이 사라진다).
+  const showPrintPt = () => { printMinInput.value = S.printChoice.minPt === null ? '' : String(S.printChoice.minPt) }
+  function syncPrintPt() {
+    let plan = null
+    try {
+      plan = printPlanFor(S.printChoice, printMaterial(), printEm())
+    } catch (error) {
+      plan = null
+    }
+    if (!isFocused(printMinInput)) showPrintPt()
+    printMinInput.placeholder = plan && plan.leastPt ? `자동 ${plan.leastPt}` : '자동'
+    const left = plan ? plan.hidden.length : 0
+    printMiss.hidden = !left
+    printMiss.textContent = left ? `이름 빠짐 ${left}` : ''
+  }
+  // 칸마다 고를 단추 하나(감싼 풍선 칸 속) — 처음 열 때와 그 칸의 고를 값 목록이 바뀐 때만 세운다.
+  function printButton(field, value) {
+    const spot = document.createElement('span')
+    spot.className = 'sle-tiphost'
+    spot.setAttribute('aria-describedby', 'sle-tip')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.setAttribute('role', 'radio')
+    button.dataset.pick = `${field}|${value}`
+    spot.append(button)
+    bindTip(spot)
+    return button
+  }
+  // 고를 값이 같으면 선 단추를 그대로 두고 표시 · 잠금 · 누름만 고친다 — 회차마다(저절로 다시 묻는 색 기준 등) 단추를 다시
+  // 세우면 초점을 쥔 단추가 사라져 Esc 가 판에 닿지 않고, 새 단추로 초점을 옮겨 주면 화면 읽기가 같은 이름을 또 읽는다.
+  // 누름 함수는 이 회차의 것으로 바꿔 단다(지난 회차의 data 를 쥐지 않게).
   function syncPrint() {
     if (!printOpen()) return
     const choice = S.printChoice
     const picked = expanded(selectedItems()).length > 0
     if (choice.scope === 'pick' && !picked) choice.scope = 'floor'
-    let material = null
-    let em = null
-    const pagesOf = (paper) => {
-      try {
-        material = material || printMaterial()
-        em = em || printEm()
-        const plan = printPlanFor(paper === choice.paper ? choice : { ...choice, paper, minPt: printPaperMinPt(paper) }, material, em)
-        return plan ? plan.pages.length : 0
-      } catch (error) {
-        return 0
-      }
-    }
     for (const [field, values] of PRINT_FIELDS) {
       const box = printPanel.querySelector(`[data-field="${field}"]`)
-      const buttons = values.map((value) => {
-        const spot = document.createElement('span')
-        spot.className = 'sle-tiphost'
-        spot.setAttribute('aria-describedby', 'sle-tip')
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.setAttribute('role', 'radio')
-        button.setAttribute('aria-checked', String(choice[field] === value))
-        button.textContent = printValueWord(field, value, field === 'paper' ? pagesOf(value) : 0)
-        button.dataset.pick = `${field}|${value}`
+      const picks = values.map((value) => `${field}|${value}`)
+      let buttons = [...box.querySelectorAll('button[data-pick]')]
+      if (buttons.length !== picks.length || buttons.some((button, at) => button.dataset.pick !== picks[at])) {
+        buttons = values.map((value) => printButton(field, value))
+        box.replaceChildren(...buttons.map((button) => button.parentElement))
+      }
+      values.forEach((value, at) => {
+        const button = buttons[at]
+        setAttr(button, 'aria-checked', String(choice[field] === value))
+        setText(button, printValueWord(field, value))
         button.onclick = () => {
-          S.printChoice = printChoice({ ...S.printChoice, [field]: value, ...(field === 'paper' ? { minPt: printPaperMinPt(value) } : {}) })
+          S.printChoice = printChoice({ ...S.printChoice, [field]: value })
           rememberPrint()
-          // 단추를 다시 세우므로 누른 단추에 초점을 돌려준다(키보드로 고르는 차례가 끊기지 않게).
-          S.printFocus = button.dataset.pick
           syncPrint()
         }
-        spot.append(button)
-        bindTip(spot)
         if (field === 'scope' && value === 'pick') lockWith(button, picked ? '' : noPickReason(selectedItems()))
-        return spot
       })
-      box.replaceChildren(...buttons)
     }
-    if (S.printFocus) {
-      const again = [...printPanel.querySelectorAll('[data-pick]')].find((node) => node.dataset.pick === S.printFocus)
-      S.printFocus = null
-      if (again) again.focus({ preventScroll: true })
-    }
+    syncPrintPt()
     lockWith(printGo, PRINT ? '' : '인쇄 재료 없음')
   }
   S.printSync = syncPrint
+  printMinInput.min = String(PRINT_SETTINGS.minPtRange[0])
+  printMinInput.max = String(PRINT_SETTINGS.minPtRange[1])
+  // 칸 범위 밖 값은 끝 값으로, 소수는 반올림해 적는다(`printMinPt`) — 초점이 남아 있어도 쓴 값을 바로 보인다.
+  printMinInput.onchange = () => {
+    S.printChoice = printChoice({ ...S.printChoice, minPt: printMinInput.value })
+    showPrintPt()
+    rememberPrint()
+    syncPrintPt()
+  }
+  // Enter 도 값을 정하고 초점은 칸에 남긴다 — 초점을 놓으면 판 밖으로 빠져 Esc 가 판에 닿지 않는다.
+  printMinInput.onkeydown = (event) => { if (event.key === 'Enter') printMinInput.onchange() }
   function placePrint() {
     printPanel.style.left = ''
     const frame = bodyBox.getBoundingClientRect()
@@ -9768,6 +10127,7 @@ export default function (component) {
     group.__filter = state
     group.classList.toggle('is-filter-hit', state === 'hit')
     group.classList.toggle('is-filter-out', state === 'out')
+    if (group.__watchRing) group.__watchRing.classList.toggle('is-filter-out', state === 'out')
   }
   function paintChipFilter(chip) {
     const hits = S.filterHits
@@ -9913,7 +10273,10 @@ export default function (component) {
   // 상자다. 같은 묶음의 다른 모듈 줄 · 같은 줄을 다시 누르면 걸지 않는다.
   function attractPicked(before, item) {
     const after = [...S.selection]
-    if (!attractPick(before, after, attractKeyOf, () => true, ATTRACT_MOST).length) return
+    if (attractPick(before, after, attractKeyOf, () => true, ATTRACT_MOST).length) attractRing(item)
+  }
+  // 지금 고른 것의 강조 테(묶음 상자 · 낱 호기 상자)로 시선을 한 번 끈다 — 「설비 찾기」 는 같은 호기를 다시 골라도 부른다(`applyFocus`).
+  function attractRing(item) {
     const ring = overlay.querySelector('.sle-group-box') || S.groups.get(item.id)?.querySelector('.sle-rect')
     if (ring) attractTo([ring.getBoundingClientRect()], 'pick')
   }
@@ -10254,12 +10617,21 @@ export default function (component) {
       none.textContent = '찾는 값이 없습니다.'
       nodes.push(none)
     }
-    const active = host.getRootNode().activeElement
-    const focusedKey = active && sheetMenuList.contains(active) ? active.dataset.key : undefined
-    sheetMenuList.replaceChildren(...nodes)
-    if (focusedKey !== undefined) {
-      const again = [...sheetMenuList.querySelectorAll('input')].find((box) => box.dataset.key === focusedKey)
-      if (again) again.focus({ preventScroll: true })
+    // 선 줄과 글 · 값 · 체크가 모두 같으면(회차가 다시 와도 칸 값이 그대로) 다시 세우지 않는다 — 초점을 새 칸에 돌려주면 화면
+    // 읽기가 같은 이름을 또 읽는다.
+    const shown = [...sheetMenuList.children]
+    const boxOf = (row) => row.querySelector('input')
+    const same = shown.length === nodes.length && nodes.every((row, at) => shown[at].className === row.className
+      && shown[at].textContent === row.textContent && boxOf(shown[at])?.dataset.key === boxOf(row)?.dataset.key
+      && boxOf(shown[at])?.checked === boxOf(row)?.checked)
+    if (!same) {
+      const active = host.getRootNode().activeElement
+      const focusedKey = active && sheetMenuList.contains(active) ? active.dataset.key : undefined
+      sheetMenuList.replaceChildren(...nodes)
+      if (focusedKey !== undefined) {
+        const again = [...sheetMenuList.querySelectorAll('input')].find((one) => one.dataset.key === focusedKey)
+        if (again) again.focus({ preventScroll: true })
+      }
     }
     const ranged = column.type === 'date' || column.type === 'number'
     sheetMenuRange.hidden = !ranged
@@ -11123,13 +11495,18 @@ export default function (component) {
   // ② · ③, 「설비 찾기」 칸 최소 폭 120 → 100(`is-hfit2`), 그래도 넘치면 ⑥. ⑥ 에서는 찾기 칸이 120 에서 제 폭(200)까지 남는 몫만
   // 넓어진다 — 켜기 · 제목 · 찾기 · 확대 묶음이 첫 줄 하나에 남는다(세 줄로 접히지 않게). 켜기가 비치지 않으면 FAB 보기 차례 그대로다.
   const LEAD_FIT_STEPS = ['is-fit1', 'is-hfit1', 'is-fit2', 'is-fit3', 'is-hfit2', 'is-fit6']
+  // 「설비 찾기」 칸이 선 층 보기(`has-floor-find`) — 「레이아웃 인쇄」 ① 다음에 위 두 걸음(`is-hfit1` · `is-hfit2`)을 더 접고 나서 ⑥.
+  // 고른 호기 한 줄(`sle-pick`)은 `is-hfit2` 앞까지 120px(설비명 몫)을 지킨다. `is-hfit2` 부터는 칸을 120 으로 줄인 나머지뿐이라 더 좁은
+  // 창에서는 이름도 말줄임된다 — 온 글은 그 줄의 풍선이고, 찾은 호기는 도면의 고른 테가 짚는다.
+  const FIND_FIT_STEPS = ['is-vfit1', 'is-hfit1', 'is-hfit2', 'is-fit6']
   function fitToolbar() {
     toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS, ...VIEW_FIT_STEPS)
     toolbar.classList.remove('is-hfit1', 'is-hfit2')
     const lead = FAB && leadSlot !== null && leadSlot.assignedElements().length > 0
     toolbar.classList.toggle('has-lead', lead)
+    toolbar.classList.toggle('has-floor-find', FLOOR_FIND)
     if (!toolbar.clientWidth) return
-    const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : VIEW_FIT_STEPS
+    const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : FLOOR_FIND ? FIND_FIT_STEPS : VIEW_FIT_STEPS
     for (const step of lead ? LEAD_FIT_STEPS : steps) {
       if (toolbar.scrollWidth <= toolbar.clientWidth) return
       toolbar.classList.add(step)
@@ -11176,7 +11553,7 @@ export default function (component) {
     event.stopPropagation()
   }
 
-  // ---------------------------------------------------------------- 「설비 찾기」 칸(FAB 도구 줄 — 보기 · 편집)
+  // ---------------------------------------------------------------- 「설비 찾기」 칸(FAB 도구 줄 — 보기 · 편집, React 판은 층 보기도)
   // 도면 머리 — 제목 오른쪽 · 확대 묶음 왼쪽(2026-12-08 사용자 요청 — 사이드바 「Space 도면」 상자 자리 줄 밑에서 옮김, 보이게).
   // 후보는 data `find`(epoch 밖 — 파이썬 `_find_payload`), 거름은 `// <unit-find>`. 칸을 누르거나 치면 몸 안 판에 후보가 뜨고
   // 첫 후보가 고른 줄이다(Streamlit 고르기 칸처럼 Enter 가 첫 후보를 고른다). ↑/↓ 로 옮기고 Enter · 누르기로 고르면 `find`
@@ -11185,6 +11562,9 @@ export default function (component) {
   // 편집에서는 적용하지 않은 FAB 편집이 있는 동안 잠긴다(선택 칸 [열기] 와 같다 — 열면 이 편집기가 내려가 그 편집이 사라진다).
   // 칸의 키는 도면 단축키(− 축소 · 0 · 방향키 · Esc · Delete)로 새지 않고, 한글 조합 중 Enter 는 고르지 않는다. 판 열림 · 친 글은
   // 보기 상태라 보내지 않는다. 후보가 많으면 판은 앞 `FIND_CHUNK` 줄만 그리고 굴리거나 ↓ 로 내려가면 더 그린다.
+  // 층 보기 칸(`FLOOR_FIND`)은 같은 칸 · 같은 거름 · 같은 후보(모든 동 · 층)다. 이 층 도면에 보이는 호기를 고르면 층을 열 것이 없으므로
+  // 보내지 않고 그 자리에서 맞춘다(`applyFocus` — 확인 창도 없다). 다른 층 호기와, 이 층이라도 도면에 없거나 그 날 숨은 호기는 FAB 처럼
+  // `find` 를 보낸다 — 까닭(미배치 · 제외 · 반출 마침 · 겹쳐 숨김)은 받은 쪽이 말한다.
   // <unit-find>
   // 거름은 Streamlit 1.63 고르기 칸의 기본 퍼지 거름(번들 `fuzzyFilterSelectOptions` — fzy 점수)을 옮겼다(2026-11-27 결정 「거름은
   // 기본 퍼지 그대로」). 친 글자가 차례대로 든 이름만 남기고(대소문자 무시), 맞음 점수가 높은 차례 — 같으면 받은 차례다. 점수는
@@ -11320,10 +11700,14 @@ export default function (component) {
       findList.scrollTop = row.offsetTop + row.offsetHeight - findList.clientHeight
     }
   }
-  // 친 글로 다시 거른다. `keep` 이면 고른 줄을 이름으로 이어 쥔다(회차가 와 후보가 바뀐 때), 아니면 첫 후보다.
+  // 친 글로 다시 거른다. `keep` 이면 고른 줄을 이름으로 이어 쥔다(회차가 와 후보가 바뀐 때), 아니면 첫 후보다. 회차가 와도 거른
+  // 후보가 그대로면 줄을 다시 세우지 않는다 — 고른 줄(aria-activedescendant)이 새 줄로 바뀌어 화면 읽기가 또 읽거나 굴린 자리가
+  // 맨 위로 튀지 않게.
   function renderFind(keep) {
+    const hits = findMatches(findInput.value, FIND.names)
+    if (keep && S.findHits && hits.length === S.findHits.length && hits.every((name, at) => name === S.findHits[at])) return
     const before = keep && S.findHits && S.findActive >= 0 ? S.findHits[S.findActive] : null
-    S.findHits = findMatches(findInput.value, FIND.names)
+    S.findHits = hits
     S.findShown = Math.min(S.findHits.length, FIND_CHUNK)
     const again = before === null ? -1 : S.findHits.indexOf(before)
     S.findActive = S.findHits.length ? Math.max(again, 0) : -1
@@ -11360,27 +11744,39 @@ export default function (component) {
     setFindOpen(false)
     findInput.value = ''
     if (!floor || findInput.disabled || (!VIEW && hasPendingEdits())) return
-    const discard = Boolean(OPEN_CONFIRM)
+    const here = FLOOR_FIND && floor === FLOOR
+    if (here && S.items.has(name) && isUnit(S.items.get(name)) && S.groups.get(name)?.__visible !== false) {
+      findInput.blur()
+      S.findHere = (S.findHere || 0) + 1
+      applyFocus({ id: name, token: `here-${S.findHere}` })
+      notePick()
+      return
+    }
+    const discard = Boolean(OPEN_CONFIRM) && !here
     if (discard && !window.confirm(OPEN_CONFIRM.replace('{target}', floor))) return
     findInput.blur()
-    if (VIEW) {
+    // 이미 연 층이면 「여는 중…」 을 적지 않는다 — 도면이 다시 서지 않아 그 글이 남는다.
+    if (VIEW && !here) {
       pickBox.textContent = `${floor} 여는 중…`
       pickBox.title = pickBox.textContent
-    } else {
+    } else if (!VIEW) {
       S.note = `${floor} 여는 중…`
       updateStatus()
     }
     setTriggerValue('find', { epoch: S.epoch, name, discard })
   }
-  // 잠금 — 찾을 설비가 없거나(공정 필터 안에 동 · 층이 정해진 설비가 없음), 편집에서 적용하지 않은 FAB 편집이 있을 때. 까닭은 감싼
-  // 칸 풍선이다(설계 규칙 UI-INP-07). 층 범위에는 칸이 없다.
+  // 잠금 — 찾을 설비가 없거나(공정 필터 안에 동 · 층이 정해진 설비가 없음), 편집에서 적용하지 않은 FAB 편집이 있을 때. 층 보기 칸은
+  // 후보를 아직 받지 못한 동안에도 잠긴다. 까닭은 감싼 칸 풍선이다(설계 규칙 UI-INP-07).
   function syncFindLock() {
-    if (!FAB) return
-    const reason = !FIND.names.length
-      ? '찾을 설비가 없습니다 — 지금 공정 필터 안에 동 · 층이 정해진 설비가 없습니다'
-      : !VIEW && hasPendingEdits()
-        ? '먼저 적용하세요 — 적용하지 않은 FAB 편집이 있습니다'
-        : ''
+    if (!FAB && !FLOOR_FIND) return
+    const waiting = FLOOR_FIND && !data.find
+    const reason = waiting
+      ? '설비 목록을 아직 받지 못했습니다'
+      : !FIND.names.length
+        ? '찾을 설비가 없습니다 — 지금 공정 필터 안에 동 · 층이 정해진 설비가 없습니다'
+        : !VIEW && hasPendingEdits()
+          ? '먼저 적용하세요 — 적용하지 않은 FAB 편집이 있습니다'
+          : ''
     if (reason && findOpen()) setFindOpen(false)
     lockWith(findInput, reason)
   }
@@ -11435,6 +11831,7 @@ export default function (component) {
     if (findList.scrollTop + findList.clientHeight >= findList.scrollHeight - 40) moreFindRows(S.findShown)
   }
   // 회차마다 — 후보가 바뀌었을 수 있다(기준일 · 공정 필터). 열린 판은 친 글 그대로 다시 거르고 고른 줄을 이어 쥔다.
+  for (const node of [findInput.closest('.sle-find'), findList]) node.classList.toggle('sle-fab-only', !FLOOR_FIND)
   syncFindLock()
   if (findOpen()) {
     renderFind(true)
@@ -11450,6 +11847,8 @@ export default function (component) {
   // 숨은 호기(겹친 반입 예정 — 파이썬은 겹침을 모른다)는 「호기 정보」 목록 줄 찾아가기(`goToUnit`)처럼 고르지도 맞추지도 않고, 그린
   // 뒤에 `focusHidden`({epoch, id, token, covered})을 한 번 보내 파이썬이 알림창으로 까닭을 말한다. 편집의 미배치 칸 호기는 고르기만
   // 한다(칩이 고른 표지). 고른 호기를 서버로 보내지 않는다 — 필요 단축 칸은 같은 콜백이 파이썬에서 쥐었다(`notePick` 규칙 그대로).
+  // React 판 층 보기(`FLOOR_FIND`)는 화면을 다 옮긴 뒤 그 호기 테에 시선을 한 번 끈다(`attractRing` — 설계 규칙 UI-NAV-02). 그 층 보기의
+  // 칸에서 이 층 호기를 고르면 받은 신호 대신 그 호기를 넘겨 부른다(`focus` — 고를 때마다 새 토큰).
   // <search-focus>
   function focusPlan(focus, seen, known, hidden) {
     if (!focus || typeof focus !== 'object') return null
@@ -11460,10 +11859,10 @@ export default function (component) {
     return { id, token, known: isKnown, hidden: isKnown && Boolean(hidden(id)) }
   }
   // </search-focus>
-  function applyFocus() {
+  function applyFocus(focus = data.focus) {
     if (FAB) return
     const plan = focusPlan(
-      data.focus,
+      focus,
       S.focusSeen,
       (id) => S.items.has(id) && isUnit(S.items.get(id)),
       (id) => VIEW && S.groups.get(id)?.__visible === false,
@@ -11486,6 +11885,7 @@ export default function (component) {
       ? clearOfSheet(stage.getBoundingClientRect(), sheetBox.getBoundingClientRect(), rect)
       : null
     if (shift) panBy(shift.dx * unitsPerPx(), shift.dy * unitsPerPx())
+    if (FLOOR_FIND) attractRing(item)
   }
 
   // ---------------------------------------------------------------- 크기 바뀜

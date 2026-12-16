@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 import shutil
 import sys
+from dataclasses import replace
+from datetime import date, datetime
 from pathlib import Path
 
 import duckdb
@@ -37,6 +39,12 @@ from capa_simulation.services.equipment_contract import (
     UNIT_SAVE_CONSISTENT_COLUMNS,
     UNIT_SHARED_COLUMNS,
 )
+from capa_simulation.services.shortening_baseline import (
+    BASELINE_UNIT_COLUMNS,
+    BaselineProvenance,
+    ShorteningBaselineDraft,
+    default_baseline_name,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "scripts"))
@@ -47,6 +55,8 @@ import inspect_db_counts as script  # noqa: E402
 SENTINEL = "ZZSENTINEL"
 # 누적 진척 넣기 스냅숏 세 표(머리 · 범위 공정 · 호기)를 만든 설비 마이그레이션 번호.
 SNAPSHOT_MIGRATION = 37
+# 진척 비교 기준선 머리에 현재 일정 기준 칸을 더한 설비 마이그레이션 번호.
+BASELINE_BASIS_MIGRATION = 35
 _N = r"(?:\d+|None)"
 
 
@@ -69,6 +79,7 @@ COUNT_LINE = re.compile(
             ("fab", _listed(2)),
             ("layout_marks", r"\d+"),
             ("dup_names", r"\d+"),
+            ("dup_baselines", r"\d+"),
             ("ref_copies", r"\d+"),
             ("auto_update", _listed(4)),
             ("main_cases", _N),
@@ -285,6 +296,103 @@ def test_the_count_line_ends_with_the_migrated_manual_downtime(
 
     counts = _counts_only(simulation, equipment, tmp_path)
     assert counts.endswith(" schedule_manual [5, 3, 1]"), counts
+    assert SENTINEL not in counts
+
+
+def _frozen_plan() -> ShorteningBaselineDraft:
+    """얼린 계획 한 벌 — 공정 하나에 당긴 호기와 가상 호기(빈 칸이 든 행) 하나씩."""
+    units: list[tuple[object, ...]] = [
+        (100, "P1", "U1", "단축", "U1", 1, 1.0, date(2026, 6, 10), date(2026, 5, 20), 21, 1.0),
+        (100, "P1", "추가1", "신규", None, 1, None, None, date(2026, 5, 20), None, 1.0),
+    ]
+    return ShorteningBaselineDraft(
+        name="자리",
+        plan_today=date(2026, 5, 1),
+        start_month=202605,
+        end_month=202607,
+        processes=("P1",),
+        cutoff_days={"P1": 10},
+        units=pd.DataFrame(
+            [(*row, 202605, "202605") for row in units], columns=BASELINE_UNIT_COLUMNS
+        ),
+        provenance=BaselineProvenance(scenario_content_token="t1"),
+    )
+
+
+def test_the_second_save_under_the_default_name_is_counted_by_its_content(
+    databases: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """`dup_baselines` — 이름은 표의 UNIQUE 라 같은 이름 둘은 없다. 먼저 저장된 다른 이름의 기준선과
+    머리 · 공정 · 호기가 모두 같은 기본 이름 기준선만 세고(저장한 사람은 견주지 않는다), 이름은 찍지
+    않는다."""
+    simulation, source = databases
+    equipment = tmp_path / "equipment_availability.duckdb"
+    shutil.copyfile(source, equipment)
+    repository = DuckDBEquipmentRepository(equipment)
+    plan = _frozen_plan()
+    other_source = replace(plan, provenance=BaselineProvenance(scenario_content_token="t2"))
+    other_units = replace(plan, units=plan.units.iloc[:-1])
+    other_cutoff = replace(plan, cutoff_days={"P1": 9})
+
+    def save(draft: ShorteningBaselineDraft, day: int, name: str | None, minute: int) -> None:
+        today = date(2026, 5, day)
+        repository.save_shortening_baseline(
+            replace(draft, plan_today=today, name=name or default_baseline_name(today)),
+            saved_at=datetime(2026, 5, day, 9, minute),
+        )
+
+    # 기본 이름 하나뿐 · 기본 이름이 먼저(이름을 달리해 다시 저장) · 사람이 지은 이름 둘.
+    save(plan, 1, None, 0)
+    save(plan, 2, None, 0)
+    save(plan, 2, f"{SENTINEL}-다시", 1)
+    save(plan, 3, f"{SENTINEL}-가", 0)
+    save(plan, 3, f"{SENTINEL}-나", 1)
+    # 먼저 저장된 것이 있어도 출처 · 호기 · Cut-off 가운데 하나가 다르면 다른 계획이다.
+    for day, different in ((4, other_source), (5, other_units), (6, other_cutoff)):
+        save(plan, day, f"{SENTINEL}-{day}", 0)
+        save(different, day, None, 1)
+    assert " dup_baselines 0 " in _counts_only(simulation, equipment, tmp_path)
+
+    # 이름을 적어 저장한 뒤 기본 이름으로 한 번 더 — 같은 초에 들어와도, 저장한 사람이 달라도 센다.
+    save(plan, 7, f"{SENTINEL}-7", 0)
+    save(plan, 7, None, 0)
+    save(plan, 8, f"{SENTINEL}-8", 0)
+    save(plan, 8, f"{SENTINEL}-8b", 1)
+    save(
+        replace(plan, provenance=replace(plan.provenance, saved_by=f"{SENTINEL}-사람")),
+        8,
+        None,
+        2,
+    )
+
+    counts = _counts_only(simulation, equipment, tmp_path)
+
+    assert " dup_names 0 dup_baselines 2 ref_copies 0 " in counts, counts
+    assert SENTINEL not in counts and "기준선" not in counts
+
+
+def test_a_copy_before_the_baseline_basis_column_still_counts_the_second_save(
+    databases: tuple[Path, Path], tmp_path: Path
+) -> None:
+    """기준선 머리 칸이 적은 옛 사본에서도 있는 칸끼리 견줘 센다 — 첫 줄이 통째로 멈추지 않는다."""
+    simulation, _ = databases
+    equipment = tmp_path / "equipment_availability.duckdb"
+    _database_before(equipment, BASELINE_BASIS_MIGRATION - 1)
+    day = date(2026, 5, 1)
+    with duckdb.connect(str(equipment)) as connection:
+        connection.executemany(
+            "INSERT INTO equipment_ops.shortening_baseline (baseline_id, baseline_name, saved_at, "
+            "plan_today, start_month, end_month) VALUES (?, ?, ?, ?, 202605, 202607)",
+            [
+                ("b1", f"{SENTINEL}-B", datetime(2026, 5, 1, 9, 0), day),
+                ("b2", default_baseline_name(day), datetime(2026, 5, 1, 9, 1), day),
+            ],
+        )
+
+    counts = _counts_only(simulation, equipment, tmp_path)
+
+    assert f" equipment_migration {BASELINE_BASIS_MIGRATION - 1} " in counts
+    assert " baselines [2, 0, 0] " in counts and " dup_baselines 1 " in counts, counts
     assert SENTINEL not in counts
 
 

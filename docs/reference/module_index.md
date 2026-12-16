@@ -49,6 +49,9 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/cdep_entry.py`
 - `src/capa_simulation/api/cell_text.py`
 - `src/capa_simulation/api/community.py`
+- `src/capa_simulation/api/community_games.py`
+- `src/capa_simulation/api/community_relay.py`
+- `src/capa_simulation/api/community_rooms.py`
 - `src/capa_simulation/api/community_rules.py`
 - `src/capa_simulation/api/community_store.py`
 - `src/capa_simulation/api/condition_popups.py`
@@ -122,6 +125,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/api/space_draft.py`
 - `src/capa_simulation/api/space_editor.py`
 - `src/capa_simulation/api/space_layer.py`
+- `src/capa_simulation/api/space_live.py`
 - `src/capa_simulation/api/space_no_fleet.py`
 - `src/capa_simulation/api/space_status.py`
 - `src/capa_simulation/api/standard_target_view.py`
@@ -555,10 +559,12 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/services/source_csv_view.py`
 - `src/capa_simulation/services/space_color_basis.py`
 - `src/capa_simulation/services/space_layout_edit.py`
+- `src/capa_simulation/services/space_live_layer.py`
 - `src/capa_simulation/services/space_sheet_edit.py`
 - `src/capa_simulation/services/space_shortening_layer.py`
 - `src/capa_simulation/services/space_unit_sheet.py`
 - `src/capa_simulation/services/space_unit_state.py`
+- `src/capa_simulation/services/space_virtual_source.py`
 - `src/capa_simulation/services/standard_target_capacity.py`
 - `src/capa_simulation/services/standard_target_logic.py`
 - `src/capa_simulation/services/static_qual_schedule.py`

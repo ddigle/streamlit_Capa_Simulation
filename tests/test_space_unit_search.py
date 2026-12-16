@@ -690,7 +690,7 @@ def test_the_focus_selects_and_fits_the_bundle_after_the_stage_is_measured() -> 
     같은 배율 상한(`LIST_ROW_ZOOM` — 설계 규칙 UI-NAV-03 300%)으로 맞춘다. 보기에서 그 날 숨은
     호기(`__visible === false` — 목록 줄 찾아가기와 같은 거름)는 고르지도 맞추지도 않고 그린 뒤에
     `focusHidden` 만 보낸다. 고른 호기를 서버로 보내지 않는다(필요 단축 칸은 파이썬 콜백이 쥔다)."""
-    start = JS.index("  function applyFocus() {")
+    start = JS.index("  function applyFocus(focus = data.focus) {")
     body = JS[start : JS.index("\n  }\n", start)]
     assert "if (FAB) return" in body
     assert body.index("S.focusSeen.add(plan.token)") < body.index("if (!plan.known) return")
@@ -805,11 +805,12 @@ def test_the_candidate_panel_sits_right_under_the_box_even_when_the_toolbar_wrap
 
 
 def test_the_box_sits_between_the_title_and_the_zoom_and_its_keys_stay_in_the_box() -> None:
-    """자리 — FAB 도구 줄(보기 · 편집, 층에는 없음) 제목 바로 뒤 · 확대 묶음 앞이고, 줄어드는 칸은
-    이것 하나다(넘치면 먼저 좁아짐). 후보 판은 도구 줄이 넘침을 잘라 몸 안 판(`role=listbox`)이고
-    `[hidden]` 이 선다. 칸의 키는 도면 단축키로 새지 않고(맨 앞 `stopPropagation`) 한글 조합 중
-    Enter 는 고르지 않는다. 고르면 블록 열기와 같은 확인 창(`{target}` = 그 설비의 층) 뒤에 `find`
-    를 보내고, 편집에서는 적용하지 않은 FAB 편집이 있는 동안 잠긴다(까닭 풍선 — UI-INP-07)."""
+    """자리 — FAB 도구 줄(보기 · 편집. 층 보기 칸은 새 화면만 — `test_space_floor_find_js`) 제목
+    바로 뒤 · 확대 묶음 앞이고, 줄어드는 칸은 이것 하나다(넘치면 먼저 좁아짐). 후보 판은 도구 줄이
+    넘침을 잘라 몸 안 판(`role=listbox`)이고 `[hidden]` 이 선다. 칸의 키는 도면 단축키로 새지
+    않고(맨 앞 `stopPropagation`) 한글 조합 중 Enter 는 고르지 않는다. 고르면 블록 열기와 같은 확인
+    창(`{target}` = 그 설비의 층) 뒤에 `find` 를 보내고, 편집에서는 적용하지 않은 FAB 편집이 있는
+    동안 잠긴다(까닭 풍선 — UI-INP-07)."""
     toolbar = HTML[HTML.index('<div class="sle-toolbar">') : HTML.index('<div class="sle-body">')]
     title = toolbar.index('class="sle-title"')
     box = toolbar.index('class="sle-tiphost sle-find sle-fab-only"')
@@ -837,4 +838,65 @@ def test_the_box_sits_between_the_title_and_the_zoom_and_its_keys_stay_in_the_bo
     zoom_lock = "lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))"
     assert f"{zoom_lock}\n    syncFindLock()" in JS
     assert "if (findOpen()) placeFind()" in JS
-    assert "const FIND = findUnits(FAB ? data.find : null)" in JS
+    assert "const FIND = findUnits(FAB || FLOOR_FIND ? data.find : null)" in JS
+
+
+_RENDER_FIND = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+let made = 0
+const S = { findHits: null, findActive: -1, findShown: 0 }
+const FIND_CHUNK = 100
+const findInput = { value: input.query }
+let FIND = { names: input.names }
+const findMatches = (query, names) => names.filter((name) => name.includes(query))
+const findRow = (at) => {
+  made += 1
+  return { id: `sle-find-opt-${at}`, text: S.findHits[at] }
+}
+const markFindActive = () => {}
+const document = { createElement: () => ({ setAttribute: () => {} }) }
+const findList = {
+  children: [], scrollTop: 0,
+  replaceChildren(...rows) { this.children = rows },
+}
+%s
+renderFind(false)
+const first = { made, rows: findList.children.map((row) => row.text) }
+findList.children[0].stamp = 'kept'
+findList.scrollTop = 40
+S.findActive = 1
+renderFind(true)
+const again = {
+  made: made - first.made, scroll: findList.scrollTop, active: S.findActive,
+  kept: findList.children[0].stamp === 'kept',
+}
+FIND = { names: [...input.names, 'OTHER-1'] }
+renderFind(true)
+const other = { made: made - first.made, kept: findList.children[0].stamp === 'kept' }
+FIND = { names: ['DEMO-A-0', ...input.names] }
+renderFind(true)
+const grown = {
+  made: made - first.made, rows: findList.children.map((row) => row.text),
+  active: S.findHits[S.findActive], scroll: findList.scrollTop,
+}
+process.stdout.write(JSON.stringify({ first, again, other, grown }))
+"""
+
+
+def test_a_rerun_with_the_same_candidates_keeps_the_open_find_list() -> None:
+    """후보 판이 열린 채 회차가 다시 와도(저절로 다시 묻는 색 기준 등) 거른 후보가 그대로면 줄을
+    다시 세우지 않는다 — 고른 줄(aria-activedescendant)이 새 줄로 바뀌어 화면 읽기가 또 읽거나 굴린
+    자리가 맨 위로 튀지 않는다. 거른 후보가 바뀌면 다시 세우고 고른 줄은 이름으로 이어 쥔다."""
+    start = JS.index("  function renderFind(keep) {")
+    code = JS[start : JS.index("  function setFindOpen(open) {", start)]
+    names = ["DEMO-A-1", "DEMO-A-2", "DEMO-B-1"]
+    out = _node(_RENDER_FIND % code, {"query": "DEMO-A", "names": names})
+    assert out["first"] == {"made": 2, "rows": ["DEMO-A-1", "DEMO-A-2"]}
+    assert out["again"] == {"made": 0, "scroll": 40, "active": 1, "kept": True}
+    assert out["other"] == {"made": 0, "kept": True}
+    assert out["grown"] == {
+        "made": 3,
+        "rows": ["DEMO-A-0", "DEMO-A-1", "DEMO-A-2"],
+        "active": "DEMO-A-2",
+        "scroll": 0,
+    }

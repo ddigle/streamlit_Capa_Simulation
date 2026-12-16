@@ -3,19 +3,24 @@ import { PAL, RAMP, withAlpha } from './palette.js';
 import { $, clamp, rand, FONT, dayNow, gameHour, weatherOf, WEATHER_KO, darknessAt, dayLabel, bridgeCall } from './base.js';
 import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store } from './state.js';
 import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, visitFarm } from './scenes.js';
-import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
+import { netTick, forgetHeard, nameOf, myName, emote, ownerDue } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
-import { shadowSprite } from './art/kit.js';
+import { shadowSprite, inked } from './art/kit.js';
 import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { spotsOf, swayOf } from './feats/sit.js';
+import { dmSaved, dmTick } from './feats/dm.js';
+import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
-import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
+import { FURN_BY, encHouse, canPlace, bodyBox, pickItem, holdTile, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
 import { SWING } from './rules/pose.js';
+import { stampSaved, stampTick } from './feats/stamp.js';
+import { daysAhead } from './rules/econ.js';
+import { today } from './base.js';
 
 // ---- 그리기 ----------------------------------------------------------------
 export function resize() {
@@ -32,18 +37,22 @@ export function measureInsets() {
   const st = $('#stage').getBoundingClientRect(); let top = st.bottom, right = st.left;
   for (const id of ['#hotbar', '#sayForm']) { const r = $(id).getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
   $('#stage').style.setProperty('--botH', Math.max(0, st.bottom - top) + 'px');
-  // 좁은 화면에서 펼친 꾸미기 판은 아래 띠 위에 붙고(그만큼 위로), 넓으면 왼쪽에 선다(그만큼 오른쪽으로)
+  // 좁은 화면에서 펼친 놀이 판은 아래 띠 자리에 붙는다(띠는 걷힌다)
+  const p = $('#play'); if (!p.hidden && matchMedia('(max-width:700px)').matches) top = Math.min(top, p.getBoundingClientRect().top);
+  // 펼친 꾸미기 판은 좁은 화면에서 폭을 다 차지해 아래 띠 위에 붙고(그만큼 위로), 넓거나 낮으면 왼쪽에 선다(그만큼 오른쪽으로)
   const d = $('#deco');
-  if (!d.hidden && d.classList.contains('open')) { const r = d.getBoundingClientRect(); if (matchMedia('(max-width:760px)').matches) top = Math.min(top, r.top); else right = Math.max(right, r.right + 8); }
+  if (!d.hidden && d.classList.contains('open')) { const r = d.getBoundingClientRect(); if (st.right - r.right < 24) top = Math.min(top, r.top); else right = Math.max(right, r.right + 8); }
   const k = V.dpr / V.S; V.insB = Math.max(0, st.bottom - top) * k; V.insL = Math.max(0, right - st.left) * k;
   cv.dataset.ins = V.insL.toFixed(2) + ',' + V.insB.toFixed(2);
 }
+// 벽 줄 ~ 문 앞 줄(왼쪽 · 오른쪽 벽 사이)은 장면의 양 끝 한 칸씩을 뺀 n - 2 칸이다 — 가장자리 칸이 반 넘게 보이면 방이 들어온 것으로 친다
+const roomFits = (n, room) => room >= (n - 3) * 16;
 function camTarget() {
   const sc = S.scene; V.vw = V.cw / V.S; V.vh = V.ch / V.S; const W = sc.w * 16, H = sc.h * 16;
   const aw = Math.max(16, V.vw - V.insL), ah = Math.max(16, V.vh - V.insB);
-  // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서.
-  // 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫)
-  const deco = S.deco.on && sc === SC.h, fx = deco ? sc.w * 8 : S.me.x, fy = deco ? sc.h * 8 + 12 : S.me.y;
+  // 꾸미는 동안은 사람 대신 방 안(벽 줄 ~ 문 앞 줄) 가운데를 본다 — 누르는 대로 놓이니 카메라가 따라 움직일 일이 없어서. 방이 다 안 들어오면
+  // 걷는 대로 나를 따라간다. 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫)
+  const deco = S.deco.on && sc === SC.h, fx = deco && roomFits(sc.w, aw) ? sc.w * 8 : S.me.x, fy = deco && roomFits(sc.h, ah) ? sc.h * 8 + 12 : S.me.y;
   const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw) : (W - aw) / 2 - V.insL;
   const ty = H > ah ? clamp(fy - 12 - ah / 2, 0, H - ah) : (H - ah) / 2;
   return [tx, ty];
@@ -65,6 +74,11 @@ export function hidesFace(o, x, y) {
 // 뒤에 사람이 들면 그 물건만 see 까지 서서히 옅어진다(사람이 나가면 되돌아온다)
 let fadeT = 0;
 function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
+
+// 놓인 가구의 그림 왼쪽 위 점 — 몸 상자에서 테두리 한 점만큼 밖이다
+const furnSpot = (it) => { const b = bodyBox(it); return [b.x - 1, b.y - 1]; };
+// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나 — 꾸미기에서 누른 가구(feats/deco.js)와 마우스를 올린 테가 함께 쓴다
+export function furnDrawn(it, wx, wy) { const [x, y] = furnSpot(it); return inked(furnSprite(it.t, it.r), Math.floor(wx) - x, Math.floor(wy) - y); }
 
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
@@ -97,8 +111,8 @@ function draw(t) {
   }
   // 집 안 가구
   if (house) {
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), it.x * 16 - 1, (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1); }
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x: it.x * 16 - 1, y: (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1 }); }
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), ...furnSpot(it)); }
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; const [x, y] = furnSpot(it); L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x, y }); }
   }
   for (const o of sc.objs) if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
   if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
@@ -124,8 +138,8 @@ function draw(t) {
   // 튀는 알갱이
   for (const p of S.fx) { ctx.globalAlpha = clamp(p.life / p.max, 0, 1); ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   ctx.globalAlpha = 1;
-  // 머리 위 감정
-  for (const e of [null, ...people]) { const o = e || S.me, w = at(e); if (o.emo && o.emo.until > t) { const x = Math.round(w.x - 8), y = Math.round(w.y - 46 - upOf(e, w.po) - Math.sin((o.emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[o.emo.k], x - 1, y - 1); } }
+  // 머리 위 한 자리 — 감정, 없으면 내게 1:1 을 보낸 사람의 편지 표(내 화면에만)
+  for (const e of [null, ...people]) { const o = e || S.me, w = at(e), emo = o.emo && o.emo.until > t ? o.emo : o.mail > t ? { k: 'mail', until: o.mail } : null; if (emo) { const x = Math.round(w.x - 8), y = Math.round(w.y - 46 - upOf(e, w.po) - Math.sin((emo.until - t) / 150) * 1.5); ctx.fillStyle = PAL.bubble; ctx.fillRect(x, y, 16, 15); ctx.fillRect(x + 6, y + 15, 4, 2); ctx.fillStyle = PAL.outline; ctx.fillRect(x, y - 1, 16, 1); ctx.fillRect(x, y + 15, 6, 1); ctx.fillRect(x + 10, y + 15, 6, 1); ctx.fillRect(x - 1, y, 1, 15); ctx.fillRect(x + 16, y, 1, 15); ctx.drawImage(ART.emo[emo.k], x - 1, y - 1); } }
   // 화면 좌표로: 빛 · 비 · 이름 · 말풍선
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawWeatherLight(sc, house, t, rain);
@@ -184,13 +198,13 @@ function drawSpray(d, t) {
 }
 function drawCursor(sc, house, t) {
   if (house && S.deco.on && S.owner === S.sid) {
-    const h = S.hover; if (!h) return;
-    const tx = Math.floor(h.x / 16), ty = Math.floor(h.y / 16), hold = S.deco.hold;
+    // 든 가구는 집은 점이 마우스에 붙은 채 따라오고, 올린 자리가 없으면(손가락 · 아직 움직이지 않은 마우스) 마지막 자리(hold.last)에 비쳐 보인다
+    const hold = S.deco.hold, h = S.hover || (hold && hold.last); if (!h) return;
     if (hold) {
-      const f = FURN_BY[hold.t]; const ok = canPlace(house, hold.t, tx, ty, null, meBox());
-      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), tx * 16 - 1, (ty + f.h) * 16 - (f.h * 16 + f.up) - 1); ctx.globalAlpha = 1;
+      const f = FURN_BY[hold.t], [tx, ty] = holdTile(hold.t, h.x, h.y, hold.grip); const ok = canPlace(house, hold.t, tx, ty, null, meBox());
+      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), ...furnSpot({ t: hold.t, x: tx, y: ty })); ctx.globalAlpha = 1;
       ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
-    } else { const it = itemAt(house, tx, ty); if (it) { const f = FURN_BY[it.t]; ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(it.x * 16 + 0.5, it.y * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1); } }
+    } else { const it = pickItem(house, h.x, h.y, furnDrawn); if (it) { const b = bodyBox(it); ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } }
     return;
   }
   if (sc === SC.f && S.owner === S.sid) {
@@ -257,19 +271,22 @@ function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo
 // 이름표 치수(화면 점) — 높이 · 양옆 여백 합 · 이름표끼리와 화면 끝에서 띄움 · 이웃 이름표를 올리는 끝
 const TAG = { h: 18, pad: 10, gap: 1, edge: 4, most: 80 };
 const tagFont = () => `700 ${13 * V.dpr}px ${FONT}`;
+// 놀이 탁자에 마주 앉았으면 내 이름표 위에 서는 안내 — [글, 장면 점 x, y](아니면 null). my 는 내 자리(at(null))
+const playHint = (my) => (tableMate() ? ['같이 놀기 · Space', my.x, my.y0 - 45 - headUp(null, my.po)] : null);
 // 이름표 상자(캔버스 점 — 가운데 x · y, rawX · rawY 는 당기기 앞). 화면 가장자리에 걸친 것만 안으로 당긴다 — 멀리 화면 밖에 있는 사람 이름은 없다(null)
 function tagBox(name, wx, wy) {
   const d = V.dpr, [rawX, rawY] = toScreen(wx, wy), w = ctx.measureText(name).width + TAG.pad * d, h = TAG.h * d, edge = TAG.edge * d;
   if (rawX < -w / 2 || rawX > V.cw + w / 2 || rawY < -40 * V.S || rawY > V.ch + h) return null;
   return { x: clamp(rawX, w / 2 + edge, V.cw - w / 2 - edge), y: clamp(rawY, h / 2 + edge, V.ch - h / 2 - edge), rawX, rawY, w, h };
 }
-// 겹친 이름표를 벌린다 — 내 이름표는 제자리이고, 이웃은 앞에 선 사람부터 자리를 잡아 겹친 이름표 바로 위로 올라간다(rise — 장면 점, 말풍선 · 감정도 함께).
+// 겹친 이름표를 벌린다 — 내 이름표(놀이 탁자의 안내 글도)는 제자리이고, 이웃은 앞에 선 사람부터 자리를 잡아 겹친 이름표 바로 위로 올라간다(rise — 장면 점,
+// 말풍선 · 감정도 함께).
 // 화면 위 끝이라 못 올라가면 겹친 이름표의 가까운 옆(막혔으면 반대쪽)으로 비키고(aside), 한곳에 많이 뭉쳐 둘 다 안 되면 제자리다. 옮길 때는 서서히 간다.
 // 그네에 앉은 사람은 쉬는 줄에서 재고 흔들리는 폭까지 상자로 쳐서, 흔들리는 동안 이름표가 오르내리지 않는다
 function spreadTags(people, at, ease) {
   const d = V.dpr, gap = TAG.gap * d, edge = TAG.edge * d; ctx.font = tagFont();
   const boxOf = (e) => { const o = at(e), b = tagBox(e ? nameOf(e) : myName(), o.x, o.y0 - 33 - headUp(e, o.po)); if (b && o.swings) b.h += 2 * SWING.px * V.S; return b && { ...b, e }; };
-  const taken = [boxOf(null)].filter(Boolean);
+  const hint = playHint(at(null)), taken = [boxOf(null), hint && tagBox(...hint)].filter(Boolean);
   const hitBy = (b, x, y) => taken.find((r) => Math.abs(r.x - x) < (r.w + b.w) / 2 && Math.abs(r.y - y) < (r.h + b.h) / 2);
   const glide = (v, to) => (v === undefined || Math.abs(to - v) < 0.1 ? to : v + (to - v) * ease);
   for (const b of people.map(boxOf).filter(Boolean).sort((p, q) => q.y - p.y)) {
@@ -299,6 +316,7 @@ function drawLabels(people, t, at) {
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   const a = nearestAct(); if (a) { const [cx, cy] = a.pt; tag(a.label + ' · Space', cx, cy, PAL.white, false); }
+  const hint = playHint(my); if (hint) tag(...hint, PAL.white, false);
   // 말풍선
   ctx.font = `${15 * d}px ${FONT}`;
   const bub = (o, wx, fy, up) => {
@@ -345,16 +363,16 @@ function stepFx(dt) {
 // 다시 세므로, 그 앞 gen 을 쥔 낡은 창이 그 뒤의 판을 덮지 않는다. 판정은 rules/save.js(saveStep · pullStep)
 export function loadSave() {
   const held = S.srv ? bridgeCall(() => S.srv.read(), null) : null;
-  if (held) { S.save = fixSave(held); return false; }
+  if (held) { S.save = fixSave(held); if (daysAhead(held, today())) markQuiet(); return false; }
   const o = S.saveKey ? openSave((k) => store.get(k), S.saveKey) : { from: 'none', save: fixSave(null), gen: 0 };
-  S.save = o.save; S.saveGen = o.gen;
+  S.save = o.save; S.saveGen = o.gen; if (o.ahead) markQuiet();
   if (o.from === 'v1' || (S.srv && o.from === 'v2')) markDirty();
   if (S.srv && S.name && o.from === 'none') S.save.look = lookFrom(S.name);
   return o.from === 'none';
 }
 // 지금 저장소에 든 판 — 없거나 못 읽거나 v2 가 아니면 null(그때는 불러오지 않고 내 판을 쓴다)
 function storedSave() { return parseSave(store.get(SAVE_PREFIX + S.saveKey), 2); }
-const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
+export const movedAway = () => bridgeCall(() => String(BRIDGE.status()), '') === 'moved';
 // 들고 있는 가구는 저장할 때 제자리(또는 창고)에 있는 것으로 친다 — 화면을 닫아도 잃지 않게
 function saveView() {
   const h = S.deco.hold; if (!h) return S.save;
@@ -392,7 +410,9 @@ function takeSave(raw, note) {
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
   if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); }
   if (UI.modalOpen()) UI.close();
-  UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true;
+  if (daysAhead(raw, today())) markQuiet(); stampSaved();
+  UI.hud(); UI.hotbar(); UI.deco(); refreshMail(); S.peopleSig = ''; S.peopleDirty = true; dmSaved();
+  playSaved();
   if (note) UI.toast(note);
 }
 // 다른 창이 쓴 더 새 판(gen 큼)을 불러온다 — storage 사건 · 다시 보일 때. 손대지 않은 동안만, 밀린 창은 손댄 채여도(어차피 쓰지 않고, 날 넘김이
@@ -413,18 +433,18 @@ export function watchSave() {
   }
   addEventListener('storage', (ev) => { if (S.saveKey && ev.key === SAVE_PREFIX + S.saveKey && ev.newValue != null) pullSave(); });
 }
-// 사람이 바꾼 것 · 날이 넘어가 저절로 바뀐 것
+// 사람이 바꾼 것 · 저절로 바뀐 것(날 넘김 · 막은 사람 열쇠를 지금 서버의 것으로 · 막은 사람이 바꾼 아이디 · 앞날로 적힌 보상 · 출석의 날을 오늘로 고쳐 적기)
 export function markDirty() { S.dirty = true; S.hand = true; }
-function dayDirty() { S.dirty = true; }
+export function markQuiet() { S.dirty = true; }
 export function farmChanged() { S.farmEnc = encFarm(S.save.farm.t); markDirty(); }
 export function houseChanged() { S.houseEnc = encHouse(S.save.house); if (S.scene === SC.h && S.owner === S.sid) { S.houseSolid = houseSolid(S.save.house); unstick(); } markDirty(); }
 export function checkDay() {
   const d = dayNow(), f = S.save.farm;
-  if (d < f.day) { f.day = d; dayDirty(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다
+  if (d < f.day) { f.day = d; markQuiet(); return; } // 기기 시계가 뒤로 갔으면 오늘부터 다시 센다
   if (d === f.day) return;
   const days = Math.min(d - f.day, 7); let n = 0;
   for (let k = 0; k < days; k++) n += growDay(f.t, weatherOf(f.day + k) === 'rain');
-  f.day = d; S.farmEnc = encFarm(f.t); dayDirty();
+  f.day = d; S.farmEnc = encFarm(f.t); markQuiet();
   UI.sys(dayLabel(d) + '일 아침 · ' + WEATHER_KO[weatherOf(d)] + (n ? ' · 내 밭 ' + n + '칸이 자랐어요' : ''));
   if (n) UI.toast('새 날이에요 — 내 밭 ' + n + '칸이 자랐어요');
 }
@@ -438,6 +458,7 @@ function update(dt) {
   const [cx, cy] = camTarget(); const ck = 1 - Math.exp(-dt * 9); V.camX += (cx - V.camX) * ck; V.camY += (cy - V.camY) * ck;
   if (Math.abs(cx - V.camX) < 0.05) V.camX = cx; if (Math.abs(cy - V.camY) < 0.05) V.camY = cy;
   UI.cardTick();
+  playFrame(performance.now());
   stepFx(dt); netTick();
 }
 function frame(t) {
@@ -448,13 +469,15 @@ function frame(t) {
 }
 function slowTick() {
   const now = performance.now();
-  UI.hud(); UI.net(); UI.peopleTick(); checkDay(); measureInsets(); forgetHeard();
-  // 주인이 5초 넘게 안 보이면 마을로(다시 붙는 몇 초는 기다린다)
+  UI.hud(); UI.net(); UI.peopleTick(); checkDay(); measureInsets(); forgetHeard(); dmTick();
+  playTick(now);
+  // 주인이 5초 넘게 안 보이면 마을로(다시 붙는 몇 초는 기다린다). 서버가 다시 떠 주인이 늦게 붙는 중이면 그때까지(ownerDue)
   if (S.owner && S.owner !== S.sid) {
     if (ownerEntry(S.owner)) S.ownerGone = 0;
     else if (!S.ownerGone) S.ownerGone = now;
-    else if (now - S.ownerGone > 5000) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', ...VILLAGE.fromFarm, true); }
+    else if (now - S.ownerGone > 5000 && !ownerDue()) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', ...VILLAGE.fromFarm, true); }
   }
+  stampTick(now);
   if (S.dirty && now - (S.savedAt || 0) > 2000) { S.savedAt = now; writeSave(); }
 }
 // 화면이 숨으면(다른 탭 · 다른 화면) 그리기 · 타이머를 멈추고 저장한다. 다시 보이면 숨은 동안 다른 창이 쓴 판을 먼저 불러오고(사건을 못 들었어도) 잇는다

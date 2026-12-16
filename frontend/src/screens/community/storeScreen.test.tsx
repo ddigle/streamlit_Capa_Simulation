@@ -1,4 +1,4 @@
-// Purpose: 시험 — 커뮤니티 화면이 서버 저장일 때: 서버 별명으로 폼 없이 바로 들어감 · 새 사람만 폼 · 못 읽음(기다림 · 깨짐) 판 · 다른 곳에서 들어옴 판과 「여기서 다시 하기」 · 바꾼 아이디 · 숨김과 문서 닫힘의 마지막 저장 · 다시 보임 · 되살아난 문서 · 서버가 차례표를 모름(답이 올 때까지 게임을 막음) · 다리의 store.
+// Purpose: 시험 — 커뮤니티 화면이 서버 저장일 때: 서버 별명으로 폼 없이 바로 들어감 · 새 사람만 폼 · 못 읽음(기다림 · 깨짐) 판 · 다른 곳에서 들어옴 판과 「여기서 다시 하기」 · 바꾼 아이디 · 다른 곳에서 바뀐 막은 목록 · 숨김과 문서 닫힘의 마지막 저장 · 다시 보임 · 되살아난 문서 · 서버가 차례표를 모름(답이 올 때까지 게임을 막음) · 다리의 store.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
@@ -7,7 +7,7 @@ import { identityOf, saveName } from './identity.ts'
 import { CommunityScreen } from './index.tsx'
 import type { VillageStoreBridge } from './store.ts'
 import { COMMUNITY_TEXT } from './texts.ts'
-import type { SocketLike } from './transport.ts'
+import { CAPS, type SocketLike } from './transport.ts'
 
 const API = { 'X-Capa-Api': '1', 'Content-Type': 'application/json' }
 const ME = { signed_in: true, loginid: 'demo_user', name: '데모 사용자', dept: null, grade: 'editor', grade_label: '실무자', sso: 'on' }
@@ -108,7 +108,7 @@ describe('서버 저장 — 커뮤니티 화면', () => {
     await waitFor(() => expect(r.sockets).toHaveLength(1))
     expect(screen.queryByPlaceholderText(COMMUNITY_TEXT.namePlaceholder)).toBeNull()
     r.last().welcome('고구마')
-    expect(r.last().sent[0]).toEqual({ t: 'join', name: '고구마', fellback: false, caps: ['delta'], turn: 't1' })
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '고구마', fellback: false, caps: [...CAPS], turn: 't1' })
     expect(screen.getByTestId('community-frame')).toBeTruthy()
     expect(bridge().read()).toEqual(game(3))
     expect(window.capaVillage?.now()).toBeGreaterThanOrEqual(NOW)
@@ -176,6 +176,21 @@ describe('서버 저장 — 커뮤니티 화면', () => {
     r.last().welcome('고구마')
     expect(r.last().sent[0]).toMatchObject({ turn: 't3' })
     expect([hold(), screen.getByTestId('community-frame').hasAttribute('inert')]).toEqual([null, false])
+  })
+
+  it('다른 곳에서 막고 푼 목록이 온 판을 게임이 prefs 로 건네면 그 들어가기(join)부터 새 목록이 실린다 — 쥐고 있던 옛 목록으로 푼 사람을 다시 막지 않는다', async () => {
+    const r = mount(() => fresh('t1', '고구마', 1, 'z', { ...game(1), blk: ['무'] }))
+    await waitFor(() => expect(r.sockets).toHaveLength(1))
+    r.last().welcome('고구마')
+    const tell = (save: unknown) => window.capaVillage?.room.prefs({ blk: (save as { blk: string[] }).blk, off: {} })
+    tell(bridge().read())
+    bridge().onLoad(tell)
+    r.last().receive({ t: 'moved' })
+    r.state.open = () => fresh('t3', '고구마', 9, 't2', { ...game(9), blk: ['감자'] })
+    fireEvent.click(screen.getByRole('button', { name: COMMUNITY_TEXT.here }))
+    await waitFor(() => expect(r.sockets).toHaveLength(2))
+    r.last().welcome('고구마')
+    expect(r.last().sent[0]).toMatchObject({ turn: 't3', blk: ['감자'], off: { dm: false, play: false } })
   })
 
   it('아이디 바꾸기 폼을 연 채, 또는 아이디가 거절된 채 닫혀도 폼이 걷히고 판이 선다', async () => {
@@ -303,7 +318,7 @@ describe('서버 저장 — 커뮤니티 화면', () => {
     const r = mount(() => ok({ store: false }))
     await waitFor(() => expect(r.sockets).toHaveLength(1))
     r.last().welcome('감자')
-    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: ['delta'] })
+    expect(r.last().sent[0]).toEqual({ t: 'join', name: '감자', fellback: false, caps: [...CAPS] })
     expect([window.capaVillage?.store(), window.capaVillage?.now(), r.saves().length]).toEqual([null, null, 0])
     r.last().receive({ t: 'moved' })
     expect(hold()?.textContent).toBe(`${COMMUNITY_TEXT.status.moved}${COMMUNITY_TEXT.back}`)

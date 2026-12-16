@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import quote
 
 import pytest
 from asgi_driver import http
@@ -29,6 +30,7 @@ from capa_simulation.api.host import create_host
 from capa_simulation.audit import events, recorder
 from capa_simulation.auth import grades, request_context
 from capa_simulation.components.equipment_data_workspace import TABLE_ACTIONS
+from capa_simulation.services.space_color_basis import COLOR_BASIS_STATE
 
 V = "/api/v1"
 
@@ -92,6 +94,11 @@ def _reads() -> list[tuple[str, str, grades.Caller]]:
         ("/scenario-mgmt/register", "scenario.db_register", viewer),
         (f"/views/pending/{_hidden_screen()}", "screen.unfinished", grades.Caller(grades.MANAGER)),
         ("/equipment/templates/master", TABLE_ACTIONS[TARGET_MASTER], viewer),
+        (
+            f"/space/fab/view?basis={quote(COLOR_BASIS_STATE)}",
+            "screen.unfinished",
+            grades.Caller(grades.MANAGER),
+        ),
     ]
 
 

@@ -48,6 +48,9 @@ g.openGroupOf = (t)=>{ const a=g.navs().find(a=>g.txt(a)===t); const ex=a && g.u
 g.textBox = (t)=>{ const e=g.dialogFirst(s=>g.text(t, s)); if(!e) return null; return g.up(e, x=>/stMarkdownContainer|stCaptionContainer|stAlert/.test(TID(x))) || e; };
 // 팝업을 여는 단추 — 칸 안의 마지막 보이는 단추(이름 줄의 작은 단추가 앞에 올 수 있다)
 g.popupButton = (v)=>{ if(!v||Array.isArray(v)) return null; if(v.tagName==='BUTTON') return v; return [...v.querySelectorAll('button')].filter(g.vis).pop() || null; };
+g.sections = ()=>{ const d=g.dialog(); return d && d.querySelector('[data-testid="stButtonGroup"]'); };
+g.popover = ()=> [...document.querySelectorAll('[data-testid="stPopoverBody"]')].filter(g.vis).pop() || null;
+g.chart = ()=> [...document.querySelectorAll('[data-testid="stMain"] [data-testid="stPlotlyChart"]')].filter(g.vis)[0] || null;
 g.sectionButton = (t)=>{ const d=g.dialog(); if(!d) return null; return [...d.querySelectorAll('[data-testid="stButtonGroup"] button')].find(b=>g.vis(b)&&g.txt(b)===t) || null; };
 g.isActive = (b)=> !!b && (b.getAttribute('aria-checked')==='true' || b.getAttribute('aria-pressed')==='true' || b.getAttribute('aria-selected')==='true' || /Active/.test(b.getAttribute('kind')||'') || /Active/.test(TID(b)));
 g.sectionState = (t)=>{ const b=g.sectionButton(t); return b ? (g.isActive(b) ? 'active' : 'idle') : null; };

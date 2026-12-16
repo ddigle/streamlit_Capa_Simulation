@@ -135,10 +135,16 @@ export function CommunityScreen(props: { deps?: Partial<TransportDeps> | undefin
   }, [identity, joined])
 
   const gameShown = state.me !== null
-  // 게임 창이 서 있는 동안 창 안의 F8 · Esc · 누름을 바깥 틀에 넘긴다.
+  // 게임 창이 서 있는 동안 창 안의 F8 · Esc · 누름을 바깥 틀에 넘긴다. 게임을 누른 채 화면이 숨으면(브라우저 「뒤로」) 초점은 저절로 나오지 않아
+  // 글쇠와 F8 이 숨은 게임으로 가므로, 걷을 때 게임 창에서 뺀다 — 이 효과가 쥔 창으로 본다(걷을 때 ref 는 이미 비었다).
   useEffect(() => {
     const node = frame.current
-    return gameShown && node ? forwardFrameInput(node) : undefined
+    if (!gameShown || !node) return undefined
+    const stop = forwardFrameInput(node)
+    return () => {
+      stop()
+      if (document.activeElement === node) node.blur()
+    }
   }, [gameShown])
 
   const saved = identity ? (store.name ?? savedName(identity.saveKey)) : null

@@ -236,12 +236,13 @@ def search_targets(context: SpaceContext) -> dict[str, Any]:
 # --------------------------------------------------------------------------- 조건 카드 · 도면 상자
 def card(context: SpaceContext) -> dict[str, Any]:
     """「Space 조건」 카드 — 색 기준 라디오(세 기준) · 그 기준의 그룹 체크(색 견본) · 투자Capa
-    값 없음 한 마디. 호기 없는 화면은 값 한 마디 「조회할 호기 없음」 + 풍선만이다
+    값 없음 한 마디 · 새 화면만 세우는 두 기준(`live` — `space_live.card_parts`. 지금 앱과 나누는
+    `options` 에는 넣지 않는다). 호기 없는 화면은 값 한 마디 「조회할 호기 없음」 + 풍선만이다
     (`space_no_fleet`)."""
-    from capa_simulation.api import space_no_fleet
+    from capa_simulation.api import space_live, space_no_fleet
     from capa_simulation.services.space_color_basis import (
         COLOR_BASES,
-        COLOR_BASIS_SHORTENING,
+        UNGROUPED_BASES,
         color_basis_groups,
     )
 
@@ -249,10 +250,8 @@ def card(context: SpaceContext) -> dict[str, Any]:
         return space_no_fleet.card()
     choice = context.choice
     picked = context.picked_basis or choice.basis
-    # 「필요 단축」 은 그룹 체크가 없다(배치 편집으로 쉬는 요청의 `choice` 는 공정구분 기본 색이다).
-    groups = (
-        () if picked == COLOR_BASIS_SHORTENING else color_basis_groups(choice.basis, choice.capa)
-    )
+    # 그룹 체크가 없는 기준(배치 편집으로 쉬는 요청의 `choice` 는 공정구분 기본 색이다).
+    groups = () if picked in UNGROUPED_BASES else color_basis_groups(choice.basis, choice.capa)
     fills = {style.label: style.fill for style in choice.styles()}
     return {
         "label": BASIS_LABEL,
@@ -269,6 +268,7 @@ def card(context: SpaceContext) -> dict[str, Any]:
             if picked == "투자Capa" and not groups
             else None
         ),
+        "live": space_live.card_parts(context),
     }
 
 

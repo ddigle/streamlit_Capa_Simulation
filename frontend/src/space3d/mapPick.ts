@@ -1,11 +1,13 @@
 // Purpose: 3D 보기 큰 지도 누름의 순수 함수 — 누른 도면 자리가 무엇인지(통로 · 설비 · 바닥) 가리고, 그 앞이나 가까운 빈 자리에 설 자세를 고른다.
 // 설비는 겉면 넷 가운데 지금 자리에서 가까운 쪽 STAND_VIEW_M 앞에 서서 설비 가운데를 보고(고개 0), 그 자리에서 시선(gazeTarget)이 그
 // 설비에 닿아야 고른다 — 막히거나 닿지 않으면 STAND_OFF_M 까지 다가서고 그다음 물러서 보고, 그래도 없으면 고개를 숙여 본다(낮은 보관 설비는
-// 눈높이 아래라 고개 0 의 눈길이 위로 지나간다). 통로는 방 안쪽(normal) STAND_OFF_M 앞 · 띠 밖에 서서 통로를 본다(옮기지 않음).
+// 눈높이 아래라 고개 0 의 눈길이 위로 지나간다). 정면이 STAND_CLEAR_M 보다 좁으면 그 설비 면이 화면을 채우고 이름판이 화면 밖이라, 그 통로에서 비켜
+// 선 자리(aisleStand.ts)로 간다. 통로(문 · 반입구)는 방 안쪽(normal) STAND_OFF_M 앞 · 띠 밖에 서서 통로를 본다(옮기지 않음).
 // 막힌 자리는 SNAP_STEP_M 격자를 가까운 차례로 SNAP_RADIUS_M 안에서 훑어 가장 가까운 빈 자리로 옮긴다.
-import { EYE_M, PITCH_LIMIT_RAD, SNAP_RADIUS_M, SNAP_STEP_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS, STAND_VIEW_M } from './dims.ts'
+import { aisleStand, seesPlate } from './aisleStand.ts'
+import { EYE_M, PITCH_LIMIT_RAD, SNAP_RADIUS_M, SNAP_STEP_M, STAND_CLEAR_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS, STAND_VIEW_M } from './dims.ts'
 import { gazeTarget, isFree, wrapYaw, type World } from './motion.ts'
-import type { FloorScene, Portal, Pose, UnitBox, Vec2 } from './types.ts'
+import type { FloorScene, Portal, Pose, Rect, UnitBox, Vec2 } from './types.ts'
 
 /** 큰 지도에서 누른 · 올린 것. */
 export type MapHit = { kind: 'portal'; portal: Portal } | { kind: 'unit'; unit: UnitBox } | { kind: 'floor' }
@@ -90,13 +92,28 @@ export function unitStandDistances(): number[] {
   return out
 }
 
+/** 그 자리에서 설비 겉면까지(m). */
+function gapFrom(at: Vec2, { x, y, w, h }: Rect): number {
+  return Math.hypot(Math.max(x - at.x, 0, at.x - x - w), Math.max(y - at.y, 0, at.y - y - h))
+}
+
 /**
- * 설비 앞에 설 자세 — 겉면 넷(북 · 남 · 서 · 동) 가운데에서 바깥으로 떨어진 자리를 지금 자리(from)에서 가까운 차례로, 거리는
+ * 설비 앞에 설 자세 — 정면(squareToUnit)이 STAND_CLEAR_M 이상 트이고 이름판이 가려지지 않으면 그 자리, 아니면 통로에서 비켜 서서 이름판이 읽히는 자리(aisleStand), 그런 자리도 없으면
+ * 다가선 정면 그대로. 설 곳이 없으면 null.
+ */
+export function frontOfUnit(unit: UnitBox, from: Vec2, scene: PickScene): Pose | null {
+  const square = squareToUnit(unit, from, scene)
+  if (square && gapFrom(square, unit.rect) >= STAND_CLEAR_M - 1e-6 && seesPlate(unit, square, scene)) return square
+  return aisleStand(unit, from, scene) ?? square
+}
+
+/**
+ * 설비 정면 자세 — 겉면 넷(북 · 남 · 서 · 동) 가운데에서 바깥으로 떨어진 자리를 지금 자리(from)에서 가까운 차례로, 거리는
  * unitStandDistances 차례로 본다. 빈 자리이고 고개 0 으로 설비 가운데를 볼 때 시선이 그 설비에 닿는 첫 자리,
  * 없으면 같은 차례로 고개를 가운데로 숙여 닿는 첫 자리, 그래도 없으면 가까운 겉면 자리에서 가장 가까운 빈 자리(시선이 닿는 고개 우선).
  * 설 곳이 없으면 null.
  */
-export function frontOfUnit(unit: UnitBox, from: Vec2, scene: PickScene): Pose | null {
+export function squareToUnit(unit: UnitBox, from: Vec2, scene: PickScene): Pose | null {
   const { x, y, w, h } = unit.rect
   const cx = x + w / 2
   const cy = y + h / 2

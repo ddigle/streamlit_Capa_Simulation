@@ -751,6 +751,7 @@ def test_a_floor_state_save_keeps_the_fab_editor_epoch_and_its_open_is_filtered(
 
 
 @pytest.mark.parametrize("finished", [True, False], ids=["첫 콜백 끝남", "첫 콜백 끊김"])
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_fab_save_pressed_twice_keeps_its_success(
     tmp_path: Path,
     editor_calls: list[dict[str, Any]],

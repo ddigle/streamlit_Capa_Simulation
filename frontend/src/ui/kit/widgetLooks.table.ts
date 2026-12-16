@@ -47,6 +47,8 @@ export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
       '<span class="capa-space3d-chip">가용</span>',
     'map3d 테':
       '<span class="capa-space3d-chip" data-ring="late"><span class="capa-space3d-ring" data-ring="late" aria-hidden="true"></span>지연</span>',
+    'map3dMark 표지':
+      '<span class="capa-space3d-chip" data-mark="flag">표지</span>',
   },
   toggle: {
     'st 켬':

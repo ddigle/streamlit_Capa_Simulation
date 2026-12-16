@@ -112,7 +112,7 @@
     짓는 상자, 여닫기는 제 프래그먼트만(`on_lazy_box_toggle`). 진짜 프래그먼트 회차는 `tests/fragment_browser.py` 대역으로
     돌린다. 「이번 상호작용에서
     그 위젯만 바뀌었나」(`_only_this_widget_changed`)는 Components v2 부품의 트리거 모음 칸(1.63 `_make_trigger_id(<부품 id>,
-    "events")` — `own_widget_ids`)도 그 위젯으로 센다 — 화면 탭 줄 고정·차례가 이 길로 페이지를 다시 돌리지 않는다(2026-11-02).
+    "events")` — `own_widget_ids`)도 그 위젯으로 센다 — 화면 탭 줄 고정·차례가 이 길로 페이지를 다시 돌리지 않는다.
     내부 이름이 바뀌면 그 칸이 「다른 위젯」 으로 세어져 앱 전체 회차로 물러난다.
 - `src/capa_simulation/design/tokens.py` — 색·서체·표 치수를 역할 이름으로 단일 정의하고 지금 테마의 값을
   돌려준다(규칙 `docs/design_system.md`). Figure 공통 유틸은 `components/plotly_layout.py` 다.
@@ -856,11 +856,11 @@
     `text/html` 로 내보낸다. 원고 · 계획 · 틀을 고치면 예시판을(판(`version`)을 올리면 `example/` 도) 같은 변경에서
     다시 조립한다(`--example --assemble-only`, 작업 폴더가 없으면 촬영부터) — 데이터 자리 밖이 틀과 같은지와 창이
     앱 테마 값(`capa-theme` 의 `"Dark"`·`"Light"`)을 대소문자 없이 따르는지를 `tests/test_page_guide_theme.py` 가 본다.
-  - 생성기 `scripts/build_page_guide.py` 가 앱 사본을 띄워 찍고(`page_guide_capture.py` + 페이지 도우미
-    `page_guide_helpers.js`, Playwright 는 저장소 밖) 조립한다(`page_guide_core.py` — 자르기 · 상자 % · 덮어쓰기 ·
-    매개값 · 리뷰 한 줄). `--example` 은 `git archive` 사본 + 검수용 합성 샘플 시드(`scripts/generate_review_sample.py --out <사본>
+  - 생성기 `scripts/build_page_guide.py` 가 앱 사본을 띄워 찍고(`page_guide_capture(_web).py` + 페이지 도우미
+    `page_guide_helpers(_web).js` — `_web` 은 새 화면(`surface: web` — 여덟 모두), Playwright 는 저장소 밖) 조립한다(`page_guide_core.py` — 자르기 · 상자 % · 덮어쓰기 ·
+    매개값 · 리뷰 한 줄). `--example` 은 `git archive` 사본 + 합성 샘플 시드(`scripts/generate_review_sample.py --out <사본>
     --no-csv --skip-inspect` — 사본 뿌리에 두 DB, 모듈은 자식 앱 환경이 끈다), `--internal` 은 런북 6-3 사본 트리에서만 돈다(사내판 —
-    2026-11-02 부터 쉼, 다시 열 때를 위해 둔다). 결과는 늘 저장소 밖(`--dist`)에 쓰고, 예시판은 사람이 정본 자리로 복사해 커밋한다.
+    쉼). 결과는 저장소 밖(`--dist`)에 쓰고, 예시판은 사람이 복사해 커밋한다.
   - 사내 1단계는 쓰기 등급(`writes`)이 사슬에 `db` · `shared` 인 상태를 건너뛰고 예시 그림으로 대신하며, 사본 두 DB 의
     크기 · sha256 이 앞뒤로 같아야 한다. 「앞」은 그 `--work` 의 첫 촬영 앞에 적은 기준 지문(`db_baseline.json`)이고, 같은
     `--work` 로 다시 돌 때도(`--states` 여부와 상관없이) 그것과 견줘 사본이 이미 다르면 앱을 띄우지 않고 멈춘다 — 바뀐 DB 를

@@ -19,7 +19,8 @@
 설비 시나리오는 요청이 실은 쌍(머리 `X-Capa-Eq` — 없으면 새 세션 기본값)이다. 색 기준 「필요
 단축」 을 그리는 요청(배치 편집 중이 아님)은 기준일이 오늘로 고정이고, 층 표시 · 배지 · 범례 · 층
 칸과 FAB 블록 셋째 줄을 `api.space_layer` 가 짓는다. 배치 편집 · 적용 요청에서는 그 보기가 쉬고
-편집기는 공정구분 기본 색이다(화면 `effective_choice`).
+편집기는 공정구분 기본 색이다(화면 `effective_choice`). 새 화면만 세우는 「설비 상태」 · 「효율
+차이」 도 같은 꼴로 오늘 고정 · 편집 중 쉼이고 재료는 `api.space_live` 가 짓는다.
 
 **시험 빌드의 가정**(반환 assumptions 와 같음): 공정 필터 없음, 샘플 fleet 화면 없음 — 설비
 저장본에 호기가 없으면 지금 화면 「샘플 데이터」 끈 모습(`api.space_no_fleet` — 빈 fleet · 층 배치
@@ -70,7 +71,7 @@ _CAPTURE_LOCK: Final = threading.Lock()
 # 에서 반쯤 들인 모듈(pandas · streamlit)을 받아 넘어진다(AttributeError — 재확인에서 재현).
 # 처리기는 먼저 `_warm_imports` 로 한 번은 잠금 하나 안에서 모두 들인다. 시험이 이 목록이 함수 안
 # import 를 다 덮는지 본다(이 파일 · 화면 창구 `space_status` · 편집본 `space_draft` · 필요 단축
-# 보기 `space_layer` 넷 모두).
+# 보기 `space_layer` · 설비 상태 · 효율 차이 보기 `space_live` 다섯 모두).
 _LAZY_MODULES: Final = (
     "pandas",
     "capa_simulation.alerts",
@@ -151,6 +152,11 @@ _LAZY_MODULES: Final = (
     "capa_simulation.services.space_unit_state",
     "capa_simulation.services.static_qual_schedule",
     "capa_simulation.settings",
+    "capa_simulation.api.read_gate",
+    "capa_simulation.api.space_live",
+    "capa_simulation.design.tokens",
+    "capa_simulation.services.space_live_layer",
+    "capa_simulation.services.space_virtual_source",
 )
 _IMPORT_LOCK: Final = threading.Lock()
 _warmed = threading.Event()
@@ -394,6 +400,10 @@ class SpaceContext:
     extras: dict[str, Any] = field(default_factory=dict)
     # 설비 저장본에 호기가 없다 — 지금 화면 「샘플 데이터」 끈 모습(`api.space_no_fleet`).
     no_fleet: bool = False
+    # 색 기준 「설비 상태」 · 「효율 차이」 를 골랐나 · 그 보기를 그리나(`api.space_live`). 필요
+    # 단축 칸에 얹지 않는다 — 그쪽은 목표 확보율 줄과 시뮬레이션 읽기를 켠다.
+    live_requested: bool = False
+    live_active: bool = False
 
 
 def _choice(
@@ -403,20 +413,22 @@ def _choice(
     *,
     editing: bool = False,
 ) -> ColorChoice:
-    """색 기준 하나 — 그룹은 `off` 에 든 것만 끈다(체크 처음 값은 모두 켬). 「필요 단축」 은 그룹이
-    없고, 배치 편집으로 쉬는 요청(`editing`)이면 공정구분 기본 색이다(화면 `effective_choice`)."""
+    """색 기준 하나 — 그룹은 `off` 에 든 것만 끈다(체크 처음 값은 모두 켬). `UNGROUPED_BASES` 는
+    그룹이 없고, 배치 편집으로 쉬는 요청(`editing`)이면 공정구분 기본 색이다(화면
+    `effective_choice`)."""
     from capa_simulation.components.space_layout import ColorChoice, default_color_choice
     from capa_simulation.services.equipment_contract import INVESTMENT_CAPA_COLUMN
     from capa_simulation.services.space_color_basis import (
         COLOR_BASES,
         COLOR_BASIS_LINE_TYPE,
-        COLOR_BASIS_SHORTENING,
+        LIVE_BASES,
+        UNGROUPED_BASES,
         capa_groups,
         color_basis_groups,
     )
 
     chosen = basis or COLOR_BASIS_LINE_TYPE
-    if chosen not in COLOR_BASES:
+    if chosen not in (*COLOR_BASES, *LIVE_BASES):
         raise SpaceRequestError(
             422, "bad_basis", "색 기준이 아닙니다(공정구분 · 투자Capa · 필요 단축)."
         )
@@ -425,7 +437,7 @@ def _choice(
         if INVESTMENT_CAPA_COLUMN in all_status.columns
         else ()
     )
-    if chosen == COLOR_BASIS_SHORTENING and editing:
+    if chosen in UNGROUPED_BASES and editing:
         return default_color_choice(capa)
     groups = color_basis_groups(chosen, capa)
     return ColorChoice(chosen, capa, frozenset(group for group in groups if group not in off))
@@ -443,8 +455,9 @@ def open_context(
 ) -> SpaceContext:
     """요청 하나의 재료 — 세션 · 저장본 · 기준일 · 색 기준 · 층 행 가르기(`_space_rows` 와 같은
     규칙). `shared` 는 공용 공정 값(질의 `process`) — 이 화면 선택지에 있는 것만 건다(지금
-    `shared_process.applied` — 하나도 없으면 전체). 색 기준 「필요 단축」 을 그리는 요청(배치 편집
-    중이 아님)은 기준일이 오늘로 고정이다(결정 D2 — 계획이 오늘 기준). 호기가 없으면 빈 fleet 이고
+    `shared_process.applied` — 하나도 없으면 전체). 색 기준 「필요 단축」 · 「설비 상태」 · 「효율
+    차이」 를 그리는 요청(배치 편집 중이 아님)은 기준일이 오늘로 고정이다(결정 D2 — 계획이 오늘
+    기준이고, 상태 · 효율은 지난 날 · 앞날의 값이 없다). 호기가 없으면 빈 fleet 이고
     색 기준 · 끈 그룹 · 공용 공정을 받지 않는다(지금 `no_fleet` — 조건 위젯을 세우지 않음)."""
     from capa_simulation.api.space_no_fleet import fleet_of
     from capa_simulation.persistence.equipment_cache import (
@@ -455,6 +468,7 @@ def open_context(
     from capa_simulation.services.space_color_basis import (
         COLOR_BASIS_LINE_TYPE,
         COLOR_BASIS_SHORTENING,
+        LIVE_BASES,
     )
     from capa_simulation.services.space_unit_state import as_of_range, clamp_as_of
 
@@ -466,7 +480,9 @@ def open_context(
     bounds = as_of_range(day)
     requested = basis == COLOR_BASIS_SHORTENING
     active = requested and not editing
-    chosen_day = day if active else clamp_as_of(as_of, day)
+    live_requested = basis in LIVE_BASES
+    live_active = live_requested and not editing
+    chosen_day = day if active or live_active else clamp_as_of(as_of, day)
     all_status = get_space_equipment_status(equipment, downtime, as_of=chosen_day)
     context = SpaceContext(
         database=database,
@@ -485,6 +501,8 @@ def open_context(
         layer_requested=requested,
         layer_active=active,
         no_fleet=empty,
+        live_requested=live_requested,
+        live_active=live_active,
     )
     options = tuple(
         dict.fromkeys(str(value) for value in all_status["공정소분류"].dropna().drop_duplicates())
@@ -543,9 +561,10 @@ def _space_rows(status: pd.DataFrame, processes: tuple[str, ...] = ()) -> dict[s
 
 def unit_find(context: SpaceContext) -> tuple[date, Mapping[str, Any]]:
     """「설비 찾기」 후보(지금 화면 `_search_targets` 와 같은 표) — (후보의 자리 · 알림 날, 설비명 →
-    `UnitSearchTarget`). 날은 연 층이 그릴 날이다 — 연 층은 늘 보기라 색 기준 「필요 단축」 이면
-    오늘이고, 이 요청과 날이 다른 것은 FAB 배치 편집 중(필요 단축이 쉬어 세션 기준일)뿐이라 그때만
-    그날 표를 한 번 더 낸다(지금 화면 `search_as_of`). 요청 하나에 한 번 짓는다(`extras`)."""
+    `UnitSearchTarget`). 날은 연 층이 그릴 날이다 — 연 층은 늘 보기라 오늘로 고정하는 색 기준(필요
+    단축 · 설비 상태 · 효율 차이)이면 오늘이고, 이 요청과 날이 다른 것은 FAB 배치 편집 중(그 보기가
+    쉬어 세션 기준일)뿐이라 그때만 그날 표를 한 번 더 낸다(지금 화면 `search_as_of`). 요청 하나에
+    한 번 짓는다(`extras`)."""
     held = context.extras.get("unit_find")
     if held is not None:
         return held  # type: ignore[no-any-return]
@@ -554,7 +573,8 @@ def unit_find(context: SpaceContext) -> tuple[date, Mapping[str, Any]]:
     from capa_simulation.components.space_layout import unit_search_targets
     from capa_simulation.services.simulation_cache import get_space_equipment_status
 
-    search_day = context.today if context.layer_requested else context.as_of
+    pinned = context.layer_requested or context.live_requested
+    search_day = context.today if pinned else context.as_of
     rows = (
         context.rows
         if search_day == context.as_of
@@ -601,9 +621,12 @@ def _floor_viewer_inputs(
     floor_status: pd.DataFrame,
     boundaries: pd.DataFrame,
     layer_looks: dict[str, dict[str, Any]] | None = None,
+    live_looks: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[tuple[Any, ...], dict[str, str], list[dict[str, Any]], str, Any]:
     """화면 `_floor_viewer_inputs` 와 같은 규칙 — 요소 · 이름표 위치 · 호기 · 지문 · 겹친 순서.
-    `layer_looks` 는 색 기준 「필요 단축」 을 그린 요청의 구간 · 흐림이다(`apply_layer_looks`)."""
+    `layer_looks` 는 색 기준 「필요 단축」 을 그린 요청의 구간 · 흐림(`apply_layer_looks`),
+    `live_looks` 는 「설비 상태」 · 「효율 차이」 를 그린 요청의 판정이다(`apply_live_looks` —
+    판정이 하나도 없는 층도 빈 표로 불러 모든 호기를 빈 면으로 둔다)."""
     from capa_simulation.components.space_floor_layout import (
         effective_floor_layout,
         floor_stack_by_name,
@@ -611,6 +634,7 @@ def _floor_viewer_inputs(
     )
     from capa_simulation.components.space_layout import (
         apply_layer_looks,
+        apply_live_looks,
         row_unit_shares,
         unit_appearance,
     )
@@ -627,6 +651,8 @@ def _floor_viewer_inputs(
     looks = unit_appearance(roster_rows, boundaries, choice=context.choice)
     if layer_looks is not None:
         looks = apply_layer_looks(looks, layer_looks)
+    if live_looks is not None:
+        looks = apply_live_looks(looks, live_looks)
     items = ordered_items(viewer_items(roster_rows, looks=looks), stack)
     shares = dict(
         zip(
@@ -764,6 +790,7 @@ def floor_view(
 ) -> EditorCall:
     """층 상세 **뷰어** data(진입 **V**) — 화면 층 보기 회차와 같은 재료로
     `render_space_layout_viewer` 를 부른다."""
+    from capa_simulation.api import space_live
     from capa_simulation.components.equipment_data_workspace import revision_token
     from capa_simulation.components.space_floor_layout import compare_payload
     from capa_simulation.components.space_layout import (
@@ -792,24 +819,32 @@ def floor_view(
     # 색 기준 「필요 단축」 을 그리는 요청 — 이 층 표시 · 배지 · 범례 · 칸(`api.space_layer`).
     layer = _floor_layer(context, key, floor_status, boundaries)
     shown = layer.shown if layer is not None else None
-    marks, labels, items, roster, stack = _floor_viewer_inputs(
-        context, key, floor_status, boundaries, shown.looks if shown is not None else None
-    )
     floor_counted = counted.loc[counted["동"].eq(building) & counted["층"].eq(floor)]
-    legend = {
-        "entries": (
-            layer.legend
-            if layer is not None
-            else space_legend_entries(
-                space_legend_counts(
-                    floor_counted, boundaries, choice=context.choice, as_of=context.as_of
-                ),
-                choice=context.choice,
-                fills=True,
+    # 「설비 상태」 · 「효율 차이」 를 그리는 요청 — 이 층 호기의 판정과 범례(`api.space_live`).
+    judged = space_live.load(context)
+    live: space_live.LiveFloor | None = None
+    if layer is not None:
+        entries = layer.legend
+    else:
+        counts = space_legend_counts(
+            floor_counted, boundaries, choice=context.choice, as_of=context.as_of
+        )
+        if judged is not None:
+            live = space_live.floor_parts(
+                context, judged, counted=floor_counted, mark_counts=counts
             )
-        ),
-        "asOf": legend_as_of(context.as_of),
-    }
+            entries = live.legend
+        else:
+            entries = space_legend_entries(counts, choice=context.choice, fills=True)
+    marks, labels, items, roster, stack = _floor_viewer_inputs(
+        context,
+        key,
+        floor_status,
+        boundaries,
+        shown.looks if shown is not None else None,
+        live.looks if live is not None else None,
+    )
+    legend = {"entries": entries, "asOf": legend_as_of(context.as_of)}
     placed = {str(name).strip() for name in floor_equipment[EQUIPMENT_ID_COLUMN].dropna()}
     sheet = unit_sheet(
         floor_status.loc[~_exited_mask(floor_status)],
@@ -857,7 +892,8 @@ def floor_view(
         ),
         # 필요 단축 보기 — 배지와 기준일 고정 줄(켠 동안만 — 계획을 못 읽은 요청도 고정 줄이다).
         badges=shown.badges if shown is not None else None,
-        as_of_pinned=_pinned_note() if context.layer_active else None,
+        as_of_pinned=_pinned_note(context),
+        live=live.head if live is not None else None,
         legend=legend,
         pending_save=pending_save,
         sheet={**sheet, "csv": dict(sheet_csv)},
@@ -871,7 +907,14 @@ def floor_view(
     )
 
 
-def _pinned_note() -> str:
+def _pinned_note(context: SpaceContext) -> str | None:
+    """기준일을 오늘로 못박는 색 기준을 그린 요청의 까닭 글 — 아니면 None."""
+    if context.live_active:
+        from capa_simulation.api.space_live import PINNED_NOTES
+
+        return PINNED_NOTES[context.picked_basis]
+    if not context.layer_active:
+        return None
     from capa_simulation.components.space_shortening_view import PINNED_NOTE
 
     return PINNED_NOTE
@@ -1041,16 +1084,21 @@ def fab_view(
     안 한 배치 상자가 말한다). 「설비 찾기」 후보는 data `find`(`find_floors`)이고, 고르면 섬이
     `find` 를 보낸다 — 화면이 받아 그 층을 연다. 층 사용 편집 초안이 있을 때 열기 전에 묻는 것은
     화면의 앱 안 확인창 몫이라 섬 확인 글(`open_confirm`)은 싣지 않는다."""
-    from capa_simulation.api import space_layer
+    from capa_simulation.api import space_layer, space_live
     from capa_simulation.components.space_layout_editor import render_fab_layout_viewer
 
-    # 색 기준 「필요 단축」 을 그리는 요청 — 층 블록 셋째 줄(비활성 층은 싣지 않는다).
+    # 색 기준 「필요 단축」 · 「설비 상태」 · 「효율 차이」 를 그리는 요청 — 층 블록 셋째 줄(비활성
+    # 층은 싣지 않는다).
     loaded = space_layer.load(context)
     layer = space_layer.fab_parts(context, loaded) if loaded is not None else None
+    live = space_live.load(context)
+    short_lines = layer["shortLines"] if layer is not None else None
+    if live is not None:
+        short_lines = space_live.fab_lines(context, live)
     parts = _fab_parts(
         context,
         compare=compare and compare_lock(context, editing=False) is None,
-        short_lines=layer["shortLines"] if layer is not None else None,
+        short_lines=short_lines,
     )
     return _captured(
         render_fab_layout_viewer,
@@ -1069,6 +1117,7 @@ def fab_view(
         pending_save=pending_save,
         find=find_floors(context),
         on_find=_ignore,
+        live=space_live.head(live) if live is not None else None,
     )
 
 
@@ -1995,16 +2044,22 @@ def _requested_today(raw: str | None) -> date | None:
 
 
 def _context_from(request: Request, *, editing: bool = False) -> SpaceContext:
-    """요청의 문맥 — `editing` 은 배치 편집기 · 적용 요청이다(색 기준 「필요 단축」 이 쉰다)."""
+    """요청의 문맥 — `editing` 은 배치 편집기 · 적용 요청이다(그룹 없는 색 기준이 쉰다). 구현 중
+    화면 등급이 없는 사람이 새 색 기준으로 보기를 청하면 여기서 막는다
+    (`space_live.admitted_basis`)."""
+    from capa_simulation.api import space_live
+
     query = request.query_params
+    resting = editing or query.get("editing") == "1"
+    basis = space_live.admitted_basis(query.get("basis") or None, resting=resting)
     context = open_context(
         equipment_database(),
         today=_requested_today(query.get("today")),
         as_of=parse_day(query.get("asOf"), name="asOf"),
-        basis=query.get("basis") or None,
+        basis=basis,
         off_groups=frozenset(word for word in query.getlist("off") if word),
         shared=tuple(word for word in query.getlist("process") if word),
-        editing=editing or query.get("editing") == "1",
+        editing=resting,
     )
     context.extras["query"] = {name: query.get(name) for name in query}
     return context
@@ -2345,9 +2400,11 @@ def _focus(request: Request) -> dict[str, str] | None:
 
 def floor_view_route(request: Request) -> JSONResponse:
     """층 상세 보기 data — 질의 `asOf` · `basis` · `off`(끈 그룹) · `compare=1` · `arrival=1` ·
-    `focus` · `focusToken`(스위치 판은 `today` 도)."""
+    `focus` · `focusToken` · `seed`(가상 값)(스위치 판은 `today` · `now` 도)."""
 
     def handle(request: Request) -> dict[str, Any]:
+        from capa_simulation.api import space_live
+
         key = parse_floor(str(request.path_params["floor"]))
         context = _context_from(request)
         draft, rebuilt = _opened(context, create=False)
@@ -2368,6 +2425,7 @@ def floor_view_route(request: Request) -> JSONResponse:
                 **_draft_meta(draft, rebuilt),
                 **_floor_notes(context, key),
                 "layer": _floor_layer_meta(context),
+                "live": space_live.meta(context),
             },
         }
 
@@ -2391,9 +2449,12 @@ def _floor_layer_meta(context: SpaceContext) -> dict[str, Any] | None:
 
 
 def fab_view_route(request: Request) -> JSONResponse:
-    """FAB 전체 보기 data — 질의 `asOf` · `compare=1`(· 스위치 판 `today`)."""
+    """FAB 전체 보기 data — 질의 `asOf` · `basis` · `compare=1` · `seed`(· 스위치 판 `today` ·
+    `now`)."""
 
     def handle(request: Request) -> dict[str, Any]:
+        from capa_simulation.api import space_live
+
         context = _context_from(request)
         draft, rebuilt = _opened(context, create=False)
         call = fab_view(
@@ -2402,7 +2463,14 @@ def fab_view_route(request: Request) -> JSONResponse:
             pending_save=draft is not None and draft.has_changes(),
         )
         meta = _meta(context, scope="fab", editing=False)
-        return {"editor": call.payload(), "meta": {**meta, **_draft_meta(draft, rebuilt)}}
+        return {
+            "editor": call.payload(),
+            "meta": {
+                **meta,
+                **_draft_meta(draft, rebuilt),
+                "live": space_live.meta(context),
+            },
+        }
 
     return _answer(handle, request)
 

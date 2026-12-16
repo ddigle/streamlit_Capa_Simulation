@@ -12,14 +12,16 @@
   <h1>텃밭마을</h1>
   <span class="grow"></span>
   <span class="net" id="net"><b></b><span id="netTxt">연결 중</span></span>
-  <button class="btn ghost" id="bPeople" aria-pressed="false">사람들 <span id="nPeople">1</span></button>
+  <button class="btn ghost" id="bPeople" aria-pressed="false">사람들 <span id="nPeople">1</span><span class="cnt" id="nDm" hidden><span class="sr"> 안 읽은 1:1 </span><span id="nDmNum">0</span></span></button>
   <button class="btn ghost" id="bMe">내 모습</button>
   <button class="btn ghost" id="bRename">아이디 바꾸기</button>
   <button class="btn ghost" id="bHelp">도움말</button>
 </header>
 <main id="stage">
   <canvas id="cv" tabindex="0" aria-label="게임 화면 — 눌러서 조작"></canvas>
+  <section class="ask panel" id="ask" aria-label="놀이 청하기" hidden></section>
   <div class="hud-tl panel" id="hudTL"><div class="t" id="hClock">06:00</div><div id="hDay">1일 · 맑음</div><div class="c" id="hCoin">100원</div></div>
+  <section class="stampCard panel" id="stampCard" aria-label="출석 도장" hidden></section>
   <div class="hud-tr"><div class="where panel" id="hWhere">마을 광장</div></div>
   <section class="deco panel" id="deco" hidden aria-label="집 꾸미기">
     <div class="row"><button class="btn" id="bDeco" aria-pressed="false">집 꾸미기</button><button class="btn" id="bTurn" disabled hidden>방향 바꾸기</button><button class="btn" id="bStow" disabled hidden>창고에 넣기</button></div>
@@ -33,11 +35,32 @@
     </div>
   </section>
   <aside class="side panel" id="side" hidden>
+    <div class="top" id="dmTop" hidden><button class="btn ghost" id="bDmTake" type="button">1:1 받기: 켬</button></div>
+    <div class="talkhead" id="talkHead" hidden><button class="btn ghost" id="bTalkBack" type="button">◀ 사람들</button><h2 id="talkName"></h2><button class="btn ghost" id="bTalkShut" type="button">막기</button><button class="btn ghost" id="bTalkEnd" type="button">닫기</button></div>
+    <div class="chips" id="talkChips" role="group" aria-label="열린 1:1 대화" hidden></div>
     <section id="peoplePane">
       <h2>지금 마을에 있는 사람</h2>
       <div class="who" id="whoList"></div>
+      <div id="shutPane" hidden><h3>막은 사람</h3><div class="who" id="shutList"></div></div>
+    </section>
+    <section class="talk" id="talkPane" aria-labelledby="talkName" hidden>
+      <div class="lines" id="talkLog" role="log" aria-live="off" tabindex="0"></div>
+      <form id="talkForm" autocomplete="off"><label id="talkTo" for="talkIn"></label><div class="say"><input id="talkIn" maxlength="80" placeholder="1:1 로 말하기"><button class="btn" id="bTalkSend" type="submit">보내기</button></div></form>
     </section>
   </aside>
+  <section class="play panel" id="play" tabindex="-1" aria-labelledby="plName" hidden>
+    <div class="plhead"><h2 id="plName"></h2><button class="btn ghost" id="bPlFold" type="button">접기</button><button class="btn ghost" id="bPlOut" type="button">나가기</button></div>
+    <canvas id="plCv" tabindex="0" aria-labelledby="plName"></canvas>
+    <p class="plvs"><b id="plMe"></b><b id="plPts"></b><b id="plYou"></b></p>
+    <p class="plst" id="plSt"></p>
+    <div class="placts" id="plActs"></div>
+    <div class="pltalk" id="plTalk" hidden>
+      <div class="lines" id="plLog" role="log" aria-live="off" tabindex="0"></div>
+      <form class="say" id="plForm" autocomplete="off"><input id="plIn" maxlength="80" placeholder="1:1 로 말하기"><button class="btn" id="bPlSend" type="submit">보내기</button></form>
+    </div>
+  </section>
+  <button class="btn playchip" id="playChip" type="button" hidden><span class="g"></span><span></span></button>
+  <div class="sr" id="plLive" aria-live="polite"></div>
   <div class="bottom">
     <div class="chat">
       <div class="log" id="log"></div>

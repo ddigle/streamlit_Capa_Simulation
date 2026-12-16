@@ -123,6 +123,7 @@ const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, Re
       'band 보통': <Chip look="band" text="A" />,
       'map3d 보통': <Chip look="map3d" text="가용" />,
       'map3d 테': <Chip look="map3d" mark="late" lead={<span className="capa-space3d-ring" data-ring="late" aria-hidden="true" />} text="지연" />,
+      'map3dMark 표지': <Chip look="map3dMark" mark="flag" text="표지" />,
     },
   },
   toggle: {

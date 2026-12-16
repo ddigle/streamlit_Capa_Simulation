@@ -47,6 +47,17 @@ export function islandEdits(value: unknown): IslandEdits | null {
   }
 }
 
+/** 섬 층 보기가 알리는 고른 호기(상태 값 `chosen` — 저장 줄이 있는 주인에게만, 그린 epoch 의 것만 쓴다). 고른 호기가 없으면 id 가 null 이다. */
+export type IslandChosen = { epoch: string; id: string | null }
+
+/** 상태 값 하나를 고른 호기로 읽는다(꼴이 어긋나면 null). */
+export function islandChosen(value: unknown): IslandChosen | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const raw = value as Record<string, unknown>
+  if (typeof raw['epoch'] !== 'string') return null
+  return { epoch: raw['epoch'], id: typeof raw['id'] === 'string' && raw['id'] ? raw['id'] : null }
+}
+
 /** data 의 켬 깃발(없으면 빈 묶음 — 모두 꺼짐). */
 export function islandFlags(data: EditorData): IslandFlags {
   const raw = data['reactFlags']

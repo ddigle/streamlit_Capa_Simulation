@@ -1033,6 +1033,7 @@ def _finish_notices(
     from capa_simulation.components.state_alerts import alarm_table_place, alert_table
     from capa_simulation.components.stop_examples import markdown_examples
     from capa_simulation.korea_time import KST
+    from capa_simulation.services.core_data_derivation import unread_change_notice
     from capa_simulation.services.core_data_pipeline import summarize_reference_conflicts
     from capa_simulation.services.korean_particle import with_object_particle
 
@@ -1078,6 +1079,8 @@ def _finish_notices(
     notices.extend(_custom_notices(custom, prepared.batch.simulation_code))
     if prepared.blank_cs.dropped:
         notices.append(_notice("warning", _plain(prepared.blank_cs.notice())))
+    if prepared.unread_changes:
+        notices.append(_notice("warning", _plain(unread_change_notice(prepared.unread_changes))))
     extra = registration_data.extra
     if extra.version is not None:
         if extra.dropped or extra.graduated or extra.failed is not None:

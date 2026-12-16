@@ -17,6 +17,8 @@ import {
   WALL_SNAP_M,
   WALL_THICK_M,
 } from './dims.ts'
+import { readLive, readLiveHead, type LiveMark } from '../space/live.ts'
+import { SPACE3D_TEXT } from './texts.ts'
 import type {
   Column,
   Decal,
@@ -32,8 +34,10 @@ import type {
   UnitBox,
   UnitRing,
   Vec2,
+  ViewerTheme,
   WallSeg,
 } from './types.ts'
+import { hexOrEmpty, shortBucket, UNIT_MARKS, unitPaint, type UnitSign } from './unitPaint.ts'
 
 /** 데이터 창 줄 차례 — 호기 정보 창(`sheet`)의 칸 이름. 빈 값은 싣지 않는다. */
 export const FACT_COLUMNS = [
@@ -56,6 +60,10 @@ export const FACT_COLUMNS = [
 export const DELAY_FACT = '지연'
 export const OFFLINE_FACT = '비가동'
 
+/** 데이터 창 맨 앞 줄의 이름 — 필요 단축 배지 한 줄 · 설비 상태 판정의 첫 줄(서버 글). */
+const SHORT_FACT = '필요 단축'
+const STATE_FACT = '상태'
+
 /** 통로 이름표가 빈 문 · 반입구의 이름(편집기 종류 이름과 같다). */
 const OPENING_NAMES = { door: '문', shutter: '반입구' } as const
 
@@ -74,7 +82,6 @@ const FALLBACK_CANVAS = 20
 /** 같은 거리로 보는 차이. */
 const EPS = 1e-9
 
-const HEX = /^#[0-9a-f]{6}$/i
 const UNIT_COUNT_TAIL = /\s*\d[\d.,]*\s*대\s*$/
 const SPAN_START_KEYS = ['start', 'from', 'begin', '시작'] as const
 const SPAN_END_KEYS = ['end', 'to', 'until', '끝'] as const
@@ -263,16 +270,11 @@ function legendNames(value: unknown): ReadonlyMap<string, string> {
   for (const raw of asList(asRecord(value)?.entries)) {
     const entry = asRecord(raw)
     if (!entry || entry.look !== 'fill') continue
-    const fill = asText(entry.fill).trim().toLowerCase()
+    const fill = hexOrEmpty(entry.fill).toLowerCase()
     const name = asText(entry.label).replace(UNIT_COUNT_TAIL, '').trim()
-    if (HEX.test(fill) && name && !names.has(fill)) names.set(fill, name)
+    if (fill && name && !names.has(fill)) names.set(fill, name)
   }
   return names
-}
-
-function hexOrEmpty(value: unknown): string {
-  const text = asText(value).trim()
-  return HEX.test(text) ? text : ''
 }
 
 type Frame = { w: number; h: number }
@@ -302,9 +304,6 @@ function sceneRect(box: Box, frame: Frame): Rect {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-
-/** 「필요 단축」 표시 구간 — 이 값일 때만 표시된 호기다(편집기 SHORT_LAYERS). */
-const SHORT_LAYERS: ReadonlySet<string> = new Set(['s', 'm', 'l', 'x'])
 
 /** 편집기 data 의 소수 자리(`decimals`) — 겹침을 견줄 때 끝을 이 자리로 반올림한다. 없거나 틀리면 1. */
 const DEFAULT_DECIMALS = 1
@@ -439,14 +438,37 @@ function decimalsOf(value: unknown): number {
 
 type Candidate = CoverUnit & { item: Raw }
 
+type Badge = { sign: UnitSign; fact: Fact }
+
+/** 「필요 단축」 배지(`shortBadges`) — 설비키 하나에 하나라 모듈마다 같은 글을 단다. 글이 없는 배지는 싣지 않는다. */
+function readBadges(value: unknown): ReadonlyMap<string, Badge> {
+  const badges = new Map<string, Badge>()
+  for (const raw of asList(value)) {
+    const badge = asRecord(raw)
+    const main = asText(badge?.main).trim()
+    if (!badge || !main) continue
+    const sub = asText(badge.sub).trim()
+    const made: Badge = {
+      sign: { text: main, strong: badge.imminent === true },
+      fact: { name: SHORT_FACT, value: sub ? `${main} · ${sub}` : main },
+    }
+    for (const id of asList(badge.ids)) if (typeof id === 'string' && !badges.has(id)) badges.set(id, made)
+  }
+  return badges
+}
+
 /**
  * 그릴 설비 — 놓였고(`placed`) 도면이 있는(`floorless` 아님) 호기 가운데 기준일에 보이고(`visible`) 겹친 반입 예정으로 숨지 않은 것.
- * 숨김 판정은 그날 빠진 호기까지 놓인 호기 전부를 재료로 한다(편집기 `overlapPairs` · `groupMates` 와 같다).
+ * 숨김 판정은 그날 빠진 호기까지 놓인 호기 전부를 재료로 한다(편집기 `overlapPairs` · `groupMates` 와 같다). 배지는 기준일을 고정한
+ * 보기(필요 단축)에서만 읽는다.
  */
-function readUnits(data: Raw, frame: Frame): UnitBox[] {
+function readUnits(data: Raw, frame: Frame, theme: ViewerTheme): UnitBox[] {
   const sheet = readSheet(data.sheet)
   const legend = legendNames(data.legend)
   const asOf = dayOr(data.asOf) ?? ''
+  const pinned = asText(data.asOfPinned) !== ''
+  const badges = readBadges(pinned ? data.shortBadges : null)
+  const source = readLiveHead(data.live)?.mark ?? ''
   const seen = new Set<string>()
   const candidates: Candidate[] = []
   for (const raw of asList(data.items)) {
@@ -460,7 +482,7 @@ function readUnits(data: Raw, frame: Frame): UnitBox[] {
       id,
       box,
       group: groupOf(item.group),
-      layer: typeof item.layer === 'string' && SHORT_LAYERS.has(item.layer),
+      layer: shortBucket(item.layer) !== null,
       state: unitState(item, asOf),
       item,
     })
@@ -471,24 +493,39 @@ function readUnits(data: Raw, frame: Frame): UnitBox[] {
     if (!state.visible || covered.has(id)) continue
     const detail = asText(item.detail)
     const storage = item.storage === true
-    const fill = hexOrEmpty(item.fill)
+    const { paint, fill, ink } = unitPaint(item, state, pinned, theme)
+    const live = readLive(item.live)
+    const badge = badges.get(id)
+    const named = legend.get(fill.toLowerCase()) ?? (paint === 'delay' || paint === 'storage' ? SPACE3D_TEXT.mark[paint] : null)
     units.push({
       id,
       label: asText(item.label).trim() || id,
       rect: sceneRect(box, frame),
       height: unitHeight(detail, storage),
       fill,
-      ink: hexOrEmpty(item.ink),
+      ink,
+      paint,
+      dim: item.dim === true,
+      marks: UNIT_MARKS.filter((mark) => state[mark]),
+      sign: live?.text ? { text: live.text, strong: live.watch !== undefined } : (badge?.sign ?? null),
+      live: live ? { ...live, mark: source } : null,
       stage: asText(item.stage),
       detail,
       storage,
       pre: !state.real,
       exitPlan: state.exitPlan,
-      legend: fill ? (legend.get(fill.toLowerCase()) ?? null) : null,
+      legend: live?.name || named,
       facts: unitFacts(item, id, sheet),
+      lead: live ? liveFacts(live) : badge ? [badge.fact] : [],
     })
   }
   return units
+}
+
+/** 판정의 데이터 창 줄 — 첫 줄 「상태」 가 판정 이름을 되풀이하면 뺀다(이름은 이미 범례 자리에 선다). */
+function liveFacts(live: LiveMark): Fact[] {
+  const facts = live.lines.map(([name, value]) => ({ name, value }))
+  return facts[0]?.name === STATE_FACT && facts[0].value === live.name ? facts.slice(1) : facts
 }
 
 type Mark = { id: string; kind: string; raw: Raw; rect: Rect }
@@ -791,7 +828,7 @@ export function buildScene(input: FloorInput): FloorScene {
   const here = findFloor(floors, floorLabel)
   const floorParam = here?.param ?? floorParamOf(floorLabel)
 
-  const units = readUnits(data, frame)
+  const units = readUnits(data, frame, input?.theme ?? 'light')
   const marks = readMarks(data, frame)
 
   const openings: Opening[] = []
@@ -850,6 +887,7 @@ export function buildScene(input: FloorInput): FloorScene {
     columns,
     decals,
     units,
+    live: readLiveHead(data.live) !== null,
     obstacles,
     spawn: spawnPose(room),
   }

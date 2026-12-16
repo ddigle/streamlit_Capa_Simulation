@@ -1,6 +1,7 @@
 {
   "page": "가용설비 현황",
-  "version": "available_equipment_status@2026-12-01",
+  "version": "available_equipment_status@2026-12-16",
+  "surface": "web",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -70,7 +71,7 @@
         "tab_master": "tab:설비 마스터",
         "tab_summary": "tab:Summary",
         "tab_pref": "tab:Preference",
-        "eq_scen": "key:sidebar_equipment_scenario_field",
+        "eq_scen": "key:condition_field_equipment",
         "settings_box": "key:equipment_settings_open_v1",
         "table_pick": "key:equipment_master_table_v1",
         "loader": "key:equipment_grid_loader",
@@ -95,7 +96,7 @@
         },
         {
           "op": "scroll",
-          "target": "named:EXPANDER(condition_card_equipment)",
+          "target": "named:EXPANDER(condition_card_available_equipment_status)",
           "block": "end"
         }
       ],
@@ -107,7 +108,7 @@
         "view_pick": "key:equipment_explorer_availability_view",
         "weekly_box": "named:HEAD_BOX(주차별 설비 현황)",
         "proc_field": "key:condition_field_process",
-        "eq_card": "named:EXPANDER(condition_card_equipment)"
+        "eq_card": "named:EXPANDER(condition_card_available_equipment_status)"
       }
     },
     {
@@ -130,10 +131,7 @@
       "targets": {
         "tab_gap": "tab:Static 대비 일정",
         "result_view": "key:equipment_gap_result_view_v1",
-        "gap_chart": [
-          "key:equipment_gap_switch_row",
-          "text:가용대수 (설비 일정은 환산)"
-        ],
+        "gap_chart": ["key:equipment_gap_switch_row", "named:CHART"],
         "scen_field": "key:condition_field_scenario",
         "period_field": "key:condition_field_period"
       }
@@ -161,7 +159,7 @@
           "key:equipment_gap_sheet_label_canvas",
           "key:equipment_gap_sheet_month_region"
         ],
-        "sheet_menu": "key:download_menu_equipment_gap_sheet"
+        "sheet_menu": "key:equipment_gap_sheet_menu"
       }
     },
     {
@@ -382,7 +380,7 @@
         }
       ],
       "targets": {
-        "eq_scen": "key:sidebar_equipment_scenario_field",
+        "eq_scen": "key:condition_field_equipment",
         "tab_master": "tab:설비 마스터",
         "pending_badge": "text:저장 전 변경",
         "header_band": "named:HEADER_BAND",
@@ -404,7 +402,7 @@
       "targets": {
         "side_changes": "button:저장 전 변경",
         "side_body": "key:equipment_master_side_body",
-        "save_note": "key:equipment_workspace_note_v1",
+        "save_note": ["key:equipment_master_note", "key:equipment_master_saved_by"],
         "save_btn": "button:리비전 저장",
         "undo_btn": "button:한 단계 되돌리기",
         "discard_btn": "button:모두 버리기"
@@ -427,7 +425,7 @@
         }
       ],
       "targets": {
-        "eq_scen": "key:sidebar_equipment_scenario_field",
+        "eq_scen": "key:condition_field_equipment",
         "header_band": "named:HEADER_BAND",
         "side_body": "key:equipment_master_side_body",
         "save_btn": "button:리비전 저장"

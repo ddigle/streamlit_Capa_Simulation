@@ -1,6 +1,7 @@
 {
   "page": "시나리오 관리",
-  "version": "scenario_management@2026-12-01",
+  "version": "scenario_management@2026-12-16",
+  "surface": "web",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -8,8 +9,8 @@
   },
   "mask": [
     "named:SIDEBAR_FOOTER",
-    "key:equipment_scenario_revision_tools_v1",
-    "key:equipment_scenario_manage_revision_v1"
+    "key:scenario_management_equipment_revisions",
+    "key:equipment_scenario_manage_revision"
   ],
   "params": {
     "open_scenario": {
@@ -46,6 +47,11 @@
       "type": "text",
       "default": "11월 정기에서 갈라 증설안 검토",
       "about": "복제 폼 「메모」에 적을 글"
+    },
+    "shift_scenario": {
+      "type": "text",
+      "default": "26년 11월 정기 Capa 검토",
+      "about": "연도 Shift 「이동할 시나리오」에서 고를 시나리오 이름(첫 일치)"
     },
     "shift_years": {
       "type": "int",
@@ -135,25 +141,25 @@
     {
       "id": "03_check_rows",
       "page": "시나리오 관리",
-      "note": "점검 묶음 「부하량에서 빠진 계획」 의 「행 보기」 를 눌러 앞 몇 행을 펼친 것",
+      "note": "맨 위 수가 있는 점검 묶음(「대당 Capa 에서 뺀 기준」)의 「행 보기」 를 눌러 앞 몇 행을 펼친 것",
       "from": "02_check",
       "writes": "none",
       "ops": [
         {
           "op": "click",
-          "target": "key:input_check_rows_plans"
+          "target": "button:행 보기"
         },
         {
           "op": "scroll",
-          "target": "key:input_check_group_plans",
+          "target": "key:input_check_group_capacity",
           "block": "start",
           "offset": -24
         }
       ],
       "targets": {
-        "plans_group": "key:input_check_group_plans",
-        "rows_btn": "key:input_check_rows_plans",
-        "go_btn": "key:input_check_go_plans"
+        "rows_group": "key:input_check_group_capacity",
+        "rows_btn": "button:행 접기",
+        "go_btn": "button:그 화면으로"
       }
     },
     {
@@ -306,12 +312,12 @@
           "target": "button:연도 Shift"
         },
         {
-          "op": "click",
-          "target": "key:shift_source_scenario"
-        },
-        {
-          "op": "key",
-          "key": "Enter"
+          "op": "fill",
+          "label": "이동할 시나리오",
+          "value": {
+            "param": "shift_scenario",
+            "default": "26년 11월 정기 Capa 검토"
+          }
         },
         {
           "op": "fill",
@@ -424,7 +430,7 @@
         "pub_line": "text:지금 공식 v",
         "pub_by": "named:WIDGET(지정자(선택))",
         "pub_note": "named:WIDGET(공식 지정 메모(선택))",
-        "pub_go": "key:equipment_scenario_manage_publish_v1"
+        "pub_go": "key:equipment_scenario_manage_publish"
       }
     },
     {
@@ -436,7 +442,7 @@
       "ops": [
         {
           "op": "click",
-          "target": "key:equipment_scenario_manage_publish_v1"
+          "target": "key:equipment_scenario_manage_publish"
         },
         {
           "op": "wait_idle",

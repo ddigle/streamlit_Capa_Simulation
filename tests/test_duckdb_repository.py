@@ -247,6 +247,7 @@ def _core_data_source(*, quantity: float = 100.0) -> pd.DataFrame:
             "소요기준": "CHIP",
             "STEP_SEQ": "P100",
             "MCP_SEQ": "1A",
+            "설비대수변화관리": "",
         }
     )
     return pd.DataFrame([values], columns=[column.name for column in contract.columns])

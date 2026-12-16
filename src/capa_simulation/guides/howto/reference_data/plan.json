@@ -1,6 +1,7 @@
 {
   "page": "기준 정보",
-  "version": "reference_data@2026-12-01",
+  "version": "reference_data@2026-12-16",
+  "surface": "web",
   "viewport": {"width": 1440, "height": 900, "scale": 2},
   "mask": ["named:SIDEBAR_FOOTER"],
   "params": {
@@ -184,7 +185,7 @@
       "ops": [{"op": "open_popup", "target": "key:condition_field_process"}],
       "targets": {
         "pf_dialog": "named:DIALOG",
-        "pf_picker": "key:sidebar_process_picker"
+        "pf_picker": "named:DIALOG"
       }
     },
     {
@@ -203,20 +204,20 @@
       "targets": {
         "tc_card": "named:EXPANDER(condition_card_reference_data)",
         "tc_product": "named:WIDGET(제품)",
-        "tc_reset": "button:필터 초기화",
+        "tc_reset": "button:필터 지우기",
         "ref_table": "named:EGRID"
       }
     },
     {
       "id": "11_paste_popup",
       "page": "기준 정보",
-      "note": "「Excel 붙여넣기」 팝업(UPEH) — 붙여넣기 적용 · CSV 양식 다운로드(누르지 않는다)",
+      "note": "「Excel 붙여넣기」 팝업(UPEH) — 붙여넣기 적용 · CSV 양식 내려받기(누르지 않는다)",
       "from": "01_ref_main",
       "writes": "none",
       "ops": [{"op": "open_popup", "target": "button:Excel 붙여넣기"}],
       "targets": {
         "paste_dialog": "named:DIALOG",
-        "paste_template": "button:CSV 양식 다운로드",
+        "paste_template": "button:CSV 양식 내려받기",
         "paste_apply": "button:붙여넣기 적용"
       }
     },

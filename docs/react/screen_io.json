@@ -2650,6 +2650,12 @@
     },
     {
      "layer": "서비스",
+     "module": "services.core_data_derivation",
+     "function": "unread_change_notice",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
      "module": "services.core_data_pipeline",
      "function": "conflict_cause_counts",
      "sites": 1
@@ -16510,7 +16516,7 @@
      "layer": "서비스",
      "module": "services.equipment_units",
      "function": "format_unit_count",
-     "sites": 5
+     "sites": 9
     },
     {
      "layer": "서비스",
@@ -26228,6 +26234,12 @@
      "layer": "서비스",
      "module": "services.builtin_seed",
      "function": "builtin_seed_processes",
+     "sites": 1
+    },
+    {
+     "layer": "서비스",
+     "module": "services.core_data_derivation",
+     "function": "unread_change_memo",
      "sites": 1
     },
     {

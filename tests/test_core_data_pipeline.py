@@ -17,10 +17,13 @@ from capa_simulation.io.core_data_source import (
     read_core_data_csv,
 )
 from capa_simulation.services.core_data_derivation import (
+    EQUIPMENT_CHANGE_COLUMN,
     BlankCsDrop,
     derive_q_core_data,
     plan_row_mask,
     reject_unmapped_cs_codes,
+    unread_change_memo,
+    unread_change_notice,
 )
 from capa_simulation.services.core_data_pipeline import (
     PreparedCoreDataset,
@@ -60,6 +63,7 @@ def _core_data_row() -> pd.DataFrame:
             "소요기준": "CHIP",
             "STEP_SEQ": "P100",
             "MCP_SEQ": "1A",
+            EQUIPMENT_CHANGE_COLUMN: "",
         }
     )
     return pd.DataFrame([values], columns=[column.name for column in contract.columns])
@@ -724,6 +728,166 @@ def test_reqb_route_keeps_its_first_appearance_slot_when_a_later_sibling_ranks_f
     reqb = build_reference_tables(source, _display_order())["RQ_REQB"]
 
     assert reqb["STEP_SEQ"].tolist() == ["P100", "P200"]
+
+
+def _equipment_counts(source: pd.DataFrame) -> list[tuple[float | None, ...]]:
+    """달마다 (월, 보유, 대여, 가용) — 세 표를 달 차례로 세운 값이고 빈 값은 None 이다."""
+    tables = build_reference_tables(source, _display_order())
+    merged = (
+        tables["RQ_EQP_OWN"]
+        .merge(tables["RQ_EQP_LENT"], on=["생산계획년월", "공정"])
+        .merge(tables["RQ_EQP_AVBL"], on=["생산계획년월", "공정"])
+        .sort_values("생산계획년월")
+    )
+    columns = ["생산계획년월", "설비보유", "설비대여평가", "가용대수"]
+    return [
+        tuple(None if pd.isna(value) else float(value) for value in row)
+        for row in merged[columns].itertuples(index=False, name=None)
+    ]
+
+
+def test_the_equipment_change_count_is_added_to_owned_and_available() -> None:
+    """원천 변화대수는 총 보유에 더하고 가용은 그 보유에서 대여를 뺀다 — 늘면 양수, 줄면 음수다.
+
+    빈 값(NULL · 빈 글자 · 공백뿐)과 0 은 더하지 않은 것과 같고, 수를 글자로 받아도 같다. 빈 대여는
+    0 대라 가용이 변화대수를 더한 보유 그대로다. 빈 보유는 변화대수가 있어도 모르는 값이다.
+    """
+    changes = ["2", "-1.5", None, "", "  ", "0", " 3.0 ", "4"]
+    source = pd.concat([_core_data_row()] * len(changes), ignore_index=True)
+    source["생산계획년월"] = [202601 + index for index in range(len(changes))]
+    source["설비보유"] = [10.0] * 7 + [None]
+    source["설비대여평가"] = [3.0] * 6 + [None, 3.0]
+    source[EQUIPMENT_CHANGE_COLUMN] = pd.array(changes, dtype="string")
+
+    assert _equipment_counts(source) == [
+        (202601, 12.0, 3.0, 9.0),
+        (202602, 8.5, 3.0, 5.5),
+        (202603, 10.0, 3.0, 7.0),
+        (202604, 10.0, 3.0, 7.0),
+        (202605, 10.0, 3.0, 7.0),
+        (202606, 10.0, 3.0, 7.0),
+        (202607, 13.0, 0.0, 13.0),
+        (202608, None, 3.0, None),
+    ]
+
+
+def test_a_source_without_change_counts_derives_the_same_sixteen_tables() -> None:
+    """변화대수 칸이 빈 원천은 0 을 적은 원천과 16표가 글자 하나 다르지 않다 — 빈 글자로 받아 둔
+    코드를 다시 파생해도 숫자가 바뀌지 않는다. 변화대수가 들면 보유 · 가용 두 표만 바뀐다."""
+    source = _seed_source()
+
+    def tables(change: object) -> dict[str, pd.DataFrame]:
+        changed = source.assign(
+            **{EQUIPMENT_CHANGE_COLUMN: pd.Series(change, index=source.index, dtype="string")}
+        )
+        return build_reference_tables(changed, _display_order())
+
+    blank, zero, two = tables(""), tables("0"), tables("2")
+
+    for name, table in blank.items():
+        pd.testing.assert_frame_equal(zero[name], table, obj=name)
+    changed_tables = {name for name, table in blank.items() if not two[name].equals(table)}
+    assert changed_tables == {"RQ_EQP_OWN", "RQ_EQP_AVBL"}
+    for name, column in (("RQ_EQP_OWN", "설비보유"), ("RQ_EQP_AVBL", "가용대수")):
+        assert (two[name][column] - blank[name][column]).tolist() == pytest.approx(
+            [2.0] * len(blank[name])
+        ), name
+
+
+def test_an_unreadable_equipment_change_count_is_zero_and_counted() -> None:
+    """수로 못 읽는 글자(무한대 포함)는 0 대로 보고 그 칸 수를 센다 — 등록 알림 · 메모가 그 수를
+    적고 값은 싣지 않는다. CS 가 비어 빠지는 행의 글자는 세지 않는다(표에 들지 않는 행이다)."""
+    changes = ["1", "DEMO_글자", "inf", "nan", "", None, "2"]
+    source = pd.concat([_core_data_row()] * len(changes), ignore_index=True)
+    source["생산계획년월"] = [202601 + index for index in range(len(changes))]
+    source["설비보유"] = 10.0
+    source["설비대여평가"] = 3.0
+    source[EQUIPMENT_CHANGE_COLUMN] = pd.array(changes, dtype="string")
+
+    assert [row[1] for row in _equipment_counts(source)] == [
+        11.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        12.0,
+    ]
+    derived = derive_q_core_data(source)
+    assert derived.unread_changes == 3
+    for text in (unread_change_notice(3), unread_change_memo(3)):
+        assert "3칸" in text and "DEMO_글자" not in text
+    assert unread_change_notice(0) == unread_change_memo(0) == ""
+
+    source["CS"] = ["MP", "", "MP", "MP", "MP", "MP", "MP"]
+    assert derive_q_core_data(source).unread_changes == 2
+
+
+def test_a_change_count_that_pushes_available_below_zero_stops_the_securement_rate() -> None:
+    """변화대수를 더한 대수가 음수여도 0 으로 자르지 않는다 — 대여가 보유보다 큰 원천과 같은 자리
+    (확보율 계산)에서 같은 글로 멈춘다."""
+    from capa_simulation.services.securement_rate import calculate_securement_rate
+
+    source = _core_data_row()
+    source["설비보유"] = 2.0
+    source["설비대여평가"] = 1.0
+    source[EQUIPMENT_CHANGE_COLUMN] = "-4"
+
+    assert _equipment_counts(source) == [(202608, -2.0, 1.0, -3.0)]
+    required = pd.DataFrame({"생산계획년월": [202608], "공정": ["Process-A"], "소요대수": [1.0]})
+    with pytest.raises(ValueError, match="가용대수 값은 0 이상이어야 합니다"):
+        calculate_securement_rate(
+            build_reference_tables(source, _display_order())["RQ_EQP_AVBL"], required
+        )
+
+
+@pytest.mark.parametrize(
+    ("owned", "change", "lent"),
+    [
+        (10.1, "0.2", 10.3),
+        (0.3, "-0.1", 0.2),
+        (10 / 3, "0.2", 53 / 15),
+        (0.1 + 0.2, "-0.3", 0.0),
+        (0.7 - 0.4, "-0.3", 0.0),
+    ],
+)
+def test_fractional_counts_that_cancel_out_leave_exactly_zero_available(
+    owned: float, change: str, lent: float
+) -> None:
+    """보유 + 변화대수 = 대여인 소수 대수는 가용이 딱 0 이다 — 더하기의 이진 찌꺼기로 음수가 되어
+    확보율이 멈추지 않는다. 소수가 9자리보다 긴 대여(3 으로 나눈 값)도 같고 `-0.0` 도 없다."""
+    from capa_simulation.services.securement_rate import calculate_securement_rate
+
+    source = _core_data_row()
+    source["설비보유"] = owned
+    source["설비대여평가"] = lent
+    source[EQUIPMENT_CHANGE_COLUMN] = change
+
+    tables = build_reference_tables(source, _display_order())
+    counted = float(tables["RQ_EQP_AVBL"]["가용대수"].iloc[0])
+    total = float(tables["RQ_EQP_OWN"]["설비보유"].iloc[0])
+    assert repr(counted) == "0.0"
+    assert repr(total) == repr(round(lent, 9))
+
+    required = pd.DataFrame({"생산계획년월": [202608], "공정": ["Process-A"], "소요대수": [1.0]})
+    rate = calculate_securement_rate(tables["RQ_EQP_AVBL"], required)
+    assert len(rate) == 1
+
+
+@pytest.mark.parametrize("change", [None, "", "0", "0.0"])
+def test_counts_without_a_change_keep_every_source_digit(change: str | None) -> None:
+    """변화대수가 비었거나 0 인 행은 맞추지 않는다 — 소수가 긴 보유 · 가용도 끝자리까지 그대로다."""
+    owned, lent = 10 / 3, 0.1 + 0.2
+    source = pd.concat([_core_data_row()] * 2, ignore_index=True)
+    source["생산계획년월"] = [202608, 202609]
+    source["설비보유"] = [owned, 10.0]
+    source["설비대여평가"] = [lent, 3.0]
+    source[EQUIPMENT_CHANGE_COLUMN] = pd.array([change, "2"], dtype="string")
+
+    assert _equipment_counts(source) == [
+        (202608, owned, lent, owned - lent),
+        (202609, 12.0, 3.0, 9.0),
+    ]
 
 
 def test_a_blank_lent_evaluation_counts_as_zero_lent_equipment() -> None:

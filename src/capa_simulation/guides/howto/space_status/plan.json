@@ -1,6 +1,7 @@
 {
   "page": "Space 현황",
-  "version": "space_status@2026-12-01",
+  "version": "space_status@2026-12-16",
+  "surface": "web",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -33,10 +34,10 @@
       ],
       "targets": {
         "space_box": "key:sidebar_page_box_space",
-        "fab_stage": "key:space_fab_stage",
-        "fab_edit": "key:space_fab_edit_mode",
+        "fab_stage": "key:capa-space-island",
+        "fab_edit": "named:WIDGET(배치 편집)",
         "unit_search": "named:SPACE_FIND",
-        "floor_jump": "key:space_status_floor_jump_fab"
+        "floor_jump": "named:WIDGET(층 바로 가기)"
       }
     },
     {
@@ -48,13 +49,13 @@
       "ops": [
         {
           "op": "scroll",
-          "target": "key:space_floor_list_head",
+          "target": "key:capa-space-floor-list",
           "block": "start"
         }
       ],
       "targets": {
-        "floor_table": "key:space_status_floor_table",
-        "use_edit": "key:space_floor_state_edit"
+        "floor_table": "key:capa-space-floor-table",
+        "use_edit": "named:WIDGET(사용 편집)"
       }
     },
     {
@@ -66,32 +67,32 @@
       "ops": [
         {
           "op": "click",
-          "target": "key:space_floor_state_edit"
+          "target": "named:WIDGET(사용 편집)"
         },
         {
           "op": "scroll",
-          "target": "key:space_floor_list_head",
+          "target": "key:capa-space-floor-list",
           "block": "start"
         }
       ],
       "targets": {
-        "use_edit": "key:space_floor_state_edit",
-        "use_buildings": "key:space_floor_state_buildings",
-        "use_grid": "named:GRID",
-        "use_save": "named:KEY_BUTTON(space_floor_state_save)",
-        "use_revert": "named:KEY_BUTTON(space_floor_state_revert)"
+        "use_edit": "named:WIDGET(사용 편집)",
+        "use_buildings": "key:capa-space-floor-buildings",
+        "use_grid": "key:capa-space-floor-editor",
+        "use_save": "key:capa-space-floor-save",
+        "use_revert": "key:capa-space-floor-revert"
       }
     },
     {
       "id": "04_space_fab_edit",
       "page": "Space 현황",
-      "note": "FAB 전체에서 「배치 편집」 을 켠 FAB 편집기와 저장 상자(적용 · 저장은 누르지 않는다)",
+      "note": "FAB 전체에서 「배치 편집」 을 켠 FAB 편집기와 저장 줄(적용 · 저장은 누르지 않는다)",
       "from": "01_space_main",
       "writes": "none",
       "ops": [
         {
           "op": "click",
-          "target": "key:space_fab_edit_mode"
+          "target": "named:WIDGET(배치 편집)"
         },
         {
           "op": "wait_idle",
@@ -99,10 +100,11 @@
         }
       ],
       "targets": {
-        "fab_stage": "key:space_fab_stage",
-        "fab_edit": "key:space_fab_edit_mode",
-        "save_panel": "key:space_unsaved_layout_panel",
-        "layout_save": "named:KEY_BUTTON(space_layout_save)"
+        "fab_stage": "key:capa-space-island",
+        "fab_edit": "named:WIDGET(배치 편집)",
+        "save_panel": "key:capa-space-unsaved",
+        "layout_apply": "key:capa-space-apply",
+        "layout_save": "key:capa-space-save"
       }
     },
     {
@@ -138,8 +140,8 @@
         }
       ],
       "targets": {
-        "place_row": "key:space_box_place_row",
-        "floor_stage": "key:space_floor_stage"
+        "place_row": ["key:capa-space-fab", "named:WIDGET(층 바로 가기)"],
+        "floor_stage": "key:capa-space-island"
       }
     },
     {
@@ -151,11 +153,11 @@
       "ops": [
         {
           "op": "click",
-          "target": "key:space_status_floor_jump_fab"
+          "target": "named:WIDGET(층 바로 가기)"
         }
       ],
       "targets": {
-        "floor_jump": "key:space_status_floor_jump_fab",
+        "floor_jump": "named:WIDGET(층 바로 가기)",
         "floor_option": "text:C1 2F"
       }
     },
@@ -176,10 +178,10 @@
         }
       ],
       "targets": {
-        "floor_stage": "key:space_floor_stage",
-        "place_row": "key:space_box_place_row",
-        "fab_button": "key:space_status_fab_breadcrumb",
-        "layout_edit": "key:space_layout_edit_mode",
+        "floor_stage": "key:capa-space-island",
+        "place_row": ["key:capa-space-fab", "named:WIDGET(층 바로 가기)"],
+        "fab_button": "key:capa-space-fab",
+        "layout_edit": "named:WIDGET(배치 편집)",
         "space_box": "key:sidebar_page_box_space"
       }
     },
@@ -192,21 +194,21 @@
       "ops": [
         {
           "op": "scroll",
-          "target": "named:EXPANDER(condition_card_space)",
+          "target": "named:EXPANDER(condition_card_space_status)",
           "block": "center"
         },
         {
           "op": "click",
-          "target": "named:EXPANDER(condition_card_space)"
+          "target": "named:EXPANDER(condition_card_space_status)"
         },
         {
           "op": "scroll",
-          "target": "named:EXPANDER(condition_card_space)",
+          "target": "named:EXPANDER(condition_card_space_status)",
           "block": "center"
         }
       ],
       "targets": {
-        "space_card": "named:EXPANDER(condition_card_space)"
+        "space_card": "named:EXPANDER(condition_card_space_status)"
       }
     },
     {
@@ -226,9 +228,9 @@
         }
       ],
       "targets": {
-        "color_radio": "named:WIDGET(색 기준)",
+        "color_radio": "key:capa-space-basis",
         "color_groups": "key:space_color_groups",
-        "floor_stage": "key:space_floor_stage"
+        "floor_stage": "key:capa-space-island"
       }
     },
     {
@@ -249,7 +251,7 @@
       ],
       "targets": {
         "level": "key:condition_field_space_target",
-        "floor_stage": "key:space_floor_stage"
+        "floor_stage": "key:capa-space-island"
       }
     },
     {
@@ -281,12 +283,12 @@
         },
         {
           "op": "scroll",
-          "target": "key:space_shortening_slot",
+          "target": "key:capa-space-layer-panel",
           "block": "start"
         }
       ],
       "targets": {
-        "short_panel": "key:space_shortening_slot"
+        "short_panel": "key:capa-space-layer-panel"
       }
     },
     {
@@ -298,24 +300,24 @@
       "ops": [
         {
           "op": "click",
-          "target": "key:space_arrival_dates_v1"
+          "target": "named:WIDGET(반입 일정)"
         }
       ],
       "targets": {
-        "arrival": "key:space_arrival_dates_v1",
-        "floor_stage": "key:space_floor_stage"
+        "arrival": "named:WIDGET(반입 일정)",
+        "floor_stage": "key:capa-space-island"
       }
     },
     {
       "id": "15_space_edit",
       "page": "Space 현황",
-      "note": "층에서 「배치 편집」 을 켠 편집기와 저장 상자(옮기기 · 적용 · 저장은 하지 않는다)",
+      "note": "층에서 「배치 편집」 을 켠 편집기와 저장 줄(옮기기 · 적용 · 저장은 하지 않는다)",
       "from": "14_space_arrival",
       "writes": "none",
       "ops": [
         {
           "op": "click",
-          "target": "key:space_layout_edit_mode"
+          "target": "named:WIDGET(배치 편집)"
         },
         {
           "op": "wait_idle",
@@ -323,11 +325,12 @@
         }
       ],
       "targets": {
-        "floor_stage": "key:space_floor_stage",
-        "layout_edit": "key:space_layout_edit_mode",
-        "save_panel": "key:space_unsaved_layout_panel",
+        "floor_stage": "key:capa-space-island",
+        "layout_edit": "named:WIDGET(배치 편집)",
+        "save_panel": "key:capa-space-unsaved",
         "layout_details": "button:변경 내용",
-        "layout_save": "named:KEY_BUTTON(space_layout_save)"
+        "layout_apply": "key:capa-space-apply",
+        "layout_save": "key:capa-space-save"
       }
     },
     {
@@ -339,7 +342,7 @@
       "ops": [
         {
           "op": "open_popup",
-          "target": "key:condition_field_equipment_scenario"
+          "target": "key:condition_field_equipment"
         },
         {
           "op": "fill",
@@ -372,8 +375,8 @@
         }
       ],
       "targets": {
-        "equipment_field": "key:condition_field_equipment_scenario",
-        "switch_official": "key:space_switch_to_official"
+        "equipment_field": "key:condition_field_equipment",
+        "switch_official": "button:공식으로 바꾸기"
       }
     },
     {
@@ -385,7 +388,7 @@
       "ops": [
         {
           "op": "click",
-          "target": "key:space_status_floor_jump_fab"
+          "target": "named:WIDGET(층 바로 가기)"
         },
         {
           "op": "scroll",
@@ -402,8 +405,8 @@
         }
       ],
       "targets": {
-        "place_row": "key:space_box_place_row",
-        "floor_stage": "key:space_floor_stage"
+        "place_row": ["key:capa-space-fab", "named:WIDGET(층 바로 가기)"],
+        "floor_stage": "key:capa-space-island"
       }
     },
     {
@@ -415,7 +418,7 @@
       "ops": [
         {
           "op": "click",
-          "target": "key:space_compare_official_v1"
+          "target": "named:WIDGET(공식과 견주기)"
         },
         {
           "op": "wait_idle",
@@ -423,8 +426,8 @@
         }
       ],
       "targets": {
-        "compare": "key:space_compare_official_v1",
-        "floor_stage": "key:space_floor_stage"
+        "compare": "named:WIDGET(공식과 견주기)",
+        "floor_stage": "key:capa-space-island"
       }
     }
   ]

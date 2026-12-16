@@ -3,7 +3,7 @@
 > 생성물 — 손대지 않는다. `scripts/build_react_checklist.py` 로 다시 짓는다(꼴 · 범위는 [색인](index.md)).
 
 - 화면 파일 `app_pages/scenario_management.py` · 주소 `scenario_management`
-- 항목 418(확신 상 24 · 중 96 · 하 298) · 화면에서 찾을 것이 있는 항목 295 · 손으로 볼 항목 87 · 찾을 것 1052(화면 글 · 요소 876)
+- 항목 419(확신 상 24 · 중 96 · 하 299) · 화면에서 찾을 것이 있는 항목 296 · 손으로 볼 항목 87 · 찾을 것 1056(화면 글 · 요소 880)
 - 기계용: [`scenario_management.json`](scenario_management.json)
 
 ## UI-INP-07 · 못 하는 조작은 잠그고, 없는 기능만 숨긴다
@@ -988,6 +988,11 @@ _render_oversized_conflict_download()
   - 안 보임 「BigDataQuery 설정」 — value · caption
   - 같음 「」 — placeholder · text_input
   - 같음 「시뮬레이션명 · 코드 · PLAN 의 부분 일치로 목록을 좁힙니다(공백은 AND). 행이 많으면 표 조작이 느릴 수 있어 검색어로 좁힙니다.」 — help · text_input
+- [ ] 변화대수 칸의 글자를 수로 못 읽어도 저장은 된다 — 0 대로 보고 그 칸 수를 경고와 메모에 남긴다(글자는 싣지 않는다). — `tests/test_bigdataquery_registration.py::test_unreadable_change_counts_save_as_zero_and_say_how_many` · 확신 하
+  - 같음 「warning」 — session_state
+  - 앞이 같음 「원천 변화대수(설비대수변화관리) 2칸을 숫자로 읽지 못해 0 대로 보고」 — session_state
+  - 안 보임 「DEMO_글자」 — session_state
+  - 끝이 같음 「 · 변화대수 2칸 숫자 아님(0 대로 봄)」
 - [ ] 설비 CSV 칸은 `server.maxUploadSize`(앱 전체 상한)를 물려받지 않고 50MB 로 막는다. — `tests/test_equipment_csv_upload_limit.py::test_the_equipment_csv_upload_box_has_its_own_limit_below_the_server_limit` · 확신 하
   - 같음 「또는 CSV 파일 업로드」 차례 — label · file_uploader
   - 손으로 봄 — 못 푼 기대 `CSV_UPLOAD_LIMIT_MB`(코어 글을 풀지 못함)

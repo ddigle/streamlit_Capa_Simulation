@@ -38,6 +38,7 @@ import build_page_guide as builder  # noqa: E402
 import check_deploy_screens as screens  # noqa: E402
 import check_page_guide as checker  # noqa: E402
 import page_guide_capture as capture  # noqa: E402
+import page_guide_capture_web as capture_web  # noqa: E402
 import page_guide_core as core  # noqa: E402
 
 from capa_simulation import settings  # noqa: E402
@@ -49,7 +50,7 @@ VIEWPORT = (1440, 900)
 SKELETON = core.load_skeleton()
 # 리뷰 한 줄 · 기준 줄의 뼈대 판(`lob@1108` 꼴) — 원고 판을 올려도 시험 글을 고치지 않는다.
 VERSION = core.compact_version(SKELETON.version)
-INTERNAL_FIRST_PASS = 18
+INTERNAL_FIRST_PASS = 19
 DATE = "2026-10-22"
 
 
@@ -702,8 +703,9 @@ def test_a_new_session_replays_the_chain_when_the_previous_state_is_not_the_pare
     camera = FakeCamera(tmp_path)
     _run(camera)
 
-    # 첫 세션 + 04 · 05 · 06 · 07 · 08 · 15 · 19 앞(19 는 팝업이 뜬 17 이 아니라 16 에서 잇는다)
-    assert camera.calls.count("session") == 8
+    # 첫 세션 + 04 · 05 · 05b · 06 · 07 · 08 · 15 · 19 앞(19 는 팝업이 뜬 17 이 아니라 16 에서
+    # 잇는다)
+    assert camera.calls.count("session") == 9
     first_08 = camera.calls.index("shot:08_ref_avail")
     session = max(i for i, call in enumerate(camera.calls[:first_08]) if call == "session")
     assert camera.calls[session + 1 : first_08] == [
@@ -768,7 +770,8 @@ def test_review_line_for_a_clean_internal_first_pass(tmp_path: Path, example_dir
     total = sum(len(SKELETON.target_names(sid)) for sid in SKELETON.read_only_ids())
 
     assert line == (
-        f"가이드 {VERSION} 상태 18/18; 표적 {total}/{total} ok; 고아 0; 덮어씀 1; 예시 4; "
+        f"가이드 {VERSION} 상태 {INTERNAL_FIRST_PASS}/{INTERNAL_FIRST_PASS}; "
+        f"표적 {total}/{total} ok; 고아 0; 덮어씀 1; 예시 4; "
         "DB 변화 없음"
     )
     assert sorted(d for d in details if d.startswith("예시")) == [
@@ -792,7 +795,7 @@ def test_review_line_lists_missing_targets_and_db_change(tmp_path: Path, example
         SKELETON, SKELETON.content, work, core.OverrideReport(), None
     )
 
-    assert "상태 17/18;" in line
+    assert f"상태 {INTERNAL_FIRST_PASS - 1}/{INTERNAL_FIRST_PASS};" in line
     assert "ng detail_bn@02_home_lower, bn_cell@02_home_lower, *@06_home_pref 외 1;" in line
     assert line.endswith("예시 4; DB 변화 있음")
 
@@ -861,7 +864,7 @@ def test_assemble_only_writes_the_board_outside_and_stops_on_a_db_change(
 
     assert result == code
     assert (dist / "lob.html").stat().st_size > 10_000
-    assert f"가이드 {VERSION} 상태 18/18;" in out
+    assert f"가이드 {VERSION} 상태 {INTERNAL_FIRST_PASS}/{INTERNAL_FIRST_PASS};" in out
     block = output.read_text(encoding="utf-8")
     assert ("끝 — 조립만" in block) == (db == "same")
     assert ("DB 변화 있음" in block) == (db == "changed")
@@ -941,7 +944,8 @@ class RigCamera:
         self.where = f"{state_id}.ops.0 {ops[0]['op']}"
         self.calls.append(f"ops:{state_id}")
         if state_id == self.rig.write_db:
-            with (self.rig.copy_root / "data" / builder.DATABASE_NAMES[0]).open("ab") as stream:
+            data = builder.app_data(SKELETON, self.rig.copy_root)
+            with (data / builder.DATABASE_NAMES[0]).open("ab") as stream:
                 stream.write(b"!")
         if state_id == self.rig.app_problem:
             raise capture.AppProblem("가짜 앱 오류 화면")
@@ -998,9 +1002,13 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, example_dir: Path) -> R
     monkeypatch.setattr(screens, "load_playwright", lambda _folder: object())
     monkeypatch.setattr(screens, "locked_databases", lambda _paths: [])
     monkeypatch.setattr(screens, "StreamlitApp", FakeApp)
+    monkeypatch.setattr(
+        screens, "web_app", lambda port, _data, *, root, **_options: FakeApp(port, root=root)
+    )
     monkeypatch.setattr(builder, "choose_port", lambda _requested: 8545)
     monkeypatch.setattr(builder, "open_browser", fake_browser)
     monkeypatch.setattr(capture, "Camera", fake_camera)
+    monkeypatch.setattr(capture_web, "WebCamera", fake_camera)
     monkeypatch.setattr(capture, "run_states", spy_run_states)
     return built
 
@@ -1297,13 +1305,15 @@ def test_capture_stops_when_owner_or_contact_text_stays_visible() -> None:
 
 
 def test_generator_files_are_tracked_so_the_archived_copy_carries_them() -> None:
-    """생성기 셋과 도우미 JS 는 사본(`git archive`)에 실려야 사내에서 돈다."""
+    """생성기 넷과 도우미 JS 둘은 사본(`git archive`)에 실려야 사내에서 돈다."""
     names = [
         "scripts/build_page_guide.py",
         "scripts/check_page_guide.py",
         "scripts/page_guide_core.py",
         "scripts/page_guide_capture.py",
+        "scripts/page_guide_capture_web.py",
         "scripts/page_guide_helpers.js",
+        "scripts/page_guide_helpers_web.js",
     ]
     listed = subprocess.run(
         ["git", "ls-files", "--error-unmatch", *names],
@@ -2234,12 +2244,12 @@ def test_accept_keeps_the_old_record_of_a_place_not_compared_this_time(
     before = desk.baseline()["places"]["step:gap.gap_on"]
     examples = core.load_shots(example_dir / core.EXAMPLE_DIR)
     shots = core.load_shots(desk.work)
-    examples.states["05_lobcond_open"] = dataclasses.replace(
-        shots.states["05_lobcond_open"], substitute=False
+    examples.states["05b_lob_diff"] = dataclasses.replace(
+        shots.states["05b_lob_diff"], substitute=False
     )
     monkeypatch.setattr(core, "load_examples", lambda _skeleton: examples)
-    shots.states["05_lobcond_open"] = core.ShotState(
-        "05_lobcond_open", None, {}, failed="05_lobcond_open.ops.0 click CaptureError"
+    shots.states["05b_lob_diff"] = core.ShotState(
+        "05b_lob_diff", None, {}, failed="05b_lob_diff.ops.0 click CaptureError"
     )
     core.save_shots(shots, desk.work)
 

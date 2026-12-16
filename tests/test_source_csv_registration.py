@@ -238,7 +238,8 @@ def test_uploading_a_csv_fills_the_form_and_saves_a_csv_scenario(tmp_path: Path)
     )
     source = repository.load_source_data(scenario.scenario_id)
     assert set(source["CUSTOM"]) == set(PART_CUSTOM.values())
-    assert set(source["설비대수변화관리"].fillna("")) == {""}
+    # 변화대수는 파일 값이다 — 견본 시드는 경로 행에 0, 계획 행은 빈칸이다.
+    assert set(source["설비대수변화관리"].fillna("")) == {"0.0", ""}
     assert [uploader.value for uploader in app.file_uploader] == [None]
     assert app.session_state["__held__"] == 0
     assert route.SOURCE_CSV_STATE_KEY not in app.session_state

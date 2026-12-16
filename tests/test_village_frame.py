@@ -13,7 +13,7 @@
   표지판 글은 그릴 때 쓴다.
 - **이름표**: 나란히 앉거나 곁에 서도 이름표끼리 덮지 않게 이웃의 머리 위 글을 올린다. 내
   이름표는 제자리이고, 그네가 흔들려도 올린 만큼은 그대로다. 화면 위 끝이면 옆으로 비키고,
-  많이 뭉치면 몇 줄까지만 올린다.
+  많이 뭉치면 몇 줄까지만 올린다. 놀이 탁자의 「같이 놀기」 안내 글도 이름을 덮지 않는다.
 """
 
 from __future__ import annotations
@@ -61,7 +61,8 @@ async function main() {
   };
   const ctx = new Proxy(brush, { get: (o, k) => (k in o ? o[k] : () => {}) });
   const stage = { dataset: {}, width: 800, height: 1400 };
-  holdStage(stage, ctx, { width: 200, height: 350 }, ctx, { status: () => '' });
+  const room = { send() {}, onMessage() {} };
+  holdStage(stage, ctx, { width: 200, height: 350 }, ctx, { status: () => '', room });
   Objects.buildArt(); People.buildPeople();
   SC.v = Scenes.buildVillage(); SC.f = Scenes.buildFarm();
   for (const sc of [SC.v, SC.f]) for (const f of [0, 1, 2]) sc.grounds.set(f + ':', {});
@@ -155,7 +156,8 @@ async function main() {
     for (const [name, x, y, seat] of list) {
       const p = { v: 1, lk: '00000', sc: 'v', x, y, d: 0, m: 0, fa: '', ho: '' };
       if (seat) Object.assign(p, { po: 2, se: [seat.x, seat.y] });
-      NET.peers.set(name, { peer: name, key: 'by-' + name, name, rx: x, ry: y, p });
+      const by = 'by-' + name;
+      NET.peers.set(name, { peer: name, by, key: by, name, cp: ['play'], rx: x, ry: y, p });
     }
   };
   const tags = () => [...NET.peers.keys(), S.name].map((name) => {
@@ -188,6 +190,15 @@ async function main() {
   out.corner = beside([['고구마', 2, 27]], 6, 27);
   const many = Array.from({ length: 20 }, (_, i) => ['이웃' + i, spot[0] + (i % 5), spot[1]]);
   out.crowd = beside(many, ...spot);
+
+  // 놀이 탁자에 마주 앉은 나와 이웃, 그 곁에 선 이웃 — 내 이름표 위에 「같이 놀기」 안내 글이 선다
+  const [mine, yours] = SC.v.seats.filter((s) => s.table === 1), [tx, ty] = seatFoot(mine);
+  NET.feat = { play: true }; pose(mine);
+  const table = beside([['고구마', ...seatFoot(yours), yours], ['감자지기', tx + 6, ty]], tx, ty);
+  const hints = texts.filter(([t]) => t === '같이 놀기 · Space');
+  const rows = [...table.got, ...hints.map(([t, x, y]) => [t, x, y, t.length * 26 + 20])];
+  out.table = { ...table, hints: hints.length, covered: covered(rows) };
+  NET.feat = null;
 
   // 나란한 그네 — 한 바퀴 동안 이름표끼리 덮은 때와, 이웃 이름표가 그린 몸에서 떨어진 만큼들
   const [s1, s2] = SC.v.seats.filter((s) => s.kind === 'swing');
@@ -265,6 +276,15 @@ def test_name_tags_side_by_side_do_not_cover_each_other(ran: dict[str, Any], cas
     """나란히 앉은 이웃과 나 · 이웃 둘 · 화면 위 끝과 구석에 선 둘의 이름표가 서로를 덮지
     않고, 내 이름표는 혼자일 때 그 자리다."""
     got = ran[case]
+    assert got["covered"] == []
+    assert got["got"][-1] == got["alone"]
+
+
+def test_the_play_hint_does_not_cover_a_name(ran: dict[str, Any]) -> None:
+    """놀이 탁자에 마주 앉아 있을 때 곁에 선 이웃의 이름표는 내 이름표와 그 위 안내 글을 다 비켜
+    올라가고, 내 이름표는 제자리다."""
+    got = ran["table"]
+    assert got["hints"] == 1
     assert got["covered"] == []
     assert got["got"][-1] == got["alone"]
 

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '../Icon.tsx'
 import './chip.css'
 
-export type LegacyChipLook = 'st' | 'calc' | 'eq' | 'pcd' | 'cs' | 'hs' | 'shk' | 'smg' | 'band' | 'map3d'
+export type LegacyChipLook = 'st' | 'calc' | 'eq' | 'pcd' | 'cs' | 'hs' | 'shk' | 'smg' | 'band' | 'map3d' | 'map3dMark'
 
 type ChipVariant = {
   /** 칩 글 — 빼기 단추의 접근성 이름(「<글> 빼기」)도 여기서 짓는다. */
@@ -23,7 +23,7 @@ export type ChipProps = ChipVariant &
     | { look: LegacyChipLook; mark?: string | boolean | undefined; lead?: ReactNode }
   )
 
-type Skin = { className: string; mark?: 'data-status' | 'data-tone' | 'data-absent' | 'data-ring'; text?: 'span'; remove?: string }
+type Skin = { className: string; mark?: 'data-status' | 'data-tone' | 'data-absent' | 'data-ring' | 'data-mark'; text?: 'span'; remove?: string }
 
 const SKINS: Record<LegacyChipLook, Skin> = {
   st: { className: 'st-chip' },
@@ -37,6 +37,8 @@ const SKINS: Record<LegacyChipLook, Skin> = {
   smg: { className: 'smg-calc-chip', mark: 'data-tone' },
   band: { className: 'capa-band-chip' },
   map3d: { className: 'capa-space3d-chip', mark: 'data-ring' },
+  // 3D 데이터 창의 덧표시(테가 아닌 표지) 칩.
+  map3dMark: { className: 'capa-space3d-chip', mark: 'data-mark' },
 }
 
 /** 옛 겉 이름 목록(그물이 읽는다) — 겉을 걷으면(규격 ④) 준다. */

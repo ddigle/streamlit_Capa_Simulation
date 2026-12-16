@@ -186,6 +186,7 @@ def _fab_saved_twice_from_the_same_pending(database: str) -> None:
     st.session_state["pending_left"] = PENDING_FAB_KEY in st.session_state
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_second_press_of_the_same_fab_pending_does_not_report_a_conflict(
     tmp_path: Path,
 ) -> None:
@@ -277,6 +278,7 @@ def _fab_saved_then_pressed_again(database: str) -> None:
     st.session_state["second"] = save_equipment_buffer(repository, None, "")
 
 
+@pytest.mark.usefixtures("wide_trailing_window")
 def test_a_fab_save_pressed_again_after_it_finished_repeats_its_success(tmp_path: Path) -> None:
     """FAB 대기분만 저장한 첫 누름이 대기분을 비운 뒤 닿은 둘째 누름은 「바뀐 내용이 없어 …」 로 첫
     성공 알림을 덮었다(2026-10-27 E2E). 창(`TRAILING_PRESS_SECONDS`) 안이면 첫 성공을 다시 낸다 —

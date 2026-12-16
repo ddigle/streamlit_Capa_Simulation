@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -18,10 +19,12 @@ from typing import Any
 
 import pytest
 from alert_marks import flashed
+from js_runner import run_js_json
 from streamlit.testing.v1 import AppTest
 from test_equipment_availability import _baseline, _downtime
 from test_equipment_pages import PROJECT_ROOT, _page_script
 from test_space_layout_edit import _master
+from test_space_module_group import _js_decl
 
 from capa_simulation.components import space_layout, space_layout_editor
 from capa_simulation.components.space_layout import (
@@ -71,15 +74,17 @@ def test_the_button_sits_beside_the_view_buttons_in_the_floor_view_toolbar_only(
 
 
 def test_the_settings_panel_carries_field_names_and_choices_but_no_sentences() -> None:
-    """판에는 칸 이름 넷과 고를 단추 · 「인쇄」 만 — 하는 법은 풍선(title)과 Guide 다(UI-TXT-01 ·
-    02)."""
+    """판에는 칸 이름 다섯과 고를 단추 · 최소 글자 숫자 칸 · 「인쇄」 만 — 하는 법은 풍선(title)과
+    Guide 다(UI-TXT-01 · 02)."""
     start = HTML.index('<section class="sle-print')
     panel = HTML[start : HTML.index("</section>", start)]
     fields = re.findall(r'data-field="(\w+)"', panel)
-    assert fields == ["paper", "minPt", "margin", "scope"]
+    assert fields == ["paper", "pages", "minPt", "margin", "scope"]
     visible = re.sub(r'title="[^"]*"|aria-label="[^"]*"', "", panel)
     words = [text.strip() for text in re.findall(r">([^<>]+)<", visible) if text.strip()]
-    assert words == ["레이아웃 인쇄", "×", "용지", "최소 글자", "여백", "범위", "인쇄"]
+    assert words == [
+        *("레이아웃 인쇄", "×", "용지", "장수", "최소 글자", "pt", "여백", "범위", "인쇄"),
+    ]
     assert all(len(word) <= 7 for word in words)
     assert "[hidden] { display: none; }" in CSS[CSS.index(".sle-print[hidden]") :][:40]
 
@@ -109,6 +114,18 @@ def test_esc_closes_the_panel_first_wherever_the_focus_is() -> None:
     assert "if (event.key === 'Escape') { event.preventDefault(); setPrintOpen(false, true) }" in (
         section
     )
+
+
+def test_enter_in_the_minimum_letter_box_keeps_the_focus_inside_the_panel() -> None:
+    """「최소 글자」 칸의 Enter 는 값만 정하고 초점을 칸에 남긴다 — 초점을 놓으면(`blur`) 문서
+    몸으로 빠져 이어 누른 Esc 가 판에 닿지 않고 판이 열린 채 남는다."""
+    section = _section()
+    keydown = section[section.index("printMinInput.onkeydown = ") :]
+    assert keydown.startswith(
+        "printMinInput.onkeydown = (event) => "
+        "{ if (event.key === 'Enter') printMinInput.onchange() }"
+    )
+    assert "printMinInput.blur()" not in section
 
 
 def test_unmounting_drops_the_outside_press_listener_and_the_print_frame() -> None:
@@ -146,22 +163,174 @@ def test_choices_are_remembered_in_this_browser_only() -> None:
     assert "setStateValue(" not in section
 
 
-def test_the_minimum_letter_returns_to_the_paper_value_when_a_paper_is_picked() -> None:
-    """최소 글자 기본은 용지마다(B2 — A4 6pt · A3 7pt, 순수 셈 `printPaperMinPt`). 용지 단추를
-    누르면 최소 글자가 그 용지 값으로 돌아가고, 용지 단추 곁 쪽 수도 고르지 않은 용지는 그 용지
-    값으로 센다(누르면 나올 쪽 수). 요소 이름표 · 알림은 짜기가 지킨 값(`plan.minPt`)을 쓴다."""
+def test_the_minimum_letter_is_a_number_box_whose_blank_shows_the_automatic_letter() -> None:
+    """「최소 글자」 는 적는 칸이다(사내 요청 「정수 칸 3 ~ 20pt(비우면 자동)」) — 적을 수 있는
+    범위는 순수 셈 표가 주고, 비면 안내 글이 지금 고른 값에서 종이에 설 가장 작은 설비명 글자를
+    보인다. 들지 않아 빠질 이름이 있으면 인쇄 전에 그 수를 칸 곁 값으로 보인다. 적은 값은 순수 셈이
+    거르고(`printChoice`), 초점이 칸에 있으면 적던 글을 덮지 않는다. 용지 · 장수를 골라도 적은 값은
+    그대로 남는다."""
+    panel = HTML[HTML.index('<section class="sle-print') :]
+    box = panel[panel.index('<input class="sle-print-minpt"') :]
+    assert 'type="number"' in box[: box.index(">")] and "aria-label" in box[: box.index(">")]
     section = _section()
+    assert "printMinInput.min = String(PRINT_SETTINGS.minPtRange[0])" in section
+    assert "printMinInput.max = String(PRINT_SETTINGS.minPtRange[1])" in section
+    fit = section[
+        section.index("function syncPrintPt() {") : section.index("function syncPrint() {")
+    ]
+    assert "if (!isFocused(printMinInput)) showPrintPt()" in fit
+    assert "plan && plan.leastPt ? `자동 ${plan.leastPt}` : '자동'" in fit
+    assert "printMiss.textContent = left ? `이름 빠짐 ${left}` : ''" in fit
+    assert "S.printChoice = printChoice({ ...S.printChoice, [field]: value })" in section
     assert (
-        "printChoice({ ...S.printChoice, [field]: value, ...(field === 'paper' "
-        "? { minPt: printPaperMinPt(value) } : {}) })"
-    ) in section
-    assert (
-        "printPlanFor(paper === choice.paper ? choice : "
-        "{ ...choice, paper, minPt: printPaperMinPt(paper) }, material, em)"
-    ) in section
-    assert "printCaptions(plan.view, plan.mpu, plan.minPt, em)" in section
+        "S.printChoice = printChoice({ ...S.printChoice, minPt: printMinInput.value })" in section
+    )
+    assert "printCaptions(plan.view, plan.mpu, plan.markMinPt, em)" in section
     assert "{ hidden, minPt: plan.minPt }" in section
-    assert "S.printChoice.minPt" not in section
+
+
+def test_typing_a_minimum_letter_does_not_rebuild_the_buttons() -> None:
+    """글자를 적다가 곧바로 장수 단추를 누르면 칸의 값 확정(change)이 누름보다 먼저 온다 — 그때 판
+    단추를 다시 세우면 누르던 단추가 사라져 누름이 먹지 않는다. 값 확정은 칸 몫(`syncPrintPt`)만
+    다시 그린다."""
+    section = _section()
+    change = section[section.index("printMinInput.onchange = () => {") :]
+    change = change[: change.index("\n  }\n")]
+    assert "syncPrintPt()" in change and "syncPrint()" not in change
+    fit = section[
+        section.index("function syncPrintPt() {") : section.index("function syncPrint() {")
+    ]
+    assert "replaceChildren" not in fit
+
+
+_SYNC_PRINT = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+let made = 0
+let active = null
+let panel = null
+function node(tag) {
+  const out = {
+    tagName: tag.toUpperCase(), className: '', type: '', dataset: {}, attrs: {}, children: [],
+    parentElement: null, textContent: '', disabled: false, onclick: null,
+    setAttribute(name, value) { out.attrs[name] = String(value) },
+    getAttribute(name) { return name in out.attrs ? out.attrs[name] : null },
+    removeAttribute(name) { delete out.attrs[name] },
+    append(...kids) { for (const kid of kids) { kid.parentElement = out; out.children.push(kid) } },
+    replaceChildren(...kids) {
+      for (const kid of out.children) kid.parentElement = null
+      out.children = []
+      out.append(...kids)
+    },
+    querySelectorAll() {
+      const found = []
+      const walk = (at) => {
+        for (const kid of at.children) {
+          if (kid.tagName === 'BUTTON' && kid.dataset.pick) found.push(kid)
+          walk(kid)
+        }
+      }
+      walk(out)
+      return found
+    },
+    focus() { active = out },
+    get isConnected() {
+      let at = out
+      while (at.parentElement) at = at.parentElement
+      return at === panel
+    },
+  }
+  return out
+}
+const document = { createElement: (tag) => { if (tag === 'button') made += 1; return node(tag) } }
+panel = node('section')
+const boxes = {}
+for (const [field] of input.fields) {
+  boxes[field] = node('div')
+  panel.append(boxes[field])
+}
+panel.querySelector = (selector) => boxes[/data-field="([^"]+)"/.exec(selector)[1]]
+const printPanel = panel
+const PRINT_FIELDS = input.fields
+const S = { printChoice: { ...input.choice } }
+const PRINT = {}
+const printGo = node('button')
+const printOpen = () => true
+const expanded = (list) => list
+const selectedItems = () => []
+const noPickReason = () => '고른 호기 없음'
+const printChoice = (choice) => choice
+const rememberPrint = () => {}
+const bindTip = () => {}
+const syncPrintPt = () => {}
+const printValueWord = (field, value) => `${field}:${value}`
+const lockWith = (button, reason) => { button.disabled = Boolean(reason) }
+const setText = (one, text) => { if (one.textContent !== text) one.textContent = text }
+const setAttr = (one, name, value) => {
+  if (one.getAttribute(name) !== value) one.setAttribute(name, value)
+}
+%s
+const pick = (key) => panel.querySelectorAll().find((button) => button.dataset.pick === key)
+const checked = () => panel.querySelectorAll()
+  .filter((button) => button.getAttribute('aria-checked') === 'true')
+  .map((button) => button.dataset.pick)
+syncPrint()
+const first = made
+pick('paper|A4').focus()
+const held = active
+pick('paper|A3').stamp = 'A3'
+syncPrint()
+const again = { made: made - first, held: active === held && held.isConnected, checked: checked() }
+pick('paper|A3').onclick()
+const pressed = { made: made - first, kept: pick('paper|A3').stamp === 'A3', checked: checked() }
+PRINT_FIELDS[1][1].push(9)
+syncPrint()
+const grown = {
+  made: made - first,
+  pages: boxes.pages.children.map((spot) => spot.children[0].dataset.pick),
+  paperKept: pick('paper|A3').stamp === 'A3',
+  locked: pick('scope|pick').disabled,
+}
+process.stdout.write(JSON.stringify({ first, again, pressed, grown }))
+"""
+
+
+def test_a_rerun_keeps_the_print_choice_buttons_and_the_focus_on_them() -> None:
+    """판이 열린 채 회차가 다시 와도(저절로 다시 묻는 색 기준 · 기준일 · 오늘 넘어감) 고를 단추를
+    다시 세우지 않는다 — 다시 세우면 초점을 쥔 단추가 문서에서 빠져 초점이 사라지고 Esc 가 판에 닿지
+    않는다. 같은 단추에 고른 표시 · 잠금만 고친다(누름도 그 단추 그대로). 고를 값이 바뀐 칸만 다시
+    세운다."""
+    start = JS.index("    printMiss.textContent = left ? `이름 빠짐 ${left}` : ''\n  }\n")
+    start = JS.index("\n  }\n", start) + len("\n  }\n")
+    code = JS[start : JS.index("  S.printSync = syncPrint", start)]
+    fields = [
+        ["paper", ["A4", "A3"]],
+        ["pages", [1, 2, 4]],
+        ["margin", [0, 5]],
+        ["scope", ["floor", "pick"]],
+    ]
+    choice = {"paper": "A4", "pages": 1, "margin": 5, "scope": "floor", "minPt": None}
+    out = run_js_json(
+        _SYNC_PRINT % code,
+        what="인쇄 판 단추 회차",
+        stdin=json.dumps({"fields": fields, "choice": choice}),
+    )
+    assert out["first"] == 9
+    assert out["again"] == {
+        "made": 0,
+        "held": True,
+        "checked": ["paper|A4", "pages|1", "margin|5", "scope|floor"],
+    }
+    assert out["pressed"] == {
+        "made": 0,
+        "kept": True,
+        "checked": ["paper|A3", "pages|1", "margin|5", "scope|floor"],
+    }
+    assert out["grown"] == {
+        "made": 4,
+        "pages": ["pages|1", "pages|2", "pages|4", "pages|9"],
+        "paperKept": True,
+        "locked": True,
+    }
 
 
 # ------------------------------------------------------------------------------- 인쇄 전용 문서
@@ -535,3 +704,173 @@ def test_the_floor_view_carries_the_print_material_and_left_out_names_reach_the_
     assert any("C1 1F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다" in note for note in errors), (
         errors
     )
+
+
+def test_the_live_print_tables_cover_every_face_in_dark_and_are_empty_in_light() -> None:
+    """새 두 색 기준을 켠 어두운 화면의 인쇄 — 열두 면이 모두 밝은 면으로 바뀌고 글자색은 면으로
+    찾는다(어두운 「가동」 의 흰 글자는 밝은 면에서 검정이다). 있던 색 바꿈표와 같은 열쇠는 같은
+    값을 낸다. 밝은 화면은 바꿀 것이 없다."""
+    with theme.pinned_mode("light"):
+        assert space_layout_editor.print_live_colors() == ({}, {})
+    with theme.pinned_mode("dark"):
+        fills, inks = space_layout_editor.print_live_colors()
+        recolor = space_layout_editor.print_recolor()
+    now, light, light_inks = (
+        tokens.palette_value(mode, name)
+        for mode, name in (
+            ("dark", "SPACE_LIVE_FILLS"),
+            ("light", "SPACE_LIVE_FILLS"),
+            ("light", "SPACE_LIVE_INKS"),
+        )
+    )
+    assert len(now) == 12
+    for code, fill in now.items():
+        assert fills[fill.upper()] == light[code].upper(), code
+        assert inks[fill.upper()] == light_inks[code].upper(), code
+    assert tokens.palette_value("dark", "SPACE_LIVE_INKS")["run"] == "#FFFFFF"
+    assert inks[now["run"].upper()] == "#111111"
+    assert {key: value for key, value in recolor.items() if fills.get(key, value) != value} == {}
+
+
+def _drawing() -> str:
+    section = _section()
+    return section[
+        section.index("function printDrawing(") : section.index("function printDocument(")
+    ]
+
+
+def test_a_bundle_wears_the_face_of_its_first_judged_module() -> None:
+    """새 색 기준에서 모듈로 나뉜 설비는 **판정이 있는 첫 모듈**의 면 · 글자 · 빗금 · 들여다볼
+    테다 — 첫 모듈만 멈춘(운영 비가동) 묶음이 빈 면으로 찍히지 않게. 모두 판정이 없거나 다른 색
+    기준이면 지금처럼 첫 모듈 것이다."""
+    drawing = _drawing()
+    picker = drawing[
+        drawing.index("const faceOf = (id) => {") : drawing.index(
+            "for (const bundle of plan.merged || [])"
+        )
+    ]
+    items = {
+        "A": {"id": "A", "fill": "#F7F8FA"},
+        "B": {"id": "B", "fill": "#9C1A24", "live": {"code": "down", "watch": ""}},
+        "C": {"id": "C", "fill": "#A3C4B3", "live": {"code": "run", "watch": ""}},
+        "solo": {"id": "solo", "fill": "#FBDC7E", "live": {"code": "idle"}},
+    }
+    script = f"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const S = {{ items: new Map(Object.entries(input.items)) }}
+const out = input.cases.map(([on, ids, id]) => {{
+  const LIVE = on ? {{}} : null
+  const plan = {{ merged: ids.length ? [{{ lead: ids[0], ids }}] : [] }}
+  {picker}
+  return faceOf(id).id
+}})
+process.stdout.write(JSON.stringify(out))
+"""
+    cases = [
+        [True, ["A", "B", "C"], "A"],
+        [True, ["C", "B"], "C"],
+        [False, ["A", "B", "C"], "A"],
+        [True, ["A"], "A"],
+        [True, ["A", "B"], "solo"],
+    ]
+    out = run_js_json(script, what="묶음 면", stdin=json.dumps({"items": items, "cases": cases}))
+    assert out == ["B", "C", "A", "A", "solo"]
+
+
+def test_a_bundle_hatch_and_watch_ring_follow_the_wrapped_box() -> None:
+    """한 객체로 묶은 설비의 판정 빗금 · 들여다볼 테는 모듈을 감싼 범위로 다시 긋고, 들여다볼 테는
+    면을 준 모듈의 것이다(반입 전 점선 테와는 섞지 않는다 — 테 자리가 하나다). 선은 밝은 면의 글자색
+    이고 `print.inks` 가 면으로 찾는다."""
+    drawing = _drawing()
+    merged = drawing[drawing.index("for (const bundle of plan.merged || [])") :]
+    merged = merged[: merged.index("for (const node of base.querySelectorAll('*'))")]
+    assert "lead.querySelector('.sle-rect').style.fill = face.fill" in merged
+    assert (
+        "lead.classList.toggle('is-watch', Boolean(face.live && face.live.watch) "
+        "&& !lead.classList.contains('is-pre'))" in merged
+    )
+    redo = drawing[drawing.index("const inks = ") : drawing.index("const labels = el('g'")]
+    assert "find((one) => one.lead === group.dataset.id) || { x: item.x, top: svgTop(item)" in redo
+    assert "liveHatch(box.x, box.top, box.w, box.h, LIVE_HATCH_STEP)" in redo
+    assert "box.w + grow * 2, box.h + grow * 2" in redo
+    assert "inks[String(item.fill || '').toUpperCase()]" in redo
+    assert "if (!item || !LIVE) continue" in redo
+    # 이름 글자색도 면을 준 모듈의 것이다 — 첫 모듈(멈춤 · 빈 면)의 검정이 짙은 면에 남지 않게.
+    names = drawing[drawing.index("for (const label of plan.units || [])") :]
+    assert "const unit = faceOf(label.id)" in names
+    # 반출/이설 예정 테에 닿는 이름은 테두리를 가늘게 두르고, 판정 글은 짜기가 테 안쪽에 놓은
+    # 자리에 그린다.
+    assert "const rim = exitRim(label.id)" in names
+    assert "const spot = said ? label.live : null" in names and "printLiveSpot(" not in drawing
+    assert "printRecolor((LIVE && unit && unit.ink) || (live && live.style.fill), recolor)" in names
+
+
+def test_the_judged_word_material_follows_what_the_drawing_wears() -> None:
+    """짜기(`printPlan`)가 이름 꼴 · 판정 글 자리를 함께 고르도록 편집기가 설비마다 판정 글과
+    테가 상자 안으로 들어온 몫(mm)을 준다(`printLiveOf` — `printPlanFor` 가 넘긴다). 그리기와
+    같은 판정이다: 낱 설비는 화면 상자의 class(반출/이설 예정 테 2.5px · 들여다볼 테와 겹치면
+    3.25px · 들여다볼 테만이면 바탕색 한 겹이 1.25px 들어온다), 묶음은 판정이 있는 첫 모듈의
+    글 · 들여다볼 테와 짜기가 정한 꼴(반입 전이면 들여다볼 테 없음)이다. 다른 색 기준이거나
+    글이 없으면 null."""
+    section = _section()
+    assert "em, live: printLiveOf })" in section[section.index("function printPlanFor(") :]
+    decls = "\n".join(
+        _js_decl(head)
+        for head in (
+            "const PRINT_WATCH_PX = ",
+            "function printRimPx(exit, watch) {",
+            "function printLiveOf(unit) {",
+        )
+    )
+    script = f"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const out = input.cases.map(([on, items, classes, unit]) => {{
+  const LIVE = on ? {{}} : null
+  const S = {{
+    items: new Map(Object.entries(items)),
+    groups: new Map(Object.entries(classes).map(([id, list]) => [
+      id, {{ classList: {{ contains: (name) => list.includes(name) }} }},
+    ])),
+  }}
+  {decls}
+  const got = printLiveOf(unit)
+  return got && {{ text: got.text, px: +(got.rim * 96 / 25.4).toFixed(4) }}
+}})
+process.stdout.write(JSON.stringify(out))
+"""
+    down = {"live": {"text": "고장", "watch": ""}}
+    low = {"live": {"text": "−11%", "watch": "low"}}
+    items = {
+        "A": {"id": "A"},
+        "B": {"id": "B", **low},
+        "C": {"id": "C", **down},
+        "D": {"id": "D", "live": {"code": "run"}},
+    }
+    one = {"id": "C", "looks": []}
+    cases = [
+        [True, items, {"C": []}, one],
+        [True, items, {"C": ["is-exitplan"]}, one],
+        [True, items, {"C": ["is-exitplan", "is-watch"]}, one],
+        [True, items, {"C": ["is-watch"]}, one],
+        [False, items, {"C": ["is-watch"]}, one],
+        [True, items, {"D": ["is-watch"]}, {"id": "D", "looks": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B", "C"], "look": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B"], "look": ["is-exitplan", "is-stopped"]}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B"], "look": ["is-pre"]}],
+        [True, items, {}, {"id": "A", "ids": ["A", "C"], "look": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "D", "B"], "look": []}],
+    ]
+    out = run_js_json(script, what="판정 글 재료", stdin=json.dumps({"cases": cases}))
+    assert out == [
+        {"text": "고장", "px": 0},
+        {"text": "고장", "px": 2.5},
+        {"text": "고장", "px": 3.25},
+        {"text": "고장", "px": 1.25},
+        None,
+        None,
+        {"text": "−11%", "px": 1.25},
+        {"text": "−11%", "px": 3.25},
+        {"text": "−11%", "px": 0},
+        {"text": "고장", "px": 0},
+        None,
+    ]

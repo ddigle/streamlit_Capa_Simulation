@@ -1,11 +1,15 @@
 // Purpose: Space 현황 화면 창구 받기 — 화면 묶음(층 목록 · 설비 찾기 · 조건 카드) · 도면 data(층 · FAB 보기 · 편집기) · 저장 안 한 배치 상자 · 층 사용 편집표, 그리고 쓰기(적용 · 배치 저장 · 버리기 · 층 사용 저장).
 // 키 꼴은 ['space', 무엇, 인자](frontend 5-2).
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, type Query, useQuery } from '@tanstack/react-query'
 import { API_PREFIX, ApiError, capaHeaders, type Envelope, getJson } from '../../api/client.ts'
 import type { AlertNote, ConditionRow, Conditions, TableCsv } from '../../api/types.ts'
 import { sourceText, useDraftMarkText } from '../../state/draftSource.ts'
 import type { EditorAssets, EditorCall } from '../../space/bridge.ts'
 import type { FloorEntry, ToggleMeta } from '../../space/api.ts'
+import { isLiveBasis } from '../../space/live.ts'
+
+/** 색 기준이 이 사람에게 서지 않는다는 거절 부호(403) — 화면은 기준을 기본으로 되돌린다. */
+export const BASIS_HIDDEN = 'basis_hidden'
 
 export type SpaceTarget = { scope: 'fab' } | { scope: 'floor'; floor: string }
 
@@ -39,6 +43,8 @@ export type SpaceConditions = {
   revision?: string | null | undefined
   period?: readonly [number, number] | null | undefined
   layer?: LayerQuery | null | undefined
+  /** 가상 값의 시드(0 ~ 9999) — 새 색 기준을 고른 보기만 싣는다(0 은 싣지 않는다). */
+  seed?: number | undefined
   /** 배치 편집 중인가 — 필요 단축 보기가 쉰다(화면 묶음의 카드 칸 · 목표 줄 잠김). */
   editing?: boolean | undefined
 }
@@ -98,6 +104,8 @@ export type DrawingMeta = {
   inactive?: { mark: string; reason: string; help: string } | null
   focusHidden?: { where: string; covered: string; hidden: string }
   layer?: FloorLayerMeta | null
+  /** 새 색 기준 — 다음 시각 칸까지 남은 시간(때에 매이지 않는 기준은 refreshMs 가 null). */
+  live?: { refreshMs: number | null } | null
   session?: SessionLine
 }
 
@@ -151,6 +159,18 @@ export type FloorTable = ReadTable & { floors: string[] }
 
 export type SearchTarget = { floor: string; place: string; focus: string | null; message: string | null }
 
+/** 「Space 조건」 카드의 새 색 기준 몫 — 세우지 않는 사람 · 호기 없는 화면은 null. */
+export type CardLive = {
+  /** 라디오에 이어 붙일 선택지와 색 기준 풍선 덧글. */
+  options: string[]
+  help: string
+  /** 새 기준을 고른 묶음만 — 원천 표지(배치 편집 중에는 null) · 「다시 만들기」(잠기면 `lock` 이 까닭). */
+  picked: {
+    mark: { icon: string; text: string; help: string } | null
+    remake: { label: string; help: string; lock: string | null }
+  } | null
+}
+
 export type ColorGroup = { name: string; on: boolean; fill: string | null }
 
 export type ScreenData = {
@@ -173,6 +193,7 @@ export type ScreenData = {
     capaEmpty: { text: string; help: string } | null
     /** 호기 없는 화면 — 라디오 · 그룹 대신 값 한 마디 + 풍선(지금 `no_fleet` 카드 — 서버 `space_no_fleet.card`). */
     noUnits?: { text: string; help: string } | null
+    live?: CardLive | null
   }
   fabButton: { label: string; help: string }
   exited: { icon: string; text: string; help: string } | null
@@ -345,6 +366,7 @@ function conditionParams(conditions: SpaceConditions): URLSearchParams {
     if (layer.due !== null) params.set('due', String(layer.due))
     if (!layer.dim) params.set('dim', '0')
   }
+  if (conditions.seed && !conditions.editing && isLiveBasis(conditions.basis)) params.set('seed', String(conditions.seed))
   if (conditions.editing) params.set('editing', '1')
   return params
 }
@@ -393,6 +415,19 @@ export function useEditorAssets() {
   })
 }
 
+/** 끊긴 물음을 다시 묻기까지 — 다음 시각 칸의 답이 오기 전에도 새로 묻는다. */
+const LIVE_RETRY_MS = 60_000
+
+/** 이 도면을 다시 물을 때까지 남은 시간(ms) — 다시 묻지 않으면 null. 새 색 기준의 답만 값이 있다. 주기는 서버가 준 값(답을 받은 때부터의
+ *  시간)이라 남은 만큼으로 고쳐 센다. 막히거나 세션이 끝나면(401 — 끝난 탭이 문지기를 두드리지 않게, state/notice.ts noticeStep 과 같은 규칙) 멈추고,
+ *  그 밖의 오류는 얼마 뒤 다시 묻는다(통신이 한 번 끊겼다고 멎지 않게). */
+export function liveDelay(query: Pick<Query<Drawing>, 'state'>): number | null {
+  const { status, error, data, dataUpdatedAt, errorUpdatedAt } = query.state
+  const ms = data?.meta.live?.refreshMs ?? null
+  if (ms === null || (error instanceof ApiError && (error.status === 401 || error.code === BASIS_HIDDEN))) return null
+  return Math.max(1_000, (status === 'error' ? errorUpdatedAt + LIVE_RETRY_MS : dataUpdatedAt + ms) - Date.now())
+}
+
 export function useDrawing(query: DrawingQuery, focus: Focus = null) {
   // 필요 단축 보기의 계산 대상(draft:<번호> · revision:<id>)은 주소에 든다 — 탭 편집본 표지가 바뀌면 다시 지어 키가 따라간다.
   useDraftMarkText()
@@ -403,6 +438,9 @@ export function useDrawing(query: DrawingQuery, focus: Focus = null) {
     // 기준일 · 색 기준만 바뀐 다시 묻기 동안 앞 data 를 쥔다 — 섬을 내리지 않고 같은 epoch 로 바뀐 것만 다시 칠한다.
     placeholderData: keepPreviousData,
     staleTime: 30_000,
+    // 시각 칸이 바뀌는 색 기준만 — 다음 칸에 한 번 묻고, 창에 돌아오면 문턱(30초) 안이어도 묻는다.
+    refetchInterval: (asked) => liveDelay(asked) ?? false,
+    refetchOnWindowFocus: (asked) => (liveDelay(asked) === null ? false : 'always'),
   })
 }
 

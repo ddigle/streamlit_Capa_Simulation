@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from capa_simulation.components import space_layout_editor
 from capa_simulation.components.space_layout import (
     LEGEND_DEFAULT,
     LEGEND_DELAY,
@@ -22,13 +23,16 @@ from capa_simulation.components.space_layout import (
     ColorChoice,
     FloorPlacement,
     apply_layer_looks,
+    apply_live_looks,
     default_color_choice,
     equipment_unit_total,
     floor_block_stats,
     floor_placements,
+    live_legend_entries,
     occupancy_ratio,
     shortening_legend_markup,
     space_legend_counts,
+    space_legend_entries,
     space_legend_markup,
     unit_appearance,
 )
@@ -58,6 +62,8 @@ from capa_simulation.services.space_color_basis import (
     COLOR_BASIS_CAPA,
     COLOR_BASIS_LINE_TYPE,
     COLOR_BASIS_SHORTENING,
+    LIVE_BASES,
+    UNGROUPED_BASES,
     capa_group_of,
     capa_groups,
     capa_number,
@@ -530,6 +536,17 @@ def test_the_shortening_basis_has_no_groups_and_paints_nothing_by_group() -> Non
     assert ColorChoice(COLOR_BASIS_SHORTENING, (), frozenset()).styles() == ()
 
 
+@pytest.mark.parametrize("basis", LIVE_BASES)
+def test_the_live_bases_stay_out_of_the_shared_three_and_have_no_groups(basis: str) -> None:
+    """「설비 상태」 · 「효율 차이」 는 새 화면만 세운다 — 지금 앱 라디오가 도는 세 값에 없다.
+    그룹이 없는 것은 필요 단축과 같다(색은 호기마다의 판정)."""
+    assert basis not in COLOR_BASES and frozenset(LIVE_BASES) < UNGROUPED_BASES
+    equipment, _ = _legend_floor()
+    assert color_basis_groups(basis, capa_groups(equipment["투자Capa"])) == ()
+    assert color_groups(equipment, basis, ()).isna().all()
+    assert ColorChoice(basis, (), frozenset()).styles() == ()
+
+
 def test_capa_groups_take_the_teal_ramp_by_number() -> None:
     """투자Capa 색 기준은 숫자 차례로 청록 단을 받는다 — 가장 작은 그룹이 1단(가장 옅은 단)이고
     하나씩 짙어진다(시안 `capaLevel` 과 같다). 숫자로 못 읽는 값과 빈 칸은 기본 회색이다."""
@@ -640,3 +657,147 @@ def test_capa_groups_merge_same_numbers_and_bin_more_than_seven_kinds_into_seven
         "140K~150K",
     ]
     assert capa_groups(pd.Series(["x", None, ""])) == ()
+
+
+# --------------------------------------------- 색 기준 「설비 상태」 · 「효율 차이」 의 판정 칸
+EFFICIENCY_KINDS = (
+    ("low2", "−6% 아래", 2.0),
+    ("low1", "−6 ~ −3%", 0.0),
+    ("mid", "±3% 안", 5.5),
+    ("high1", "+3 ~ +6%", 1.0),
+    ("high2", "+6% 위", 0.0),
+    ("none", "판정 안 함", 3.0),
+    ("absent", "효율 없음", 4.5),
+)
+
+
+def _labels(entries: list[dict[str, Any]]) -> list[str]:
+    return [str(entry["label"]) for entry in entries]
+
+
+def test_the_live_legend_lists_faces_then_overlays_and_the_faces_add_up() -> None:
+    """차례는 면 칸(받은 차례) → 들여다볼 설비 → 모델 섞어 견줌 → 테 · 덧표시이고 0대 칸은 없다. 면
+    칸(`look` 이 `fill`)만 더하면 배치 대수다 — 겹쳐 세는 두 줄은 다른 `look` 이라 거기 들지
+    않는다."""
+    marks = {LEGEND_PRE_ARRIVAL: 4.0, LEGEND_STOPPED: 1.0, LEGEND_DEFAULT: 16.0}
+    entries = live_legend_entries(EFFICIENCY_KINDS, marks, watch=2.0, mixed=1.5)
+    assert _labels(entries) == [
+        "−6% 아래 2대",
+        "±3% 안 5.5대",
+        "+3 ~ +6% 1대",
+        "판정 안 함 3대",
+        "효율 없음 4.5대",
+        "들여다볼 설비 2대",
+        "모델 섞어 견줌 1.5대",
+        "반입 전 4대",
+        "정지 중 1대",
+    ]
+    faces = [entry for entry in entries if entry["look"] == "fill"]
+    assert [entry["fill"] for entry in faces] == [
+        tokens.SPACE_LIVE_FILLS[code] for code in ("low2", "mid", "high1", "none", "absent")
+    ]
+    total = sum(float(str(entry["label"]).rsplit(" ", 1)[1].rstrip("대")) for entry in faces)
+    assert total == sum(count for *_, count in EFFICIENCY_KINDS)
+    assert [entry["look"] for entry in entries[5:7]] == ["watch", "mixed"]
+
+
+def test_the_live_legend_hatches_the_uncertain_faces_only() -> None:
+    """빗금 칸은 상태 모름 · 판정 안 함 · 모델 섞어 견줌뿐이다 — 화면 견본(`css`)과 인쇄 재료
+    (`hatch`)가 함께 선다. 겹쳐 세는 대수가 0 이면 그 줄은 없다."""
+    state = [("run", "가동", 3.0), ("unknown", "상태 모름", 1.0), ("absent", "상태 없음", 2.0)]
+    entries = live_legend_entries(state, {})
+    assert [entry.get("hatch", False) for entry in entries] == [False, True, False]
+    assert "repeating-linear-gradient(45deg" in entries[1]["css"]
+    mixed = live_legend_entries([("mid", "±3% 안", 5.0)], {}, mixed=2.0)
+    assert [entry.get("hatch", False) for entry in mixed] == [False, True]
+    assert mixed[1]["fill"] == tokens.SPACE_LIVE_FILLS["mid"]
+
+
+def test_the_stopped_swatch_leans_the_other_way_only_in_the_live_legend() -> None:
+    """판정 빗금과 정지 빗금은 기운 쪽으로 갈린다 — 새 두 기준의 「정지 중」 견본만 도면 무늬의
+    쪽으로 바로 세우고, 다른 색 기준의 견본은 지금 그대로다."""
+    counts = {LEGEND_STOPPED: 1.0}
+    live = live_legend_entries([("run", "가동", 1.0)], counts)[-1]
+    plain = space_legend_markup(counts, choice=default_color_choice(), as_of=date(2026, 10, 16))
+    assert live["label"] == "정지 중 1대" and "gradient(-45deg" in live["css"]
+    assert "gradient(45deg" in plain and "-45deg" not in plain
+
+
+def test_live_looks_repaint_every_unit_and_leave_the_unjudged_blank() -> None:
+    """판정이 있는 호기는 그 면 · 글자색 · 칸을 받고, 나머지는 모두 빈 면이며 칸이 없다 — 판정이
+    하나도 없는 층도 그룹 색이 남지 않는다. 경계 날짜 같은 다른 칸은 그대로다."""
+    looks: dict[str, dict[str, Any]] = {
+        "U1": {"fill": "#123456", "ink": "#000000", "flag": True},
+        "U2": {"fill": "#123456"},
+    }
+    mark = {"code": "down", "name": "고장", "lines": []}
+    blank = {"fill": tokens.SPACE_LIVE_FILLS["absent"], "ink": tokens.SPACE_LIVE_INKS["absent"]}
+    painted = apply_live_looks(looks, {"U1": {"fill": "#9C1A24", "ink": "#FFFFFF", "live": mark}})
+    assert painted["U1"] == {"fill": "#9C1A24", "ink": "#FFFFFF", "flag": True, "live": mark}
+    assert painted["U2"] == blank
+    assert apply_live_looks(looks, {}) == {"U1": {**blank, "flag": True}, "U2": blank}
+
+
+def test_the_live_cell_keeps_known_codes_and_text_only() -> None:
+    """모르는 부호 · 표 아닌 값은 칸째 버리고, 글 아닌 덧칸은 빼며, 줄은 여덟까지다."""
+    clean = space_layout_editor._clean_live
+    for bad in (None, "down", {}, {"code": "absent"}, {"code": "mixed"}, {"name": "고장"}):
+        assert clean(bad) is None, bad
+    assert clean({"code": "run", "name": "가동", "lines": [("상태", "가동")]}) == {
+        "code": "run",
+        "name": "가동",
+        "lines": [["상태", "가동"]],
+    }
+    full = clean(
+        {
+            "code": "low2",
+            "name": "−9% · 들여다볼 설비",
+            "text": "−9%",
+            "hatch": True,
+            "watch": "low",
+            "lines": [("이름", number) for number in range(12)],
+        }
+    )
+    assert full is not None and full["text"] == "−9%" and full["hatch"] is True
+    assert full["watch"] == "low" and len(full["lines"]) == 8
+    odd = clean({"code": "mid", "name": "±3% 안", "text": 3, "hatch": 1, "watch": "both"})
+    assert odd == {"code": "mid", "name": "±3% 안", "lines": []}
+
+
+@pytest.mark.parametrize("live", [None, {"kind": "state", "mark": "가상 데이터", "notes": []}])
+def test_the_floor_data_has_no_new_keys_unless_the_basis_is_on(
+    live: dict[str, Any] | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """켜지 않은 층 보기의 data 에는 새 열쇠(`live` · `hatch` · `inks`)가 어디에도 없다 — 지금 앱이
+    넘기는 값 그대로다."""
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(space_layout_editor, "_EDITOR", lambda **call: calls.append(call["data"]))
+    day = date(2026, 10, 16)
+    item = {"id": "U1", "x": 0, "y": 0, "w": 1, "h": 1, "placed": True}
+    on = live is not None
+    marks = {"code": "unknown", "name": "상태 모름", "hatch": True, "lines": []}
+    counts = {LEGEND_STOPPED: 1.0}
+    space_layout_editor.render_space_layout_viewer(
+        key="k",
+        epoch="e",
+        items=[{**item, "live": marks} if on else item],
+        canvas=(100.0, 50.0),
+        floor=("C1", "2F"),
+        marks=(),
+        summary="",
+        as_of=day,
+        today=day,
+        as_of_range=(day, day),
+        on_as_of=lambda _day: None,
+        legend={
+            "entries": live_legend_entries([("unknown", "상태 모름", 1.0)], counts)
+            if on
+            else space_legend_entries(counts, choice=default_color_choice()),
+            "asOf": "",
+        },
+        live=live,
+    )
+    (data,) = calls
+    assert ("live" in data) is on and ("live" in data["items"][0]) is on
+    assert ("inks" in data["print"]) is on
+    assert any("hatch" in entry for entry in data["legend"]["entries"]) is on

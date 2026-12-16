@@ -969,3 +969,96 @@ def test_placeholder_colours_read_the_role_names_and_stay_the_same() -> None:
         "sequential",
         "diverging",
     ]
+
+
+# ------------------------------------------- Space 색 기준 「설비 상태」 · 「효율 차이」 의 면
+LIVE_STATE_FACES = ("run", "idle", "down", "pm", "unknown")
+LIVE_GAP_FACES = ("low2", "low1", "mid", "high1", "high2", "none")
+# 빗금 · 「?」 · 빈 상자로 갈리는 빈 면 — 색으로는 가르지 않는다.
+LIVE_HOLLOW_FACES = frozenset(("unknown", "none", "absent"))
+
+
+def _laid_over(top: str, base: str, alpha: float) -> str:
+    """`base` 위에 `top` 을 `alpha` 로 얹은 색(브라우저가 sRGB 로 섞는 값)."""
+    mixed = (
+        round(int(top[at : at + 2], 16) * alpha + int(base[at : at + 2], 16) * (1 - alpha))
+        for at in (1, 3, 5)
+    )
+    return "#" + "".join(f"{value:02X}" for value in mixed)
+
+
+def test_the_live_faces_name_the_codes_of_the_judging_layer_in_both_themes() -> None:
+    """면 · 글자색 표의 열쇠는 판정 서비스의 부호 열하나 + 판정 없음이고, 판정 없는 호기의 면은
+    캔버스 색이다(빈 상자). 상태 모름 = 판정 안 함 하나 말고는 면 색이 서로 다르고 기본 회색과도
+    다르다 — 범례 이름과 인쇄 색표가 색을 열쇠로 쓴다."""
+    from capa_simulation.services import space_live_layer as layer
+
+    codes = (*layer.STATES, *layer.BANDS, layer.UNJUDGED, layer.ABSENT)
+    for mode, palette in tokens._PALETTES.items():
+        fills, inks = palette["SPACE_LIVE_FILLS"], palette["SPACE_LIVE_INKS"]
+        assert tuple(fills) == tuple(inks) == codes, mode
+        assert set(inks.values()) == {"#111111", "#FFFFFF"}, mode
+        assert fills["absent"] == palette["SPACE_CANVAS"], mode
+        assert fills["unknown"] == fills["none"], mode
+        apart = [fill.upper() for code, fill in fills.items() if code != "none"]
+        assert len(set(apart)) == len(apart), mode
+        assert palette["SPACE_UNIT_DEFAULT_FILL"].upper() not in apart, mode
+
+
+def test_the_live_faces_read_and_stay_apart_in_both_themes() -> None:
+    """면 위 글자 4.5:1, 같은 보기의 두 면(빈 면 빼고) 정상 시야 ΔE 15 · 색각이상 ΔE 8, 반입 전 ·
+    반출/이설 테와 ΔE 10 이상이다. 빈 면인 「판정 안 함」 과 「±3% 안」 은 ΔE 10 이상이고 빗금이
+    함께 가른다."""
+    failures: list[str] = []
+    for mode, palette in tokens._PALETTES.items():
+        fills, inks = palette["SPACE_LIVE_FILLS"], palette["SPACE_LIVE_INKS"]
+        for code, fill in fills.items():
+            ratio = contrast_ratio(inks[code], fill)
+            if ratio < TEXT_ON_FILL_MINIMUM:
+                failures.append(f"{mode}.{code} 글자 {ratio:.2f}")
+            for ring in ("SPACE_RING_PRE_ARRIVAL", "SPACE_RING_EXIT"):
+                if _delta_e(fill, palette[ring]) < 10:
+                    failures.append(f"{mode}.{code}↔{ring}: ΔE {_delta_e(fill, palette[ring]):.1f}")
+        for faces in (LIVE_STATE_FACES, LIVE_GAP_FACES):
+            for one, other in itertools.combinations(faces, 2):
+                if {one, other} & LIVE_HOLLOW_FACES:
+                    continue
+                normal = _delta_e(fills[one], fills[other])
+                cvd = min(_delta_e(fills[one], fills[other], vision) for vision in CVD_MATRICES)
+                if normal < NORMAL_FLOOR or cvd < CVD_TARGET:
+                    failures.append(f"{mode}.{one}↔{other}: ΔE {normal:.1f} · 색각이상 {cvd:.1f}")
+        if _delta_e(fills["mid"], fills["none"]) < 10:
+            failures.append(f"{mode}.mid↔none: ΔE {_delta_e(fills['mid'], fills['none']):.1f}")
+    assert not failures, "설비 상태 · 효율 차이 면:" + _bullets(failures)
+
+
+def test_the_live_faces_step_in_brightness_on_a_grey_print() -> None:
+    """인쇄는 늘 밝은 팔레트다 — 흑백으로 찍어도 같은 보기의 이웃한 두 면은 밝기 대비 1.3 이상으로
+    갈린다."""
+    fills = tokens._PALETTES["light"]["SPACE_LIVE_FILLS"]
+    for faces in (LIVE_STATE_FACES, LIVE_GAP_FACES):
+        steps = sorted((fills[code] for code in faces), key=relative_luminance)
+        near = min(contrast_ratio(one, other) for one, other in itertools.pairwise(steps))
+        assert near >= 1.3, (faces, round(near, 2))
+
+
+def test_the_stopped_hatch_shows_on_every_live_face() -> None:
+    """새 두 기준의 정지 빗금은 그 상자 글자색을 0.75 로 얹는다 — 있는 빗금 색(`SPACE_HATCH`)은 짙은
+    면에 묻힌다. 어느 면에서도 3:1 이상이다."""
+    weak: list[str] = []
+    for mode, palette in tokens._PALETTES.items():
+        for code, fill in palette["SPACE_LIVE_FILLS"].items():
+            line = _laid_over(palette["SPACE_LIVE_INKS"][code], fill, 0.75)
+            if contrast_ratio(line, fill) < 3:
+                weak.append(f"{mode}.{code}: {contrast_ratio(line, fill):.2f}")
+    assert not weak, "정지 빗금:" + _bullets(weak)
+
+
+def test_the_lit_lamps_part_from_the_unlit_one_in_both_themes() -> None:
+    """3D 신호등의 켜진 등 넷(빨강 · 노랑 · 초록 · 파랑 — 상태 넷)은 두 테마 모두 같은 열쇠이고 꺼진
+    등과 정상 시야 ΔE 15 이상이다."""
+    for mode, palette in tokens._PALETTES.items():
+        lamps = palette["SPACE3D_LAMP_ON"]
+        assert tuple(lamps) == ("down", "idle", "run", "pm"), mode
+        for state, colour in lamps.items():
+            assert _delta_e(colour, palette["SPACE3D_LAMP_OFF"]) >= NORMAL_FLOOR, (mode, state)

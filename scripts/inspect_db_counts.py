@@ -23,6 +23,9 @@
 | 5 | `mixed` | 최신 설비 리비전의 모듈 묶음 가운데 같이 바뀌는 칸마다 값이 갈린 묶음 수 |
 | — | `catalog` | 두 DB 의 사용자 정의 뷰 · 매크로 수(받기 검사와 같은 셈 — 기본 줄 밖) |
 
+줄 1 의 겹침 칸은 둘이다 — `dup_names` 는 둘 이상의 시나리오가 함께 쓰는 이름 수, `dup_baselines` 는
+기본 이름으로 하나 더 저장된 진척 비교 기준선 수다(`duplicate_baseline_count` — 0 이 정상).
+
 시뮬레이션 사본이 `0039`(CUSTOM 칸) 전이면 넷째 줄은 두 표의 CUSTOM 칸을 0039 와 같은 뜻 — 모든
 행이 빈 값 표지 — 으로 채워 재고(`revision_compatibility.custom_blank_filled`), 그 줄 바로 뒤에
 `사본 0039 전` 한 줄을 더 찍는다. 다섯 줄의 꼴과 차례는 그대로이고 끝 줄은 여전히 `mixed`(줄 5)다.
@@ -99,6 +102,7 @@ from capa_simulation.services.revision_compatibility import (  # noqa: E402
     CUSTOM_MIGRATION,
     custom_blank_filled,
 )
+from capa_simulation.services.shortening_baseline import default_baseline_name  # noqa: E402
 from capa_simulation.services.space_layout_edit import module_tile_deviation  # noqa: E402
 from capa_simulation.services.unit_capacity import failure_kind  # noqa: E402
 from capa_simulation.settings import (  # noqa: E402
@@ -345,6 +349,48 @@ def _has_table(connection: duckdb.DuckDBPyConnection, schema: str, table: str) -
     )
 
 
+def duplicate_baseline_count(equipment: duckdb.DuckDBPyConnection) -> int:
+    """같은 계획이 기본 이름(`<그날 오늘> 기준선`)으로 하나 더 저장된 진척 비교 기준선 수.
+
+    기준선 이름은 표의 UNIQUE 라 같은 이름 둘은 설 수 없다 — 이름으로 묶어 세면 늘 0 이다. 하나 더
+    저장된 몫은 먼저 저장된 다른 이름의 기준선과 **내용이 같은** 것으로 가린다: 머리(이름 · 저장
+    시각 · 저장한 사람은 뺌)와 공정 · 호기 행이 모두 같다. 기본 이름이 먼저면 사람이 이름을 달리해
+    다시 저장한 것이라 세지 않는다. 사람이 일부러 같은 계획을 기본 이름으로 한 번 더 남긴 것은
+    가르지 못해 함께 센다. 칸은 그 사본에 있는 것끼리 견줘 옛 사본에서도 선다."""
+    heads = equipment.execute(
+        "SELECT baseline_id, baseline_name, saved_at, plan_today "
+        "FROM equipment_ops.shortening_baseline"
+    ).fetchall()
+
+    def content(baseline_id: str) -> list[list[tuple[object, ...]]]:
+        return [
+            equipment.execute(
+                f"SELECT CAST(COLUMNS(* EXCLUDE ({hidden})) AS VARCHAR) "
+                f"FROM equipment_ops.{table} WHERE baseline_id = ? ORDER BY ALL",
+                [baseline_id],
+            ).fetchall()
+            for table, hidden in (
+                ("shortening_baseline", "baseline_id, baseline_name, saved_at, saved_by"),
+                ("shortening_baseline_process", "baseline_id"),
+                ("shortening_baseline_unit", "baseline_id"),
+            )
+        ]
+
+    doubled = 0
+    for baseline_id, name, saved_at, today in heads:
+        if name != default_baseline_name(today):
+            continue
+        earlier = [
+            other
+            for other, other_name, other_at, other_today in heads
+            if other_name != name and other_today == today and other_at <= saved_at
+        ]
+        if earlier:
+            mine = content(baseline_id)
+            doubled += any(content(other) == mine for other in earlier)
+    return doubled
+
+
 def count_line(simulation: duckdb.DuckDBPyConnection, equipment: duckdb.DuckDBPyConnection) -> str:
     """두 DB 의 마이그레이션 번호와 표마다 행 수 — 뒤쪽 칸의 표 · 칸이 없으면 `None`."""
 
@@ -442,6 +488,8 @@ def count_line(simulation: duckdb.DuckDBPyConnection, equipment: duckdb.DuckDBPy
             "SELECT count(*) FROM (SELECT scenario_name FROM app_meta.scenario "
             "GROUP BY scenario_name HAVING count(*) > 1)",
         ),
+        "dup_baselines",
+        duplicate_baseline_count(equipment),
         "ref_copies",
         sum(
             cast(int, _first(simulation, f"SELECT count(*) FROM ref_data.rq_{table}"))

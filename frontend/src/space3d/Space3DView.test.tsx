@@ -1,14 +1,14 @@
-// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 큰 지도 설비 찾기 · 순회 · 좁은 칸 · 테(반입 전 · 반출/이설 예정) · 기준일 넘기기 · 순회와 기준일의 이음 · 쓸 수 없음 · 둘러보기 보는 점(밀기 · 옮겨 가기 · 전체 보기) · 화면 읽기 · 누름 확정 · 데이터 창 높이.
+// Purpose: 시험 — 3D 보기 화면(그리는 쪽은 가짜 Viewer): 첫 그림 갈고리 · 명령 · 시선 데이터 창 · 통로 옮김 · 잠긴 통로 알림 · 자리 고르기 · 둘러보기 · 작은 지도 · 큰 지도 · 큰 지도 설비 찾기 · 순회 · 좁은 칸 · 테(반입 전 · 반출/이설 예정) · 기준일 넘기기 · 순회와 기준일의 이음 · 쓸 수 없음 · 둘러보기 보는 점(밀기 · 옮겨 가기 · 전체 보기) · 화면 읽기 · 누름 확정 · 데이터 창 자리와 높이 · 도면과 잇기(고른 설비로 서기 · 보던 설비 돌려주기).
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { Activity, StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { shortDay } from '../ui/stlike/dateRange.ts'
 import { tipDelayMs, TIP_CHAIN_MS } from '../ui/Tip.tsx'
-import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords } from './DataPanel.tsx'
+import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords, type PanelReserve } from './DataPanel.tsx'
 import { nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS, SNAP_RADIUS_M } from './dims.ts'
-import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
+import { DEMO_FILLS, DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData, demoFloorPaintData } from './fixtures.ts'
 import { MapFind } from './MapFind.tsx'
 import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
 import { luminance, mixHex, scenePalette } from './materials.ts'
@@ -37,6 +37,7 @@ import Space3DView, { DAY_COMMIT_MS, forgetSpace3DPoses, MINIMAP_NARROW_PX, pose
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { Space3DUnavailable, type FloorScene, type OrbitGoal, type OrbitPose, type Pose, type ScreenPoint, type UnitBox, type ViewMode } from './types.ts'
 import { findUnits, unitName } from './unitFind.ts'
+import { plateOnScreen, wordsOnScreen } from './walkView.ts'
 
 type FakeViewer = {
   canvas: HTMLCanvasElement
@@ -2723,6 +2724,66 @@ describe('3D 화면 읽기 · 누름', () => {
     fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
     expect(watched.has(panel)).toBe(false)
   })
+
+  it('걷기에서는 데이터 창이 보고 있는 설비의 이름판 · 표지 판 옆에 서고, 둘러보기에서는 설비 위 그대로다', async () => {
+    const sized = (name: string, panelPx: number, stagePx: number) => function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-panel') ? panelPx : name.startsWith('client') && this.classList.contains('capa-space3d-stage') ? stagePx : 0
+    }
+    for (const [name, panelPx, stagePx] of [['offsetWidth', 220, 0], ['offsetHeight', 180, 0], ['clientWidth', 0, 1300], ['clientHeight', 0, 780]] as const) vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(sized(name, panelPx, stagePx))
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const at = () => Number(/translate\((-?\d+)px/.exec(view.getByTestId('capa-space3d-panel').style.transform)?.[1])
+    const pose = seeing(UNIT_A)
+    const plate = plateOnScreen(unitOf(SCENE_1F, UNIT_A), pose, { w: 1300, h: 780 })
+    if (!plate) throw new Error('이름판이 보이지 않는다')
+    hold.point = { x: 650, y: plate.y + 20, visible: true }
+    send({ act: 'pose', ...pose })
+    expect(plate.x < 650 && plate.x + plate.w > 650).toBe(true)
+    const right = Math.round(plate.x + plate.w + PANEL_EDGE_PX)
+    expect(at()).toBe(right)
+    // 같은 설비를 보는 동안에는 왼쪽이 더 가까워져도 선 옆을 지킨다.
+    hold.point = { x: 600, y: plate.y + 20, visible: true }
+    send({ act: 'pose', ...pose })
+    expect(at()).toBe(right)
+    // 설비 윗면 자리가 글 밖으로 벗어나도 그 자리에 머물고, 눈을 돌려 창이 걷혔다 다시 서면 설비 위에서 시작한다.
+    expect(plate.x).toBeGreaterThan(20 + 220 + PANEL_EDGE_PX)
+    hold.point = { x: 130, y: plate.y + 20, visible: true }
+    send({ act: 'pose', ...pose })
+    expect(at()).toBe(right)
+    send({ act: 'pose', ...pose, yaw: pose.yaw + Math.PI })
+    expect(view.queryByTestId('capa-space3d-panel')).toBeNull()
+    send({ act: 'pose', ...pose })
+    expect(at()).toBe(20)
+    hold.point = { x: 650, y: plate.y + 20, visible: true }
+    send({ act: 'mode', mode: 'orbit' })
+    send({ act: 'pick', id: UNIT_A })
+    expect(at()).toBe(650 - 110)
+  })
+
+  it('걷기로 바싹 다가서 이름판이 칸 밖으로 나가도 데이터 창은 선 옆을 지켜 그 아래 판정 글을 덮지 않는다', async () => {
+    for (const [name, panelPx, stagePx] of [['offsetWidth', 260, 0], ['offsetHeight', 300, 0], ['clientWidth', 0, 1230], ['clientHeight', 0, 640]] as const) {
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('capa-space3d-panel') ? panelPx : this.classList.contains('capa-space3d-stage') ? stagePx : 0
+      })
+    }
+    const data = demoFloorPaintData()
+    const scene = buildScene({ data, floors: DEMO_FLOORS })
+    const unit = unitOf(scene, DEMO_IDS.liveWatch)
+    const { view, box, send } = mount({ data })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const at = () => Number(/translate\((-?\d+)px/.exec(view.getByTestId('capa-space3d-panel').style.transform)?.[1])
+    const front = (far: number): Pose => ({ x: unit.rect.x + unit.rect.w / 2, y: unit.rect.y + unit.rect.h + far, yaw: -Math.PI / 2, pitch: 0 })
+    hold.point = { x: 615, y: 40, visible: true }
+    send({ act: 'pose', ...front(3) })
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(DEMO_IDS.liveWatch)
+    expect(at()).toBeGreaterThan(615)
+    // 고개를 조금 숙이면 이름판은 칸 위로 나가고 판정 글만 보인다.
+    const low: Pose = { ...front(0.8), pitch: -0.3 }
+    expect(plateOnScreen(unit, low, { w: 1230, h: 640 })).toBeNull()
+    expect(wordsOnScreen(unit, low, { w: 1230, h: 640 })).not.toBeNull()
+    send({ act: 'pose', ...low })
+    expect(at()).toBe(1230 - 260 - PANEL_EDGE_PX)
+  })
 })
 
 describe('3D 보기 도우미', () => {
@@ -2780,6 +2841,69 @@ describe('3D 보기 도우미', () => {
     expect(panelPlace({ x: 500, y: 600, visible: true }, panel, box, { top: 70, corner, foot: { w: 426, h: 100 } })).toEqual({ x: 380, y: 400, edge: true })
   })
 
+  it('데이터 창 자리 — 이름판과 겹치면 같은 높이로 오른쪽(왼쪽이 훨씬 가까우면 왼쪽) 옆에 서고, 한번 선 옆은 설 수 있는 동안 지킨다', () => {
+    const panel = { w: 200, h: 100 }
+    const box = { w: 800, h: 600 }
+    const keep = { x: 320, y: 150, w: 160, h: 40 }
+    const at = (x: number, more: PanelReserve = {}, y = 170) => panelPlace({ x, y, visible: true }, panel, box, { top: 70, keep, ...more })
+    const [right, left] = [480 + PANEL_EDGE_PX, 320 - PANEL_EDGE_PX - 200]
+    // 정면 — 창이 가운데에서 이름판 위쪽을 덮는다. 두 쪽이 엇비슷하면 오른쪽이다.
+    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70 })).toEqual({ x: 300, y: 70, edge: true })
+    expect(at(400)).toEqual({ x: right, y: 70, edge: true, side: 'right' })
+    expect(at(390)).toEqual({ x: right, y: 70, edge: true, side: 'right' })
+    expect(at(370)).toEqual({ x: left, y: 70, edge: true, side: 'left' })
+    // 선 옆은 덜 옮기는 쪽이 바뀌어도 그대로고, 그 옆에 설 수 없게 되면 다른 쪽이다.
+    expect(at(370, { side: 'right' })).toMatchObject({ x: right, side: 'right' })
+    expect(at(430, { side: 'left' })).toMatchObject({ x: left, side: 'left' })
+    expect(at(640, { side: 'right', keep: { ...keep, x: 560 } })).toMatchObject({ x: 560 - PANEL_EDGE_PX - 200, side: 'left' })
+    expect(at(400, { corner: { w: 250, h: 460 } })).toMatchObject({ x: left, side: 'left' })
+    // 겹치지 않으면(위 · 옆) 제자리고, 비켜 선 뒤에는 틈만큼 더 벗어나야 돌아간다.
+    expect(at(400, { keep: { ...keep, y: 250 } }, 250)).toEqual({ x: 300, y: 138, edge: false })
+    expect(at(590)).toEqual({ x: 490, y: 70, edge: true })
+    expect(at(583)).toEqual({ x: 483, y: 70, edge: true })
+    expect(at(583, { side: 'right' })).toMatchObject({ x: right, side: 'right' })
+    expect(at(590, { side: 'right' })).toEqual({ x: 490, y: 70, edge: true })
+    // 처음부터 두 쪽 다 설 폭이 없으면(좁은 칸) · 이름판이 비치지 않으면 그대로다.
+    expect(panelPlace({ x: 178, y: 170, visible: true }, panel, { w: 356, h: 600 }, { top: 70, keep: { ...keep, x: 98 } })).toEqual({ x: 78, y: 70, edge: true })
+    expect(at(400, { keep: null })).toEqual({ x: 300, y: 70, edge: true })
+  })
+
+  it('데이터 창 자리 — 비켜 선 뒤 바싹 다가서 두 옆이 모두 좁아지면 가운데로 튀지 않고 선 옆의 칸 끝에 붙는다', () => {
+    const panel = { w: 200, h: 100 }
+    const box = { w: 800, h: 600 }
+    // 이름판이 칸을 거의 채웠다 — 오른쪽 · 왼쪽 어디에도 설 폭이 없다.
+    const keep = { x: 150, y: 80, w: 500, h: 300 }
+    const at = (more: PanelReserve = {}) => panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep, ...more })
+    expect(at()).toEqual({ x: 300, y: 70, edge: true })
+    expect(at({ side: 'right' })).toEqual({ x: 800 - 200 - PANEL_EDGE_PX, y: 70, edge: true, side: 'right' })
+    expect(at({ side: 'left' })).toEqual({ x: PANEL_EDGE_PX, y: 70, edge: true, side: 'left' })
+    // 다른 옆에 설 폭이 있으면 그쪽이 먼저다.
+    expect(at({ side: 'right', keep: { ...keep, x: 250 } })).toMatchObject({ x: 250 - PANEL_EDGE_PX - 200, side: 'left' })
+    // 그 칸 끝이 작은 지도 · 발치 밑이면 붙지 않는다.
+    expect(at({ side: 'right', corner: { w: 250, h: 460 } })).toEqual({ x: 300, y: 70, edge: true })
+    expect(at({ side: 'left', foot: { w: 250, h: 460 } })).toEqual({ x: 300, y: 70, edge: true })
+  })
+
+  it('데이터 창 자리 — 비켜 선 뒤에는 글에서 벗어나거나 글이 칸을 나가도 선 자리에 머문다', () => {
+    const panel = { w: 200, h: 100 }
+    const box = { w: 800, h: 600 }
+    const keep = { x: 320, y: 150, w: 160, h: 40 }
+    const at = (x: number, more: PanelReserve = {}) => panelPlace({ x, y: 170, visible: true }, panel, box, { top: 70, keep, ...more })
+    // 설비 윗면 자리가 왼쪽으로 지나가 글과 겹치지 않는다 — 선 자리를 모르면 그리로 돌아가고, 알면 머문다.
+    expect(at(150, { side: 'right' })).toEqual({ x: 50, y: 70, edge: true })
+    expect(at(150, { side: 'right', at: 500 })).toEqual({ x: 500, y: 70, edge: true, side: 'right' })
+    expect(at(150, { side: 'right', at: 500, keep: null })).toEqual({ x: 500, y: 70, edge: true, side: 'right' })
+    expect(at(700, { side: 'left', at: 60 })).toMatchObject({ x: 60, side: 'left' })
+    // 글과 겹치면 전처럼 글을 따라 옆에 선다 — 선 자리 쪽으로 글이 온 때도 그렇다.
+    expect(at(400, { side: 'right', at: 560 })).toMatchObject({ x: 480 + PANEL_EDGE_PX, side: 'right' })
+    expect(at(150, { side: 'right', at: 470 })).toMatchObject({ x: 480 + PANEL_EDGE_PX, side: 'right' })
+    // 칸이 좁아지면 칸 안으로 당기고, 작은 지도 밑이거나 비켜 선 적이 없거나 수가 아니면 머물지 않는다.
+    expect(at(150, { side: 'right', at: 900 })).toMatchObject({ x: 800 - 200 - PANEL_EDGE_PX, side: 'right' })
+    expect(at(150, { side: 'right', at: 500, corner: { w: 250, h: 460 } })).toEqual({ x: 50, y: 70, edge: true })
+    expect(at(150, { at: 500 })).toEqual({ x: 50, y: 70, edge: true })
+    expect(at(150, { side: 'right', at: Number.NaN })).toEqual({ x: 50, y: 70, edge: true })
+  })
+
   it('데이터 창 자리 — 칸 폭 640 ~ 1300 어디서나 작은 지도 · 발치 두 상자와 겹치지 않는다', () => {
     const corner = { w: 218, h: 151 }
     const bad: string[] = []
@@ -2789,9 +2913,13 @@ describe('3D 보기 도우미', () => {
           const box = { w, h: 578 }
           for (let px = 0; px <= w; px += 30) {
             for (let py = 100; py <= 578; py += 30) {
-              const at = panelPlace({ x: px, y: py, visible: true }, panel, box, { top: 62, corner, foot })
-              const low = at.y + panel.h
-              if ((at.x + panel.w > w - corner.w && low > box.h - corner.h) || (at.x < foot.w && low > box.h - foot.h) || at.y < 62) bad.push(`${w} ${px},${py} → ${at.x},${at.y}`)
+              // 이름판을 비켜 서거나 칸 끝에 붙거나(칸을 거의 채운 이름판) 선 자리에 머물러도 그렇다.
+              const keep = { x: px - w * 0.35, y: py - 40, w: w * 0.7, h: 300 }
+              for (const aside of [{}, { keep }, { keep, side: 'right' }, { keep, side: 'left' }, { side: 'right', at: w * 0.8 }, { side: 'left', at: 60 }] as const) {
+                const at = panelPlace({ x: px, y: py, visible: true }, panel, box, { top: 62, corner, foot, ...aside })
+                const low = at.y + panel.h
+                if ((at.x + panel.w > w - corner.w && low > box.h - corner.h) || (at.x < foot.w && low > box.h - foot.h) || at.y < 62) bad.push(`${w} ${px},${py} ${JSON.stringify(aside)} → ${at.x},${at.y}`)
+              }
             }
           }
         }
@@ -3799,5 +3927,263 @@ describe('3D 이음', () => {
     expect([box().dataset['tour'], box().dataset['tourId']]).toEqual(['3/3', STOPS[2]])
     answer('2026-12-14')
     expect(bar()).not.toContain(SPACE3D_TEXT.tourMissing(1))
+  })
+})
+
+describe('도면과 잇기 — 고른 설비로 서고, 보던 설비를 돌려준다', () => {
+  const [FIRST, OTHER] = [DEMO_IDS.delayedUnit, DEMO_IDS.offlineUnit]
+
+  /** 화면처럼 칸에 「보던 설비」 를 물을 자리를 준다. */
+  function join(overrides: Partial<Space3DViewProps> = {}) {
+    const lookedRef: NonNullable<Space3DViewProps['lookedRef']> = { current: null }
+    const made = mount({ lookedRef, ...overrides })
+    const up = () => waitFor(() => expect(made.box().dataset['ready']).toBe('1'))
+    return { ...made, lookedRef, up, looked: () => lookedRef.current?.() ?? null }
+  }
+  /** 칸을 한 번 세워 그 자세(와 보는 법)를 기억하게 한 뒤 내린다. */
+  async function remember(detail: Record<string, unknown>[]) {
+    const before = mount()
+    await waitFor(() => expect(before.box().dataset['ready']).toBe('1'))
+    for (const item of detail) before.send(item)
+    before.view.unmount()
+  }
+  const front = (id: string, from: { x: number; y: number }) => {
+    const pose = frontOfUnit(unitOf(SCENE_1F, id), from, SCENE_1F)
+    if (!pose) throw new Error(`${id} 앞에 설 자리가 없다`)
+    return pose
+  }
+  /** 설비가 시선에 없는 자리 — 처음 자리에서 한 바퀴 돌며 찾는다. */
+  const blank = (): Pose => {
+    for (let step = 0; step < 32; step += 1) {
+      const pose = { ...SCENE_1F.spawn, yaw: (step * Math.PI) / 16, pitch: 0 }
+      if (gazeTarget(pose, SCENE_1F) === null) return pose
+    }
+    throw new Error('설비가 보이지 않는 쪽이 없다')
+  }
+
+  it('고른 설비를 주면 그 앞에 서서 데이터 창이 뜨고, 한 번 읽는다 — 주지 않으면 처음 자리다', async () => {
+    const plain = join()
+    await plain.up()
+    expect(plain.box().dataset['pose']).toBe(poseText(SCENE_1F.spawn))
+    plain.view.unmount()
+    forgetSpace3DPoses()
+
+    const { view, box, up, looked, notices } = join({ seek: FIRST })
+    await up()
+    expect(box().dataset['pose']).toBe(poseText(front(FIRST, SCENE_1F.spawn)))
+    expect(box().dataset['gaze']).toBe(FIRST)
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(FIRST)
+    expect(looked()).toBe(FIRST)
+    expect(notices).toEqual([])
+    const said = () => view.getByTestId('capa-space3d-said').textContent
+    await waitFor(() => expect(said()).toContain(unitName(unitOf(SCENE_1F, FIRST))), { timeout: SAY_SETTLE_MS + 1500 })
+  })
+
+  it('기억한 자리에서 이미 그 설비를 보고 있으면 그 자리 그대로 서고, 다른 것을 보던 자리면 그 앞으로 간다', async () => {
+    // 겉면 5 m 앞 — 데려가는 자리(3 m)와 다른 곳에서 보고 있다.
+    const { id, pose } = lookingAt(SCENE_1F, 5)
+    expect(gazeTarget(pose, SCENE_1F)?.id).toBe(id)
+    expect(poseText(front(id, pose))).not.toBe(poseText(pose))
+    await remember([{ act: 'pose', ...pose }])
+    const same = join({ seek: id })
+    await same.up()
+    expect(same.box().dataset['pose']).toBe(poseText(pose))
+    expect(same.looked()).toBe(id)
+    same.view.unmount()
+
+    const other = id === OTHER ? FIRST : OTHER
+    const moved = join({ seek: other })
+    await moved.up()
+    expect(moved.box().dataset['pose']).toBe(poseText(front(other, pose)))
+    expect(moved.box().dataset['gaze']).toBe(other)
+  })
+
+  it('이 층 도면에 없는 설비를 주면 기억한 자리에 선다 — 알림도 돌려줄 설비도 없다', async () => {
+    await remember([{ act: 'pose', ...blank() }])
+    const { box, up, looked, notices } = join({ seek: DEMO_IDS.exitedUnit })
+    expect(looked()).toBeNull()
+    await up()
+    expect(box().dataset['pose']).toBe(poseText(blank()))
+    expect(looked()).toBeNull()
+    expect(notices).toEqual([])
+  })
+
+  it('둘러보기면 그리는 쪽이 선 뒤 그 설비로 한 번 다가서고 데이터 창이 뜬다 — 서기 전에 물어도 그 설비다', async () => {
+    await remember([{ act: 'mode', mode: 'orbit' }])
+    const { view, box, up, looked } = join({ seek: FIRST })
+    expect(box().dataset['ready']).toBeUndefined()
+    expect(looked()).toBe(FIRST)
+    await up()
+    const { rect } = unitOf(SCENE_1F, FIRST)
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(FIRST))
+    expect(hold.made.at(-1)?.glides).toEqual([[{ kind: 'look', x: rect.x + rect.w / 2, y: rect.y + rect.h / 2, close: true }, ORBIT_GLIDE_MS]])
+    expect(looked()).toBe(FIRST)
+    // Esc 로 창을 닫으면 보던 설비가 없다.
+    fireEvent.keyDown(box(), { key: 'Escape', code: 'Escape' })
+    expect(looked()).toBeNull()
+  })
+
+  it('둘러보기로 서는 사이 걷기로 바꾸면 그 설비 앞에 서 있다(둘러보기 그림은 옮기지 않는다)', async () => {
+    await remember([{ act: 'mode', mode: 'orbit' }])
+    const { view, box, up, looked } = join({ seek: FIRST })
+    fireEvent.click(view.getByLabelText(SPACE3D_TEXT.walk))
+    await up()
+    await waitFor(() => expect(box().querySelector('.capa-space3d-fade')?.hasAttribute('data-on')).toBe(false))
+    expect(hold.made.at(-1)?.glides).toEqual([])
+    expect([box().dataset['mode'], box().dataset['gaze']]).toEqual(['walk', FIRST])
+    expect(looked()).toBe(FIRST)
+  })
+
+  it('설 자리가 없으면 자리를 두고 한 번 알린다 — 움직이지 않고 끄면 데려온 설비, 움직이면 보던 것이다', async () => {
+    await remember([{ act: 'pose', ...blank() }])
+    hold.noStand = FIRST
+    const { view, box, send, up, looked, notices, props } = join({ seek: FIRST })
+    await up()
+    const told = [['info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(unitOf(SCENE_1F, FIRST)))]]
+    expect(notices).toEqual(told)
+    expect(box().dataset['pose']).toBe(poseText(blank()))
+    expect(box().dataset['gaze']).toBe('')
+    expect(looked()).toBe(FIRST)
+    // 같은 층의 새 답에는 다시 알리지 않는다.
+    view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), epoch: 'demo-c1-1f|2' }} />)
+    expect(notices).toEqual(told)
+    expect(looked()).toBe(FIRST)
+    send({ act: 'pose', ...blank() })
+    expect(looked()).toBeNull()
+  })
+
+  it('통로로 닿은 층이면 고른 설비가 함께 와도 떠나온 층의 통로 앞에 선다', async () => {
+    const target = SCENE_2F.units[0]
+    if (!target) throw new Error('합성 층에 설비가 없다')
+    const { box, up } = join({ data: demoFloor2FData(), arrivalFrom: 'C1 1F', seek: target.id })
+    await up()
+    expect(box().dataset['pose']).toBe(poseText(arrivalPose(SCENE_2F, 'C1 1F')))
+  })
+
+  it('순회에 든 설비면 띠의 차례가 그 설비로 맞고, 들지 않은 설비면 순회는 그대로 남는다', async () => {
+    const stops = [DEMO_IDS.preUnit, FIRST, OTHER]
+    await remember([{ act: 'tour', ids: stops }])
+    const inside = join({ seek: FIRST })
+    await inside.up()
+    expect([inside.box().dataset['tour'], inside.box().dataset['tourId']]).toEqual(['2/3', FIRST])
+    expect(inside.box().dataset['gaze']).toBe(FIRST)
+    inside.view.unmount()
+
+    const outside = join({ seek: DEMO_IDS.exitUnit })
+    await outside.up()
+    expect([outside.box().dataset['tour'], outside.box().dataset['tourId']]).toEqual(['2/3', FIRST])
+    expect(outside.box().dataset['gaze']).toBe(DEMO_IDS.exitUnit)
+  })
+
+  it('걷다 다른 설비를 보면 그 설비, 설비가 보이지 않으면 없음을 돌려주고, 칸이 내려가면 물을 자리를 비운다', async () => {
+    const { view, send, up, looked, lookedRef } = join({ seek: FIRST })
+    await up()
+    send({ act: 'pose', ...front(OTHER, SCENE_1F.spawn) })
+    expect(looked()).toBe(OTHER)
+    send({ act: 'pose', ...blank() })
+    expect(looked()).toBeNull()
+    view.unmount()
+    expect(lookedRef.current).toBeNull()
+  })
+
+  it('한 번 데려간 뒤에는 같은 층의 새 답 · 테마 · 화면 탭 왕복에 다시 데려가지도 다시 읽지도 않는다', async () => {
+    const lookedRef: NonNullable<Space3DViewProps['lookedRef']> = { current: null }
+    const asked: Space3DViewProps = {
+      data: demoFloor1FData(),
+      floors: DEMO_FLOORS,
+      theme: 'light',
+      arrivalFrom: null,
+      seek: FIRST,
+      lookedRef,
+      onTravel: () => undefined,
+      onNotice: () => undefined,
+      onUnavailable: () => undefined,
+    }
+    const page = (mode: 'visible' | 'hidden', over: Partial<Space3DViewProps> = {}) => (
+      <Activity mode={mode}>
+        <Space3DView {...asked} {...over} />
+      </Activity>
+    )
+    const view = render(page('visible'))
+    const box = () => view.getByTestId('capa-space3d')
+    const said = vi.fn<() => void>()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    // 걸어가 다른 설비를 본다.
+    const away = front(OTHER, SCENE_1F.spawn)
+    act(() => void box().dispatchEvent(new CustomEvent(SPACE3D_COMMAND, { detail: { act: 'pose', ...away } })))
+    await waitFor(() => expect(view.getByTestId('capa-space3d-said').textContent).toContain(unitName(unitOf(SCENE_1F, OTHER))), { timeout: SAY_SETTLE_MS + 1500 })
+    const watch = new MutationObserver(said)
+    watch.observe(view.getByTestId('capa-space3d-said'), { childList: true, characterData: true, subtree: true })
+    const still = () => {
+      expect(box().dataset['pose']).toBe(poseText(away))
+      expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(OTHER)
+      expect(lookedRef.current?.()).toBe(OTHER)
+    }
+    // 판정이 바뀐 새 답(면 색이 다르고 epoch 가 새것) — 5분 다시 묻기 · 「다시 만들기」 · 색 기준 바꿈이 모두 이 꼴이다.
+    const items = (demoFloor1FData()['items'] as Record<string, unknown>[]).map((item) => (item['fill'] ? { ...item, fill: DEMO_FILLS.storage } : item))
+    const next = { ...demoFloor1FData(), items, epoch: 'demo-c1-1f|2' }
+    view.rerender(page('visible', { data: next }))
+    still()
+    view.rerender(page('visible', { data: next, theme: 'dark' }))
+    still()
+    expect(hold.made.at(-1)?.scenes.length).toBeGreaterThan(2)
+    view.rerender(page('hidden', { data: next, theme: 'dark' }))
+    expect(lookedRef.current).toBeNull()
+    view.rerender(page('visible', { data: next, theme: 'dark' }))
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    still()
+    await new Promise((resolve) => setTimeout(resolve, SAY_SETTLE_MS + 200))
+    watch.disconnect()
+    expect(said).not.toHaveBeenCalled()
+  })
+
+  it('그림이 서기 전에는 자리를 옮겼어도 데려온 설비이고, 데려온 설비가 없으면 없음이다 — 아직 본 것이 없다', async () => {
+    const brought = join({ seek: FIRST })
+    brought.send({ act: 'pose', ...front(OTHER, SCENE_1F.spawn) })
+    expect(brought.box().dataset['ready']).toBeUndefined()
+    expect(brought.looked()).toBe(FIRST)
+    await brought.up()
+    expect(brought.looked()).toBe(OTHER)
+    brought.view.unmount()
+
+    const plain = join()
+    expect(plain.box().dataset['gaze']).toBe(OTHER)
+    expect(plain.looked()).toBeNull()
+    await plain.up()
+    expect(plain.looked()).toBe(OTHER)
+  })
+
+  it('그리는 쪽을 열지 못하면 알리는 그때 데려가던 설비를 돌려준다', async () => {
+    hold.fail = new Space3DUnavailable('WebGL 없음(흉내)')
+    const held: (string | null)[] = []
+    const lookedRef: NonNullable<Space3DViewProps['lookedRef']> = { current: null }
+    join({ seek: FIRST, lookedRef, onUnavailable: () => held.push(lookedRef.current?.() ?? null) })
+    await waitFor(() => expect(held).toEqual([FIRST]))
+  })
+
+  it('선 자리 그대로인데 데려온 설비가 새 답에서 빠지면 데이터 창에 뜬 설비를 돌려준다 — 뜬 것이 없으면 없음이다', async () => {
+    const { view, box, up, looked, props } = join({ seek: FIRST })
+    await up()
+    const stood = box().dataset['pose']
+    const items = demoFloor1FData()['items'] as Record<string, unknown>[]
+    const gone = items.find((item) => item['id'] === FIRST)
+    const left = items.filter((item) => item['id'] !== FIRST)
+    const answer = (next: Record<string, unknown>[], epoch: string) => view.rerender(<Space3DView {...props} data={{ ...demoFloor1FData(), items: next, epoch }} />)
+    // 그 자리에 다른 설비가 들어온 날.
+    answer(
+      left.map((item) => (item['id'] === OTHER ? { ...item, x: gone?.['x'], y: gone?.['y'], w: gone?.['w'], h: gone?.['h'] } : item)),
+      'demo-c1-1f|2',
+    )
+    expect(box().dataset['pose']).toBe(stood)
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(OTHER)
+    expect(looked()).toBe(OTHER)
+    // 시선에 아무 설비도 없는 날.
+    answer(
+      left.filter((item) => item['id'] === OTHER),
+      'demo-c1-1f|3',
+    )
+    expect(box().dataset['pose']).toBe(stood)
+    expect(box().dataset['gaze']).toBe('')
+    expect(looked()).toBeNull()
   })
 })

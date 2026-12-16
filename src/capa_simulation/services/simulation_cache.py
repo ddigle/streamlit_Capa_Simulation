@@ -141,7 +141,16 @@ from capa_simulation.services.shortening_progress import (
     progress_export_frame,
 )
 from capa_simulation.services.shortening_watch import unit_qual_status
-from capa_simulation.services.space_unit_state import unit_boundaries
+from capa_simulation.services.space_live_layer import (
+    BoolGrid,
+    EfficiencyReading,
+    efficiency_window,
+    judge_efficiency,
+    live_roster,
+    machine_table,
+    usable_days,
+)
+from capa_simulation.services.space_unit_state import unit_boundaries, unit_states_at
 from capa_simulation.services.standard_target_capacity import (
     add_pkg_equivalent_standard_target,
     build_weekly_standard_target_capacity,
@@ -1991,6 +2000,68 @@ def get_space_unit_boundaries(
     프레임은 부를 때마다 새 사본이다."""
     return _cached_space_unit_boundaries(
         space_boundary_cache_key(rows, downtime, today=today), rows, downtime
+    )
+
+
+# (설비 저장본 토큰, 오늘) — 저장본 내용은 불변이라 표를 해시하지 않는다(`get_floors_outside_canvas`
+# 와 같은 규칙).
+SpaceLiveCacheKey = tuple[str, str]
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _cached_space_live_roster(
+    cache_key: SpaceLiveCacheKey,
+    _status: pd.DataFrame,
+    _downtime: pd.DataFrame,
+    _unit_keys: Mapping[str, str],
+) -> tuple[pd.DataFrame, pd.DataFrame, BoolGrid]:
+    today = date.fromisoformat(cache_key[1])
+    boundaries = unit_boundaries(_status, _downtime, today=today)
+    roster = live_roster(_status, unit_states_at(boundaries, as_of=today), _unit_keys)
+    usable = usable_days(_status, boundaries, efficiency_window(today)[0])
+    return roster, *machine_table(_status, roster, usable)
+
+
+def get_space_live_roster(
+    snapshot_token: str,
+    status: pd.DataFrame,
+    downtime: pd.DataFrame,
+    unit_keys: Mapping[str, str],
+    *,
+    today: date,
+) -> tuple[pd.DataFrame, pd.DataFrame, BoolGrid]:
+    """Space 「설비 상태」 · 「효율 차이」 의 명단(행마다 설비 열쇠 · 까닭) · 설비 표 · 설비 × 28일
+    가용. `status` 는 그 저장본의 **오늘** 상태 표 전체다(층 · 공정으로 거르지 않은 것)."""
+    return _cached_space_live_roster(
+        (snapshot_token, today.isoformat()), status, downtime, unit_keys
+    )
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _cached_space_efficiency(
+    cache_key: tuple[str, str, str],
+    _machines: pd.DataFrame,
+    _held: BoolGrid,
+    _read: Callable[[Sequence[str], date, date], EfficiencyReading],
+) -> tuple[pd.DataFrame, bool]:
+    reading = _read(list(_machines.index), *efficiency_window(date.fromisoformat(cache_key[1])))
+    judged = judge_efficiency(_machines, _held, reading, watch_mixed=reading.virtual)
+    return judged, reading.virtual
+
+
+def get_space_efficiency(
+    snapshot_token: str,
+    machines: pd.DataFrame,
+    held: BoolGrid,
+    read: Callable[[Sequence[str], date, date], EfficiencyReading],
+    *,
+    today: date,
+    source_key: str,
+) -> tuple[pd.DataFrame, bool]:
+    """설비마다의 효율 차이 판정(`judge_efficiency`)과 가상 값인가. `source_key` 는 원천 내용을
+    가르는 글이다 — 가상 원천은 시드."""
+    return _cached_space_efficiency(
+        (snapshot_token, today.isoformat(), source_key), machines, held, read
     )
 
 

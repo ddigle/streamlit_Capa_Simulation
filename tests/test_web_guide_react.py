@@ -18,10 +18,17 @@ import pytest
 from asgi_driver import http
 
 from capa_simulation.api import react_words as words
-from capa_simulation.api.guide_react import EDITS_DIR, parse_edits, react_guide, screen_edits
+from capa_simulation.api.guide_react import (
+    EDITS_DIR,
+    UNFINISHED,
+    parse_edits,
+    react_guide,
+    screen_edits,
+)
 from capa_simulation.api.guide_text import guide_tree, unsupported
 from capa_simulation.api.host import create_host
 from capa_simulation.api.react_words import RENAMED, react_words
+from capa_simulation.auth import request_context
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = ROOT / "src" / "capa_simulation" / "guides"
@@ -234,12 +241,24 @@ def test_ma_words_4_the_calc_menu_item_is_csv_like_the_static_gap_menu() -> None
     assert "메뉴에 `CSV 다운로드` 와 함께" in _source("calculation_result")
 
 
-def test_only_the_new_server_serves_the_new_screen_guide(app: Any) -> None:
+def test_only_the_new_server_serves_the_new_screen_guide(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """새 서버 Guide 창구는 새 화면 판을 글 나무로 내고, 갈아 끼움이 없는 화면은 원문 그대로다.
-    지금 앱 Guide(`page_guide`)는 이 판을 읽지 않는다."""
-    answer = json.loads(http(app, "GET", "/api/v1/guides/space_status").body)["data"]
-    assert answer["blocks"] == guide_tree(react_guide("space_status", _source("space_status")))
-    assert answer["blocks"] != guide_tree(_source("space_status"))
+    만드는 중인 기능의 글은 「구현 중 화면」 이 막힌 사람에게는 얹지 않는다. 지금 앱 Guide
+    (`page_guide`)는 이 판을 읽지 않는다."""
+    source = _source("space_status")
+
+    def served() -> Any:
+        return json.loads(http(app, "GET", "/api/v1/guides/space_status").body)["data"]["blocks"]
+
+    assert served() == guide_tree(react_guide("space_status", source, unfinished=True))
+    assert served() != guide_tree(source)
+    with monkeypatch.context() as held:
+        held.setattr(
+            request_context, "screen_allowed", lambda action: action != "screen.unfinished"
+        )
+        assert served() == guide_tree(react_guide("space_status", source))
     plain = json.loads(http(app, "GET", "/api/v1/guides/static_capa").body)["data"]
     assert plain["blocks"] == guide_tree(_source("static_capa"))
     page_guide = (ROOT / "src/capa_simulation/components/page_guide.py").read_text(encoding="utf-8")
@@ -345,16 +364,49 @@ def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
     assert "판의 `전체 합계` 로 풉니다" in " ".join(told.split())
 
 
+@pytest.mark.parametrize(
+    ("screen", "told", "now"),
+    [
+        ("reference_data", "새로고침에는 남습니다", "· 새로고침을 하면 사라집니다"),
+        (
+            "home",
+            "적용 전 편집, 저장하지 않은 설비 편집은 이어집니다",
+            "새 세션이라 저장 · 적용하지 않은",
+        ),
+        (
+            "available_equipment_status",
+            "탭·화면을 옮겨도 남지만 새로고침하면 사라집니다",
+            "탭을 옮기면 사라집니다",
+        ),
+        ("available_equipment_status", "화면 탭을 닫을 때 묻습니다", "화면 탭을 옮길 때 묻습니다"),
+        (
+            "home",
+            "화면 사이를 옮길 때는 묻지 않습니다",
+            "본문 단추로 옮기면 묻지 않고 그 편집이 사라집니다",
+        ),
+    ],
+)
+def test_guides_say_what_a_refresh_keeps(screen: str, told: str, now: str) -> None:
+    """새 화면은 화면을 살려 두고 편집본을 서버가 탭마다 들어, 탭 · 화면을 옮기거나 새로고침한 뒤
+    남는 편집이 지금 앱과 다르다 — 새 화면 판만 그렇게 적고 지금 앱 원문은 그대로다."""
+    source = " ".join(_source(screen).split())
+    shown = " ".join(react_guide(screen, _source(screen)).split())
+    assert told in shown and told not in source
+    assert now in source and now not in shown
+
+
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:
     """새 화면에서 낱말 표대로 바꾼 단추 이름(`react_words.RENAMED` — 2026-12-13 보드 D0-WHEN
     W-WORDS 나, 낱말마다 한 덩이)은 새 화면 판 Guide 모두에서 옛 이름이 남지 않는다(UI-CON-02 —
     바꾼 이름을 가리키던 글도 함께). 원문이 이름 가운데서 줄을 바꾼 자리는 낱말 표가 찾지 못하므로
     줄바꿈을 걷고 본다 — 그 자리는 화면 짝 목록이 갈아 끼운다. 지금 앱 원문은 이 판이 읽기만
-    한다."""
+    한다. 만드는 중인 기능의 글을 얹은 판도 같다."""
     for path in sorted(GUIDES.glob("*.md")):
-        shown = " ".join(react_guide(path.stem, path.read_text(encoding="utf-8")).split())
-        left = [old for old in RENAMED if old in shown]
-        assert left == [], f"{path.name} 새 화면 판에 옛 이름 {left}"
+        for unfinished in (False, True):
+            text = path.read_text(encoding="utf-8")
+            shown = " ".join(react_guide(path.stem, text, unfinished=unfinished).split())
+            left = [old for old in RENAMED if old in shown]
+            assert left == [], f"{path.name} 새 화면 판({unfinished})에 옛 이름 {left}"
 
 
 def test_react_words_rename_the_longest_name_first(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -364,3 +416,93 @@ def test_react_words_rename_the_longest_name_first(monkeypatch: pytest.MonkeyPat
     assert react_words("「가나 다」 · 나 다") == "「가나 다」 · 나 다"
     monkeypatch.setattr(words, "RENAMED", {"나 다": "라", "가나 다": "마"})
     assert react_words("「가나 다」 · 나 다") == "「마」 · 라"
+
+
+def test_the_guide_tells_of_the_made_up_data_only_to_those_who_see_it() -> None:
+    """색 기준 「설비 상태」 · 「효율 차이」 는 「구현 중 화면」 이 열린 사람에게만 선다 — 막힌
+    사람의 Guide 와 지금 앱 원문에는 그 이름도 「가상 데이터」 도 없다(없는 선택지를 설명하지
+    않는다)."""
+    source = _source("space_status")
+    shut = react_guide("space_status", source)
+    seen = react_guide("space_status", source, unfinished=True)
+    for word in ("가상 데이터", "설비 상태", "효율 차이", "들여다볼 설비"):
+        assert word not in source and word not in shut, word
+        assert word in seen, word
+    assert "#### 설비 상태 · 효율 차이 보기 — 색 기준 둘" in seen
+    # 설비 상태에서 빈 상자인 호기가 효율 차이에서는 빗금인 까닭 — 실적 있는 날이 모자란다.
+    assert "20일에 못 미치거나(셋업 진행중 · 보관 · 오래 멈춘 호기가 여기 듭니다)" in seen
+    assert "`필요 단축` · `설비 상태` · `효율 차이`. 앞의 둘은" in seen
+    # 갈아 끼운 두 자리 말고는 두 판이 같다.
+    rest = seen
+    for old, new in screen_edits("space_status", EDITS_DIR / UNFINISHED):
+        rest = rest.replace(react_words(new), react_words(old))
+    assert rest == shut
+
+
+def test_unfinished_edits_match_the_source_once_and_stay_off_the_open_ones() -> None:
+    """만드는 중인 기능의 짝도 원문 조각이 원문에 꼭 한 번이고, 먼저 얹는 공개 짝과 겹치지 않는다
+    (겹치면 앞 짝이 글을 바꿔 뒤 짝이 조용히 빠진다). 원문이 있는 화면에만 둔다."""
+    folder = EDITS_DIR / UNFINISHED
+    assert [path.stem for path in sorted(folder.glob("*.md"))] == ["space_status"]
+    for path in folder.glob("*.md"):
+        source = _source(path.stem)
+        pairs = screen_edits(path.stem, folder)
+        assert len(pairs) == path.read_text(encoding="utf-8").count("\n<<<< 원문\n") > 0
+        spans = []
+        for old, new in [*screen_edits(path.stem), *pairs]:
+            assert source.count(old) == 1 and old != new, old
+            begin = source.index(old)
+            spans.append((begin, begin + len(old)))
+        spans.sort()
+        assert all(left[1] <= right[0] for left, right in zip(spans, spans[1:], strict=False))
+
+
+def test_the_space_guide_tells_what_the_3d_view_now_shares_with_the_drawing() -> None:
+    """「3D 보기」 절 — 면 색과 덧표시가 도면과 같고, 고른 설비로 다가서며, 필요 단축의
+    공정 칩은 3D 에서도 누른다. 데이터 창은 설비를 덮지 않게 곁에 서고, 큰 지도 풍선은 덧표시도
+    말한다. 새 화면 판 Guide 의 절이고 막힌 사람 · 개발자 판 모두에 선다."""
+    source = _source("space_status")
+    for unfinished in (False, True):
+        shown = react_guide("space_status", source, unfinished=unfinished)
+        part = " ".join(
+            shown[shown.index("#### 3D 보기") : shown.index("#### 레이아웃 인쇄")].split()
+        )
+        for told in (
+            "면 색 · 지연 · 보관 · 필요 단축 색과 흐림은 도면 그대로",
+            "**정지 중** 은 상자에 빗금, **운영 비가동** `II` · **미확인** `!`",
+            "도면에서 설비를 고른 채 켜면 걷기는 그 설비 앞에 서고",
+            "맨 위 `필요 단축` 줄이 당길 날수와 남은 날입니다",
+            "정지 중은 빗금으로 그리고(큰 지도에는 `II` · `!` · 날수 글도)",
+            "「호기 정보」 창은 도면에서 씁니다",
+            "필요 단축의 `이 층 공정` 칩은 3D 에서도 누릅니다",
+            "그 위에 필요 단축의 범례 줄과 순회 중의 순회 띠",
+            "누른 설비 곁에 뜹니다",
+            "단계(와 테 · 덧표시 이름)",
+        ):
+            assert told in part, (unfinished, told)
+        assert "필요 단축 강조는 도면에서" not in part
+
+
+def test_only_the_new_screen_guide_tells_the_3d_view() -> None:
+    """「3D 보기」 는 새 화면에만 있는 토글이다 — 지금 앱이 함께 읽는 원문에는 「3D」 가 한
+    곳도 없고(없는 토글 · 없는 절을 말하지 않는다 — 연결 층은 「→ C1 2F」 가 붙는 데까지),
+    새 화면 판 Guide 는 막힌 사람 · 개발자 판 모두 사이드바 토글 · 절 · 3D 기준일 칸 · 통로로
+    층 옮기기를 말한다(짝 목록이 더한다)."""
+    source = _source("space_status")
+    assert source.count("3D") == 0
+    # 「3D」 낱말 없이 3D 에만 있는 것을 말하는 글도 원문에 두지 않는다.
+    for only_3d in ("걷기", "둘러보기", "순회", "통로", "데이터 창", "이름판"):
+        assert only_3d not in source, only_3d
+    assert "이은 반입구·문\n    곁에 「→ C1 2F」 가 붙습니다.\n" in source
+    for unfinished in (False, True):
+        shown = react_guide("space_status", source, unfinished=unfinished)
+        for told in (
+            "- **3D 보기** — 켜면 층 도면 자리에 그 층이 3D 로 섭니다(아래 「3D 보기」).",
+            "(아래 「기준일 페이더」 — 3D 보기에서는 칸 왼쪽 아래 기준일 칸, 아래 「3D 보기」)",
+            "줄이 서고(3D 보기에서는\n  기준일 칸이 「… · 오늘 고정」 한 칸으로 잠깁니다)",
+            "3D 보기에서 그리로 들어서면 그 층으로 옮깁니다(위 「3D 보기」).",
+        ):
+            assert told in shown, (unfinished, told)
+        assert shown.index("#### 3D 보기 — 사이드바 「Space 도면」 상자의 토글") < shown.index(
+            "#### 레이아웃 인쇄 — 층 도면 도구 줄"
+        )

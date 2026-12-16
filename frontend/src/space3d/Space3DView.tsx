@@ -4,13 +4,15 @@
 // 걷기 키는 칸 자체에 초점이 있을 때만 받고(통로로 옮긴 새 칸 · 마우스로 바꾼 보는 법은 초점을 칸에 돌린다), 글자 키(M · F · N · P · [ · ] · 0)와 Esc 는
 // 칸 안 어디에 초점이 있든 받는다(글을 치는 칸 · 날짜 판 빼고). 칸 밖 키는 듣지 않는다. 누르면 마우스를 잡아(포인터 잠금) 둘러보고, 잡지 못하면 끌기로 둘러본다. 통로 띠에 들면 덮개를 어둡게 덮은 뒤 한 번 옮김을 청하고(잠긴 통로는 알림 한 번), 띠를 벗어날 때까지 다시
 // 청하지 않는다. 층마다 마지막에 선 자리는 이 모듈이 기억한다(새로고침이면 사라짐 — 브라우저 안 보기 상태, UI-PRF-04).
+// 도면과 잇기 — 화면이 도면에서 고른 설비(seek)를 주면 칸이 처음 설 때 한 번 그 앞에 서고(둘러보기는 그 설비로 다가섬), 새 답 · 테마 · 화면 탭 왕복에는 다시
+// 데려가지 않는다. 3D 를 끄는 화면은 lookedRef 로 보던 설비를 물어 도면에서 고른다.
 // 큰 지도(「지도」 단추 · M · F)는 칸 위 덮개다 — 연 동안 걷기 키 · 마우스 잡기를 쉬고, 누르면 닫고 칸에 초점을 돌린다. 걷기는 그 앞(빈 바닥은 그 자리)에
 // 서고 둘러보기는 보는 법 그대로 그곳을 본다(lookAtHit). F 는 덮개 안 「설비 찾기」 칸으로 간다 — 거기서 고른 설비도 도면에 누른 설비 · 순회와 같은
 // 길(goToUnit)로 간다. 찾기 칸 Esc 는 친 글부터 걷고, 그다음 Esc 가 큰 지도를 닫는다(초점이 덮개 안에 있었으면 칸으로). 큰 지도를 연 동안 데이터 창 ·
 // 조준 점은 걷는다. 큰 지도를 눌러 닫거나 순회 띠 「끝내기」 를 누른 뒤 곧바로 온 누름(두 번 누름의 둘째)은 밑에 있던 그림 · 작은 지도를 고르지도 마우스를 잡지도 않는다.
 // 둘러보기에서는 왼쪽 끌기가 돌리기, 오른쪽 · Shift 끌기가 보는 곳 옮기기이고, 발치 「전체 보기」 · 0 이 처음 맞춤으로 되돌린다(fitView). 옮겨 가기는 그리는
 // 쪽이 셈하고 이 칸의 프레임 고리가 회차마다 잇는다. 조작(머리 조각 · 지도 · 발치)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 · 발치
-// 밖에 서며 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 둘러보기로 데려온 설비는 데이터 창이 그 위에 다 들지 못하는 낮은 · 좁은 칸이면 모자란 만큼 그림을
+// 밖에 서며 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 걷기에서는 보고 있는 설비의 이름판 · 표지 판 옆으로 비켜 선다(바싹 다가서 옆이 좁아지면 선 옆의 칸 끝에, 처음부터 설 폭이 없는 좁은 칸이면 그대로). 둘러보기로 데려온 설비는 데이터 창이 그 위에 다 들지 못하는 낮은 · 좁은 칸이면 모자란 만큼 그림을
 // 내려 창 밑에 보이게 한다(보는 곳은 그 설비 그대로 — lowerOrbit).
 // 발치는 마우스 누름을 초점으로 쥐지 않고 칸에 넘긴다(잠긴 단추 · 값 칸이 쥐면 걷기 키가 말없이 멎음 — 손가락 · 날짜 칸은 그대로).
 // 순회 — 「설비 찾기」 로 거른 목록을 차례로 삼아 발치 띠(앞 · 다음 · 끝내기) · N · P · 큰 지도의 번호 설비 누름으로 하나씩 간다(tour.ts 셈).
@@ -22,7 +24,8 @@
 // 단계 · 테 이름 · 거리(걷기만)를, 순회를 옮기면 차례와 그 설비를(멈춘 뒤 거듭 읽지 않음), 새 답으로 기준일이 바뀌면 그 날을, 찾은 설비가 없게 되면 그
 // 글을 쓴다.
 // 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-orbit · data-glide · data-drag · data-ready · data-portals · data-rings ·
-// data-units · data-info · data-map · data-asof(보이는 날) · data-asof-wait(고른 날의 답을 기다림) · data-tour(「2/5」) · data-tour-id(지금 차례 설비), 읽기 구역
+// data-units · data-paints(면 색의 뜻마다 설비 수 · 흐린 수) · data-unit-marks(덧표시마다 설비 수) · data-signs(표지 글이 선 설비 수) · data-live(설비 상태 · 효율 차이의 종류) ·
+// data-info · data-map · data-asof(보이는 날) · data-asof-wait(고른 날의 답을 기다림) · data-tour(「2/5」) · data-tour-id(지금 차례 설비), 읽기 구역
 // capa-space3d-said, 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · tour — ids 빈 배열이면 끝냄 · look · fit · pan), 찾기 칸 · 목록
 // data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도 도면 data-active(짚은 설비) · data-marks(테두리 친 후보 수) · data-tour(「1:id,2:id」) ·
 // data-tour-at(지금 차례) · data-tour-dots(찍은 번호).
@@ -38,20 +41,23 @@ import {
   type ReactNode,
 } from 'react'
 import type { EditorData } from '../space/bridge.ts'
+import { readLegend, readLiveHead } from '../space/live.ts'
 import { Button } from '../ui/kit/Button.tsx'
 import { Segmented, StButton } from '../ui/stlike/stlike.tsx'
 import { Help } from '../ui/Tip.tsx'
-import { DataPanel, distanceText, panelClear, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve } from './DataPanel.tsx'
+import { DataPanel, distanceText, panelClear, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve, type PanelSide } from './DataPanel.tsx'
 import { DayStep } from './DayStep.tsx'
 import { floorDays, nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
 import { frontOfUnit, mapPickPose, nearestFree, type MapHit } from './mapPick.ts'
 import { BigMap, Minimap, PRESS_SLOP_PX } from './Minimap.tsx'
 import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
+import { LegendRow } from './LegendRow.tsx'
 import { arrivalPose, buildScene, sameFloor, unitRing } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { makeTour, presentIds, tourMarks, tourStep, tourView, type Tour } from './tour.ts'
 import { TourBar } from './TourBar.tsx'
+import { markTally, paintTally } from './unitPaint.ts'
 import {
   Space3DUnavailable,
   type FloorRef,
@@ -65,6 +71,7 @@ import {
   type ViewMode,
 } from './types.ts'
 import { unitName } from './unitFind.ts'
+import { wordsOnScreen } from './walkView.ts'
 import './space3d.css'
 
 /** 탐침 · 시험이 바깥 칸에 보내는 명령 사건 이름. */
@@ -149,6 +156,10 @@ export type Space3DViewProps = {
   onAsOf?: (day: string) => void
   /** 이미 물어 놓고 답을 기다리는 날(도면 페이더로 고른 뒤 답이 오기 전에 3D 를 켬) — 칸이 설 때 그 날을 넘긴 날로 쥔다. */
   asked?: string | null
+  /** 도면에서 고른 채 3D 를 켠 설비 — 칸이 처음 설 때 한 번 그 설비로 데려간다(통로로 온 층 arrivalFrom 이 있으면 그쪽이 이긴다). */
+  seek?: string | null
+  /** 3D 를 끄는 화면이 「보던 설비」 를 묻는 함수를 받는 자리(칸이 서 있는 동안만 채운다). */
+  lookedRef?: { current: (() => string | null) | null }
   /** 머리 조각 맨 앞에 비칠 것(「배치 편집」 켜기 — 섬 보기 첫 줄 lead 와 같은 자리). */
   lead?: ReactNode
 }
@@ -163,8 +174,12 @@ type Room = { w: number; h: number; top: number; bottom: number }
 
 export default function Space3DView(props: Space3DViewProps) {
   const { data, floors, theme } = props
-  // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다.
-  const scene = useMemo(() => buildScene({ data, floors }), [data, floors])
+  // 장면은 data 가 바뀔 때마다 한 번 — 같은 epoch 로 색 기준 · 기준일만 바뀐 답도 새 색을 받는다. 설비 색은 테마까지 풀어 싣는다.
+  const scene = useMemo(() => buildScene({ data, floors, theme }), [data, floors, theme])
+  // 기준일을 고정하는 색 기준(필요 단축 · 설비 상태 · 효율 차이)에서만 발치에 범례 줄이 선다.
+  const pinned = typeof data['asOfPinned'] === 'string' && data['asOfPinned'] !== ''
+  const legend = useMemo(() => readLegend(data['legend']), [data])
+  const liveHead = useMemo(() => readLiveHead(data['live']), [data])
   // 테가 선 설비 수 「반입 전,반출/이설 예정」(탐침 갈고리).
   const ringCount = useMemo(() => {
     const rings = scene.units.map(unitRing)
@@ -203,6 +218,8 @@ export default function Space3DView(props: Space3DViewProps) {
   const shownRef = useRef<string | null>(null)
   // 그리는 쪽에 마지막으로 건 강조(undefined = 아직 걸지 않음 — 장면 · 그리는 쪽이 새로 서면 다시 건다).
   const highlightRef = useRef<string | null | undefined>(undefined)
+  // 데이터 창이 그 설비의 이름판 · 표지 판을 비켜 선 옆과 그 왼쪽 끝(px) — 같은 설비를 보는 동안 지킨다. 왼쪽 끝은 창이 떠 있는 동안만이다.
+  const asideRef = useRef<{ id: string; side: PanelSide | undefined; at: number | undefined }>({ id: '', side: undefined, at: undefined })
   const keysRef = useRef(new Set<string>())
   const lookRef = useRef({ dx: 0, dy: 0 })
   const insideRef = useRef<string | null>(null)
@@ -237,6 +254,11 @@ export default function Space3DView(props: Space3DViewProps) {
   const saidIdRef = useRef<string | null>(null)
   const saidDayRef = useRef(asOf)
   const settleRef = useRef(0)
+  // 도면에서 데려온 설비 — sought 는 이 층에서 찾은 설비(없으면 null), bring 은 둘러보기가 그리는 쪽을 기다리는 몫, rest 는 칸이 처음 선 자세(그대로면 아직
+  // 움직이지 않은 것이다).
+  const soughtRef = useRef<string | null>(null)
+  const bringRef = useRef<string | null>(null)
+  const restRef = useRef<Pose | null>(null)
   const propsRef = useRef(props)
   // 넘긴 날(정본 — want 는 그리기용 사본) · 보내고 답을 기다리는 날 · 하루 넘김을 모으는 시계. 시계와 내려갈 때 정리는 처음 회차의 함수를 쥐므로
   // 서버가 답한 날 · 범위는 dayRef 로 읽는다.
@@ -297,7 +319,10 @@ export default function Space3DView(props: Space3DViewProps) {
     const stage = stageRef.current
     const viewer = viewerRef.current
     const id = shownRef.current
-    if (!panel || !stage || !id) return
+    if (!panel || !stage || !id) {
+      asideRef.current.at = undefined
+      return
+    }
     const point = viewer?.project(id) ?? null
     if (!point) {
       panel.style.visibility = 'hidden'
@@ -324,7 +349,14 @@ export default function Space3DView(props: Space3DViewProps) {
       broughtRef.current = null
       viewer?.lowerOrbit(id, panelClear(panel.offsetHeight, pane, reserve))
     }
+    // 걷기에서는 보고 있는 설비의 이름판 · 표지 판도 덮지 않는다.
+    const seen = modeRef.current === 'walk' ? sceneRef.current.units.find((item) => item.id === id) : undefined
+    if (seen) {
+      reserve.keep = wordsOnScreen(seen, poseRef.current, pane)
+      if (asideRef.current.id === id) Object.assign(reserve, { side: asideRef.current.side, at: asideRef.current.at })
+    }
     const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, pane, reserve)
+    asideRef.current = { id, side: place.side, at: place.x }
     panel.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
     panel.dataset['edge'] = place.edge ? '1' : ''
   }, [])
@@ -528,7 +560,15 @@ export default function Space3DView(props: Space3DViewProps) {
     [updateGaze],
   )
 
-  // 장면이 바뀜 — 층이 바뀌었으면(처음 섬 포함) 자리를 고른다: 떠나온 층의 통로 앞 → 이 층 마지막 자리 → 처음 자리.
+  const setTour = useCallback((next: Tour | null) => {
+    const floor = sceneRef.current.floorLabel
+    tourRef.current = next
+    if (next) tours.set(floor, next)
+    else tours.delete(floor)
+    setTourState(next)
+  }, [])
+
+  // 장면이 바뀜 — 층이 바뀌었으면(처음 섬 포함) 자리를 고른다: 떠나온 층의 통로 앞 → 도면에서 고른 설비 앞 → 이 층 마지막 자리 → 처음 자리.
   // 같은 층의 새 답(기준일 · 색 기준)이면 선 자리를 지킨다. 막힌 자리면 가장 가까운 빈 자리로 비켜 서고(바라보는 쪽 그대로), 가까이 빈 곳이 없을
   // 때만 처음 자리다.
   useLayoutEffect(() => {
@@ -543,6 +583,25 @@ export default function Space3DView(props: Space3DViewProps) {
     if (!isFree(pose.x, pose.y, scene)) {
       const near = nearestFree(pose.x, pose.y, scene)
       pose = near ? { ...pose, x: near.x, y: near.y } : scene.spawn
+    }
+    if (changed) {
+      // 도면에서 고른 설비 — 기억한 자리에서 이미 보고 있으면 그 자리 그대로, 아니면 그 앞에 선다(설 곳이 없으면 자리를 두고 걷기에서 알린다).
+      // 순회에 든 설비면 차례도 그 설비로 맞춘다(큰 지도 누름과 같다). 둘러보기의 그림은 그리는 쪽이 선 뒤 데려간다(아래 bring).
+      const seek = propsRef.current.arrivalFrom ? null : propsRef.current.seek
+      const sought = seek ? scene.units.find((item) => item.id === seek) : undefined
+      soughtRef.current = sought?.id ?? null
+      bringRef.current = sought && modeRef.current === 'orbit' ? sought.id : null
+      if (sought) {
+        const held = tourRef.current
+        const at = held ? held.ids.indexOf(sought.id) : -1
+        if (held && at >= 0 && at !== held.at) setTour({ ...held, at })
+        if (gazeTarget(pose, scene)?.id !== sought.id) {
+          const front = frontOfUnit(sought, pose, scene)
+          if (front) pose = front
+          else if (modeRef.current === 'walk') propsRef.current.onNotice('info', SPACE3D_CODES.stand, SPACE3D_TEXT.noStand(unitName(sought)))
+        }
+      }
+      restRef.current = pose
     }
     placePose(pose)
     // 처음 자리에서 띠를 쥔다 — 기억한 자리가 띠 안이어도 벗어났다 다시 들 때까지 옮기지 않는다.
@@ -574,7 +633,7 @@ export default function Space3DView(props: Space3DViewProps) {
         }
       }
     }
-  }, [scene, paint, placePose, updateGaze])
+  }, [scene, paint, placePose, setTour, updateGaze])
 
   // 그리는 쪽 — 처음 설 때 늦게 불러(three 는 따로 조각) 새 캔버스에 세운다. 내려갈 때(숨김 · 다시 세움 포함) 모두 풀고 캔버스를 걷는다.
   useEffect(() => {
@@ -652,9 +711,11 @@ export default function Space3DView(props: Space3DViewProps) {
     setRoom(next)
   }, [])
 
+  // 큰 지도를 열고 닫으면 범례 자리가 바뀌어 발치 높이가 달라진다 — 그리기 전에 다시 재야 지도가 옛 크기로 섰다가 커지지 않는다.
   useLayoutEffect(() => {
     measure()
-  }, [measure])
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- mapOpen 은 발치 높이가 달라졌다는 표지다.
+  }, [measure, mapOpen])
 
   // 칸 크기 → 그리는 쪽 크기 · 잰 칸(머리 조각이 줄을 바꾸거나 발치 줄이 서고 걷혀 높이가 바뀌어도 다시 잰다).
   useEffect(() => {
@@ -857,6 +918,34 @@ export default function Space3DView(props: Space3DViewProps) {
     [jump],
   )
 
+  // 도면에서 고른 설비를 둘러보기로 데려가기 — 그리는 쪽이 선 뒤 한 번, 층 전체에서 그 설비로 다가선다. 그 사이 걷기로 바꿨으면 이미 그 앞에 서 있다.
+  useEffect(() => {
+    const id = bringRef.current
+    if (!ready || id === null) return
+    bringRef.current = null
+    const target = modeRef.current === 'orbit' ? sceneRef.current.units.find((item) => item.id === id) : undefined
+    if (target) lookAtHit({ kind: 'unit', unit: target }, { x: target.rect.x + target.rect.w / 2, y: target.rect.y + target.rect.h / 2 })
+  }, [ready, lookAtHit])
+
+  // 「보던 설비」 — 3D 를 끄는 화면이 묻는다. 데이터 창이 말하는 설비(걷기는 바라본 것 · 둘러보기는 고른 것)이고, 도면에서 데려온 자리에서 아직 움직이지
+  // 않았으면 데려온 설비다(설 곳이 없었거나 그 앞에서 다른 설비가 먼저 눈에 든 때에도). 그림이 서기 전에는 본 것이 없어 데려온 설비만 있다.
+  // 장면에서 빠진 설비는 돌려주지 않는다 — 데려온 설비가 새 답(날 넘김 등)에서 빠졌으면 선 자리 그대로여도 데이터 창이 말하는 설비다.
+  const { lookedRef } = props
+  useLayoutEffect(() => {
+    if (!lookedRef) return
+    const looked = (): string | null => {
+      const drawn = viewerRef.current !== null
+      const still = !drawn || bringRef.current !== null || (modeRef.current === 'walk' && poseRef.current === restRef.current)
+      const here = (id: string | null) => id !== null && sceneRef.current.units.some((item) => item.id === id)
+      if (still && here(soughtRef.current)) return soughtRef.current
+      return drawn && here(shownRef.current) ? shownRef.current : null
+    }
+    lookedRef.current = looked
+    return () => {
+      if (lookedRef.current === looked) lookedRef.current = null
+    }
+  }, [lookedRef])
+
   // 걷기에서 그 자리에 서기 — 큰 지도를 닫고 칸에 초점을 돌려 곧바로 키로 걷는다(focus 가 거짓이면 키로 누른 발치 단추에 초점을 둔다).
   const standAt = useCallback(
     (pose: Pose, focus = true) => {
@@ -888,14 +977,6 @@ export default function Space3DView(props: Space3DViewProps) {
     },
     [lookAtHit, showMap, standAt],
   )
-
-  const setTour = useCallback((next: Tour | null) => {
-    const floor = sceneRef.current.floorLabel
-    tourRef.current = next
-    if (next) tours.set(floor, next)
-    else tours.delete(floor)
-    setTourState(next)
-  }, [])
 
   // 순회의 그 차례로 — 차례를 맞춘 뒤 그 설비로 간다. 설 자리가 없으면 차례만 옮긴다(알림은 goToUnit). 초점은 칸으로 돌려(머리 조각에서 N · P 를
   // 눌러도 — 간 설비 앞에서 곧바로 걷게) 발치 단추를 키로 누른 때만 그 단추에 둔다. 옮길 때마다 차례와 설비를 읽고, 간 설비는 읽은 것으로 적어 멈춘 뒤 거듭 읽지 않는다.
@@ -1243,6 +1324,10 @@ export default function Space3DView(props: Space3DViewProps) {
       data-portals={scene.portals.length}
       data-rings={ringCount}
       data-units={scene.units.length}
+      data-paints={paintTally(scene)}
+      data-unit-marks={markTally(scene)}
+      data-signs={scene.units.filter(({ sign }) => sign).length}
+      data-live={liveHead?.kind}
       data-asof={shownDay}
       data-asof-wait={waitingDay ? '1' : undefined}
       data-map={mapOpen ? '1' : undefined}
@@ -1367,6 +1452,7 @@ export default function Space3DView(props: Space3DViewProps) {
           boxRef.current?.focus({ preventScroll: true })
         }}
       >
+        {pinned ? <LegendRow entries={legend} live={liveHead} /> : null}
         {view ? <TourBar view={view} onStep={stepTour} onEnd={endTour} /> : null}
         <div className="capa-space3d-foot-row">
           {days ? (

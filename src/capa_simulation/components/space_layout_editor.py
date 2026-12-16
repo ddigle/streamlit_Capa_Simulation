@@ -313,6 +313,22 @@ def print_recolor() -> dict[str, str]:
     return pairs
 
 
+def print_live_colors() -> tuple[dict[str, str], dict[str, str]]:
+    """「설비 상태」 · 「효율 차이」 를 켠 어두운 화면의 인쇄 색표 둘 — (지금 면 → 밝은 면, 지금
+    면 → 밝은 글자색). 글자색은 검정 · 흰색 둘뿐이라 색 → 색 표로는 어두운 면의 흰 글자가 밝은
+    면에서도 희게 남는다 — 면으로 찾는다. 밝은 화면은 둘 다 빈 표다."""
+    mode = theme.current_mode()
+    if mode == "light":
+        return {}, {}
+    now = tokens.palette_value(mode, "SPACE_LIVE_FILLS")
+    fills = tokens.palette_value("light", "SPACE_LIVE_FILLS")
+    inks = tokens.palette_value("light", "SPACE_LIVE_INKS")
+    return (
+        {str(now[key]).upper(): str(fills[key]).upper() for key in now},
+        {str(now[key]).upper(): str(inks[key]).upper() for key in now},
+    )
+
+
 def _print_payload(floor: FloorKey, scenario: str | None, assumption: bool) -> dict[str, Any]:
     """층 보기 data `print`(epoch 밖) — 제목 칸 낱말(`PRINT_WORDS` + 설비 시나리오 글), 가정
     배치인가, 밝은 팔레트(테마와 상관없이 늘 밝게 — `theme.pinned_mode`), 어두운 → 밝은 색
@@ -346,7 +362,7 @@ def print_note_text(floor: FloorKey, payload: Mapping[str, Any]) -> str | None:
         )
         return (
             f"{where} · 최소 글자로 들어가지 않은 설비명 {hidden}개를 빼고 찍었습니다{size} — "
-            "큰 용지 · 작은 최소 글자 · 「고른 곳」 으로 다시 찍습니다"
+            "더 많은 장수 · 큰 용지 · 작은 최소 글자 · 「고른 곳」 으로 다시 찍습니다"
         )
     return None
 
@@ -391,8 +407,9 @@ def _clean_items(items: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     설비지분(모듈 행 넷이 모두 반입했으면 0.25, 없으면 1 — 범례와 같은 칸)이고 층 상세 보기
     요약의 「겹쳐 숨긴 반입 예정 n대」를 설비 대수로 센다.
 
-    색 기준 「필요 단축」 을 켠 층 보기는 `layer`(구간 `s|m|l|x` — 표시된 호기)·`dim`(흐릴 호기)을
-    싣는다. **값이 있을 때만 키를 싣는다** — 끈 동안 payload 가 그 전과 같다.
+    색 기준 「필요 단축」 을 켠 층 보기는 `layer`(구간 `s|m|l|x` — 표시된 호기)·`dim`(흐릴 호기)을,
+    「설비 상태」 · 「효율 차이」 는 `live`(판정이 있는 호기 — `_clean_live`)를 싣는다. **값이 있을
+    때만 키를 싣는다** — 끈 동안 payload 가 그 전과 같다.
     """
     return [_clean_item(item) for item in items]
 
@@ -431,7 +448,31 @@ def _clean_item(item: Mapping[str, Any]) -> dict[str, Any]:
         cleaned["layer"] = str(item["layer"])
     if item.get("dim") is True:
         cleaned["dim"] = True
+    live = _clean_live(item.get("live"))
+    if live is not None:
+        cleaned["live"] = live
     return cleaned
+
+
+_LIVE_CODES = frozenset(
+    ("run", "idle", "down", "pm", "unknown", "low2", "low1", "mid", "high1", "high2", "none")
+)
+
+
+def _clean_live(value: object) -> dict[str, Any] | None:
+    """호기 하나의 판정 칸(`live`) — 모르는 부호 · 글 아닌 값은 버린다. 없으면 None(키를 싣지
+    않는다)."""
+    if not isinstance(value, Mapping) or value.get("code") not in _LIVE_CODES:
+        return None
+    out: dict[str, Any] = {"code": str(value["code"]), "name": str(value.get("name") or "")}
+    if isinstance(value.get("text"), str) and value["text"]:
+        out["text"] = value["text"]
+    if value.get("hatch") is True:
+        out["hatch"] = True
+    if value.get("watch") in ("low", "high"):
+        out["watch"] = value["watch"]
+    out["lines"] = [[str(n), str(v)] for n, v in value.get("lines") or ()][:8]
+    return out
 
 
 def _clean_badges(badges: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -551,6 +592,7 @@ def _clean_legend(legend: Mapping[str, Any] | None) -> dict[str, Any] | None:
                 if isinstance(entry.get("fill"), str) and _HEX.match(entry["fill"])
                 else {}
             ),
+            **({"hatch": True} if entry.get("hatch") is True else {}),
         }
         for entry in legend.get("entries") or ()
         if isinstance(entry, Mapping)
@@ -717,6 +759,7 @@ def render_space_layout_viewer(
     on_focus_hidden: Callable[[str, bool], None] | None = None,
     print_scenario: str | None = None,
     print_assumption: bool = False,
+    live: Mapping[str, Any] | None = None,
     on_print_note: Callable[[Mapping[str, Any]], None] | None = None,
 ) -> None:
     """층 상세 **뷰어**. 편집기와 같은 도면을 보기 전용으로 그린다 — 편집 도구가 없고, 끌기는
@@ -756,6 +799,10 @@ def render_space_layout_viewer(
     모든 호기의 지연·보관 면을 칠하지 않는다(결정 D12). 둘 다 epoch 밖이고 끈 동안에는 키가
     없다(payload 그대로).
 
+    「설비 상태」 · 「효율 차이」 를 켠 동안에는 `live`(``{"kind", "mark", "notes"}`` — 표지 낱말과
+    범례 · 인쇄 제목 칸의 짧은 줄)를 싣고, 어두운 화면이면 인쇄 색표에 그 면 · 글자색을 얹는다
+    (`print_live_colors`). 이것도 epoch 밖이고 끈 동안에는 키가 없다.
+
     `legend` 는 왼쪽 칸 범례(`_clean_legend`), `pending_save` 는 위 「저장 안 한 배치」 상자가 선
     회차다 — 스크롤 고정 중에는 그 상자가 화면 밖이라 편집기가 한 줄로 알린다. 둘 다 epoch
     밖이다.
@@ -789,6 +836,11 @@ def render_space_layout_viewer(
         layer_fields["shortBadges"] = _clean_badges(badges)
     if isinstance(as_of_pinned, str) and as_of_pinned:
         layer_fields["asOfPinned"] = as_of_pinned
+    printed = _print_payload(floor, print_scenario, print_assumption)
+    if live is not None:
+        layer_fields["live"] = dict(live)
+        fills, inks = print_live_colors()
+        printed |= {"recolor": {**printed["recolor"], **fills}, "inks": inks}
     _EDITOR(
         key=key,
         data={
@@ -820,7 +872,7 @@ def render_space_layout_viewer(
             **layer_fields,
             **({"arrivalDates": True} if arrival_dates else {}),
             **_clean_focus(focus),
-            "print": _print_payload(floor, print_scenario, print_assumption),
+            "print": printed,
         },
         on_apply_change=lambda: None,
         on_asOf_change=partial(_dispatch_as_of, key, on_as_of),
@@ -1007,6 +1059,7 @@ def render_fab_layout_viewer(
     canvas: CanvasSize,
     marks: Sequence[FabLayoutMark],
     link_stats: Mapping[str, Mapping[str, str | None]],
+    live: Mapping[str, Any] | None = None,
     summary: str,
     on_open: Callable[[FloorKey, bool], None],
     as_of: date,
@@ -1034,7 +1087,9 @@ def render_fab_layout_viewer(
 
     도구 줄 제목 오른쪽 「설비 찾기」 칸의 후보는 `find`(설비명 → 층, epoch 밖 —
     `_find_payload`)이고, 고르면 `on_find(설비명, discard)` 가 콜백에서 돈다(`discard` 는 블록
-    열기와 같은 확인 창의 답)."""
+    열기와 같은 확인 창의 답).
+
+    `live` 는 층 뷰어와 같은 칸이다(표지 — 켠 동안만 싣는다)."""
     _EDITOR(
         key=key,
         data={
@@ -1048,6 +1103,7 @@ def render_fab_layout_viewer(
             "items": [],
             "marks": [mark.editor_payload() for mark in marks],
             "linkStats": {label: dict(stats) for label, stats in link_stats.items()},
+            **({"live": dict(live)} if live is not None else {}),
             "canvas": {"width": canvas[0], "height": canvas[1]},
             "canvasLimits": {"min": MIN_CANVAS_EXTENT, "max": MAX_CANVAS_EXTENT},
             "decimals": CANVAS_DECIMALS,

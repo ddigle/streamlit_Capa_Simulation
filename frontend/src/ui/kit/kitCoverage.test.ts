@@ -324,7 +324,8 @@ const SMALL: Record<string, Small> = {
       'screens/process_capa_detail/ConditionCard.tsx ProductFilter': 'pcd',
       'screens/required_shortening/parts.tsx ChipView': 'shk',
       'screens/scenario_management/ListGrid.tsx ListGrid': 'smg',
-      'space3d/DataPanel.tsx DataPanel': 'map3d · map3d',
+      // 3D 데이터 창 — 단계 · 테 칩과 덧표시 칩(테 없는 표지 — `data-mark`).
+      'space3d/DataPanel.tsx DataPanel': 'map3d · map3d · map3dMark',
       'ui/ValueBand.tsx ValueBand': 'band',
       'ui/controls.tsx MultiSelect': 'st',
     },
