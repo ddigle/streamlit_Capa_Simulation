@@ -32,10 +32,14 @@ const out = {}
 const run = {
   settings: () => PRINT_SETTINGS,
   choice: (raw) => printChoice(raw),
-  paperMinPt: (id) => printPaperMinPt(id),
-  orient: ([view, paper, margin, band]) => printOrient(view, printPaper(paper), margin, band),
+  minPt: (value) => printMinPt(value),
+  orient: ([view, paper, margin, pages, band]) => printOrient(
+    view, printPaper(paper), margin, pages, () => ({ height: band }),
+  ),
+  pickAt: ([room, name, minPt, mpu, prefix]) => printLabelPick(
+    room, printLabelTries(name, prefix, em), printFloors(minPt), mpu, em,
+  ),
   sheets: ([paper, margin]) => printSheets(printPaper(paper), margin),
-  fit: ([view, sheet, margin, band]) => printFitMpu(view, sheet, margin, band),
   split: (name) => printSplitTwo(name, em),
   prefix: (names) => printCommonPrefix(names),
   objects: (units) => printObjects(units),
@@ -55,7 +59,7 @@ const run = {
   bundleLooks: () => PRINT_BUNDLE_LOOKS,
   bundleLook: (mods) => printBundleLook(mods),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
-  splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
+  splitAt: ([view, pages, sheet, margin, band]) => printSplit(view, pages, sheet, margin, band),
   planBand: (body) => {
     const plan = printPlan({ ...body, em })
     const cellsOf = (page) => (body.title
@@ -120,7 +124,10 @@ def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
         "units": units,
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A3", "minPt": 7, "margin": 5, "scope": "floor", **settings},
+        "settings": {
+            **{"paper": "A3", "pages": 1, "minPt": 7, "margin": 5, "scope": "floor"},
+            **settings,
+        },
         "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
     }
     plan: dict[str, Any] = _run({"plan": [body]})["plan"][0]
@@ -130,28 +137,26 @@ def _plan(units: list[dict[str, Any]], **settings: Any) -> dict[str, Any]:
 # ------------------------------------------------------------------------------- 기본값 표
 
 
-def test_the_first_cut_defaults_are_the_board_recommendations_in_one_table() -> None:
-    """기본값(결정 보드 답 · 인쇄 물음 보드 답)은 표 한 곳에 있다. 바꾸면 이 시험도 바뀐다. 최소
-    글자 기본은 용지마다다 — A4 6pt · A3 7pt(2026-12-01 보드 답 B2), 칸이 없는 더 큰 용지는 7pt.
-    영역 이름표는 늘 8pt(인쇄 물음 보드 답 P3) — 고를 최소 글자 어느 것보다 작지 않다. 용지의
-    짧은 변에 늘 비우는 자리는 A4 10mm(2026-12-15 요청 「A4용지 기준 하단 1cm만큼」) · A3 같은 비율
-    14mm 다.
-    「다른 안」 임시 칸은 답을 받아 걷었다."""
+def test_the_defaults_and_the_choices_are_one_table() -> None:
+    """기본값 · 고를 값은 표 한 곳에 있다. 바꾸면 이 시험도 바뀐다. 장수는 사람이 고르고 기본 한
+    장이며, 최소 글자는 3 ~ 20pt 정수 칸이고 비우면 8pt 부터 3pt 까지 내려가는 자동이다. 영역
+    이름표는 늘 8pt(인쇄 물음 보드 답 P3). 용지의 짧은 변에 늘 비우는 자리는 A4 10mm(2026-12-15 요청
+    「A4용지 기준 하단 1cm만큼」) · A3 같은 비율 14mm 다. 용지마다 다른 최소 글자는 없다."""
     settings = _run({"settings": [None]})["settings"][0]
     assert [paper["id"] for paper in settings["papers"]] == ["A4", "A3"]
-    assert [paper["minPt"] for paper in settings["papers"]] == [6, 7]
+    assert [sorted(paper) for paper in settings["papers"]] == [["h", "id", "stamp", "w"]] * 2
     assert [paper["stamp"] for paper in settings["papers"]] == [10, 14]
     assert settings["paper"] == "A4"
-    assert settings["minPts"] == [6, 7, 8]
-    assert settings["minPt"] == 7
+    assert settings["pageCounts"] == [1, 2, 4, 6, 9]
+    assert settings["pages"] == 1
+    assert settings["minPtRange"] == [3, 20]
+    assert settings["autoPts"] == [8, 7, 6, 5, 4, 3]
     assert settings["margins"] == [5, 0]
     assert settings["margin"] == 5
     assert settings["scopes"] == ["floor", "pick"]
     assert settings["scope"] == "floor"
-    assert settings["maxSheets"] >= 2
-    assert settings["zonePt"] == 8 and settings["zonePt"] >= max(settings["minPts"])
+    assert settings["zonePt"] == 8 and settings["zonePt"] >= max(settings["autoPts"])
     assert settings["missingMax"] == 3
-    assert "안" not in settings and "PRINT_SETTINGS.안" not in PRINT_JS
 
 
 def test_stored_choices_outside_the_table_fall_back_to_the_defaults() -> None:
@@ -159,49 +164,42 @@ def test_stored_choices_outside_the_table_fall_back_to_the_defaults() -> None:
         {
             "choice": [
                 None,
-                {"paper": "A0", "minPt": 5, "margin": 3, "scope": "fab"},
-                {"paper": "A3", "minPt": 8, "margin": 0, "scope": "pick"},
+                {"paper": "A0", "pages": 3, "minPt": "작게", "margin": 3, "scope": "fab"},
+                {"paper": "A3", "pages": 6, "minPt": 12, "margin": 0, "scope": "pick"},
                 "junk",
-                {"paper": "A3"},
-                {"paper": "A4", "minPt": 7},
+                {"pages": 2, "minPt": None},
+                {"pages": 2, "minPt": True},
+                {"pages": "4", "minPt": [5]},
             ]
         }
     )["choice"]
-    default = {"paper": "A4", "minPt": 6, "margin": 5, "scope": "floor"}
+    default = {"paper": "A4", "pages": 1, "minPt": None, "margin": 5, "scope": "floor"}
     assert out[0] == default
     assert out[1] == default
-    assert out[2] == {"paper": "A3", "minPt": 8, "margin": 0, "scope": "pick"}
+    assert out[2] == {"paper": "A3", "pages": 6, "minPt": 12, "margin": 0, "scope": "pick"}
     assert out[3] == default
-    # 최소 글자가 없거나 망가지면 그 용지 값, 고른 값이 있으면 그대로(용지를 고를 때 편집기가 용지
-    # 값으로 되돌린다 — `test_space_layout_print`).
-    assert out[4] == {"paper": "A3", "minPt": 7, "margin": 5, "scope": "floor"}
-    assert out[5] == {"paper": "A4", "minPt": 7, "margin": 5, "scope": "floor"}
+    assert out[4] == out[5] == {**default, "pages": 2}
+    assert out[6] == default
 
 
-def test_the_minimum_letter_follows_the_paper_and_bigger_papers_keep_seven() -> None:
-    """용지별 최소 글자(B2 — A4 6pt · A3 과 더 큰 용지 7pt). 용지 칸에 값이 없는 용지(A2 를 더한
-    판)는 표의 `minPt` 7 이고, 짜기는 지킨 최소 글자를 돌려준다(요소 이름표 · 알림이 같은 값을
-    쓴다)."""
-    out = _run({"paperMinPt": ["A4", "A3", "B5"]})["paperMinPt"]
-    assert out == [6, 7, 6]
-    bigger = PRINT_JS.replace(
-        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, stamp: 14 }),\n",
-        "    Object.freeze({ id: 'A3', w: 297, h: 420, minPt: 7, stamp: 14 }),\n"
-        "    Object.freeze({ id: 'A2', w: 420, h: 594 }),\n",
-    )
-    assert bigger != PRINT_JS
-    wider: list[int] = run_js_json(
-        _RUNNER % bigger,
-        what="레이아웃 인쇄 셈(A2 더한 판)",
-        stdin=json.dumps({"paperMinPt": ["A2"]}),
-    )["paperMinPt"]
-    assert wider == [7]
-    units = _grid_units(4, 3)
-    plans = [_plan(units, paper=paper, minPt=None) for paper in ("A4", "A3")] + [
-        _plan(units, paper="A4", minPt=8)
+def test_the_old_stored_shape_keeps_everything_but_the_minimum_letter() -> None:
+    """장수 칸이 없는 옛 꼴은 용지 · 여백 · 범위를 살리고 최소 글자만 버린다(자동) — 그 값은 고르지
+    않아도 늘 적히던 용지 기본값이라, 살리면 한 장에 이름이 무더기로 빠진다. 장수가 있는 꼴의 최소
+    글자는 그대로다."""
+    old = [
+        {"paper": "A4", "minPt": 6, "margin": 5, "scope": "floor"},
+        {"paper": "A3", "minPt": 7, "margin": 0, "scope": "pick"},
     ]
-    assert [plan["minPt"] for plan in plans] == [6, 7, 8]
-    assert all(label["pt"] >= plan["minPt"] for plan in plans for label in plan["units"])
+    out = _run({"choice": [*old, {**old[0], "pages": 1}]})["choice"]
+    assert out[:2] == [{**value, "pages": 1, "minPt": None} for value in old]
+    assert out[2]["minPt"] == 6
+
+
+def test_the_typed_minimum_letter_is_a_whole_number_inside_its_range() -> None:
+    """「최소 글자」 칸 — 빈 칸 · 수가 아닌 값은 자동(null), 소수는 반올림, 범위 밖은 끝 값이다."""
+    typed = ["", "  ", None, "abc", False, "3", "20", 12, "4.6", "2", "0", "-5", "21", "1e9"]
+    out = _run({"minPt": typed})["minPt"]
+    assert out == [None, None, None, None, None, 3, 20, 12, 5, 3, 3, 3, 20, 20]
 
 
 # ------------------------------------------------------------------------------- 용지 · 1칸
@@ -215,33 +213,42 @@ def test_the_orientation_follows_the_drawing_shape() -> None:
     out = _run(
         {
             "orient": [
-                [wide, "A3", 5, 14],
-                [tall, "A3", 5, 14],
-                [wide, "A4", 0, 14],
-                [square, "A3", 0, 0],
-                [even, "A3", 0, 0],
+                [wide, "A3", 5, 1, 14],
+                [tall, "A3", 5, 1, 14],
+                [wide, "A4", 0, 1, 14],
+                [square, "A3", 0, 1, 0],
+                [even, "A3", 0, 1, 0],
+                [wide, "A4", 5, 2, 14],
+                [wide, "A4", 5, 4, 14],
             ]
         }
     )["orient"]
-    assert out[0] == {
+    assert out[0]["sheet"] == {
         **{"w": 420, "h": 297, "landscape": True, "id": "A3"},
         **{"left": 14, "right": 14, "foot": 5},
     }
-    assert out[1] == {
+    assert out[1]["sheet"] == {
         **{"w": 297, "h": 420, "landscape": False, "id": "A3"},
         **{"left": 5, "right": 5, "foot": 14},
     }
-    assert out[2]["landscape"] is True
+    assert out[2]["sheet"]["landscape"] is True
     # 두 방향의 1칸이 같으면 넓적한(정사각 포함) 범위는 가로다.
-    assert out[3]["landscape"] is True
-    assert out[4]["landscape"] is True
+    assert out[3]["sheet"]["landscape"] is True
+    assert out[4]["sheet"]["landscape"] is True
+    # 방향은 장수도 본다 — 넓적한 범위라도 두 장이면 세로 쪽을 옆으로 잇는 편이 크고, 넉 장이면 다시
+    # 가로다.
+    assert [
+        (pick["sheet"]["landscape"], pick["split"]["cols"], pick["split"]["rows"])
+        for pick in out[5:]
+    ] == [(False, 2, 1), (True, 2, 2)]
 
 
 def test_one_cell_in_mm_fills_one_direction_inside_the_margin_and_the_title_strip() -> None:
     view = {"x": 0, "top": 0, "w": 160, "h": 100}
     a3 = {"w": 420, "h": 297, "left": 14, "right": 14, "foot": 5}
     a4 = {"w": 210, "h": 297, "left": 5, "right": 5, "foot": 10}
-    out = _run({"fit": [[view, a3, 5, 14], [view, a4, 5, 14], [view, a3, 5, 100]]})["fit"]
+    cuts = _run({"splitAt": [[view, 1, a3, 5, 14], [view, 1, a4, 5, 14], [view, 1, a3, 5, 100]]})
+    out = [cut["mpu"] for cut in cuts["splitAt"]]
     assert abs(out[0] - min((420 - 28) / 160, (297 - 5 - 5 - 14) / 100)) < 1e-9
     assert abs(out[1] - min(200 / 160, (297 - 5 - 10 - 14) / 100)) < 1e-9
     assert abs(out[2] - (297 - 5 - 5 - 100) / 100) < 1e-9
@@ -297,7 +304,7 @@ def test_the_common_prefix_ends_at_a_separator_and_needs_most_names() -> None:
     assert out[3] == ""
 
 
-# ------------------------------------------------------------------------------- 한 장 · 여러 장
+# ------------------------------------------------------------------------------- 장수 · 최소 글자
 
 
 def test_a3_fits_the_whole_floor_on_one_sheet_with_two_line_names() -> None:
@@ -325,11 +332,10 @@ def test_a4_drops_the_common_prefix_before_splitting_into_sheets() -> None:
     assert all(not line.startswith("DEMO-") for label in plan["units"] for line in label["lines"])
 
 
-def test_without_a_prefix_a4_splits_into_the_fewest_sheets_that_keep_every_name() -> None:
+def test_two_sheets_overlap_for_joining_and_cover_the_whole_floor() -> None:
     tags = ("LGR-", "PBD-", "MNT-", "DCC-", "WBD-")
-    plan = _plan(_grid_units(20, 16, prefix="", tags=tags), paper="A4", minPt=8)
-    # 넓적한 범위라도 세로 용지 두 장(1칸 약 2.44mm)이 가로 용지 넉 장보다 적다 — 나누기는 두 방향을
-    # 모두 본다.
+    plan = _plan(_grid_units(20, 16, prefix="", tags=tags), paper="A4", pages=2, minPt=8)
+    # 넓적한 범위라도 세로 용지를 옆으로 이은 두 장이 1칸이 크다 — 나누기는 두 방향을 모두 본다.
     assert (plan["cols"], plan["rows"]) == (2, 1)
     assert plan["sheet"]["landscape"] is False
     assert len(plan["pages"]) == 2
@@ -344,14 +350,101 @@ def test_without_a_prefix_a4_splits_into_the_fewest_sheets_that_keep_every_name(
     assert overlap_mm >= 10 - 1e-6
 
 
-def test_the_split_takes_the_fewest_sheets_that_reach_the_need() -> None:
-    """한 변 200mm 용지에 100 × 100칸(여백 · 제목 칸 0, 겹침 10mm) — 쪽 수 상한 안에서 need 에
-    닿는 가장 적은 쪽, 아무것도 못 닿으면 1칸이 가장 큰 나눔."""
-    view = {"x": 0, "top": 0, "w": 100, "h": 100}
+def test_the_split_makes_exactly_the_chosen_sheets_at_the_biggest_scale() -> None:
+    """한 변 200mm 용지에 여백 · 제목 칸 0, 겹침 10mm — 고른 장수가 되는 나눔 가운데 1칸이 가장 큰
+    것이다(같으면 위아래로 나눈 쪽). 네모난 범위와 옆으로 긴 범위(400 × 100칸)."""
     sheet = {"w": 200, "h": 200, "left": 0, "right": 0, "foot": 0}
-    out = _run({"splitAt": [[view, need, sheet, 0, 0] for need in (1.5, 3.0, 4.0, 6.0)]})["splitAt"]
-    picked = [(cut["cols"], cut["rows"], round(cut["mpu"], 6)) for cut in out]
-    assert picked == [(1, 1, 2.0), (2, 2, 3.9), (3, 3, 5.8), (3, 3, 5.8)]
+    square, long = ({"x": 0, "top": 0, "w": w, "h": 100} for w in (100, 400))
+    counts = (1, 2, 4, 6, 9)
+    out = _run({"splitAt": [[view, n, sheet, 0, 0] for view in (square, long) for n in counts]})[
+        "splitAt"
+    ]
+    picked = [(cut["cols"], cut["rows"], round(cut["mpu"], 4)) for cut in out]
+    assert picked[:5] == [(1, 1, 2.0), (1, 2, 2.0), (2, 2, 3.9), (2, 3, 3.9), (3, 3, 5.8)]
+    assert picked[5:] == [(1, 1, 0.5), (2, 1, 0.975), (4, 1, 1.925), (6, 1, 2.0), (9, 1, 2.0)]
+
+
+@pytest.mark.parametrize("paper", ["A4", "A3"])
+def test_the_person_picks_the_sheets_and_the_letters_never_change_them(paper: str) -> None:
+    """장수는 사람이 고른 그대로다(사내 요청 「기본 한장 · 매수 고르기」) — 장수가 늘면 1칸이
+    커지고, 최소 글자는 무엇을 적어도 장수 · 1칸 · 나눔을 바꾸지 않는다. 비우면 어느 장수에서도
+    이름이 빠지지 않는다."""
+    floor = _c2_floor()
+    letters = [None, 3, 8, 12, 20]
+    scales = []
+    for count in (1, 2, 4, 6, 9):
+        plans = _run(
+            {
+                "plan": [
+                    {**floor, "settings": {"paper": paper, "pages": count, "minPt": letter}}
+                    for letter in letters
+                ]
+            }
+        )["plan"]
+        assert {len(plan["pages"]) for plan in plans} == {count}
+        assert len({(plan["mpu"], plan["cols"], plan["rows"]) for plan in plans}) == 1
+        assert plans[0]["hidden"] == [] and plans[0]["missing"] is None
+        assert plans[0]["leastPt"] == min(label["pt"] for label in plans[0]["units"]) >= 3
+        scales.append(plans[0]["mpu"])
+    assert scales == sorted(scales) and len(set(scales)) == 5
+
+
+def test_an_empty_minimum_gives_every_name_the_biggest_letter_it_can_hold() -> None:
+    """비운 최소 글자(자동)는 이름마다 8pt 문턱부터 3pt 까지 내려간다 — 작은 상자 하나가 다른 이름의
+    글자를 줄이지 않는다. 한 문턱 안에서는 한 줄 → 두 줄 → 앞글자 뗌 차례다. 짜기가 지킨 문턱(요소
+    이름표 · 알림이 쓰는 `minPt`)은 3 이다."""
+    units = _grid_units(20, 16)
+    tiny = {**units[0], "id": "tiny", "name": "DEMO-LGR-999", "x": 154, "top": 92, "w": 3, "h": 2.2}
+    alone = _plan(units, paper="A4", minPt=None)
+    beside = _plan([*units, tiny], paper="A4", minPt=None)
+    letters = {label["id"]: label["pt"] for label in beside["units"]}
+    assert 3 <= letters.pop("tiny") < 5 and beside["hidden"] == []
+    assert letters == {label["id"]: label["pt"] for label in alone["units"]}
+    assert min(letters.values()) >= 6
+    assert beside["leastPt"] < 5 <= alone["leastPt"]
+    assert beside["minPt"] == alone["minPt"] == 3
+    # 이름 자리 6 × 4칸에서 1칸 mm 을 줄여 간다 — 한 줄 8pt 가 되면 한 줄, 아니면 두 줄 8pt, 그다음
+    # 앞글자 뗀 꼴, 그래도 안 되면 한 문턱 아래로 내려가 다시 한 줄부터다.
+    room = {"w": 6, "h": 4}
+    tried = [[room, "DEMO-LGR-001", None, mpu, "DEMO-"] for mpu in (3.8, 2.3, 2.1, 1.65, 1.0, 0.5)]
+    picks = _run({"pickAt": tried})["pickAt"]
+    assert [(pick["kind"], pick["pt"]) if pick else None for pick in picks] == [
+        ("one", 8),
+        ("two", 8.5),
+        ("prefix", 8.5),
+        ("two", 6),
+        ("prefix", 4),
+        None,
+    ]
+
+
+def test_a_typed_minimum_keeps_every_letter_at_or_above_it_and_leaves_out_the_rest() -> None:
+    """적은 최소 글자보다 작게는 쓰지 않는다 — 고른 장수에 안 드는 이름은 빼고(장수는 그대로) 수와
+    이름을 제목 칸 · 알림으로 낸다. 같은 값이라도 장수를 늘리면 든다. 보통 글자 상한(9pt)보다 크게
+    적으면 그 크기로 쓴다."""
+    floor = _c2_floor()
+    asks = [(1, 4), (1, 8), (4, 8), (4, 10), (9, 12), (1, 20)]
+    plans = _run(
+        {
+            "plan": [
+                {**floor, "settings": {"paper": "A4", "pages": count, "minPt": letter}}
+                for count, letter in asks
+            ]
+        }
+    )["plan"]
+    names = len(plans[0]["units"])
+    assert [len(plan["pages"]) for plan in plans] == [count for count, _ in asks]
+    for (_, letter), plan in zip(asks, plans, strict=True):
+        assert plan["minPt"] == letter
+        assert all(label["pt"] >= letter for label in plan["units"])
+        assert len(plan["units"]) + len(plan["hidden"]) == names
+        assert (plan["missing"] or {"n": 0})["n"] == len(plan["hidden"])
+        # 기둥 이름도 그 글자 이상이고 영역 이름표는 늘 8pt 다.
+        assert {column["pt"] for column in plan["columns"]} == {max(7, letter)}
+        assert {zone["pt"] for zone in plan["zones"]} == {8}
+    assert [len(plan["hidden"]) for plan in plans] == [0, names, 0, 0, 0, names]
+    assert {label["pt"] for label in plans[4]["units"]} == {12}
+    assert plans[5]["leastPt"] is None
 
 
 def test_names_that_never_fit_are_counted_as_hidden_instead_of_dropped_silently() -> None:
@@ -371,8 +464,6 @@ def test_names_that_never_fit_are_counted_as_hidden_instead_of_dropped_silently(
     )
     plan = _plan(units, paper="A4")
     assert plan["hidden"] == ["tiny"]
-    # 닿을 수 없는 상자 하나가 층 전체를 상한 쪽 수로 만들지 않는다.
-    assert (plan["cols"], plan["rows"]) == (1, 1)
     assert len(plan["units"]) == 6
 
 
@@ -484,10 +575,9 @@ def test_the_box_around_the_modules_never_covers_another_unit() -> None:
                 assert _area(*rects) == 0
 
 
-def test_a_split_moduled_unit_does_not_add_pages_and_is_left_out_once() -> None:
-    """덩어리로 나뉜 모듈 설비는 쪽 수를 늘리지 않는다 — 좁은 모듈(1.5칸)이 떨어져 있어도 층 전체의
-    쪽 수 · 1칸은 그 설비가 없을 때와 같다. 어느 덩어리에도 이름이 들지 않으면 빠진 이름으로 한 번만
-    세고, 한 덩어리에라도 서면 빠진 것이 아니다."""
+def test_a_split_moduled_unit_is_left_out_once() -> None:
+    """덩어리로 나뉜 모듈 설비는 어느 덩어리에도 이름이 들지 않으면 빠진 이름으로 한 번만 세고, 한
+    덩어리에라도 서면 빠진 것이 아니다. 1칸 · 쪽은 그 설비가 없을 때와 같다."""
     floor = _c2_floor()
     others = [unit for unit in floor["units"] if unit["group"] != "DEMO-TCB-M02"]
     narrow = [
@@ -495,7 +585,7 @@ def test_a_split_moduled_unit_does_not_add_pages_and_is_left_out_once() -> None:
         for tail, x in [("A", 12.5), ("B", 26), ("C", 41)]
     ]
     wide = [narrow[0], {**narrow[1], "x": 124.4, "w": 6}]
-    body = {**floor, "settings": {"paper": "A4", "minPt": 6, "margin": 5}}
+    body = {**floor, "settings": {"paper": "A4", "pages": 2, "minPt": 6, "margin": 5}}
     alone, thin, mixed = _run(
         {"plan": [{**body, "units": [*others, *more]} for more in ([], narrow, wide)]}
     )["plan"]
@@ -513,7 +603,7 @@ def test_a_split_moduled_unit_prints_one_name_and_stays_out_of_other_ranges() ->
     floor = _c2_floor()
     guest = next(u for u in floor["units"] if u["id"] == "DEMO-TCB-049")
     guest.update({"x": 120.5, "top": 27.5, "w": 3, "h": 2})
-    body = {**floor, "settings": {"paper": "A3", "minPt": 6, "margin": 5}}
+    body = {**floor, "settings": {"paper": "A3", "pages": 4, "minPt": 6, "margin": 5}}
     plan = _run({"plan": [body]})["plan"][0]
     assert plan["hidden"] == [] and plan["missing"] is None
     m01 = [unit for unit in plan["merged"] if unit["name"] == "DEMO-TCB-M01"]
@@ -536,10 +626,10 @@ def test_a_split_moduled_unit_prints_one_name_and_stays_out_of_other_ranges() ->
     assert plan["merged"] == [] and [label["id"] for label in plan["units"]] == ["u1"]
 
 
-@pytest.mark.parametrize("min_pt", [6, 7, 8])
+@pytest.mark.parametrize("min_pt", [None, 6, 8])
 @pytest.mark.parametrize("view", [(160, 100), (40, 25), (16, 10)], ids=["층", "곁", "바짝"])
 def test_a_moduled_unit_is_written_like_a_plain_unit_at_every_scale(
-    view: tuple[int, int], min_pt: int
+    view: tuple[int, int], min_pt: int | None
 ) -> None:
     """모듈로 나뉜 설비의 이름은 배율 · 고른 최소 글자와 상관없이 같은 자리 · 같은 크기의 보통
     설비와 똑같이 선다(「폰트사이즈를 적용해」) — 이름 꼴 · 글자 크기 · 1칸 · 쪽이 모두 같다. 크게
@@ -554,7 +644,7 @@ def test_a_moduled_unit_is_written_like_a_plain_unit_at_every_scale(
         "view": {"x": 0, "top": 0, "w": view[0], "h": view[1]},
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A4", "minPt": min_pt, "scope": "pick"},
+        "settings": {"paper": "A4", "pages": 2, "minPt": min_pt, "scope": "pick"},
         "band": [],
     }
     single = _module("mA", "DEMO-PBD-001", 3, 2, 6, 4)
@@ -564,7 +654,7 @@ def test_a_moduled_unit_is_written_like_a_plain_unit_at_every_scale(
     assert split["hidden"] == [] and split["units"] == whole["units"]
     assert split["mpu"] == whole["mpu"] and split["pages"] == whole["pages"]
     first = split["units"][0]
-    assert "".join(first["lines"]).endswith("PBD-001") and first["pt"] >= min_pt
+    assert "".join(first["lines"]).endswith("PBD-001") and first["pt"] >= (min_pt or 8)
     (merged,) = split["merged"]
     assert merged["lead"] == "mA" and merged["ids"] == ["mA", "mB", "mC"]
     assert whole["merged"] == []
@@ -670,7 +760,7 @@ def _near_view(floor: dict[str, Any], key: str, paper: str, min_pt: int) -> dict
     return {
         **floor,
         "view": view,
-        "settings": {"paper": paper, "minPt": min_pt, "margin": 5, "scope": "pick"},
+        "settings": {"paper": paper, "pages": 1, "minPt": min_pt, "margin": 5, "scope": "pick"},
     }
 
 
@@ -689,9 +779,13 @@ def _badge_boxes(plan: dict[str, Any]) -> list[dict[str, float]]:
     "flagged", [(), ("047", "048", "081", "065", "067")], ids=["c2", "flagged"]
 )
 @pytest.mark.parametrize(
-    ("paper", "min_pt"), [("A3", 7), ("A4", 7), ("A4", 8)], ids=["A3-7pt", "A4-7pt", "A4-8pt"]
+    ("paper", "pages", "min_pt"),
+    [("A3", 1, 7), ("A4", 2, 7), ("A4", 4, 8), ("A4", 1, None)],
+    ids=["A3-7pt", "A4-2장-7pt", "A4-4장-8pt", "A4-자동"],
 )
-def test_zone_tags_cover_no_badge(paper: str, min_pt: int, flagged: tuple[str, ...]) -> None:
+def test_zone_tags_cover_no_badge(
+    paper: str, pages: int, min_pt: int | None, flagged: tuple[str, ...]
+) -> None:
     """영역 꼬리표(흰 불투명 — 표지 위에 그린다)는 「!」 · 운영 비가동 표지를 덮지 않는다 — 표지는
     상자 위 변에 반쯤 걸쳐 줄 사이 틈으로 나온다. 모듈 설비 둘레 줄의 곁 호기에 「!」 를 단 판도
     겹침 0 이다."""
@@ -699,7 +793,7 @@ def test_zone_tags_cover_no_badge(paper: str, min_pt: int, flagged: tuple[str, .
     for unit in floor["units"]:
         if unit["id"].removeprefix("DEMO-TCB-") in flagged:
             unit["flag"] = True
-    body = {**floor, "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+    body = {**floor, "settings": {"paper": paper, "pages": pages, "minPt": min_pt, "margin": 5}}
     plan = _run({"plan": [body]})["plan"][0]
     assert plan["hidden"] == []
     badges = _badge_boxes(plan)
@@ -711,16 +805,19 @@ def test_zone_tags_cover_no_badge(paper: str, min_pt: int, flagged: tuple[str, .
 
 
 @pytest.mark.parametrize(
-    ("paper", "min_pt"),
-    [("A3", 7), ("A4", 7), ("A4", 8), ("A4", 6)],
-    ids=["A3-7pt", "A4-7pt", "A4-8pt", "A4-6pt"],
+    ("paper", "pages", "min_pt"),
+    [("A3", 1, 7), ("A4", 2, 7), ("A4", 4, 8), ("A4", 2, 6), ("A4", 1, None)],
+    ids=["A3-7pt", "A4-2장-7pt", "A4-4장-8pt", "A4-2장-6pt", "A4-자동"],
 )
-def test_zone_tags_cover_no_unit_name_and_stay_at_eight_points(paper: str, min_pt: int) -> None:
+def test_zone_tags_cover_no_unit_name_and_stay_at_eight_points(
+    paper: str, pages: int, min_pt: int | None
+) -> None:
     """영역 꼬리표는 설비명 상자와 겹치지 않는 자리(영역 테 위 · 빈 모서리)에 선다 — 사본 앱 PDF
     에서 꼬리표가 영역 첫 설비명 윗줄을 덮던 판들(7pt 12 ~ 27%, 6pt 24 ~ 34%). 글자는 최소 글자 ·
     설비명 크기와 상관없이 늘 8pt 다(인쇄 물음 보드 답 P3 (나)) — 6pt 판에서도 자리 비키기로
     설비명을 덮지 않는다. 꼬리표는 찍을 범위 안이고 기둥 이름과도 겹치지 않는다."""
-    body = {**_c2_floor(), "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+    settings = {"paper": paper, "pages": pages, "minPt": min_pt, "margin": 5}
+    body = {**_c2_floor(), "settings": settings}
     plan = _run({"plan": [body]})["plan"][0]
     assert plan["hidden"] == []
     names = _name_boxes(plan)
@@ -823,7 +920,7 @@ def test_a_zone_tag_steps_off_a_column_body_and_its_label() -> None:
         "view": {"x": 0, "top": 0, "w": 100, "h": 60},
         "units": [far],
         "zones": [zone],
-        "settings": {"paper": "A4", "minPt": 6, "margin": 5},
+        "settings": {"paper": "A4", "pages": 1, "minPt": 6, "margin": 5},
         "band": [],
     }
     alone, beside = _run({"plan": [{**body, "columns": []}, {**body, "columns": [column]}]})["plan"]
@@ -894,7 +991,7 @@ def test_column_and_zone_labels_come_from_the_material_not_from_the_screen() -> 
                 "align": "right",
             }
         ],
-        "settings": {"paper": "A4", "minPt": 8},
+        "settings": {"paper": "A4", "pages": 1, "minPt": 8},
         "band": [],
     }
     plan = _run({"plan": [body]})["plan"][0]
@@ -952,10 +1049,10 @@ def test_the_label_tries_go_one_line_then_two_lines_then_drop_the_prefix() -> No
     assert [t["kind"] for t in out[2]] == ["one", "two"]
 
 
-def test_a_flagged_unit_weighs_its_badge_when_choosing_the_sheets() -> None:
-    """「!」 · 운영 비가동 표지 자리(이름을 그만큼 내림)도 쪽 수를 정할 때 함께 본다 — 납작한 상자의
-    표지 단 호기는 표지 몫 때문에 한 장에 안 들어가면 여러 장으로 가고, 빠지지 않는다. 같은 상자에
-    표지가 없으면 한 장이다."""
+def test_a_flagged_unit_gives_its_badge_room_before_the_letter() -> None:
+    """「!」 · 운영 비가동 표지 자리(이름을 그만큼 내림)는 글자 크기를 정할 때 뺀다 — 납작한 상자의
+    표지 단 호기는 비운 최소 글자면 작은 글자로 서고, 그보다 크게 적으면 한 장에서는 빠지고 장수를
+    늘리면 선다."""
     unit = {
         "id": "u1",
         "name": "LGR-01",
@@ -967,12 +1064,14 @@ def test_a_flagged_unit_weighs_its_badge_when_choosing_the_sheets() -> None:
         "flag": True,
         "offline": False,
     }
-    flagged = _plan([unit], paper="A4", minPt=7)
-    plain = _plan([{**unit, "flag": False}], paper="A4", minPt=7)
-    assert flagged["hidden"] == [] and plain["hidden"] == []
-    assert flagged["cols"] * flagged["rows"] > 1
-    assert (plain["cols"], plain["rows"]) == (1, 1)
-    assert flagged["units"][0]["pt"] >= 7
+    plain, small, left_out, wide = (
+        _plan([{**unit, "flag": flag}], paper="A4", pages=pages, minPt=letter)
+        for flag, pages, letter in [(False, 1, 7), (True, 1, None), (True, 1, 7), (True, 4, 7)]
+    )
+    assert plain["units"][0]["pt"] >= 7
+    assert 3 <= small["units"][0]["pt"] < 7
+    assert left_out["hidden"] == ["u1"] and len(left_out["pages"]) == 1
+    assert wide["hidden"] == [] and wide["units"][0]["pt"] >= 7
 
 
 def _em(text: str, weight: int) -> float:
@@ -1023,7 +1122,7 @@ def test_sidestepping_cuts_column_overlaps_on_a_column_grid() -> None:
         "units": _grid_units(20, 16),
         "columns": _column_grid(10, 16, 10.0),
         "zones": [],
-        "settings": {"paper": "A3", "minPt": 7},
+        "settings": {"paper": "A3", "pages": 1, "minPt": 7},
         "band": [],
     }
     plan = _run({"plan": [body]})["plan"][0]
@@ -1178,9 +1277,7 @@ def test_the_pick_range_is_the_screen_pick_view_cut_to_the_canvas() -> None:
 def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> None:
     """「고른 곳」 범위 끝에 걸린 곁 호기는 범위 안 몫에 이름을 쓴다(범위 밖은 자름) — 가운데가 범위
     밖이어도 이름이 잘리지 않는다. 범위 안 몫에 최소 글자로 안 드는 호기는 쓰지 않고 `cut` 으로만
-    남긴다(범위가 자른 것이라 빠진 설비명 수 `hidden` 에 넣지 않는다). 쪽 수는 범위 안에 온전히
-    든 호기로 정한다 — 범위 끝에 걸린 작은 곁 호기(`tiny`, 0.5칸)는 온 상자로 재면 2장이 필요하지만
-    쪽 수를 늘리지 않는다."""
+    남긴다(범위가 자른 것이라 빠진 설비명 수 `hidden` 에 넣지 않는다)."""
 
     def unit(uid: str, name: str, x: float, top: float) -> dict[str, Any]:
         return {
@@ -1365,12 +1462,12 @@ _LEGEND = [
 ]
 
 
+@pytest.mark.parametrize("pages", [2, 4, 9])
 @pytest.mark.parametrize(
-    ("view", "min_pt"),
-    [({"x": 0, "top": 0, "w": 160, "h": 100}, 8), ({"x": 0, "top": 0, "w": 100, "h": 160}, 7)],
+    "view", [{"x": 0, "top": 0, "w": 160, "h": 100}, {"x": 0, "top": 0, "w": 100, "h": 160}]
 )
 def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
-    view: dict[str, float], min_pt: int
+    view: dict[str, float], pages: int
 ) -> None:
     """여러 장이면 제목 칸 오른쪽 끝에 작은 지도가 선다 — 띠 높이는 그 몫을 뺀 폭(그리고 최종 용지
     방향의 폭)으로 잰다. 쪽마다 놓은 글 · 견본 · 지도가 모두 띠 안에 들고 글은 지도 왼쪽까지다."""
@@ -1395,12 +1492,12 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
         "units": units,
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A4", "minPt": min_pt},
+        "settings": {"paper": "A4", "pages": pages},
         "band": band,
     }
     out = _run({"planBand": [body]})["planBand"][0]
     plan = out["plan"]
-    assert len(plan["pages"]) > 1
+    assert len(plan["pages"]) == pages
     strip = plan["band"]
     assert strip["mini"] is not None
     room = plan["sheet"]["h"] - plan["sheet"]["foot"] - strip["top"]
@@ -1425,9 +1522,8 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
 
 def test_the_title_material_is_measured_before_the_values_are_known() -> None:
     """짜기에 제목 칸 재료(`title` — 낱말 · 범례 · 값)를 주면 1칸 · 쪽 · 앞글자 자리를 가장 넓은
-    값(1칸 `00.00` · 상한 쪽 수 · 이 층의 공통 앞글자)으로 재어 띠를 잡는다 — 쪽마다 실제 값을 끼운
-    칸이 모두 띠 안에 든다. 표본: 납작한 상자 하나가 여러 장을 부르고 그 상자가 한글 앞글자를
-    떼는 층."""
+    값(1칸 `00.00` · 끝 쪽 · 이 층의 공통 앞글자)으로 재어 띠를 잡는다 — 쪽마다 실제 값을 끼운
+    칸이 모두 띠 안에 든다. 표본: 두 장으로 나눈 층에서 납작한 상자 하나가 한글 앞글자를 뗀다."""
     words = {
         "title": "C1 2F 레이아웃",
         "asOf": "기준일 {date}",
@@ -1459,7 +1555,7 @@ def test_the_title_material_is_measured_before_the_values_are_known() -> None:
         "units": units,
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A4", "minPt": 7},
+        "settings": {"paper": "A4", "pages": 2, "minPt": 7},
         "title": {
             "words": words,
             "entries": entries,
@@ -1468,7 +1564,7 @@ def test_the_title_material_is_measured_before_the_values_are_known() -> None:
     }
     out = _run({"planBand": [body]})["planBand"][0]
     plan = out["plan"]
-    assert len(plan["pages"]) > 1 and plan["prefix"] == "공정가나다-"
+    assert len(plan["pages"]) == 2 and plan["prefix"] == "공정가나다-"
     for k, page in enumerate(out["pages"]):
         texts = [item["text"] for item in page["items"]]
         assert f"{k + 1}/{len(plan['pages'])}쪽" in texts
@@ -1612,19 +1708,20 @@ def test_the_sheet_follows_the_printed_page_instead_of_a_length_in_mm() -> None:
 @pytest.mark.parametrize(("paper", "stamp"), [("A4", 10), ("A3", 14)])
 @pytest.mark.parametrize("margin", [5, 0])
 @pytest.mark.parametrize(
-    ("view", "sheets"),
+    ("view", "pages", "sheets"),
     [
-        ((160, 100), "한 장"),
-        ((70, 100), "한 장"),
-        ((420, 120), "옆으로"),
-        ((200, 300), "위아래로"),
+        ((160, 100), 1, "한 장"),
+        ((70, 100), 1, "한 장"),
+        ((420, 120), 2, "옆으로"),
+        ((200, 300), 2, "위아래로"),
+        ((160, 100), 4, "두 방향"),
     ],
 )
 def test_drawing_and_title_strip_use_all_the_room_beside_the_short_edge_on_every_sheet(
-    view: tuple[int, int], sheets: str, margin: int, paper: str, stamp: int
+    view: tuple[int, int], pages: int, sheets: str, margin: int, paper: str, stamp: int
 ) -> None:
     """도면 · 제목 칸 자리(`printPlace`)는 쪽에 견준 %이고, 쪽마다 도면이 가로나 세로 한쪽을 여백
-    안에서 다 쓴다(한 장 · 옆으로 나눔 · 위아래로 나눔). 용지의 짧은 변(A4
+    안에서 다 쓴다(한 장 · 옆으로 나눔 · 위아래로 나눔 · 두 방향). 용지의 짧은 변(A4
     10mm · A3 14mm — 세로 쪽은 아래, 가로 쪽은 양옆)에는 여백을 「표기 자리만」(0)으로 골라도 도면도
     제목 칸도 들어가지 않는다 — 나머지 변은 고른 여백 그대로다."""
     body = {
@@ -1632,15 +1729,17 @@ def test_drawing_and_title_strip_use_all_the_room_beside_the_short_edge_on_every
         "units": _grid_units(8, 8, prefix="", tags=("LGR-", "WGR-", "PBD-")),
         "columns": [],
         "zones": [],
-        "settings": {"paper": paper, "minPt": 6 if paper == "A4" else 8, "margin": margin},
+        "settings": {"paper": paper, "pages": pages, "margin": margin},
         "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
     }
     (plan,) = _run({"plan": [body]})["plan"]
     assert (plan["cols"] > 1, plan["rows"] > 1) == {
         "한 장": (False, False),
         "옆으로": (True, False),
-        "위아래로": (plan["cols"] > 1, True),
+        "위아래로": (False, True),
+        "두 방향": (True, True),
     }[sheets]
+    assert len(plan["pages"]) == pages
     sheet = plan["sheet"]
     assert plan["margin"] == margin
     side, foot = (stamp, margin) if sheet["landscape"] else (margin, stamp)
@@ -1674,8 +1773,8 @@ def test_drawing_and_title_strip_use_all_the_room_beside_the_short_edge_on_every
 
 
 def _need(box_w: float, box_h: float, lines: list[str], pt: float) -> float:
-    """줄들이 pt 로 상자(칸) 안에 서려면 1칸이 몇 mm 여야 하나 — 순수 셈 `printNeedMpu`(표지 몫
-    없음)와 같은 꼴."""
+    """줄들이 pt 로 상자(칸) 안에 서려면 1칸이 몇 mm 여야 하나 — 순수 셈 `printLabelPt` 를 거꾸로 푼
+    꼴(표지 몫 없음)."""
     mm = 25.4 / 72
     wide = max(_em(line, 600) for line in lines)
     return max(wide * pt * mm / (box_w * 0.92), len(lines) * 1.18 * pt * mm / 0.86 / box_h)
@@ -1700,7 +1799,13 @@ def test_every_print_draws_each_moduled_unit_as_one_main_unit(
     body = (
         _near_view(floor, near, paper, min_pt)
         if near
-        else {**floor, "settings": {"paper": paper, "minPt": min_pt, "margin": 5}}
+        else {
+            **floor,
+            "settings": {
+                **{"paper": paper, "minPt": min_pt, "margin": 5},
+                "pages": 4 if paper == "A4" else 1,
+            },
+        }
     )
     plan = _run({"plan": [body]})["plan"][0]
     assert plan["hidden"] == [] and plan["missing"] is None
@@ -1736,9 +1841,9 @@ def test_every_print_draws_each_moduled_unit_as_one_main_unit(
         assert m01["y"] == pytest.approx(25.5 + reserve + (4 - reserve) / 2)
 
 
-def test_module_cells_do_not_set_the_page_count() -> None:
-    """쪽 수 · 1칸은 모듈로 나뉜 설비를 Main 설비 한 객체로 보고 정한다 — 모듈 칸이 좁아(0.5칸)
-    글자가 최소 글자로 들지 않는 설비 하나가 층 전체를 여러 장으로 늘리지 않는다."""
+def test_narrow_module_cells_still_print_one_main_name() -> None:
+    """이름 자리는 모듈 칸이 아니라 Main 설비 한 객체의 상자다 — 모듈 칸이 좁아(0.5칸) 그 칸에는
+    최소 글자가 들지 않아도 Main 설비명은 빠지지 않는다."""
     units = _grid_units(8, 6)
     mods = [
         {
@@ -1759,12 +1864,10 @@ def test_module_cells_do_not_set_the_page_count() -> None:
         "units": [*units, *mods],
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A4", "minPt": 8, "scope": "floor"},
+        "settings": {"paper": "A4", "pages": 1, "minPt": 8, "scope": "floor"},
         "band": [],
     }
     plan = _run({"plan": [body]})["plan"][0]
-    alone = _run({"plan": [{**body, "units": units}]})["plan"][0]
-    assert len(plan["pages"]) == len(alone["pages"]) == 1
     assert _need(0.5, 4, ["A"], 8) > plan["mpu"]
     assert [unit["name"] for unit in plan["merged"]] == ["DEMO-PBD-001"]
     assert plan["hidden"] == []
@@ -1772,7 +1875,7 @@ def test_module_cells_do_not_set_the_page_count() -> None:
 
 
 def test_a_merged_bundle_that_never_fits_is_one_left_out_main_name() -> None:
-    """한 객체로도 최소 글자에 들지 않는 설비(쪽 수 상한으로도)는 Main 설비명 하나로 빠진다 — 알림
+    """한 객체로도 최소 글자에 들지 않는 설비는 Main 설비명 하나로 빠진다 — 알림
     수 · 제목 칸 이름은 모듈 수가 아니라 Main 설비 하나다."""
     units = _grid_units(4, 3)
     mods = [
@@ -1824,7 +1927,7 @@ MIXED_LOOKS: dict[str, tuple[dict[str, list[str]], list[str]]] = {
 
 
 def _mixed_floor(looks: dict[str, list[str]]) -> dict[str, Any]:
-    """층 전체 A4 6pt — M02 모듈에 looks 를 달고 M01 은 모두 보통. M02 B 에는
+    """층 전체 A4 두 장 6pt — M02 모듈에 looks 를 달고 M01 은 모두 보통. M02 B 에는
     「!」 · 운영 비가동도 단다(표지 합치기는 상자 꼴과 따로다)."""
     floor = _c2_floor()
     for unit in floor["units"]:
@@ -1833,7 +1936,7 @@ def _mixed_floor(looks: dict[str, list[str]]) -> dict[str, Any]:
             tail = unit["id"].removeprefix("DEMO-TCB-M02")
             unit["looks"] = looks[tail]
             unit["flag"] = unit["offline"] = tail == "B"
-    return {**floor, "settings": {"paper": "A4", "minPt": 6, "margin": 5}}
+    return {**floor, "settings": {"paper": "A4", "pages": 2, "minPt": 6, "margin": 5}}
 
 
 def test_the_bundle_look_order_is_one_table_of_screen_state_classes() -> None:
@@ -1925,7 +2028,7 @@ def _missing_body(edges: int) -> dict[str, Any]:
         "units": units,
         "columns": [],
         "zones": [],
-        "settings": {"paper": "A4", "scope": "floor"},
+        "settings": {"paper": "A4", "pages": 1, "minPt": 6, "scope": "floor"},
         "title": {
             "words": words,
             "entries": entries,
@@ -1936,7 +2039,7 @@ def _missing_body(edges: int) -> dict[str, Any]:
 
 def test_a_left_out_name_is_written_in_the_title_strip_on_the_same_single_sheet() -> None:
     """빠진 설비명은 알림창만이 아니라 종이 제목 칸에도 적는다 — 「이름 빠짐 1 — DEMO-LGR-900」
-    (인쇄 물음 보드 답 P4 (다)). 쪽 수 · 1칸 · 띠 높이는 빠진 호기가 없을 때와 같다(1장 그대로 —
+    (인쇄 물음 보드 답 P4 (다)). 장수 · 1칸 · 띠 높이는 빠진 호기가 없을 때와 같다(1장 그대로 —
     띠의 남는 자리에 든다). 칸은 굵게, 띠 안에 든다."""
     without = _run({"planBand": [_missing_body(0)]})["planBand"][0]
     out = _run({"planBand": [_missing_body(1)]})["planBand"][0]
@@ -1959,7 +2062,7 @@ def test_a_left_out_name_is_written_in_the_title_strip_on_the_same_single_sheet(
 def test_many_left_out_names_list_the_first_three_and_count_the_rest() -> None:
     """빠진 설비명이 많으면 앞 세 개(`missingMax`)와 「외 n」 — 칸은 띠 안에 든다."""
     body = _missing_body(5)
-    body["settings"]["paper"] = "A3"
+    body["settings"].update({"paper": "A3", "minPt": 7})
     out = _run({"planBand": [body]})["planBand"][0]
     plan = out["plan"]
     assert plan["hidden"] == [f"edge{k}" for k in range(5)]
@@ -2026,7 +2129,7 @@ def test_the_missing_cell_fits_the_strip_with_fewer_names_or_one_more_line(
     칸을 넣어 띠를 다시 재 한 번 더 짠다 — 어느 쪽이든 칸은 띠 안에 들고 A3 한 장은 그대로다.
     표본: 범례 칸이 많고 설비 시나리오 글이 긴 A3 층 전체."""
     body = _missing_body(edges)
-    body["settings"]["paper"] = "A3"
+    body["settings"].update({"paper": "A3", "minPt": 7})
     body["title"]["entries"] = [
         {"label": f"{_LEGEND[k % len(_LEGEND)]} {k}", "look": "fill", "fill": "#AABBCC"}
         for k in range(legend)

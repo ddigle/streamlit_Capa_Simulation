@@ -916,7 +916,7 @@
 .sle-keys-list b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sle-keys-list span { color: var(--sle-muted); }
 /* 레이아웃 인쇄(층 보기 도구 줄) — 단추를 누르면 단축키 판과 같은 꼴로 단추 아래(몸 안)에 겹쳐 뜨는 작은 설정 판(JS `placePrint`).
-   칸 이름 · 고를 단추만 두고 설명 글은 풍선이다. 인쇄 전용 문서를 싣는 숨은 틀은 투명하고 눌림을 받지 않으며, 크기는 고른 용지다(JS `runPrint`). */
+   칸 이름 · 고를 단추 · 숫자 칸만 두고 설명 글은 풍선이다. 인쇄 전용 문서를 싣는 숨은 틀은 투명하고 눌림을 받지 않으며, 크기는 고른 용지다(JS `runPrint`). */
 .sle-print-toggle svg { width: 13px; height: 13px; flex: none; }
 .sle button.sle-print-toggle[aria-expanded="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
 .sle-print {
@@ -930,7 +930,10 @@
 .sle button.sle-print-close { height: 23px; min-width: 23px; padding: 0 6px; font-size: 14px; }
 .sle-print-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 10px; }
 .sle-print-name { font-weight: 600; white-space: nowrap; }
-.sle-print-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+.sle-print-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.sle input.sle-print-minpt { width: 6.2em; }
+.sle-print-miss { margin-left: 6px; color: var(--sle-accent); font-weight: 600; white-space: nowrap; }
+.sle-print-miss[hidden] { display: none; }
 .sle-print-opts button[aria-checked="true"] { background: var(--sle-accent); color: var(--sle-on-accent); border-color: var(--sle-accent); }
 .sle-print-foot { display: flex; justify-content: flex-end; margin-top: 10px; }
 .sle-print-frame { position: fixed; right: 0; bottom: 0; border: 0; opacity: 0; pointer-events: none; }

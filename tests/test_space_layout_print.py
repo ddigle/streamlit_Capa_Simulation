@@ -71,15 +71,17 @@ def test_the_button_sits_beside_the_view_buttons_in_the_floor_view_toolbar_only(
 
 
 def test_the_settings_panel_carries_field_names_and_choices_but_no_sentences() -> None:
-    """판에는 칸 이름 넷과 고를 단추 · 「인쇄」 만 — 하는 법은 풍선(title)과 Guide 다(UI-TXT-01 ·
-    02)."""
+    """판에는 칸 이름 다섯과 고를 단추 · 최소 글자 숫자 칸 · 「인쇄」 만 — 하는 법은 풍선(title)과
+    Guide 다(UI-TXT-01 · 02)."""
     start = HTML.index('<section class="sle-print')
     panel = HTML[start : HTML.index("</section>", start)]
     fields = re.findall(r'data-field="(\w+)"', panel)
-    assert fields == ["paper", "minPt", "margin", "scope"]
+    assert fields == ["paper", "pages", "minPt", "margin", "scope"]
     visible = re.sub(r'title="[^"]*"|aria-label="[^"]*"', "", panel)
     words = [text.strip() for text in re.findall(r">([^<>]+)<", visible) if text.strip()]
-    assert words == ["레이아웃 인쇄", "×", "용지", "최소 글자", "여백", "범위", "인쇄"]
+    assert words == [
+        *("레이아웃 인쇄", "×", "용지", "장수", "최소 글자", "pt", "여백", "범위", "인쇄"),
+    ]
     assert all(len(word) <= 7 for word in words)
     assert "[hidden] { display: none; }" in CSS[CSS.index(".sle-print[hidden]") :][:40]
 
@@ -146,22 +148,44 @@ def test_choices_are_remembered_in_this_browser_only() -> None:
     assert "setStateValue(" not in section
 
 
-def test_the_minimum_letter_returns_to_the_paper_value_when_a_paper_is_picked() -> None:
-    """최소 글자 기본은 용지마다(B2 — A4 6pt · A3 7pt, 순수 셈 `printPaperMinPt`). 용지 단추를
-    누르면 최소 글자가 그 용지 값으로 돌아가고, 용지 단추 곁 쪽 수도 고르지 않은 용지는 그 용지
-    값으로 센다(누르면 나올 쪽 수). 요소 이름표 · 알림은 짜기가 지킨 값(`plan.minPt`)을 쓴다."""
+def test_the_minimum_letter_is_a_number_box_whose_blank_shows_the_automatic_letter() -> None:
+    """「최소 글자」 는 적는 칸이다(사내 요청 「정수 칸 3 ~ 20pt(비우면 자동)」) — 적을 수 있는
+    범위는 순수 셈 표가 주고, 비면 안내 글이 지금 고른 값에서 종이에 설 가장 작은 설비명 글자를
+    보인다. 들지 않아 빠질 이름이 있으면 인쇄 전에 그 수를 칸 곁 값으로 보인다. 적은 값은 순수 셈이
+    거르고(`printChoice`), 초점이 칸에 있으면 적던 글을 덮지 않는다. 용지 · 장수를 골라도 적은 값은
+    그대로 남는다."""
+    panel = HTML[HTML.index('<section class="sle-print') :]
+    box = panel[panel.index('<input class="sle-print-minpt"') :]
+    assert 'type="number"' in box[: box.index(">")] and "aria-label" in box[: box.index(">")]
     section = _section()
+    assert "printMinInput.min = String(PRINT_SETTINGS.minPtRange[0])" in section
+    assert "printMinInput.max = String(PRINT_SETTINGS.minPtRange[1])" in section
+    fit = section[
+        section.index("function syncPrintPt() {") : section.index("function syncPrint() {")
+    ]
+    assert "if (!isFocused(printMinInput)) showPrintPt()" in fit
+    assert "plan && plan.leastPt ? `자동 ${plan.leastPt}` : '자동'" in fit
+    assert "printMiss.textContent = left ? `이름 빠짐 ${left}` : ''" in fit
+    assert "S.printChoice = printChoice({ ...S.printChoice, [field]: value })" in section
     assert (
-        "printChoice({ ...S.printChoice, [field]: value, ...(field === 'paper' "
-        "? { minPt: printPaperMinPt(value) } : {}) })"
-    ) in section
-    assert (
-        "printPlanFor(paper === choice.paper ? choice : "
-        "{ ...choice, paper, minPt: printPaperMinPt(paper) }, material, em)"
-    ) in section
+        "S.printChoice = printChoice({ ...S.printChoice, minPt: printMinInput.value })" in section
+    )
     assert "printCaptions(plan.view, plan.mpu, plan.minPt, em)" in section
     assert "{ hidden, minPt: plan.minPt }" in section
-    assert "S.printChoice.minPt" not in section
+
+
+def test_typing_a_minimum_letter_does_not_rebuild_the_buttons() -> None:
+    """글자를 적다가 곧바로 장수 단추를 누르면 칸의 값 확정(change)이 누름보다 먼저 온다 — 그때 판
+    단추를 다시 세우면 누르던 단추가 사라져 누름이 먹지 않는다. 값 확정은 칸 몫(`syncPrintPt`)만
+    다시 그린다."""
+    section = _section()
+    change = section[section.index("printMinInput.onchange = () => {") :]
+    change = change[: change.index("\n  }\n")]
+    assert "syncPrintPt()" in change and "syncPrint()" not in change
+    fit = section[
+        section.index("function syncPrintPt() {") : section.index("function syncPrint() {")
+    ]
+    assert "replaceChildren" not in fit
 
 
 # ------------------------------------------------------------------------------- 인쇄 전용 문서
