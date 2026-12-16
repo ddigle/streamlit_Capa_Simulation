@@ -421,11 +421,12 @@ export function useEditorAssets() {
 const LIVE_RETRY_MS = 60_000
 
 /** 이 도면을 다시 물을 때까지 남은 시간(ms) — 다시 묻지 않으면 null. 새 색 기준의 답만 값이 있다. 주기는 서버가 준 값(답을 받은 때부터의
- *  시간)이라 남은 만큼으로 고쳐 센다. 막히면 멈추고, 그 밖의 오류는 얼마 뒤 다시 묻는다(통신이 한 번 끊겼다고 멎지 않게). */
+ *  시간)이라 남은 만큼으로 고쳐 센다. 막히거나 세션이 끝나면(401 — 끝난 탭이 문지기를 두드리지 않게, state/notice.ts noticeStep 과 같은 규칙) 멈추고,
+ *  그 밖의 오류는 얼마 뒤 다시 묻는다(통신이 한 번 끊겼다고 멎지 않게). */
 export function liveDelay(query: Pick<Query<Drawing>, 'state'>): number | null {
   const { status, error, data, dataUpdatedAt, errorUpdatedAt } = query.state
   const ms = data?.meta.live?.refreshMs ?? null
-  if (ms === null || (error instanceof ApiError && error.code === BASIS_HIDDEN)) return null
+  if (ms === null || (error instanceof ApiError && (error.status === 401 || error.code === BASIS_HIDDEN))) return null
   return Math.max(1_000, (status === 'error' ? errorUpdatedAt + LIVE_RETRY_MS : dataUpdatedAt + ms) - Date.now())
 }
 

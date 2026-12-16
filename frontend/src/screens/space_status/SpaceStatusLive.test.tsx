@@ -32,11 +32,12 @@ const MARK_HELP = '상태 · 효율 값은 앱이 지어낸 것입니다.'
 const REST_HELP = '배치 편집 중에는 쉽니다 — 편집을 끄면 다시 칠합니다.'
 const REFUSED = '이 색 기준은 볼 수 없습니다.'
 
-/** 흉내 서버 — 새 기준을 세울지 · 막을지 · 끊을지 · 다음 시각 칸까지의 시간 · 답을 붙들지. */
+/** 흉내 서버 — 새 기준을 세울지 · 막을지 · 끊을지 · 세션이 끝났는지 · 다음 시각 칸까지의 시간 · 답을 붙들지. */
 const server = {
   card: true,
   blocked: false,
   broken: false,
+  ended: false,
   refreshMs: null as number | null,
   gate: null as Promise<void> | null,
 }
@@ -147,6 +148,7 @@ async function answer(url: URL): Promise<Response> {
   if (isLiveBasis(params.get('basis'))) {
     if (server.gate) await server.gate
     if (server.broken && !view) throw new TypeError('끊김(흉내)')
+    if (server.ended) return respond({ error: 'session', message: '세션' }, 401)
     if (server.blocked && !params.has('editing') && floor?.[2] !== 'editor') return respond({ error: BASIS_HIDDEN, message: REFUSED }, 403)
   }
   if (view) return envelope(screenView(params))
@@ -154,7 +156,7 @@ async function answer(url: URL): Promise<Response> {
 }
 
 beforeEach(() => {
-  Object.assign(server, { card: true, blocked: false, broken: false, refreshMs: null, gate: null })
+  Object.assign(server, { card: true, blocked: false, broken: false, ended: false, refreshMs: null, gate: null })
   requested = []
   screenValues.setState({ values: {} })
   vi.stubGlobal(
@@ -445,9 +447,23 @@ describe('새 색 기준 — 다시 묻기', () => {
     const ask = (part: object) => liveDelay({ state: { ...state, ...part } } as Parameters<typeof liveDelay>[0])
     expect(ask({ status: 'success', error: null })).toBe(60_000)
     expect(ask({ status: 'error', error: new ApiError(403, 'http', BASIS_HIDDEN, REFUSED) })).toBeNull()
+    expect(ask({ status: 'error', error: new ApiError(401, 'not-api') })).toBeNull()
     expect(ask({ status: 'error', error: new ApiError(500, 'http', null, null) })).toBe(60_000)
     expect(ask({ status: 'success', error: null, dataUpdatedAt: Date.now() - 90_000 })).toBe(1_000)
     expect(ask({ status: 'success', error: null, data: undefined })).toBeNull()
+  })
+
+  it('세션이 끝난 탭은 다시 묻기가 멈추고, 창에 돌아와도 묻지 않는다', async () => {
+    server.refreshMs = 60_000
+    await started(STATE)
+    server.ended = true
+    await flow(62_000)
+    expect(drawings(STATE)).toHaveLength(2)
+    await flow(1_800_000)
+    act(() => focusManager.setFocused(false))
+    act(() => focusManager.setFocused(true))
+    await flow(5_000)
+    expect(drawings(STATE)).toHaveLength(2)
   })
 
   it('통신이 한 번 끊기면 1분 뒤 다시 묻고 값이 돌아온다', async () => {
