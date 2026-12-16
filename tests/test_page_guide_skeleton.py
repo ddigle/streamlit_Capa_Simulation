@@ -98,15 +98,18 @@ PLACEHOLDER = re.compile(
 )
 # 앱이 여러 글 조각을 이어 만드는 인용 — 조각마다 앱 소스에 있어야 한다(가이드별).
 SPANS: dict[str, dict[str, tuple[str, ...]]] = {
-    "available_equipment_status": {
-        "사용기준 HBM·EDP 밖": ("사용기준 ", "HBM", "EDP", " 밖 "),
-    },
     "lob": {
         "가용대수 편집값을 활성 시나리오에 적용했습니다.": (
             "가용대수",
             "편집값을",
             " 활성 시나리오에 적용했습니다.",
         ),
+    },
+}
+# 같은 표 — 새 화면 가이드에만 쓴다(지금 화면 글 모음은 설명글까지 담아 이어진 꼴이 그대로 있다).
+WEB_SPANS: dict[str, dict[str, tuple[str, ...]]] = {
+    "available_equipment_status": {
+        "사용기준 HBM·EDP 밖": ("사용기준 ", "HBM", "EDP", " 밖 "),
     },
 }
 # 표적 · 동작 글자 가운데 앱 글자와 **똑같아야** 하는 것(나머지는 아이콘 · 꾸밈이 붙어 포함만 본다).
@@ -855,7 +858,7 @@ def test_quoted_app_phrases_in_the_script_appear_in_the_app(guide: str) -> None:
     가이드 자기 이름(과업 묶음 · 과업 제목)을 가리키는 인용은 앱 글자가 아니라서 뺀다.
     """
     content = _content(guide)
-    spans = SPANS.get(guide, {})
+    spans = SPANS.get(guide, {}) | (WEB_SPANS.get(guide, {}) if _on_web(guide) else {})
     own_names = {group[1] for group in content["groups"]} | {
         task["title"] for task in content["tasks"]
     }
