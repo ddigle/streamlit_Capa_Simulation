@@ -11,7 +11,7 @@
   눌러도 같다. 1:1 쪽이나 놀이 판을 펴 둬 온 말이 이미 읽은 것이면 그 칸으로 간다.
 - **쓰다 만 1:1 글**: 칸을 연 Enter 를 누른 채 두어도 저절로 나가지 않는다.
 - **받기를 꺼 둔 채 말 걸기 · 보내기**: 먼저 묻는다. 켜면 이어지고(허브에 켠 것이 글보다 먼저 닿음),
-  그대로 두면 아무것도 나가지 않고 글은 칸에 남는다.
+  그대로 두면 아무것도 나가지 않고 글은 칸에 남는다. 묻는 사이 상대가 떠났으면 알린다.
 - **1:1 을 모르는 허브 · 옛 바깥 틀**: 글쇠도 칸의 안내 글도 첫째 판 그대로다.
 
 실제 브라우저에서 보는 것(세 사람 · 손가락 · 낮은 창)은 저장소 밖 하네스(`fix_last.py`)가 한다.
@@ -392,6 +392,20 @@ _SCENES["both"] = (
 """
 )
 
+# 켤까요 · 풀까요를 묻는 사이 그 사람이 떠남
+_SCENES["left"] = (
+    _TAKE
+    + r"""
+  const ask = (label) => {
+    B.stage(); talk(); B.leave(B.person(1, '감자')); B.toasts.length = 0;
+    const got = [B.asked(), B.answer(label), B.toasts.splice(0), $('#side').hidden];
+    B.come(B.person(1, '감자')); return got;
+  };
+  out.take = ask('켜기'); B.Dm.block('by-1', '감자'); out.free = ask('풀기');
+  return out;
+"""
+)
+
 # 1:1 을 모르는 허브 · 옛 바깥 틀
 for _why, _how in (("off", "{ features: { dm: false, play: false } }"), ("old", "{ old: true }")):
     _SCENES[_why] = (
@@ -609,6 +623,13 @@ def test_blocked_and_not_receiving_ask_one_at_a_time(page: list[Any]) -> None:
         "답이에요",
         [*told, ["dm", "답이에요"]],
     ]
+
+
+def test_the_person_who_left_while_asked_is_told(page: list[Any]) -> None:
+    """묻는 사이 그 사람이 마을을 떠났으면 누른 뒤 아무 일도 없는 대신 알림이 뜬다."""
+    got = _run(page, "left")
+    assert got["take"] == [ASK_TAKE, "cv", ["마을에 없어요"], True]
+    assert got["free"] == [ASK_FREE, "cv", ["감자 님을 풀었어요", "마을에 없어요"], True]
 
 
 # --------------------------------------------------------------------------- 1:1 을 모르는 허브

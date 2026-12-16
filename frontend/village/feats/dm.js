@@ -133,8 +133,10 @@ export function unblock(name) {
 function toggleTake(k) { S.save.off = Object.assign({}, S.save.off, { [k]: !refusal()[k] }); markDirty(); fitHub(true); paint(); }
 
 // ---- 말 걸기 · 보내기 --------------------------------------------------------------
+// 그 사람이 지금 마을에 있으면 then — 묻는 사이나 온 줄을 두고 떠났으면 알리기만 한다
+function ifHere(by, then) { const e = peerBy(by); if (e) then(e); else UI.toast('마을에 없어요'); }
 // 막은 사람이면 먼저 묻고 참 — 풀면 then(지금 그 사람)
-export function freeFirst(e, then) { if (!isBlocked(e)) return false; askFree(DM.known.get(e.by), () => then(peerBy(e.by))); return true; }
+export function freeFirst(e, then) { if (!isBlocked(e)) return false; askFree(DM.known.get(e.by), () => ifHere(e.by, then)); return true; }
 const askFree = (name, then) => askFirst('막은 사람이에요 — 풀까요?', '풀기', () => unblock(name), then);
 // 내 1:1 받기를 꺼 두었으면 먼저 묻고 참 — 꺼 둔 채 말하면 그 사람의 답이 막힌다. 켜면 then. 켠 것이 설정 줄로 먼저 나가므로 그 뒤의 말에 온 답은 닿는다
 function takeFirst(then) {
@@ -150,7 +152,7 @@ function askFirst(title, yes, act, then) {
 }
 export function talkTo(e) {
   if (!dmOn() || !e || !e.by || e.by === S.sid) return;
-  if (freeFirst(e, talkTo) || !hearsDm(e) || takeFirst(() => talkTo(peerBy(e.by)))) return;
+  if (freeFirst(e, talkTo) || !hearsDm(e) || takeFirst(() => ifHere(e.by, talkTo))) return;
   openTalk(talkWith(DM.book, e.by, nameOf(e), now()).id);
 }
 function openTalk(id) { DM.eat = 0; UI.cardClose(); readTalk(DM.book, id); DM.shown = 0; showSide(true); paint(); toInput(); }
@@ -159,8 +161,7 @@ export function openUnread() { const t = dmOn() ? lastUnread(DM.book, shutOf) : 
 // 대화창의 「1:1」 줄을 눌렀다 — 그 대화를 연다. 대화가 이미 걷혔으면 그 사람에게 말 걸기와 같고, 마을에 없으면 알리기만 한다
 function openLine(id, by) {
   if (!dmOn()) return;
-  const t = talkOf(DM.book, id) || talkBy(DM.book, by), e = peerBy(by);
-  if (t) openTalk(t.id); else if (e) talkTo(e); else UI.toast('마을에 없어요');
+  const t = talkOf(DM.book, id) || talkBy(DM.book, by); if (t) openTalk(t.id); else ifHere(by, talkTo);
 }
 // 입력 칸으로 — 창이 낮아 쪽 전체가 구르면 칸이 있는 맨 아래를 보인다
 function toInput() { const u = DM.ui; u.side.scrollTop = u.side.scrollHeight; u.inp.focus({ preventScroll: true }); }
