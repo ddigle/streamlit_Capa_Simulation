@@ -150,6 +150,12 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
+/** FAB 도면 도구 줄 「설비 찾기」 칸 — 섬(그림자 뿌리) 안에 있다. */
+function findField(): HTMLElement | null {
+  const island = document.querySelector('[data-testid="capa-space-screen"] .capa-space-island-host')
+  return island?.shadowRoot?.querySelector<HTMLElement>('.sle-find-input') ?? null
+}
+
 /** 서버가 돌려준 「호기 정보」 창 칸 판정 — 그린 편집기(열쇠 · epoch)에만 싣는다(지금 화면은 같은 epoch 의 다음 회차 data 에 싣는다). */
 type SheetBack = { key: string; epoch: string; verdict: Record<string, unknown> | null; refused: Record<string, unknown> | null }
 
@@ -607,12 +613,18 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   )
 
   // FAB 도면에서 층을 연다(블록 누름 · 「설비 찾기」) — 층 사용 초안이 있으면 열기 전에 앱 안 확인창으로 묻고, 확인을 받은 때만 초안을 버리고
-  // 연다(`open(true)`). 초안이 없으면 곧바로 연다.
+  // 연다(`open(true)`). 초안이 없으면 곧바로 연다. 「설비 찾기」 는 섬이 고른 뒤 칸을 놓아(pickFind) 확인창이 돌아갈 연 자리가 없다 — 그
+  // 물음은 열지 않고 걷으면 찾기 칸으로 돌린다(블록은 연 자리인 도면으로 저절로 돌아간다).
   const [floorAsk, setFloorAsk] = useState<{ floor: string; open: () => void } | null>(null)
+  const backToFind = useRef(false)
   const openOrAsk = useCallback(
-    (floor: string, open: (discard: boolean) => void) => {
-      if (floorPending) setFloorAsk({ floor, open: () => open(true) })
-      else open(false)
+    (from: 'block' | 'find', floor: string, open: (discard: boolean) => void) => {
+      if (!floorPending) {
+        open(false)
+        return
+      }
+      backToFind.current = from === 'find'
+      setFloorAsk({ floor, open: () => open(true) })
     },
     [floorPending],
   )
@@ -628,7 +640,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       const name = typeof value['name'] === 'string' ? value['name'] : ''
       const found = name ? targets?.[name] : undefined
       if (!found) return
-      openOrAsk(found.floor, (discard) => {
+      openOrAsk('find', found.floor, (discard) => {
         if (found.message) notify('info', 'SP-SEARCH', found.message)
         openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
         if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
@@ -663,7 +675,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         const param = floorParam(value['target'])
         const entry = meta?.floors.find((floor) => floor.param === param)
         if (!entry || entry.inactive) return
-        openOrAsk(param, (discard) => openTarget({ scope: 'floor', floor: param }, { discard }))
+        openOrAsk('block', param, (discard) => openTarget({ scope: 'floor', floor: param }, { discard }))
       } else if (event.name === 'find') {
         findUnit(value)
       } else if (event.name === 'focusHidden') {
@@ -1218,10 +1230,12 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
         title={`${floors.find((floor) => floor.param === floorAsk?.floor)?.label ?? ''} 열기`}
         confirmLabel={discardLabel}
         onConfirm={() => {
+          backToFind.current = false
           setFloorAsk(null)
           floorAsk?.open()
         }}
         onClose={() => setFloorAsk(null)}
+        returnTo={() => (backToFind.current ? findField() : null)}
         name="space_floor_open"
       >
         <p>{floorEditor.data?.openLost}</p>

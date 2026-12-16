@@ -775,6 +775,47 @@ describe('Space 현황 화면', () => {
     expect(native).not.toHaveBeenCalled()
   })
 
+  it('「설비 찾기」 물음을 걷으면(취소 · Esc) 초점이 찾기 칸으로 돌아간다 — 섬이 고른 뒤 칸을 놓아 돌아갈 연 자리가 없다. 도면 블록 물음 · 확인은 찾기 칸에 두지 않는다', async () => {
+    const { view, calls, floors } = setup()
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-edit')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-edit'))
+    await waitFor(() => expect(view.getByTestId('capa-space-floor-editor')).toBeTruthy())
+    fireEvent.click(view.getByTestId('capa-space-floor-editor').querySelector('tr[data-floor=C1-2F] input[type=checkbox]') as HTMLInputElement)
+    await waitFor(() => expect(view.getByText('바뀐 층 1개')).toBeTruthy())
+    const root = calls.at(-1)?.parentElement as ShadowRoot
+    const input = document.createElement('input')
+    input.className = 'sle-find-input'
+    root.append(input)
+    const focused = vi.spyOn(input, 'focus')
+    const ask = () => document.querySelector<HTMLDialogElement>('dialog[data-key=space_floor_open]') as HTMLDialogElement
+    const send = async (event: string, value: Record<string, unknown>) => {
+      // 섬은 보내기 전에 찾기 칸을 놓는다(editor.js pickFind).
+      input.blur()
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      await act(async () => {
+        calls.at(-1)?.setTriggerValue(event, value)
+        await Promise.resolve()
+      })
+      expect(ask().open).toBe(true)
+    }
+    const found = { epoch: 'fab|1', name: 'DEMO-LGR-002', discard: false }
+    for (const [times, leave] of [
+      () => fireEvent.click(ask().querySelector('[data-key=space_floor_open_cancel]') as HTMLElement),
+      () => fireEvent(ask(), new Event('cancel', { cancelable: true })),
+    ].entries()) {
+      await send('find', found)
+      leave()
+      expect([ask().open, focused.mock.calls.length]).toEqual([false, times + 1])
+    }
+    await send('navigate', { epoch: 'fab|1', target: 'C1 2F', discard: false })
+    fireEvent.click(ask().querySelector('[data-key=space_floor_open_cancel]') as HTMLElement)
+    expect([ask().open, focused.mock.calls.length]).toEqual([false, 2])
+    await send('find', found)
+    fireEvent.click(ask().querySelector('[data-key=space_floor_open_confirm]') as HTMLElement)
+    await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
+    expect(focused).toHaveBeenCalledTimes(2)
+  })
+
   it('층 목록 알림 칸 — 층 사용 저장 충돌 경고는 곁에 남기고 알림창(FL-03)에도 한 번, 「바뀐 층이 없습니다.」 안내는 알림창(FL-02)으로만 낸다', async () => {
     const conflict = '다른 사용자가 먼저 저장했습니다. 편집표를 최신 저장본으로 다시 세웠습니다 — 다시 고친 뒤 저장하세요.'
     floorAnswers = [

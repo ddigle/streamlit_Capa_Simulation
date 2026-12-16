@@ -23,7 +23,7 @@ export function ConfirmDialog(props: {
   busy?: boolean | undefined
   onConfirm: () => void
   onClose: () => void
-  /** 닫은 뒤 초점 자리 — 누른 단추가 묻기 전 확인(서버 답)을 기다리며 잠겨 초점을 잃은 물음만. 보통은 연 자리로 저절로 돌아간다. */
+  /** 닫은 뒤 초점 자리 — 연 자리가 초점을 잃은 물음만(묻기 전 서버 답을 기다리며 잠긴 단추 · 고른 뒤 놓는 찾기 칸). 보통은 연 자리로 저절로 돌아간다. */
   returnTo?: (() => HTMLElement | null) | undefined
   /** 이름표 — 단추는 `<name>_confirm` · `<name>_cancel`. */
   name?: string | undefined
