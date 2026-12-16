@@ -10,7 +10,7 @@ import { MARK_MS, BLOCK_MAX, newBook, talkOf, talkBy, talkWith, readTalk, unread
 // 글 · 대화는 이 물건에만 있다 — 저장하지 않고 콘솔에도 적지 않는다(화면을 닫으면 사라진다). known: 막은 사람 열쇠(by) → 목록에 적힌 아이디 ·
 // told: 이 허브에 맞춘 막은 목록 · 받지 않기 · ui: 화면이 서면 쥐는 자리(없으면 아무것도 그리지 않는다) · eat: 쓰던 대화 쪽이 저절로 사라진 뒤 첫 Enter 를 먹는 때의 끝 ·
 // nearPaint: 놀이 판 아래 대화를 다시 그리는 함수(feats/play.js 가 건다)
-const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0, eat: 0, nearPaint: null, from: null };
+const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0, eat: 0, nearPaint: null, from: null, whom: null };
 const EAT_MS = 3000;
 const OFFLINE = '연결이 끊겨 말을 보내지 못했어요 — 다시 이어지면 말해요';
 const now = () => performance.now();
@@ -102,10 +102,9 @@ function heard(it) {
   const from = it.from && typeof it.from === 'object' ? it.from : {}, name = cleanText(from.name, NAME_MAX).trim(), m = cleanText(it.m, SAY_MAX).trim();
   if (typeof from.by !== 'string' || !from.by || !name || !m || from.by === S.sid || refusal().dm) return;
   if (shutOf(from.by, name)) return;
-  // 읽은 대화에 새로 온 말이면 「모두에게」 로 넘긴 것을 잊는다 — 안 읽은 첫 줄이 온 차례(ask)를 적어 공개 말 칸이 누구에게 말할지 물을 때 쓴다
-  const was = talkBy(DM.book, from.by); if (was && !was.unread) { was.pass = false; was.ask = null; }
   const got = addHeard(DM.book, from.by, name, m, now(), !S.hidden), live = '1:1 ' + name + ': ' + m;
-  if (got.talk.unread && got.talk.ask == null && !got.talk.pass) got.talk.ask = got.talk.heard;
+  // 아직 답하지 않은 첫 줄이 온 차례 — 공개 말 칸이 누구에게 말할지 물을 때 쓴다(펴 둔 대화 · 놀이 판 상대의 말도. 1:1 로 답하거나 「모두에게」 를 고르면 걷는다)
+  if (got.talk.ask == null) got.talk.ask = got.talk.heard;
   // 놀이 판 아래에서 보고 있으면 그 판의 읽기 자리로 읽어 준다(좁은 창에서는 아래 대화창이 걷혀 있다)
   if (DM.book.near === from.by && !S.hidden) { $('#plLive').textContent = live; return; }
   if (DM.book.open === got.talk.id && !S.hidden) { $('#sayLive').textContent = live; return; }
@@ -169,22 +168,18 @@ function openLine(id, by) {
 // ---- 공개 말 칸에 친 답 ---------------------------------------------------------------
 // 공개 말 칸에 글을 쓰기 시작한 때까지 온 1:1 의 차례 — 칸이 비면 null(다음에 글자가 드는 때로 다시 적는다)
 export function sayFrom(v) { if (!v.trim()) DM.from = null; else if (DM.from === null) DM.from = DM.book.heard; }
-// 공개 말 칸의 글을 보내기 앞에 — 글을 쓰기 시작하기 앞에 와서 아직 안 읽은 1:1 이 있으면 누구에게 말할지 한 번 묻고 참. 공개로 한마디 한 뒤 초점이 칸에 남은 채
-// 온 1:1 에 곧바로 친 답이 모두에게 나가지 않게. 「모두에게」 면 go 로 보내고, 그 사람은 그 대화를 읽을 때까지 · 함께 기다리던 이는 새 말이 올 때까지 다시 묻지 않는다
+// 공개 말 칸의 글을 보내기 앞에 — 글을 쓰기 시작하기 앞에 와서 아직 답하지 않은 1:1 이 있으면 누구에게 말할지 한 번 묻고 참. 공개로 한마디 한 뒤 초점이 칸에
+// 남은 채 온 1:1 에 곧바로 친 답이 모두에게 나가지 않게. 「모두에게」 면 go 로 보내고, 그때까지 온 말로는 다시 묻지 않는다(새로 오면 다시). 첫 초점은 창의 닫기
+// 단추다 — 창이 뜬 줄 모르고 이어 친 Space · Enter 가 글을 옮기거나 보내지 않고 창만 닫는다
 export function whomFirst(inp, go) {
   if (!dmOn()) return false;
   const from = DM.from === null ? DM.book.heard : DM.from;
-  const list = DM.book.talks.filter((t) => t.unread && t.ask != null && t.ask <= from && !t.pass && !shutOf(t.by, t.name)); if (!list.length) return false;
+  const list = DM.book.talks.filter((t) => t.ask != null && t.ask <= from && t.gone === null && !!peerBy(t.by) && !shutOf(t.by, t.name)); if (!list.length) return false;
   const t = list.reduce((a, b) => (b.heard > a.heard ? b : a));
-  let first = null;
   UI.open('누구에게 말할까요?', (card) => {
-    const row = el('div', 'row');
-    // 묻는 창을 연 Enter 를 아직 누르고 있으면 되풀이가 단추를 누르지 않게
-    row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.repeat) ev.preventDefault(); });
-    first = btn(t.name + '에게만', 'on', () => { UI.close(); ifHere(t.by, () => toTalk(t, inp)); });
-    row.append(first, btn('모두에게', 'ghost', () => { t.pass = true; for (const k of list) k.ask = null; UI.close(); go(); })); card.append(row);
+    const row = el('div', 'row'); DM.whom = card.querySelector('h2');
+    row.append(btn(t.name + '에게만', 'on', () => { UI.close(); ifHere(t.by, () => toTalk(t, inp)); }), btn('모두에게', 'ghost', () => { for (const k of list) k.ask = null; UI.close(); go(); })); card.append(row);
   });
-  if (first) first.focus({ preventScroll: true });
   return true;
 }
 // 공개 말 칸의 글을 그 대화 칸으로 옮긴다(보내지는 않는다) — 쓰다 만 1:1 글이 있으면 그 뒤에 잇는다
@@ -230,7 +225,7 @@ function sendFrom(inp, t, then) {
   const why = stopWhy(t); if (why) { UI.toast(why); return false; }
   if (takeFirst(then)) return false;
   const i = NET.connected ? post('dm', t.by, { m }) : null; if (i === null) { UI.toast(OFFLINE); return false; }
-  addSent(t, i, m, now()); inp.value = rest; paint(); return !rest;
+  addSent(t, i, m, now()); t.ask = null; inp.value = rest; paint(); return !rest;
 }
 
 // ---- 놀이 판 아래 한 줄 대화 ---------------------------------------------------------
@@ -320,6 +315,8 @@ export function dmInit() {
   const u = DM.ui = { side: $('#side'), top: $('#dmTop'), take: $('#bDmTake'), takePlay: btn('', 'ghost', () => toggleTake('play')), head: $('#talkHead'), name: $('#talkName'), shut: $('#bTalkShut'), chips: $('#talkChips'), people: $('#peoplePane'), pane: $('#talkPane'), log: $('#talkLog'), to: $('#talkTo'), inp: $('#talkIn'), shutPane: $('#shutPane'), shutList: $('#shutList'), badge: $('#nDm'), num: $('#nDmNum'), chipOf: new Map(), lineOf: new Map(), shutSig: '' };
   u.take.onclick = () => toggleTake('dm'); u.takePlay.id = 'bPlayTake'; u.take.after(u.takePlay);
   $('#bTalkBack').onclick = () => backToPeople();
+  // 묻는 창(whomFirst)을 연 Enter 를 아직 누르고 있으면 되풀이가 창의 단추를 누르지 않게 — 닫기를 눌러 칸으로 돌아가면 그 되풀이가 창을 다시 연다
+  $('#card').addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.repeat && UI.modalOpen() && DM.whom && DM.whom.isConnected) ev.preventDefault(); });
   $('#bTalkEnd').onclick = () => { showSide(false); cv.focus({ preventScroll: true }); };
   u.shut.onclick = () => { const t = talkOf(DM.book, DM.book.open); if (!t) return; if (shutOf(t.by, t.name)) unblock(shutName(t)); else block(t.by, t.name); };
   const held = heldEnter(u.inp);
