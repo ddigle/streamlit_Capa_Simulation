@@ -113,6 +113,18 @@ def test_esc_closes_the_panel_first_wherever_the_focus_is() -> None:
     )
 
 
+def test_enter_in_the_minimum_letter_box_keeps_the_focus_inside_the_panel() -> None:
+    """「최소 글자」 칸의 Enter 는 값만 정하고 초점을 칸에 남긴다 — 초점을 놓으면(`blur`) 문서
+    몸으로 빠져 이어 누른 Esc 가 판에 닿지 않고 판이 열린 채 남는다."""
+    section = _section()
+    keydown = section[section.index("printMinInput.onkeydown = ") :]
+    assert keydown.startswith(
+        "printMinInput.onkeydown = (event) => "
+        "{ if (event.key === 'Enter') printMinInput.onchange() }"
+    )
+    assert "printMinInput.blur()" not in section
+
+
 def test_unmounting_drops_the_outside_press_listener_and_the_print_frame() -> None:
     """판 밖 누르기는 문서에서 한 번만 듣고(`S.onPrintPointer`) 내릴 때 떼며, 남은 인쇄 틀도
     걷는다."""

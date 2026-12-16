@@ -251,13 +251,17 @@ function printMaxPt(floors) {
   return Math.max(PRINT_SETTINGS.unitMaxPt, floors[0])
 }
 
-// 이름이 설 꼴 — 문턱 floors 를 큰 것부터 내려가며, 그 문턱에 드는 첫 꼴(tries 차례 — `printLabelTries`)이다. 이름마다 따로 내려가
-// 작은 상자 하나가 다른 이름의 글자를 줄이지 않는다. 어느 문턱에도 안 들면 null. {kind, lines, pt}.
+// 이름이 설 꼴 — 문턱 floors 를 큰 것부터 내려가며, 그 문턱에 드는 꼴 가운데 글자가 가장 큰 것이다(같으면 tries 차례 —
+// `printLabelTries`). 드는 첫 꼴에서 멈추면 1칸이 커질 때 두 줄 9pt 로 설 이름이 한 줄 8pt 로 내려간다. 공통 앞글자를 뗀 꼴은 떼지
+// 않고는 그 문턱에 안 들 때만 본다 — 온 이름이 글자 크기보다 먼저라, 앞글자가 돌아오는 1칸에서는 글자가 조금 작아질 수 있다. 이름마다
+// 따로 내려가 작은 상자 하나가 다른 이름의 글자를 줄이지 않는다. 어느 문턱에도 안 들면 null. {kind, lines, pt}.
 function printLabelPick(room, tries, floors, mpu, em) {
   const sized = tries.map((option) => ({ ...option, pt: printLabelPt(room, option.lines, mpu, em, printMaxPt(floors)) }))
   for (const floor of floors) {
-    const hit = sized.find((option) => option.pt >= floor - 1e-9)
-    if (hit) return hit
+    const fits = sized.filter((option) => option.pt >= floor - 1e-9)
+    const full = fits.filter((option) => option.kind !== 'prefix')
+    const pool = full.length ? full : fits
+    if (pool.length) return pool.reduce((big, option) => (option.pt > big.pt + 1e-9 ? option : big))
   }
   return null
 }
@@ -716,10 +720,11 @@ function printRecolor(value, map) {
 // 작은 글자 문턱 — 알림), markMinPt(기둥 이름 · 요소 이름표가 지킬 최소 글자), leastPt(종이에 선 설비명의 가장 작은 글자 | null), mpu, cols, rows,
 // pages [{index, col, row, window, map}], band {height, top, text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units
 // [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림), missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
-// cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
-// 캔버스 끝에 걸린 호기도 hidden), prefix, merged [{name, lead, ids, look, x, top, w, h}](Main 설비 한 객체로 그리는 모듈 — 설비명 ·
-// 표지는 lead 이름으로 units · badges · hidden 에, look 은 상자 꼴 `printBundleLook`), zones [{id, label, pt, x, y, w, h, spot,
-// overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot, overlap, outside}], badges {id: printBadge}}.
+// cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 가운데 온전한 상자면 들었을 것 — 고른 범위가 자른 것이라
+// 알리지 않는다. 온전해도 안 들 것과, 층 전체에서 캔버스 끝에 걸린 호기는 hidden), prefix, merged [{name, lead, ids, look, x, top,
+// w, h}](Main 설비 한 객체로 그리는 모듈 — 설비명 · 표지는 lead 이름으로 units · badges · hidden 에, look 은 상자 꼴
+// `printBundleLook`), zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot,
+// overlap, outside}], badges {id: printBadge}}.
 //
 // 빠진 설비명이 있으면 제목 칸에 「이름 빠짐 n — 이름 …」 칸을 단다(장수는 고른 그대로). 먼저 짠 띠 높이 안에 드는 가장 많은
 // 이름(`missingMax` 까지, 적어도 하나)을 적고, 하나도 안 들면 그 칸을 넣어 띠를 다시 재 한 번 더 짠다.
@@ -810,14 +815,16 @@ function printLayout(input, missing) {
     if (unit.bare) continue
     const reserve = badge ? badge.reserve : 0
     // 이름 자리 — 상자 안 표지 몫 아래. 범위 끝에 걸린 곁 호기는 그 가운데 범위 안 몫이다(범위 밖은 자른다 — 이름이 잘리지 않게).
-    let spot = { x: unit.x, top: unit.top + reserve, w: unit.w, h: Math.max(unit.h - reserve, 0) }
+    const room = { x: unit.x, top: unit.top + reserve, w: unit.w, h: Math.max(unit.h - reserve, 0) }
     const cutBy = !whole(unit)
-    if (cutBy) spot = insideOf(spot)
-    const chosen = printLabelPick({ w: spot.w, h: spot.h }, tries.get(unit.id), floors, mpu, em)
-    // 층 전체 범위는 캔버스 그대로라 거기 걸린 호기(받은 좌표가 캔버스 밖까지)는 고른 범위가 자른 것이 아니다 — 빠진 설비명으로 알린다.
+    const spot = cutBy ? insideOf(room) : room
+    const pickIn = (box) => printLabelPick({ w: box.w, h: box.h }, tries.get(unit.id), floors, mpu, em)
+    const chosen = pickIn(spot)
+    // 고른 범위가 자른 이름은 온전한 상자면 들었을 것뿐이다 — 온전해도 안 들면 글자가 커서 빠진 것이라 빠진 설비명으로 알린다. 층 전체
+    // 범위는 캔버스 그대로라 거기 걸린 호기(받은 좌표가 캔버스 밖까지)도 빠진 설비명이다.
     if (!chosen) {
-      if (unit.split && !(cutBy && set.scope === 'pick')) { if (!missed.has(unit.name)) missed.set(unit.name, unit.id) }
-      else if (cutBy && set.scope === 'pick') cut.push(unit.id)
+      if (cutBy && set.scope === 'pick' && pickIn(room)) cut.push(unit.id)
+      else if (unit.split) { if (!missed.has(unit.name)) missed.set(unit.name, unit.id) }
       else { hidden.push(unit.id); hiddenNames.push(String(unit.name)) }
       continue
     }

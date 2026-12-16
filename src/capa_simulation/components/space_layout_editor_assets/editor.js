@@ -9480,7 +9480,8 @@ export default function (component) {
     rememberPrint()
     syncPrintPt()
   }
-  printMinInput.onkeydown = (event) => { if (event.key === 'Enter') printMinInput.blur() }
+  // Enter 도 값을 정하고 초점은 칸에 남긴다 — 초점을 놓으면 판 밖으로 빠져 Esc 가 판에 닿지 않는다.
+  printMinInput.onkeydown = (event) => { if (event.key === 'Enter') printMinInput.onchange() }
   function placePrint() {
     printPanel.style.left = ''
     const frame = bodyBox.getBoundingClientRect()

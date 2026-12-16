@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -435,8 +436,8 @@ def test_a_name_on_a_seam_stands_whole_on_one_of_the_sheets(
 
 def test_an_empty_minimum_gives_every_name_the_biggest_letter_it_can_hold() -> None:
     """비운 최소 글자(자동)는 이름마다 8pt 문턱부터 3pt 까지 내려간다 — 작은 상자 하나가 다른 이름의
-    글자를 줄이지 않는다. 한 문턱 안에서는 한 줄 → 두 줄 → 앞글자 뗌 차례다. 짜기가 지킨 문턱(요소
-    이름표 · 알림이 쓰는 `minPt`)은 3 이다."""
+    글자를 줄이지 않는다. 한 문턱 안에서는 한 줄 · 두 줄 가운데 글자가 큰 쪽이고, 앞글자는 둘 다 안
+    들 때만 뗀다. 짜기가 지킨 문턱(요소 이름표 · 알림이 쓰는 `minPt`)은 3 이다."""
     units = _grid_units(20, 16)
     tiny = {**units[0], "id": "tiny", "name": "DEMO-LGR-999", "x": 154, "top": 92, "w": 3, "h": 2.2}
     alone = _plan(units, paper="A4", minPt=None)
@@ -447,19 +448,43 @@ def test_an_empty_minimum_gives_every_name_the_biggest_letter_it_can_hold() -> N
     assert min(letters.values()) >= 6
     assert beside["leastPt"] < 5 <= alone["leastPt"]
     assert beside["minPt"] == alone["minPt"] == 3
-    # 이름 자리 6 × 4칸에서 1칸 mm 을 줄여 간다 — 한 줄 8pt 가 되면 한 줄, 아니면 두 줄 8pt, 그다음
-    # 앞글자 뗀 꼴, 그래도 안 되면 한 문턱 아래로 내려가 다시 한 줄부터다.
+    # 이름 자리 6 × 4칸에서 1칸 mm 을 줄여 간다 — 한 줄이 9pt 면 한 줄, 8pt 뿐이면 9pt 로 설 두 줄,
+    # 그다음 앞글자 뗀 꼴, 그래도 안 되면 한 문턱 아래로 내려가 다시 온 이름부터다.
     room = {"w": 6, "h": 4}
-    tried = [[room, "DEMO-LGR-001", None, mpu, "DEMO-"] for mpu in (3.8, 2.3, 2.1, 1.65, 1.0, 0.5)]
-    picks = _run({"pickAt": tried})["pickAt"]
+    scales = (4.3, 3.8, 2.3, 2.1, 1.65, 1.0, 0.5)
+    picks = _run({"pickAt": [[room, "DEMO-LGR-001", None, mpu, "DEMO-"] for mpu in scales]})[
+        "pickAt"
+    ]
     assert [(pick["kind"], pick["pt"]) if pick else None for pick in picks] == [
-        ("one", 8),
+        ("one", 9),
+        ("two", 9),
         ("two", 8.5),
         ("prefix", 8.5),
         ("two", 6),
         ("prefix", 4),
         None,
     ]
+
+
+@pytest.mark.parametrize("letter", [None, 6])
+@pytest.mark.parametrize("paper", ["A4", "A3"])
+def test_more_sheets_never_make_a_name_smaller(paper: str, letter: int | None) -> None:
+    """크게 보려고 장수를 늘린 사람에게 설비명이 작아지지 않는다 — 문턱에 드는 첫 꼴에서 멈추면
+    두 줄 9pt 이름이 1칸이 커진 뒤 한 줄 8pt 로 내려간다. 앞글자를 떼지 않은 이름은 1칸을 잘게
+    키우는 내내 작아지지 않는다."""
+    floor = _c2_floor()
+    counts = (1, 2, 4, 6, 9)
+    settings = [{"paper": paper, "pages": n, "minPt": letter, "margin": 5} for n in counts]
+    plans = _run({"plan": [{**floor, "settings": each} for each in settings]})["plan"]
+    letters = [{label["id"]: label["pt"] for label in plan["units"]} for plan in plans]
+    for fewer, more in pairwise(letters):
+        assert set(fewer) <= set(more)
+        assert all(more[uid] >= pt for uid, pt in fewer.items())
+    room = {"w": 6, "h": 4}
+    scales = [1 + step * 0.05 for step in range(90)]
+    picks = _run({"pickAt": [[room, "DEMO-TCB-001", letter, mpu, ""] for mpu in scales]})["pickAt"]
+    sizes = [pick["pt"] if pick else 0 for pick in picks]
+    assert sizes == sorted(sizes) and sizes[-1] == 9
 
 
 def test_a_small_typed_minimum_never_makes_a_bigger_name_smaller() -> None:
@@ -1337,8 +1362,8 @@ def test_the_pick_range_is_the_screen_pick_view_cut_to_the_canvas() -> None:
 
 def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> None:
     """「고른 곳」 범위 끝에 걸린 곁 호기는 범위 안 몫에 이름을 쓴다(범위 밖은 자름) — 가운데가 범위
-    밖이어도 이름이 잘리지 않는다. 범위 안 몫에 최소 글자로 안 드는 호기는 쓰지 않고 `cut` 으로만
-    남긴다(범위가 자른 것이라 빠진 설비명 수 `hidden` 에 넣지 않는다)."""
+    밖이어도 이름이 잘리지 않는다. 범위 안 몫에 안 들지만 온전한 상자면 들었을 호기는 쓰지 않고
+    `cut` 으로만 남긴다(범위가 자른 것이라 빠진 설비명 수 `hidden` 에 넣지 않는다)."""
 
     def unit(uid: str, name: str, x: float, top: float) -> dict[str, Any]:
         return {
@@ -1380,6 +1405,40 @@ def test_units_cut_by_the_pick_range_write_their_names_in_the_part_inside() -> N
     assert plan["cut"] == ["sliver", "tiny"]
     assert plan["hidden"] == []
     assert (plan["cols"], plan["rows"]) == (1, 1)
+
+
+def test_a_name_too_big_for_its_whole_box_is_left_out_even_at_the_pick_range_edge() -> None:
+    """최소 글자를 크게 적어 빠진 이름은 「고른 곳」 범위 끝에 걸린 곁 호기라도 빠진 설비명으로
+    센다 — 온전한 상자에도 안 들 글자라 범위가 자른 탓이 아니다(세지 않으면 거의 다 보이는 상자가
+    까닭 없이 이름 없이 찍힌다). 온전하면 들었을 큰 상자만 `cut` 이다. 덩어리로 나뉜 모듈 설비는
+    걸린 덩어리가 있어도 한 번만 센다."""
+    edge = _module("edge", "DEMO-PBD-052", 58.2, 8, 6, 4)
+    big = _module("big", "DEMO-PBD-053", 62, 20, 24, 16)
+    mods = [
+        _module(f"m{tail}", f"DEMO-PBD-054{tail}", x, 30, 6, 4, group="DEMO-PBD-054")
+        for tail, x in [("A", 20), ("B", 59)]
+    ]
+    between = _module("between", "DEMO-PBD-055", 40, 30, 6, 4)
+    body = {
+        "view": {"x": 0, "top": 0, "w": 64, "h": 42},
+        "units": [_module("in", "DEMO-PBD-051", 8, 8, 6, 4), edge, big, *mods, between],
+        "columns": [],
+        "zones": [],
+        "band": [],
+    }
+    typed, auto = _run(
+        {
+            "plan": [
+                {**body, "settings": {"paper": "A4", "pages": 1, "minPt": letter, "scope": "pick"}}
+                for letter in (20, None)
+            ]
+        }
+    )["plan"]
+    assert typed["units"] == [] and typed["cut"] == ["big"]
+    assert sorted(typed["hidden"]) == ["between", "edge", "in", "mA"]
+    assert typed["missing"]["n"] == 4
+    assert auto["hidden"] == [] and auto["missing"] is None
+    assert {"in", "edge", "mA", "between"} <= {label["id"] for label in auto["units"]}
 
 
 def test_a_unit_over_the_canvas_edge_on_the_whole_floor_is_counted_as_left_out() -> None:
