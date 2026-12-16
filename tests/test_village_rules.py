@@ -474,11 +474,18 @@ JOINED: list[Parts] = [
 SHARES = {"base": 160, "say": 1600, "farm": 1050, "house": 460, "look": 60, "pet": 120}
 PARTS_OF = {
     "say": ["sy"],
-    "farm": ["fa", "fz", "fx", "fk", "fo", "hd"],
+    "farm": ["fa", "fz", "fx", "fk", "fo", "fb", "hd"],
     "house": ["ho", "hz", "hx"],
     "look": ["lx", "po", "se", "aw"],
     "pet": ["pt", "pa"],
 }
+# 처음부터 농장에 있던 물건 줄(scenes/farm.js START) — 치운 번호 칸 fb 는 줄 번호를 모두 적을 때
+# 가장 길다
+_START = re.search(
+    r"^export const START = \[(.*)\];$",
+    (GAME_DIR / "scenes" / "farm.js").read_text(encoding="utf-8"),
+    re.MULTILINE,
+)
 _B64 = string.ascii_uppercase + string.ascii_lowercase + string.digits + "-_"
 _WEAR = _read("village_wear.json")
 _PET_WEAR = _read("village_pet.json")["table"]["wear"]
@@ -1055,6 +1062,7 @@ def test_the_worst_presence_fits_the_budget(ran: dict[str, Any], sample: dict[st
     assert len(read["house"]["items"]) == len(FULL["house"]["items"]) == most["house"]
     assert read["old_farm"] and read["old_house"] == HOUSE["limits"]["HOUSE_MAX"]
     assert read["deco"] == [presence["fk"], presence["fo"]]
+    assert _START and presence["fb"] == "".join(map(str, range(_START.group(1).count("["))))
     assert [len(presence["fk"]), len(presence["fo"])] == [
         3 * most["deco"]["tiles"],
         4 * most["deco"]["items"],
