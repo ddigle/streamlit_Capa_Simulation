@@ -19,6 +19,7 @@ describe('옛 겉 자리 — 옮기기 전과 같은 글', () => {
     reading.on = name.endsWith('뼈대')
     appStore.getState().resolve('r1', [202610, 202702])
     const view = render(CASES[name]!())
-    expect(view.container.innerHTML).toBe(FRAME_LOOKS[name])
+    // 붙는 머리 줄이 싣는 그림 팔레트 색은 자리만 본다 — 값은 charts/figureHead 시험이 본다.
+    expect(view.container.innerHTML.replace(/#[0-9a-f]{6}\b/gi, 'COLOR')).toBe(FRAME_LOOKS[name])
   })
 })
