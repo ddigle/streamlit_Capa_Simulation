@@ -348,6 +348,8 @@ def test_the_guide_tells_of_the_made_up_data_only_to_those_who_see_it() -> None:
         assert word not in source and word not in shut, word
         assert word in seen, word
     assert "#### 설비 상태 · 효율 차이 보기 — 색 기준 둘" in seen
+    # 설비 상태에서 빈 상자인 호기가 효율 차이에서는 빗금인 까닭 — 실적 있는 날이 모자란다.
+    assert "20일에 못 미치거나(셋업 진행중 · 보관 · 오래 멈춘 호기가 여기 듭니다)" in seen
     assert "`필요 단축` · `설비 상태` · `효율 차이`. 앞의 둘은" in seen
     # 갈아 끼운 두 자리 말고는 두 판이 같다.
     rest = seen
@@ -375,8 +377,9 @@ def test_unfinished_edits_match_the_source_once_and_stay_off_the_open_ones() -> 
 
 
 def test_the_space_guide_tells_what_the_3d_view_now_shares_with_the_drawing() -> None:
-    """「3D 보기」 절 — 면 색과 덧표시가 도면과 같고, 고른 설비로 다가서며, 도면에서만 쓰는 것은
-    필요 단축의 공정 칩이다(색은 3D 에도 선다). 모든 사람의 Guide 다."""
+    """「3D 보기」 절 — 면 색과 덧표시가 도면과 같고, 고른 설비로 다가서며, 필요 단축의
+    공정 칩은 3D 에서도 누른다. 데이터 창은 설비를 덮지 않게 곁에 서고, 큰 지도 풍선은 덧표시도
+    말한다. 모든 사람의 Guide 다."""
     source = _source("space_status")
     part = " ".join(
         source[source.index("#### 3D 보기") : source.index("#### 레이아웃 인쇄")].split()
@@ -387,7 +390,11 @@ def test_the_space_guide_tells_what_the_3d_view_now_shares_with_the_drawing() ->
         "도면에서 설비를 고른 채 켜면 걷기는 그 설비 앞에 서고",
         "맨 위 `필요 단축` 줄이 당길 날수와 남은 날입니다",
         "정지 중은 빗금으로 그리고(큰 지도에는 `II` · `!` · 날수 글도)",
-        "필요 단축의 공정 칩은 도면에서 씁니다",
+        "「호기 정보」 창은 도면에서 씁니다",
+        "필요 단축의 `이 층 공정` 칩은 3D 에서도 누릅니다",
+        "그 위에 필요 단축의 범례 줄과 순회 중의 순회 띠",
+        "누른 설비 곁에 뜹니다",
+        "단계(와 테 · 덧표시 이름)",
     ):
         assert told in part, told
     assert "필요 단축 강조는 도면에서" not in part
