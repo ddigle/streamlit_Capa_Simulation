@@ -389,6 +389,23 @@ def test_my_decorated_farm_is_baked_before_i_walk_in() -> None:
     assert enter == 0, f"다 구운 뒤 들어서는 프레임에 {enter}장을 구웠다"
 
 
+def test_the_start_lamp_and_bush_moved_by_hand_are_baked_at_start_too() -> None:
+    """처음부터 있던 등 · 덤불을 옮겨 놓은(양쪽 방향) 저장으로 켜도 미리 굽기가 장면 그림(ART.lamp · bush)을 잘 받아
+    멈추지 않고, 들어서는 프레임은 새로 굽지 않는다."""
+    got = _play(
+        r"""
+  const d = D.readDeco(S.save.farm.deco), n = A.decoBaked();
+  Sc.enter('f:me', 1, 10, 3); g.frame(); g.frame();
+  out.got = [d.items.map((it) => it.t + it.r).sort(), A.decoBaked() - n];
+  return out;
+""",
+        "처음 등 · 덤불 미리 굽기",
+        "  g.S.save.farm.deco = { o: g.decor.encItems([['farm_lamp', 20, 17, 0], ['farm_lamp', 22, 17, 1], ['farm_bush', 24, 17, 0],"
+        " ['farm_bush', 14, 18, 1]].map(([t, x, y, r]) => ({ t, x, y, r }))), b: '0123456789' };",
+    )
+    assert got["got"] == [["farm_bush0", "farm_bush1", "farm_lamp0", "farm_lamp1"], 0], got
+
+
 def test_the_ghost_shows_where_and_whether_it_fits() -> None:
     got = _play(
         r"""
