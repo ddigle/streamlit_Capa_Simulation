@@ -293,4 +293,20 @@ describe('조건 카드 팝오버 속 판', () => {
     fireEvent.click(cardKey('apply'))
     expect(onKeyApplied).toHaveBeenCalledTimes(1)
   })
+
+  it('Ctrl(⌘)+Enter 도 「적용」 단추에서 눌렀으면 초점 둘 곳을 묻는다(단추가 잠겨 초점을 잃음) — 찾기 칸 · 타일에서 누르면 그 자리에 둔다', () => {
+    const onKeyApplied = vi.fn<() => void>()
+    const onApply = vi.fn<(chosen: string[]) => void>()
+    render(<ProcessBoard {...card} onApply={onApply} onKeyApplied={onKeyApplied} />)
+    fireEvent.click(tile('DEMO_P01'))
+    for (const from of [find(), tile('DEMO_P03')]) fireEvent.keyDown(from, { key: 'Enter', ctrlKey: true })
+    expect([onApply.mock.calls.length, onKeyApplied.mock.calls.length]).toEqual([2, 0])
+    fireEvent.keyDown(cardKey('apply'), { key: 'Enter', ctrlKey: true })
+    fireEvent.keyDown(cardKey('apply'), { key: 'Enter', metaKey: true })
+    expect([onApply.mock.calls.length, onKeyApplied.mock.calls.length]).toEqual([4, 2])
+    // 보낼 것이 없는 초안이면 적용하지 않고 묻지도 않는다.
+    fireEvent.click(tile('DEMO_P01'))
+    fireEvent.keyDown(cardKey('apply'), { key: 'Enter', ctrlKey: true })
+    expect([onApply.mock.calls.length, onKeyApplied.mock.calls.length]).toEqual([4, 2])
+  })
 })

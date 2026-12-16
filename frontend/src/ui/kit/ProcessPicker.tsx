@@ -157,7 +157,7 @@ export function ProcessBoard(
     inDialog?: boolean | undefined
     /** 「적용」 · 하나 고름 · 「전체」 뒤(팝업은 닫기). */
     onDone?: (() => void) | undefined
-    /** 키보드로 「적용」 을 눌러 그 단추가 잠긴 뒤 — 초점 둘 곳을 부르는 쪽이 정한다(팝오버). */
+    /** 「적용」 단추에 초점을 둔 채 키보드(Enter · Space · Ctrl+Enter)로 적용해 그 단추가 잠긴 뒤 — 초점 둘 곳을 부르는 쪽이 정한다(팝오버). */
     onKeyApplied?: (() => void) | undefined
   },
 ) {
@@ -175,6 +175,7 @@ export function ProcessBoard(
   const root = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const applyButton = useRef<HTMLButtonElement>(null)
   // 마지막 누름이 글쇠인가 — 키보드로 누른 「적용」 만 초점을 옮긴다(마우스 누름은 그대로).
   const byKey = useRef(false)
   const labelId = useId()
@@ -206,10 +207,12 @@ export function ProcessBoard(
     setFocus(tile.dataset.value ?? null)
     tile.focus()
   }
-  const apply = () => {
-    if (single || !ready) return
+  /** 초안을 보낸다 — 보냈나. */
+  const apply = (): boolean => {
+    if (single || !ready) return false
     props.onApply(draft)
     props.onDone?.()
+    return true
   }
   const press = (value: string) => {
     setFocus(value)
@@ -237,7 +240,8 @@ export function ProcessBoard(
     }
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
-      apply()
+      // 「적용」 단추에서 눌렀으면 그 단추가 잠겨 초점을 잃는다 — 찾기 칸 · 타일의 초점은 그대로 둔다.
+      if (apply() && event.target === applyButton.current) props.onKeyApplied?.()
       return
     }
     const all = tiles()
@@ -321,6 +325,7 @@ export function ProcessBoard(
               disabled={!ready}
               help={props.applyHelp}
               name={`${name}_apply`}
+              buttonRef={applyButton}
               onClick={() => {
                 apply()
                 if (byKey.current) props.onKeyApplied?.()

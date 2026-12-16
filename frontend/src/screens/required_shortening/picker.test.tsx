@@ -65,6 +65,11 @@ describe('ProcessPicker', () => {
     fireEvent.keyDown(apply(), { key: 'Enter' })
     fireEvent.click(apply())
     expect(document.activeElement).toBe(toggle)
+    // Ctrl+Enter 로 적용해도 같다.
+    fireEvent.click(view.getByRole('option', { name: /Mold/ }))
+    apply().focus()
+    fireEvent.keyDown(apply(), { key: 'Enter', ctrlKey: true })
+    expect([(apply() as HTMLButtonElement).disabled, document.activeElement === toggle]).toEqual([true, true])
   })
 
   it('고른 차례를 지켜 보낸다 — 값 칸에는 처음 고른 공정이 서고, 모두 켠 것도 고른 것이다', () => {
