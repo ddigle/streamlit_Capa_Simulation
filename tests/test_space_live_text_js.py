@@ -1,4 +1,4 @@
-# Purpose: 도면(`editor.js`)이 설비 판정의 글자 · 빗금 · 테를 상자에 놓는 셈을 node 로 본다.
+# Purpose: 도면(`editor.js`)이 설비 판정의 글자 · 빗금 · 테를 상자에 놓는 셈과 키보드로 간 호기 이름의 표지를 node 로 본다.
 
 """색 기준 「설비 상태」 · 「효율 차이」 의 글자 자리(`liveSpot`)와 빗금 길(`liveHatch`)은 편집기의
 `// <live-text>` 토막이고, 부품을 만들고 걷는 일은 `syncLive` 하나다. 토막을 글자 그대로 떼어
@@ -315,3 +315,43 @@ def test_an_overlapped_unit_moves_its_word_away_from_the_pushed_flag() -> None:
     # 상자 60px 에서 「!」 15.5px 을 뺀 가운데, 삼각까지 빼면 5.5px 더 왼쪽.
     assert flag["at"] == pytest.approx([2.225, 2.0])
     assert lapped["at"] == pytest.approx([1.675, 2.0])
+
+
+_FOCUS = """
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const VIEW = true
+const isUnit = () => true
+const S = { asOf: 'd', dataAsOf: 'd', items: new Map([['a', { id: 'a' }]]) }
+const tip = { textContent: '' }
+const group = { dataset: { id: 'a' }, querySelector: () => tip, __tipAt: null }
+// 한 회차 — 컴포넌트 함수가 새로 불려 표지(LIVE_MARK)가 새 값이고, 상자는 첫 회차에만 짓는다.
+function round(LIVE_MARK, first) {
+%s
+  const unitTip = (item) => liveWords(item.live)
+%s
+  if (first) {
+%s
+  }
+}
+const seen = input.rounds.map(([mark, name], index) => {
+  S.items.get('a').live = { name }
+  round(mark, index === 0)
+  group.__tipAt = null
+  group.onfocus()
+  return tip.textContent
+})
+process.stdout.write(JSON.stringify({ seen }))
+"""
+
+
+def test_the_keyboard_name_is_written_by_the_round_that_is_on_screen() -> None:
+    """호기 상자는 색 기준을 바꿔도 다시 짓지 않는다 — 상자를 지은 회차의 함수를 쥐면 키보드로 간
+    호기의 이름에서 「(가상 데이터)」 가 빠져 지어낸 값이 실제 값처럼 읽힌다. 되돌린 뒤에는 표지가
+    남지 않는다."""
+    source = _FOCUS % (
+        between("  const liveWords = (live) =>", "  function unitWords("),
+        between("  function freshenTip(group) {", "  // 같은 epoch 회차에 받은"),
+        between("    if (VIEW) group.onfocus = ", "    appendHandles(group)"),
+    )
+    rounds = [["", "가용"], ["가상 데이터", "고장"], ["", "가용"]]
+    assert _node(source, {"rounds": rounds})["seen"] == ["가용", "고장(가상 데이터)", "가용"]

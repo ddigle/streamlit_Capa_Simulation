@@ -4924,7 +4924,8 @@ export default function (component) {
     // (<title>)이다. 보기에서 기준일에 숨은 상자(visibility)는 초점도 받지 않는다.
     group.setAttribute('tabindex', '0')
     group.setAttribute('role', 'button')
-    if (VIEW) group.onfocus = () => freshenTip(group)
+    // 상자는 회차를 넘어 남는다 — 지금 회차의 함수를 부른다(그 회차의 표지 · 기준일로 쓰게).
+    if (VIEW) group.onfocus = () => S.freshenTip(group)
     appendHandles(group)
     paintUnit(group, item)
     position(group, item)
@@ -5348,6 +5349,7 @@ export default function (component) {
     group.__tipAt = stamp
     tip.textContent = unitTip(item)
   }
+  S.freshenTip = freshenTip
 
   // 같은 epoch 회차에 받은 호기 값이 쥔 값과 같은가 — 단계·공정 글자·이름표·면·글자·경계 날짜·설비지분을 견준다.
   const sameSpans = (a, b) => a.length === b.length && a.every((span, k) => span[0] === b[k][0] && span[1] === b[k][1])

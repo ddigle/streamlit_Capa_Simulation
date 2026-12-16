@@ -1917,6 +1917,7 @@ def test_the_unit_tip_is_fresh_for_the_mouse_and_for_the_keyboard() -> None:
     """호기 풍선 글(`<title>` — 화면 읽기 이름이기도 하다)은 올려 둘 때와 키보드 초점이 올 때 지금
     칠한 기준일 · 색 기준으로 새로 쓴다 — 초점만 옮기는 사람에게 앞 색 기준의 글이 남지 않는다."""
     build = _between("function buildGroup(item) {", "// 면·글자 색과 보기 화면의")
-    assert "if (VIEW) group.onfocus = () => freshenTip(group)" in build
+    # 상자는 회차를 넘어 남으므로 지금 회차의 함수를 부른다(`test_space_live_text_js.py` 가 돌린다).
+    assert "if (VIEW) group.onfocus = () => S.freshenTip(group)" in build
     over = _between("svg.onpointerover = (event) => {", "svg.onpointerout")
     assert "if (unit) freshenTip(unit)" in over
