@@ -5,8 +5,9 @@ import { postJson, type TableData } from '../../api/scenarioMgmt.ts'
 import { useMergePreview, type MergePolicy } from '../../api/scenarioDerive.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { MonthRangeField } from '../../ui/stlike/MonthRangeField.tsx'
-import { Caption, Expander, Help, Notice as Place, Segmented, Spinner } from '../../ui/stlike/stlike.tsx'
+import { Caption, Expander, Help, Notice as Place, Segmented } from '../../ui/stlike/stlike.tsx'
 import { asTable, errorText, SCREEN } from './common.ts'
 import { DeriveSaveForm, LockedSave, ValueLines, type SaveAnswer } from './DeriveSave.tsx'
 import { SourceBoxes, useDeriveSource } from './DeriveSource.tsx'
@@ -115,7 +116,7 @@ export function MergePanel(props: { texts: Record<string, string>; canCreate: bo
           {data.locked ? locked : null}
         </>
       ) : request && preview.isFetching ? (
-        <Spinner text="" />
+        <LoadingLine />
       ) : null}
     </div>
   )

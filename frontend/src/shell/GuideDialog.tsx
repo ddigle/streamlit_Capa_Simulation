@@ -6,6 +6,7 @@ import { useGuide } from '../api/queries.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { GuideTree } from '../ui/GuideTree.tsx'
 import { Dialog } from '../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../ui/kit/StateLine.tsx'
 
 /** 화면별 Guide 굴린 자리(이 브라우저 탭). */
 export const GUIDE_SCROLL_KEY = 'capa-guide-scroll-v1'
@@ -47,7 +48,7 @@ export function GuideDialog(props: { screen: string | null; onClose: () => void 
       name="page_guide_body"
       scroll={{ id: props.screen, ready: Boolean(guide.data), read: guideScroll, note: noteGuideScroll }}
     >
-      {guide.data ? <GuideTree blocks={guide.data.blocks} /> : guide.isError ? <p>{SHELL_TEXT.failed}</p> : null}
+      {guide.data ? <GuideTree blocks={guide.data.blocks} /> : guide.isError ? <p>{SHELL_TEXT.failed}</p> : props.screen ? <LoadingLine /> : null}
     </Dialog>
   )
 }

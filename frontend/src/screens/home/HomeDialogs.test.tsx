@@ -88,11 +88,11 @@ describe('주요공정 히트맵 팝업', () => {
     expect(calls.filter((url) => url.includes('/key-process-presets?'))).toHaveLength(2)
   })
 
-  it('처음 열기는 받기 전에 「불러오는 중…」(앞 목록 없음)이고, 고르면 그 이름으로 적용하고 닫는다', async () => {
+  it('처음 열기는 받기 전에 받는 중 뼈대(앞 목록 없음)이고, 고르면 그 이름으로 적용하고 닫는다', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     homeStore.getState().open('key_process')
     render(dialog(client, true))
-    expect(screen.getByText('불러오는 중…')).toBeTruthy()
+    expect(screen.getByRole('status', { name: '불러오는 중' })).toBeTruthy()
     const second = await screen.findByLabelText('B 그룹')
     await act(async () => {
       fireEvent.click(second)
@@ -125,7 +125,7 @@ describe('주요공정 히트맵 팝업', () => {
     )
     act(() => homeStore.getState().open('key_process'))
     view.rerender(dialog(client, true))
-    expect(screen.queryByText('불러오는 중…')).toBeNull()
+    expect(screen.queryByRole('status', { name: '불러오는 중' })).toBeNull()
     const group = screen.getByRole('radiogroup', { name: '프리셋' })
     expect(group.getAttribute('data-stale')).toBe('true')
     expect(group.getAttribute('aria-busy')).toBe('true')

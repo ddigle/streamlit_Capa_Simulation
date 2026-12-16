@@ -45,7 +45,7 @@
 | [K5 단추 · 작업 줄 · 저장 줄](kit/k05-button.md) | `Button` · `ActionBar` | ② 끝 · 단추 부품 열다섯 ③ 끝 |
 | [K6 고르기 · 입력 칸](kit/k06-fields.md) | `Segmented` · `Radio` · `Pills` · `Toggle` · `ProcessPicker` | 고르기 ③ 끝 · 공정 판 ④ 끝 · 입력 칸 ① |
 | [K7 탭](kit/k07-tabs.md) | `Tabs` | ④ 끝 |
-| [K8 옆 판](kit/k08-side-pane.md) · [K9 상태](kit/k09-state-box.md) | `ui/SidePane` · `ui/StateBox` · `StateLine` | ③ 남음 — K8 시나리오 목록 그릇 · K9 빈 줄 · 점선 자리 · 기다리는 글 |
+| [K8 옆 판](kit/k08-side-pane.md) · [K9 상태](kit/k09-state-box.md) | `ui/SidePane` · `ui/StateBox` · `StateLine` | ③ 남음 — K8 시나리오 목록 그릇 · K9 빈 줄 · 점선 자리 · 도는 표지 |
 | [K11 펼침](kit/k11-expander.md) · [K13 칩 · 배지](kit/k13-chip-badge.md) | `Expander` · `Chip` · `Badge` | ③ 끝 |
 | [K12 팝오버 · 메뉴](kit/k12-popover-menu.md) | `Popover` · `Menu` · `DownloadMenu` | ③ 끝 |
 

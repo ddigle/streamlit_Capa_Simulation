@@ -16,6 +16,7 @@ import { alertsStore, currentPage } from '../state/alerts.ts'
 import { appStore, useApp } from '../state/app.ts'
 import { dropFloorDraft, useFloorDraftPending } from '../state/spaceFloorDraft.ts'
 import { Dialog } from '../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../ui/kit/StateLine.tsx'
 import { Badge, Caption, Checkbox, Notice, Radio, Segmented, Select, StButton, TextInput } from '../ui/stlike/stlike.tsx'
 
 function errorText(error: unknown, fallback: string): string {
@@ -228,7 +229,9 @@ export function EquipmentPopup(props: { activeScreen: string; onClose: () => voi
         )
       ) : popup.isError ? (
         <Notice kind="error">불러오지 못했습니다</Notice>
-      ) : null}
+      ) : (
+        <LoadingLine />
+      )}
     </Dialog>
   )
 }

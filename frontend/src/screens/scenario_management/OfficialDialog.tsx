@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { postJson, useOfficialPreview, type Notice, type OfficialView } from '../../api/scenarioMgmt.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Caption, Checkbox, Notice as Place, Spinner, StButton, TextArea, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, splitIcon } from './common.ts'
 
@@ -33,7 +34,7 @@ export function OfficialDialog(props: {
           onRefused={() => void preview.refetch()}
         />
       ) : preview.isPending ? (
-        <Spinner text="" />
+        <LoadingLine />
       ) : null}
     </Dialog>
   )

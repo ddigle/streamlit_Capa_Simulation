@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react'
 import { downloadCompareFile, revisionGone, useEquipmentCompare, type RevisionPair } from '../../api/equipmentCompare.ts'
 import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
-import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { Caption, Expander, Help, Notice as Place, Select, StButton, Tabs } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN } from './common.ts'
@@ -63,7 +63,7 @@ function CompareBody(props: PanelProps) {
     }
   }
   if (view.isError) return <Place kind="error">{errorText(view.error)}</Place>
-  if (!data) return <Caption>{SHELL_TEXT.loading}</Caption>
+  if (!data) return <LoadingLine />
   if (data.empty) return <Caption>{data.empty}</Caption>
   const picked = data.picked
   const tables = data.tables ?? []

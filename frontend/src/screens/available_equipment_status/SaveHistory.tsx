@@ -10,6 +10,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { blockPointer, DataTable, ToolButton } from '../../ui/DataTable.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Caption, Expander, Help, Notice, Select } from '../../ui/stlike/stlike.tsx'
 import { send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
@@ -117,7 +118,7 @@ export function SaveHistory(props: { draftId: string }) {
     placeholderData: (previous) => previous,
     staleTime: 30_000,
   })
-  if (!data) return <p className="eqm-side-empty">…</p>
+  if (!data) return <LoadingLine />
   if (data.empty) {
     return (
       <div className="eqm-side" data-testid="equipment_history">

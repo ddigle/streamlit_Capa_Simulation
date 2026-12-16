@@ -8,7 +8,8 @@ import { alertsStore } from '../../state/alerts.ts'
 import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
-import { Caption, Tabs } from '../../ui/stlike/stlike.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
+import { Tabs } from '../../ui/stlike/stlike.tsx'
 import { CapaTab } from './CapaTab.tsx'
 import { block, errorText, SCREEN, splitIcon, TITLE } from './common.ts'
 import { EquipmentTab } from './EquipmentTab.tsx'
@@ -85,7 +86,7 @@ export default function ScenarioManagement() {
           ) : null}
         </>
       ) : view.isPending ? (
-        <Caption>{SHELL_TEXT.loading}</Caption>
+        <LoadingLine />
       ) : null}
     </div>
   )

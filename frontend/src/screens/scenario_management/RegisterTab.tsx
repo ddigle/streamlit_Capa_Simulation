@@ -14,6 +14,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { readScreenValue, useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import { freeLimits } from '../../ui/stlike/dateRange.ts'
@@ -410,7 +411,7 @@ export function RegisterTab(props: { active: boolean }) {
 
   if (!data || !texts) {
     if (tab.isError) return <Place kind="error">{errorText(tab.error)}</Place>
-    return tab.isPending ? <Spinner text="불러오는 중…" /> : null
+    return tab.isPending ? <LoadingLine /> : null
   }
   const current = texts.routes.includes(route) ? route : (texts.routes[0] ?? '')
   const csvRoute = current === texts.routes[1]

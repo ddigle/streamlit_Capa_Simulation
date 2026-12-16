@@ -6,6 +6,7 @@ import type { TableBlock } from '../../api/types.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
+import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 import { Caption, Notice as Place, Popover, Select, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { announce, asTable, block, errorText, SCREEN } from './common.ts'
 
@@ -121,7 +122,7 @@ export function HistoryPanel() {
   const history = useHistory(true, 0)
   const table = block<TableBlock>(history.data?.blocks, 'history')
   if (history.isError) return <Place kind="error">{errorText(history.error)}</Place>
-  if (!table) return null
+  if (!table) return <LoadingLine />
   return <DataTable screen={SCREEN} name="official_history" table={asTable(table)} label="공식 이력" />
 }
 
@@ -134,7 +135,7 @@ export function ArchivePanel(props: { view: ScenarioView; refresh: () => void })
   const [failure, setFailure] = useState<string | null>(null)
   const data = archived.data
   if (archived.isError) return <Place kind="error">{errorText(archived.error)}</Place>
-  if (!data) return null
+  if (!data) return <LoadingLine />
   if (!data.items.length) return <Caption>{texts.archived_empty}</Caption>
   const current = data.items.find((item) => item.id === data.chosen) ?? data.items[0]
   if (!current) return null
