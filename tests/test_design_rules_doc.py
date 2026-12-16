@@ -4058,7 +4058,7 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
     사용자 답 대기)이 UI-ACC-04 에 인쇄 예외를 더했다: 종이에는 숨기지 않고 최소 pt 이상으로 꼴을
     바꾸며 빠진 이름은 알림창. 규칙 글에 「답 대기」 를 두지 않고(답은 결정 기록 몫), 그물에 인쇄 셈
     시험이 선다. 같은 판에서 답(결정 보드 B2 · 인쇄 물음 보드 P1 · P4)을 받아 예외(모듈 묶음은 한
-    객체 · 빠진 이름은 알림창 · 제목 칸)와 지금 값(A4 6 · A3 7pt)을 고쳐 썼다. 한 객체는 2026-12-15
+    객체 · 빠진 이름은 알림창 · 제목 칸)와 지금 값을 고쳐 썼다. 한 객체는 2026-12-15
     요청으로 배율과 상관없다(v1.62 손댐)."""
     document = _text()
     rule = {rule.id: rule for rule in _rules()}["UI-ACC-04"]
@@ -4067,9 +4067,9 @@ def test_the_layout_print_first_cut_is_a_ui_acc_04_exception_in_v1_51() -> None:
     assert "숨기지 않고" in exception and "알림창 · 제목 칸" in exception
     assert "모듈로 나뉜 설비는 한 객체" in exception and "줄인 배율" not in exception
     assert "tests/test_space_print_fit_js.py" in rule.fields["그물"][0]
-    # 최소 글자는 보드 답 B2(A4 6pt · A3 7pt)를 받아 「검수 전」 을 걷었고, 예외 근거는 사용자
+    # 최소 글자는 사람이 적고(비우면 자동 3pt 까지 — 2026-12-16 사내 요청 3), 예외 근거는 사용자
     # 원문(12-01 요청)이다.
-    assert "인쇄 최소 A4 6 · A3 7pt(" in rule.fields["지금 값"][0]
+    assert "인쇄 8 → 최소 3pt(" in rule.fields["지금 값"][0]
     assert "인쇄 최소 7pt(검수 전" not in rule.fields["지금 값"][0]
     assert "12-01 요청 「폰트가 모두 보여야하고」" in rule.fields["근거"][0]
     history = _chapter(document, 8)
