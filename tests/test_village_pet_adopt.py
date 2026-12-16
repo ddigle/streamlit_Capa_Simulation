@@ -143,6 +143,10 @@ run(async () => {
 )
 
 
+# 생김새 줄 뒤의 옷 줄 셋 — 새끼라 옷 줄에 「다 자라면 입어요」(속은 test_village_pet_wear.py)
+WEAR = ["모자", "목", "옷 · 다 자라면 입어요"]
+
+
 @pytest.fixture(scope="module")
 def adopt() -> dict[str, Any]:
     root = json.dumps({"root": GAME_DIR.as_uri() + "/"})
@@ -194,7 +198,7 @@ def test_bringing_writes_at_once_and_sends_a_puppy(adopt: dict[str, Any]) -> Non
     # 새끼 강아지(첫 글자 C) · 생김새 일곱 · 입은 것 셋 · 이름
     assert got["pt"] == "CAAAAAAAAAA:콩이"
     assert (got["open"], got["last"], got["tabs"][-1]) == (True, "콩이 · 데려왔어요", "반려")
-    assert got["heads"] == ["털 색", "무늬", "귀", "꼬리", "눈"]
+    assert got["heads"] == ["털 색", "무늬", "귀", "꼬리", "눈", *WEAR]
     assert (got["pressed"], got["out"]) == (["true", "false"], ["true", "false"])
     assert len(got["grow"]) == 1 and got["grow"][0].endswith("요일에 다 자라요")
     assert got["name"] == "콩이"
@@ -203,14 +207,14 @@ def test_bringing_writes_at_once_and_sends_a_puppy(adopt: dict[str, Any]) -> Non
 def test_save_writes_only_the_changed_letters(adopt: dict[str, Any]) -> None:
     """털 밤색(3) · 등 안장(2) · 처진 귀(1). 무늬 색 · 꼬리 · 눈 · 얼굴 자리와 뒤 판 글자 xyz 는 그대로다."""
     got = adopt["rows"]
-    assert got["heads"] == ["털 색", "무늬", "무늬 색", "귀", "꼬리", "눈"] and got["patc"]
+    assert got["heads"] == ["털 색", "무늬", "무늬 색", "귀", "꼬리", "눈", *WEAR] and got["patc"]
     assert got["on"] == ["true", "true", "true", "false"]
     assert got["changed"] is True
     # 고르는 동안은 저장이 그대로
     assert got["before"] == "AAAAAACxyz"
     assert got["saved"] == ["DCABAACxyz", "보리", False, "모습을 바꿨어요", "CDCABAACAAA:보리"]
     assert got["reopen"] == ["보리", "true", "true"]
-    assert got["plain"] == [["털 색", "무늬", "귀", "꼬리", "눈"], False]
+    assert got["plain"] == [["털 색", "무늬", "귀", "꼬리", "눈", *WEAR], False]
     assert got["badName"] == ["보리", "DCABAACxyz", True, "쓸 수 없는 낱말이 들어 있어요"]
 
 
