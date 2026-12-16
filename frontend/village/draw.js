@@ -37,23 +37,25 @@ export function resize() {
   LC.width = Math.ceil(V.cw / 4); LC.height = Math.ceil(V.ch / 4);
   measureInsets(); snapCamera();
 }
-// 아래 띠(말하기 · 도구)와 펼친 꾸미기 판이 가리는 만큼을 빼고 그 나머지 가운데에 장면을 둔다
+// 아래 띠(말하기 · 도구)와 펼친 꾸미기 판, 꾸미는 동안 오른쪽에 편 놀이 판이 가리는 만큼을 빼고 그 나머지 가운데에 장면을 둔다
 export function measureInsets() {
-  const st = $('#stage').getBoundingClientRect(); let top = st.bottom, right = st.left;
+  const st = $('#stage').getBoundingClientRect(); let top = st.bottom, right = st.left, left = st.right;
   for (const id of ['#hotbar', '#sayForm']) { const r = $(id).getBoundingClientRect(); if (r.height) top = Math.min(top, r.top); }
   $('#stage').style.setProperty('--botH', Math.max(0, st.bottom - top) + 'px');
   // 좁은 화면에서 펼친 놀이 판은 아래 띠 자리에 붙는다(띠는 걷힌다)
   const p = $('#play'); if (!p.hidden && matchMedia('(max-width:700px)').matches) top = Math.min(top, p.getBoundingClientRect().top);
+  // 꾸미는 동안 넓은 창에서 오른쪽에 펼친 놀이 판은 그만큼 왼쪽으로
+  else if (!p.hidden && S.deco.on) { const r = p.getBoundingClientRect(); if (r.width && r.left > st.left + st.width / 2) left = Math.min(left, r.left - 8); }
   // 펼친 꾸미기 판은 좁은 화면에서 폭을 다 차지해 아래 띠 위에 붙고(그만큼 위로), 넓거나 낮으면 왼쪽에 선다(그만큼 오른쪽으로)
   const d = $('#deco');
   if (!d.hidden && d.classList.contains('open')) { const r = d.getBoundingClientRect(); if (st.right - r.right < 24) top = Math.min(top, r.top); else right = Math.max(right, r.right + 8); }
-  const k = V.dpr / V.S; V.insB = Math.max(0, st.bottom - top) * k; V.insL = Math.max(0, right - st.left) * k;
+  const k = V.dpr / V.S; V.insB = Math.max(0, st.bottom - top) * k; V.insL = Math.max(0, right - st.left) * k; V.insR = Math.max(0, st.right - left) * k;
   cv.dataset.ins = V.insL.toFixed(2) + ',' + V.insB.toFixed(2);
 }
 // 벽 줄 ~ 문 앞 줄(왼쪽 · 오른쪽 벽 사이)은 장면의 양 끝 한 칸씩을 뺀 n - 2 칸이다 — 가장자리 칸이 반 넘게 보이면 방이 들어온 것으로 친다
 const roomFits = (n, room) => room >= (n - 3) * 16;
 // 판 · 띠에 가리지 않은 창의 크기(세상 점)
-const openView = () => [Math.max(16, V.cw / V.S - V.insL), Math.max(16, V.ch / V.S - V.insB)];
+const openView = () => [Math.max(16, V.cw / V.S - V.insL - V.insR), Math.max(16, V.ch / V.S - V.insB)];
 // 꾸미는 동안 화면을 밀 수 있는 축 [가로, 세로] — 땅이나 방이 창에 다 들어온 축은 밀 데가 없다
 export function panAxes() {
   const sc = S.scene, [aw, ah] = openView(), can = (n, room) => S.deco.on && n * 16 > room && !(sc === SC.h && roomFits(n, room));
@@ -65,10 +67,10 @@ function camTarget() {
   // 걷는 대로 나를 따라간다. 벽 줄은 맨 위 다음 줄, 문 앞 줄은 맨 아래 앞 줄이라 그 가운데는 장면 높이의 가운데다(+12 는 아래 ty 가 빼는 발 자리 몫).
   // 벽에 건 그림은 벽 줄 위로 반 칸 솟는다 — 그 위 끝이 잘리는 낮은 창에서는 잘리는 만큼(많아야 4점, 위아래가 똑같이 잘리는 데까지) 올려 본다
   const deco = S.deco.on && sc === SC.h, fx = deco && roomFits(sc.w, aw) ? sc.w * 8 : S.me.x, fy = deco && roomFits(sc.h, ah) ? sc.h * 8 + 12 - clamp((sc.h * 16 - 16 - ah) / 2, 0, 4) : S.me.y;
-  const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw) : (W - aw) / 2 - V.insL;
+  const tx = W > aw ? clamp(fx - V.insL - aw / 2, -V.insL, W - V.vw + V.insR) : (W - aw) / 2 - V.insL;
   const ty = H > ah ? clamp(fy - 12 - ah / 2, 0, H - ah) : (H - ah) / 2;
   // 꾸미는 동안 민 만큼 더 — 끝에서 자르고 자른 값을 되적는다(끝을 넘겨 끈 몫이 쌓이면 되돌려 끌 때 한참 안 움직인다)
-  const pan = S.deco.pan, [px, py] = panAxes(), x = px ? clamp(tx + pan[0], -V.insL, W - V.vw) : tx, y = py ? clamp(ty + pan[1], 0, H - ah) : ty;
+  const pan = S.deco.pan, [px, py] = panAxes(), x = px ? clamp(tx + pan[0], -V.insL, W - V.vw + V.insR) : tx, y = py ? clamp(ty + pan[1], 0, H - ah) : ty;
   pan[0] = x - tx; pan[1] = y - ty;
   return [x, y];
 }

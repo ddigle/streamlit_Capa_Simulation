@@ -31,7 +31,7 @@ export const S = {
 };
 export const TOOLS = [{ k: 'hand', n: '손' }, { k: 'hoe', n: '괭이' }, { k: 'can', n: '물뿌리개' }, { k: 'seed0', n: '무 씨앗', seed: 0 }, { k: 'seed1', n: '딸기 씨앗', seed: 1 }, { k: 'seed2', n: '해바라기 씨앗', seed: 2 }];
 export const SC = {};
-export const V = { S: 3, cw: 1, ch: 1, dpr: 1, camX: 0, camY: 0, vw: 1, vh: 1, insL: 0, insB: 0 };
+export const V = { S: 3, cw: 1, ch: 1, dpr: 1, camX: 0, camY: 0, vw: 1, vh: 1, insL: 0, insB: 0, insR: 0 };
 export const UI = {};
 // ---- 부품: 기능(목장 · 농장 꾸밈 · 반려동물)이 장면마다 거는 자리 --------------------------------
 // addPart({ at, … }) — 입구가 부르는 시작 함수에서 한 번. 부르는 차례는 건 차례다. at 은 장면('v' 마을 · 'f' 농장 · 'h' 집 안 · '*' 어디나)이고 그 장면에 있을 때만 불린다.
