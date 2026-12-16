@@ -1,5 +1,5 @@
 // Purpose: 공용 메뉴(규격 K12) — 「<동사> ▾」 메뉴 Menu(고르면 닫힘)와 「내려받기 ▾」 메뉴 DownloadMenu(파일 고리 — 받아도 열린 채, 이어 다른 파일을 고름). 여는 단추 · 판 · 닫기는 공용 팝오버 한 벌이고 ↑ ↓ · Home · End 로 줄을 옮긴다.
-// 드문 같은 갈래 동작 둘 이상은 이 메뉴 하나로 모은다(규칙집 UI-LAY-11). 내려받기 항목 그림은 파일 종류와 상관없이 내려받기 하나다(보드 D7-LOOK ③).
+// 드문 같은 갈래 동작 둘 이상은 이 메뉴 하나로 모은다(규칙집 UI-LAY-11). 내려받기 항목 그림은 파일 종류와 상관없이 내려받기 하나다.
 // look 은 옮기는 동안만 쓰는 옛 겉 이름 — 판은 팝오버 겉 표(Popover.tsx), 줄 꼴은 아래 표가 쥔다. 오른쪽 누름 메뉴는 ui/ContextMenu.
 import { useRef, type KeyboardEvent } from 'react'
 import { Icon } from '../Icon.tsx'

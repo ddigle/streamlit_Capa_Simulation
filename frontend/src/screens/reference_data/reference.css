@@ -186,11 +186,6 @@
   outline: 2px solid var(--capa-accent);
   outline-offset: -1px;
 }
-.capa-check {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .capa-button-wide {
   width: 100%;
   justify-content: center;

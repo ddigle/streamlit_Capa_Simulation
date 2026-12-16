@@ -759,13 +759,15 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
 })
 
 // ---------------------------------------------------------------- 상태(K9)
-// 「불러오는 중…」 글 · 「…」 · 도는 표지가 서는 파일과 수 — 처음 받는 동안(옆 칸 · 팝업 · 펼침 · 탭)과 누른 일이 도는 동안. 줄기만 한다.
+// 「불러오는 중…」 글(틀 글 `SHELL_TEXT.loading` 도) · 「…」 · 도는 표지가 서는 파일과 수 — 처음 받는 동안(화면 · 옆 칸 · 팝업 · 펼침 · 탭)과 누른 일이 도는 동안. 줄기만 한다.
+// 텃밭마을의 가운데 판(`community/ConnectionMark`)은 게임 창 앞을 막는 연결 판이라 이 줄이 아니다.
 const WAITING_LEFT: Record<string, number> = {
   'screens/available_equipment_status/Baseline.tsx': 1,
   'screens/available_equipment_status/NewUnit.tsx': 1,
   'screens/available_equipment_status/SaveHistory.tsx': 1,
   'screens/available_equipment_status/UnitDetail.tsx': 1,
-  'screens/home/HomeDialogs.tsx': 1,
+  // 공정 판이 받는 동안의 한 줄(`waiting`) · 프리셋 목록.
+  'screens/home/HomeDialogs.tsx': 2,
   'screens/load_conversion/GridTab.tsx': 1,
   'screens/process_capa_detail/Evidence.tsx': 1,
   'screens/required_shortening/qual.tsx': 1,
@@ -773,11 +775,17 @@ const WAITING_LEFT: Record<string, number> = {
   'screens/scenario_management/CheckPanel.tsx': 2,
   'screens/scenario_management/ClonePanel.tsx': 1,
   'screens/scenario_management/DeriveSave.tsx': 1,
+  // 「견주기」 칸을 처음 폈을 때.
+  'screens/scenario_management/EquipmentCompare.tsx': 1,
   'screens/scenario_management/ExtraPanel.tsx': 1,
   'screens/scenario_management/MergePanel.tsx': 1,
   'screens/scenario_management/OfficialDialog.tsx': 2,
   'screens/scenario_management/RegisterTab.tsx': 6,
   'screens/scenario_management/ShiftPanel.tsx': 2,
+  // 화면을 처음 열었을 때.
+  'screens/scenario_management/index.tsx': 1,
+  // 앱 틀 — 신원 · 화면 목록을 받기 전의 첫 글.
+  'shell/AppShell.tsx': 2,
 }
 
 describe('갈라 쓰기 금지 그물 — 상태', () => {
@@ -785,7 +793,7 @@ describe('갈라 쓰기 금지 그물 — 상태', () => {
     const waiting: Record<string, number> = {}
     for (const name of files(/\.tsx$/)) {
       if (/^(?:ui|dev|grid\/demo)\//.test(name)) continue
-      const count = [...code(name).matchAll(/<Spinner\b|-spinner\b|>불러오는 중|>…</g)].length
+      const count = [...code(name).matchAll(/<Spinner\b|-spinner\b|[>']불러오는 중|SHELL_TEXT\.loading|>…</g)].length
       if (count) waiting[name] = count
     }
     expect(waiting).toEqual(WAITING_LEFT)

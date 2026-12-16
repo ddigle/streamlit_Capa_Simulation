@@ -7,7 +7,7 @@ import { Tipped } from '../Tip.tsx'
 import { Button, type LegacyButtonLook } from './Button.tsx'
 import './columnPicker.css'
 
-/** 칸 판에서 첫 고정 칸 줄을 잠근 까닭(grid-23). 편집 그리드 판은 서버 글 표 hideColsLocked 로 같은 글. */
+/** 칸 판에서 첫 고정 칸 줄을 잠근 까닭. 편집 그리드 판은 서버 글 표 hideColsLocked 로 같은 글. */
 export const FIRST_PINNED_LOCKED = '첫 고정 칸은 줄을 읽는 기준이라 숨기지 않습니다'
 /** 지금 st.dataframe 막대 맨 앞 「Show/hide columns」 · 그 판 맨 위 「Select all」 · 색인 줄(Streamlit 「(index)」 — 그대로 둔다). */
 export const COLUMN_TEXT = { open: '칸 보이기 · 숨기기', all: '모두 고르기', index: '(index)' } as const
@@ -17,8 +17,8 @@ const PICK_GAP_PX = 5
 /** 칸 판 자리 — 창에 고정해(펼침 · 창 · 굴림 상자에 잘리지 않게) 단추 오른쪽 끝에 맞춰 아래에 두고, 아래에 판 높이만큼 자리가
  *  없고 위가 더 넓으면 단추 위로 뒤집는다(지금 판 — 표가 창 아래 끝 가까우면 위로 선다). 굴림 · 창 크기가 바뀌면 다시 잰다.
  *  단추 · 판 ref 를 이 훅이 쥐고 돌려준다. 열 때 자리를 잡은 뒤 판 자체(tabIndex -1)에 초점을 둔다
- *  — 지금 st.dataframe · st.data_editor 칸 보이기 · 숨기기 판(두 앱 장면 pop-build · d7 R2)과 겉이 같은 편집 표 「열 n개 숨김」 판(맞댈 지금 판 없음 —
- *  보드 MB-KEYS 가). 판에서 Tab · Shift+Tab 은 팝오버 손잡이 cycle 이 받는다. */
+ *  — 지금 st.dataframe · st.data_editor 칸 보이기 · 숨기기 판(두 앱 장면 pop-build · d7 R2)과 겉이 같은 편집 표 「열 n개 숨김」 판(맞댈 지금 판 없음)이
+ *  같다. 판에서 Tab · Shift+Tab 은 팝오버 손잡이 cycle 이 받는다. */
 function usePickMenu(picking: boolean): { pickToggle: RefObject<HTMLButtonElement | null>; pickMenu: RefObject<HTMLFieldSetElement | null> } {
   const pickToggle = useRef<HTMLButtonElement>(null)
   const pickMenu = useRef<HTMLFieldSetElement>(null)

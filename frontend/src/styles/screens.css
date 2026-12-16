@@ -616,19 +616,6 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
   padding-top: 0.25rem;
   font-size: var(--st-font-sizes-two-sm, 0.75rem);
 }
-.capa-table-results {
-  padding: 0 6px;
-  font-size: 12px;
-  color: var(--capa-text-muted);
-  white-space: nowrap;
-}
-.capa-table-search {
-  width: 180px;
-  padding: 3px 8px;
-  border: var(--capa-bar-outline-width) solid var(--capa-border);
-  border-radius: 6px;
-  background: var(--capa-surface);
-}
 /* 표 도구 막대 띄움 — 막대가 표 위로 솟아 바로 위 줄 입력 · 단추를 덮지 않게 표 앞에 둔다(지금
    table_toolbar.TABLE_TOOLBAR_CLEARANCE — st.space 24px, AGENTS 9장 「표 도구 막대」). */
 .capa-table-room {
