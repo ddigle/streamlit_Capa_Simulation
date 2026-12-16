@@ -2,9 +2,9 @@
 //
 // 등록 때 `editor.js` 앞에 이어 붙어 한 ES 모듈이 된다(`space_layout_editor._EDITOR`) — 맨 위 이름은 모두 `print` · `PRINT_` 로
 // 시작하고 `import` · `export` 를 쓰지 않는다. 도면 재료를 받아 「1칸이 종이에서 몇 mm 인가 · 설비명을 어떤 꼴(한 줄 · 두 줄 · 공통
-// 앞글자 뗌)로 몇 pt 에 쓰나 · 고른 장수로 어떻게 나누나 · 모듈로 나뉜 설비를 어떤 한 상자로 그리나 · 영역 꼬리표 · 기둥 이름을 어디로
-// 비키나 · 제목 칸을 어떻게 놓나(빠진 설비명 칸 포함)」 를 평범한 자료로 돌려준다. 「고른 곳」 범위는 편집기 「고른 곳 보기」 와 한
-// 셈이다(`printFocusView`).
+// 앞글자 뗌)로 몇 pt 에 쓰나 · 판정 글(상태 · 차이)을 이름 아래 어디에 놓나 · 고른 장수로 어떻게 나누나 · 모듈로 나뉜 설비를 어떤 한
+// 상자로 그리나 · 영역 꼬리표 · 기둥 이름을 어디로 비키나 · 제목 칸을 어떻게 놓나(빠진 설비명 칸 포함)」 를 평범한 자료로 돌려준다.
+// 「고른 곳」 범위는 편집기 「고른 곳 보기」 와 한 셈이다(`printFocusView`).
 // 글자 폭은 `em(text, weight)`(글자 크기 1 일 때의 폭)로 받는다 — 인쇄 때 브라우저가 실제 글꼴로 재어 넘기고, node 시험은 어림을
 // 넘긴다. 좌표는 도면 단위(칸)이고 위가 0 이다(`svgTop` 뒤 — y 아래로). 종이 쪽 값은 mm · pt 다.
 // `tests/test_space_print_fit_js.py` 가 이 파일 전체를 node 로 돌린다. React 로 옮길 때 이 몫은 그대로 들고 간다.
@@ -614,14 +614,25 @@ function printTitleCells(words, values, entries) {
   return cells
 }
 
-// 상태 · 차이 글자의 종이 자리(칸 단위 — 상자 box, 이름 label {y 가운데, half 이름 글 높이의 절반}) — 이름 아래 남은 띠 가운데. 이름
-// 글자의 0.9 배를 넘지 않고 5pt 아래면 null(이름이 먼저다). em 은 글자 폭(em).
+// 상태 · 차이 글자의 종이 자리(칸 단위 — 상자 box 는 테가 상자 안으로 들어온 몫을 뺀 것, 이름 label {y 가운데, half 이름 글 높이의
+// 절반}) — 이름 아래 남은 띠에 선다. 이름 글자의 0.9 배 · 띠 높이를 넘지 않고 5pt 아래면 null(면 · 테 · 범례가 말한다). 글 가운데는
+// 띠 위에서 `PRINT_LIVE_AT` 몫 자리라 글자 몸 아래(아랫변 · 테 안쪽)에도 띠의 1/5 이 빈다 — 위 틈은 이름 글자 몸 아래 빈 몫(half 에
+// 든 몫)이 맡는다. em 은 글자 폭(em).
 const PRINT_LIVE_MIN_PT = 5
+const PRINT_LIVE_AT = 0.4
 function printLiveSpot(box, label, em, mpu, namePt) {
   const from = label.y + label.half
   const room = box.top + box.h - from
-  const pt = Math.min(namePt * 0.9, (room * 0.9 * mpu) / PRINT_PT_MM, (box.w * 0.9 * mpu) / Math.max(em, 0.5) / PRINT_PT_MM)
-  return pt >= PRINT_LIVE_MIN_PT ? { x: box.x + box.w / 2, y: from + room * 0.47, pt } : null
+  const pt = Math.min(namePt * 0.9, (room * mpu) / PRINT_PT_MM, (box.w * 0.9 * mpu) / Math.max(em, 0.5) / PRINT_PT_MM)
+  return pt >= PRINT_LIVE_MIN_PT ? { x: box.x + box.w / 2, y: from + room * PRINT_LIVE_AT, pt } : null
+}
+
+// 이름 꼴 option({lines, pt})이 y 가운데에 설 때 그 아래 판정 글 자리(`printLiveSpot`) — 상자 box(칸), 테가 상자 안으로 들어온 몫
+// rim(mm), 판정 글 폭 em. 이름 글 높이의 절반은 줄 사이(`lineGap`)와 끝 줄 글자 몸(0.55 배)이다.
+function printLiveUnder(box, rim, y, option, em, mpu) {
+  const size = (option.pt * PRINT_PT_MM) / mpu
+  const half = ((option.lines.length - 1) / 2) * size * PRINT_SETTINGS.lineGap + size * 0.55
+  return printLiveSpot({ ...box, h: box.h - rim / mpu }, { y, half }, em, mpu, option.pt)
 }
 
 // 제목 칸 놓기 — 칸 [{text, pt, weight, swatch?, row}] 을 폭 width(mm) 안에 왼쪽부터 늘어놓고 넘치면 다음 줄. row 가 바뀌면 새
@@ -728,11 +739,14 @@ function printRecolor(value, map) {
 //                                              · 끝 쪽 · 이 층의 공통 앞글자)으로 잰다
 //   band: [{text, pt, weight, swatch?, row}]   (title 이 없을 때) 잴 제목 칸 칸 그대로
 //   em(text, weight)
+//   live(unit)                                 (없어도 된다) 종이에 그릴 설비(`printObjects` 의 것)의 판정 글 {text, rim(테가 상자
+//                                              안으로 들어온 mm)} | null — 새 색 기준(설비 상태 · 효율 차이)만 준다
 // }
 // 돌려줌: {sheet(`printSheets` 의 것 — 여백 left · right · foot 까지), view, margin(위 여백), minPt(이 짜기가 지킨 설비명의 가장
 // 작은 글자 문턱 — 알림), markMinPt(기둥 이름 · 요소 이름표가 지킬 최소 글자), leastPt(종이에 선 설비명의 가장 작은 글자 | null), mpu, cols, rows,
 // pages [{index, col, row, window, map}], band {height, top, text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units
-// [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림), missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
+// [{id, lines, pt, x, y, live?}](live 는 판정 글 자리 `printLiveSpot` — 판정 글이 서는 설비만), hidden [id](빠진 설비명 — 알림),
+// missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
 // cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 가운데 온전한 상자면 들었을 것 — 고른 범위가 자른 것이라
 // 알리지 않는다. 온전해도 안 들 것과, 층 전체에서 캔버스 끝에 걸린 호기는 hidden), prefix, merged [{name, lead, ids, look, x, top,
 // w, h}](Main 설비 한 객체로 그리는 모듈 — 설비명 · 표지는 lead 이름으로 units · badges · hidden 에, look 은 상자 꼴
@@ -776,6 +790,7 @@ function printPlan(input) {
 function printLayout(input, missing) {
   const set = printChoice(input.settings)
   const em = input.em
+  const liveOf = typeof input.live === 'function' ? input.live : () => null
   const view = input.view
   const paper = printPaper(set.paper)
   const margin = set.margin
@@ -832,7 +847,7 @@ function printLayout(input, missing) {
     const cutBy = !whole(unit)
     const spot = cutBy ? insideOf(room) : room
     const pickIn = (box) => printLabelPick({ w: box.w, h: box.h }, tries.get(unit.id), floors, mpu, em)
-    const chosen = pickIn(spot)
+    let chosen = pickIn(spot)
     // 고른 범위가 자른 이름은 온전한 상자면 들었을 것뿐이다 — 온전해도 안 들면 글자가 커서 빠진 것이라 빠진 설비명으로 알린다. 층 전체
     // 범위는 캔버스 그대로라 거기 걸린 호기(받은 좌표가 캔버스 밖까지)도 빠진 설비명이다.
     if (!chosen) {
@@ -841,14 +856,34 @@ function printLayout(input, missing) {
       else { hidden.push(unit.id); hiddenNames.push(String(unit.name)) }
       continue
     }
+    const cx = spot.x + spot.w / 2
+    const cy = spot.top + spot.h / 2
+    // 판정 글(상태 · 차이 — `input.live`) — 이름 아래 남은 자리에 선다(상자는 그 설비 상자 전체에서 테 몫을 뺀 것). 글자가 가장 큰 꼴이
+    // 그 자리를 남기지 않으면 판정 글이 드는 꼴만 모아 같은 셈(`printLabelPick` — 최소 글자까지)으로 다시 고른다: 두 줄 이름이 상자를
+    // 다 써 판정 글이 빠지는 대신 한 줄 이름 아래 판정 글이 선다. 드는 꼴이 없으면 처음 고른 꼴 그대로이고 판정 글은 없다.
+    const said = liveOf(unit)
+    let live = null
+    if (said && said.text) {
+      const words = em(String(said.text), 700)
+      const rim = Number(said.rim) || 0
+      const under = (option) => printLiveUnder({ x: unit.x, top: unit.top, w: unit.w, h: unit.h }, rim, cy, option, words, mpu)
+      live = under(chosen)
+      if (!live) {
+        const roomy = tries.get(unit.id).filter((option) => under({ ...option, pt: printLabelPt(spot, option.lines, mpu, em, printMaxPt(floors)) }))
+        const other = printLabelPick({ w: spot.w, h: spot.h }, roomy, floors, mpu, em)
+        if (other) {
+          chosen = other
+          live = under(other)
+        }
+      }
+    }
     if (chosen.kind === 'prefix') prefixUsed = true
     const size = unitPt(chosen.pt)
     const wide = Math.max(...chosen.lines.map((line) => em(line, 600))) * size
     const tall = chosen.lines.length * size * PRINT_SETTINGS.lineGap
-    const cx = spot.x + spot.w / 2
-    const cy = spot.top + spot.h / 2
     placed.push({
       id: unit.id, name: unit.name, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall },
+      ...(live ? { live } : {}),
     })
   }
   const written = new Set(placed.map((label) => label.name))

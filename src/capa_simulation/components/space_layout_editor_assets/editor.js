@@ -9328,7 +9328,28 @@ export default function (component) {
   function printPlanFor(choice, material, em) {
     const view = printView(choice.scope)
     if (!view || !(view.w > 0) || !(view.h > 0)) return null
-    return printPlan({ ...material, view, settings: choice, title: printTitle(), em })
+    return printPlan({ ...material, view, settings: choice, title: printTitle(), em, live: printLiveOf })
+  }
+  // 반출/이설 예정 · 들여다볼 테가 종이에서 상자 안으로 들어온 몫(px — 테는 화면 px 굵기 그대로 찍힌다, `editor.css`). 반출/이설 예정 테는
+  // 상자 변에 서고(들여다볼 테와 겹치면 더 굵다), 들여다볼 테는 굵기 절반만큼 상자 밖으로 넓힌 자리에 서되 바탕색 한 겹(굵기 + 2.5px)이
+  // 그만큼 안으로 들어온다.
+  function printRimPx(exit, watch) {
+    if (exit) return watch ? PRINT_WATCH_PX / 2 + 2.25 : 2.5
+    return watch ? (PRINT_WATCH_PX + 2.5) / 2 - PRINT_WATCH_PX / 2 : 0
+  }
+  // 판정 글 재료(짜기 `printPlan` 의 live) — 종이에 그릴 설비 unit(`printObjects` 의 것)의 상태 · 차이 글과 테가 상자 안으로 들어온
+  // 몫(mm). 그리기(`printDrawing`)와 같은 판정이다: 묶음(ids)은 판정이 있는 첫 모듈(`faceOf`)의 글 · 들여다볼 테와 짜기가 정한 꼴
+  // (look — 반입 전이면 들여다볼 테 없음), 낱 설비는 화면 상자의 class 다. 새 색 기준이 아니거나 글이 없으면 null.
+  function printLiveOf(unit) {
+    if (!LIVE) return null
+    const face = (unit.ids && unit.ids.map((id) => S.items.get(id)).find((one) => one && one.live)) || S.items.get(unit.id)
+    const text = face && face.live && face.live.text
+    if (!text) return null
+    const looks = (unit.ids ? unit.look : unit.looks) || []
+    const on = unit.ids ? null : S.groups.get(unit.id)?.classList
+    const exit = on ? on.contains('is-exitplan') : looks.includes('is-exitplan')
+    const watch = on ? on.contains('is-watch') : Boolean(face.live.watch) && !looks.includes('is-pre')
+    return { text: String(text), rim: (printRimPx(exit, watch) * 25.4) / 96 }
   }
   // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. 선 자리가 찍을 범위 밖으로
   // 나가면(도면 끝 「출입문」 — 여백 0 이면 종이 밖) 기둥 이름처럼 안으로 민다(순수 셈 `printCaptionInside`, 글 폭은 굵은 글 — `.sle-mark-text`
@@ -9569,11 +9590,12 @@ export default function (component) {
     }
     if (raised.childElementCount) base.querySelector('.sle-items').after(raised)
     const labels = el('g', { class: 'lp-labels' })
-    // 반출/이설 예정 테가 상자 안으로 들어온 만큼(칸) — 판정 글이 그 테에 걸치지 않게 아래에서 뺀다.
+    // 반출/이설 예정 테가 상자 안으로 들어온 만큼(칸) — 그 테에 닿는 이름의 테두리를 가늘게 한다(판정 글 자리는 짜기가 같은 테 몫
+    // `printLiveOf` 를 빼고 잡는다).
     const drawn = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node.classList]))
     const exitRim = (id) => {
       const on = drawn.get(id)
-      return on && on.contains('is-exitplan') ? ((on.contains('is-watch') ? PRINT_WATCH_PX / 2 + 2.25 : 2.5) * 25.4) / 96 / plan.mpu : 0
+      return on && on.contains('is-exitplan') ? (printRimPx(true, on.contains('is-watch')) * 25.4) / 96 / plan.mpu : 0
     }
     // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로. 새 색 기준은 면을
     // 준 모듈(`faceOf`)의 글자색이다.
@@ -9595,13 +9617,9 @@ export default function (component) {
       const halo = rim ? 0.15 : 0.35
       if (unit && unit.live && unit.live.hatch) text.setAttribute('style', `${text.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${size * halo};stroke-linejoin:round`)
       labels.append(text)
-      // 상태 · 차이 글자 — 이름 아래 남은 자리에. 5pt 아래면 쓰지 않는다(면 · 테 · 범례가 말한다).
-      const bundle = (plan.merged || []).find((one) => one.lead === label.id)
-      const box = bundle || (unit && { x: unit.x, top: svgTop(unit), w: unit.w, h: unit.h })
+      // 상태 · 차이 글자 — 짜기가 이름 아래 남은 자리에 놓은 것(`printPlan` 의 units[].live). 자리가 없으면 쓰지 않는다(면 · 테 · 범례가 말한다).
       const said = unit && unit.live && unit.live.text
-      const spot = said && box
-        ? printLiveSpot({ ...box, h: box.h - rim }, { y: label.y, half: ((label.lines.length - 1) / 2) * gap + size * 0.55 }, em(said, 700), plan.mpu, label.pt)
-        : null
+      const spot = said ? label.live : null
       if (spot) {
         const tone = el('text', { class: 'sle-live-text', x: spot.x, y: spot.y, 'font-size': units(spot.pt) })
         if (ink) tone.style.fill = ink

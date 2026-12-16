@@ -24,6 +24,7 @@ from streamlit.testing.v1 import AppTest
 from test_equipment_availability import _baseline, _downtime
 from test_equipment_pages import PROJECT_ROOT, _page_script
 from test_space_layout_edit import _master
+from test_space_module_group import _js_decl
 
 from capa_simulation.components import space_layout, space_layout_editor
 from capa_simulation.components.space_layout import (
@@ -667,7 +668,79 @@ def test_a_bundle_hatch_and_watch_ring_follow_the_wrapped_box() -> None:
     # 이름 글자색도 면을 준 모듈의 것이다 — 첫 모듈(멈춤 · 빈 면)의 검정이 짙은 면에 남지 않게.
     names = drawing[drawing.index("for (const label of plan.units || [])") :]
     assert "const unit = faceOf(label.id)" in names
-    # 글은 반출/이설 예정 테 안쪽에서 끝난다.
+    # 반출/이설 예정 테에 닿는 이름은 테두리를 가늘게 두르고, 판정 글은 짜기가 테 안쪽에 놓은
+    # 자리에 그린다.
     assert "const rim = exitRim(label.id)" in names
-    assert "printLiveSpot({ ...box, h: box.h - rim }, {" in names
+    assert "const spot = said ? label.live : null" in names and "printLiveSpot(" not in drawing
     assert "printRecolor((LIVE && unit && unit.ink) || (live && live.style.fill), recolor)" in names
+
+
+def test_the_judged_word_material_follows_what_the_drawing_wears() -> None:
+    """짜기(`printPlan`)가 이름 꼴 · 판정 글 자리를 함께 고르도록 편집기가 설비마다 판정 글과
+    테가 상자 안으로 들어온 몫(mm)을 준다(`printLiveOf` — `printPlanFor` 가 넘긴다). 그리기와
+    같은 판정이다: 낱 설비는 화면 상자의 class(반출/이설 예정 테 2.5px · 들여다볼 테와 겹치면
+    3.25px · 들여다볼 테만이면 바탕색 한 겹이 1.25px 들어온다), 묶음은 판정이 있는 첫 모듈의
+    글 · 들여다볼 테와 짜기가 정한 꼴(반입 전이면 들여다볼 테 없음)이다. 다른 색 기준이거나
+    글이 없으면 null."""
+    section = _section()
+    assert "em, live: printLiveOf })" in section[section.index("function printPlanFor(") :]
+    decls = "\n".join(
+        _js_decl(head)
+        for head in (
+            "const PRINT_WATCH_PX = ",
+            "function printRimPx(exit, watch) {",
+            "function printLiveOf(unit) {",
+        )
+    )
+    script = f"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const out = input.cases.map(([on, items, classes, unit]) => {{
+  const LIVE = on ? {{}} : null
+  const S = {{
+    items: new Map(Object.entries(items)),
+    groups: new Map(Object.entries(classes).map(([id, list]) => [
+      id, {{ classList: {{ contains: (name) => list.includes(name) }} }},
+    ])),
+  }}
+  {decls}
+  const got = printLiveOf(unit)
+  return got && {{ text: got.text, px: +(got.rim * 96 / 25.4).toFixed(4) }}
+}})
+process.stdout.write(JSON.stringify(out))
+"""
+    down = {"live": {"text": "고장", "watch": ""}}
+    low = {"live": {"text": "−11%", "watch": "low"}}
+    items = {
+        "A": {"id": "A"},
+        "B": {"id": "B", **low},
+        "C": {"id": "C", **down},
+        "D": {"id": "D", "live": {"code": "run"}},
+    }
+    one = {"id": "C", "looks": []}
+    cases = [
+        [True, items, {"C": []}, one],
+        [True, items, {"C": ["is-exitplan"]}, one],
+        [True, items, {"C": ["is-exitplan", "is-watch"]}, one],
+        [True, items, {"C": ["is-watch"]}, one],
+        [False, items, {"C": ["is-watch"]}, one],
+        [True, items, {"D": ["is-watch"]}, {"id": "D", "looks": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B", "C"], "look": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B"], "look": ["is-exitplan", "is-stopped"]}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B"], "look": ["is-pre"]}],
+        [True, items, {}, {"id": "A", "ids": ["A", "C"], "look": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "D", "B"], "look": []}],
+    ]
+    out = run_js_json(script, what="판정 글 재료", stdin=json.dumps({"cases": cases}))
+    assert out == [
+        {"text": "고장", "px": 0},
+        {"text": "고장", "px": 2.5},
+        {"text": "고장", "px": 3.25},
+        {"text": "고장", "px": 1.25},
+        None,
+        None,
+        {"text": "−11%", "px": 1.25},
+        {"text": "−11%", "px": 3.25},
+        {"text": "−11%", "px": 0},
+        {"text": "고장", "px": 0},
+        None,
+    ]
