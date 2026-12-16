@@ -316,9 +316,11 @@ def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:
     """새 화면에서 낱말 표대로 바꾼 단추 이름(`react_words.RENAMED` — 2026-12-13 보드 D0-WHEN
     W-WORDS 나, 낱말마다 한 덩이)은 새 화면 판 Guide 모두에서 옛 이름이 남지 않는다(UI-CON-02 —
-    바꾼 이름을 가리키던 글도 함께). 지금 앱 원문은 이 판이 읽기만 한다."""
+    바꾼 이름을 가리키던 글도 함께). 원문이 이름 가운데서 줄을 바꾼 자리는 낱말 표가 찾지 못하므로
+    줄바꿈을 걷고 본다 — 그 자리는 화면 짝 목록이 갈아 끼운다. 지금 앱 원문은 이 판이 읽기만
+    한다."""
     for path in sorted(GUIDES.glob("*.md")):
-        shown = react_guide(path.stem, path.read_text(encoding="utf-8"))
+        shown = " ".join(react_guide(path.stem, path.read_text(encoding="utf-8")).split())
         left = [old for old in RENAMED if old in shown]
         assert left == [], f"{path.name} 새 화면 판에 옛 이름 {left}"
 
