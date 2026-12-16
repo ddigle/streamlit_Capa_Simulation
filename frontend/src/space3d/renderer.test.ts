@@ -289,7 +289,7 @@ describe('무늬 · 글자판 짜임', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ctx) as unknown as HTMLCanvasElement['getContext'])
     const palette = scenePalette('light')
     const names = Array.from({ length: 12 }, (_, i) => 'DEMO-WGR-0123456789'.slice(0, 8 + i))
-    buildLabelAtlas(names.map((text) => ({ text, style: 'plate', color: '#336699' })), 4096, palette, 1)
+    buildLabelAtlas(names.map((text) => ({ text, style: 'plate', color: TOKENS.palettes.light.ACCENT })), 4096, palette, 1)
     expect(drawn.slice(0, 11)).toEqual(names.slice(0, 11))
     drawn.length = 0
     const signs = Array.from({ length: 20 }, (_, i) => '→ C1 2F · 비활성 층 DEMO 아홉'.padEnd(40, '가').slice(0, 8 + i))
