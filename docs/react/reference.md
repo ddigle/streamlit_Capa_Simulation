@@ -53,7 +53,10 @@
   뿌리 사건 `capa-island-command`(act `apply` · `reset`)로 숨은 단추를 누른다. 보기는 첫 줄 왼쪽 끝에 `<slot name="lead">` 를 두어
   「배치 편집」 켜기가 비치고(그 키는 도면 단축키가 받지 않는다), 켜기가 비친 FAB 보기 도구 줄(`has-lead`)은 ① 다음 「단축키」 ·
   「화면 고정」 을 아이콘만으로(`is-hfit1`) · ② · ③ · 「설비 찾기」 최소 폭 100(`is-hfit2`) 차례로 접고 ⑥ 에서는 찾기 칸이 120 ~ 200
-  이다(첫 줄이 다시 접히지 않게). `hostLock` 은 도구 줄 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 가장
+  이다(첫 줄이 다시 접히지 않게). 저장 줄이 있는 주인이 층 보기 data 에 `find` 를 얹으면(`SpaceIsland` `extra` — 화면 묶음 후보를
+  `screens/space_status/floorFind.ts` 가 FAB 도면 data `find` 와 같은 꼴로, 못 받았으면 null 로 잠금) 층 보기 도구 줄에도 「설비 찾기」 칸이
+  선다(`FLOOR_FIND`). 이 층 도면에 보이는 호기는 섬이 그 자리에서 맞추고 그 밖은 `find` 를 보내며, 맞춘 뒤 `attractRing` 이 시선을 한 번
+  끈다. 접는 차례는 `is-vfit1` · `is-hfit1` · `is-hfit2` · ⑥ 이다(`tests/test_space_floor_find_js.py`). `hostLock` 은 도구 줄 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 가장
   가까운 스크롤 칸(화면 칸)을 굴려 편집기 맨 위를 그 칸 위 끝 + 8 에 맞추고 그 칸에만 `data-space-lock` 을 단다(막는 규칙은
   `frontend/src/space/island.css`). 자산 html · css 에는 새 자리가 없다(`tests/test_space_editor_reform_js.py`).
 

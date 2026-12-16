@@ -61,8 +61,11 @@ export default function (component) {
   const LINK_STATS = data.linkStats || {}
   // 층을 열기 전 확인 창 글(`{target}` 자리 — 「C1 3F」). 버려질 층 사용 편집이 있을 때만 오고 epoch 밖이다.
   const OPEN_CONFIRM = typeof data.openConfirm === 'string' ? data.openConfirm : ''
-  // FAB 도구 줄 「설비 찾기」 후보 — 설비명(받은 차례 — 자연 정렬)과 그 층 이름(확인 창 `{target}`). epoch 밖이고 층 범위에는 없다.
-  const FIND = findUnits(FAB ? data.find : null)
+  // 층 보기에도 「설비 찾기」 칸을 세우는가 — 저장 줄이 있는 React 판 주인이 층 보기 data 에 `find` 를 얹은 때만이다(후보를 아직 받지
+  // 못했으면 null 을 얹고 칸은 잠긴 채 선다). 지금 앱은 층 data 에 이 칸이 없어 서지 않는다. 층 배치 편집에는 없다.
+  const FLOOR_FIND = SAVE_ROW && VIEW && !FAB && data.find !== undefined
+  // 도구 줄 「설비 찾기」 후보 — 설비명(받은 차례 — 자연 정렬)과 그 층 이름(확인 창 `{target}`). epoch 밖이다.
+  const FIND = findUnits(FAB || FLOOR_FIND ? data.find : null)
   const palette = data.palette || {}
   // 팔레트(테마)는 바뀐 회차에만 다시 단다 — 같은 값을 다시 달아도 도면 전체의 스타일 계산이 다시 돌 수 있다.
   const paletteKey = JSON.stringify(palette)
@@ -3997,6 +4000,9 @@ export default function (component) {
 }
 .sle-toolbar.has-lead.is-hfit2:not(.is-fit6) > .sle-find { min-width: 100px; }
 .sle-toolbar.has-lead.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }
+.sle-toolbar.has-floor-find:not(.is-hfit2) > .sle-pick { min-width: 120px; }
+.sle-toolbar.has-floor-find.is-hfit2:not(.is-fit6) > .sle-find { flex-basis: 120px; min-width: 100px; }
+.sle-toolbar.has-floor-find.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }
 `
   if (EVEN_GAP || SELECT_PANE || DISTANCE || SAVE_ROW) adoptReformCss()
   function adoptReformCss() {
@@ -9907,7 +9913,10 @@ export default function (component) {
   // 상자다. 같은 묶음의 다른 모듈 줄 · 같은 줄을 다시 누르면 걸지 않는다.
   function attractPicked(before, item) {
     const after = [...S.selection]
-    if (!attractPick(before, after, attractKeyOf, () => true, ATTRACT_MOST).length) return
+    if (attractPick(before, after, attractKeyOf, () => true, ATTRACT_MOST).length) attractRing(item)
+  }
+  // 지금 고른 것의 강조 테(묶음 상자 · 낱 호기 상자)로 시선을 한 번 끈다 — 「설비 찾기」 는 같은 호기를 다시 골라도 부른다(`applyFocus`).
+  function attractRing(item) {
     const ring = overlay.querySelector('.sle-group-box') || S.groups.get(item.id)?.querySelector('.sle-rect')
     if (ring) attractTo([ring.getBoundingClientRect()], 'pick')
   }
@@ -11117,13 +11126,18 @@ export default function (component) {
   // ② · ③, 「설비 찾기」 칸 최소 폭 120 → 100(`is-hfit2`), 그래도 넘치면 ⑥. ⑥ 에서는 찾기 칸이 120 에서 제 폭(200)까지 남는 몫만
   // 넓어진다 — 켜기 · 제목 · 찾기 · 확대 묶음이 첫 줄 하나에 남는다(세 줄로 접히지 않게). 켜기가 비치지 않으면 FAB 보기 차례 그대로다.
   const LEAD_FIT_STEPS = ['is-fit1', 'is-hfit1', 'is-fit2', 'is-fit3', 'is-hfit2', 'is-fit6']
+  // 「설비 찾기」 칸이 선 층 보기(`has-floor-find`) — 「레이아웃 인쇄」 ① 다음에 위 두 걸음(`is-hfit1` · `is-hfit2`)을 더 접고 나서 ⑥.
+  // 고른 호기 한 줄(`sle-pick`)은 `is-hfit2` 앞까지 120px(설비명 몫)을 지킨다. `is-hfit2` 부터는 칸을 120 으로 줄인 나머지뿐이라 더 좁은
+  // 창에서는 이름도 말줄임된다 — 온 글은 그 줄의 풍선이고, 찾은 호기는 도면의 고른 테가 짚는다.
+  const FIND_FIT_STEPS = ['is-vfit1', 'is-hfit1', 'is-hfit2', 'is-fit6']
   function fitToolbar() {
     toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS, ...VIEW_FIT_STEPS)
     toolbar.classList.remove('is-hfit1', 'is-hfit2')
     const lead = FAB && leadSlot !== null && leadSlot.assignedElements().length > 0
     toolbar.classList.toggle('has-lead', lead)
+    toolbar.classList.toggle('has-floor-find', FLOOR_FIND)
     if (!toolbar.clientWidth) return
-    const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : VIEW_FIT_STEPS
+    const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : FLOOR_FIND ? FIND_FIT_STEPS : VIEW_FIT_STEPS
     for (const step of lead ? LEAD_FIT_STEPS : steps) {
       if (toolbar.scrollWidth <= toolbar.clientWidth) return
       toolbar.classList.add(step)
@@ -11170,7 +11184,7 @@ export default function (component) {
     event.stopPropagation()
   }
 
-  // ---------------------------------------------------------------- 「설비 찾기」 칸(FAB 도구 줄 — 보기 · 편집)
+  // ---------------------------------------------------------------- 「설비 찾기」 칸(FAB 도구 줄 — 보기 · 편집, React 판은 층 보기도)
   // 도면 머리 — 제목 오른쪽 · 확대 묶음 왼쪽(2026-12-08 사용자 요청 — 사이드바 「Space 도면」 상자 자리 줄 밑에서 옮김, 보이게).
   // 후보는 data `find`(epoch 밖 — 파이썬 `_find_payload`), 거름은 `// <unit-find>`. 칸을 누르거나 치면 몸 안 판에 후보가 뜨고
   // 첫 후보가 고른 줄이다(Streamlit 고르기 칸처럼 Enter 가 첫 후보를 고른다). ↑/↓ 로 옮기고 Enter · 누르기로 고르면 `find`
@@ -11179,6 +11193,9 @@ export default function (component) {
   // 편집에서는 적용하지 않은 FAB 편집이 있는 동안 잠긴다(선택 칸 [열기] 와 같다 — 열면 이 편집기가 내려가 그 편집이 사라진다).
   // 칸의 키는 도면 단축키(− 축소 · 0 · 방향키 · Esc · Delete)로 새지 않고, 한글 조합 중 Enter 는 고르지 않는다. 판 열림 · 친 글은
   // 보기 상태라 보내지 않는다. 후보가 많으면 판은 앞 `FIND_CHUNK` 줄만 그리고 굴리거나 ↓ 로 내려가면 더 그린다.
+  // 층 보기 칸(`FLOOR_FIND`)은 같은 칸 · 같은 거름 · 같은 후보(모든 동 · 층)다. 이 층 도면에 보이는 호기를 고르면 층을 열 것이 없으므로
+  // 보내지 않고 그 자리에서 맞춘다(`applyFocus` — 확인 창도 없다). 다른 층 호기와, 이 층이라도 도면에 없거나 그 날 숨은 호기는 FAB 처럼
+  // `find` 를 보낸다 — 까닭(미배치 · 제외 · 반출 마침 · 겹쳐 숨김)은 받은 쪽이 말한다.
   // <unit-find>
   // 거름은 Streamlit 1.63 고르기 칸의 기본 퍼지 거름(번들 `fuzzyFilterSelectOptions` — fzy 점수)을 옮겼다(2026-11-27 결정 「거름은
   // 기본 퍼지 그대로」). 친 글자가 차례대로 든 이름만 남기고(대소문자 무시), 맞음 점수가 높은 차례 — 같으면 받은 차례다. 점수는
@@ -11354,27 +11371,39 @@ export default function (component) {
     setFindOpen(false)
     findInput.value = ''
     if (!floor || findInput.disabled || (!VIEW && hasPendingEdits())) return
-    const discard = Boolean(OPEN_CONFIRM)
+    const here = FLOOR_FIND && floor === FLOOR
+    if (here && S.items.has(name) && isUnit(S.items.get(name)) && S.groups.get(name)?.__visible !== false) {
+      findInput.blur()
+      S.findHere = (S.findHere || 0) + 1
+      applyFocus({ id: name, token: `here-${S.findHere}` })
+      notePick()
+      return
+    }
+    const discard = Boolean(OPEN_CONFIRM) && !here
     if (discard && !window.confirm(OPEN_CONFIRM.replace('{target}', floor))) return
     findInput.blur()
-    if (VIEW) {
+    // 이미 연 층이면 「여는 중…」 을 적지 않는다 — 도면이 다시 서지 않아 그 글이 남는다.
+    if (VIEW && !here) {
       pickBox.textContent = `${floor} 여는 중…`
       pickBox.title = pickBox.textContent
-    } else {
+    } else if (!VIEW) {
       S.note = `${floor} 여는 중…`
       updateStatus()
     }
     setTriggerValue('find', { epoch: S.epoch, name, discard })
   }
-  // 잠금 — 찾을 설비가 없거나(공정 필터 안에 동 · 층이 정해진 설비가 없음), 편집에서 적용하지 않은 FAB 편집이 있을 때. 까닭은 감싼
-  // 칸 풍선이다(설계 규칙 UI-INP-07). 층 범위에는 칸이 없다.
+  // 잠금 — 찾을 설비가 없거나(공정 필터 안에 동 · 층이 정해진 설비가 없음), 편집에서 적용하지 않은 FAB 편집이 있을 때. 층 보기 칸은
+  // 후보를 아직 받지 못한 동안에도 잠긴다. 까닭은 감싼 칸 풍선이다(설계 규칙 UI-INP-07).
   function syncFindLock() {
-    if (!FAB) return
-    const reason = !FIND.names.length
-      ? '찾을 설비가 없습니다 — 지금 공정 필터 안에 동 · 층이 정해진 설비가 없습니다'
-      : !VIEW && hasPendingEdits()
-        ? '먼저 적용하세요 — 적용하지 않은 FAB 편집이 있습니다'
-        : ''
+    if (!FAB && !FLOOR_FIND) return
+    const waiting = FLOOR_FIND && !data.find
+    const reason = waiting
+      ? '설비 목록을 아직 받지 못했습니다'
+      : !FIND.names.length
+        ? '찾을 설비가 없습니다 — 지금 공정 필터 안에 동 · 층이 정해진 설비가 없습니다'
+        : !VIEW && hasPendingEdits()
+          ? '먼저 적용하세요 — 적용하지 않은 FAB 편집이 있습니다'
+          : ''
     if (reason && findOpen()) setFindOpen(false)
     lockWith(findInput, reason)
   }
@@ -11429,6 +11458,7 @@ export default function (component) {
     if (findList.scrollTop + findList.clientHeight >= findList.scrollHeight - 40) moreFindRows(S.findShown)
   }
   // 회차마다 — 후보가 바뀌었을 수 있다(기준일 · 공정 필터). 열린 판은 친 글 그대로 다시 거르고 고른 줄을 이어 쥔다.
+  for (const node of [findInput.closest('.sle-find'), findList]) node.classList.toggle('sle-fab-only', !FLOOR_FIND)
   syncFindLock()
   if (findOpen()) {
     renderFind(true)
@@ -11444,6 +11474,8 @@ export default function (component) {
   // 숨은 호기(겹친 반입 예정 — 파이썬은 겹침을 모른다)는 「호기 정보」 목록 줄 찾아가기(`goToUnit`)처럼 고르지도 맞추지도 않고, 그린
   // 뒤에 `focusHidden`({epoch, id, token, covered})을 한 번 보내 파이썬이 알림창으로 까닭을 말한다. 편집의 미배치 칸 호기는 고르기만
   // 한다(칩이 고른 표지). 고른 호기를 서버로 보내지 않는다 — 필요 단축 칸은 같은 콜백이 파이썬에서 쥐었다(`notePick` 규칙 그대로).
+  // React 판 층 보기(`FLOOR_FIND`)는 화면을 다 옮긴 뒤 그 호기 테에 시선을 한 번 끈다(`attractRing` — 설계 규칙 UI-NAV-02). 그 층 보기의
+  // 칸에서 이 층 호기를 고르면 받은 신호 대신 그 호기를 넘겨 부른다(`focus` — 고를 때마다 새 토큰).
   // <search-focus>
   function focusPlan(focus, seen, known, hidden) {
     if (!focus || typeof focus !== 'object') return null
@@ -11454,10 +11486,10 @@ export default function (component) {
     return { id, token, known: isKnown, hidden: isKnown && Boolean(hidden(id)) }
   }
   // </search-focus>
-  function applyFocus() {
+  function applyFocus(focus = data.focus) {
     if (FAB) return
     const plan = focusPlan(
-      data.focus,
+      focus,
       S.focusSeen,
       (id) => S.items.has(id) && isUnit(S.items.get(id)),
       (id) => VIEW && S.groups.get(id)?.__visible === false,
@@ -11480,6 +11512,7 @@ export default function (component) {
       ? clearOfSheet(stage.getBoundingClientRect(), sheetBox.getBoundingClientRect(), rect)
       : null
     if (shift) panBy(shift.dx * unitsPerPx(), shift.dy * unitsPerPx())
+    if (FLOOR_FIND) attractRing(item)
   }
 
   // ---------------------------------------------------------------- 크기 바뀜

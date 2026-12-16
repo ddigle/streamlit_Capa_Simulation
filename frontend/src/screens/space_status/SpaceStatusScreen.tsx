@@ -4,7 +4,8 @@
 // 층 목록과 층 사용 편집). 「배치 편집」 켜기는 저장 줄 왼쪽 끝이고, 줄이 서지 않는 동안(보기 · 저장할 배치 변경 없음)은 도면 첫 줄 왼쪽
 // 끝(섬 칸 `lead`)에 선다 — 본문 위에 켜기 혼자 한 줄을 세우지 않는다(UI-LAY-13). 저장 줄의 「적용」 · 「편집 취소」 는
 // 섬의 숨은 두 단추를 누르고(`commandRef`), 섬이 알린 적용 전 상태(`edits`)를 그린 편집기 · epoch 의 것만 쓴다.
-// 「설비 찾기」 칸은 FAB 도면 도구 줄(섬 — 후보는 도면 data `find`)이다. 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
+// 「설비 찾기」 칸은 도면 도구 줄(섬)이다 — FAB(보기 · 편집)은 도면 data `find` 가, 층 보기는 이 화면이 같은 후보를 얹어(`floorFind.ts`)
+// 세운다. 섬 이벤트는 지금 화면 콜백과 같은 뜻으로 받는다:
 //   asOf → 기준일을 바꿔 다시 묻는다 · navigate → 그 층을 연다(비활성 층은 열지 않음, 층 사용 초안이 있으면 섬 확인 창의 답 discard
 //   만 열고 초안을 버림 — 묻지 않고 온 값은 열지 않고 층 목록 알림 칸에 경고 한 줄, 지금 `_open_unless_inactive` → `floor_open_allowed`) ·
 //   find → 고른 설비의 층을 연다(비활성 층도 연다 · 맞춤 · 도면 밖 알림 — 지금 `_find_unit`, 층 사용 초안은 섬 확인 창의 답 discard) ·
@@ -67,6 +68,7 @@ import {
   type SheetCheckAnswer,
   type SpaceTarget,
 } from './api.ts'
+import { floorFind } from './floorFind.ts'
 import { changedCount, FloorList, savedDraft, type FloorDraft } from './FloorList.tsx'
 import { UnsavedPanel } from './UnsavedPanel.tsx'
 import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect, StToggle } from './widgets.tsx'
@@ -620,26 +622,37 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     [call, cellRoundOf, ingestCellAlerts, query, target],
   )
 
-  // FAB 도면 도구 줄 「설비 찾기」 에서 고른 설비(섬 `find` — 지금 `_dispatch_find` → `_find_unit`). 그린 epoch 와 다른 값 · 후보 밖
+  // 도면 도구 줄 「설비 찾기」 에서 고른 설비(섬 `find` — 지금 `_dispatch_find` → `_find_unit`). 그린 epoch 와 다른 값 · 후보 밖
   // 이름 · 빈 이름은 버린다. 층 사용 초안이 있으면 섬 확인 창에 「확인」 을 받은 값(discard)만 연다 — 묻지 않고 온 값은 초안을 두고 열지
   // 않고 층 목록 알림 칸에 경고 한 줄을 낸다(지금 `_floor_opened` → `floor_open_allowed` — 글은 서버 판정 글 그대로, 말없이 버리지
   // 않는다). 비활성 층도 연다(배너가 말한다). 도면 밖 호기면 알림 한 마디, 「필요 단축」 이면 맞춘 호기를 그 층 칸의 누른 호기로도
-  // 쥔다(지금 `_pick_unit` — 이번 누름).
+  // 쥔다(지금 `_pick_unit` — 이번 누름). 층 보기에서 고른 것이 연 층의 설비면(도면에 보이지 않는 호기 — 보이면 섬이 그 자리에서 맞춘다)
+  // 버릴 초안을 묻지 않고, 맞출 형제도 없으면 알림 한 마디뿐이다.
   const targets = view.data?.screen.search.targets
   const refusedTexts = floorEditor.data?.openRefused
+  // 층 보기 도면(그린 것)에 얹을 「설비 찾기」 후보 — 다른 도면(FAB · 편집기)에는 얹지 않는다(FAB 은 서버 data 가 싣고, 층 편집에는 칸이 없다).
+  const planView = call?.data['scope'] === 'floor' && call.data['mode'] === 'view'
+  const knownFloors = meta?.floors
+  const openConfirm = floorPending ? (floorEditor.data?.openConfirm ?? '') : ''
+  const planFind = useMemo(
+    () => (planView ? floorFind(targets, knownFloors ?? [], openConfirm) : null),
+    [planView, targets, knownFloors, openConfirm],
+  )
   const findUnit = useCallback(
     (value: Record<string, unknown> | null) => {
-      if (!value || value['epoch'] !== epoch || target.scope !== 'fab') return
+      if (!value || value['epoch'] !== epoch) return
       const name = typeof value['name'] === 'string' ? value['name'] : ''
       const found = name ? targets?.[name] : undefined
       if (!found) return
+      const here = target.scope === 'floor' && target.floor === found.floor
       const discard = value['discard'] === true
-      if (floorPending && !discard) {
+      if (floorPending && !discard && !here) {
         const refused = refusedTexts?.[found.floor]
         if (refused) showFloorNotice('warning', refused)
         return
       }
       if (found.message) notify('info', 'SP-SEARCH', found.message)
+      if (here && !found.focus) return
       openTarget({ scope: 'floor', floor: found.floor }, { discard, focus: found.focus ? { id: found.focus } : null })
       if (readsCommon && found.focus) setPicked({ floor: found.floor, unit: found.focus, now: true })
       // 찾은 호기는 도면에서 맞춘다 — 3D 를 켜 두었어도 끄고 도면으로 연다(3D 는 맞춤을 그리지 않는다).
@@ -1057,6 +1070,8 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           toggleFocus.current = document.activeElement instanceof HTMLElement && document.activeElement.dataset['testid'] === 'capa-space-edit'
           if (target.scope === 'fab') setFabEdit(on)
           else setFloorEdit(on)
+          // 「설비 찾기」 맞춤은 찾은 때 한 번이다 — 편집을 다녀온 도면이 앞서 찾은 호기로 돌아가지 않게 켤 때 걷는다.
+          if (on) setFocus(null)
           // 편집을 켜면 통로로 온 자리는 끝난다 — 편집을 끄고 3D 가 다시 서면 그 층에서 마지막에 선 자리로 선다.
           if (on) setArrival3d(null)
         }}
@@ -1199,6 +1214,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           lead={rowShown || editing ? null : editToggle}
           commandRef={commandRef}
           saveRow
+          extra={planFind}
           {...(props.loadModule ? { loadModule: props.loadModule } : {})}
         />
       ) : null}

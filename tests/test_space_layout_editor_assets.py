@@ -427,7 +427,8 @@ def test_a_narrow_floor_viewer_moves_its_summary_to_a_second_line() -> None:
         "// ---------------------------------------------------------------- 높이 손잡이",
     )
     assert "const VIEW_FIT_STEPS = ['is-vfit1', 'is-fit6']" in JS
-    assert "const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : VIEW_FIT_STEPS" in fit
+    assert "const steps = !VIEW ? EDIT_FIT_STEPS : FAB ? FIT_STEPS : FLOOR_FIND ? " in fit
+    assert "FIND_FIT_STEPS : VIEW_FIT_STEPS\n" in fit
     folded = _rule(".sle-toolbar.is-vfit1 .sle-print-toggle-word")
     assert "display: none" not in folded and "clip-path: inset(50%)" in folded
     assert 'class="sle-print-toggle-word">레이아웃 인쇄</span>' in HTML
