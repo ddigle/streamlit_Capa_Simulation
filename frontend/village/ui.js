@@ -346,7 +346,9 @@ UI.init = () => {
   // 막음(preventDefault)은 바깥 틀이 이 Esc 를 바깥 판에 넘기지 않게 하는 표지다
   inp.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); inp.blur(); cv.focus(); return; }
-    if (ev.key !== 'Enter') return; ev.preventDefault(); if (ev.isComposing || ev.keyCode === 229) return; sendSay();
+    // 말 칸의 Enter 도 여기서 끝난다 — 오르면 창 처리기가 한 번 더 세어, 1:1 쪽이나 놀이 판을 펼쳐 둔 동안 초점이 1:1 칸으로 옮겨 가 다음 공개 말이 둘만의 말로
+    // 나간다. 보낸 뒤에도 초점은 이 칸에 둔다(이어서 쓴다)
+    if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; sendSay(); inp.focus({ preventScroll: true });
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
   dmInit();
