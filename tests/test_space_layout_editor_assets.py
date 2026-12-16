@@ -405,7 +405,10 @@ def test_an_inactive_floor_block_keeps_a_dark_dashed_frame_and_a_mark_when_narro
     assert "stroke: var(--sle-muted)" in border
     assert "stroke-dasharray" in border and "stroke-width: 2" in border
     # 자동 글자의 화면 상한(13px)은 배율 글자 배율을 따른다(`// <text-scale>`).
-    assert "blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts)" in JS
+    assert (
+        "blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts, Boolean(LIVE))"
+        in JS
+    )
 
 
 def test_a_selected_inactive_block_keeps_the_accent_frame_in_the_fab_editor() -> None:
@@ -1908,3 +1911,12 @@ def test_the_printed_judgement_is_drawn_for_paper() -> None:
     assert "'.sle-watches'" in drawing[: drawing.index("for (const selector of drop)")]
     placed = drawing.index("group.querySelectorAll('.sle-ring-out, .sle-ring')")
     assert placed < drawing.index("base.querySelector('.sle-items').after(raised)")
+
+
+def test_the_unit_tip_is_fresh_for_the_mouse_and_for_the_keyboard() -> None:
+    """호기 풍선 글(`<title>` — 화면 읽기 이름이기도 하다)은 올려 둘 때와 키보드 초점이 올 때 지금
+    칠한 기준일 · 색 기준으로 새로 쓴다 — 초점만 옮기는 사람에게 앞 색 기준의 글이 남지 않는다."""
+    build = _between("function buildGroup(item) {", "// 면·글자 색과 보기 화면의")
+    assert "if (VIEW) group.onfocus = () => freshenTip(group)" in build
+    over = _between("svg.onpointerover = (event) => {", "svg.onpointerout")
+    assert "if (unit) freshenTip(unit)" in over

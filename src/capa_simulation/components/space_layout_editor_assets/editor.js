@@ -2376,7 +2376,9 @@ export default function (component) {
   //   (단축 줄 몫을 나눈 크기로 판정해 대수 줄까지 빼던 것 — 2026-11-02 E2E), 그래도 7px 아래면 이름 줄만 남긴다(풍선에
   //   남는다). 비활성 층(`off`)이면 이름 앞에 「⊘」 를 달아 사유 줄이 빠진 좁은 화면에서도 사용 층과 가른다(390px — E2E r1).
   // - 단축 줄이 화면 6px 아래면 그 줄만 숨긴다. 이름 줄이 6px 아래면 부르는 쪽이 숨긴다.
-  function blockTextLayout(main, short, off, lw, lh, upp, em, maxPx = 13) {
+  // - short 가 설비 상태 · 효율 차이의 판정 줄이면(`judged`) 그 줄보다 「미배치 n대」(main 셋째 줄)를 먼저 뺀다 — 판정 줄이 없는 블록은
+  //   판정이 없는 층이라는 뜻이라, 좁아서 빠지면 고장이 없는 층으로 읽힌다.
+  function blockTextLayout(main, short, off, lw, lh, upp, em, maxPx = 13, judged = false) {
     const fit = (rows, count) => Math.min((lh * 0.8) / (count * 1.3), (lw * 0.9) / Math.max(...rows.map(em), 1), maxPx * upp)
     const widthFit = (rows) => (lw * 0.9) / Math.max(...rows.map(em), 1)
     const splitTwo = (text) => {
@@ -2395,13 +2397,17 @@ export default function (component) {
       const shortSize = shortRows.length ? Math.min(size, widthFit(shortRows)) : 0
       return { head, shortRows, size, shortSize }
     }
-    let pick = lay(main, [])
-    if (short) {
-      const one = lay(main, [short])
+    const layShort = (head) => {
+      const one = lay(head, [short])
       const two = splitTwo(short)
-      const split = two ? lay(main, two) : null
+      const split = two ? lay(head, two) : null
       const better = split && split.shortSize > one.shortSize * 1.15 && split.size >= one.size * 0.9 && split.size / upp >= 7
-      pick = better && one.shortSize < one.size * 0.75 ? split : one
+      return better && one.shortSize < one.size * 0.75 ? split : one
+    }
+    let pick = short ? layShort(main) : lay(main, [])
+    if (short && judged && main.length > 2 && pick.size / upp < 7) {
+      const less = layShort(main.slice(0, 2))
+      if (less.size / upp >= 7) pick = less
     }
     if (main.length > 1 && pick.size / upp < 7 && pick.shortRows.length) {
       const bare = lay(main, [])
@@ -4784,7 +4790,7 @@ export default function (component) {
       const { main, short } = blockLines(item)
       const rows = item.fontSize
         ? [...main, ...(short ? [short] : [])].map((value, k) => ({ text: value, size: fs, role: k === 0 ? 'head' : (k < main.length ? 'sub' : 'short') }))
-        : blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts)
+        : blockTextLayout(main, short, Boolean(off), lw, lh, upp, emWidth, 13 * ts, Boolean(LIVE))
       const total = rows.reduce((sum, row) => sum + row.size * 1.3, 0)
       let y = lh / 2 - total / 2
       for (const row of rows) {
@@ -4918,6 +4924,7 @@ export default function (component) {
     // (<title>)이다. 보기에서 기준일에 숨은 상자(visibility)는 초점도 받지 않는다.
     group.setAttribute('tabindex', '0')
     group.setAttribute('role', 'button')
+    if (VIEW) group.onfocus = () => freshenTip(group)
     appendHandles(group)
     paintUnit(group, item)
     position(group, item)
@@ -5330,7 +5337,7 @@ export default function (component) {
     paintUnits(previous && S.events ? changedBetween(previous, S.asOf) : null)
   }
 
-  // 풍선 글은 올려 둘 때 쓴다 — 페이더를 끄는 프레임마다 1천여 호기의 풍선을 다시 쓰지 않는다. 칠한 날·파이썬의 날이
+  // 풍선 글은 올려 둘 때와 키보드 초점이 올 때(이 글이 화면 읽기 이름이다) 쓴다 — 페이더를 끄는 프레임마다 1천여 호기의 풍선을 다시 쓰지 않는다. 칠한 날·파이썬의 날이
   // 그대로이고 받은 값이 바뀌지 않았으면 그대로 둔다.
   function freshenTip(group) {
     const stamp = `${S.asOf}|${S.dataAsOf}`

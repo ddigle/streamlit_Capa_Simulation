@@ -1,4 +1,4 @@
-# Purpose: Space FAB 층 블록 글자 줄 배치(단축 줄이 이름 크기를 끌어내리지 않음)를 node 로 본다.
+# Purpose: Space FAB 층 블록 글자 줄 배치(이름 크기를 지키는 단축 줄 · 먼저 남는 판정 줄)를 node 로 본다.
 
 """editor.js 의 `// <block-text>` 구획(`blockTextLayout`)을 글자 그대로 떼어 node 로 돌린다
 (node·bun 이 없으면 건너뛰고 CI 에서는 실패 — `test_space_module_group._node`).
@@ -27,7 +27,7 @@ const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
 %s
 %s
 const out = input.cases.map(
-  (c) => blockTextLayout(c.main, c.short, Boolean(c.off), c.lw, c.lh, c.upp, emWidth))
+  (c) => blockTextLayout(c.main, c.short, Boolean(c.off), c.lw, c.lh, c.upp, emWidth, 13, c.judged))
 process.stdout.write(JSON.stringify(out))
 """
 
@@ -145,3 +145,31 @@ def test_a_low_block_drops_the_short_line_before_the_count_line() -> None:
     assert abs(low[0]["size"] - expected) < 1e-9
     assert expected / upp >= 7 > lh * 0.8 / (3 * 1.3) / upp
     assert [row["text"] for row in lower] == ["C1 3F"]
+
+
+def test_a_judged_line_outlives_the_unplaced_count() -> None:
+    """설비 상태 · 효율 차이의 줄은 「미배치 n대」 보다 먼저 남는다 — 판정 줄이 없는 블록은 판정이
+    없는 층이라는 뜻이라, 네 줄이 좁다고 그 줄을 빼면 고장이 없는 층으로 읽힌다. 네 줄이 들면 다
+    두고, 이름 · 대수 · 판정 세 줄도 안 들면 지금처럼 뺀다. 「필요 단축」 의 줄은 그대로다."""
+    main = ["C4 2F", "배치 63대", "미배치 2대"]
+    case = {"main": main, "short": "고장 6대 · PM 4대", "lw": 14.0, "upp": 0.1, "judged": True}
+    heights = {"four": 5.0, "three": 4.0, "two": 3.0}
+    four, three, two = _layout([{**case, "lh": lh} for lh in heights.values()])
+    short = _layout([{**case, "lh": heights["three"], "judged": False}])[0]
+
+    assert [row["text"] for row in four] == [*main, case["short"]]
+    assert [row["text"] for row in three] == ["C4 2F", "배치 63대", case["short"]]
+    assert [row["role"] for row in three] == ["head", "sub", "short"]
+    assert all(row["size"] / 0.1 >= 7 for row in three)
+    assert all(row["role"] != "short" for row in two)
+    assert [row["text"] for row in short] == main
+
+
+def test_a_judged_line_without_an_unplaced_count_behaves_like_the_short_line() -> None:
+    cases = [
+        {**_case(lw, lh, short="들여다볼 설비 3대"), "judged": judged}
+        for lw, lh in [(18.0, 10.0), (14.0, 4.0), (6.9, 3.0), (6.0, 2.0)]
+        for judged in (True, False)
+    ]
+    rows = _layout(cases)
+    assert rows[0::2] == rows[1::2]

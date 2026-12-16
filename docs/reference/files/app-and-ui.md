@@ -1297,11 +1297,11 @@
     블록은 그 대신 사유다(`floor_block_stats(inactive=)` — 그 층 칸에만 `inactive`, 대수 칸은 풍선에 남는다).
     블록 글자 줄 크기는 편집기 JS `// <block-text>` 구획의 순수 `blockTextLayout`(node 시험 `test_space_block_text_js.py`)
     이 정한다 — 단축 줄은 **폭 때문에** 이름·대수 줄을 끌어내리지 않고 제 폭으로 따로 작아지며, 많이 줄면 「 · 」 경계에서
-    두 줄로 나뉘고 6px 아래면 그 줄만 숨는다(E2E r1 — 이름이 6~7px 이 되던 것). 높이는 단축 줄 몫도 나누므로 높이가
-    모자란 블록(화면 약 63px 밑)은 줄 수 몫으로 이름·대수 줄도 조금 작아진다(1500 폭 낮은 층에서 13 → 약 12px — node 시험
+    두 줄로 나뉘고 6px 아래면 그 줄만 숨는다(이름이 6~7px 이 되지 않게). 높이는 단축 줄 몫도 나누므로 높이가
+    모자란 블록(화면 약 63px 밑)은 줄 수 몫으로 이름·대수 줄도 조금 작아진다(node 시험
     `test_a_low_block_keeps_the_name_size_instead_of_splitting_the_short_line` 이 그 크기를 고정한다). 세 줄로는 위 줄이 7px 아래인 낮은 블록도
-    단축 줄부터 빼고, 이름·대수 두 줄로도 7px 아래일 때만 이름 줄 하나로 접는다(2026-11-02 E2E — 키 23 ~ 34px 블록에서
-    「필요 단축」 을 켜면 대수 줄까지 사라졌다).
+    단축 줄부터 빼고, 이름·대수 두 줄로도 7px 아래일 때만 이름 줄 하나로 접는다. 판정 줄(설비 상태 · 효율 차이 — `judged`)은
+    「미배치 n대」 줄을 먼저 빼고 지킨다.
   - 층 캔버스는 `equipment_ops.floor_layout_profile` 의 층별 값이고, 캔버스 밖 호기 상태 알림 `EQ-18`
     (`space_floor_layout.report_canvas_outside` — `services/equipment_validation.floors_outside_canvas` 가 저장된 마스터 전체
     (`snapshot.equipment`, 일정 없는 호기 포함)를 전 층 한 번에 훑고 `simulation_cache.get_floors_outside_canvas` 가 스냅샷 토큰 +
