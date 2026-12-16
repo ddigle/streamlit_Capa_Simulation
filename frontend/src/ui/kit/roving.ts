@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type Keyboar
 
 /** 화살표를 멈춘 뒤 마지막 고름을 알리기까지 — 줄을 지나가는 동안 칸마다 다시 받거나 셈하지 않게. */
 export const PICK_SETTLE_MS = 300
+/** 알린 고름을 값보다 먼저 보이는 동안 — 그 안에 값이 따라오지 않으면(서버가 되쓴 고름) 다시 값을 보인다. */
+export const PICK_HOLD_MS = 3000
 
 export type RovingOptions<K> = {
   /** 줄에 선 차례대로의 값. */
@@ -29,6 +31,7 @@ export function useRoving<K>(options: RovingOptions<K>) {
   // 화살표로 옮긴 고름 — 값이 따라올 때까지 보이는 고름이다. sent: 알렸고 값을 기다린다.
   const [held, setHeld] = useState<{ key: K; sent: boolean } | null>(null)
   const pending = useRef<{ key: K; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const latest = useRef({ value, onPick })
   useEffect(() => {
     latest.current = { value, onPick }
@@ -56,10 +59,18 @@ export function useRoving<K>(options: RovingOptions<K>) {
       return
     }
     setHeld({ key: wait.key, sent: true })
+    clearTimeout(hold.current)
+    hold.current = setTimeout(() => setHeld((now) => (now?.sent ? null : now)), PICK_HOLD_MS)
     latest.current.onPick(wait.key)
   }, [])
   // 줄이 걷히거나 화면이 숨으면 고르던 것을 잃지 않게 바로 알린다.
-  useEffect(() => flush, [flush])
+  useEffect(
+    () => () => {
+      flush()
+      clearTimeout(hold.current)
+    },
+    [flush],
+  )
 
   const stepTo = (key: string, from: number): number | null => {
     const count = keys.length

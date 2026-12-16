@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TIP_DELAY_FALLBACK_MS } from '../Tip.tsx'
 import { Pills } from './Pills.tsx'
 import { Radio } from './Radio.tsx'
-import { PICK_SETTLE_MS } from './roving.ts'
+import { PICK_HOLD_MS, PICK_SETTLE_MS } from './roving.ts'
 import { Segmented } from './Segmented.tsx'
 
 afterEach(() => {
@@ -88,6 +88,20 @@ describe('공용 고르기 묶음', () => {
     expect(told((items) => fireEvent.click(items[2] as HTMLElement))).toEqual(['c'])
     expect(told((items) => items[1]?.blur())).toEqual(['b'])
     expect(told((_items, unmount) => unmount())).toEqual(['b'])
+  })
+
+  it('알린 고름을 서버가 되써 값이 그대로면 다시 값을 보인다 — 고르지 않은 갈래가 고른 것처럼 남지 않는다', () => {
+    vi.useFakeTimers()
+    const options = ['a', 'b'].map((value) => ({ value, label: value }))
+    const { getAllByRole } = render(<Segmented label="보기" options={options} value="a" onChange={() => undefined} />)
+    const items = getAllByRole('button')
+    const pressed = () => items.map((item) => item.getAttribute('aria-pressed'))
+    act(() => items[0]?.focus())
+    key(items[0] ?? null, 'ArrowRight')
+    act(() => vi.advanceTimersByTime(PICK_SETTLE_MS + PICK_HOLD_MS - 1))
+    expect(pressed()).toEqual(['false', 'true'])
+    act(() => vi.advanceTimersByTime(1))
+    expect([pressed(), document.activeElement]).toEqual([['true', 'false'], items[1]])
   })
 
   it('손 고르기 묶음은 화살표가 초점만 옮긴다 — Enter · Space(누름)로 고른다', () => {
