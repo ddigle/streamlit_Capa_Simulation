@@ -20,6 +20,11 @@
 `new:`)은 줄이 없다. 8-10 센서스 줄 `8-10 C11 …` 은 `8-10C11` 로 읽는다. 이번 판에 줄이 없으면
 표지를 더하지 않는다.
 
+그 판이 묻지 않은 항목 — 받는 때의 등록부에는 그 배포가 나간 뒤 세운 항목도 있다. 한 줄에 여러
+항목이 실리므로(`7-8` · `C-DEP`) 줄만 보면 묻지 않은 칸까지 답한 것이 된다. 그래서 태그
+`deploy/<stamp>` 의 등록부에 그 항목이 없었거나 그때는 다른 줄을 가리켰으면 표지를 더하지 않는다.
+태그를 읽지 못하면 지금 등록부의 모든 항목을 견주고 그렇게 했다고 알린다.
+
 답 없음 — 항목이 가리키는 줄 가운데 하나라도 값이 `na …` · `생략` · `안함 …` ·
 `모름` · `스킵` 으로 시작하면 그 판은 「답 없음」 이다(12-12 사용자 — 리뷰에서 뺀
 줄은 제외 뜻이 아니다). 이번 판이 답 없음이면 표지를 더하지 않고(같은 답 연속 셈을
@@ -46,6 +51,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -190,12 +196,13 @@ def look(
 
 @dataclass
 class Report:
-    """적은 결과 — 같음 · 다름 · 줄 없음 수와 못 가른 항목 id."""
+    """적은 결과 — 같음 · 다름 · 줄 없음 · 그 판이 묻지 않음 수와 못 가른 항목 id."""
 
     same: int = 0
     differ: int = 0
     absent: int = 0
     silent: int = 0
+    unasked: int = 0
     unresolved: list[str] = field(default_factory=list)
 
     def line(self) -> str:
@@ -203,12 +210,28 @@ class Report:
             f"답 표지 {self.same + self.differ}(같음 {self.same} · 다름 {self.differ})"
             f" · 줄 없음 {self.absent} · 답 없음 {self.silent} · 못 가름 {len(self.unresolved)}"
         )
-        return head + (f" — {' · '.join(self.unresolved)}" if self.unresolved else "")
+        if self.unresolved:
+            head += f" — {' · '.join(self.unresolved)}"
+        return head + (f" · 그 판이 묻지 않음 {self.unasked}" if self.unasked else "")
 
 
 def answered(item: Item) -> bool:
     """받은 답 표지를 적는 항목인가 — 물음 · 안전 갈래, 걷음 · 합침 판정은 뺀다."""
     return item["kind"] in picker.REPEAT_KINDS and item["audit"]["verdict"] not in SKIPPED_VERDICTS
+
+
+def item_lines(item: Item) -> set[str]:
+    """항목의 키가 가리키는 압축본 줄의 맨 앞 낱말 모음."""
+    return {name for name in map(line_key, item["keys"]) if name is not None}
+
+
+def asked_lines(stamp: str, repo: Path = PROJECT_ROOT) -> dict[str, set[str]] | None:
+    """그 배포의 등록부가 항목마다 물은 줄 — 태그 `deploy/<stamp>` 를 읽지 못하면 None."""
+    try:
+        text = picker.git_text(repo, "show", f"deploy/{stamp}:{picker.REGISTRY.as_posix()}")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return {item["id"]: item_lines(item) for item in json.loads(text)["items"]}
 
 
 def _put(item: Item, stamp: str, same: bool, keep: int) -> None:
@@ -249,8 +272,11 @@ def record(
     current: Summary,
     previous: Summary,
     earlier: Sequence[Summary] = (),
+    asked: Mapping[str, set[str]] | None = None,
 ) -> Report:
-    """이번 판 줄이 있는 항목마다 앞 판과 견준 표지를 `answers` 에 적는다(등록부를 고친다)."""
+    """이번 판 줄이 있는 항목마다 앞 판과 견준 표지를 `answers` 에 적는다(등록부를 고친다).
+
+    `asked`(그 배포의 등록부가 물은 줄)를 주면 그 판이 묻지 않은 항목은 건너뛴다."""
     keep = int(registry["repeat_answer"]["same_in_a_row"])
     book = {s.stamp: s for s in (*earlier, previous) if s.stamp is not None}
     before_prior = _prior(previous, earlier)
@@ -261,6 +287,9 @@ def record(
         now = look(item, current, book, previous)
         if now.missing:
             report.absent += 1
+            continue
+        if asked is not None and not item_lines(item) & asked.get(item["id"], set()):
+            report.unasked += 1
             continue
         if not now.unknown and no_answer(now.value):
             report.silent += 1
@@ -362,8 +391,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"이번 압축본 판정 줄 stamp 가 --stamp 와 다르다: {current.stamp}", file=sys.stderr
             )
             return 2
-        report = record(registry, args.stamp, current, previous, [s for s in earlier if s])
+        asked = asked_lines(args.stamp)
+        report = record(registry, args.stamp, current, previous, [s for s in earlier if s], asked)
         lines.append(report.line())
+        if asked is None:
+            lines.append(
+                f"태그 deploy/{args.stamp} 의 등록부를 읽지 못했다 — 지금 등록부의 모든 항목을 견줌"
+            )
     failed = keep_items(registry, args.keep)
     if failed:
         print(f"남기기를 적지 못한 id(없음 · 표지 없음): {' · '.join(failed)}", file=sys.stderr)

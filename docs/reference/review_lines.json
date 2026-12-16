@@ -1002,7 +1002,12 @@
     "state": "확정",
     "board": "cond-ch8"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": true
+    }
+   ]
   },
   {
    "id": "real-8-4-area",
@@ -1320,7 +1325,7 @@
    "area": "화면",
    "source": "런북 5장 압축본 · 7-0",
    "keys": [
-    "review:B#4가이드"
+    "review:B#옆창"
    ],
    "kind": "conditional",
    "when": {
@@ -1356,13 +1361,14 @@
      "hand-b1-space-find",
      "hand-b2-leave-guard",
      "hand-b3-print",
-     "hand-b4-guide"
+     "hand-b4-guide",
+     "space-3d-open"
     ],
     "manual": "사내에서만 갈리는 손 확인(사내 브라우저 · 한글 입력기 · 인쇄 · C-DEP 설정)이 있는 판"
    },
    "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 0,
-   "why": "사내에서만 갈리는 손 확인(사내 PC 브라우저 · 한글 입력기 · 인쇄 · 실데이터 크기 · C-DEP 설정)이 있는 판에만 둔다(12-12 개편 1). 다음 판은 B 1) · 2) · 3) 이 있어 선다. 「칸 완결성 빈칸 k」 는 B 몫이 아니라 7장 결과 칸 전체의 점검이니 `7장요청` 줄 끝으로 옮겨 늘 둔다. B 가 서는 판에서는 `u` 칸과 표지(`@u` · `@a` · `@ua`)를 남긴다(반박 — 12-12 경계 넓힘으로 에이전트가 채우는 칸이 되살아남)",
+   "why": "사내에서만 갈리는 손 확인(사내 PC 브라우저 · 한글 입력기 · 인쇄 · 실데이터 크기 · C-DEP 설정)이 있는 판에만 둔다(12-12 개편 1). 「칸 완결성 빈칸 k」 는 B 몫이 아니라 7장 결과 칸 전체의 점검이니 `7장요청` 줄 끝으로 옮겨 늘 둔다. B 가 서는 판에서는 `u` 칸과 표지(`@u` · `@a` · `@ua`)를 남긴다(반박 — 12-12 경계 넓힘으로 에이전트가 채우는 칸이 되살아남)",
    "fold": "same",
    "audit": {
     "verdict": "조건부",
@@ -1796,6 +1802,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": false
     }
    ]
   },
@@ -1823,6 +1833,10 @@
    "answers": [
     {
      "stamp": "202612110030",
+     "same": false
+    },
+    {
+     "stamp": "202612141757",
      "same": false
     }
    ]
@@ -1852,6 +1866,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": false
     }
    ]
   },
@@ -1874,7 +1892,12 @@
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "index-var",
@@ -1964,7 +1987,12 @@
     "verdict": "이미 조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-1-migration-lines",
@@ -2275,6 +2303,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -2649,7 +2681,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-2c",
@@ -2667,13 +2704,18 @@
    "waits": "8-2L C(Chip 부하 차이율 최대)를 가르는 진단 칸",
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
-   "why": "같은 물음(TODO). 옛 CSV 데이터셋 몫은 답이 왔지만 새 등록 데이터 몫은 아직이다. 8-2C5 는 202612110030 판에 처음 실려 첫 값을 기다린다. 물음이 닫히면 다섯을 함께 걷는다",
+   "why": "같은 물음(TODO). 옛 CSV 데이터셋과 BigDataQuery 등록 데이터 모두 같은 갈래다. 8-2C5 의 세 칸이 다 와서(못봄 0 · EDS 행 있음) 남은 가름은 원천의 Top_Dummy 산식 하나다. 물음이 닫히면 다섯을 함께 걷는다",
    "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-2z",
@@ -2683,17 +2725,22 @@
    "keys": [
     "summary:8-2Z"
    ],
-   "kind": "open",
-   "waits": "사외 요청 5 MI 빈칸 다시",
-   "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
+   "kind": "guard",
+   "catches": "측정률이 빈 값 · 행 없음(계산이 1.0 으로 메움)인데 원천 소요가 0 인 키가 새로 생기는 것 — L · W 둘째 · 셋째 칸이 0 이 아니게 된다",
+   "closes": "잡는 사고의 길이 없어지면 판정을 다시 받아 뺀다",
    "hand": 0,
-   "why": "TODO ② 「빈 측정률 · 행 없음도 0 으로 볼지」(결정 기록 2026-12-08 ① 「MI 빈칸은 다음 판」)",
-   "fold": "value",
+   "why": "물음 「빈 측정률도 0 으로 볼지」 는 202612141757 리뷰로 닫혔다(그런 키가 없다 — 지금대로 1.0 으로 메운다). 앞 판도 둘째 · 셋째 칸은 0 이었다",
+   "fold": "same",
    "audit": {
-    "verdict": "남김-열린 물음",
+    "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-2k",
@@ -2713,7 +2760,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-4-md",
@@ -2725,16 +2777,21 @@
     "summary:8-4#D"
    ],
    "kind": "open",
-   "waits": "정지·반출/이설 두 날짜를 함께 가진 행 = 0",
+   "waits": "≤ 8-4 「Qual상태 = 완료」 행 수",
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
-   "why": "TODO [~] 「38열 개편 남은 사내 확인」. 다만 한 번만 보면 되는 확인이고(D 는 다시 재도 같은 값) 답이 기록에 따로 없다. 지난 리뷰 값으로 TODO 를 닫으면 걷는다",
+   "why": "TODO [~] 「38열 개편 남은 사내 확인」. D(두 날짜를 함께 가진 행)는 0 으로 답이 왔고 다시 재도 같은 값이다 — 남은 것은 M 의 「완료」 수와 RawData 「실적 누락」 을 맞대는 것 하나다. TODO 를 닫으면 걷는다",
    "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-progress-log",
@@ -2758,6 +2815,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -2780,7 +2841,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "count-growth",
@@ -2804,6 +2870,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -2813,27 +2883,34 @@
    "area": "화면",
    "source": "런북 5장 압축본 · 7-0",
    "keys": [
-    "review:B#1"
+    "review:B#설비찾기"
    ],
-   "kind": "open",
-   "waits": "③ B 1) Space 설비 찾기",
-   "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
-   "hand": 8,
-   "why": "TODO ③. 칸 자리 · 층 열림 · 초안 확인 창은 정본 합성 E2E 로 넘기고, 사내에서만 갈리는 것(한글 입력 · 실제 설비 수)으로 좁힐 수 있다",
-   "fold": "value",
+   "kind": "conditional",
+   "when": {
+    "manual": "「설비 찾기」 칸의 글쇠 길(한글 조합 · 후보 고르기)을 새로 짓거나 바꾼 배포 · 사내 PC 브라우저나 한글 입력기가 바뀐 뒤 첫 판"
+   },
+   "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
+   "hand": 3,
+   "why": "물음은 202612141757 리뷰로 닫혔다(FAB 도면의 칸 · 새 화면 · 기대대로). 다시 보는 것은 사내에서만 갈리는 한글 조합 Enter 하나다 — 칸 자리 · 층 열림은 정본이 배포 앞에 본다. 층 보기에도 「설비 찾기」 를 싣는 판은 같은 칸 부품을 쓰면 서지 않는다",
+   "fold": "same",
    "audit": {
-    "verdict": "남김-열린 물음",
+    "verdict": "조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "space-3d-open",
    "plain": "사내 PC 브라우저에서 Space 「3D 보기」 가 서는지(그래픽 장치 · 실제 큰 층)",
    "area": "화면",
-   "source": "런북 7-43 B 1) 의 `3D` 칸",
+   "source": "런북 7-43 B 1)",
    "keys": [
-    "review:B#1삼차원"
+    "review:B#삼차원"
    ],
    "kind": "conditional",
    "when": {
@@ -2858,39 +2935,51 @@
    "area": "화면",
    "source": "런북 5장 압축본 · 7-0",
    "keys": [
-    "review:B#2"
+    "review:B#작은표뒤로"
    ],
-   "kind": "open",
-   "waits": "④ B 3) 작은 편집표 뒤로",
-   "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
+   "kind": "conditional",
+   "when": {
+    "manual": "새 화면의 떠나기 확인(새로 고침 · 창 닫기)이나 화면을 옮겨도 남는 적용 전 편집의 길을 바꾼 배포"
+   },
+   "closes": "조건이 선 배포의 답을 받으면 다시 뺀다",
    "hand": 8,
-   "why": "TODO ④ 는 지금 화면에서 사내 브라우저가 뒤로에 묻지 않던 결함이다. 운영이 새 화면이라(2026-12-14) 이 판부터는 새 화면 꼴(뒤로 옮겨도 남음 · F5 에 확인 창)을 사내 브라우저에서 받는다 — 지금 화면 물음은 되돌리는 날 몫",
-   "fold": "value",
+   "why": "물음은 202612141757 리뷰로 닫혔다(Chrome · Edge 둘 다 뒤로 옮겨도 남고 F5 에 확인 창이 선다). 지금 화면의 뒤로 물음은 되돌리는 날 몫이라 묻지 않는다",
+   "fold": "same",
    "audit": {
-    "verdict": "남김-열린 물음",
+    "verdict": "조건부",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "hand-b3-print",
-   "plain": "사내 브라우저 인쇄 창 미리 보기에서 그림이 용지를 채우는지",
+   "plain": "사내 브라우저 인쇄 창 미리 보기에서 그림이 용지를 채우고, 모듈 표기 · 짧은 변 비움이 서는지",
    "area": "화면",
    "source": "런북 5장 압축본 · 7-0",
    "keys": [
-    "review:B#3"
+    "review:B#인쇄"
    ],
    "kind": "open",
    "waits": "레이아웃 인쇄 미리 보기 그림이 용지 일부만 씀",
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 8,
-   "why": "TODO. 인쇄 추측 고침(8c59159e)이 다음 판 후보에 이미 들어 있어 조건이 바로 선다. 다음 판에서는 TODO 물음(인쇄 창 배율 · 같은 층이 용지를 채우나)만 묻고, 장수 · 글자 · 여러 대 고르기는 앞 리뷰가 답했으니 뺀다. 답이 오면 닫는다",
+   "why": "TODO. 202612141757 의 ng 는 사용자가 12-15 에 청한 둘(모듈로 나뉜 설비를 Main 하나로 · 용지 짧은 변 1cm 비움)이고 다음 배포가 고친다 — 그 둘이 사내 미리 보기에서 서는지 한 번 본다. 장수 · 글자 · 여러 대 고르기는 앞 리뷰가 답했으니 묻지 않는다. 답이 오면 닫는다",
    "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "rev-excluded-rows",
@@ -2904,13 +2993,18 @@
    "waits": "6-3 사본 E2E(머지 리비전 제외 0",
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
-   "why": "TODO 의 옛 받을 목록 줄이 이 칸을 가리킨다. 압축본에 칸이 없어 정본이 받았는지 기록에 없다. 정본이 닫으면 전문 그물로만 남는다",
+   "why": "TODO 의 옛 받을 목록 줄이 이 칸을 가리킨다. 202612141757 리뷰가 합을 처음 실었으나 모든 리비전의 합이고 6-3 a 표에 머지 표지가 없어, 머지 리비전의 제외가 0 인지는 못 가른다. 표지를 더하거나 물음을 닫을 때까지만 싣고, 닫으면 전문 그물로만 남는다",
    "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "upeh-assumption",
@@ -2931,7 +3025,12 @@
     "verdict": "남김-열린 물음",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "pytest4",
@@ -3154,7 +3253,7 @@
    "waits": "받기 · 앱 응답 초와 앞 pod 마지막 올림",
    "closes": "기다리는 TODO 가 닫히면 뺀다 — 닫는 커밋에서 이 항목도 고친다",
    "hand": 0,
-   "why": "받기: TODO 4장 「사내에서 값이 나오면 다시 볼 것」(pod 전송 속도 · 리비전 파일 분리 — DB 가 커질수록 바뀜). 앱응답: TODO(새 화면으로 바꾼 뒤 다운 시간). Admin 「배포 확인」 한 줄에 거저 실려 손이 들지 않는다",
+   "why": "받기: TODO 4장 「사내에서 값이 나오면 다시 볼 것」(pod 전송 속도 · 리비전 파일 분리 — DB 가 커질수록 바뀜). 앱응답: TODO(새 화면으로 바꾼 뒤 다운 시간) — 새 화면 첫 값이 와 사용자 답 하나가 남았다. Admin 「배포 확인」 한 줄에 거저 실려 손이 들지 않는다",
    "fold": "value",
    "audit": {
     "verdict": "남김-열린 물음",
@@ -3163,6 +3262,10 @@
    "answers": [
     {
      "stamp": "202612110030",
+     "same": false
+    },
+    {
+     "stamp": "202612141757",
      "same": false
     }
    ]
@@ -3184,7 +3287,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-2-stop",
@@ -3241,7 +3349,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-2-x60",
@@ -3317,7 +3430,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": true
+    }
+   ]
   },
   {
    "id": "real-8-4s-g",
@@ -3336,7 +3454,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-10-c11",
@@ -3355,7 +3478,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-11",
@@ -3374,7 +3502,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-8-12",
@@ -3394,7 +3527,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "real-summary",
@@ -3480,6 +3618,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -3504,6 +3646,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -3528,6 +3674,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -3552,6 +3702,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -3577,6 +3731,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -3603,6 +3761,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": true
     }
    ]
   },
@@ -3624,7 +3786,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "screens-head",
@@ -3643,7 +3810,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "screens-formula",
@@ -3663,7 +3835,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "screens-real-data",
@@ -3702,7 +3879,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "screens-leftover-app",
@@ -3721,7 +3903,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "web-items",
@@ -3747,7 +3934,12 @@
     "state": "확정",
     "board": "split-web"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "rev-formula",
@@ -3767,7 +3959,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "rev-latest-density",
@@ -3786,7 +3983,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "rev-exception",
@@ -3808,7 +4010,12 @@
     "state": "확정",
     "board": "split-exception-tail"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "rev-tables",
@@ -3827,7 +4034,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "copy-path",
@@ -3865,7 +4077,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "fetch-copy",
@@ -3887,6 +4104,10 @@
    "answers": [
     {
      "stamp": "202612110030",
+     "same": false
+    },
+    {
+     "stamp": "202612141757",
      "same": false
     }
    ]
@@ -3912,6 +4133,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": false
     }
    ]
   },
@@ -3932,7 +4157,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "temp-fix",
@@ -3952,7 +4182,12 @@
     "verdict": "남김-안전",
     "state": "권장 · 보드 밖"
    },
-   "answers": []
+   "answers": [
+    {
+     "stamp": "202612141757",
+     "same": false
+    }
+   ]
   },
   {
    "id": "identifier-check",
@@ -4013,6 +4248,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": false
     }
    ]
   },
@@ -4038,6 +4277,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": false
     }
    ]
   },
@@ -4061,6 +4304,10 @@
    "answers": [
     {
      "stamp": "202612110030",
+     "same": false
+    },
+    {
+     "stamp": "202612141757",
      "same": false
     }
    ]
@@ -4088,6 +4335,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": false
     }
    ]
   },
@@ -4112,6 +4363,10 @@
     {
      "stamp": "202612110030",
      "same": false
+    },
+    {
+     "stamp": "202612141757",
+     "same": false
     }
    ]
   },
@@ -4135,6 +4390,10 @@
    "answers": [
     {
      "stamp": "202612110030",
+     "same": false
+    },
+    {
+     "stamp": "202612141757",
      "same": false
     }
    ]

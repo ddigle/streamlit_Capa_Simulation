@@ -1,4 +1,5 @@
-# Purpose: 사내 런북의 모델 구간 표지 · 7장 군살 규칙 · 그림 읽기를 걷은 권한이 서로 맞는지 본다.
+# Purpose: 사내 런북의 모델 구간 표지 · 7장 군살 규칙 · 덜 채운 자리 표지 · 그림 읽기를 걷은 권한이
+# 서로 맞는지 본다.
 
 """런북 0-2 — 사내 적용은 기본 Sonnet 이고 Opus 구간 넷에서만 모델을 바꿔 달라고 한다(2026-11-03).
 
@@ -11,6 +12,9 @@ Sonnet 은 구간을 스스로 가르지 않고 표지를 보고 멈춘다. 그�
 7장 머리의 표지와 「하지 않는 앞 배포 몫은 싣지 않는다」 규칙은 여기서 지킨다(`docs/TODO.md`
 「다음 배포 7장 쓰기 규칙」). 권한 템플릿의 그림 읽기 막기는 걷었다(앱 화면 스크린샷은 에이전트가
 본다 — 런북 0장) — 문서들이 그렇게 말하는지 함께 본다.
+
+7장 초안은 나중에 합칠 몫을 `〔… 자리〕` 표지로 비워 둔다. 빌더는 중괄호 자리표만 보고 멈추므로
+표지는 늘 그 자리표 바로 뒤에 선다 — 표지만 남으면 빈 줄이 사내로 나간다.
 """
 
 import json
@@ -37,6 +41,10 @@ HEADED = {
 }
 EMPTIED = (2, 6)
 PICTURES = ("png", "jpg", "jpeg", "webp", "gif", "bmp")
+# 비워 둔 자리의 표지와, 그 표지들의 이름을 모아 적는 정본 개발 에이전트 메모 줄의 머리.
+SLOT = re.compile(r"〔[^〔〕\n]+ 자리〕")
+SLOT_LEGEND = "> ① **들어올 몫의 자리**"
+BUILD_STOPPER = "{APPLY_FACTS}"
 
 
 def _text() -> str:
@@ -121,6 +129,30 @@ def test_chapter_seven_keeps_no_section_it_says_not_to_do() -> None:
     assert headings
     assert [line for line in headings if "하지 않는다" in line] == []
     assert "git 이력에 있다" in chapter
+
+
+def _loose_slots(chapter: str) -> list[str]:
+    """빌드를 멈추는 자리표가 바로 앞에 없는 `〔… 자리〕` 표지(이름을 모아 적는 메모 줄은 뺀다)."""
+    return [
+        match.group()
+        for line in chapter.splitlines()
+        if not line.startswith(SLOT_LEGEND)
+        for match in SLOT.finditer(line)
+        if not line[: match.start()].endswith(BUILD_STOPPER)
+    ]
+
+
+def test_every_unfilled_slot_of_chapter_seven_stops_the_build() -> None:
+    assert _loose_slots(_section(_text(), "\n## 7. ", "\n## 8. ")) == []
+    demo = "\n".join(
+        [
+            f"{SLOT_LEGEND} — 〔데모 자리〕 표지가 선 줄",
+            f"| 데모 | {BUILD_STOPPER}〔데모 자리〕 무엇을 적는다 |",
+            "- 〔빈 자리〕 자리표가 없다",
+            f"- {BUILD_STOPPER} 떨어져 있다 〔먼 자리〕",
+        ]
+    )
+    assert _loose_slots(demo) == ["〔빈 자리〕", "〔먼 자리〕"]
 
 
 def test_the_settings_template_no_longer_denies_reading_pictures() -> None:

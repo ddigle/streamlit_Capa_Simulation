@@ -174,7 +174,7 @@ class Changes:
     tables: frozenset[str]
 
 
-def _git(repo: Path, *args: str) -> str:
+def git_text(repo: Path, *args: str) -> str:
     done = subprocess.run(
         ["git", "-C", str(repo), *args],
         check=True,
@@ -187,7 +187,7 @@ def _git(repo: Path, *args: str) -> str:
 
 def latest_deploy_tag(repo: Path) -> str | None:
     """HEAD 에 든 `deploy/*` 태그 가운데 가장 늦은 것(이름이 곧 시각 — `deploy/YYYYMMDDHHMM`)."""
-    tags = [t for t in _git(repo, "tag", "-l", "deploy/*", "--merged", "HEAD").split() if t]
+    tags = [t for t in git_text(repo, "tag", "-l", "deploy/*", "--merged", "HEAD").split() if t]
     return max(tags) if tags else None
 
 
@@ -198,9 +198,9 @@ def sql_tables(sql: str) -> set[str]:
 
 
 def collect_changes(repo: Path, since: str) -> Changes:
-    head = _git(repo, "rev-parse", "--short=12", "HEAD").strip()
-    _git(repo, "rev-parse", "--verify", f"{since}^{{commit}}")
-    listing = _git(repo, "diff", "--name-status", "--no-renames", since, "HEAD")
+    head = git_text(repo, "rev-parse", "--short=12", "HEAD").strip()
+    git_text(repo, "rev-parse", "--verify", f"{since}^{{commit}}")
+    listing = git_text(repo, "diff", "--name-status", "--no-renames", since, "HEAD")
     paths: list[str] = []
     added: list[str] = []
     for row in listing.splitlines():
@@ -218,7 +218,7 @@ def collect_changes(repo: Path, since: str) -> Changes:
             match = _MIGRATION_FILE.match(name)
             if folder == place and match:
                 migrations[db].append(int(match.group(1)))
-                tables |= sql_tables(_git(repo, "show", f"HEAD:{path}"))
+                tables |= sql_tables(git_text(repo, "show", f"HEAD:{path}"))
     return Changes(
         since=since,
         head=head,
