@@ -1,8 +1,8 @@
 # Purpose: 텃밭마을에서 사람을 누르면 그린 자세 · 자리의 사람이 골라지고 앉은 채 카드가 뜨는지 본다.
 
 """게임 문서의 누르기(`frontend/village/input.js` 의 `clickWorld`)를 node 에서 그대로 들여, 부모
-다리를 흉내 내 이웃을 presence 로 넣고 세상 점을 눌러 본다. 캔버스 · DOM 은 쓰지 않고, 사람
-카드(`UI.card`)는 불린 사람만 적는다.
+다리를 흉내 내 이웃을 presence 로 넣고 세상 점을 눌러 본다. DOM 은 쓰지 않고(가구 그림만 점
+캔버스에 굽는다), 사람 카드(`UI.card`)는 불린 사람만 적는다.
 
 - **그린 것과 같은 사람**: 누르기 상자는 그리기와 같은 판정 자세 · 발 점(`feats/sit.js` 의
   `spotsOf`)에 놓인다. 자리에 앉은 이웃은 따라 그리는 자리가 아직 일어설 칸이어도 그 자리에서
@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 from js_runner import run_js_json
+from test_village_scene_table import CANVAS_JS
 
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
 
@@ -43,7 +44,9 @@ UNDER = {
     "seat": ["v", list(BENCH_STAND), list(BENCH)],
 }
 
-_RUNNER = r"""
+_RUNNER = (
+    CANVAS_JS
+    + r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 async function main() {
   const { ART, S, SC, NET, UI, holdStage } = await import(input.urls.state);
@@ -170,6 +173,7 @@ main().then(
   (e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); },
 );
 """
+)
 
 
 @pytest.fixture(scope="module")

@@ -1,4 +1,4 @@
-// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표(앉는 자리 포함) · 집 부호 · 놓기 규칙 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 집 규칙 — 벽지 · 바닥 · 가구 표(앉는 자리 포함) · 집 부호 · 놓기 규칙 · 그림 상자 · 누른 가구 찾기 · 부딪힘 칸 · 기본 집(순수 — DOM · 캔버스 · 다리 0).
 import { PAL } from '../palette.js';
 import { B64 } from '../base.js';
 import { HOUSE_STAGES } from './stages.js';
@@ -66,11 +66,31 @@ export function canPlace(house, id, x, y, skip, pbox) {
   }
   return true;
 }
+// 놓인 가구의 몸 상자(세상 점, 둘레 테두리 한 점은 뺀 크기) — 바닥 칸에서 up 만큼 위로 솟는다. 그리기 · 누르기 · 마우스를 올린 테가 이 한 자리를 쓴다
+export function bodyBox(it) { const f = FURN_BY[it.t]; return { x: it.x * 16, y: it.y * 16 - f.up, w: f.w * 16, h: f.h * 16 + f.up }; }
+// 켜 차례 — 단단한 것 · 벽에 건 것 · 깔개. 한 칸에 켜마다 하나씩 겹쳐 놓인다
+const LAYERS = ['solid', 'wall', 'floor'];
+const onTile = (it, f, tx, ty) => tx >= it.x && tx < it.x + f.w && ty >= it.y && ty < it.y + f.h;
+// 칸 (tx, ty) 의 가구 — 글쇠로 앞 칸을 집을 때
 export function itemAt(house, tx, ty) {
-  const order = ['solid', 'wall', 'floor'];
-  for (const layer of order) for (let k = house.items.length - 1; k >= 0; k--) {
-    const it = house.items[k], f = FURN_BY[it.t];
-    if (f.layer === layer && tx >= it.x && tx < it.x + f.w && ty >= it.y && ty < it.y + f.h) return it;
+  for (const layer of LAYERS) for (let k = house.items.length - 1; k >= 0; k--) {
+    const it = house.items[k], f = FURN_BY[it.t]; if (f.layer === layer && onTile(it, f, tx, ty)) return it;
+  }
+  return null;
+}
+// 누른 세상 점 (wx, wy) 의 가구 — 켜마다 그 점에 몸이 그려진(drawn(it, wx, wy) — 투명한 점은 거짓) 것을 먼저, 없으면 그 칸에 놓인 것을 고른다. 몸이 겹치면
+// 앞에 그려진 것 — 밑동 줄이 아래인 것, 같으면 목록에서 뒤에 든 것(그리기와 같은 차례). 칸도 켜마다 보므로 깔개 위 의자의 다리 사이를 눌러도 의자다.
+// by 는 가구 표 — 같은 꼴(w · h · layer)의 다른 표를 줄 수 있다
+export function pickItem(house, wx, wy, drawn, by = FURN_BY) {
+  const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16), foot = (it) => it.y + by[it.t].h;
+  for (const layer of LAYERS) {
+    let body = null, tile = null;
+    for (const it of house.items) {
+      const f = by[it.t]; if (f.layer !== layer) continue;
+      if ((!body || foot(it) >= foot(body)) && drawn(it, wx, wy)) body = it;
+      if (onTile(it, f, tx, ty)) tile = it;
+    }
+    if (body || tile) return body || tile;
   }
   return null;
 }

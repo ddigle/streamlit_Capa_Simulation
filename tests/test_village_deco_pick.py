@@ -1,0 +1,211 @@
+# Purpose: 텃밭마을 집 꾸미기에서 보이는 가구의 몸 어디를 눌러도 그 가구가 들리는지 본다.
+
+"""게임 문서의 꾸미기 누르기(`frontend/village/input.js` 의 `clickWorld` → `feats/deco.js` 의
+`decoClick` → `rules/house.js` 의 `pickItem`)를 node 에서 점 캔버스(`test_village_scene_table.py` 의
+`CANVAS_JS`)에 구운 실제 가구 그림으로 돌린다. 점마다 무엇이 보이는지는 이 시험이 그리기 차례(벽 ·
+깔개는 목록 차례, 그 위에 단단한 것을 밑동 줄 차례)로 따로 칠해 셈한다.
+
+- **그림 상자**: 표에 있는 모든 가구의 그림은 몸 상자(`bodyBox` — 칸 위로 `up` 만큼 솟음)에 테두리
+  한 점씩을 더한 크기다. 가구가 늘어도 이 시험이 표를 훑는다.
+- **홀로 놓인 가구**: 좌우 두 방향 모두 그림의 몸 어느 점을 눌러도 들린다.
+- **여럿이 놓인 방**(처음 집 · 키 큰 것이 앞뒤로 겹친 집): 단단한 것이 보이는 점은 그것, 벽 · 깔개가
+  보이는 점은 그 칸에 단단한 것이 없으면 그것이 들린다. 칸으로 들리던 점은 하나도 안 들리게 되지
+  않는다.
+- **누르기**: 처음 집의 아홉을 몸의 위 · 가운데 · 아래에서 `clickWorld` 로 누르면 그것이 들리고,
+  글쇠 길(칸만 줌)은 앞 칸의 가구를 그대로 집는다.
+
+겹침 · 빈 점의 손 셈 벡터는 `village_house.json` 의 `pick` 이고, 실제 화면에서 마우스 · 손가락으로
+누르는 것은 저장소 밖 하네스(`deco_pick.py`)가 본다.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from js_runner import run_js_json
+from test_village_scene_table import CANVAS_JS
+
+GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
+
+# 키 큰 것이 앞뒤로 겹친 집 — [이름, x, y, 뒤집음]. 책장 뒤 액자, 책장 앞 책장, 스탠드 뒤 의자,
+# 깔개 위 탁자 · 의자, 옆으로 붙은 화분 · 어항. 목록 차례는 일부러 앞뒤와 어긋나게 둔다
+CROWDED = [
+    ["shelf", 1, 3, 0],
+    ["shelf", 1, 2, 1],
+    ["frame", 1, 1, 0],
+    ["clock", 4, 1, 0],
+    ["lamp", 4, 3, 0],
+    ["chair", 4, 2, 1],
+    ["table", 7, 5, 0],
+    ["rug", 6, 4, 0],
+    ["bowl", 9, 5, 0],
+    ["plant", 10, 5, 0],
+    ["teddy", 10, 4, 0],
+    ["sofa", 8, 6, 1],
+    ["bed", 8, 2, 0],
+]
+
+_RUNNER = (
+    CANVAS_JS
+    + r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+async function main() {
+  const { S, SC, UI, holdStage } = await import(input.game + 'state.js');
+  const Scenes = await import(input.game + 'scenes.js');
+  const Draw = await import(input.game + 'draw.js');
+  const Input = await import(input.game + 'input.js');
+  const Deco = await import(input.game + 'feats/deco.js');
+  const H = await import(input.game + 'rules/house.js');
+  const Art = await import(input.game + 'art/furniture.js');
+  Object.setPrototypeOf(UI, new Proxy({}, { get: () => () => {} }));
+  UI.deco = () => {};
+  holdStage(null, null, null, null, { onHidden: () => {} });
+  SC.h = Scenes.buildHouse();
+  S.sid = 'me'; S.owner = 'me'; S.scene = SC.h; S.sceneKey = 'h:me';
+  Object.assign(S.me, { x: 5 * 16 + 8, y: 7 * 16 + 11 });
+  const place = (rows) => rows.map(([t, x, y, r]) => ({ t, x, y, r }));
+  const W = SC.h.w * 16, T = SC.h.h * 16;
+  // 점마다 맨 나중에 칠해진 가구(목록 차례, 없으면 -1) — 그리기와 따로 셈한다
+  const paint = (items) => {
+    const top = new Int16Array(W * T).fill(-1), solid = (it) => H.FURN_BY[it.t].layer === 'solid';
+    const foot = (it) => it.y + H.FURN_BY[it.t].h;
+    const rows = [...items.filter((it) => !solid(it))];
+    rows.push(...items.filter(solid).sort((a, b) => foot(a) - foot(b)));
+    for (const it of rows) {
+      const f = H.FURN_BY[it.t], c = Art.furnSprite(it.t, it.r), d = c.getContext('2d').d;
+      const x0 = it.x * 16 - 1, y0 = (it.y + f.h) * 16 + 1 - c.height, k = items.indexOf(it);
+      for (let j = 0; j < c.height; j++) for (let i = 0; i < c.width; i++) {
+        const X = x0 + i, Y = y0 + j;
+        if (X >= 0 && Y >= 0 && X < W && Y < T && d[(j * c.width + i) * 4 + 3] > 127) {
+          top[Y * W + X] = k;
+        }
+      }
+    }
+    return top;
+  };
+  const pick = (h, X, Y) => {
+    const it = H.pickItem(h, X + 0.5, Y + 0.5, Draw.furnDrawn);
+    return it ? h.items.indexOf(it) : -1;
+  };
+
+  // 그림 크기 · 홀로 놓인 가구의 몸 점
+  const boxes = [], alone = [];
+  for (const f of Object.values(H.FURN_BY)) for (const r of [0, 1]) {
+    const it = { t: f.id, x: 3, y: f.layer === 'wall' ? 1 : 4, r }, h = { items: [it] };
+    const b = H.bodyBox(it), c = Art.furnSprite(f.id, r);
+    const want = [it.x * 16, it.y * 16 - f.up, f.w * 16, f.h * 16 + f.up];
+    const fits = c.width === b.w + 2 && c.height === b.h + 2;
+    boxes.push([f.id, fits && JSON.stringify([b.x, b.y, b.w, b.h]) === JSON.stringify(want)]);
+    const top = paint([it]); let seen = 0, missed = 0;
+    for (let i = 0; i < top.length; i++) if (top[i] === 0) {
+      seen++; if (pick(h, i % W, Math.floor(i / W)) !== 0) missed++;
+    }
+    alone.push([f.id, r, seen, missed]);
+  }
+
+  // 방 하나를 점마다 — 보이는 것과 들리는 것
+  const sweep = (items) => {
+    const h = { items }, top = paint(items), bad = { seen: [], lost: [], other: [] };
+    let solids = 0, moved = 0;
+    for (let Y = 0; Y < T; Y++) for (let X = 0; X < W; X++) {
+      const see = top[Y * W + X], got = pick(h, X, Y);
+      const cell = H.itemAt(h, X >> 4, Y >> 4), was = cell ? items.indexOf(cell) : -1;
+      const layer = (k) => (k < 0 ? null : H.FURN_BY[items[k].t].layer);
+      if (layer(see) === 'solid') { solids++; if (got !== see) bad.seen.push([X, Y, see, got]); }
+      else if (see >= 0 && layer(was) !== 'solid') {
+        if (got !== see) bad.seen.push([X, Y, see, got]);
+      } else if (got !== was) bad.other.push([X, Y, was, got]);
+      if (was >= 0 && got < 0) bad.lost.push([X, Y, was]);
+      if (got !== was) moved++;
+    }
+    for (const k of Object.keys(bad)) bad[k] = bad[k].slice(0, 5);
+    return { ...bad, solids, moved };
+  };
+
+  // 실제로 누름 — 아홉 가구의 보이는 몸 위 · 가운데 · 아래, 글쇠는 칸만
+  S.save = { house: H.defaultHouse(), inv: {} }; S.deco.on = true;
+  const lifted = (act) => {
+    act(); const t = S.deco.hold && S.deco.hold.t; if (t) Deco.cancelHold();
+    return t || null;
+  };
+  const presses = {};
+  for (const name of S.save.house.items.map((it) => it.t)) {
+    presses[name] = [0.08, 0.5, 0.92].map((part) => {
+      const items = S.save.house.items, k = items.findIndex((it) => it.t === name);
+      const cells = new Set(items.filter((it) => H.FURN_BY[it.t].layer === 'solid' && it.t !== name)
+        .flatMap((it) => [...H.houseSolid({ items: [it] })]));
+      // 깔개 위에 선 가구의 칸은 그 가구 몫이라 깔개의 점에서 뺀다
+      const free = (i) => !cells.has(Math.floor(i / W / 16) * SC.h.w + ((i % W) >> 4));
+      const mine = [...paint(items).entries()].filter(([i, v]) => v === k && free(i));
+      const row = Math.floor(mine[Math.floor(mine.length * part)][0] / W);
+      const line = mine.filter(([i]) => Math.floor(i / W) === row).map(([i]) => i % W);
+      const x = line[line.length >> 1];
+      return lifted(() => Input.clickWorld(x + 0.5, row + 0.5));
+    });
+  }
+  const keys = [[1, 2], [1, 1], [6, 5], [7, 2]].map((t) => lifted(() => Deco.decoClick(...t)));
+  const chair = lifted(() => Input.clickWorld(6 * 16 + 8, 5 * 16 + 8));
+  return {
+    boxes, alone, presses, keys, chair, count: S.save.house.items.length,
+    rooms: { first: sweep(H.defaultHouse().items), crowded: sweep(place(input.crowded)) },
+    legal: H.settleItems(place(input.crowded)).length,
+  };
+}
+main().then(
+  (out) => process.stdout.write(JSON.stringify(out)),
+  (e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); },
+);
+"""
+)
+
+
+@pytest.fixture(scope="module")
+def ran() -> dict[str, Any]:
+    """node 한 번으로 모든 그림 · 방 · 누르기를 돌린 값."""
+    stdin = json.dumps({"game": GAME_DIR.as_uri() + "/", "crowded": CROWDED})
+    got = run_js_json(_RUNNER, what="village deco pick", stdin=stdin)
+    assert isinstance(got, dict)
+    return got
+
+
+def test_every_furniture_drawing_fits_its_box(ran: dict[str, Any]) -> None:
+    """표의 모든 가구 — 그림은 몸 상자에 테두리 한 점씩을 더한 크기이고, 상자는 칸 위로 up 만큼
+    솟는다."""
+    assert len(ran["boxes"]) >= 24
+    assert [name for name, fits in ran["boxes"] if not fits] == []
+
+
+def test_any_point_of_the_body_lifts_it(ran: dict[str, Any]) -> None:
+    """홀로 놓인 가구는 좌우 두 방향 모두 몸의 어느 점을 눌러도 들린다."""
+    assert all(seen > 40 for _, _, seen, _ in ran["alone"])
+    assert [row for row in ran["alone"] if row[3]] == []
+
+
+@pytest.mark.parametrize("room", ["first", "crowded"])
+def test_what_is_seen_is_what_is_lifted(ran: dict[str, Any], room: str) -> None:
+    """방의 모든 점 — 보이는 가구가 들리고, 아무것도 안 보이는 점은 칸으로 찾은 그대로이며, 칸으로
+    들리던 점이 안 들리게 되지 않는다."""
+    got = ran["rooms"][room]
+    assert (got["seen"], got["other"], got["lost"]) == ([], [], [])
+    assert got["solids"] > 2000 and got["moved"] > 500, "솟은 몸이 있는 방이어야 가른다"
+
+
+def test_the_crowded_room_is_a_real_room(ran: dict[str, Any]) -> None:
+    """겹친 집은 놓기 규칙을 모두 통과하는 집이다."""
+    assert ran["legal"] == len(CROWDED)
+
+
+def test_pressing_the_first_nine(ran: dict[str, Any]) -> None:
+    """처음 집의 아홉을 보이는 몸의 위 · 가운데 · 아래에서 누르면 저마다 그것이 들린다."""
+    assert ran["count"] == len(ran["presses"]) == 9
+    assert ran["presses"] == {name: [name] * 3 for name in ran["presses"]}
+
+
+def test_the_key_way_looks_at_the_tile(ran: dict[str, Any]) -> None:
+    """글쇠(칸만 줌)는 앞 칸의 가구 — 책장의 바닥 칸은 책장, 책장 몸이 솟은 벽 칸은 빈손.
+    깔개 위 의자 칸의 한가운데(다리 사이)를 눌러도 의자다."""
+    assert ran["keys"] == ["shelf", None, "chair", "lamp"]
+    assert ran["chair"] == "chair"

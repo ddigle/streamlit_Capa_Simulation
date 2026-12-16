@@ -173,7 +173,7 @@ function personAt(wx, wy, tx, ty) {
 // 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 걷기
 export function clickWorld(wx, wy) {
   const tx = Math.floor(wx / 16), ty = Math.floor(wy / 16);
-  if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty); return; }
+  if (S.deco.on && S.scene === SC.h && S.owner === S.sid) { decoClick(tx, ty, [wx, wy]); return; }
   if (S.scene === SC.f && inField(tx, ty)) {
     standUp(); // 앉은 채 밭을 누르면 일어서서 도구를 쓴다
     if (reachTile(tx, ty)) { doTool(tx, ty); return; }

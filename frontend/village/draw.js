@@ -6,14 +6,14 @@ import { inb, bakeGround, ownerEntry, viewedFarm, viewedHouse, everyoneHere, inF
 import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
 import { keys, meBox, unstick, moveMe, cursorTile } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
-import { shadowSprite } from './art/kit.js';
+import { shadowSprite, inked } from './art/kit.js';
 import { SIZE, fenceSprite, mailSprite } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
 import { FIELD, FH, FW, tCrop, tTill, tStage, tWet, ripe, encFarm, growDay } from './rules/farm.js';
-import { FURN_BY, encHouse, canPlace, itemAt, houseSolid } from './rules/house.js';
+import { FURN_BY, encHouse, canPlace, bodyBox, pickItem, houseSolid } from './rules/house.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
 import { PERSON, personBox, lookFrom } from './rules/look.js';
@@ -73,6 +73,11 @@ export function hidesFace(o, x, y) {
 let fadeT = 0;
 function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
 
+// 놓인 가구의 그림 왼쪽 위 점 — 몸 상자에서 테두리 한 점만큼 밖이다
+const furnSpot = (it) => { const b = bodyBox(it); return [b.x - 1, b.y - 1]; };
+// 놓인 가구의 몸이 세상 점 (wx, wy) 에 그려져 있나 — 꾸미기에서 누른 가구(feats/deco.js)와 마우스를 올린 테가 함께 쓴다
+export function furnDrawn(it, wx, wy) { const [x, y] = furnSpot(it); return inked(furnSprite(it.t, it.r), Math.floor(wx) - x, Math.floor(wy) - y); }
+
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -104,8 +109,8 @@ function draw(t) {
   }
   // 집 안 가구
   if (house) {
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), it.x * 16 - 1, (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1); }
-    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer === 'solid') L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x: it.x * 16 - 1, y: (it.y + f.h) * 16 - (f.h * 16 + f.up) - 1 }); }
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') ctx.drawImage(furnSprite(it.t, it.r), ...furnSpot(it)); }
+    for (const it of house.items) { const f = FURN_BY[it.t]; if (f.layer !== 'solid') continue; const [x, y] = furnSpot(it); L.push({ sy: (it.y + f.h) * 16 - 2, spr: furnSprite(it.t, it.r), x, y }); }
   }
   for (const o of sc.objs) if (inView(o)) { L.push(o); if (o.sh) shadows.push(o.sh); if (o.feet) feet.push(...o.feet); }
   if (sc === SC.v) for (const mb of S.mail) { L.push({ sy: mb.y * 16 + 13, spr: mailSprite(mb.col), x: mb.x * 16, y: mb.y * 16 + 17 - SIZE.mail[1] }); shadows.push([mb.x * 16 + 8, mb.y * 16 + 14, 4, 1]); }
@@ -195,9 +200,9 @@ function drawCursor(sc, house, t) {
     const tx = Math.floor(h.x / 16), ty = Math.floor(h.y / 16), hold = S.deco.hold;
     if (hold) {
       const f = FURN_BY[hold.t]; const ok = canPlace(house, hold.t, tx, ty, null, meBox());
-      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), tx * 16 - 1, (ty + f.h) * 16 - (f.h * 16 + f.up) - 1); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), ...furnSpot({ t: hold.t, x: tx, y: ty })); ctx.globalAlpha = 1;
       ctx.strokeStyle = ok ? PAL.placeOk : PAL.placeBad; ctx.lineWidth = 1; ctx.strokeRect(tx * 16 + 0.5, ty * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1);
-    } else { const it = itemAt(house, tx, ty); if (it) { const f = FURN_BY[it.t]; ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(it.x * 16 + 0.5, it.y * 16 + 0.5, f.w * 16 - 1, f.h * 16 - 1); } }
+    } else { const it = pickItem(house, h.x, h.y, furnDrawn); if (it) { const b = bodyBox(it); ctx.strokeStyle = PAL.gold; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); } }
     return;
   }
   if (sc === SC.f && S.owner === S.sid) {

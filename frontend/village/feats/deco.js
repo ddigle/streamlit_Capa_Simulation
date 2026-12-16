@@ -2,11 +2,11 @@
 import { PAL } from '../palette.js';
 import { $ } from '../base.js';
 import { S, SC, UI } from '../state.js';
-import { measureInsets, burst, markDirty, houseChanged } from '../draw.js';
+import { measureInsets, burst, markDirty, houseChanged, furnDrawn } from '../draw.js';
 import { el, thumb } from '../ui.js';
 import { meBox } from '../input.js';
 import { furnSprite } from '../art/furniture.js';
-import { FLOORS, WALLS, FURN, FURN_BY, HOUSE_MAX, canPlace, itemAt } from '../rules/house.js';
+import { FLOORS, WALLS, FURN, FURN_BY, HOUSE_MAX, canPlace, itemAt, pickItem } from '../rules/house.js';
 
 // 꾸미기 판은 꾸미는 동안만 펼친다 — 평소에는 「집 꾸미기」 단추 하나라 방을 가리지 않는다
 UI.deco = () => {
@@ -50,7 +50,8 @@ export function stow() {
   const h = S.deco.hold; if (!h) return; S.deco.hold = null;
   S.save.inv[h.t] = (S.save.inv[h.t] || 0) + 1; markDirty(); UI.toast(FURN_BY[h.t].n + ' 창고에 넣었어요'); UI.deco();
 }
-export function decoClick(tx, ty) {
+// 칸 (tx, ty) 에 든 것을 놓거나, 빈손이면 집는다 — 누른 세상 점 at 이 있으면 그 점에 보이는 가구를, 없으면(글쇠) 그 칸의 가구를
+export function decoClick(tx, ty, at) {
   const h = S.save.house, hold = S.deco.hold;
   if (hold) {
     if (h.items.length >= HOUSE_MAX) { UI.toast('집에는 가구를 ' + HOUSE_MAX + '개까지 둘 수 있어요'); return; }
@@ -60,6 +61,6 @@ export function decoClick(tx, ty) {
     } else UI.toast('여기엔 놓을 수 없어요');
     return;
   }
-  const it = itemAt(h, tx, ty);
+  const it = at ? pickItem(h, ...at, furnDrawn) : itemAt(h, tx, ty);
   if (it) { h.items.splice(h.items.indexOf(it), 1); S.deco.hold = { t: it.t, r: it.r, from: 'room', orig: it }; houseChanged(); UI.deco(); }
 }

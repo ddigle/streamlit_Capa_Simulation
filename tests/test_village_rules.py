@@ -10,7 +10,7 @@ ES 모듈로 들여 벡터와 견준다.
 
 - **밭**(`village_farm.json`): 칸 비트 · 밭 부호 · 받은 부호 거름 · 하루 자라기.
 - **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 규칙에 안 맞는 가구만
-  뺌) · 놓기 판정 · 다시 맞추기 · 누른 칸의 가구 · 부딪힘 칸.
+  뺌) · 놓기 판정 · 다시 맞추기 · 칸의 가구 · 누른 점의 가구(보이는 몸 먼저) · 부딪힘 칸.
 - **저장**(`village_save.json`): 저장 v2 한 열쇠 — 처음 열 때 고를 판(`openSave` — v2 가
   읽히면 v2 만, 없거나 못 읽으면 v1 을 읽어 옮김) · v1 합성 표본 열 개 옮김 · 옛 판 탭이 v1 에
   써도 v2 그대로 · `fixSave` 가 싣는 칸(3-6 칸 목록 — 뒤 단계 칸은 꼴이 맞으면 그대로 · 틀리면
@@ -207,6 +207,13 @@ async function main() {
       const it = house.itemAt(h, c.x, c.y);
       return it === null ? null : h.items.indexOf(it);
     }),
+    pick: H.pick.map((c) => {
+      const h = { items: items(c.items) };
+      const inside = (wx, wy) => ([, x, y, w, d]) => wx >= x && wx < x + w && wy >= y && wy < y + d;
+      const drawn = (it, ...at) => c.ink.some((r) => h.items[r[0]] === it && inside(...at)(r));
+      const it = house.pickItem(h, ...c.at, drawn, c.table);
+      return it === null ? null : h.items.indexOf(it);
+    }),
     solid: H.solid.map((c) => [...house.houseSolid(named(c.house))].sort((a, b) => a - b)),
     ...saved,
     person_cell: { ...look.PERSON },
@@ -387,6 +394,12 @@ def test_house_placing(ran: dict[str, Any]) -> None:
 
 def test_house_settles_in_order(ran: dict[str, Any]) -> None:
     assert not _differ(HOUSE["settle"], ran["settle"])
+
+
+def test_the_pressed_furniture_is_the_one_seen(ran: dict[str, Any]) -> None:
+    """누른 점의 가구 — 켜(단단한 것 · 벽 · 깔개)마다 보이는 몸이 먼저(겹치면 앞에 선 것),
+    투명한 점은 지나가고, 몸이 없으면 그 칸에 놓인 것. 표가 다른 물건(농장 물건 꼴)도 같다."""
+    assert not _differ(HOUSE["pick"], ran["pick"])
 
 
 def test_house_item_at_and_solid_cells(ran: dict[str, Any]) -> None:

@@ -1,4 +1,4 @@
-// Purpose: 텃밭마을 도트 그림 도우미 — 캔버스 짓기 · 사각 · 타원 · 두 테두리 · 뒤집기 · 여백 손잡이와 색 사다리로 그늘 · 빛을 넣는 손잡이(kit) · 글자 도트판 · 점 그림자를 둔다.
+// Purpose: 텃밭마을 도트 그림 도우미 — 캔버스 짓기 · 사각 · 타원 · 두 테두리 · 뒤집기 · 여백 손잡이와 색 사다리로 그늘 · 빛을 넣는 손잡이(kit) · 글자 도트판 · 점 그림자 · 그림의 점에 몸이 있나를 둔다.
 import { PAL, RAMP } from '../palette.js';
 import { clamp, hexRGB } from '../base.js';
 
@@ -27,6 +27,15 @@ export function outline(c, col = PAL.outline) {
     }
   }
   x.putImageData(new ImageData(o, w, h), 0, 0); return c;
+}
+// 그림의 점 (X, Y) 에 몸이 있나 — 빈 점과 반투명한 그늘(알파 절반 아래)은 몸이 아니다. 그림마다 새 본에 옮겨 한 번만 읽는다(테두리를 두르며 읽은 캔버스를
+// 다시 읽으면 브라우저가 거듭 읽는다고 알린다)
+const READ = new WeakMap();
+export function inked(spr, X, Y) {
+  const w = spr.width, h = spr.height; if (X < 0 || Y < 0 || X >= w || Y >= h) return false;
+  let a = READ.get(spr);
+  if (!a) { const x = mk(w, h)[1]; x.drawImage(spr, 0, 0); a = x.getImageData(0, 0, w, h).data; READ.set(spr, a); }
+  return a[(Y * w + X) * 4 + 3] > 127;
 }
 export function mirror(c) { const [m, x] = mk(c.width, c.height); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); return m; }
 // 바깥 1px 여백을 둔 그리기 손잡이(테두리 자리)
