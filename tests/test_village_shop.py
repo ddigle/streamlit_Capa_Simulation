@@ -21,8 +21,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -282,19 +280,13 @@ def test_the_bin_stops_at_the_cap(shop: dict[str, Any]) -> None:
     assert shop["bin"] == ["돈이 가득 찼어요", True, ["가진 돈 999,999원"]]
 
 
-def test_farm_pieces_that_stood_from_the_start_are_not_sold(tmp_path: Path) -> None:
-    """`FDECO` 끝에 처음부터 서 있던 물건(start · 값 0)이 더해져도 가게에는 안 나온다."""
-    root = tmp_path / "village"
-    shutil.copytree(GAME_DIR, root)
-    decor = root / "rules" / "decor.js"
-    extra = "  { id: 'farm_lamp', n: '농장 등', w: 1, h: 1, up: 30, price: 0, layer: 'solid', start: 1 },\n  { id: 'farm_bush', n: '덤불', w: 1, h: 1, up: 4, price: 0, layer: 'solid', start: 1 },\n];\nexport const FDECO_BY"
-    text, count = re.subn(
-        r"\n\];\nexport const FDECO_BY", "\n" + extra, decor.read_text(encoding="utf-8")
-    )
-    assert count == 1
-    decor.write_text(text, encoding="utf-8")
+def test_farm_pieces_that_stood_from_the_start_are_not_sold() -> None:
+    """`FDECO` 끝의 처음부터 서 있던 물건(start · 값 0 — 농장 등 · 덤불)은 가게에 안 나온다."""
+    table = (GAME_DIR / "rules" / "decor.js").read_text(encoding="utf-8")
+    starts = re.findall(r"\{ id: '(\w+)', n: '([^']+)'[^}]*price: 0,[^}]*start: 1 \}", table)
+    assert [n for _, n in starts] == ["농장 등", "덤불"]
     got = run_js_json(
-        _START, what="village shop start rows", stdin=json.dumps({"root": root.as_uri() + "/"})
+        _START, what="village shop start rows", stdin=json.dumps({"root": GAME_DIR.as_uri() + "/"})
     )
     assert isinstance(got, list)
     assert "농장 등" not in got and "덤불" not in got
