@@ -25,8 +25,12 @@ export function shade(col, f) {
 // 하루 · 날씨 — 모든 사람이 같은 시계를 본다(하루 = 실제 5분, 06:00 ~ 02:00).
 const DAY_MS = 5 * 60 * 1000;
 const EPOCH = Date.UTC(2026, 0, 1);
-export const dayNow = () => Math.floor((Date.now() - EPOCH) / DAY_MS);
-const dayFrac = () => ((Date.now() - EPOCH) % DAY_MS) / DAY_MS;
+// 그 시계의 지금 — 서버 시각이 있으면 그것이라 PC 시계를 돌려도 밭 · 가축이 안 자란다. 서버의 답을 받을 때마다 조금 앞뒤로 다시 맞으니, 1분 안쪽으로 뒤면 앞 값에
+// 머문다(하루의 경계에서 흔들려 같은 날이 두 번 자라지 않게). 더 뒤면 그 값을 따른다 — 앞서 있던 PC 시계로 세다 서버 시각이 와도 시계가 서 있지 않는다
+let lastMs = 0;
+export function nowMs() { const ms = wallMs(); if (!(ms < lastMs && lastMs - ms < 60e3)) lastMs = ms; return lastMs; }
+export const dayNow = () => Math.floor((nowMs() - EPOCH) / DAY_MS);
+const dayFrac = () => ((nowMs() - EPOCH) % DAY_MS) / DAY_MS;
 export const gameHour = () => 6 + dayFrac() * 20;
 export function clockText() {
   const h = gameHour(); const hh = Math.floor(h) % 24; const mm = Math.floor((h % 1) * 6) * 10;
@@ -46,7 +50,8 @@ export const dayLabel = (d) => (((d % 28) + 28) % 28) + 1;
 let serverMs = null;
 export const realDay = (ms) => Math.floor((ms + 9 * 3600e3) / 864e5);
 export function holdClock(read) { serverMs = typeof read === 'function' ? read : null; }
-export function today() { const ms = serverMs ? bridgeCall(serverMs, null) : null; return realDay(Number.isFinite(ms) ? ms : Date.now()); }
+function wallMs() { const ms = serverMs ? bridgeCall(serverMs, null) : null; return Number.isFinite(ms) ? ms : Date.now(); }
+export function today() { return realDay(wallMs()); }
 // 부모 쪽이 던져도 게임은 돈다
 export function bridgeCall(fn, fallback) { try { return fn(); } catch { return fallback; } }
 // 허브 한도: 합친 상태 4096 바이트 · 보내기 초당 12 아래(100ms 간격) · 새 말은 통 셋에 0.7초마다 하나 · 말 한 줄 80자
