@@ -15,8 +15,9 @@ CSS 생성물은 `frontend/src/tokens/gen/kit-<방향>.css` 다. 값은 모두 *
 - `:root[data-theme="dark"] …` — 어두운 값(`dark`)
 - `… [data-density="work|view"]` — 밀도 두 단(`density.work` · `density.view`)
 
-서버가 굽는 그림(`api/figure_look`)이 어둠에서 읽는 값 — 범주 색 차례 `--t-cat-*` 와 글자 크기 —
-은 `src/capa_simulation/api/gen/figure_<방향>.json` 이다(서버는 `frontend/src` 를 읽지 않는다).
+서버가 굽는 그림(`api/figure_look`)이 어둠에서 읽는 값(범주 색 차례 `--t-cat-*` · 바탕 `--t-bg` ·
+글자 크기)은 `src/capa_simulation/api/gen/figure_<방향>.json` 이다(서버는 `frontend/src` 를 읽지
+않는다).
 """
 
 from __future__ import annotations
@@ -83,7 +84,7 @@ def render() -> dict[str, str]:
 
 def render_figures() -> dict[str, str]:
     """서버 그림 겉 생성물 파일 이름 → 글 — 어둠 범주 색 차례 · 넓은 면의 첫 색(밝은
-    테마 첫 색 — 같은 계열의 한 단 어두운 값) · 글자 크기(px 수)."""
+    테마 첫 색 — 같은 계열의 한 단 어두운 값) · 바탕(화면 바탕과 같은 색) · 글자 크기(px 수)."""
     found: dict[str, str] = {}
     for name, data in sources().items():
         dark = dict(data["dark"])
@@ -94,7 +95,12 @@ def render_figures() -> dict[str, str]:
         origin = f"frontend/src/tokens/kit/{name}.json"
         held = {
             "generated": f"손대지 않음 · 짓는 곳 {GENERATOR} · 원천 {origin}",
-            "dark": {"categorical": colors, "face": data["light"]["--t-cat-1"], **sizes},
+            "dark": {
+                "categorical": colors,
+                "face": data["light"]["--t-cat-1"],
+                "background": dark["--t-bg"],
+                **sizes,
+            },
         }
         found[f"figure_{name}.json"] = json.dumps(held, ensure_ascii=False, indent=2) + "\n"
     return found

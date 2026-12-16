@@ -10,6 +10,7 @@
       "#42c6ff"
     ],
     "face": "#008a7c",
+    "background": "#0f1619",
     "tick_size": 12,
     "label_size": 12,
     "title_size": 14

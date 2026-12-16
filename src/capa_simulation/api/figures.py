@@ -8,7 +8,8 @@
 - **직렬화**: Streamlit 과 같은 `plotly.io.to_json(figure, validate=False)` 를 풀어 싣는다(Plotly 6
   의 `bdata` 꾸린 배열 그대로 — 지문 대조 `scripts/fp_core.figure_block` 가 푼다). 응답의 `data` ·
   `layout`(견본 밖)은 지금 앱이 브라우저로 보내는 `proto.spec` 과 같다 — 어둠만 막대 · 선 ·
-  꼬리표 글의 계열 색이 새 화면 색 차례다(`figure_look.recolor_traces` · `recolor_annotations`).
+  꼬리표 글의 계열 색이 새 화면 색 차례이고 그림 바탕이 화면 바탕과 한 색이다
+  (`figure_look.recolor_traces` · `recolor_annotations` · `recolor_ground`).
 - **견본(`layout.template`)은 서버가 고친다.** 지금 그림의 견본은 Streamlit 을 import 할 때 깔리는
   `"streamlit"` 견본이고, 그 안의 색은 자리표시(번호 1–40 을 여섯 자리로 적은 `#0000NN`)다. 지금
   앱에서는 Streamlit 프런트가 그리기 직전에 그 자리를 테마 색으로 바꾸고 견본 layout 에 축 · 여백 ·
@@ -56,6 +57,7 @@ from capa_simulation.api.figure_look import (
     keep_tick_size,
     plotly_layout,
     recolor_annotations,
+    recolor_ground,
     recolor_traces,
 )
 from capa_simulation.api.figure_look import Mode as Mode
@@ -279,6 +281,7 @@ def figure_payload(
     layout["template"] = streamlit_template(template, mode, font_color_set=font_color_set)
     if layout.get("annotations"):
         layout["annotations"] = recolor_annotations(layout["annotations"], mode)
+    layout = recolor_ground(layout, mode)
     return {
         "data": recolor_traces(spec.get("data") or [], mode),
         "layout": layout,
