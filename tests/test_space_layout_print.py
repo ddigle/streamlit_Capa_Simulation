@@ -24,6 +24,7 @@ from streamlit.testing.v1 import AppTest
 from test_equipment_availability import _baseline, _downtime
 from test_equipment_pages import PROJECT_ROOT, _page_script
 from test_space_layout_edit import _master
+from test_space_module_group import _js_decl
 
 from capa_simulation.components import space_layout, space_layout_editor
 from capa_simulation.components.space_layout import (
@@ -200,6 +201,136 @@ def test_typing_a_minimum_letter_does_not_rebuild_the_buttons() -> None:
         section.index("function syncPrintPt() {") : section.index("function syncPrint() {")
     ]
     assert "replaceChildren" not in fit
+
+
+_SYNC_PRINT = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+let made = 0
+let active = null
+let panel = null
+function node(tag) {
+  const out = {
+    tagName: tag.toUpperCase(), className: '', type: '', dataset: {}, attrs: {}, children: [],
+    parentElement: null, textContent: '', disabled: false, onclick: null,
+    setAttribute(name, value) { out.attrs[name] = String(value) },
+    getAttribute(name) { return name in out.attrs ? out.attrs[name] : null },
+    removeAttribute(name) { delete out.attrs[name] },
+    append(...kids) { for (const kid of kids) { kid.parentElement = out; out.children.push(kid) } },
+    replaceChildren(...kids) {
+      for (const kid of out.children) kid.parentElement = null
+      out.children = []
+      out.append(...kids)
+    },
+    querySelectorAll() {
+      const found = []
+      const walk = (at) => {
+        for (const kid of at.children) {
+          if (kid.tagName === 'BUTTON' && kid.dataset.pick) found.push(kid)
+          walk(kid)
+        }
+      }
+      walk(out)
+      return found
+    },
+    focus() { active = out },
+    get isConnected() {
+      let at = out
+      while (at.parentElement) at = at.parentElement
+      return at === panel
+    },
+  }
+  return out
+}
+const document = { createElement: (tag) => { if (tag === 'button') made += 1; return node(tag) } }
+panel = node('section')
+const boxes = {}
+for (const [field] of input.fields) {
+  boxes[field] = node('div')
+  panel.append(boxes[field])
+}
+panel.querySelector = (selector) => boxes[/data-field="([^"]+)"/.exec(selector)[1]]
+const printPanel = panel
+const PRINT_FIELDS = input.fields
+const S = { printChoice: { ...input.choice } }
+const PRINT = {}
+const printGo = node('button')
+const printOpen = () => true
+const expanded = (list) => list
+const selectedItems = () => []
+const noPickReason = () => '고른 호기 없음'
+const printChoice = (choice) => choice
+const rememberPrint = () => {}
+const bindTip = () => {}
+const syncPrintPt = () => {}
+const printValueWord = (field, value) => `${field}:${value}`
+const lockWith = (button, reason) => { button.disabled = Boolean(reason) }
+const setText = (one, text) => { if (one.textContent !== text) one.textContent = text }
+const setAttr = (one, name, value) => {
+  if (one.getAttribute(name) !== value) one.setAttribute(name, value)
+}
+%s
+const pick = (key) => panel.querySelectorAll().find((button) => button.dataset.pick === key)
+const checked = () => panel.querySelectorAll()
+  .filter((button) => button.getAttribute('aria-checked') === 'true')
+  .map((button) => button.dataset.pick)
+syncPrint()
+const first = made
+pick('paper|A4').focus()
+const held = active
+pick('paper|A3').stamp = 'A3'
+syncPrint()
+const again = { made: made - first, held: active === held && held.isConnected, checked: checked() }
+pick('paper|A3').onclick()
+const pressed = { made: made - first, kept: pick('paper|A3').stamp === 'A3', checked: checked() }
+PRINT_FIELDS[1][1].push(9)
+syncPrint()
+const grown = {
+  made: made - first,
+  pages: boxes.pages.children.map((spot) => spot.children[0].dataset.pick),
+  paperKept: pick('paper|A3').stamp === 'A3',
+  locked: pick('scope|pick').disabled,
+}
+process.stdout.write(JSON.stringify({ first, again, pressed, grown }))
+"""
+
+
+def test_a_rerun_keeps_the_print_choice_buttons_and_the_focus_on_them() -> None:
+    """판이 열린 채 회차가 다시 와도(저절로 다시 묻는 색 기준 · 기준일 · 오늘 넘어감) 고를 단추를
+    다시 세우지 않는다 — 다시 세우면 초점을 쥔 단추가 문서에서 빠져 초점이 사라지고 Esc 가 판에 닿지
+    않는다. 같은 단추에 고른 표시 · 잠금만 고친다(누름도 그 단추 그대로). 고를 값이 바뀐 칸만 다시
+    세운다."""
+    start = JS.index("    printMiss.textContent = left ? `이름 빠짐 ${left}` : ''\n  }\n")
+    start = JS.index("\n  }\n", start) + len("\n  }\n")
+    code = JS[start : JS.index("  S.printSync = syncPrint", start)]
+    fields = [
+        ["paper", ["A4", "A3"]],
+        ["pages", [1, 2, 4]],
+        ["margin", [0, 5]],
+        ["scope", ["floor", "pick"]],
+    ]
+    choice = {"paper": "A4", "pages": 1, "margin": 5, "scope": "floor", "minPt": None}
+    out = run_js_json(
+        _SYNC_PRINT % code,
+        what="인쇄 판 단추 회차",
+        stdin=json.dumps({"fields": fields, "choice": choice}),
+    )
+    assert out["first"] == 9
+    assert out["again"] == {
+        "made": 0,
+        "held": True,
+        "checked": ["paper|A4", "pages|1", "margin|5", "scope|floor"],
+    }
+    assert out["pressed"] == {
+        "made": 0,
+        "kept": True,
+        "checked": ["paper|A3", "pages|1", "margin|5", "scope|floor"],
+    }
+    assert out["grown"] == {
+        "made": 4,
+        "pages": ["pages|1", "pages|2", "pages|4", "pages|9"],
+        "paperKept": True,
+        "locked": True,
+    }
 
 
 # ------------------------------------------------------------------------------- 인쇄 전용 문서
@@ -667,7 +798,79 @@ def test_a_bundle_hatch_and_watch_ring_follow_the_wrapped_box() -> None:
     # 이름 글자색도 면을 준 모듈의 것이다 — 첫 모듈(멈춤 · 빈 면)의 검정이 짙은 면에 남지 않게.
     names = drawing[drawing.index("for (const label of plan.units || [])") :]
     assert "const unit = faceOf(label.id)" in names
-    # 글은 반출/이설 예정 테 안쪽에서 끝난다.
+    # 반출/이설 예정 테에 닿는 이름은 테두리를 가늘게 두르고, 판정 글은 짜기가 테 안쪽에 놓은
+    # 자리에 그린다.
     assert "const rim = exitRim(label.id)" in names
-    assert "printLiveSpot({ ...box, h: box.h - rim }, {" in names
+    assert "const spot = said ? label.live : null" in names and "printLiveSpot(" not in drawing
     assert "printRecolor((LIVE && unit && unit.ink) || (live && live.style.fill), recolor)" in names
+
+
+def test_the_judged_word_material_follows_what_the_drawing_wears() -> None:
+    """짜기(`printPlan`)가 이름 꼴 · 판정 글 자리를 함께 고르도록 편집기가 설비마다 판정 글과
+    테가 상자 안으로 들어온 몫(mm)을 준다(`printLiveOf` — `printPlanFor` 가 넘긴다). 그리기와
+    같은 판정이다: 낱 설비는 화면 상자의 class(반출/이설 예정 테 2.5px · 들여다볼 테와 겹치면
+    3.25px · 들여다볼 테만이면 바탕색 한 겹이 1.25px 들어온다), 묶음은 판정이 있는 첫 모듈의
+    글 · 들여다볼 테와 짜기가 정한 꼴(반입 전이면 들여다볼 테 없음)이다. 다른 색 기준이거나
+    글이 없으면 null."""
+    section = _section()
+    assert "em, live: printLiveOf })" in section[section.index("function printPlanFor(") :]
+    decls = "\n".join(
+        _js_decl(head)
+        for head in (
+            "const PRINT_WATCH_PX = ",
+            "function printRimPx(exit, watch) {",
+            "function printLiveOf(unit) {",
+        )
+    )
+    script = f"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+const out = input.cases.map(([on, items, classes, unit]) => {{
+  const LIVE = on ? {{}} : null
+  const S = {{
+    items: new Map(Object.entries(items)),
+    groups: new Map(Object.entries(classes).map(([id, list]) => [
+      id, {{ classList: {{ contains: (name) => list.includes(name) }} }},
+    ])),
+  }}
+  {decls}
+  const got = printLiveOf(unit)
+  return got && {{ text: got.text, px: +(got.rim * 96 / 25.4).toFixed(4) }}
+}})
+process.stdout.write(JSON.stringify(out))
+"""
+    down = {"live": {"text": "고장", "watch": ""}}
+    low = {"live": {"text": "−11%", "watch": "low"}}
+    items = {
+        "A": {"id": "A"},
+        "B": {"id": "B", **low},
+        "C": {"id": "C", **down},
+        "D": {"id": "D", "live": {"code": "run"}},
+    }
+    one = {"id": "C", "looks": []}
+    cases = [
+        [True, items, {"C": []}, one],
+        [True, items, {"C": ["is-exitplan"]}, one],
+        [True, items, {"C": ["is-exitplan", "is-watch"]}, one],
+        [True, items, {"C": ["is-watch"]}, one],
+        [False, items, {"C": ["is-watch"]}, one],
+        [True, items, {"D": ["is-watch"]}, {"id": "D", "looks": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B", "C"], "look": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B"], "look": ["is-exitplan", "is-stopped"]}],
+        [True, items, {}, {"id": "A", "ids": ["A", "B"], "look": ["is-pre"]}],
+        [True, items, {}, {"id": "A", "ids": ["A", "C"], "look": []}],
+        [True, items, {}, {"id": "A", "ids": ["A", "D", "B"], "look": []}],
+    ]
+    out = run_js_json(script, what="판정 글 재료", stdin=json.dumps({"cases": cases}))
+    assert out == [
+        {"text": "고장", "px": 0},
+        {"text": "고장", "px": 2.5},
+        {"text": "고장", "px": 3.25},
+        {"text": "고장", "px": 1.25},
+        None,
+        None,
+        {"text": "−11%", "px": 1.25},
+        {"text": "−11%", "px": 3.25},
+        {"text": "−11%", "px": 0},
+        {"text": "고장", "px": 0},
+        None,
+    ]

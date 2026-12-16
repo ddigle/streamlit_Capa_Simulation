@@ -6399,9 +6399,10 @@ export default function (component) {
       const chosen = selectedItems()
       // 호기 정보 줄은 마지막에 누른 것 하나(여러 대를 골라도 — 필요 단축 칸에 알린 것과 같다).
       const primary = S.selected && S.selection.has(S.selected) ? S.items.get(S.selected) : null
-      pickBox.textContent = primary ? pickText(primary) : ''
+      // 글이 같으면 다시 쓰지 않는다 — 알림 칸(aria-live)이라, 저절로 다시 묻는 색 기준의 회차마다 같은 글을 또 읽지 않게.
+      setText(pickBox, primary ? pickText(primary) : '')
       // 한 줄에서 잘리면 전체 문구는 풍선으로, 비었으면 안내 풍선(`pickTip`).
-      pickBox.title = pickBox.textContent || pickTip
+      setAttr(pickBox, 'title', pickBox.textContent || pickTip)
       lockWith(zoomSel, chosen.some(onCanvas) ? '' : noPickReason(chosen))
       // 레이아웃 인쇄 판이 열려 있으면 「고른 곳」 잠금 · 쪽 수를 고른 것에 맞춘다(판 구획이 실행마다 다시 건다).
       if (S.printSync) S.printSync()
@@ -9328,7 +9329,28 @@ export default function (component) {
   function printPlanFor(choice, material, em) {
     const view = printView(choice.scope)
     if (!view || !(view.w > 0) || !(view.h > 0)) return null
-    return printPlan({ ...material, view, settings: choice, title: printTitle(), em })
+    return printPlan({ ...material, view, settings: choice, title: printTitle(), em, live: printLiveOf })
+  }
+  // 반출/이설 예정 · 들여다볼 테가 종이에서 상자 안으로 들어온 몫(px — 테는 화면 px 굵기 그대로 찍힌다, `editor.css`). 반출/이설 예정 테는
+  // 상자 변에 서고(들여다볼 테와 겹치면 더 굵다), 들여다볼 테는 굵기 절반만큼 상자 밖으로 넓힌 자리에 서되 바탕색 한 겹(굵기 + 2.5px)이
+  // 그만큼 안으로 들어온다.
+  function printRimPx(exit, watch) {
+    if (exit) return watch ? PRINT_WATCH_PX / 2 + 2.25 : 2.5
+    return watch ? (PRINT_WATCH_PX + 2.5) / 2 - PRINT_WATCH_PX / 2 : 0
+  }
+  // 판정 글 재료(짜기 `printPlan` 의 live) — 종이에 그릴 설비 unit(`printObjects` 의 것)의 상태 · 차이 글과 테가 상자 안으로 들어온
+  // 몫(mm). 그리기(`printDrawing`)와 같은 판정이다: 묶음(ids)은 판정이 있는 첫 모듈(`faceOf`)의 글 · 들여다볼 테와 짜기가 정한 꼴
+  // (look — 반입 전이면 들여다볼 테 없음), 낱 설비는 화면 상자의 class 다. 새 색 기준이 아니거나 글이 없으면 null.
+  function printLiveOf(unit) {
+    if (!LIVE) return null
+    const face = (unit.ids && unit.ids.map((id) => S.items.get(id)).find((one) => one && one.live)) || S.items.get(unit.id)
+    const text = face && face.live && face.live.text
+    if (!text) return null
+    const looks = (unit.ids ? unit.look : unit.looks) || []
+    const on = unit.ids ? null : S.groups.get(unit.id)?.classList
+    const exit = on ? on.contains('is-exitplan') : looks.includes('is-exitplan')
+    const watch = on ? on.contains('is-watch') : Boolean(face.live.watch) && !looks.includes('is-pre')
+    return { text: String(text), rim: (printRimPx(exit, watch) * 25.4) / 96 }
   }
   // 요소 이름표(기둥 · 영역 밖) — 화면의 자리 규칙(`drawMark`)을 따르되 글자는 종이 pt(최소 글자 이상)다. 선 자리가 찍을 범위 밖으로
   // 나가면(도면 끝 「출입문」 — 여백 0 이면 종이 밖) 기둥 이름처럼 안으로 민다(순수 셈 `printCaptionInside`, 글 폭은 굵은 글 — `.sle-mark-text`
@@ -9448,9 +9470,9 @@ export default function (component) {
     }
     const mini = layout.mini
     if (mini) {
-      node.append(el('rect', { x: mini.x, y: mini.y, width: mini.w, height: mini.h, fill: pal.surface, stroke: pal.frame, 'stroke-width': 0.2 }))
+      node.append(el('rect', { x: mini.x, y: mini.y, width: mini.w, height: mini.h, fill: pal.surface, stroke: pal.frame, 'stroke-width': PRINT_SETTINGS.miniLine }))
       const f = mini.frame
-      node.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': 0.3 }))
+      node.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': PRINT_SETTINGS.miniFrameLine }))
     }
     return node
   }
@@ -9569,11 +9591,12 @@ export default function (component) {
     }
     if (raised.childElementCount) base.querySelector('.sle-items').after(raised)
     const labels = el('g', { class: 'lp-labels' })
-    // 반출/이설 예정 테가 상자 안으로 들어온 만큼(칸) — 판정 글이 그 테에 걸치지 않게 아래에서 뺀다.
+    // 반출/이설 예정 테가 상자 안으로 들어온 만큼(칸) — 그 테에 닿는 이름의 테두리를 가늘게 한다(판정 글 자리는 짜기가 같은 테 몫
+    // `printLiveOf` 를 빼고 잡는다).
     const drawn = new Map([...base.querySelectorAll('.sle-unit')].map((node) => [node.dataset.id, node.classList]))
     const exitRim = (id) => {
       const on = drawn.get(id)
-      return on && on.contains('is-exitplan') ? ((on.contains('is-watch') ? PRINT_WATCH_PX / 2 + 2.25 : 2.5) * 25.4) / 96 / plan.mpu : 0
+      return on && on.contains('is-exitplan') ? (printRimPx(true, on.contains('is-watch')) * 25.4) / 96 / plan.mpu : 0
     }
     // 설비명(모듈로 나뉜 설비는 Main 설비명) — 글자 색은 화면 상자의 글자 색(색 기준 · 지연 · 보관)을 밝은 색으로. 새 색 기준은 면을
     // 준 모듈(`faceOf`)의 글자색이다.
@@ -9595,13 +9618,9 @@ export default function (component) {
       const halo = rim ? 0.15 : 0.35
       if (unit && unit.live && unit.live.hatch) text.setAttribute('style', `${text.getAttribute('style') || ''};paint-order:stroke;stroke:${printRecolor(unit.fill, recolor)};stroke-width:${size * halo};stroke-linejoin:round`)
       labels.append(text)
-      // 상태 · 차이 글자 — 이름 아래 남은 자리에. 5pt 아래면 쓰지 않는다(면 · 테 · 범례가 말한다).
-      const bundle = (plan.merged || []).find((one) => one.lead === label.id)
-      const box = bundle || (unit && { x: unit.x, top: svgTop(unit), w: unit.w, h: unit.h })
+      // 상태 · 차이 글자 — 짜기가 이름 아래 남은 자리에 놓은 것(`printPlan` 의 units[].live). 자리가 없으면 쓰지 않는다(면 · 테 · 범례가 말한다).
       const said = unit && unit.live && unit.live.text
-      const spot = said && box
-        ? printLiveSpot({ ...box, h: box.h - rim }, { y: label.y, half: ((label.lines.length - 1) / 2) * gap + size * 0.55 }, em(said, 700), plan.mpu, label.pt)
-        : null
+      const spot = said ? label.live : null
       if (spot) {
         const tone = el('text', { class: 'sle-live-text', x: spot.x, y: spot.y, 'font-size': units(spot.pt) })
         if (ink) tone.style.fill = ink
@@ -9749,6 +9768,22 @@ export default function (component) {
     printMiss.hidden = !left
     printMiss.textContent = left ? `이름 빠짐 ${left}` : ''
   }
+  // 칸마다 고를 단추 하나(감싼 풍선 칸 속) — 처음 열 때와 그 칸의 고를 값 목록이 바뀐 때만 세운다.
+  function printButton(field, value) {
+    const spot = document.createElement('span')
+    spot.className = 'sle-tiphost'
+    spot.setAttribute('aria-describedby', 'sle-tip')
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.setAttribute('role', 'radio')
+    button.dataset.pick = `${field}|${value}`
+    spot.append(button)
+    bindTip(spot)
+    return button
+  }
+  // 고를 값이 같으면 선 단추를 그대로 두고 표시 · 잠금 · 누름만 고친다 — 회차마다(저절로 다시 묻는 색 기준 등) 단추를 다시
+  // 세우면 초점을 쥔 단추가 사라져 Esc 가 판에 닿지 않고, 새 단추로 초점을 옮겨 주면 화면 읽기가 같은 이름을 또 읽는다.
+  // 누름 함수는 이 회차의 것으로 바꿔 단다(지난 회차의 data 를 쥐지 않게).
   function syncPrint() {
     if (!printOpen()) return
     const choice = S.printChoice
@@ -9756,34 +9791,23 @@ export default function (component) {
     if (choice.scope === 'pick' && !picked) choice.scope = 'floor'
     for (const [field, values] of PRINT_FIELDS) {
       const box = printPanel.querySelector(`[data-field="${field}"]`)
-      const buttons = values.map((value) => {
-        const spot = document.createElement('span')
-        spot.className = 'sle-tiphost'
-        spot.setAttribute('aria-describedby', 'sle-tip')
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.setAttribute('role', 'radio')
-        button.setAttribute('aria-checked', String(choice[field] === value))
-        button.textContent = printValueWord(field, value)
-        button.dataset.pick = `${field}|${value}`
+      const picks = values.map((value) => `${field}|${value}`)
+      let buttons = [...box.querySelectorAll('button[data-pick]')]
+      if (buttons.length !== picks.length || buttons.some((button, at) => button.dataset.pick !== picks[at])) {
+        buttons = values.map((value) => printButton(field, value))
+        box.replaceChildren(...buttons.map((button) => button.parentElement))
+      }
+      values.forEach((value, at) => {
+        const button = buttons[at]
+        setAttr(button, 'aria-checked', String(choice[field] === value))
+        setText(button, printValueWord(field, value))
         button.onclick = () => {
           S.printChoice = printChoice({ ...S.printChoice, [field]: value })
           rememberPrint()
-          // 단추를 다시 세우므로 누른 단추에 초점을 돌려준다(키보드로 고르는 차례가 끊기지 않게).
-          S.printFocus = button.dataset.pick
           syncPrint()
         }
-        spot.append(button)
-        bindTip(spot)
         if (field === 'scope' && value === 'pick') lockWith(button, picked ? '' : noPickReason(selectedItems()))
-        return spot
       })
-      box.replaceChildren(...buttons)
-    }
-    if (S.printFocus) {
-      const again = [...printPanel.querySelectorAll('[data-pick]')].find((node) => node.dataset.pick === S.printFocus)
-      S.printFocus = null
-      if (again) again.focus({ preventScroll: true })
     }
     syncPrintPt()
     lockWith(printGo, PRINT ? '' : '인쇄 재료 없음')
@@ -10587,12 +10611,21 @@ export default function (component) {
       none.textContent = '찾는 값이 없습니다.'
       nodes.push(none)
     }
-    const active = host.getRootNode().activeElement
-    const focusedKey = active && sheetMenuList.contains(active) ? active.dataset.key : undefined
-    sheetMenuList.replaceChildren(...nodes)
-    if (focusedKey !== undefined) {
-      const again = [...sheetMenuList.querySelectorAll('input')].find((box) => box.dataset.key === focusedKey)
-      if (again) again.focus({ preventScroll: true })
+    // 선 줄과 글 · 값 · 체크가 모두 같으면(회차가 다시 와도 칸 값이 그대로) 다시 세우지 않는다 — 초점을 새 칸에 돌려주면 화면
+    // 읽기가 같은 이름을 또 읽는다.
+    const shown = [...sheetMenuList.children]
+    const boxOf = (row) => row.querySelector('input')
+    const same = shown.length === nodes.length && nodes.every((row, at) => shown[at].className === row.className
+      && shown[at].textContent === row.textContent && boxOf(shown[at])?.dataset.key === boxOf(row)?.dataset.key
+      && boxOf(shown[at])?.checked === boxOf(row)?.checked)
+    if (!same) {
+      const active = host.getRootNode().activeElement
+      const focusedKey = active && sheetMenuList.contains(active) ? active.dataset.key : undefined
+      sheetMenuList.replaceChildren(...nodes)
+      if (focusedKey !== undefined) {
+        const again = [...sheetMenuList.querySelectorAll('input')].find((one) => one.dataset.key === focusedKey)
+        if (again) again.focus({ preventScroll: true })
+      }
     }
     const ranged = column.type === 'date' || column.type === 'number'
     sheetMenuRange.hidden = !ranged
@@ -11661,10 +11694,14 @@ export default function (component) {
       findList.scrollTop = row.offsetTop + row.offsetHeight - findList.clientHeight
     }
   }
-  // 친 글로 다시 거른다. `keep` 이면 고른 줄을 이름으로 이어 쥔다(회차가 와 후보가 바뀐 때), 아니면 첫 후보다.
+  // 친 글로 다시 거른다. `keep` 이면 고른 줄을 이름으로 이어 쥔다(회차가 와 후보가 바뀐 때), 아니면 첫 후보다. 회차가 와도 거른
+  // 후보가 그대로면 줄을 다시 세우지 않는다 — 고른 줄(aria-activedescendant)이 새 줄로 바뀌어 화면 읽기가 또 읽거나 굴린 자리가
+  // 맨 위로 튀지 않게.
   function renderFind(keep) {
+    const hits = findMatches(findInput.value, FIND.names)
+    if (keep && S.findHits && hits.length === S.findHits.length && hits.every((name, at) => name === S.findHits[at])) return
     const before = keep && S.findHits && S.findActive >= 0 ? S.findHits[S.findActive] : null
-    S.findHits = findMatches(findInput.value, FIND.names)
+    S.findHits = hits
     S.findShown = Math.min(S.findHits.length, FIND_CHUNK)
     const again = before === null ? -1 : S.findHits.indexOf(before)
     S.findActive = S.findHits.length ? Math.max(again, 0) : -1

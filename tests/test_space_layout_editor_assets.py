@@ -996,7 +996,7 @@ def test_a_narrow_fab_toolbar_folds_step_by_step_and_keeps_the_summary_whole() -
     # 비어 있는 선택 줄은 안내 글을 늘 세우지 않는다 — 그 말은 풍선(`pickTip`)이다(설계 규칙
     # UI-TXT-01).
     assert "attr(data-hint)" not in CSS and ".sle-pick:empty::before" not in CSS
-    assert "pickBox.title = pickBox.textContent || pickTip" in JS
+    assert "setAttr(pickBox, 'title', pickBox.textContent || pickTip)" in JS
     # 빈 선택 줄은 글이 없어 높이가 0 이 되지 않게 줄 높이로 늘어선다 — 그 풍선에 마우스를 올릴
     # 자리다(2026-11-04 검토 — 높이 0 이면 풍선이 뜰 수 없었다).
     assert "align-self: stretch" in _rule(".sle-pick:empty")

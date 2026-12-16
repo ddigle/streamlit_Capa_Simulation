@@ -839,3 +839,64 @@ def test_the_box_sits_between_the_title_and_the_zoom_and_its_keys_stay_in_the_bo
     assert f"{zoom_lock}\n    syncFindLock()" in JS
     assert "if (findOpen()) placeFind()" in JS
     assert "const FIND = findUnits(FAB || FLOOR_FIND ? data.find : null)" in JS
+
+
+_RENDER_FIND = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+let made = 0
+const S = { findHits: null, findActive: -1, findShown: 0 }
+const FIND_CHUNK = 100
+const findInput = { value: input.query }
+let FIND = { names: input.names }
+const findMatches = (query, names) => names.filter((name) => name.includes(query))
+const findRow = (at) => {
+  made += 1
+  return { id: `sle-find-opt-${at}`, text: S.findHits[at] }
+}
+const markFindActive = () => {}
+const document = { createElement: () => ({ setAttribute: () => {} }) }
+const findList = {
+  children: [], scrollTop: 0,
+  replaceChildren(...rows) { this.children = rows },
+}
+%s
+renderFind(false)
+const first = { made, rows: findList.children.map((row) => row.text) }
+findList.children[0].stamp = 'kept'
+findList.scrollTop = 40
+S.findActive = 1
+renderFind(true)
+const again = {
+  made: made - first.made, scroll: findList.scrollTop, active: S.findActive,
+  kept: findList.children[0].stamp === 'kept',
+}
+FIND = { names: [...input.names, 'OTHER-1'] }
+renderFind(true)
+const other = { made: made - first.made, kept: findList.children[0].stamp === 'kept' }
+FIND = { names: ['DEMO-A-0', ...input.names] }
+renderFind(true)
+const grown = {
+  made: made - first.made, rows: findList.children.map((row) => row.text),
+  active: S.findHits[S.findActive], scroll: findList.scrollTop,
+}
+process.stdout.write(JSON.stringify({ first, again, other, grown }))
+"""
+
+
+def test_a_rerun_with_the_same_candidates_keeps_the_open_find_list() -> None:
+    """후보 판이 열린 채 회차가 다시 와도(저절로 다시 묻는 색 기준 등) 거른 후보가 그대로면 줄을
+    다시 세우지 않는다 — 고른 줄(aria-activedescendant)이 새 줄로 바뀌어 화면 읽기가 또 읽거나 굴린
+    자리가 맨 위로 튀지 않는다. 거른 후보가 바뀌면 다시 세우고 고른 줄은 이름으로 이어 쥔다."""
+    start = JS.index("  function renderFind(keep) {")
+    code = JS[start : JS.index("  function setFindOpen(open) {", start)]
+    names = ["DEMO-A-1", "DEMO-A-2", "DEMO-B-1"]
+    out = _node(_RENDER_FIND % code, {"query": "DEMO-A", "names": names})
+    assert out["first"] == {"made": 2, "rows": ["DEMO-A-1", "DEMO-A-2"]}
+    assert out["again"] == {"made": 0, "scroll": 40, "active": 1, "kept": True}
+    assert out["other"] == {"made": 0, "kept": True}
+    assert out["grown"] == {
+        "made": 3,
+        "rows": ["DEMO-A-0", "DEMO-A-1", "DEMO-A-2"],
+        "active": "DEMO-A-2",
+        "scroll": 0,
+    }

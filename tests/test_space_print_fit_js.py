@@ -44,7 +44,9 @@ const run = {
   split: (name) => printSplitTwo(name, em),
   prefix: (names) => printCommonPrefix(names),
   objects: (units) => printObjects(units),
-  plan: (body) => printPlan({ ...body, em }),
+  plan: (body) => printPlan({
+    ...body, em, ...(body.live ? { live: (unit) => body.live[unit.id] || null } : {}),
+  }),
   band: ([cells, width]) => printBand(cells, width, em),
   recolor: ([value, map]) => printRecolor(value, map),
   words: ([template, values]) => printWords(template, values),
@@ -1627,7 +1629,8 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
         mini = page["mini"]
         assert mini["y"] + mini["h"] <= strip["height"] + 1e-6
         sheet = plan["sheet"]
-        assert abs(mini["x"] + mini["w"] - (sheet["w"] - sheet["left"] - sheet["right"])) < 1e-6
+        room_w = sheet["w"] - sheet["left"] - sheet["right"]
+        assert abs(mini["x"] + mini["w"] + _mini_inset() - room_w) < 1e-6
         frame = mini["frame"]
         assert (
             mini["x"] - 1e-6 <= frame["x"]
@@ -1638,7 +1641,52 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
             assert item["y"] - half >= 1 - 1e-6
             assert item["y"] + half <= strip["height"] + 1e-6
             assert item["x"] + item["w"] <= strip["text"] + 1e-6
-        assert strip["text"] + 4 <= mini["x"] + 1e-6
+        assert strip["text"] + 4 - _mini_inset() <= mini["x"] + 1e-6
+
+
+def _mini_lines() -> tuple[float, float]:
+    """작은 지도 테 · 이 쪽 자리 테 굵기(mm — 기본값 표)."""
+    settings = _run({"settings": [None]})["settings"][0]
+    return float(settings["miniLine"]), float(settings["miniFrameLine"])
+
+
+def _mini_inset() -> float:
+    """작은 지도를 띠 오른쪽 끝 안으로 들인 몫 — 지도 테 · 이 쪽 자리 테 가운데 굵은 것의 절반."""
+    return max(_mini_lines()) / 2
+
+
+@pytest.mark.parametrize("pages", [2, 4, 9])
+@pytest.mark.parametrize(
+    "view", [{"x": 0, "top": 0, "w": 160, "h": 100}, {"x": 0, "top": 0, "w": 100, "h": 160}]
+)
+def test_the_small_map_frames_stay_inside_the_right_end_of_the_strip(
+    view: dict[str, float], pages: int
+) -> None:
+    """작은 지도가 제목 칸 오른쪽 끝에 딱 붙으면 테 굵기의 바깥 절반이 띠(SVG) 밖이라 잘린다 —
+    지도는 테(지도 테 · 이 쪽 자리 테 가운데 굵은 것) 굵기의 절반만큼 안으로 든다. 끝 열 쪽의 이 쪽
+    자리 테는 지도 오른쪽 끝에 서므로 그 테까지 띠 안이다. 그리기는 같은 표의 굵기를 쓴다."""
+    body = {
+        "view": view,
+        "units": _grid_units(4, 4),
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "pages": pages},
+        "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
+    }
+    out = _run({"planBand": [body]})["planBand"][0]
+    sheet = out["plan"]["sheet"]
+    room_w = sheet["w"] - sheet["left"] - sheet["right"]
+    line, frame_line = _mini_lines()
+    rights = []
+    for page in out["pages"]:
+        mini, frame = page["mini"], page["mini"]["frame"]
+        assert mini["x"] + mini["w"] + line / 2 <= room_w + 1e-9
+        assert frame["x"] + frame["w"] + frame_line / 2 <= room_w + 1e-9
+        rights.append(frame["x"] + frame["w"])
+    assert abs(max(rights) - (out["pages"][0]["mini"]["x"] + out["pages"][0]["mini"]["w"])) < 1e-6
+    editor = (space_layout_editor._ASSETS / "editor.js").read_text(encoding="utf-8")
+    assert "'stroke-width': PRINT_SETTINGS.miniLine }" in editor
+    assert "'stroke-width': PRINT_SETTINGS.miniFrameLine }" in editor
 
 
 def test_the_title_material_is_measured_before_the_values_are_known() -> None:
@@ -2361,22 +2409,130 @@ def test_the_made_up_data_cells_stay_inside_the_grown_title_strip(paper: str, ta
 
 
 def test_the_printed_word_takes_only_the_room_the_name_leaves() -> None:
-    """상태 · 차이 글자는 설비명 아래 남은 띠 가운데에만 선다 — 이름을 줄이거나 밀지 않는다. 이름이
-    자리를 다 쓰거나(두 줄) 글자가 5pt 아래로 작아지면 쓰지 않는다(면 · 테 · 범례가 말한다)."""
+    """상태 · 차이 글자는 설비명 아래 남은 띠에만 선다 — 이름 자리는 그대로이고, 이름이 자리를 다
+    쓰거나(두 줄) 글자가 5pt 아래로 작아지면 쓰지 않는다(면 · 테 · 범례가 말한다). 글자는 이름
+    글자의 0.9 배 · 띠 높이까지 커지고(띠가 5pt 남짓이면 5pt 로 선다), 글 아래에도 띠의 1/5 이
+    빈다 — 상자 아랫변(테가 있으면 그 안쪽)에 붙지 않는다."""
     box = {"x": 10, "top": 20, "w": 6, "h": 4}
     mpu = 1.79
     size = 8 * 25.4 / 72 / mpu
-    roomy, full, tiny = _run(
+    snug_room = 5.2 * 25.4 / 72 / mpu
+    roomy, full, tiny, snug = _run(
         {
             "liveSpot": [
                 [box, {"y": 22, "half": size * 0.55}, 2.1, mpu, 8],
                 [box, {"y": 22, "half": 1.8}, 2.1, mpu, 8],
                 [box, {"y": 22, "half": size * 0.55}, 2.1, 0.6, 8],
+                [box, {"y": 22, "half": 2 - snug_room}, 2.1, mpu, 8],
             ]
         }
     )["liveSpot"]
     assert full is None and tiny is None
+    assert snug is not None and abs(snug["pt"] - 5.2) < 1e-6
+    snug_below = box["top"] + box["h"] - (snug["y"] + snug["pt"] * 25.4 / 72 / mpu / 2 * 0.78)
+    assert snug_below >= snug_room / 5 - 1e-9
     assert roomy["x"] == 13 and 5 <= roomy["pt"] <= 8 * 0.9
     half = roomy["pt"] * 25.4 / 72 / mpu / 2
+    room = box["top"] + box["h"] - (22 + size * 0.55)
     assert roomy["y"] - half * 0.78 >= 22 + size * 0.55 - 1e-6
-    assert roomy["y"] + half * 0.78 <= box["top"] + box["h"]
+    # 글자 몸(0.78em) 아래 빈 몫 — 띠의 1/5 이상, 종이에서 0.4mm 이상.
+    below = box["top"] + box["h"] - (roomy["y"] + half * 0.78)
+    assert below >= room / 5 - 1e-9 and below * mpu >= 0.4
+
+
+def _judged_floor() -> list[dict[str, Any]]:
+    """공통 앞글자가 없는 합성 층(20 × 10대, 6 × 4칸) — 판정 글이 바꾸는 것은 한 줄 · 두
+    줄뿐이다."""
+    return _grid_units(20, 10, prefix="", tags=("LGR-", "PBD-", "MNT-", "DCC-", "WBD-"))
+
+
+def _judged_plan(live: dict[str, Any] | None, **settings: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "view": {"x": 0, "top": 0, "w": 160, "h": 100},
+        "units": _judged_floor(),
+        "columns": [],
+        "zones": [],
+        "settings": {
+            "paper": "A4",
+            "pages": 1,
+            "minPt": 5,
+            "margin": 5,
+            "scope": "floor",
+            **settings,
+        },
+        "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
+        **({"live": live} if live is not None else {}),
+    }
+    plan: dict[str, Any] = _run({"plan": [body]})["plan"][0]
+    return plan
+
+
+def test_a_judged_unit_takes_one_line_when_two_lines_leave_no_room_for_its_word() -> None:
+    """두 줄 이름이 글자가 더 커 상자 높이를 다 쓰면 그 아래 판정 글(고장 · −11% 등)이 들
+    자리가 없다. 판정 글이 있는 설비만, 판정 글이 드는 꼴 가운데에서 같은 셈(문턱을 큰
+    것부터 — 이 인쇄의 최소 글자까지)으로 다시 고른다 — 한 줄 이름이 최소 글자를 지키면 한
+    줄 아래 판정 글이 선다. 한 줄이 최소 글자에 못 미치거나 테(mm)가 자리를 먹어 어느 꼴로도
+    안 들면 처음 꼴 그대로이고 판정 글은 없다. 판정 글이 없는 설비는 한 글자도 바뀌지
+    않는다."""
+    live = {
+        "u1": {"text": "고장", "rim": 0},
+        "u2": {"text": "−11%", "rim": 0.33},
+        "u3": {"text": "PM", "rim": 0.66},
+    }
+    plain, judged, strict = (
+        _judged_plan(None),
+        _judged_plan(live),
+        _judged_plan(live, minPt=7),
+    )
+    by = {
+        name: {unit["id"]: unit for unit in plan["units"]}
+        for name, plan in (("plain", plain), ("judged", judged), ("strict", strict))
+    }
+    for key in ("u1", "u2", "u3"):
+        assert len(by["plain"][key]["lines"]) == 2 and "live" not in by["plain"][key]
+    for key in ("u1", "u2"):
+        one = by["judged"][key]
+        assert (
+            len(one["lines"]) == 1
+            and one["pt"] >= judged["minPt"]
+            and one["pt"] < by["plain"][key]["pt"]
+        )
+        assert one["live"]["pt"] >= 5
+        assert (one["x"], one["y"]) == (by["plain"][key]["x"], by["plain"][key]["y"])
+    # 테 몫 0.66mm — 어느 꼴로도 안 들어 처음 두 줄 그대로.
+    assert by["judged"]["u3"] == by["plain"]["u3"]
+    # 최소 글자 7pt — 한 줄(6pt)은 못 지켜 두 줄 그대로, 판정 글 없음.
+    for key in ("u1", "u2", "u3"):
+        assert by["strict"][key] == by["plain"][key]
+    rest = [unit for unit in judged["units"] if unit["id"] not in live]
+    assert rest == [unit for unit in plain["units"] if unit["id"] not in live]
+    assert {**judged, "units": rest, "leastPt": None} == {**plain, "units": rest, "leastPt": None}
+
+
+def test_a_judged_word_stays_inside_the_ring_and_off_the_bottom_edge() -> None:
+    """판정 글은 테가 상자 안으로 들어온 몫(mm)을 뺀 자리에 선다 — 같은 꼴 · 같은 자리에서 테가
+    두꺼우면 글이 위로 오르거나 작아지고, 글자 몸 아래로 0.4mm 이상이 빈다."""
+    bare, ringed = (
+        _judged_plan({"u5": {"text": "고장", "rim": 0}}, paper="A3", pages=2),
+        _judged_plan({"u5": {"text": "고장", "rim": 0.86}}, paper="A3", pages=2),
+    )
+    unit = next(one for one in _judged_floor() if one["id"] == "u5")
+    for plan, rim in ((bare, 0), (ringed, 0.86)):
+        label = next(one for one in plan["units"] if one["id"] == "u5")
+        word = label["live"]
+        body = word["pt"] * 25.4 / 72 / plan["mpu"] * 0.39
+        below = (unit["top"] + unit["h"] - rim / plan["mpu"]) - (word["y"] + body)
+        assert below * plan["mpu"] >= 0.4, (rim, below * plan["mpu"])
+    low = next(one for one in bare["units"] if one["id"] == "u5")["live"]
+    high = next(one for one in ringed["units"] if one["id"] == "u5")["live"]
+    assert high["y"] < low["y"] or high["pt"] < low["pt"]
+
+
+@pytest.mark.parametrize("paper", ["A4", "A3"])
+@pytest.mark.parametrize("pages", [1, 2, 4, 9])
+def test_a_print_without_judged_words_is_the_same_plan(paper: str, pages: int) -> None:
+    """판정 글이 없는 인쇄(다른 색 기준 — `live` 가 없거나 모두 null)는 짜기가 한 글자도
+    다르지 않다."""
+    without = _judged_plan(None, paper=paper, pages=pages, minPt=None)
+    empty = _judged_plan({}, paper=paper, pages=pages, minPt=None)
+    assert empty == without
