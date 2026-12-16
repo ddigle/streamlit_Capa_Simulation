@@ -1,10 +1,11 @@
-// Purpose: 시험 — 걷기 화면 셈(walkView.ts): 이름판이 비친 상자가 실제 걷기 카메라의 투영과 같은가 · 둘 이상이면 칸에 다 든 면 · 크게 비친 면 차례 · 등 뒤와 이름판 없는 면은 null.
+// Purpose: 시험 — 걷기 화면 셈(walkView.ts): 이름판이 비친 상자가 실제 걷기 카메라의 투영과 같은가 · 둘 이상이면 칸에 다 든 면 · 크게 비친 면 차례 · 등 뒤와 이름판 없는 면은 null · 이름판과 표지 판을 아우른 상자와, 다가서는 동안 데이터 창이 그 글을 비켜 서는가.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { sidePlate } from './plates.ts'
+import { panelPlace, type PanelSide } from './DataPanel.tsx'
+import { sidePlate, signPanel, signRatio } from './plates.ts'
 import { placeWalkCamera } from './renderer.ts'
 import type { Pose } from './types.ts'
-import { plateOnScreen, walkFov } from './walkView.ts'
+import { plateOnScreen, walkFov, wordsOnScreen } from './walkView.ts'
 
 const UNIT = { rect: { x: 10, y: 10, w: 6, h: 4 }, height: 2.6 }
 
@@ -56,5 +57,46 @@ describe('걷기 화면 — 이름판이 비친 상자', () => {
     expect(plateOnScreen(UNIT, { x: 13, y: 18, yaw: Math.PI / 2, pitch: 0 }, pane)).toBeNull()
     expect(plateOnScreen({ rect: { x: 10, y: 10, w: 0.9, h: 0.9 }, height: 2.4 }, { x: 10.4, y: 14, yaw: -Math.PI / 2, pitch: 0 }, pane)).toBeNull()
     expect(plateOnScreen({ ...UNIT, height: 0.4 }, { x: 13, y: 18, yaw: -Math.PI / 2, pitch: 0 }, pane)).toBeNull()
+  })
+})
+
+describe('걷기 화면 — 옆면의 글(이름판 · 표지 판)이 비친 상자', () => {
+  const told = { ...UNIT, marks: [], sign: { text: '−14%', strong: true } }
+  const front = (far: number): Pose => ({ x: 13, y: 14 + far, yaw: -Math.PI / 2, pitch: 0 })
+  const pane = { w: 1230, h: 640 }
+
+  it('표지가 없으면 이름판 그대로이고, 있으면 표지 판 아래 끝까지 · 넓은 쪽 폭이다', () => {
+    const plate = plateOnScreen(UNIT, front(3), pane)
+    expect(wordsOnScreen({ ...UNIT, marks: ['stopped'], sign: null }, front(3), pane)).toEqual(plate)
+    const words = wordsOnScreen(told, front(3), pane)
+    const sign = signPanel(6, UNIT.height, signRatio(told))
+    const name = sidePlate(6, UNIT.height)
+    if (!words || !plate || !sign || !name) throw new Error('판이 없다')
+    expect(words.y).toBeCloseTo(plate.y, 4)
+    expect(words.x).toBeCloseTo(plate.x, 4)
+    const perM = plate.h / name.h
+    expect(words.y + words.h).toBeCloseTo(plate.y + plate.h + (name.y - name.h / 2 - (sign.y - sign.h / 2)) * perM, 3)
+    // 폭 0.9 면에는 이름판이 없어도 표지 판이 선다.
+    const thin = { ...told, rect: { x: 12.55, y: 10, w: 0.9, h: 0.9 } }
+    const near: Pose = { x: 13, y: 12.4, yaw: -Math.PI / 2, pitch: 0 }
+    expect(plateOnScreen(thin, near, pane)).toBeNull()
+    expect(wordsOnScreen(thin, near, pane)).not.toBeNull()
+  })
+
+  it('정면으로 3 m 에서 0.4 m 까지 다가가는 동안 데이터 창이 글 가운데를 덮지도 크게 건너뛰지도 않는다', () => {
+    const panel = { w: 260, h: 330 }
+    for (const size of [pane, { w: 960, h: 560 }]) {
+      let side: PanelSide | undefined
+      const stood: number[] = []
+      for (let far = 3; far >= 0.4; far -= 0.05) {
+        const keep = wordsOnScreen(told, front(far), size)
+        const at = panelPlace({ x: size.w / 2, y: 60, visible: true }, panel, size, { top: 62, keep, side })
+        expect(at.side, `${size.w} ${far.toFixed(2)}`).toBe('right')
+        expect(at.x).toBeGreaterThan(size.w / 2)
+        side = at.side
+        stood.push(at.x)
+      }
+      expect(Math.max(...stood.slice(1).map((x, i) => Math.abs(x - (stood[i] ?? x))))).toBeLessThan(60)
+    }
   })
 })

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { ORBIT_FOV_DEG, ORBIT_PITCH_RAD, ORBIT_START_AZ, ORBIT_TARGET_M, PLINTH_M, SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_PANEL_M, SIGN_WIDE_MIN_PX } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloorPaintData } from './fixtures.ts'
-import { sidePlate, signPanel, unitFaces, unitTopM } from './plates.ts'
+import { sidePlate, signPanel, signRatio, unitFaces, unitTopM } from './plates.ts'
 import { placeOrbitCamera } from './renderer.ts'
 import { buildScene } from './scene.ts'
 import { CELL_GAP, planSigns, plateLayout, plateRise, signBox, signGeometry, signMaterial, signShape } from './signs.ts'
@@ -45,6 +45,17 @@ describe('표지 글자판 짜임', () => {
   it('표지가 하나도 없으면 글자판도 묶음도 만들지 않는다', () => {
     expect(planSigns([], measure)).toBeNull()
     expect(planSigns([unit({}), unit({ marks: ['stopped'] }), unit({ marks: ['delay', 'storage'] })], measure)).toBeNull()
+  })
+
+  it('표지 판의 비 어림은 글자판과 같은 칸 치수를 쓴다 — 같은 글 폭이면 같은 비이고, 표지가 없으면 0 이다', () => {
+    for (const one of [unit({ sign: sign('고장') }), unit({ marks: ['offline', 'flag'] }), unit({ marks: ['stopped', 'flag'], sign: sign('대기') })]) {
+      const plan = planSigns([one], (text) => Array.from(text).length * 40)
+      const cell = plan?.cells[0]
+      if (!plan || !cell) throw new Error('칸 없음')
+      expect(signRatio(one)).toBe(signShape(plan, cell).ratio)
+    }
+    expect(signRatio(unit({ sign: sign('−14%') }))).toBeLessThan(signRatio(unit({ sign: sign('−4주간') })))
+    expect(signRatio(unit({ marks: ['stopped', 'delay'] }))).toBe(0)
   })
 
   it('칸은 왼쪽부터 놓여 서로 겹치지 않고, 글자판이 너무 길어지면 반으로 줄인다', () => {

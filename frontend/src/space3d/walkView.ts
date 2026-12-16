@@ -1,7 +1,7 @@
-// Purpose: 걷기 화면의 순수 셈 — 세로 화각과, 그 자세에서 설비 옆면 이름판이 칸의 어디에 비치는지(데이터 창이 비켜 설 자리 · 설 자리 시험이 함께 쓴다). three 를 들이지 않는다.
+// Purpose: 걷기 화면의 순수 셈 — 세로 화각과, 그 자세에서 설비 옆면의 이름판(설 자리 시험) · 이름판과 표지 판을 아우른 글(데이터 창이 비켜 설 자리)이 칸의 어디에 비치는지. three 를 들이지 않는다.
 import { EYE_M, WALK_FOV_DEG, WALK_HFOV_MAX_DEG } from './dims.ts'
 import { lookDirection, rightOf, type Vec3 } from './motion.ts'
-import { sidePlate, unitFaces, unitTopM } from './plates.ts'
+import { sidePlate, signPanel, signRatio, unitFaces, unitTopM, type SidePlate } from './plates.ts'
 import type { Pose, Rect, UnitBox } from './types.ts'
 
 /** 눈앞 이보다 가까운 점은 비치지 않는 것으로 본다(m). */
@@ -19,6 +19,22 @@ export function walkFov(aspect: number): number {
  * null. 칸 끝에 걸친 상자는 밖으로 나간 몫까지 그대로 낸다. 다른 설비에 가렸는지는 보지 않는다.
  */
 export function plateOnScreen(unit: Pick<UnitBox, 'rect' | 'height'>, pose: Pose, pane: { w: number; h: number }): Rect | null {
+  return onScreen(unit, pose, pane, sidePlate)
+}
+
+/** 옆면의 글이 비친 상자 — 이름판과 그 아래 표지 판(상태 · 효율 차이 · 단축 일수 · 덧표시)을 아우른다. 고르는 차례 · null 은 plateOnScreen 과 같다. */
+export function wordsOnScreen(unit: Pick<UnitBox, 'rect' | 'height' | 'marks' | 'sign'>, pose: Pose, pane: { w: number; h: number }): Rect | null {
+  const ratio = signRatio(unit)
+  return onScreen(unit, pose, pane, (len, height) => {
+    const name = sidePlate(len, height)
+    const sign = ratio > 0 ? signPanel(len, height, ratio) : null
+    if (!name || !sign) return name ?? sign
+    const [top, foot] = [name.y + name.h / 2, sign.y - sign.h / 2]
+    return { w: Math.max(name.w, sign.w), h: top - foot, y: (top + foot) / 2 }
+  })
+}
+
+function onScreen(unit: Pick<UnitBox, 'rect' | 'height'>, pose: Pose, pane: { w: number; h: number }, plateOf: (len: number, height: number) => SidePlate | null): Rect | null {
   const ahead = lookDirection(pose)
   const right = rightOf(pose.yaw)
   const tilt = Math.sin(pose.pitch)
@@ -27,7 +43,7 @@ export function plateOnScreen(unit: Pick<UnitBox, 'rect' | 'height'>, pose: Pose
   const topM = unitTopM(unit)
   let best: { box: Rect; rank: number } | null = null
   for (const face of unitFaces(unit.rect)) {
-    const plate = sidePlate(face.len, topM)
+    const plate = plateOf(face.len, topM)
     if (!plate || (pose.x - face.c.x) * face.n.x + (pose.y - face.c.y) * face.n.y <= 0) continue
     const spots: { x: number; y: number }[] = []
     for (const [side, rise] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {

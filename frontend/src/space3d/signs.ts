@@ -5,22 +5,13 @@
 import * as THREE from 'three'
 import { SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_WIDE_MIN_PX } from './dims.ts'
 import { canvas2d, fontFamily, roundRect, texture, type ScenePalette } from './materials.ts'
-import { unitTopM } from './plates.ts'
+import { SIGN_CELL, signCellW, SIGN_MARKS, type SignMark, unitTopM } from './plates.ts'
 import type { Rect, UnitBox, Vec2 } from './types.ts'
-import type { UnitMark } from './unitPaint.ts'
 
-/** 표지로 다는 덧표시(왼쪽부터) — 정지 중은 빗금이, 지연 · 보관은 면 색이 말한다. */
-export const SIGN_MARKS = ['offline', 'flag'] as const satisfies readonly UnitMark[]
-export type SignMark = (typeof SIGN_MARKS)[number]
-
-/** 글자판 짜임의 기준 px(칸 높이 64 일 때) — 폭 · 표식 칸 · 글 · 글 좌우 여백 · 칸 가장자리. */
+/** 글자판 짜임의 기준 px — 폭 · 높이 끝. 칸의 치수는 plates.ts SIGN_CELL 이다. */
 const PAGE_W = 1024
-const CELL_H = 64
 const PAGE_H_MAX = 2048
-const MARK_W = 60
-const TEXT_PX = 40
-const TEXT_PAD = 28
-const CELL_EDGE = 2
+const { h: CELL_H, mark: MARK_W, text: TEXT_PX, edge: CELL_EDGE } = SIGN_CELL
 /** 칸 사이 틈 — 굵은 테가 칸 끝까지 닿아, 붙여 놓으면 줄여 그릴 때 이웃 칸의 테가 가는 줄로 번진다. */
 export const CELL_GAP = 8
 
@@ -50,7 +41,7 @@ export function planSigns(units: readonly Pick<UnitBox, 'marks' | 'sign' | 'fill
     const key = JSON.stringify([marks, text, ...(text ? [unit.fill, unit.ink, strong] : [])])
     const found = seen.get(key)
     if (found !== undefined) return found
-    const w = marks.length * MARK_W + (text ? Math.ceil(measure(text)) + TEXT_PAD : 0) + CELL_EDGE * 2
+    const w = signCellW(marks.length, text ? measure(text) : 0)
     if (x > 0 && x + w > PAGE_W) {
       x = 0
       y += CELL_H + CELL_GAP

@@ -8,7 +8,7 @@ import { tipDelayMs, TIP_CHAIN_MS } from '../ui/Tip.tsx'
 import { distanceText, panelClear, panelFacts, panelMarks, panelPlace, PANEL_EDGE_PX, PANEL_LIFT_PX, PANEL_PLATE_PX, PANEL_ROWS, unitWords, type PanelReserve } from './DataPanel.tsx'
 import { nextDay } from './day.ts'
 import { FADE_MS, ORBIT_GLIDE_MS, SNAP_RADIUS_M } from './dims.ts'
-import { DEMO_FILLS, DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData } from './fixtures.ts'
+import { DEMO_FILLS, DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloor2FData, demoFloorPaintData } from './fixtures.ts'
 import { MapFind } from './MapFind.tsx'
 import { frontOfPortal, frontOfUnit, mapHit } from './mapPick.ts'
 import { luminance, mixHex, scenePalette } from './materials.ts'
@@ -37,7 +37,7 @@ import Space3DView, { DAY_COMMIT_MS, forgetSpace3DPoses, MINIMAP_NARROW_PX, pose
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { Space3DUnavailable, type FloorScene, type OrbitGoal, type OrbitPose, type Pose, type ScreenPoint, type UnitBox, type ViewMode } from './types.ts'
 import { findUnits, unitName } from './unitFind.ts'
-import { plateOnScreen } from './walkView.ts'
+import { plateOnScreen, wordsOnScreen } from './walkView.ts'
 
 type FakeViewer = {
   canvas: HTMLCanvasElement
@@ -2727,7 +2727,7 @@ describe('3D 화면 읽기 · 누름', () => {
     expect(watched.has(panel)).toBe(false)
   })
 
-  it('걷기에서는 데이터 창이 보고 있는 설비의 이름판 옆에 서고, 둘러보기에서는 설비 위 그대로다', async () => {
+  it('걷기에서는 데이터 창이 보고 있는 설비의 이름판 · 표지 판 옆에 서고, 둘러보기에서는 설비 위 그대로다', async () => {
     const sized = (name: string, panelPx: number, stagePx: number) => function (this: HTMLElement) {
       return this.classList.contains('capa-space3d-panel') ? panelPx : name.startsWith('client') && this.classList.contains('capa-space3d-stage') ? stagePx : 0
     }
@@ -2751,6 +2751,31 @@ describe('3D 화면 읽기 · 누름', () => {
     send({ act: 'mode', mode: 'orbit' })
     send({ act: 'pick', id: UNIT_A })
     expect(at()).toBe(650 - 110)
+  })
+
+  it('걷기로 바싹 다가서 이름판이 칸 밖으로 나가도 데이터 창은 선 옆을 지켜 그 아래 판정 글을 덮지 않는다', async () => {
+    for (const [name, panelPx, stagePx] of [['offsetWidth', 260, 0], ['offsetHeight', 300, 0], ['clientWidth', 0, 1230], ['clientHeight', 0, 640]] as const) {
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('capa-space3d-panel') ? panelPx : this.classList.contains('capa-space3d-stage') ? stagePx : 0
+      })
+    }
+    const data = demoFloorPaintData()
+    const scene = buildScene({ data, floors: DEMO_FLOORS })
+    const unit = unitOf(scene, DEMO_IDS.liveWatch)
+    const { view, box, send } = mount({ data })
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const at = () => Number(/translate\((-?\d+)px/.exec(view.getByTestId('capa-space3d-panel').style.transform)?.[1])
+    const front = (far: number): Pose => ({ x: unit.rect.x + unit.rect.w / 2, y: unit.rect.y + unit.rect.h + far, yaw: -Math.PI / 2, pitch: 0 })
+    hold.point = { x: 615, y: 40, visible: true }
+    send({ act: 'pose', ...front(3) })
+    expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(DEMO_IDS.liveWatch)
+    expect(at()).toBeGreaterThan(615)
+    // 고개를 조금 숙이면 이름판은 칸 위로 나가고 판정 글만 보인다.
+    const low: Pose = { ...front(0.8), pitch: -0.3 }
+    expect(plateOnScreen(unit, low, { w: 1230, h: 640 })).toBeNull()
+    expect(wordsOnScreen(unit, low, { w: 1230, h: 640 })).not.toBeNull()
+    send({ act: 'pose', ...low })
+    expect(at()).toBe(1230 - 260 - PANEL_EDGE_PX)
   })
 })
 
@@ -2831,9 +2856,25 @@ describe('3D 보기 도우미', () => {
     expect(at(583)).toEqual({ x: 483, y: 70, edge: true })
     expect(at(583, { side: 'right' })).toMatchObject({ x: right, side: 'right' })
     expect(at(590, { side: 'right' })).toEqual({ x: 490, y: 70, edge: true })
-    // 두 쪽 다 설 폭이 없으면(좁은 칸) · 이름판이 비치지 않으면 그대로다.
+    // 처음부터 두 쪽 다 설 폭이 없으면(좁은 칸) · 이름판이 비치지 않으면 그대로다.
     expect(panelPlace({ x: 178, y: 170, visible: true }, panel, { w: 356, h: 600 }, { top: 70, keep: { ...keep, x: 98 } })).toEqual({ x: 78, y: 70, edge: true })
     expect(at(400, { keep: null })).toEqual({ x: 300, y: 70, edge: true })
+  })
+
+  it('데이터 창 자리 — 비켜 선 뒤 바싹 다가서 두 옆이 모두 좁아지면 가운데로 튀지 않고 선 옆의 칸 끝에 붙는다', () => {
+    const panel = { w: 200, h: 100 }
+    const box = { w: 800, h: 600 }
+    // 이름판이 칸을 거의 채웠다 — 오른쪽 · 왼쪽 어디에도 설 폭이 없다.
+    const keep = { x: 150, y: 80, w: 500, h: 300 }
+    const at = (more: PanelReserve = {}) => panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep, ...more })
+    expect(at()).toEqual({ x: 300, y: 70, edge: true })
+    expect(at({ side: 'right' })).toEqual({ x: 800 - 200 - PANEL_EDGE_PX, y: 70, edge: true, side: 'right' })
+    expect(at({ side: 'left' })).toEqual({ x: PANEL_EDGE_PX, y: 70, edge: true, side: 'left' })
+    // 다른 옆에 설 폭이 있으면 그쪽이 먼저다.
+    expect(at({ side: 'right', keep: { ...keep, x: 250 } })).toMatchObject({ x: 250 - PANEL_EDGE_PX - 200, side: 'left' })
+    // 그 칸 끝이 작은 지도 · 발치 밑이면 붙지 않는다.
+    expect(at({ side: 'right', corner: { w: 250, h: 460 } })).toEqual({ x: 300, y: 70, edge: true })
+    expect(at({ side: 'left', foot: { w: 250, h: 460 } })).toEqual({ x: 300, y: 70, edge: true })
   })
 
   it('데이터 창 자리 — 칸 폭 640 ~ 1300 어디서나 작은 지도 · 발치 두 상자와 겹치지 않는다', () => {
@@ -2845,9 +2886,13 @@ describe('3D 보기 도우미', () => {
           const box = { w, h: 578 }
           for (let px = 0; px <= w; px += 30) {
             for (let py = 100; py <= 578; py += 30) {
-              const at = panelPlace({ x: px, y: py, visible: true }, panel, box, { top: 62, corner, foot })
-              const low = at.y + panel.h
-              if ((at.x + panel.w > w - corner.w && low > box.h - corner.h) || (at.x < foot.w && low > box.h - foot.h) || at.y < 62) bad.push(`${w} ${px},${py} → ${at.x},${at.y}`)
+              // 이름판을 비켜 서거나 칸 끝에 붙어도 그렇다(칸을 거의 채운 이름판).
+              const keep = { x: px - w * 0.35, y: py - 40, w: w * 0.7, h: 300 }
+              for (const aside of [{}, { keep }, { keep, side: 'right' }, { keep, side: 'left' }] as const) {
+                const at = panelPlace({ x: px, y: py, visible: true }, panel, box, { top: 62, corner, foot, ...aside })
+                const low = at.y + panel.h
+                if ((at.x + panel.w > w - corner.w && low > box.h - corner.h) || (at.x < foot.w && low > box.h - foot.h) || at.y < 62) bad.push(`${w} ${px},${py} ${JSON.stringify(aside)} → ${at.x},${at.y}`)
+              }
             }
           }
         }
