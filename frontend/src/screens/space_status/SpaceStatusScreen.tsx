@@ -1234,7 +1234,11 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
           setFloorAsk(null)
           floorAsk?.open()
         }}
-        onClose={() => setFloorAsk(null)}
+        onClose={() => {
+          // 섬은 보내면서 「… 여는 중…」 을 적어 둔다 — 열지 않으니 걷게 한다(확인한 뒤의 닫힘에서는 열리는 중이라 둔다).
+          if (floorAsk) commandRef.current?.('stay')
+          setFloorAsk(null)
+        }}
         returnTo={() => (backToFind.current ? findField() : null)}
         name="space_floor_open"
       >

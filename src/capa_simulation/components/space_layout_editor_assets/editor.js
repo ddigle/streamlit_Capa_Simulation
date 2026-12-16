@@ -8661,14 +8661,20 @@ export default function (component) {
   // 저장 줄 깃발(편집) — 「적용」 · 「처음 상태로」 는 화면 저장 줄이 쥔다. 두 단추는 칸째 숨기고 그대로 둔다 — 줄의 누름(그림자 뿌리
   // 사건 `HOST_COMMAND` — act 'apply' · 'reset')이 숨은 단추를 누르므로 잠김 · 칸 확정 · 보낼 값이 지금 단추와 같다(잠긴 단추는
   // 눌리지 않는다). act 'focus' 는 도면에 초점을 둔다(줄 메뉴가 걷혀 초점이 갈 곳을 잃었을 때 — 섬 단추를 누른 뒤처럼 단축키가 바로
-  // 산다). 듣는 쪽은 회차마다 이번 실행의 것으로 갈아 단다.
+  // 산다). act 'stay' 는 화면이 층을 열지 않기로 했다는 알림이다(화면이 묻는 확인창을 걷음) — 열기가 적은 「… 여는 중…」 을 걷으며
+  // 보기에서도 듣는다. 듣는 쪽은 회차마다 이번 실행의 것으로 갈아 단다.
   if (SAVE_ROW && !VIEW) for (const button of [applyButton, resetButton]) button.parentElement.classList.add('sle-host-off')
   if (S.onHostCommand) parentElement.removeEventListener(HOST_COMMAND, S.onHostCommand)
   S.onHostCommand = null
-  if (SAVE_ROW && !VIEW) {
+  if (SAVE_ROW) {
     S.onHostCommand = (event) => {
       const act = event && event.detail ? event.detail.act : ''
-      if (act === 'apply') applyButton.click()
+      if (act === 'stay') {
+        S.note = ''
+        pickBox.textContent = ''
+        updateStatus()
+      } else if (VIEW) return
+      else if (act === 'apply') applyButton.click()
       else if (act === 'reset') resetButton.click()
       else if (act === 'focus') svg.focus({ preventScroll: true })
     }

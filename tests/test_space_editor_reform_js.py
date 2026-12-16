@@ -373,7 +373,7 @@ def test_flags_off_nothing_new_is_built_or_wired() -> None:
     assert "    if (!SAVE_ROW || VIEW || !S.hostEdits) return\n" in report
     keys = _between("  host.onkeydown = (event) => {\n", "    if (VIEW) {")
     assert "    if (leadSlot && !host.contains(event.target)) return\n" in keys
-    assert "  if (SAVE_ROW && !VIEW) {\n" in _between("  S.onHostCommand = null\n", "  // ---")
+    assert "  if (SAVE_ROW) {\n" in _between("  S.onHostCommand = null\n", "  // ---")
     assert "const selectPaneList = SELECT_PANE ? q('.sle-selpane-list') : null" in JS
     assert "const distanceLayer = DISTANCE ? svg.querySelector('.sle-distance') : null" in JS
     assert "if (EVEN_GAP && drag.mode === 'move') drawEvenGaps(" in JS
@@ -423,6 +423,13 @@ def test_save_row_hands_apply_and_reset_to_the_screen_row() -> None:
     assert "if (act === 'apply') applyButton.click()" in wiring
     assert "else if (act === 'reset') resetButton.click()" in wiring
     assert "else if (act === 'focus') svg.focus({ preventScroll: true })" in wiring
+    # 화면이 층을 열지 않기로 하면(확인창을 걷음) 섬이 적어 둔 「… 여는 중…」 을 걷는다 — 편집은 왼쪽 칸
+    # 알림(`S.note`), 보기는 고른 것 칸(updateStatus 가 다시 쓴다). 보기에서는 이 말만 듣는다.
+    stay = wiring[wiring.index("if (act === 'stay') {") : wiring.index("} else if (VIEW) return")]
+    for line in ("S.note = ''", "pickBox.textContent = ''", "updateStatus()"):
+        assert line in stay, line
+    assert "\n  if (SAVE_ROW) {\n    S.onHostCommand = (event) => {" in wiring
+    assert "export type IslandCommand = 'apply' | 'reset' | 'focus' | 'stay'\n" in bridge
     assert "parentElement.addEventListener(HOST_COMMAND, S.onHostCommand)" in wiring
     assert unlisten in wiring
     cleanup = _between("  return () => {\n    if (S.ro) S.ro.disconnect()", "\n  }")

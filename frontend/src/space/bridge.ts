@@ -25,8 +25,9 @@ export type IslandFlags = { evenGap?: boolean; selectPane?: boolean; distance?: 
 export const ISLAND_COMMAND = 'capa-island-command'
 
 /** 저장 줄이 섬에 보내는 누름 — 'apply' = 「적용」, 'reset' = 「처음 상태로」(줄 이름 「편집 취소」), 'focus' = 도면에 초점(섬
- *  단축키가 바로 산다 — 메뉴가 걷혀 초점이 갈 곳을 잃었을 때). */
-export type IslandCommand = 'apply' | 'reset' | 'focus'
+ *  단축키가 바로 산다 — 메뉴가 걷혀 초점이 갈 곳을 잃었을 때). 'stay' = 층을 열지 않기로 함(화면이 묻는 확인창을 걷음 — 섬이 적어 둔
+ *  「… 여는 중…」 을 걷는다. 보기에서도 듣는다). */
+export type IslandCommand = 'apply' | 'reset' | 'focus' | 'stay'
 
 /** 섬 편집기가 저장 줄에 알리는 적용 전 상태(상태 값 `edits` — 그린 epoch 의 것만 쓴다). `cell` 은 「호기 정보」 창 칸이 열려 있음(줄을
  *  누르면 그 칸이 확정된다). */

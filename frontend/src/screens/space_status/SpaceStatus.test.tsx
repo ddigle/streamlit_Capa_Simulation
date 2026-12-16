@@ -787,6 +787,9 @@ describe('Space 현황 화면', () => {
     input.className = 'sle-find-input'
     root.append(input)
     const focused = vi.spyOn(input, 'focus')
+    // 섬이 받는 말 — 열지 않고 걷으면 섬이 적어 둔 「… 여는 중…」 을 걷으라고 한 번 알린다(act 'stay').
+    const told: string[] = []
+    root.addEventListener('capa-island-command', (sent) => told.push((sent as CustomEvent<{ act: string }>).detail.act))
     const ask = () => document.querySelector<HTMLDialogElement>('dialog[data-key=space_floor_open]') as HTMLDialogElement
     const send = async (event: string, value: Record<string, unknown>) => {
       // 섬은 보내기 전에 찾기 칸을 놓는다(editor.js pickFind).
@@ -804,16 +807,21 @@ describe('Space 현황 화면', () => {
       () => fireEvent(ask(), new Event('cancel', { cancelable: true })),
     ].entries()) {
       await send('find', found)
+      expect(told).toHaveLength(times)
       leave()
       expect([ask().open, focused.mock.calls.length]).toEqual([false, times + 1])
+      expect(told).toEqual(Array.from({ length: times + 1 }, () => 'stay'))
     }
     await send('navigate', { epoch: 'fab|1', target: 'C1 2F', discard: false })
     fireEvent.click(ask().querySelector('[data-key=space_floor_open_cancel]') as HTMLElement)
     expect([ask().open, focused.mock.calls.length]).toEqual([false, 2])
+    expect(told).toEqual(['stay', 'stay', 'stay'])
     await send('find', found)
     fireEvent.click(ask().querySelector('[data-key=space_floor_open_confirm]') as HTMLElement)
     await waitFor(() => expect(floors.at(-1)).toBe('C1-2F'))
     expect(focused).toHaveBeenCalledTimes(2)
+    // 확인하면 그 층이 열리는 중이다 — 글을 걷으라고 하지 않는다.
+    expect(told).toEqual(['stay', 'stay', 'stay'])
   })
 
   it('층 목록 알림 칸 — 층 사용 저장 충돌 경고는 곁에 남기고 알림창(FL-03)에도 한 번, 「바뀐 층이 없습니다.」 안내는 알림창(FL-02)으로만 낸다', async () => {
