@@ -439,3 +439,21 @@ export const FARM = Object.freeze({
   mint: [PAL.teal01, PAL.teal03, PAL.teal04, PAL.teal05, PAL.green23],
 });
 for (const steps of Object.values(FARM)) Object.freeze(steps);
+
+// 강아지 · 고양이 — art/pets.js 가 쓴다. fur 는 rules/pet.js 의 털 차례(무늬 색도 이 표)이고 iris 는 눈 차례(까만 눈 · 웃는 눈은 빈칸), teal ~ straw 는 입는 것의 재료 사다리로
+// RAMP 처럼 다섯 단, 0 이 가장 어둡다. dish 는 밥그릇의 네 단이고, 나머지는 얼굴의 점 — 눈 흰자 · 짙은 털의 먹 · 코의 빛 · 고양이 코 · 짙은 털의 볼
+export const PET = Object.freeze({
+  fur: [FUR.cream, FUR.ochre, FUR.brown, Object.freeze(['#2d1a12', '#462b1f', '#614231', '#815d48', '#a6836c']), FUR.ash, FUR.coal, FUR.snow, FUR.orange],
+  iris: [null, '#f0c437', '#7cc463', '#5ea2e0', '#b5743f', null],
+  teal: ['#0f4f4a', '#1b7a70', PAL.teal02, '#5fc4b6', '#b5ece2'],
+  cream: ['#b9a888', '#dccfb0', '#f3ead4', '#fdf8ea', PAL.white],
+  rose: ['#7a2438', '#a83a50', '#cf5a6c', '#e98b95', '#ffcdd0'],
+  rain: ['#9a6a08', '#d09a14', '#f5c62e', '#ffe06a', '#fff6bf'],
+  violet: ['#3b2270', '#5a3a9c', '#7c58c4', '#a488e0', '#d8c8f8'],
+  sky: ['#1f4f7d', '#3474ad', '#559bd2', '#8cc2ea', '#d2eafb'],
+  moss: ['#2c5a2a', '#447f3c', '#64a353', '#93c77c', '#d0ecbe'],
+  straw: ['#8a6420', '#b98c35', '#dfb75a', '#f3d88c', '#fff1c4'],
+  dish: [PAL.blue08, PAL.blue12, PAL.blue18, '#d2e5fb'],
+  white: '#f1eef6', ink: '#0d0b10', shine: '#6d5f62', nose: '#d9788a', blush: '#c9808a',
+});
+for (const steps of Object.values(PET)) Object.freeze(steps);
