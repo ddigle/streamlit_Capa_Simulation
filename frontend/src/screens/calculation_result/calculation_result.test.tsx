@@ -3,7 +3,8 @@ import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { nextValues, sharedProcessStore } from '../../state/sharedProcess.ts'
 import { tabFileHref, tabKey, tabParams, type TabConditions } from './api.ts'
-import { boundaryWidth, classificationFloorPx, LABEL_SCROLL_LABEL, labelColumnCss, MonthTable, quarterKey, type MonthTableBlock } from './MonthTable.tsx'
+import { boundaryWidth, classificationFloorPx, LABEL_SCROLL_LABEL, labelColumnCss, quarterKey } from '../../ui/kit/periodWidths.ts'
+import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
 
 afterEach(() => cleanup())
 

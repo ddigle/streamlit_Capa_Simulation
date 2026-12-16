@@ -15,6 +15,7 @@ import { Expander } from '../ui/kit/Expander.tsx'
 import { KpiCard } from '../ui/kit/KpiCard.tsx'
 import { DownloadMenu, Menu } from '../ui/kit/Menu.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
+import { PeriodTable } from '../ui/kit/PeriodTable.tsx'
 import { Pills } from '../ui/kit/Pills.tsx'
 import { Popover } from '../ui/kit/Popover.tsx'
 import { ProcessBoard, ProcessPicker } from '../ui/kit/ProcessPicker.tsx'
@@ -57,6 +58,19 @@ function Field(props: { label: string; value: string; num?: boolean; trail?: str
   )
 }
 
+const PERIODS = {
+  labels: [
+    { name: 'process', label: '공정', width: 120 },
+    { name: 'product', label: '제품', width: 80 },
+  ],
+  periods: ['26.11', '26.12', '27.01', '27.02'].map((label) => ({ name: label, label, strong: label === '27.01' })),
+  skeleton: { before: [], after: ['27.03'], label: (name: string) => name },
+  rows: [
+    { names: [{ text: 'DEMO-PROC-A' }, { text: 'DEMO-A' }], values: ['103.2', '101.0', '98.4', '97.1'], group: 0, bound: null },
+    { names: [{ text: 'DEMO-PROC-A' }, { text: 'DEMO-B' }], values: ['110.5', '108.9', '106.0', ''], group: 0, bound: 1 },
+    { names: [{ text: 'DEMO-PROC-B' }, { text: 'DEMO-A' }], values: ['92.7', '94.3', '99.9', '104.8'], group: 1, bound: 0 },
+  ],
+}
 const VIEWS = [
   { value: 'value', label: '값' },
   { value: 'diff', label: '차이' },
@@ -371,6 +385,7 @@ export default function KitDevPage() {
           <ReadTable row="compact" label="촘촘 줄 견본" />
           <ReadTable />
           <ReadTable row="relaxed" label="넉넉 줄 견본" />
+          <PeriodTable screen="kit-dev" name="kit_period" label="달 표 견본" {...PERIODS} />
         </Section>
 
         <Section id="K4" title="그림 틀">

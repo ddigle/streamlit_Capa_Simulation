@@ -1,7 +1,8 @@
 // Purpose: 시험 — 산출 결과 확보율 표 「미달 첫 달」 칸(개편 views-07 · shortfall-name (가)): 분류 칸 표 끝에 붙박여 달 칸 가로 스크롤에도 남고, 서버 글(「27.01」 · 빈칸)을 줄마다 그대로, 칸이 없는 표는 지금 꼴.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { labelColumnCss, MonthTable, type MonthTableBlock } from './MonthTable.tsx'
+import { labelColumnCss } from '../../ui/kit/periodWidths.ts'
+import { MonthTable, type MonthTableBlock } from './MonthTable.tsx'
 
 afterEach(cleanup)
 

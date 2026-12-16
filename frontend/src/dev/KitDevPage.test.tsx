@@ -60,6 +60,8 @@ describe('공통 부품 견본 — 표 막대 · 작은 표 · 옆 판 · 상태
     expect(tools('K2')).toEqual(['줄 더하기', '칸 보이기 · 숨기기', 'CSV 내려받기', '찾기', '전체 화면'])
     expect(tools('K3')).toEqual(['칸 보이기 · 숨기기', 'CSV 내려받기', '찾기', '전체 화면'])
     expect([...section('K3').querySelectorAll<HTMLElement>('.kit-table')].map((box) => box.dataset.row)).toEqual(['compact', 'regular', 'relaxed'])
+    // 달 표 — 이름 칸 · 분기 앞 굵은 선 · 묶음 경계 · 새 열 뼈대.
+    expect(['.kit-period-name[data-last]', '[data-quarter]', 'tr[data-odd]', 'thead [data-skeleton]'].map((name) => section('K3').querySelectorAll(`.kit-period ${name}`).length)).toEqual([4, 4, 1, 1])
     expect(section('K8').querySelector('.capa-side-frame .capa-side-grip')).not.toBeNull()
     expect(['.kit-empty', '.kit-loading', '.capa-state-box[data-state=error]'].map((name) => section('K9').querySelectorAll(name).length)).toEqual([1, 1, 1])
     expect([section('K12').querySelectorAll('.kit-pop').length, section('K12').querySelectorAll('[role=menu] [role=menuitem]').length]).toEqual([6, 3])

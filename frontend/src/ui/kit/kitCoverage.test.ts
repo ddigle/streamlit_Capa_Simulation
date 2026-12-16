@@ -750,16 +750,13 @@ describe('갈라 쓰기 금지 그물 — 팝오버 · 메뉴', () => {
 })
 
 // ---------------------------------------------------------------- 표(K2 · K3)
-// N3 — <table> 을 그리는 자리와 그 수. 공용 표 둘(읽기 표 바닥 · 작은 표)에 서고, 남은 자리는 아래 장부뿐이다 — 새 표는 공용 표로 짓는다.
-const SHARED_TABLES: Record<string, number> = { 'ui/DataTable.tsx': 1, 'ui/kit/SmallTable.tsx': 1 }
+// N3 — <table> 을 그리는 자리와 그 수. 공용 표 셋(읽기 표 바닥 · 작은 표 · 달 · 주차 표)에 서고, 남은 자리는 아래 장부뿐이다 — 새 표는 공용 표로 짓는다.
+const SHARED_TABLES: Record<string, number> = { 'ui/DataTable.tsx': 1, 'ui/kit/PeriodTable.tsx': 1, 'ui/kit/SmallTable.tsx': 1 }
 const TABLES_LEFT: Record<string, number> = {
   // 큰 표 · 층 읽기 표 — 바닥 옮김 때(설비 마스터 · 층 사용 편집 · 층 읽기 표).
   'screens/available_equipment_status/MasterGrid.tsx': 1,
   'screens/space_status/FloorList.tsx': 1,
   'screens/space_status/FloorTable.tsx': 1,
-  // 달 · 주차 표 — 이름 칸 + 달 칸(읽기 표 month 변형 몫).
-  'screens/calculation_result/MonthTable.tsx': 2,
-  'screens/standard_target_capa/WeekTable.tsx': 1,
   // 칸에 치는 작은 표 · 한 줄 고르는 목록.
   'screens/required_shortening/qual.tsx': 1,
   'screens/scenario_management/RegisterTab.tsx': 1,
@@ -767,6 +764,14 @@ const TABLES_LEFT: Record<string, number> = {
   'grid/view/GridToolbar.tsx': 1,
   'ui/Markdown.tsx': 1,
 }
+// 달 · 주차 표의 옛 겉 자리 — 겉을 걷을 때(규격 ④) 줄을 지운다.
+const PERIOD_TABLES: Record<string, string> = {
+  'screens/calculation_result/MonthTable.tsx MonthTable': 'calc',
+  'screens/standard_target_capa/WeekTable.tsx WeekTable': 'stc',
+}
+// 손으로 지은 가로 막대 — 공용 막대와 동작이 달라 옮기지 않는다: HOME 은 손잡이 줄 오른쪽 끝에 달 넘기기 단추 자리를 비우고 키보드는 그 단추가 맡는다(막대에 Tab 이
+// 닿지 않음), 표준 목표는 화살표 걸음이 주차 칸 하나(공용 80px)이고 손잡이 길이에 붙은 이름 칸 폭도 센다.
+const BARS_LEFT = ['screens/home/HomeBoard.tsx', 'screens/standard_target_capa/WeekTable.tsx']
 
 describe('갈라 쓰기 금지 그물 — 표', () => {
   it('표에 올리면 뜨는 막대는 공용 표 도구 막대 하나다 — 화면 · 표가 막대 · 칸 판 · 찾기 칸을 손으로 짓지 않는다', () => {
@@ -785,9 +790,29 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
     expect(drawing).toEqual({ ...SHARED_TABLES, ...TABLES_LEFT })
   })
 
-  it('화면 CSS · 소스는 공용 작은 표 클래스(kit-table)를 달거나 고르지 않는다', () => {
-    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-table\b/.test(code(name)))
+  it('화면 CSS · 소스는 공용 작은 표 · 달 · 주차 표 클래스(kit-table · kit-period…)를 달거나 고르지 않는다', () => {
+    const touching = [...files(/\.css$/), ...files(/\.tsx?$/)].filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/') && /\bkit-(?:table|period)\b/.test(code(name)))
     expect(touching).toEqual([])
+  })
+
+  it('달 · 주차 표의 옛 겉은 장부의 자리에서만 부른다 — 새 달 표는 look 없이(규격 겉) 부른다', () => {
+    const looks: Record<string, string> = {}
+    for (const name of files(/\.tsx$/)) {
+      if (name.startsWith('ui/kit/')) continue
+      const body = code(name)
+      for (const { local } of kitImports(body, 'PeriodTable')) {
+        for (const { at, attrs } of openings(body, local)) {
+          const look = written(attrs, 'look')
+          if (look !== null) looks[`${name} ${definitionAt(body, at)}`] = look
+        }
+      }
+    }
+    expect(looks).toEqual(PERIOD_TABLES)
+  })
+
+  it('가로 막대는 공용 하나(ui/HScrollbar)다 — 손잡이를 손으로 짓는 자리는 장부뿐이다', () => {
+    const hand = files(/\.tsx$/).filter((name) => /scrollbar-thumb|role="scrollbar"/.test(code(name)))
+    expect(hand).toEqual(['ui/HScrollbar.tsx', ...BARS_LEFT].sort())
   })
 })
 
