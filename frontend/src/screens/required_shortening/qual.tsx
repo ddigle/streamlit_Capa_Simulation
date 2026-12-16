@@ -17,7 +17,6 @@ import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { KpiCard } from '../../ui/KpiCard.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { sendJson } from './api.ts'
-import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 const SCREEN = 'required_shortening'
 const EXAMPLE_PATH = '/views/required-shortening/qual-deadline'
@@ -92,7 +91,7 @@ function QualBody() {
     if (example.isError) {
       return <p className="shk-caption">{example.error instanceof ApiError ? (example.error.detail ?? '계산기를 열지 못했습니다.') : '계산기를 열지 못했습니다.'}</p>
     }
-    return <LoadingLine />
+    return <p className="shk-caption">불러오는 중…</p>
   }
   const blocks = answer.blocks
   const isExample = Boolean(blocks[`${PREFIX}.example`])

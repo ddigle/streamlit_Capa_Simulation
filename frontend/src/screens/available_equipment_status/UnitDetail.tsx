@@ -11,7 +11,7 @@ import { lockOf } from './MasterGrid.tsx'
 import { DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type DetailPayload, type DetailUnit, type MasterColumn } from './masterTypes.ts'
 import './card.css'
 import { SmallTable } from '../../ui/kit/SmallTable.tsx'
-import { EmptyLine, LoadingLine } from '../../ui/kit/StateLine.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 type Ops = (ops: Record<string, unknown>[]) => unknown
 
@@ -42,7 +42,7 @@ export function UnitDetail(props: {
       </div>
     )
   }
-  if (!data || !unit) return <LoadingLine />
+  if (!data || !unit) return <p className="eqm-side-empty">…</p>
   return <DetailBody key={unit.id} data={data} unit={unit} onOps={props.onOps} onCopy={props.onCopy} onGoto={props.onGoto} />
 }
 

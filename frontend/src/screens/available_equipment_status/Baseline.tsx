@@ -22,7 +22,6 @@ import { viewButton, viewRows } from '../../ui/tableView.ts'
 import { isDraftMoved, reopenedRefusal, send, SCREEN } from './api.ts'
 import { MultiSelect } from './controls.tsx'
 import { flash, MT, type ChangesPayload, type FlashKind, type Summary } from './masterTypes.ts'
-import { LoadingLine } from '../../ui/kit/StateLine.tsx'
 
 type Row = [string, string, number | null, string]
 
@@ -177,7 +176,7 @@ export function Baseline(props: {
   const visibleRows = useMemo(() => (filtered ? Int32Array.from(visible.map(({ index }) => index)) : null), [filtered, visible])
   const view = viewButton(filtered)
   const options = (at: 0 | 1) => [...new Set(shown.map((row) => row[at]).filter(Boolean))].map((value) => ({ value, label: value }))
-  if (!data || !table) return <LoadingLine />
+  if (!data || !table) return <p className="eqm-side-empty">…</p>
   const readOnly = data.readOnly
 
   const adopt = (reply: ApplyReply) => {

@@ -392,23 +392,41 @@ describe('갈라 쓰기 금지 그물 — 표', () => {
 })
 
 // ---------------------------------------------------------------- 상태(K9)
-// 「불러오는 중…」 글 · 도는 표지가 남은 자리 — 누른 일이 도는 동안(복제 · 파생 저장 · 공식 지정 · 자동 갱신 실행 · 파일 읽기 · 등록 · 조회 · 빠진 수요 셈)과 HOME 공정 필터 팝업. 처음
-// 받는 동안은 공용 뼈대(LoadingLine)다. 줄기만 한다.
-const WAITING_LEFT = [
-  'screens/home/HomeDialogs.tsx',
-  'screens/load_conversion/GridTab.tsx',
-  'screens/scenario_management/AutoUpdateTab.tsx',
-  'screens/scenario_management/ClonePanel.tsx',
-  'screens/scenario_management/DeriveSave.tsx',
-  'screens/scenario_management/OfficialDialog.tsx',
-  'screens/scenario_management/RegisterTab.tsx',
-  'screens/scenario_management/ShiftPanel.tsx',
-]
+// 「불러오는 중…」 글 · 「…」 · 도는 표지가 서는 파일과 수 — 처음 받는 동안(옆 칸 · 팝업 · 펼침 · 탭)과 누른 일이 도는 동안. 줄기만 한다.
+const WAITING_LEFT: Record<string, number> = {
+  'screens/available_equipment_status/Baseline.tsx': 1,
+  'screens/available_equipment_status/NewUnit.tsx': 1,
+  'screens/available_equipment_status/SaveHistory.tsx': 1,
+  'screens/available_equipment_status/UnitDetail.tsx': 1,
+  'screens/home/HomeDialogs.tsx': 2,
+  'screens/load_conversion/GridTab.tsx': 1,
+  'screens/process_capa_detail/Evidence.tsx': 1,
+  'screens/required_shortening/qual.tsx': 1,
+  'screens/scenario_management/AutoUpdateTab.tsx': 2,
+  'screens/scenario_management/CheckPanel.tsx': 2,
+  'screens/scenario_management/ClonePanel.tsx': 1,
+  'screens/scenario_management/DeriveSave.tsx': 1,
+  'screens/scenario_management/ExtraPanel.tsx': 1,
+  'screens/scenario_management/MergePanel.tsx': 1,
+  'screens/scenario_management/OfficialDialog.tsx': 2,
+  'screens/scenario_management/RegisterTab.tsx': 6,
+  'screens/scenario_management/ShiftPanel.tsx': 2,
+}
 
 describe('갈라 쓰기 금지 그물 — 상태', () => {
-  it('처음 받는 동안은 공용 뼈대다 — 도는 표지 · 「불러오는 중…」 글은 장부의 자리에만 남는다', () => {
-    const waiting = files(/\.tsx$/).filter((name) => !/^(?:ui|dev|grid\/demo)\//.test(name) && /<Spinner\b|-spinner\b|>불러오는 중|>…</.test(code(name)))
+  it('기다리는 글 · 도는 표지는 장부의 파일 · 수뿐이다 — 화면이 새로 짓지 않는다', () => {
+    const waiting: Record<string, number> = {}
+    for (const name of files(/\.tsx$/)) {
+      if (/^(?:ui|dev|grid\/demo)\//.test(name)) continue
+      const count = [...code(name).matchAll(/<Spinner\b|-spinner\b|>불러오는 중|>…</g)].length
+      if (count) waiting[name] = count
+    }
     expect(waiting).toEqual(WAITING_LEFT)
+  })
+
+  it('처음 받는 동안의 뼈대(LoadingLine)는 견본에만 선다 — 이 자리의 꼴을 정하기 전이라 화면은 제자리 글 · 도는 표지 그대로다', () => {
+    const using = files(/\.tsx$/).filter((name) => !name.startsWith('ui/kit/') && /<LoadingLine[\s/>]/.test(code(name)))
+    expect(using).toEqual(['dev/KitDevPage.tsx'])
   })
 
   it('빈 결과 한 줄은 공용 상태 줄(EmptyLine)로만 그린다 — 화면이 그 클래스를 손으로 달지 않는다', () => {

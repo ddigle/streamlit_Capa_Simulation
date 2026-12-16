@@ -12,7 +12,7 @@ import { send } from './api.ts'
 import { DATE_PLACEHOLDER, MT, SCOPE_LABELS, type MasterColumn, type NewDraft, type NewUnitPayload } from './masterTypes.ts'
 import './card.css'
 import { GridTip } from './GridTip.tsx'
-import { EmptyLine, LoadingLine } from '../../ui/kit/StateLine.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 
 type Tier = 'required' | 'calc' | 'map'
 
@@ -47,7 +47,7 @@ export function NewUnit(props: {
     staleTime: Infinity,
   })
   const data = check.data
-  if (!data) return <LoadingLine />
+  if (!data) return <p className="eqm-side-empty">…</p>
   // 처음 연 칸 — 화면 값 초안이 아직 비었으면 서버가 낸 빈 초안(Y/N 기본값)이 지금 초안이다.
   const draft: NewDraft = given.values.length ? given : data.draft
   // 친 글(확정 전)은 그 초안 위의 것만 — 서버가 초안을 바꾸면(가져오기 · 「호기 추가」 뒤 · 양식 비우기) 걷힌다.
