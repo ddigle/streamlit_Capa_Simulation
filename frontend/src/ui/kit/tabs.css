@@ -101,11 +101,11 @@
   outline: var(--t-border-w-strong) solid var(--t-focus);
   outline-offset: calc(-1 * var(--t-border-w-strong));
 }
-/* 남은 편집이 있는 탭의 점. */
+/* 남은 편집이 있는 탭의 점 — 앱 탭 줄의 적용 전 점과 같은 색. */
 .kit-tab-dot {
   flex: none;
   width: var(--t-sp-3);
   height: var(--t-sp-3);
   border-radius: var(--t-radius-pill);
-  background: var(--t-alert-dot);
+  background: var(--t-pending-dot);
 }

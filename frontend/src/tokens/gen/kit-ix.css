@@ -185,6 +185,7 @@
   --t-space-hatch: #92979b;
   --t-space-label: rgba(0, 10, 20, 0.9);
   --t-alert-dot: #bc5b01;
+  --t-pending-dot: #b45309;
   --t-cat-1: #008a7c;
   --t-cat-2: #900eec;
   --t-cat-3: #003c61;
@@ -292,6 +293,7 @@
   --t-space-hatch: #6b7c85;
   --t-space-label: rgba(245, 252, 255, 0.9);
   --t-alert-dot: #eb7a0a;
+  --t-pending-dot: #f0b37a;
   --t-cat-1: #00ffe7;
   --t-cat-2: #d08fff;
   --t-cat-3: #a3eeff;

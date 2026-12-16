@@ -82,5 +82,5 @@
   width: var(--t-sp-3);
   height: var(--t-sp-3);
   border-radius: var(--t-radius-pill);
-  background: var(--t-alert-dot);
+  background: var(--t-pending-dot);
 }
