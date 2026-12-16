@@ -83,14 +83,14 @@ const headUp = (e, po) => personBox(e ? e.p.lk : S.save.look, wearOf(e), po).up;
 const upOf = (e, po) => headUp(e, po) + ((e && e.rise) || 0);
 
 // 발 점 (x, y) 에 선 사람의 얼굴이 물건 o 뒤에 드는가 — 비쳐 보이는 물건(see)이 사람보다 앞에 그려질 때만. 얼굴 가운데가 그림 폭에서 양 끝 pad 를 뺀
-// 안에 있고, 위 끝보다 내려오고, 밑동(맨 아래 12점)보다는 위일 때다
-export function hidesFace(o, x, y) {
-  const pad = o.pad || 0, fx = x - o.x, fy = y - 17 - o.y;
+// 안에 있고, 위 끝보다 내려오고, 밑동(맨 아래 12점)보다는 위일 때다. up 은 발 점에서 얼굴까지(사람 17 — 키 낮은 동물은 그 몸 가운데)
+export function hidesFace(o, x, y, up = 17) {
+  const pad = o.pad || 0, fx = x - o.x, fy = y - up - o.y;
   return !!o.see && o.sy > y && fx > pad && fx < o.spr.width - pad && fy >= 0 && fy < o.spr.height - 12;
 }
 // 뒤에 사람이 들면 그 물건만 see 까지 서서히 옅어진다(사람이 나가면 되돌아온다)
 let fadeT = 0;
-function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
+function seeAlpha(o, spots, k) { o.fade += ((spots.some((p) => hidesFace(o, p.x, p.y, p.up)) ? o.see : 1) - o.fade) * k; return o.fade > 0.99 ? 1 : o.fade; }
 
 function draw(t) {
   const sc = S.scene; const Sx = V.S; bakeTurn();
@@ -125,7 +125,8 @@ function draw(t) {
   for (const f of feet) if (!shadows.some((q) => q[0] === f[0] && q[1] === f[1])) shadows.push(f);
   for (const [x, y, rx, ry] of shadows) ctx.drawImage(shadowSprite(rx, ry), Math.round(x) - rx - 1, Math.round(y) - ry - 1);
   L.sort((a, b) => a.sy - b.sy); S.drawn = L.length;
-  const spots = [null, ...people].map(at), ease = 1 - Math.exp(-clamp(t - fadeT, 0, 100) / 80); fadeT = t;
+  // 비쳐 보이는 물건을 옅게 하는 점 — 사람의 발 점과, 부품이 그린 것 가운데 face([발 x, 발 y, 얼굴까지 높이])를 단 것(강아지 · 고양이)
+  const spots = [...[null, ...people].map(at), ...L.filter((d) => d.face).map(({ face: [x, y, up] }) => ({ x, y, up }))], ease = 1 - Math.exp(-clamp(t - fadeT, 0, 100) / 80); fadeT = t;
   const act = actHint(at(null)); spreadTags(people, at, ease, act);
   for (const d of L) {
     if (d.who !== undefined) { drawPerson(d.who, t, at(d.who)); continue; }

@@ -7,7 +7,7 @@ import { addPres } from '../net.js';
 import { markDirty } from '../draw.js';
 import { spotsOf } from './sit.js';
 import { decPa, decPet, encPet, fedToday, feedPet, growPet, isBaby, PET_GROW, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
-import { buildPets, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
+import { buildPets, petBox, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
 
 // 내가 보내고 그리는 동물 글 — 저장을 읽은 뒤 · 다른 판을 받은 뒤 · 바뀐 때만 짓는다(빈 글이면 동물 없음 · 숨김). 그리는 모습도 이 글을 푼 것이라 이웃 화면과 같다
 let mine = '';
@@ -68,7 +68,8 @@ function frame(dt, now) {
   for (const e of people) if (e.p.pt) go(e.peer, e.p.pt, e);
   for (const [k, q] of PETS) if (!q.live) PETS.delete(k);
 }
-// 그릴 것 넣기 — 동물은 제 발 줄 바로 앞(같은 줄의 주인보다 앞). 화면 밖은 넣지 않는다
+// 그릴 것 넣기 — 동물은 제 발 줄 바로 앞(같은 줄의 주인보다 앞). 화면 밖은 넣지 않는다. face 는 몸 가운데 — 그 앞에 선 나무 · 키 큰 가구가 사람 얼굴을
+// 가릴 때처럼 옅어진다(draw.js hidesFace)
 function list(L, shadows) {
   const { ox, oy, w, h } = PET_CELL;
   for (const q of PETS.values()) {
@@ -76,7 +77,7 @@ function list(L, shadows) {
     const x = Math.round(st.x) - ox, y = Math.round(st.y) - oy;
     if (x + w < V.camX - 4 || x > V.camX + V.vw + 4 || y + h < V.camY - 4 || y > V.camY + V.vh + 4) continue;
     const [rx, ry] = petShade(q.look, q.pose); shadows.push([st.x, st.y - 1, rx, ry]);
-    L.push({ sy: st.y + 0.01, spr: petSprite(q.look, q.dir, q.fr, q.pose), x, y });
+    L.push({ sy: st.y + 0.01, spr: petSprite(q.look, q.dir, q.fr, q.pose), x, y, face: [st.x, st.y, petBox(q.look).up / 2] });
   }
 }
 
