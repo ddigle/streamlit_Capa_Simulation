@@ -4,8 +4,8 @@
 띄운 상자의 굴림 자리를 되살리고, 감춘 동안에는 굴림 자리를 고쳐 적어도 듣지 않는다 — 그대로면 앞
 창을 굴려 둔 만큼 다음 창이 중간부터 보인다. 그 두 가지만 흉내 낸 DOM 으로 창을 잇달아 연다.
 
-가게 · 출하 상자 · 「내 모습」 은 갈래 · 줄을 등록받는 창이다. 등록한 것이 없을 때의 요소를 글로 떠
-두고 견준다 — 창의 겉을 일부러 바꾸면 이 글도 함께 고친다.
+가게 · 출하 상자 · 「내 모습」 은 갈래 · 줄을 등록받는 창이다. 밖에서 등록한 것이 없을 때의 요소를
+글로 떠 두고 견준다 — 창의 겉을 일부러 바꾸면 이 글도 함께 고친다.
 
 게임 문서는 `color-scheme: dark` 라 글자색을 적지 않은 단추는 흰 글자가 된다. 밝은 판 위의 단추에서
 읽히지 않으므로, 글 크기를 적은 단추 꼴은 글자색도 적어야 한다.
@@ -96,88 +96,43 @@ run(async () => {
 """
 )
 
-# 갈래를 더하지 않은 세 창 — 가게 · 출하 상자 · 「내 모습」
+# 밖에서 갈래를 더하지 않은 세 창 — 가게(첫 갈래 「씨앗」) · 출하 상자 · 「내 모습」
 WINDOWS = {
     "shop": """
-div [씨앗 · 가구 가게]
+div [가게]
  button.btn.ghost.x ! "닫기"
- h2 "씨앗 · 가구 가게"
+ h2 "가게"
  p.mark "가진 돈 900원"
- h3 "씨앗"
- div.goods
-  div.good
-   canvas 18x18 {width:36px;height:36px;imageRendering:pixelated}
-   div(b "무 씨앗", span "10원 · 3일 · 팔면 35원", br, span "가진 것 5개")
-   button.btn ! "사기"
-  div.good
-   canvas 18x18 {width:36px;height:36px;imageRendering:pixelated}
-   div
-    b "딸기 씨앗"
-    span "20원 · 4일 · 팔면 60원 · 다시 열림"
-    br
-    span "가진 것 3개"
-   button.btn ! "사기"
-  div.good
-   canvas 18x18 {width:36px;height:36px;imageRendering:pixelated}
-   div(b "해바라기 씨앗", span "30원 · 5일 · 팔면 110원", br, span "가진 것 2개")
-   button.btn ! "사기"
- h3 "가구"
- div.goods
-  div.good
-   canvas 34x48 {width:28px;height:40px;imageRendering:pixelated}
-   div(b "침대", span "120원 · 2×2칸", br, span "창고 0 · 집에 1")
-   button.btn ! "사기"
-  div.good
-   canvas 34x26 {width:34px;height:26px;imageRendering:pixelated}
-   div(b "탁자", span "60원 · 2×1칸", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 18x30 {width:18px;height:30px;imageRendering:pixelated}
-   div(b "의자", span "25원 · 1×1칸", br, span "창고 1 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 18x36 {width:18px;height:36px;imageRendering:pixelated}
-   div(b "화분", span "30원 · 1×1칸", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 34x38 {width:34px;height:38px;imageRendering:pixelated}
-   div(b "책장", span "80원 · 2×1칸", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 50x34 {width:40px;height:27px;imageRendering:pixelated}
-   div(b "러그", span "50원 · 3×2칸 · 바닥", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 18x38 {width:18px;height:38px;imageRendering:pixelated}
-   div(b "스탠드", span "40원 · 1×1칸", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 34x30 {width:34px;height:30px;imageRendering:pixelated}
-   div(b "소파", span "100원 · 2×1칸", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 18x26 {width:18px;height:26px;imageRendering:pixelated}
-   div(b "그림 액자", span "35원 · 1×1칸 · 벽", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 18x24 {width:18px;height:24px;imageRendering:pixelated}
-   div(b "곰 인형", span "20원 · 1×1칸", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 18x30 {width:18px;height:30px;imageRendering:pixelated}
-   div(b "어항", span "70원 · 1×1칸", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
-  div.good
-   canvas 18x26 {width:18px;height:26px;imageRendering:pixelated}
-   div(b "벽시계", span "45원 · 1×1칸 · 벽", br, span "창고 0 · 집에 0")
-   button.btn ! "사기"
+ div.tabs.sh-tabs [갈래] role=group
+  button.btn.ghost.on + ! "씨앗"
+  button.btn.ghost - ! "집 가구"
+  button.btn.ghost - ! "농장 꾸밈"
+  button.btn.ghost - ! "꾸밈"
+ div.sh-box
+  div.goods
+   div.good
+    canvas 18x18 {width:36px;height:36px;imageRendering:pixelated}
+    div(b "무 씨앗", span "10원 · 3일 · 팔면 35원", br, span "가진 것 5개")
+    button.btn ! "사기"
+   div.good
+    canvas 18x18 {width:36px;height:36px;imageRendering:pixelated}
+    div
+     b "딸기 씨앗"
+     span "20원 · 4일 · 팔면 60원 · 다시 열림"
+     br
+     span "가진 것 3개"
+    button.btn ! "사기"
+   div.good
+    canvas 18x18 {width:36px;height:36px;imageRendering:pixelated}
+    div(b "해바라기 씨앗", span "30원 · 5일 · 팔면 110원", br, span "가진 것 2개")
+    button.btn ! "사기"
 """,
     "bin": """
 div [출하 상자]
  button.btn.ghost.x ! "닫기"
  h2 "출하 상자"
  p.mark "가진 돈 900원"
- div
+ div.sh-box
   div.goods
    div.good
     canvas 18x34 {width:18px;height:34px;imageRendering:pixelated}
@@ -188,7 +143,7 @@ div [출하 상자]
    div.good
     canvas 18x34 {width:18px;height:34px;imageRendering:pixelated}
     div(b "해바라기 2개", span "하나에 110원")
-  button.btn {marginTop:10px} ! "모두 팔기 · 360원"
+  button.btn.sh-sell {marginTop:10px} ! "모두 팔기 · 360원"
 """,
     "avatar": """
 div [내 모습]
@@ -250,7 +205,7 @@ def test_every_window_opens_at_its_top() -> None:
 
 
 def test_the_three_windows_stand_as_they_did() -> None:
-    """등록한 것이 없으면 가게 · 출하 상자 · 「내 모습」 은 요소 하나까지 이 글 그대로다."""
+    """밖에서 등록한 것이 없으면 가게 · 출하 상자 · 「내 모습」 은 요소 하나까지 이 글 그대로다."""
     root = json.dumps({"root": GAME_DIR.as_uri() + "/"})
     got = run_js_json(_WINDOWS, what="village three windows", stdin=root)
     assert isinstance(got, dict)

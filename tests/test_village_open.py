@@ -2,8 +2,9 @@
 # ruff: noqa: E501
 
 """가게(`feats/shop.js`)와 옷장(`feats/wardrobe.js`)은 갈래 · 출하 줄 · 미리보기를 밖에서 받는다.
-등록한 것이 없으면 갈래 줄이 서지 않고(그때의 세 창은 `test_village_windows.py` 가 본다), 여기서는
-**가짜 갈래를 등록했을 때**를 작은 가짜 DOM 위에서 실제로 돌려 본다.
+가게는 제 갈래 넷(씨앗 · 집 가구 · 농장 꾸밈 · 꾸밈)을 늘 세우고 옷장은 등록한 것이 없으면 갈래 줄이
+서지 않는다(그때의 세 창은 `test_village_windows.py`, 가게 갈래 넷의 속은 `test_village_shop.py` 가
+본다). 여기서는 **가짜 갈래를 더 등록했을 때**를 작은 가짜 DOM 위에서 실제로 돌려 본다.
 
 - **갈래**: 둘부터 줄이 서고, 누르면 그 갈래만 서며, 다시 채워도 초점이 제 칸에 남는다.
 - **문**(`rules/open.js`): 하나씩 닫은 사본에서 그 갈래만 빠지고, 저장을 읽은 결과는 같다. 닫힌
@@ -31,6 +32,8 @@ from test_village_scene_table import CANVAS_JS
 
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
 GATES = ("stage", "suit", "herd", "pet", "grow", "feed", "pwear")
+# 가게가 제 손으로 세우는 갈래 — 등록한 차례
+OWN = ["씨앗", "집 가구", "농장 꾸밈", "꾸밈"]
 
 # 작은 가짜 DOM — 요소 나무 · 초점 · 누르기 · 고르기(#id · .낱말 · 태그, 빈칸은 아래 어디든)만
 # 진짜처럼 움직인다. 캔버스는 점까지 그린다. 타이머는 시험이 손으로 돌린다
@@ -147,7 +150,7 @@ run(async () => {
   const rows = () => [texts('.tabs button'), win.querySelectorAll('.tabs button').map((b) => b.attrs['aria-pressed'])];
   const el = Ui.el, spr = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-  // 등록이 없으면 줄이 없다
+  // 가게는 제 갈래 넷이 줄로 서고 첫 갈래 「씨앗」 에는 묶음 머리가 없다. 옷장은 등록이 없으면 줄이 없다
   UI.shop(); out.alone = [rows()[0], texts('h3')]; UI.avatar(); out.alone.push(rows()[0]);
 
   // 가게 — 가짜 갈래 하나와 닫힌 갈래 하나
@@ -203,8 +206,7 @@ run(async () => {
   beat(); out.ward = { rows: rows(), keys: Object.keys(ctx).sort(), shots: new Set(shots).size, draws: draws.slice(-2), b: texts('b') };
   ctx.look[1] = 3; ctx.done(); out.ward.done = [S.save.look, UI.modalOpen(), toasts(), S.save.wear];
 
-  // 타이머 — 두 창을 어떻게 오가도 하나, 닫으면 다음 박자에 멎는다
-  Shop.addShelf({ id: 'wear', n: '꾸밈', open: () => true, fill: (b) => void Ward.wearView(b) });
+  // 타이머 — 두 창(가게는 제 「꾸밈」 갈래)을 어떻게 오가도 하나, 닫으면 다음 박자에 멎는다
   const live = []; for (let i = 0; i < 3; i++) { UI.avatar(); live.push(beats.size); UI.shop('wear'); live.push(beats.size); UI.close(); UI.shop('wear'); live.push(beats.size); }
   UI.close(); beat(); live.push(beats.size); UI.shop('wear'); button('가짜').click(); beat(); live.push(beats.size); out.live = live;
 
@@ -244,20 +246,21 @@ def seats() -> dict[str, Any]:
     return got
 
 
-def test_one_shelf_stands_without_a_row(seats: dict[str, Any]) -> None:
-    assert seats["alone"] == [[], ["씨앗", "가구"], []]
+def test_the_shop_stands_its_four_and_a_lone_tab_no_row(seats: dict[str, Any]) -> None:
+    assert seats["alone"] == [OWN, [], []]
     assert seats["bare"] == [1, []]
 
 
 def test_a_second_shelf_raises_the_row(seats: dict[str, Any]) -> None:
     """줄은 등록한 차례로 서고, 누르면 그 갈래만 선다. 없거나 닫힌 이름으로 열면 첫 갈래다."""
     got = seats["shop"]
-    assert got["first"] == [[["씨앗 · 가구", "가짜"], ["true", "false"]], ["씨앗", "가구"]]
-    assert got["then"] == [[["씨앗 · 가구", "가짜"], ["false", "true"]], [], ["채움 1"], True]
-    assert got["named"] == [["false", "true"], ["채움 2"]]
-    assert got["closed"] == ["true", "false"]
+    off = ["false"] * len(OWN)
+    assert got["first"] == [[[*OWN, "가짜"], ["true", *off]], []]
+    assert got["then"] == [[[*OWN, "가짜"], [*off, "true"]], [], ["채움 1"], True]
+    assert got["named"] == [[*off, "true"], ["채움 2"]]
+    assert got["closed"] == ["true", *off]
     assert got["opened"] == [
-        [["씨앗 · 가구", "가짜", "닫힌"], ["false", "false", "true"]],
+        [[*OWN, "가짜", "닫힌"], [*off, "false", "true"]],
         ["닫힌 갈래"],
     ]
     assert {tuple(sorted(keys)) for keys in got["seen"]} == {("again", "upd")}
