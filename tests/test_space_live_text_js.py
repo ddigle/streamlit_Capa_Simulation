@@ -168,7 +168,7 @@ const el = (tag, attrs) => {
 function node(tag, attrs) {
   const kept = { ...(attrs || {}) }
   const vars = {}
-  const classes = new Set()
+  const classes = new Set(kept.class ? [kept.class] : [])
   const out = {
     tag, kept, vars, classes, parent: null, textContent: '', children: [],
     get parentNode() { return out.parent },
@@ -196,8 +196,12 @@ const [HALO_GAP_PX, FOCUS_GAP_PX, FILTER_GAP_PX, WATCH_PX, LIVE_HATCH_STEP] = [3
 const CORNER_PX = 11
 // 호기 겹(`.sle-items`) 바로 위에 서는 겹 하나 — `layer.after` 가 세우고 `remove` 가 걷는다.
 const sheet = node('svg')
-const layer = { after: (one) => sheet.append(one) }
-const svg = { querySelector: () => sheet.children[0] || null }
+const marks = node('g', { class: 'sle-marks' })
+const layer = {
+  after: (one) => sheet.append(one),
+  get nextElementSibling() { return sheet.children[0] || marks },
+}
+const svg = node('svg')
 %s
 %s
 const group = node('g')

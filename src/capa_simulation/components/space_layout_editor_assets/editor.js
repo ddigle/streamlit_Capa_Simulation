@@ -2654,8 +2654,9 @@ export default function (component) {
     if (!held) {
       group.__watchRing = rings
       rings.append(el('rect', { class: 'sle-watch-out', rx: 0.4 }), el('rect', { class: 'sle-watch-in', rx: 0.4 }))
-      let box = svg.querySelector('.sle-watches')
-      if (!box) {
+      // 겹은 늘 호기 겹 바로 뒤다 — 테마다 도면 전체를 뒤지지 않는다.
+      let box = layer.nextElementSibling
+      if (!box || !box.classList.contains('sle-watches')) {
         box = el('g', { class: 'sle-watches', 'aria-hidden': 'true' })
         layer.after(box)
       }
