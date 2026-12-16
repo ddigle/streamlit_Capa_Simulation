@@ -297,6 +297,32 @@ def test_the_gap_tab_guide_says_how_the_process_is_released() -> None:
     assert "판의 `전체 합계` 로 풉니다" in " ".join(told.split())
 
 
+@pytest.mark.parametrize(
+    ("screen", "told", "now"),
+    [
+        ("reference_data", "새로고침에는 남습니다", "· 새로고침을 하면 사라집니다"),
+        (
+            "home",
+            "적용 전 편집, 저장하지 않은 설비 편집은 이어지고",
+            "새 세션이라 저장 · 적용하지 않은",
+        ),
+        (
+            "available_equipment_status",
+            "탭·화면을 옮겨도 남지만 새로고침하면 사라집니다",
+            "탭을 옮기면 사라집니다",
+        ),
+        ("available_equipment_status", "화면 탭을 닫을 때 묻습니다", "화면 탭을 옮길 때 묻습니다"),
+    ],
+)
+def test_guides_say_what_a_refresh_keeps(screen: str, told: str, now: str) -> None:
+    """새 화면은 화면을 살려 두고 편집본을 서버가 탭마다 들어, 탭 · 화면을 옮기거나 새로고침한 뒤
+    남는 편집이 지금 앱과 다르다 — 새 화면 판만 그렇게 적고 지금 앱 원문은 그대로다."""
+    source = " ".join(_source(screen).split())
+    shown = " ".join(react_guide(screen, _source(screen)).split())
+    assert told in shown and told not in source
+    assert now in source and now not in shown
+
+
 def test_new_screen_guides_keep_no_renamed_old_name() -> None:
     """새 화면에서 낱말 표대로 바꾼 단추 이름(`react_words.RENAMED` — 2026-12-13 보드 D0-WHEN
     W-WORDS 나, 낱말마다 한 덩이)은 새 화면 판 Guide 모두에서 옛 이름이 남지 않는다(UI-CON-02 —
