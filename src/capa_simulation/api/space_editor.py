@@ -85,6 +85,7 @@ _LAZY_MODULES: Final = (
     "capa_simulation.api.manual_values",
     "capa_simulation.api.pair_move",
     "capa_simulation.api.pending_view",
+    "capa_simulation.api.react_words",
     "capa_simulation.api.shell_status",
     "capa_simulation.api.shortening_view",
     "capa_simulation.api.space_draft",
