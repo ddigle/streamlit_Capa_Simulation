@@ -385,3 +385,20 @@ def test_the_real_registry_runs_against_this_repository(capsys: pytest.CaptureFi
     registry = picker.load_registry(PROJECT_ROOT / picker.REGISTRY)
     pending = any(item["audit"]["state"] == picker.PENDING for item in registry["items"])
     assert head.startswith("이번 확인 줄 ") and ("보드 대기 " in head) == pending
+
+
+def test_every_question_the_real_registry_loads_has_a_line_that_answers_it() -> None:
+    """저장소 등록부 · TODO 그대로 — 실리는 물음마다 답할 줄이 있다. 줄이 아직 없는 물음(`new:` 키
+    뿐)을 고르면 런북이 손으로 빼 답이 한 판씩 밀린다 — 줄부터 짓고 키를 바꾼다. 7-8 첫 줄의 칸 ·
+    줄로 답하는 물음은 묶음 `counts` 단계를 부른다."""
+    registry = picker.load_registry(PROJECT_ROOT / picker.REGISTRY)
+    changes = picker.Changes("앞", "뒤", (), {}, frozenset())
+    todo = (PROJECT_ROOT / picker.TODO).read_text(encoding="utf-8")
+
+    asked = picker.select(registry, changes, todo).ask
+
+    assert asked
+    for item in asked:
+        assert any(not key.startswith("new:") for key in item["keys"]), item["id"]
+        if any(key.startswith(("count:", "line:")) for key in item["keys"]):
+            assert "counts" in picker.bundle_steps([item])[0], item["id"]
