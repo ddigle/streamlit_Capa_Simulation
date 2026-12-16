@@ -122,7 +122,7 @@ export function HistoryPanel() {
   const history = useHistory(true, 0)
   const table = block<TableBlock>(history.data?.blocks, 'history')
   if (history.isError) return <Place kind="error">{errorText(history.error)}</Place>
-  if (!table) return <LoadingLine />
+  if (!table) return history.isLoading ? <LoadingLine /> : null
   return <DataTable screen={SCREEN} name="official_history" table={asTable(table)} label="공식 이력" />
 }
 
@@ -135,7 +135,7 @@ export function ArchivePanel(props: { view: ScenarioView; refresh: () => void })
   const [failure, setFailure] = useState<string | null>(null)
   const data = archived.data
   if (archived.isError) return <Place kind="error">{errorText(archived.error)}</Place>
-  if (!data) return <LoadingLine />
+  if (!data) return archived.isLoading ? <LoadingLine /> : null
   if (!data.items.length) return <Caption>{texts.archived_empty}</Caption>
   const current = data.items.find((item) => item.id === data.chosen) ?? data.items[0]
   if (!current) return null

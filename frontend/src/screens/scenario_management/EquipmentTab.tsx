@@ -155,7 +155,7 @@ export function EquipmentTab(props: { active: boolean }) {
   }, [data, props.active])
 
   if (view.isError) return <Place kind="error">{errorText(view.error)}</Place>
-  if (!data) return <LoadingLine />
+  if (!data) return view.isLoading ? <LoadingLine /> : null
   if (data.empty) return <Caption>{data.empty}</Caption>
   const scenarios = data.blocks[`${VIEW}/scenarios`] as TableBlock | undefined
   const revisions = data.blocks[`${VIEW}/revisions`] as TableBlock | undefined

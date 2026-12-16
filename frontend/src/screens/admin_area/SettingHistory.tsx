@@ -53,7 +53,7 @@ export function SettingHistoryPane(props: { enabled: boolean; onOpen: (target: s
   const history = query.data?.blocks[SETTING_HISTORY_BLOCK]
   const [pick, setPick] = useScreenValue(SCREEN, 'setting_history.pick', ALL)
   if (query.isError) return <p className="adm-caption">설정 판 이력을 읽지 못했습니다</p>
-  if (!history) return <LoadingLine />
+  if (!history) return query.isLoading ? <LoadingLine /> : null
   const options = [ALL, ...history.settings]
   const chosen = options.includes(pick) ? pick : ALL
   const shown = filtered(history, chosen)
