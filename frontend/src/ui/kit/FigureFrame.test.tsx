@@ -1,20 +1,24 @@
-// Purpose: 시험 — 공용 그림 틀(규격 K4): 제목을 주면 상자 · 제목 줄(ⓘ · 곁글 · 범례 · 오른쪽 끝 도구)이 서고 주지 않으면 그림만 선다, 엔진은 준 덩이가 정하고, 그림이 없을 때 설 한 줄과 그림 밑 한 줄이 번갈아 선다. 월 시트 틀: 라벨 칸 · 월 칸 격자 · 공용 막대 · 붙는 머리 줄 · 지금 보는 달 표지.
+// Purpose: 시험 — 공용 그림 틀(규격 K4): 제목을 주면 상자 · 제목 줄(ⓘ · 곁글 · 범례 · 오른쪽 끝 도구)이 서고 주지 않으면 그림만 선다, 엔진은 준 덩이가 정하고, 받은 자리 · 상태(slot · phase)는 두 그림 그릇에 그대로 닿고, 그림이 없을 때 설 한 줄과 그림 밑 한 줄이 번갈아 선다. 월 시트 틀: 라벨 칸 · 월 칸 격자 · 공용 막대 · 붙는 머리 줄 · 지금 보는 달 표지.
 import { cleanup, render } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { FigurePayload } from '../../charts/index.ts'
+import type { FigurePayload, FigureSlot, SlotPhase } from '../../charts/index.ts'
 import type { VegaPayload } from '../../charts/vegaTypes.ts'
 import { FigureFrame } from './FigureFrame.tsx'
 import { MonthSheetFrame, SelectedMonth } from './MonthSheetFrame.tsx'
 import { followStrip, SheetHead } from './SheetHead.tsx'
 
+/** 그림 그릇이 받은 자리 · 상태를 그대로 적는다 — 자리는 덩이 통째로 견준다. */
+type Held = { slot?: FigureSlot | null; phase?: SlotPhase }
+const held = (props: Held) => ({ 'data-slot': props.slot ? JSON.stringify(props.slot) : undefined, 'data-phase': props.phase })
+
 vi.mock('../../charts/PlotlyFigure.tsx', () => ({
-  PlotlyFigure: (props: { figure: unknown; label: string; problem?: string | null; stale?: boolean }) => (
-    <figure aria-label={props.label} data-engine="plotly" data-drawn={Boolean(props.figure)} data-stale={props.stale} data-problem={props.problem ?? undefined} />
+  PlotlyFigure: (props: Held & { figure: unknown; label: string; problem?: string | null; stale?: boolean }) => (
+    <figure aria-label={props.label} data-engine="plotly" data-drawn={Boolean(props.figure)} data-stale={props.stale} data-problem={props.problem ?? undefined} {...held(props)} />
   ),
 }))
 vi.mock('../../charts/VegaFigure.tsx', () => ({
-  VegaFigure: (props: { payload: unknown; label: string }) => <figure aria-label={props.label} data-engine="vega" data-drawn={Boolean(props.payload)} />,
+  VegaFigure: (props: Held & { payload: unknown; label: string }) => <figure aria-label={props.label} data-engine="vega" data-drawn={Boolean(props.payload)} {...held(props)} />,
 }))
 
 afterEach(cleanup)
@@ -44,6 +48,19 @@ describe('공용 그림 틀', () => {
     expect(view.container.querySelector('figure')?.dataset).toMatchObject({ engine: 'vega', drawn: 'true' })
     view.rerender(<FigureFrame vega={null} label="DEMO" />)
     expect(view.container.querySelector('figure')?.dataset).toMatchObject({ engine: 'vega', drawn: 'false' })
+  })
+
+  it('그림이 오기 전 · 빈 답 · 못 받음 동안 같은 높이로 설 자리(slot)와 그 상태(phase)를 두 그림 그릇에 그대로 넘긴다 — 주차별 그림(views-25)', () => {
+    const slot: FigureSlot = { height: 340, empty: 'DEMO 기록이 없습니다.', code: 'DEMO-01', mark: '데이터 Error', next: 'Alarm 확인 필요' }
+    const phases: SlotPhase[] = ['loading', 'empty', 'error']
+    const view = render(<FigureFrame figure={null} slot={slot} label="DEMO" />)
+    expect(view.container.querySelector('figure')?.dataset).toMatchObject({ engine: 'plotly', slot: JSON.stringify(slot) })
+    for (const phase of phases) {
+      view.rerender(<FigureFrame figure={null} slot={slot} phase={phase} label="DEMO" />)
+      expect(view.container.querySelector('figure')?.dataset).toMatchObject({ engine: 'plotly', slot: JSON.stringify(slot), phase })
+      view.rerender(<FigureFrame vega={null} slot={slot} phase={phase} label="DEMO" />)
+      expect(view.container.querySelector('figure')?.dataset).toMatchObject({ engine: 'vega', slot: JSON.stringify(slot), phase })
+    }
   })
 
   it('그림이 없으면 대신 설 한 줄만, 있으면 그림과 그림 밑 한 줄 — 앞 그림을 남긴 동안은 문제 글이 그림 그릇에 얹힌다', () => {

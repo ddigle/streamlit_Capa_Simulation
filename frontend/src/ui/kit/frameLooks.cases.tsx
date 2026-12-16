@@ -1,10 +1,11 @@
-// Purpose: 시험 견본 — KPI 칸 · 달 · 주차 표 · 월 시트 틀이 화면마다 서는 꼴(합성 DEMO 값)을 이름마다 하나씩 그린다. frameLooks.test.tsx 가 그려 낸 글을 옮기기 전 표(frameLooks.table.ts)와 견준다.
+// Purpose: 시험 견본 — KPI 칸 · 달 · 주차 표 · 월 시트 틀 · 그림 틀 옛 겉 상자(cs · plan)가 화면마다 서는 꼴(합성 DEMO 값)을 이름마다 하나씩 그린다. frameLooks.test.tsx 가 그려 낸 글을 옮기기 전 표(frameLooks.table.ts)와 견준다.
 import type { ReactElement } from 'react'
 import type { FigurePayload } from '../../charts/index.ts'
 import { GapMain } from '../../screens/available_equipment_status/Gap.tsx'
 import { GAP_EMPTY, type ViewData } from '../../screens/available_equipment_status/api.ts'
 import { MonthTable, type MonthTableBlock } from '../../screens/calculation_result/MonthTable.tsx'
 import { SheetCanvas } from '../../screens/constraint_simulation/index.tsx'
+import { Help as CsHelp } from '../../screens/constraint_simulation/widgets.tsx'
 import { HomeBoard } from '../../screens/home/HomeBoard.tsx'
 import type { BoardLayout } from '../../screens/home/types.ts'
 import { SplitTable, type Layout } from '../../screens/load_conversion/ConversionTab.tsx'
@@ -13,9 +14,11 @@ import { Canvas } from '../../screens/process_capa_detail/Canvas.tsx'
 import { ProgressSummaryView, type ProgressSummary } from '../../screens/required_shortening/progress.tsx'
 import type { WeekTable as WeekTablePayload } from '../../screens/standard_target_capa/api.ts'
 import { WeekTable } from '../../screens/standard_target_capa/WeekTable.tsx'
+import { Icon } from '../Icon.tsx'
 import { Metric as LikeMetric } from '../stlike/stlike.tsx'
 import { Help } from '../Tip.tsx'
 import { ValueBand } from '../ValueBand.tsx'
+import { FigureFrame } from './FigureFrame.tsx'
 import { KpiCard, type KpiData } from './KpiCard.tsx'
 
 const none = () => undefined
@@ -192,5 +195,25 @@ export const CASES: Record<string, () => ReactElement> = {
   '월 시트 Static 대비 일정': () => <GapMain data={GAP_DATA} picks={{ ...GAP_EMPTY, result: '분류별 내역' }} setPicks={none} loading={false} search="?x=1" />,
   '월 시트 HOME': () => (
     <HomeBoard layout={BOARD} sections={SECTIONS} monthLabels={['26.11', '26.12', '26년']} leadingPast={0} figures={{ lobLabels: FIGURE, lobMonths: FIGURE, planMonths: FIGURE }} toggles={{}} sheet={null} planEmpty={{ items: ['DEMO 빈 줄'], top: 40, height: 30 }} />
+  ),
+  '그림 틀 cs 그래프 상자 — 제목 · ⓘ · 줄이지 않는 폭': () => (
+    <FigureFrame look="cs" name="constraint_sim_chart_card" title="DEMO 확보율 추이" help={<CsHelp text="DEMO 도움말" />} figure={FIGURE} label="DEMO 확보율 추이" minWidth={720} onPress={none} />
+  ),
+  '그림 틀 plan 표 상자 — 제목 · 곁글 · ⓘ · 도구 · 안 내용': () => (
+    <FigureFrame
+      look="plan"
+      name="conversion_table_box"
+      title="DEMO 환산 수량"
+      note="DEMO 단위 · 기준"
+      help={<Help text="DEMO 도움말" label="DEMO 단위 · 기준 도움말" />}
+      tools={
+        <a className="capa-button" href="?x=1" download="DEMO.csv" data-key="download_conversion_csv">
+          <Icon name="download" />
+          CSV
+        </a>
+      }
+    >
+      <p className="capa-st-caption">DEMO 값이 없습니다.</p>
+    </FigureFrame>
   ),
 }

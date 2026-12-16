@@ -1,4 +1,4 @@
-// Purpose: 공용 KPI 칸 · 달 · 주차 표 · 월 시트 틀로 옮긴 자리(옛 겉 look)가 옮기기 전 코드로 뜬 글과 한 글자도 다르지 않은지 — 칸 글 · 클래스 · 표지 · 잰 값 · 차례를 이름마다 견준다.
+// Purpose: 공용 KPI 칸 · 달 · 주차 표 · 월 시트 틀 · 그림 틀로 옮긴 자리(옛 겉 look)가 옮기기 전 코드로 뜬 글과 한 글자도 다르지 않은지 — 칸 글 · 클래스 · 표지 · 잰 값 · 차례를 이름마다 견준다.
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { appStore } from '../../state/app.ts'
