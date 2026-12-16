@@ -346,7 +346,7 @@ def print_note_text(floor: FloorKey, payload: Mapping[str, Any]) -> str | None:
         )
         return (
             f"{where} · 최소 글자로 들어가지 않은 설비명 {hidden}개를 빼고 찍었습니다{size} — "
-            "큰 용지 · 작은 최소 글자 · 「고른 곳」 으로 다시 찍습니다"
+            "더 많은 장수 · 큰 용지 · 작은 최소 글자 · 「고른 곳」 으로 다시 찍습니다"
         )
     return None
 

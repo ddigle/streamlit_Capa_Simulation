@@ -8986,10 +8986,10 @@ export default function (component) {
   }
 
   // ---------------------------------------------------------------- 레이아웃 인쇄(층 보기 도구 줄 「레이아웃 인쇄」 — 2026-12-01 요청)
-  // 단추를 누르면 작은 설정 판(용지 · 최소 글자 · 여백 · 범위 — 설명 글 없이 풍선만)이 뜨고, 「인쇄」 를 누르면 이 층 도면만 종이
+  // 단추를 누르면 작은 설정 판(용지 · 장수 · 최소 글자 · 여백 · 범위 — 설명 글 없이 풍선만)이 뜨고, 「인쇄」 를 누르면 이 층 도면만 종이
   // 크기로 다시 그린 인쇄 전용 문서(숨은 iframe — 그 문서만의 `@page` 용지 · 여백 0, 앱 전역 인쇄 여백과 부딪히지 않는다)를 브라우저
   // 인쇄 창으로 보낸다. 화면을 찍지 않는다 — 이름(설비명 · 기둥 · 영역 · 요소 이름표)은 도면 재료(`S.items`)에서 다시 쓰고, 모듈로
-  // 나뉜 설비는 Main 설비 하나로 모으며, 1칸 mm · 이름 꼴 · 쪽 나누기 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 ·
+  // 나뉜 설비는 Main 설비 하나로 모으며, 고른 장수로 나누기 · 1칸 mm · 이름 꼴 · 기둥 비키기는 순수 셈(`print_fit.js`)이 한다. 상자 · 테 ·
   // 요소 모양은 지금 화면 SVG 를 떠서 쓰되(그리기를 두 벌 두지 않는다) 화면 전용 꾸밈과 글자를 걷고, 색은 파이썬이 실은 밝은
   // 팔레트(`data.print`)로 바꾼다 — 어두운 테마여도 늘 밝다. 서식은 편집기 서식(그림자 뿌리의 것)을 그대로 옮긴다. 판 열림은 보기
   // 상태라 보내지 않고, 고른 값은 이 브라우저에만 기억한다(`PRINT_STORE_KEY`). 빠진 설비명 · 인쇄 실패는 `printNote` 를 한 번 보내
@@ -8999,6 +8999,8 @@ export default function (component) {
   const printToggle = q('.sle-print-toggle')
   const printPanel = q('.sle-print')
   const printGo = q('.sle-print-go')
+  const printMinInput = q('.sle-print-minpt')
+  const printMiss = q('.sle-print-miss')
   const printOpen = () => !printPanel.hidden
   if (!S.printChoice) {
     let stored = null
@@ -9305,7 +9307,7 @@ export default function (component) {
       labels.append(text)
     }
     // 그 밖 요소 이름표.
-    for (const caption of printCaptions(plan.view, plan.mpu, plan.minPt, em)) {
+    for (const caption of printCaptions(plan.view, plan.mpu, plan.markMinPt, em)) {
       const text = el('text', { class: 'sle-mark-text', x: caption.x, y: caption.y, 'font-size': caption.size, 'text-anchor': caption.anchor, 'dominant-baseline': 'central' })
       if (caption.ink) text.style.fill = caption.ink
       text.textContent = caption.text
@@ -9406,37 +9408,40 @@ export default function (component) {
     frame.srcdoc = doc
     host.append(frame)
   }
-  // 설정 판 — 칸마다 고를 단추(용지 단추에는 그 용지로 찍을 쪽 수가 값으로 붙는다 — 고르지 않은 용지는 고르면 돌아갈 그 용지의
-  // 최소 글자로 센다). 용지를 고르면 최소 글자가 그 용지 값(`printPaperMinPt`)으로 돌아간다. 고른 호기가 없으면 「고른 곳」 은 잠근다.
+  // 설정 판 — 칸마다 고를 단추와 「최소 글자」 숫자 칸. 고른 호기가 없으면 「고른 곳」 은 잠근다.
   const PRINT_FIELDS = [
     ['paper', PRINT_SETTINGS.papers.map((paper) => paper.id)],
-    ['minPt', PRINT_SETTINGS.minPts],
+    ['pages', PRINT_SETTINGS.pageCounts],
     ['margin', PRINT_SETTINGS.margins],
     ['scope', PRINT_SETTINGS.scopes],
   ]
-  const printValueWord = (field, value, pages) => {
-    if (field === 'paper') return pages ? `${value} · ${pages}장` : String(value)
-    if (field === 'minPt') return `${value}pt`
+  const printValueWord = (field, value) => {
+    if (field === 'paper') return String(value)
+    if (field === 'pages') return `${value}장`
     if (field === 'margin') return value ? `${value}mm` : '표기 자리만'
     return value === 'pick' ? '고른 곳' : '층 전체'
+  }
+  // 「최소 글자」 칸 — 비면 안내 글이 지금 고른 값에서 종이에 설 가장 작은 설비명 글자(「자동 5.5」)이고, 들지 않아 빠질 설비명이 있으면
+  // 칸 곁에 그 수를 값으로 보인다. 단추를 다시 세우지 않는다(값을 적다가 단추를 누를 때 그 단추가 바뀌면 누름이 사라진다).
+  const showPrintPt = () => { printMinInput.value = S.printChoice.minPt === null ? '' : String(S.printChoice.minPt) }
+  function syncPrintPt() {
+    let plan = null
+    try {
+      plan = printPlanFor(S.printChoice, printMaterial(), printEm())
+    } catch (error) {
+      plan = null
+    }
+    if (!isFocused(printMinInput)) showPrintPt()
+    printMinInput.placeholder = plan && plan.leastPt ? `자동 ${plan.leastPt}` : '자동'
+    const left = plan ? plan.hidden.length : 0
+    printMiss.hidden = !left
+    printMiss.textContent = left ? `이름 빠짐 ${left}` : ''
   }
   function syncPrint() {
     if (!printOpen()) return
     const choice = S.printChoice
     const picked = expanded(selectedItems()).length > 0
     if (choice.scope === 'pick' && !picked) choice.scope = 'floor'
-    let material = null
-    let em = null
-    const pagesOf = (paper) => {
-      try {
-        material = material || printMaterial()
-        em = em || printEm()
-        const plan = printPlanFor(paper === choice.paper ? choice : { ...choice, paper, minPt: printPaperMinPt(paper) }, material, em)
-        return plan ? plan.pages.length : 0
-      } catch (error) {
-        return 0
-      }
-    }
     for (const [field, values] of PRINT_FIELDS) {
       const box = printPanel.querySelector(`[data-field="${field}"]`)
       const buttons = values.map((value) => {
@@ -9447,10 +9452,10 @@ export default function (component) {
         button.type = 'button'
         button.setAttribute('role', 'radio')
         button.setAttribute('aria-checked', String(choice[field] === value))
-        button.textContent = printValueWord(field, value, field === 'paper' ? pagesOf(value) : 0)
+        button.textContent = printValueWord(field, value)
         button.dataset.pick = `${field}|${value}`
         button.onclick = () => {
-          S.printChoice = printChoice({ ...S.printChoice, [field]: value, ...(field === 'paper' ? { minPt: printPaperMinPt(value) } : {}) })
+          S.printChoice = printChoice({ ...S.printChoice, [field]: value })
           rememberPrint()
           // 단추를 다시 세우므로 누른 단추에 초점을 돌려준다(키보드로 고르는 차례가 끊기지 않게).
           S.printFocus = button.dataset.pick
@@ -9468,9 +9473,21 @@ export default function (component) {
       S.printFocus = null
       if (again) again.focus({ preventScroll: true })
     }
+    syncPrintPt()
     lockWith(printGo, PRINT ? '' : '인쇄 재료 없음')
   }
   S.printSync = syncPrint
+  printMinInput.min = String(PRINT_SETTINGS.minPtRange[0])
+  printMinInput.max = String(PRINT_SETTINGS.minPtRange[1])
+  // 칸 범위 밖 값은 끝 값으로, 소수는 반올림해 적는다(`printMinPt`) — 초점이 남아 있어도 쓴 값을 바로 보인다.
+  printMinInput.onchange = () => {
+    S.printChoice = printChoice({ ...S.printChoice, minPt: printMinInput.value })
+    showPrintPt()
+    rememberPrint()
+    syncPrintPt()
+  }
+  // Enter 도 값을 정하고 초점은 칸에 남긴다 — 초점을 놓으면 판 밖으로 빠져 Esc 가 판에 닿지 않는다.
+  printMinInput.onkeydown = (event) => { if (event.key === 'Enter') printMinInput.onchange() }
   function placePrint() {
     printPanel.style.left = ''
     const frame = bodyBox.getBoundingClientRect()
