@@ -1,4 +1,4 @@
-# Purpose: 새 서버 커뮤니티(텃밭마을) 허브 — 메모리 마을 · 웹소켓 · 폴링 창구 · 끄개 · 셈.
+# Purpose: 새 서버 커뮤니티(텃밭마을) 허브 — 메모리 마을 · 웹소켓 · 폴링 · 저장 창구 · 끄개 · 셈.
 
 """커뮤니티 허브(새 서버만).
 
@@ -6,6 +6,8 @@
 (일꾼 1 · 한 프로세스 전제, `scripts/run_web_server.py`). 마을 셈은 동기 메서드이고 시계를 주입한다
 (`Hub(clock=…)`) — 시험이 틱(`Hub.tick`)을 손으로 민다. asyncio 는 웹소켓 처리기(연결마다 읽기 ·
 쓰기 작업 하나씩)와 틱 작업에만 있다. 틱 작업은 첫 웹소켓 연결 때 서고 열린 웹소켓이 없으면 멈춘다.
+게임 저장 하나만 마을 밖이다 — 사람마다의 판과 별명은 저장 허브(`community_store.Shelf` —
+`Hub.shelf`, 마을과 수명이 같다)가 쥐고 S3 에 올린다(S3 부르기는 스레드 풀).
 폴링 세션의 만료는 창구를 부를 때 · 틱 때 본다(틱이 없어도 선다).
 
 **경로**(`routes` — `host.build_host` 가 창구 묶음 `Mount(API_PREFIX)` 앞에 두고 창구 공통 머리
@@ -13,16 +15,63 @@
 않는다). 바깥 미들웨어(통합인증 문지기 · 쓰기 표지 · 신원 칸 · 계정 바뀜 409)는 그대로 지난다.
 
 - `GET …/status` → `{enabled, online, full, instance}`.
-- `POST …/join` `{name, key?, via, fellback}` → `{session, instance, me, v, peers}`.
+- `POST …/join` `{name, key?, via, fellback, caps?, turn?}` → `{session, instance, me, v, peers}`
+  (+ `caps` · `build` — 아래 기능 이름표).
 - `POST …/sync` `{session, since, patch?}` → `{instance, v, joined, updated, left}`.
 - `POST …/leave` `{session}` → `{}`(없는 세션도 성공).
-- `WS …/ws` — 첫 말 `join`(5초), 그 뒤 `p`(presence 고침) · `ping`. 허브는 `welcome` ·
-  `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` · `moved`(뒤 4002)를 보낸다. 주소에 질의를
-  쓰지 않는다. 들어온 뒤 90초 동안 말이 없으면 1008, 틀 상한을 넘는 말은 1009 로 닫는다. 통합인증
-  켜짐에서 한 사람이 함께 쥐는 연결은 넷까지다(넘으면 받기 전에 닫음).
+- `POST …/open` `{turn?}` → `{store:true, turn, same, name, rev, now}`(`same` 이 거짓이면 + `made` ·
+  `save`) 또는 `{store:false}`. `POST …/save` `{turn, rev?, made?, save?, last?}` →
+  `{rev, held, now}` — 아래 저장(`now` 는 서버 시각, UTC 밀리초).
+- `WS …/ws` — 첫 말 `join`(5초 — 칸은 폴링 join 과 같다), 그 뒤 `p`(presence 고침) · `ping` ·
+  `x`(`k:"full"` — 아래 바뀐 칸의 전부 다시 청함, 그 밖의 `k` 는 버림). 허브는
+  `welcome`(폴링 join 답과 같은 칸) · `refuse`(뒤 4001) · `peers`(100ms 틱 묶음) · `pong` ·
+  `moved`(뒤 4002)를 보낸다. 주소에 질의를 쓰지 않는다. 들어온 뒤 90초 동안 말이 없으면 1008, 틀
+  상한을 넘는 말은 1009 로 닫는다. 통합인증 켜짐에서 한 사람이 함께 쥐는 연결은 넷까지다(넘으면
+  받기 전에 닫음).
+
+**기능 이름표.** 판 신호는 판 번호가 아니라 기능 이름(`CAPS` — 허브가 아는 것, 차례가 곧 목록
+차례)이다. 손님은 join 에 `caps`(그 화면이 아는 기능 이름 목록)를 싣는다. 목록을 낸 손님(이름표
+손님)은 welcome · join 답 끝에 `caps`(허브가 아는 것)와 `build`(허브가 아는 게임 파일 이름 —
+`host.build_host` 가 결과물 이름표 `.vite/manifest.json` 의 `village.html` 에서 한 번 읽어
+`use_build` 로 넘김, 없으면 `null`)를 더 받고, 그 손님에게 가는 Peer 에는 `sid` 뒤에 `cp`(그 사람이
+낸 이름표 가운데 허브가 아는 것 — 이름표 없는 사람은 빈 목록)가 붙는다. `caps` 칸이 없거나 목록이
+아니면 이름표 없는 손님(12-14 판 등)이다 — 그 손님에게 가는 join 답 · welcome · sync 답 · peers 는
+이름표 앞 판과 바이트까지 같다(`tests/fixtures/community/hub_unlabeled.json`). `cp` 는 presence
+밖이라 차례(`v`)를 올리지 않는다. 한 사람에게 가는 말이 그 기능을 쓰는데 받는 사람의 `cp` 에 그
+기능이 없으면 그 말은 까닭 `old` 로 답한다(`_Session.knows` — 그런 말은 아직 없다).
+
+**바뀐 칸.** 고침(`updated`)의 꼴은 받는 손님마다 셋이다.
+
+- 이름표에 `delta` 를 낸 손님 — 원소가 `{peer, presence}` 이고 presence 는 `since`
+  (웹소켓은 그 소켓이 마지막으로 받은 차례, 폴링은 손님이 보낸 `since`) 뒤 바뀐 칸만이다.
+  지운 칸은 `null` 이다. `by` · `name` · `sid` · `cp` 는 한 세션 동안 바뀌지 않아 싣지 않는다.
+  새로 온 사람(`joined`)과 바닥 아래 `since` 는 전부(이름표 꼴)다. 세션마다 칸별로
+  바뀐 차례(`marks` — 지운 칸 포함)를 쥐고, 지운 칸 표지는 `GONE_KEEP` 개까지만 둔다 — 걷은
+  표지보다 옛 `since` 에는 그 사람을 전부(`joined`)로 낸다. 틱은 같은 `seen_v` 의 이런 소켓에
+  한 글을 함께 보낸다(받는 사람 제 것도 실린다 — 통로가 거른다). 폴링 답에는 제 것을 싣지
+  않는다. 손님이 모르는 사람의 바뀐 칸을 받으면 웹소켓은 `{t:"x", k:"full"}` 을 보내고(사람마다
+  `FULL_GAP_SECONDS` 에 한 번 — 넘는 청함은 버림), 허브는 그 소켓을 차례 0 부터 보게 해 다음
+  틱(마을이 조용해도)에 모두를 `joined` 로 낸다. 폴링은 `since` 0 이면 전부다. 떠남 기록
+  (`LEFT_KEEP_SECONDS`)이 걷힌 뒤의 전부는 그 사이 떠난 사람을 `left` 로 낼 수 없어, 말 · 답 끝에
+  `whole: true`(`joined` 가 전체 목록)를 붙인다 — 통로는 그 목록에 없는 사람을 떠난 것으로 걷는다.
+- 이름표 없는 손님 — presence 를 12-14 판 칸 열셋(`LEGACY_FIELDS` — 얼린 목록)만 넣은 차례
+  그대로 전부 싣는다. 열셋 밖 칸만 바뀐 사람은 고침으로 보내지 않는다(새 칸이 늘어도 옛 탭이
+  받는 양은 열셋 크기 그대로).
+- `delta` 를 내지 않은 이름표 손님 — 전부(모든 칸) + `cp`.
+
+**저장.** 통합인증이 켜져 있고 동기화 모드가 `managed` 인 서버에서만 선다. 서지 않는 서버(와 꼴
+밖의 loginid)는 `open` 에 `{store:false}` 로 답하고 손님은 브라우저에 저장한다. 켜짐인데 설정이
+어긋나면 `unread` 다 — 이미 옮긴 사람이 옛 브라우저 농장으로 떨어지지 않게. `open` 이 주는
+차례표(`turn`)를 쥔 창만 `save` 할 수 있고, 손님은 그 차례표를 join 에 싣는다. 이미 다른 창의 것이
+된 차례표는 `moved`, 허브가 모르는 차례표는 `reopen` 이다. 차례표를 싣지 않은 손님(12-14 판)은 그
+사람의 차례표를 쥔 세션이 살아 있는 동안 `moved` 이고, 그 밖에는 앞과 같이 들어온다. 아이디 겹침은
+이 프로세스의 표와 저장 허브의 이름 표(꺼져 있는 사람 포함)를 함께 본다. 두 창구는 본문을 읽기
+앞에 사람과 빈도를 본다(`save` 본문 상한 `MAX_SAVE_BODY`). 저장 규칙의 정본은 `community_store` 머리
+글이다.
 
 거절 봉투는 창구 꼴(`error` · `message`)이고 상태는 `name_invalid` 400 · `name_taken` 409 · `full`
-503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 이다.
+503 · `no_session` 410 · `moved` 409 · `off` 404 · `bad_request` 400 · `too_large` 413 · `reopen`
+410 · `unread` 503 · `broken` 409 · `rate_limited` 429 다.
 끄개(`community_enabled` — `CAPA_COMMUNITY=off` 면 끔, 부를 때마다 읽음)가 꺼지면 창구는 모두 404
 `off`, 웹소켓은 받기 전에 닫고 열린 것은 틱이 1008 로 닫는다.
 
@@ -36,10 +85,12 @@ http · 웹소켓 모두 처리기가 직접 — 신원 칸 미들웨어는 웹�
 앞서 받은 번호가 비어 있으면 그것, 아니면 가장 작은 빈 번호, 다 찼으면 -1 이다. 한 세션 동안은
 번호가 그대로다(-1 인 사람은 다시 들어올 때 빈 번호를 받는다). 한 사람 한 세션 — 같은 사람이 다시
 들어오면 앞 세션은 `moved`. 아이디는 프로세스 수명 동안 그 사람 몫으로 잡아 둔다. 고침 빈도 통 ·
-새 말 통도 사람에게 두어 다시 들어오기로 새로 차지 않는다.
+새 말 통도 사람에게 두어 다시 들어오기로 새로 차지 않는다. 켜짐의 사람 열쇠는 정규화한
+loginid 에서 셈해 대소문자만 다르게 와도 한 사람이다.
 
-**남기지 않는 것.** 채팅 · 이름 · 사람 열쇠는 로그 · 감사 · 통합인증 사건에 쓰지 않는다. 처리 못 한
-오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류 글은 손님 값을 품을 수 있다).
+**남기지 않는 것.** 채팅 · 이름 · 사람 열쇠 · 차례표 · 게임 판은 로그 · 감사 · 통합인증 사건에 쓰지
+않는다. 처리 못 한 오류는 종류 이름과 이 저장소 안 마지막 자리만 서버 로그에 적는다(오류 글은 손님
+값을 품을 수 있다).
 """
 
 from __future__ import annotations
@@ -62,7 +113,7 @@ from starlette.responses import Response
 from starlette.routing import BaseRoute, Route, WebSocketRoute
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from capa_simulation.api import identity_gate
+from capa_simulation.api import community_store, identity_gate
 from capa_simulation.api.community_rules import (
     NAME_RESERVED,
     Bucket,
@@ -76,12 +127,37 @@ from capa_simulation.api.community_rules import (
     patch_bucket,
     say_bucket,
 )
+from capa_simulation.api.community_store import (
+    BROKEN,
+    MAX_SAVE_BODY,
+    RATE_LIMITED,
+    REOPEN,
+    UNREAD,
+    Live,
+    Shelf,
+)
 from capa_simulation.auth import runtime
+from capa_simulation.auth.access import normalize_loginid
 from capa_simulation.auth.config import SsoConfig, SsoMode
 from capa_simulation.auth.gate import request_headers
 from capa_simulation.auth.web import origin_allowed
+from capa_simulation.io.village_saves import valid_ticket
 
 _LOGGER = logging.getLogger(__name__)
+
+# 기능 이름표(모듈 설명) — 허브가 아는 기능 이름. 기능을 짓는 단계가 그 이름을 더한다.
+CAPS: Final[tuple[str, ...]] = ("delta",)
+# 기능별 까닭 코드 — 받는 사람이 그 기능을 모름(`_Session.knows`).
+OLD: Final = "old"
+# 바뀐 칸(모듈 설명) — 기능 이름 · 이름표 없는 손님이 받는 presence 칸(12-14 판 게임의 열셋 — 얼린
+# 목록, 다시 늘리지 않는다) · 세션마다 쥐는 지운 칸 표지 수 · 전부 다시 청함과 그 사이(사람마다).
+DELTA: Final = "delta"
+LEGACY_FIELDS: Final = frozenset(
+    {"v", "sid", "lk", "sc", "x", "y", "d", "m", "fa", "ho", "sy", "em", "ac"}
+)
+GONE_KEEP: Final = 32
+FULL_ASK: Final = "full"
+FULL_GAP_SECONDS: Final = 10.0
 
 # 끄개 — 칸이 없으면 켬, 값이 `off`(앞뒤 공백 · 대소문자 무시)면 끔.
 COMMUNITY_SWITCH_ENV: Final = "CAPA_COMMUNITY"
@@ -93,9 +169,12 @@ STATUS_PATH: Final = f"{BASE_PATH}/status"
 JOIN_PATH: Final = f"{BASE_PATH}/join"
 SYNC_PATH: Final = f"{BASE_PATH}/sync"
 LEAVE_PATH: Final = f"{BASE_PATH}/leave"
+OPEN_PATH: Final = f"{BASE_PATH}/open"
+SAVE_PATH: Final = f"{BASE_PATH}/save"
 SOCKET_PATH: Final = f"{BASE_PATH}/ws"
-# 화면이 거듭 묻는 경로 — 「화면 응답」 부하 표본 밖(`start_check_view.UNTIMED_PATHS`).
-POLLED_PATHS: Final = frozenset({STATUS_PATH, SYNC_PATH})
+# 화면이 거듭 묻는 경로 — 「화면 응답」 부하 표본 밖(`start_check_view.UNTIMED_PATHS`). 저장 둘은
+# 잦고(`save`) S3 를 기다려(`open`) 업무 화면의 값을 흐린다.
+POLLED_PATHS: Final = frozenset({STATUS_PATH, SYNC_PATH, OPEN_PATH, SAVE_PATH})
 
 # 세션 상한(웹소켓 + 폴링, 넘으면 `full`) — 모두가 10Hz 로 움직이는 최악에서도 같은
 # 프로세스의 업무 창구 응답이 눈에 띄게 늘지 않는 선.
@@ -161,6 +240,10 @@ MESSAGES: Final[Mapping[str, str]] = {
     CROSS_ORIGIN: "이 앱 화면에서 보낸 요청이 아니라 받지 않았어요",
     LOGIN_REQUIRED: "다시 로그인해야 합니다",
     UNAVAILABLE: "통합인증 설정이 끝나지 않았어요",
+    REOPEN: "저장을 다시 열어 주세요",
+    UNREAD: "저장된 판을 아직 읽지 못했어요",
+    BROKEN: "저장된 판의 꼴이 맞지 않아요",
+    RATE_LIMITED: "요청이 너무 잦아요",
     FAILED: "커뮤니티 창구가 처리하지 못했어요",
 }
 STATUSES: Final[Mapping[str, int]] = {
@@ -176,6 +259,10 @@ STATUSES: Final[Mapping[str, int]] = {
     CROSS_ORIGIN: 403,
     LOGIN_REQUIRED: 401,
     UNAVAILABLE: 503,
+    REOPEN: 410,
+    UNREAD: 503,
+    BROKEN: 409,
+    RATE_LIMITED: 429,
     FAILED: 500,
 }
 _PONG: Final = '{"t":"pong"}'
@@ -195,8 +282,52 @@ def _nothing() -> None:
     return None
 
 
+def _caps_of(raw: object) -> tuple[str, ...] | None:
+    """손님이 낸 이름표 — 목록이 아니면 이름표 없는 손님(None), 목록이면 허브가 아는 것만
+    허브 차례로."""
+    if not isinstance(raw, list):
+        return None
+    named = {item for item in raw if isinstance(item, str)}
+    return tuple(cap for cap in CAPS if cap in named)
+
+
+# 게임 파일 이름(판 표지 — 모듈 설명). 부를 때마다 읽는다.
+_BUILD: str | None = None
+
+
+def use_build(name: str | None) -> None:
+    """이름표 손님의 welcome · join 답에 실을 게임 파일 이름을 둔다(`host.build_host` 가 한 번)."""
+    global _BUILD
+    _BUILD = name
+
+
+def build_name() -> str | None:
+    """지금 둔 게임 파일 이름(없으면 None — 개발 · 결과물 이름표 없음)."""
+    return _BUILD
+
+
+_MISSING: Final = object()
+
+
+def _changed_keys(
+    before: Mapping[str, Any], after: Mapping[str, Any], patch: Mapping[str, Any]
+) -> list[str]:
+    """고침이 실제로 바꾼 칸(지운 칸 포함) — 고침에 든 칸만 본다. 값은 JSON 글로 견준다(1 과 true 를
+    가른다)."""
+    changed: list[str] = []
+    for key in patch:
+        old, new = before.get(key, _MISSING), after.get(key, _MISSING)
+        if old is _MISSING and new is _MISSING:
+            continue
+        if old is _MISSING or new is _MISSING or compact_json(old) != compact_json(new):
+            changed.append(key)
+    return changed
+
+
 def _person_key(kind: str, raw: str) -> str:
     """사람 열쇠 — 갈래(`id` · `dev`) + 해시(원값을 쥐지 않는다)."""
+    if kind == "id" and normalize_loginid(raw) is not None:
+        return community_store.person_key(raw)
     return f"{kind}:{hashlib.sha256(raw.encode('utf-8')).hexdigest()[:32]}"
 
 
@@ -244,6 +375,8 @@ class _Person:
     session: _Session | None = None
     patches: Bucket = field(default_factory=patch_bucket)
     say_tokens: Bucket = field(default_factory=say_bucket)
+    # 전부 다시 청함을 마지막으로 받은 때(모듈 설명 바뀐 칸).
+    full_at: float = float("-inf")
 
 
 @dataclass(eq=False)
@@ -257,22 +390,71 @@ class _Session:
     joined_v: int = 0
     changed_v: int = 0
     token: str | None = None
+    # 들어올 때 실은 저장 차례표(모듈 설명 저장) — 싣지 않은 손님은 None.
+    turn: str | None = None
     presence: dict[str, Any] = field(default_factory=dict)
     says: SayGate = field(default_factory=SayGate)
+    # 낸 이름표(허브가 아는 것만) — None 이면 이름표 없는 손님(모듈 설명 기능 이름표).
+    caps: tuple[str, ...] | None = None
     cached: str | None = None
+    cached_cp: str | None = None
+    # 칸마다 마지막으로 바뀐 차례(지운 칸 포함 — 바뀐 차례 순) · 걷은 지운 칸 표지의 가장 큰 차례 ·
+    # 열셋(`LEGACY_FIELDS`) 안 칸이 마지막으로 바뀐 차례.
+    marks: dict[str, int] = field(default_factory=dict)
+    cut_v: int = 0
+    legacy_v: int = 0
 
-    def peer_json(self) -> str:
+    def knows(self, cap: str) -> bool:
+        """이 세션 화면이 그 기능을 아는가 — 모르면 그 기능 말은 `OLD` 로 답한다."""
+        return self.caps is not None and cap in self.caps
+
+    def mark(self, keys: list[str], v: int) -> None:
+        """바뀐 칸을 그 차례로 찍고, 지운 칸 표지는 `GONE_KEEP` 개만 남긴다(오래된 것부터 걷음)."""
+        for key in keys:
+            self.marks.pop(key, None)
+            self.marks[key] = v
+            if key in LEGACY_FIELDS:
+                self.legacy_v = v
+        gone = [key for key in self.marks if key not in self.presence]
+        for key in gone[: max(0, len(gone) - GONE_KEEP)]:
+            self.cut_v = max(self.cut_v, self.marks.pop(key))
+
+    def whole_since(self, since: int) -> bool:
+        """since 뒤를 바뀐 칸만으로는 맞출 수 없나(걷은 지운 칸 표지) — 그러면 전부로 낸다."""
+        return since < self.cut_v
+
+    def legacy_since(self, since: int) -> bool:
+        """since 뒤 열셋 안 칸이 바뀌었나 — 이름표 없는 손님에게 고침을 보낼 까닭."""
+        return self.legacy_v > since
+
+    def delta_json(self, since: int) -> str:
+        """바뀐 칸 원소 — since 뒤 바뀐 칸만(지운 칸은 null)."""
+        changed = {key: self.presence.get(key) for key, v in self.marks.items() if v > since}
+        return f'{{"peer":"{self.peer}","presence":{compact_json(changed)}}}'
+
+    def peer_json(self, labeled: bool = False) -> str:
+        """Peer 글 — `labeled` 면 이름표 손님에게 가는 꼴(`sid` 뒤 `cp`)."""
+        if labeled:
+            if self.cached_cp is None:
+                self.cached_cp = compact_json(self._peer(list(self.caps or ())))
+            return self.cached_cp
         if self.cached is None:
-            self.cached = compact_json(
-                {
-                    "peer": self.peer,
-                    "by": self.person.by,
-                    "name": self.person.name,
-                    "sid": self.sid,
-                    "presence": self.presence,
-                }
-            )
+            self.cached = compact_json(self._peer(None))
         return self.cached
+
+    def _peer(self, cp: list[str] | None) -> dict[str, Any]:
+        peer: dict[str, Any] = {
+            "peer": self.peer,
+            "by": self.person.by,
+            "name": self.person.name,
+            "sid": self.sid,
+        }
+        if cp is not None:
+            peer["cp"] = cp
+            peer["presence"] = self.presence
+        else:
+            peer["presence"] = {k: v for k, v in self.presence.items() if k in LEGACY_FIELDS}
+        return peer
 
 
 @dataclass(frozen=True)
@@ -347,9 +529,10 @@ class _Tally:
 
 @dataclass
 class _Parts:
-    joined: list[tuple[_Session, str]]
-    updated: list[tuple[_Session, str]]
+    joined: list[_Session]
+    updated: list[_Session]
     left: list[_Left]
+    # 바닥 아래(또는 앞선) 차례라 `joined` 가 전체 목록이고 떠난 사람은 실리지 않았나
     reset: bool
 
 
@@ -379,6 +562,15 @@ class Hub:
         self._sockets: set[_Socket] = set()
         self._ticker: asyncio.Task[None] | None = None
         self.tally = _Tally()
+        self.shelf = Shelf(
+            clock=clock,
+            sleep=sleep,
+            wall=community_store.utc_now,
+            place=community_store.s3_place,
+            live=self.live_turn,
+            send_off=self.send_off,
+            autostep=autotick,
+        )
 
     def now(self) -> float:
         return self._clock()
@@ -403,6 +595,25 @@ class Hub:
                     self._names.pop(name_fold(person.name), None)
                 return
 
+    def live_turn(self, key: str) -> Live:
+        """그 사람의 지금 세션과 그것이 실은 차례표 — 끊긴 지 만료만큼 지난 폴링은 없는 것이다(틱이
+        돌지 않는 마을에서도)."""
+        person = self._persons.get(key)
+        session = person.session if person is not None else None
+        if session is None or self._expired(session, self.now()):
+            return Live(False, None)
+        return Live(True, session.turn)
+
+    def send_off(self, key: str) -> None:
+        """그 사람의 지금 세션을 `moved` 로 끝낸다."""
+        person = self._persons.get(key)
+        if person is not None and person.session is not None:
+            self._replace(person.session, self.now())
+
+    @staticmethod
+    def _expired(session: _Session, now: float) -> bool:
+        return session.kind == "poll" and now - session.seen > POLL_EXPIRY_SECONDS
+
     def _farm_for(self, person: _Person) -> int:
         """지금 세션이 쥐지 않은 농장 번호 — 앞서 받은 번호가 비었으면 그것, 아니면 가장 작은 것."""
         taken = {session.sid for session in self._sessions.values()}
@@ -411,15 +622,25 @@ class Hub:
         return next((number for number in range(FARM_SLOTS) if number not in taken), NO_FARM)
 
     def _join(
-        self, key: str, raw_name: object, kind: Literal["ws", "poll"], fellback: bool, now: float
+        self,
+        key: str,
+        raw_name: object,
+        kind: Literal["ws", "poll"],
+        fellback: bool,
+        now: float,
+        caps: tuple[str, ...] | None = None,
+        turn: object = None,
     ) -> _Session | _Refusal:
+        barred = self.shelf.may_join(key, turn)
+        if barred is not None:
+            return _Refusal(barred)
         checked = check_name(raw_name)
         if checked.name is None:
             reserved = checked.problem == NAME_RESERVED
             return _Refusal(NAME_INVALID, NAME_RESERVED if reserved else None)
         fold = name_fold(checked.name)
         holder = self._names.get(fold)
-        if holder is not None and holder != key:
+        if (holder is not None and holder != key) or self.shelf.name_taken(key, fold):
             return _Refusal(NAME_TAKEN)
         known = self._persons.get(key)
         live = known.session if known is not None else None
@@ -446,12 +667,16 @@ class Hub:
             seen=now,
             sid=sid,
             says=SayGate(bucket=person.say_tokens),
+            caps=caps,
         )
         self.v += 1
         session.joined_v = session.changed_v = self.v
         person.session = session
         self._sessions[session.peer] = session
         self.tally.peak = max(self.tally.peak, len(self._sessions))
+        if isinstance(turn, str):
+            session.turn = turn
+            self.shelf.joined(key, turn, checked.name)
         return session
 
     def _replace(self, old: _Session, now: float) -> None:
@@ -488,17 +713,19 @@ class Hub:
         if result.presence is None:
             self.tally.dropped += 1
             return
-        if not result.changed:
+        if not result.changed or not isinstance(patch, dict):
             return
+        before = session.presence
         session.presence = result.presence
-        session.cached = None
+        session.cached = session.cached_cp = None
         self.v += 1
         session.changed_v = self.v
+        session.mark(_changed_keys(before, result.presence, patch), self.v)
 
     def _sweep(self, now: float) -> None:
         """폴링 만료 · 첫 말 기다림 · 말 없는 웹소켓 · 옛 표지 걷기."""
         for session in list(self._sessions.values()):
-            if session.kind == "poll" and now - session.seen > POLL_EXPIRY_SECONDS:
+            if self._expired(session, now):
                 self._remove(session, now)
                 self.tally.expired += 1
         for sock in self._sockets:
@@ -518,33 +745,78 @@ class Hub:
     # ----------------------------------------------------------------- 차이
     def _parts(self, since: int) -> _Parts:
         if since < self._floor or since > self.v:
-            everyone = [(session, session.peer_json()) for session in self._sessions.values()]
-            return _Parts(everyone, [], [], True)
-        joined: list[tuple[_Session, str]] = []
-        updated: list[tuple[_Session, str]] = []
+            return _Parts(list(self._sessions.values()), [], [], True)
+        joined: list[_Session] = []
+        updated: list[_Session] = []
         for session in self._sessions.values():
             if session.joined_v > since:
-                joined.append((session, session.peer_json()))
+                joined.append(session)
             elif session.changed_v > since:
-                updated.append((session, session.peer_json()))
+                updated.append(session)
         left = [item for item in self._left if item.v > since]
         return _Parts(joined, updated, left, False)
 
     @staticmethod
-    def _lists(parts: _Parts, me: _Session | None) -> tuple[str, str, str]:
-        def keep(items: list[tuple[_Session, str]]) -> str:
-            return ",".join(text for session, text in items if session is not me)
+    def _lists(parts: _Parts, me: _Session, since: int) -> tuple[str, str, str]:
+        """바뀐 칸을 모르는 손님 몫 글 셋 — Peer 꼴은 이름표 손님인지로 가르고, 이름표 없는
+        손님은 열셋 안 칸이 바뀐 사람만 고침으로 받는다(떠남 글은 같다)."""
+        labeled = me.caps is not None
+        joined = ",".join(s.peer_json(labeled) for s in parts.joined if s is not me)
+        updated = ",".join(
+            s.peer_json(labeled)
+            for s in parts.updated
+            if s is not me and (labeled or s.legacy_since(since))
+        )
+        left = ",".join(item.text for item in parts.left if item.peer != me.peer)
+        return joined, updated, left
 
-        mine = me.peer if me is not None else None
-        left = ",".join(item.text for item in parts.left if item.peer != mine)
-        return keep(parts.joined), keep(parts.updated), left
+    @staticmethod
+    def _delta_lists(parts: _Parts, since: int, skip: _Session | None) -> tuple[str, str, str]:
+        """바뀐 칸 손님 몫 글 셋 — 새로 온 사람 · 걷은 표지보다 옛 since 는 전부(이름표 꼴),
+        그 밖은 since 뒤 바뀐 칸만. `skip` 이 None 이면 모두 싣는다(틱이 같은 seen_v 소켓에
+        함께 보낸다)."""
+        whole = [s for s in parts.joined if s is not skip]
+        changed: list[str] = []
+        for s in parts.updated:
+            if s is skip:
+                continue
+            if s.whole_since(since):
+                whole.append(s)
+            else:
+                changed.append(s.delta_json(since))
+        left = ",".join(item.text for item in parts.left if skip is None or item.peer != skip.peer)
+        return ",".join(s.peer_json(True) for s in whole), ",".join(changed), left
+
+    def _peers_say(self, lists: tuple[str, str, str], tail: str = "") -> str | None:
+        """틱 묶음 말 — 실을 것이 없으면 None."""
+        joined, updated, left = lists
+        if not (joined or updated or left):
+            return None
+        return (
+            f'{{"t":"peers","v":{self.v},"joined":[{joined}],'
+            f'"updated":[{updated}],"left":[{left}]{tail}}}'
+        )
+
+    @staticmethod
+    def _whole_tail(parts: _Parts) -> str:
+        """바뀐 칸 손님 몫 끝 칸 — `joined` 가 전체 목록일 때만 `whole`."""
+        return ',"whole":true' if parts.reset else ""
 
     def _others(self, me: _Session) -> str:
-        return ",".join(s.peer_json() for s in self._sessions.values() if s is not me)
+        labeled = me.caps is not None
+        return ",".join(s.peer_json(labeled) for s in self._sessions.values() if s is not me)
+
+    @staticmethod
+    def _hello_tail(me: _Session) -> str:
+        """welcome · join 답 끝 칸 — 이름표 손님만 `caps` · `build` 를 더 받는다."""
+        if me.caps is None:
+            return ""
+        return f',"caps":{compact_json(list(CAPS))},"build":{compact_json(build_name())}'
 
     # ----------------------------------------------------------------- 틱
     def tick(self) -> None:
-        """틱 한 번 — 만료를 걷고 웹소켓마다 바뀐 것을 한 말로 묶어 보낸다(없으면 안 보냄)."""
+        """틱 한 번 — 만료를 걷고 웹소켓마다 바뀐 것을 한 말로 묶어 보낸다(없으면 안 보냄). 바뀐 칸
+        소켓은 같은 seen_v 끼리 한 글을 함께 쓴다."""
         now = self.now()
         if not community_enabled():
             self._shut(CLOSE_POLICY)
@@ -553,20 +825,25 @@ class Hub:
         if self.v == self._tick_v:
             return
         cache: dict[int, _Parts] = {}
+        shared: dict[int, str | None] = {}
         for sock in list(self._sockets):
             me = sock.session
-            if me is None or not sock.open or sock.seen_v >= self.v:
+            since = sock.seen_v
+            if me is None or not sock.open or since >= self.v:
                 continue
-            parts = cache.get(sock.seen_v)
+            parts = cache.get(since)
             if parts is None:
-                parts = cache[sock.seen_v] = self._parts(sock.seen_v)
-            joined, updated, left = self._lists(parts, me)
+                parts = cache[since] = self._parts(since)
+            if me.knows(DELTA):
+                if since not in shared:
+                    lists = self._delta_lists(parts, since, None)
+                    shared[since] = self._peers_say(lists, self._whole_tail(parts))
+                say = shared[since]
+            else:
+                say = self._peers_say(self._lists(parts, me, since))
             sock.seen_v = self.v
-            if joined or updated or left:
-                sock.offer(
-                    f'{{"t":"peers","v":{self.v},"joined":[{joined}],'
-                    f'"updated":[{updated}],"left":[{left}]}}'
-                )
+            if say is not None:
+                sock.offer(say)
         self._tick_v = self.v
 
     def _shut(self, code: int) -> None:
@@ -640,8 +917,21 @@ class Hub:
             self._patch(session, message.get("patch"), now)
         elif kind == "ping":
             sock.offer(_PONG)
+        elif kind == "x" and message.get("k") == FULL_ASK:
+            self._ask_full(sock, session, now)
         else:
             self.tally.dropped += 1
+
+    def _ask_full(self, sock: _Socket, session: _Session, now: float) -> None:
+        """전부 다시 청함(모듈 설명 바뀐 칸) — 그 소켓을 차례 0 부터 보게 하고 다음 틱이 조용한
+        마을에서도 돌게 한다. 사람마다 `FULL_GAP_SECONDS` 에 한 번."""
+        person = session.person
+        if now - person.full_at < FULL_GAP_SECONDS:
+            self.tally.dropped += 1
+            return
+        person.full_at = now
+        sock.seen_v = 0
+        self._tick_v = -1
 
     def _refuse(self, sock: _Socket, refusal: _Refusal) -> None:
         say = {
@@ -662,15 +952,24 @@ class Hub:
         self._sweep(now)
         if not sock.open:
             return
-        result = self._join(key, message.get("name"), "ws", message.get("fellback") is True, now)
+        result = self._join(
+            key,
+            message.get("name"),
+            "ws",
+            message.get("fellback") is True,
+            now,
+            _caps_of(message.get("caps")),
+            message.get("turn"),
+        )
         if isinstance(result, _Refusal):
             self._refuse(sock, result)
             return
         sock.session = result
         sock.seen_v = self.v
+        me = result.peer_json(result.caps is not None)
         sock.offer(
-            f'{{"t":"welcome","instance":"{self.instance}","me":{result.peer_json()},'
-            f'"v":{self.v},"peers":[{self._others(result)}]}}'
+            f'{{"t":"welcome","instance":"{self.instance}","me":{me},'
+            f'"v":{self.v},"peers":[{self._others(result)}]{self._hello_tail(result)}}}'
         )
 
     def socket_closed(self, sock: _Socket, code: int | None) -> None:
@@ -704,15 +1003,24 @@ class Hub:
     def join_poll(self, key: str, body: Mapping[str, Any]) -> Reply:
         now = self.now()
         self._sweep(now)
-        result = self._join(key, body.get("name"), "poll", body.get("fellback") is True, now)
+        result = self._join(
+            key,
+            body.get("name"),
+            "poll",
+            body.get("fellback") is True,
+            now,
+            _caps_of(body.get("caps")),
+            body.get("turn"),
+        )
         if isinstance(result, _Refusal):
             return _no(result.code, result.message_key)
         token = secrets.token_urlsafe(24)
         result.token = token
         self._tokens[token] = result
+        me = result.peer_json(result.caps is not None)
         return _ok(
-            f'{{"session":"{token}","instance":"{self.instance}","me":{result.peer_json()},'
-            f'"v":{self.v},"peers":[{self._others(result)}]}}'
+            f'{{"session":"{token}","instance":"{self.instance}","me":{me},'
+            f'"v":{self.v},"peers":[{self._others(result)}]{self._hello_tail(result)}}}'
         )
 
     def _poll_session(self, key: str | None, token: object) -> _Session | _Refusal:
@@ -734,12 +1042,18 @@ class Hub:
         session.seen = now
         if body.get("patch") is not None:
             self._patch(session, body.get("patch"), now)
-        since = body.get("since")
-        parts = self._parts(since if isinstance(since, int) and not isinstance(since, bool) else -1)
-        joined, updated, left = self._lists(parts, session)
+        raw = body.get("since")
+        since = raw if isinstance(raw, int) and not isinstance(raw, bool) else -1
+        parts = self._parts(since)
+        tail = ""
+        if session.knows(DELTA):
+            joined, updated, left = self._delta_lists(parts, since, session)
+            tail = self._whole_tail(parts)
+        else:
+            joined, updated, left = self._lists(parts, session, since)
         return _ok(
             f'{{"instance":"{self.instance}","v":{self.v},"joined":[{joined}],'
-            f'"updated":[{updated}],"left":[{left}]}}'
+            f'"updated":[{updated}],"left":[{left}]{tail}}}'
         )
 
     def leave(self, key: str | None, body: Mapping[str, Any]) -> Reply:
@@ -779,6 +1093,7 @@ class Hub:
             "says_dropped": self.tally.says_dropped,
             "overflow": self.tally.overflow,
             "longest_ws_seconds": int(max([self.tally.longest, *living])),
+            "store": self.shelf.snapshot(),
         }
 
 
@@ -793,9 +1108,10 @@ def current() -> Hub:
 def reset(
     *, clock: Clock = time.monotonic, sleep: Sleep = asyncio.sleep, autotick: bool = True
 ) -> Hub:
-    """마을을 새로 세운다(시험 · 시계 주입)."""
+    """마을을 새로 세운다(시험 · 시계 주입) — 게임 파일 이름도 걷는다(`use_build`)."""
     global _HUB
     _HUB = Hub(clock=clock, sleep=sleep, autotick=autotick)
+    use_build(None)
     return _HUB
 
 
@@ -819,6 +1135,7 @@ def _same_origin(headers: Mapping[str, str], cfg: SsoConfig) -> bool:
 class _Who:
     key: str | None
     refusal: str | None = None
+    loginid: str | None = field(default=None, repr=False)
 
 
 def _who(scope: Scope, body: Mapping[str, Any] | None, *, write: bool) -> _Who:
@@ -828,7 +1145,7 @@ def _who(scope: Scope, body: Mapping[str, Any] | None, *, write: bool) -> _Who:
         identity = identity_gate.gate_identity(scope)
         if identity is None:
             return _Who(None, LOGIN_REQUIRED)
-        return _Who(_person_key("id", identity.loginid))
+        return _Who(_person_key("id", identity.loginid), loginid=identity.loginid)
     if cfg.mode is not SsoMode.OFF:
         return _Who(None, UNAVAILABLE)
     if write and not _same_origin(request_headers(scope), cfg):
@@ -855,16 +1172,16 @@ def _socket_person(scope: Scope) -> tuple[str | None, bool]:
 
 
 # --------------------------------------------------------------------------- 창구
-async def _read_body(request: Request) -> Mapping[str, Any] | str:
+async def _read_body(request: Request, limit: int = MAX_BODY_BYTES) -> Mapping[str, Any] | str:
     """본문 JSON 칸 — 꼴이 어긋나면 거절 코드."""
     declared = request.headers.get("content-length")
-    if declared is not None and declared.strip().isdigit() and int(declared) > MAX_BODY_BYTES:
+    if declared is not None and declared.strip().isdigit() and int(declared) > limit:
         return TOO_LARGE
     chunks: list[bytes] = []
     size = 0
     async for chunk in request.stream():
         size += len(chunk)
-        if size > MAX_BODY_BYTES:
+        if size > limit:
             return TOO_LARGE
         chunks.append(chunk)
     try:
@@ -917,6 +1234,42 @@ async def _sync_endpoint(request: Request) -> Reply:
 
 async def _leave_endpoint(request: Request) -> Reply:
     return await _post(request, "leave")
+
+
+async def _store(request: Request, kind: Literal["open", "save"]) -> Reply:
+    """저장 창구 둘(모듈 설명 저장) — 본문을 읽기 앞에 사람 · 켜짐 · 빈도를 먼저 본다."""
+    if request.method != "POST":
+        return _no(METHOD_REFUSED)
+    if not community_enabled():
+        return _no(OFF)
+    who = _who(request.scope, None, write=True)
+    if who.refusal is not None:
+        return _no(who.refusal)
+    shelf = current().shelf
+    if who.key is None or who.loginid is None or shelf.off_for(who.loginid):
+        return _ok('{"store":false}') if kind == "open" else _no(REOPEN)
+    barred = shelf.admit(who.key, kind)
+    if barred is not None:
+        return _no(barred)
+    body = await _read_body(request, MAX_SAVE_BODY if kind == "save" else MAX_BODY_BYTES)
+    if isinstance(body, str):
+        return _no(body)
+    if kind == "save":
+        saved = shelf.save(who.key, body)
+        return _no(saved) if isinstance(saved, str) else _ok(saved.json(shelf.server_now()))
+    turn = body.get("turn")
+    if turn is not None and not valid_ticket(turn):
+        return _no(BAD_REQUEST)
+    opened = await shelf.open(who.loginid, turn)
+    return _no(opened) if isinstance(opened, str) else _ok(opened.json(shelf.server_now()))
+
+
+async def _open_endpoint(request: Request) -> Reply:
+    return await _store(request, "open")
+
+
+async def _save_endpoint(request: Request) -> Reply:
+    return await _store(request, "save")
 
 
 class _Endpoint:
@@ -1021,11 +1374,13 @@ class _SocketEndpoint:
 
 
 def routes(wrap: Callable[[ASGIApp], ASGIApp]) -> list[BaseRoute]:
-    """커뮤니티 경로 다섯(http 넷 · 웹소켓 하나) — `wrap` 은 창구 공통 머리(`ApiHeaders`)."""
+    """커뮤니티 경로 일곱(http 여섯 · 웹소켓 하나) — `wrap` 은 창구 공통 머리(`ApiHeaders`)."""
     return [
         Route(STATUS_PATH, wrap(_Endpoint(_status))),
         Route(JOIN_PATH, wrap(_Endpoint(_join_endpoint))),
         Route(SYNC_PATH, wrap(_Endpoint(_sync_endpoint))),
         Route(LEAVE_PATH, wrap(_Endpoint(_leave_endpoint))),
+        Route(OPEN_PATH, wrap(_Endpoint(_open_endpoint))),
+        Route(SAVE_PATH, wrap(_Endpoint(_save_endpoint))),
         WebSocketRoute(SOCKET_PATH, wrap(_SocketEndpoint())),
     ]

@@ -1723,7 +1723,7 @@
   },
   {
    "id": "community-link",
-   "plain": "새 화면 사이드바 「커뮤니티」 로 들어가 게임 창 머리 띠의 연결 표지가 「실시간」 인지 「느린 연결」 인지(운영 앞단이 웹소켓을 넘기나)",
+   "plain": "새 화면 사이드바 「커뮤니티」 로 들어가 게임 창 머리 띠의 연결 표지가 「실시간」 인지 「느린 연결」 인지(운영 앞단이 웹소켓을 넘기나), 「저장 대기」 가 붙어 남는지(버킷에 저장되나)",
    "area": "상시",
    "source": "런북 7-48 · 7-0",
    "keys": [
@@ -1733,6 +1733,7 @@
    "when": {
     "paths": [
      "src/capa_simulation/api/community*.py",
+     "src/capa_simulation/io/village_saves.py",
      "frontend/src/screens/community/*",
      "frontend/village/*",
      "frontend/village.html"

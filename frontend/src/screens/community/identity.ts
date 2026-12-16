@@ -1,4 +1,5 @@
 // Purpose: 커뮤니티 저장 열쇠 — saveKey(통합인증 켜짐은 /me 신원, 꺼짐은 이 브라우저 기기 열쇠의 SHA-256 앞 16자)와 사람별 아이디 저장(tbm.name.v1:<saveKey>).
+// boxKey 는 서버 저장의 브라우저 사본 자리 — 앞뒤 공백을 떼고 소문자로 접은 loginid 의 지문이라(서버 파일 열쇠와 같은 접기) 대소문자가 다르게 온 날에도 같다.
 // saveKey 는 허브 id 와 무관하다(재시작 · 배포를 넘어 같은 사람의 농장 · 아이디가 남는다). 공용 PC 에서 앞사람 아이디가 뜨지 않게 사람별로 가른다.
 // 브라우저 저장소가 없거나 던지면 이 문서 메모리로 물러선다. 보안 맥락(https)이 아니라 crypto.subtle · randomUUID 가 없으면
 // 지문은 64비트 FNV-1a, 기기 열쇠는 getRandomValues 로 짓는다 — 한 배포 주소는 늘 같은 갈래라 같은 사람의 열쇠가 바뀌지 않는다.
@@ -83,13 +84,18 @@ export type Identity = {
   saveKey: string
   /** 허브에 실을 기기 열쇠 — 통합인증 켜짐(신원 있음)이면 null(허브가 문지기 신원을 쓴다). */
   deviceKey: string | null
+  /** 서버 저장의 브라우저 사본 자리(store.ts). 기기 열쇠로 들어가면 saveKey 와 같고 쓰지 않는다. */
+  boxKey: string
 }
 
 /** /me 로 저장 열쇠를 짓는다 — 켜짐 · 신원 있음은 loginid, 그 밖은 기기 열쇠. */
 export async function identityOf(me: Pick<Me, 'sso' | 'loginid'>, store: Store = browserStore()): Promise<Identity> {
-  if (me.sso === 'on' && me.loginid) return { saveKey: await saveKeyOf(me.loginid), deviceKey: null }
+  if (me.sso === 'on' && me.loginid) {
+    return { saveKey: await saveKeyOf(me.loginid), deviceKey: null, boxKey: await saveKeyOf(me.loginid.trim().toLowerCase()) }
+  }
   const key = deviceKey(store)
-  return { saveKey: await saveKeyOf(key), deviceKey: key }
+  const saveKey = await saveKeyOf(key)
+  return { saveKey, deviceKey: key, boxKey: saveKey }
 }
 
 /** 그 사람의 저장된 아이디(없으면 null). */

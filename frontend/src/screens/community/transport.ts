@@ -10,17 +10,29 @@
 // 경로에 200 안내 쪽 — X-Capa-Stage)은 꺼짐이 아니라 닿지 않음으로 읽어 늦춤 다시 붙기로 간다.
 // 창구 쓰기(POST)는 감싸지 않은 fetch 로 보낸다 — 1초마다 도는 sync 가 바깥 틀 쓰기 셈(변경 칩 다시 묻기) · 회차 표지 · 쓰기 문을 건드리지 않게
 // (api/writeWatch rawFetch). 머리는 바깥 틀 쓰기 머리 둘(탭 표지 · 처음 받은 계정)만 싣는다.
+// 기능 이름표: join 에 이 화면이 아는 기능 이름(caps)을 싣고, welcome · join 답의 허브 caps · build(게임 파일 이름)를 쥐어 features() 로 낸다 —
+// 기능은 둘 다 아는 것만 참, 옛 허브(caps 칸 없음)면 모두 거짓 · build null. 허브가 Peer 에 찍은 그 사람의 이름표 cp 는 Peer 에 그대로 싣는다.
+// 바뀐 칸: 허브와 함께 delta 를 알면 updated 원소는 바뀐 칸만 온다 — 쥔 Peer 에 합쳐(presence 의 null 은 그 칸 지움) 듣는 쪽(게임)에는 합친
+// 전체를 넘긴다. joined 는 전부라 갈아 끼운다. 제 바뀐 칸은 버리고, 모르는 사람의 바뀐 칸이면 전부를 다시 청한다(웹소켓 x full · 폴링 다음
+// sync since 0 — 10초에 한 번). delta 를 함께 모르면(옛 허브) updated 도 전부라 갈아 끼운다. 허브가 떠남 기록을 걷은 뒤의 전부에는 whole 표지가
+// 붙는다 — joined 가 전체 목록이니 거기 없는 사람은 그 사이 떠난 것으로 걷는다.
+// 서버 저장의 문(gate — store.ts): 이어 붙기(connect)가 새로 들어가기 바로 앞마다 문을 지나 차례표를 받고 join 에 싣는다 — 그 자리에서 폴링으로 물러서거나
+// 폴링 세션만 잃었을 때는 쥔 차례표로 들어가고, 허브가 모르면 reopen 거절 → 다시 붙기가 문을 지난다. 문이 없으면
+// (null — 브라우저 저장 서버) 위 계정 확인까지 앞과 같다. 들어가는 아이디는 서버 별명이 먼저이고, 폼에서 온 아이디(typed)만 들어가거나 거절될 때까지 그것을 이긴다.
 import { capaHeaders } from '../../api/client.ts'
 import { accountStopOf, noteAccountChanged, noteSignedOut, type AccountStopText } from '../../api/sessionBand.ts'
 import { rawFetch } from '../../api/writeWatch.ts'
 import { SESSION } from '../../text/gen/session.ts'
 import { COMMUNITY_API } from './status.ts'
+import type { Gate } from './store.ts'
 
 /** 연결 표지 — live 실시간 · slow 느린 연결(폴링) · retry 다시 붙는 중 · moved 다른 창에서 들어왔어요 · full 마을이 꽉 찼어요 · off 꺼짐. */
 export type Status = 'live' | 'slow' | 'retry' | 'moved' | 'full' | 'off'
 export type Presence = Record<string, unknown>
-/** 허브가 찍은 사람 한 명(loginid · 실명은 오지 않는다 — api/community.py). */
-export type Peer = { peer: string; by: string; name: string; sid: number; presence: Presence }
+/** 허브가 찍은 사람 한 명(loginid · 실명은 오지 않는다 — api/community.py). cp 는 허브가 이름표 손님에게만 싣는 그 사람의 기능 이름표. */
+export type Peer = { peer: string; by: string; name: string; sid: number; presence: Presence; cp?: string[] }
+/** 이 화면과 허브가 함께 아는 기능(둘 다 알아야 참)과 허브가 아는 게임 파일 이름(새 판 알림 — 개발 · 옛 허브는 null). */
+export type Features = { delta: boolean; dm: boolean; play: boolean; build: string | null }
 export type PeerDiff = { joined: Peer[]; updated: Peer[]; left: Peer[] }
 export type Refusal = { code: string; message: string | null }
 
@@ -66,7 +78,18 @@ export type TransportDeps = {
   onAccountChanged: (stop: AccountStopText) => void
   /** 허브가 꺼짐을 알렸다(바깥 틀이 상태를 다시 묻는다). */
   onOff: () => void
+  /** 이 화면이 아는 기능 이름표(join 에 싣는다 — 기본 CAPS). */
+  caps: readonly string[]
+  /** 새로 들어가기 앞의 문(머리 설명) — null 이면 문 없이. */
+  gate: () => Promise<Gate> | null
+  /** 다른 창이 들어와 닫히기 바로 앞(저장이 마지막 판을 보낸다). */
+  onMoved: () => void
 }
+
+/** 이 화면이 아는 기능 이름표 — 그 기능을 짓는 단계가 이름을 더한다(허브 api/community.py CAPS 와 같은 이름). */
+export const CAPS: readonly string[] = ['delta']
+/** 모르는 사람의 바뀐 칸을 받았을 때 전부를 다시 청하는 사이(허브도 사람마다 이 사이로 받는다). */
+export const FULL_GAP_MS = 10_000
 
 export const OPEN_TIMEOUT_MS = 5_000
 export const WELCOME_TIMEOUT_MS = 5_000
@@ -122,6 +145,33 @@ export function peerOf(value: unknown): Peer | null {
     name: typeof raw.name === 'string' ? raw.name : '',
     sid: typeof raw.sid === 'number' ? raw.sid : -1,
     presence: record(raw.presence) ?? {},
+    ...(Array.isArray(raw.cp) ? { cp: names(raw.cp) } : {}),
+  }
+}
+
+/** 글 목록만 — 그 밖의 원소는 버린다. */
+function names(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
+}
+
+/** 쥔 presence 에 바뀐 칸을 합친 새 물건 — 값 null 은 그 칸을 지운다(__proto__ 칸은 건너뛴다). */
+export function mergePresence(held: Presence, changed: Presence | null): Presence {
+  const next: Presence = { ...held }
+  for (const [key, value] of Object.entries(changed ?? {})) {
+    if (key === '__proto__') continue
+    if (value === null) delete next[key]
+    else next[key] = value
+  }
+  return next
+}
+
+/** 바뀐 칸 원소에 실려 온 사람 칸만(by · name · sid · cp — 허브는 한 세션 동안 바뀌지 않아 보통 싣지 않는다). */
+function namedOf(raw: Record<string, unknown>): Partial<Peer> {
+  return {
+    ...(typeof raw.by === 'string' ? { by: raw.by } : {}),
+    ...(typeof raw.name === 'string' ? { name: raw.name } : {}),
+    ...(typeof raw.sid === 'number' ? { sid: raw.sid } : {}),
+    ...(Array.isArray(raw.cp) ? { cp: names(raw.cp) } : {}),
   }
 }
 
@@ -138,11 +188,13 @@ function leftIds(value: unknown): string[] {
   })
 }
 
-type Answer =
+export type Answer =
   | { kind: 'ok'; data: Record<string, unknown> }
   | { kind: 'refused'; code: string; message: string | null }
   | { kind: 'ended' }
   | { kind: 'fail' }
+
+type Path = 'join' | 'sync' | 'leave' | 'open' | 'save'
 
 type TimerName = 'open' | 'welcome' | 'ping' | 'retry' | 'poll' | 'flush'
 
@@ -162,6 +214,9 @@ export function defaultDeps(): TransportDeps {
     onLoginEnded: (reason) => noteSignedOut(reason),
     onAccountChanged: (stop) => noteAccountChanged(stop),
     onOff: () => undefined,
+    caps: CAPS,
+    gate: () => null,
+    onMoved: () => undefined,
   }
 }
 
@@ -190,6 +245,15 @@ export class CommunityTransport {
   private version = 0
   private pending: Presence | null = null
   private lastSent = Number.NEGATIVE_INFINITY
+  /** 마지막 welcome · join 답의 허브 기능 이름표 · 게임 파일 이름(옛 허브면 빈 목록 · null). */
+  private hubCaps: readonly string[] = []
+  private build: string | null = null
+  /** 전부 다시 청함 — 마지막으로 청한 때 · 폴링이면 다음 sync 를 since 0 으로. */
+  private fullAskedAt = Number.NEGATIVE_INFINITY
+  private wantFull = false
+  /** 문에서 받은 차례표(문 없는 서버는 null) · 들어가는 아이디가 폼에서 왔나. */
+  private turn: string | null = null
+  private typed = false
   private readonly timers = new Map<TimerName, unknown>()
 
   constructor(deps: Partial<TransportDeps> = {}) {
@@ -231,9 +295,17 @@ export class CommunityTransport {
     return () => this.connectionListeners.delete(listener)
   }
 
-  /** 그 아이디로 들어간다(들어가 있으면 끊고 다시). 물러선 화면은 폴링으로 바로 간다. */
-  enter(name: string): void {
+  /** 이 화면과 허브가 함께 아는 기능 · 허브가 아는 게임 파일 이름 — 마지막 welcome · join 답에서(이어질 때마다 새로). */
+  features(): Features {
+    const both = (name: string) => this.deps.caps.includes(name) && this.hubCaps.includes(name)
+    return { delta: both('delta'), dm: both('dm'), play: both('play'), build: this.build }
+  }
+
+  /** 그 아이디로 들어간다(들어가 있으면 끊고 다시). 물러선 화면은 폴링으로 바로 간다. typed 는 폼에서 온 아이디 — 다시 보이며 부르는 들어가기는
+   *  켜진 표지를 끄지 않는다(바꾸기를 보내고 곧바로 숨겨도 이어지게). */
+  enter(name: string, typed = false): void {
     if (this.state.ended) return
+    if (typed) this.typed = true
     this.halt(true)
     this.active = true
     this.attempt = 0
@@ -248,6 +320,14 @@ export class CommunityTransport {
     this.halt(true)
   }
 
+  /** 저장이 먼저 안 것 — 서버가 다시 떠 이 이음을 모른다. 이음을 버리고 처음 사이(약 1초) 뒤 문부터 다시 지난다(짧은 끊김으로 세지 않는다). */
+  reconnect(): void {
+    if (!this.active) return
+    this.halt(false)
+    this.attempt = 0
+    this.retry()
+  }
+
   /** presence 고침 — 최상위 합침(null 은 그 칸 지움). 웹소켓은 100ms 사이로 묶어, 폴링은 다음 sync 에 싣는다. */
   presence(patch: Presence): void {
     if (!record(patch)) return
@@ -258,13 +338,29 @@ export class CommunityTransport {
   // ------------------------------------------------------------ 갈래
   private connect(): void {
     if (!this.active) return
-    if (!this.state.fellback) {
-      if (this.accountKnown()) void this.checkAccountThenOpen()
-      else this.openSocket()
+    if (this.state.fellback && this.session) {
+      void this.sync()
       return
     }
-    if (this.session) void this.sync()
-    else void this.pollJoin()
+    const gate = this.deps.gate()
+    if (gate) void this.passGate(gate)
+    else if (this.state.fellback) void this.pollJoin()
+    else if (this.accountKnown()) void this.checkAccountThenOpen()
+    else this.openSocket()
+  }
+
+  /** 서버 저장의 문 — 계정 확인을 겸한다(같은 쓰기 머리 · 쿠키로 묻는다). */
+  private async passGate(gate: Promise<Gate>): Promise<void> {
+    const run = this.run
+    const pass = await gate
+    if (run !== this.run || !this.active) return
+    if (pass.kind === 'go') {
+      this.turn = pass.turn
+      if (pass.name !== null && !this.typed) this.set({ name: pass.name })
+      if (this.state.fellback) void this.pollJoin()
+      else this.openSocket()
+    } else if (pass.kind === 'wait') this.retry()
+    else if (pass.kind !== 'ended') this.stepAside(pass.kind)
   }
 
   /** 통합인증 켜짐(기기 열쇠 없음)이고 바깥 틀이 처음 받은 계정이 있다 — 웹소켓을 열기 전에 계정을 본다. */
@@ -326,7 +422,7 @@ export class CommunityTransport {
       this.openedAt = this.deps.now()
       this.heardAt = this.openedAt
       this.clear('open')
-      this.send(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false })
+      this.send(socket, { t: 'join', name: this.state.name, ...this.keyField(), fellback: false, caps: [...this.deps.caps], ...this.turnField() })
       this.later('welcome', WELCOME_TIMEOUT_MS, () => {
         if (this.socket === socket && !this.welcomed) this.stuck()
       })
@@ -355,6 +451,7 @@ export class CommunityTransport {
         this.clear('welcome')
         this.welcomed = true
         this.everWelcomed = true
+        this.typed = false
         this.attempt = 0
         this.adopt(message)
         this.set({ status: 'live' })
@@ -483,7 +580,7 @@ export class CommunityTransport {
 
   private async pollJoin(): Promise<void> {
     const run = this.run
-    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true })
+    const answer = await this.post('join', { name: this.state.name, ...this.keyField(), via: 'poll', fellback: true, caps: [...this.deps.caps], ...this.turnField() })
     if (run !== this.run || !this.active) {
       // 답을 기다리는 사이 멈췄다(숨음 · 다시 들어감) — 그 사이 생긴 세션은 남기지 않는다.
       const late = answer.kind === 'ok' ? answer.data.session : null
@@ -497,6 +594,7 @@ export class CommunityTransport {
         return
       }
       this.session = session
+      this.typed = false
       this.attempt = 0
       this.adopt(answer.data)
       this.set({ status: 'slow' })
@@ -517,7 +615,8 @@ export class CommunityTransport {
     }
     const patch = this.pending
     this.pending = null
-    const answer = await this.post('sync', { session, since: this.version, ...(patch ? { patch } : {}) })
+    const full = this.wantFull
+    const answer = await this.post('sync', { session, since: full ? 0 : this.version, ...(patch ? { patch } : {}) })
     if (run !== this.run || !this.active) {
       this.restore(patch)
       return
@@ -532,6 +631,7 @@ export class CommunityTransport {
         return
       }
       this.attempt = 0
+      if (full) this.wantFull = false
       this.applyDiff(answer.data)
       this.set({ status: 'slow' })
       this.connectedNow()
@@ -550,6 +650,7 @@ export class CommunityTransport {
   private refused(code: string, message: string | null): void {
     if (NAME_CODES.has(code)) {
       this.active = false
+      this.typed = false
       this.halt(false)
       this.set({ refusal: { code, message }, status: 'retry' })
       return
@@ -572,7 +673,14 @@ export class CommunityTransport {
     this.retry()
   }
 
+  /** 저장이 먼저 안 것(다른 곳에서 들어옴 · 꺼짐)을 통로의 그 갈래로 보낸다. */
+  stepAside(kind: 'moved' | 'off'): void {
+    if (kind === 'moved') this.moved()
+    else this.off()
+  }
+
   private moved(): void {
+    this.deps.onMoved()
     this.active = false
     this.halt(false)
     this.set({ status: 'moved' })
@@ -600,7 +708,8 @@ export class CommunityTransport {
   }
 
   // ------------------------------------------------------------ 창구
-  private async post(path: 'join' | 'sync' | 'leave', body: Record<string, unknown>, keepalive = false): Promise<Answer> {
+  /** 창구 하나를 부른다 — 로그인 끝 · 계정 바뀜은 여기서 그 갈래로 간다(저장의 open · save 도 이것으로 부른다). */
+  async post(path: Path, body: Record<string, unknown>, keepalive = false): Promise<Answer> {
     const limit = this.limit()
     try {
       return await this.postWithin(path, body, keepalive, limit.signal)
@@ -609,7 +718,7 @@ export class CommunityTransport {
     }
   }
 
-  private async postWithin(path: 'join' | 'sync' | 'leave', body: Record<string, unknown>, keepalive: boolean, signal: AbortSignal): Promise<Answer> {
+  private async postWithin(path: Path, body: Record<string, unknown>, keepalive: boolean, signal: AbortSignal): Promise<Answer> {
     const url = `${COMMUNITY_API}/${path}`
     let response: Response
     try {
@@ -648,11 +757,15 @@ export class CommunityTransport {
   }
 
   // ------------------------------------------------------------ 사람 장부
-  /** welcome · join 답 — 나 · 차례 · instance 를 들고, 아는 사람과 견줘 떠남 · 새로 옴 · 고침을 가른다(숨은 사이 떠난 사람이 남지 않게). */
+  /** welcome · join 답 — 나 · 차례 · instance · 허브 기능 이름표 · 게임 파일 이름을 들고, 아는 사람과 견줘 떠남 · 새로 옴 · 고침을 가른다(숨은 사이
+   *  떠난 사람이 남지 않게). 이름표 칸이 없으면(옛 허브) 기능은 모두 거짓 · build null. */
   private adopt(data: Record<string, unknown>): void {
     const me = peerOf(data.me)
     this.instance = typeof data.instance === 'string' ? data.instance : null
     this.version = typeof data.v === 'number' ? data.v : 0
+    this.hubCaps = names(data.caps)
+    this.build = typeof data.build === 'string' && data.build ? data.build : null
+    this.wantFull = false
     const list = peersIn(data.peers).filter((peer) => peer.peer !== me?.peer)
     const next = new Map(list.map((peer) => [peer.peer, peer]))
     const left = [...this.known.values()].filter((peer) => !next.has(peer.peer))
@@ -663,31 +776,72 @@ export class CommunityTransport {
     this.emitPeers({ joined, updated, left })
   }
 
-  /** peers 말 · sync 답 — 고침만 든다. 아는 사람의 joined 는 고침으로, 모르는 사람의 updated 는 새로 옴으로 읽는다. */
+  /** peers 말 · sync 답 — 고침만 든다. 아는 사람의 joined 는 고침으로 읽는다. updated 는 허브와 함께 delta 를 알면 바뀐 칸 합침(머리 설명),
+   *  아니면 전부라 joined 와 같이(모르는 사람이면 새로 옴). whole 이면 joined 에 없는 사람도 떠남이다. */
   private applyDiff(data: Record<string, unknown>): void {
     if (typeof data.v === 'number') this.version = data.v
     const mine = this.state.me?.peer ?? null
     const diff: PeerDiff = { joined: [], updated: [], left: [] }
-    for (const peer of [...peersIn(data.joined), ...peersIn(data.updated)]) {
-      if (peer.peer === mine) {
-        this.set({ me: { ...peer } })
-        continue
-      }
-      const held = this.known.get(peer.peer)
-      const merged = held ? { ...held, ...peer, presence: peer.presence } : peer
-      this.known.set(peer.peer, merged)
-      ;(held ? diff.updated : diff.joined).push(merged)
-    }
-    for (const id of leftIds(data.left)) {
+    const delta = this.features().delta
+    const joined = peersIn(data.joined)
+    for (const peer of [...joined, ...(delta ? [] : peersIn(data.updated))]) this.takeWhole(peer, mine, diff)
+    const missing = delta && this.mergeChanged(data.updated, mine, diff)
+    const listed = new Set(joined.map((peer) => peer.peer))
+    const unlisted = data.whole === true ? [...this.known.keys()].filter((id) => !listed.has(id)) : []
+    for (const id of [...leftIds(data.left), ...unlisted]) {
       const held = this.known.get(id)
       if (!held) continue
       this.known.delete(id)
       diff.left.push(held)
     }
     this.emitPeers(diff)
+    if (missing) this.askFull()
+  }
+
+  /** 전부 꼴 Peer 하나 — 나면 me 로, 아는 사람이면 고침(presence 갈아 끼움), 모르면 새로 옴. */
+  private takeWhole(peer: Peer, mine: string | null, diff: PeerDiff): void {
+    if (peer.peer === mine) {
+      this.set({ me: { ...peer } })
+      return
+    }
+    const held = this.known.get(peer.peer)
+    const merged = held ? { ...held, ...peer, presence: peer.presence } : peer
+    this.known.set(peer.peer, merged)
+    ;(held ? diff.updated : diff.joined).push(merged)
+  }
+
+  /** 바뀐 칸 원소들 — 쥔 Peer 에 합친다. 제 것은 버리고(나는 presence 를 쥐지 않는다), 모르는 사람이면 버리고 참(전부 다시 청할 까닭)을 낸다. */
+  private mergeChanged(value: unknown, mine: string | null, diff: PeerDiff): boolean {
+    let missing = false
+    for (const item of Array.isArray(value) ? value : []) {
+      const raw = record(item)
+      if (!raw || typeof raw.peer !== 'string' || !raw.peer || raw.peer === mine) continue
+      const held = this.known.get(raw.peer)
+      if (!held) {
+        missing = true
+        continue
+      }
+      const merged: Peer = { ...held, ...namedOf(raw), presence: mergePresence(held.presence, record(raw.presence)) }
+      this.known.set(raw.peer, merged)
+      diff.updated.push(merged)
+    }
+    return missing
+  }
+
+  /** 허브에 전부를 다시 청한다(FULL_GAP_MS 에 한 번) — 웹소켓은 x full, 폴링은 다음 sync 의 since 0. */
+  private askFull(): void {
+    const now = this.deps.now()
+    if (now - this.fullAskedAt < FULL_GAP_MS) return
+    this.fullAskedAt = now
+    if (this.socket && this.welcomed) this.send(this.socket, { t: 'x', k: 'full' })
+    else if (this.session) this.wantFull = true
   }
 
   // ------------------------------------------------------------ 웹소켓 보내기
+  private turnField(): { turn?: string } {
+    return this.turn === null ? {} : { turn: this.turn }
+  }
+
   private keyField(): { key?: string } {
     const key = this.deps.key()
     return key ? { key } : {}

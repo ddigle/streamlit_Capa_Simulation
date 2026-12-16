@@ -296,11 +296,15 @@ _render_execution_editor(
     clear_global_execution_capacity_cache()
 
 
-def test_a_double_press_after_a_newer_save_keeps_the_refusal(tmp_path: Path) -> None:
+def test_a_double_press_after_a_newer_save_keeps_the_refusal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """B 가 먼저 저장한 뒤 A 가 옛 화면에서 「확보율 보정 저장」을 빠르게 두 번 누른다
     (2026-10-26 E2E). 첫 누름의 거부가 출발점을 지워 둘째 누름이 최신 version 으로 대조를
     지났고, 옛 표로 B 의 저장을 덮은 채 성공만 남았다. 거부 직후의 둘째 누름은 저장하지 않고
     그 거부를 다시 알린다."""
+    # 부하가 크면 두 회차 사이가 창보다 길어진다 — 창은 시험이 정한다.
+    monkeypatch.setattr(write_guard, "TRAILING_PRESS_SECONDS", 3600.0)
     database_path = tmp_path / "scenario.duckdb"
     repository = _scenario_repository(database_path)
     repository.replace_global_execution_capacity(

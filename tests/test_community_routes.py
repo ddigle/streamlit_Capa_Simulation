@@ -1,10 +1,10 @@
-# Purpose: 커뮤니티 창구의 경로 차례 · 끄개 · 문지기 · 열람 등급 · ws 말 차례를 새 서버로 본다.
+# Purpose: 커뮤니티 창구를 새 서버로 — 경로 차례 · 끄개 · 문지기 · 등급 · ws 말 · 이름표 · 바뀐 칸.
 
 """커뮤니티 경로(`api/community.py`)를 새 서버 앱(`host.create_host`)에 그대로 꽂아 부른다.
 
 - 경로 차례: 창구 묶음 `Mount(API_PREFIX)` 앞 — 묶음이 websocket 을 받기 전에 닫지 않는다. 모르는
   하위 주소는 창구 묶음의 JSON 404 로 떨어진다.
-- 끄개 꺼짐: http 넷 404 `off`, ws 받기 전 닫힘(1008).
+- 끄개 꺼짐: http 여섯 404 `off`, ws 받기 전 닫힘(1008).
 - 꺼짐(개발): 출처(Origin == Host)를 허브가 직접 본다. 쓰기는 탭 표지(`WriteMarkGate`)도 지난다.
 - 켜짐(`web_sso_support.plugged` · `start_operational`): 로그인 없는 http 401 · ws 받기 전 닫힘 ·
   탭 표지 없는 POST 403, 열람 등급도 들어온다. loginid 는 어느 답에도 없다. ws 말 차례 · refuse
@@ -30,6 +30,7 @@ from community_support import (
     TAB,
     WRITE,
     Clock,
+    FixedIds,
     Guest,
     device,
     join_say,
@@ -47,6 +48,7 @@ from capa_simulation.api.app import API_PREFIX
 from capa_simulation.auth import grades, runtime
 
 C = community
+HTTP_PATHS = (C.STATUS_PATH, C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH, C.OPEN_PATH, C.SAVE_PATH)
 
 
 @pytest.fixture(autouse=True)
@@ -85,7 +87,7 @@ def test_the_community_routes_stand_before_the_api_mount(app: Any) -> None:
         for index, route in enumerate(app.router.routes)
         if isinstance(route, Mount) and route.path == API_PREFIX
     )
-    for path in (C.STATUS_PATH, C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH, C.SOCKET_PATH):
+    for path in (*HTTP_PATHS, C.SOCKET_PATH):
         assert paths.index(path) < mount, path
     assert websocket_connect(app, C.SOCKET_PATH, headers=SAME_ORIGIN) == "accepted"
     lost = http(app, "GET", f"{C.BASE_PATH}/nothing")
@@ -103,7 +105,7 @@ def test_the_switch_off_answers_404_and_closes_the_socket_before_accept(
     monkeypatch.setenv(C.COMMUNITY_SWITCH_ENV, "Off")
     assert not C.community_enabled()
     answers = [http(app, "GET", C.STATUS_PATH)]
-    for path in (C.JOIN_PATH, C.SYNC_PATH, C.LEAVE_PATH):
+    for path in HTTP_PATHS[1:]:
         answers.append(_post(app, path, _join_body("감자", 1), WRITE))
     for response in answers:
         assert response.status == 404
@@ -148,6 +150,24 @@ def test_off_mode_poll_round_trip_through_the_server(app: Any) -> None:
     assert broken.status == 400 and _body(broken)["error"] == C.BAD_REQUEST
 
 
+def test_a_delta_poll_guest_gets_only_changed_fields_through_the_server(app: Any) -> None:
+    delta = {"caps": ["delta"]}
+    first = _body(_post(app, C.JOIN_PATH, {**_join_body("감자", 1), **delta}, WRITE))["data"]
+    second = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **delta}, WRITE))["data"]
+    patch = {"session": second["session"], "since": second["v"], "patch": {"x": 3, "y": 4}}
+    _post(app, C.SYNC_PATH, patch, WRITE)
+    seen = _body(
+        _post(app, C.SYNC_PATH, {"session": first["session"], "since": first["v"]}, WRITE)
+    )["data"]
+    assert seen["joined"][0]["presence"] == {"x": 3, "y": 4}
+    patch = {"session": second["session"], "since": 0, "patch": {"x": 5, "y": 4, "sy": None}}
+    _post(app, C.SYNC_PATH, patch, WRITE)
+    again = _body(
+        _post(app, C.SYNC_PATH, {"session": first["session"], "since": seen["v"]}, WRITE)
+    )["data"]
+    assert again["updated"] == [{"peer": second["me"]["peer"], "presence": {"x": 5}}]
+
+
 def _runs() -> int:
     """부하 표본 수(`response_view` 는 5초 기억이라 날 표본을 센다)."""
     return len(load_metrics._STATE.runs)
@@ -185,6 +205,94 @@ def test_no_chat_name_or_key_reaches_the_server_log(
     run(scene)
     for secret in (line, "감자", "고구마", device(1), device(2)):
         assert secret not in caplog.text
+
+
+# --------------------------------------------------------------------------- 기능 이름표
+def _unlabeled_through_the_server(
+    app: Any, monkeypatch: pytest.MonkeyPatch, clock: Clock, *, labeled: bool
+) -> list[str]:
+    """새 서버를 지나 이름표 없는 손님(폴링 A · 웹소켓 C)이 받은 글 그대로 — 이웃(폴링 B)이 이름표를
+    냈는지만 다르다."""
+    monkeypatch.setattr(C, "secrets", FixedIds())
+    hub = C.reset(clock=clock, autotick=False)
+    label: dict[str, Any] = {"caps": ["delta", "dm"]} if labeled else {}
+    # 이름표 이웃은 열셋 밖 칸도 같은 고침에 싣는다(차례는 그대로).
+    extra: dict[str, Any] = {"po": 1, "lx": "AB"} if labeled else {}
+    seen: list[str] = []
+    first = _post(app, C.JOIN_PATH, _join_body("감자", 1), WRITE)
+    seen.append(first.text)
+    a = _body(first)["data"]
+    b = _body(_post(app, C.JOIN_PATH, {**_join_body("고구마", 2), **label}, WRITE))["data"]
+    patch = {"session": b["session"], "since": 0, "patch": {**extra, "x": 3}}
+    _post(app, C.SYNC_PATH, patch, WRITE)
+    seen.append(_post(app, C.SYNC_PATH, {"session": a["session"], "since": a["v"]}, WRITE).text)
+
+    async def scene() -> None:
+        c = await Guest(app, C.SOCKET_PATH, SAME_ORIGIN).connect()
+        await c.say(join_say("옥수수", 3))
+        clock.advance(0.1)
+        # 루프 안이라 창구 대신 허브를 부른다(창구가 부르는 그 메서드).
+        hub.sync(None, {"session": b["session"], "since": 0, "patch": {"x": 4, **extra}})
+        hub.tick()
+        await settle()
+        seen.extend(c.texts())
+        await c.stop()
+
+    run(scene)
+    return seen
+
+
+_PINNED: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "fixtures" / "community" / "hub_unlabeled.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+def test_unlabeled_guests_get_the_same_bytes_through_the_server(
+    app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(C, "CAPS", ("delta", "dm"))
+    pinned = _PINNED["server"]
+    assert _unlabeled_through_the_server(app, monkeypatch, Clock(), labeled=False) == pinned
+    assert _unlabeled_through_the_server(app, monkeypatch, Clock(), labeled=True) == pinned, (
+        "이웃이 이름표를 내고 열셋 밖 칸을 실어도 이름표 없는 손님이 받는 글은 바이트까지 같다"
+    )
+
+
+def _manifest(www: Path, body: object) -> Path:
+    (www / ".vite").mkdir(parents=True, exist_ok=True)
+    text = body if isinstance(body, str) else json.dumps(body)
+    (www / ".vite" / "manifest.json").write_text(text, encoding="utf-8")
+    return www
+
+
+def test_the_host_names_the_game_build_from_the_build_manifest(tmp_path: Path) -> None:
+    entry = {"file": "assets/village-Demo_1.js", "isEntry": True, "src": "village.html"}
+    www = _manifest(write_www(tmp_path / "www"), {"village.html": entry, "index.html": {}})
+    assert host.village_build(www) == "village-Demo_1.js"
+    served = host.create_host(www)
+    assert C.build_name() == "village-Demo_1.js"
+    labeled = _body(_post(served, C.JOIN_PATH, {**_join_body("감자", 1), "caps": []}, WRITE))
+    assert labeled["data"]["build"] == "village-Demo_1.js"
+    assert labeled["data"]["caps"] == list(C.CAPS)
+    plain = _body(_post(served, C.JOIN_PATH, _join_body("고구마", 2), WRITE))["data"]
+    assert set(plain) == {"session", "instance", "me", "v", "peers"}
+    assert "cp" not in plain["peers"][0]
+    # 이름표 없음 · 깨짐 · 입구 없음 · 꼴 밖 이름은 None(개발 · 시험 결과물).
+    for index, body in enumerate(
+        (
+            "{not json",
+            {"index.html": {}},
+            {"village.html": {"file": 3}},
+            {"village.html": {"file": "assets/village demo.js"}},
+            {"village.html": "assets/village-Demo_1.js"},
+        )
+    ):
+        assert host.village_build(_manifest(tmp_path / f"bad{index}", body)) is None, body
+    assert host.village_build(write_www(tmp_path / "bare")) is None
+    host.create_host(write_www(tmp_path / "bare"))
+    assert C.build_name() is None, "다시 세우면 그 결과물 이름표를 다시 읽는다"
 
 
 # --------------------------------------------------------------------------- 켜짐

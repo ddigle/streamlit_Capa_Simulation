@@ -98,6 +98,7 @@ _NOT_DONE_OUTCOMES: Final = frozenset({"fail", "denied"})
 _DELETE_EVENTS: Final = frozenset(
     {
         "data_scenario_delete",
+        "data_equipment_scenario_delete",
         "data_voc_delete",
         "data_baseline_delete",
         "data_progress_log_delete",

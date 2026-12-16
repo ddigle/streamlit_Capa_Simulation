@@ -33,6 +33,7 @@ def _line(ts: str, ev: str, actor: str = "demo.user", **extra: Any) -> dict[str,
         "authn_login_fail": ("access", "fail"),
         "authz_fail_access_list": ("access", "denied"),
         "data_scenario_delete": ("data", "success"),
+        "data_equipment_scenario_delete": ("data", "success"),
         "data_voc_delete": ("data", "success"),
         "data_baseline_delete": ("data", "success"),
         "data_progress_log_delete": ("data", "success"),
@@ -89,6 +90,20 @@ def test_a_progress_record_delete_counts_and_a_refused_delete_does_not() -> None
         _line("2026-11-13T00:20:00.000Z", "data_progress_log_delete", det={"deleted": True}),
         _line("2026-11-13T00:21:00.000Z", "data_progress_log_delete", out="fail"),
         _line("2026-11-13T00:22:00.000Z", "data_baseline_delete", det={"deleted": True}),
+    ]
+
+    today = view.summary_table(lines, TODAY, TODAY).iloc[0]
+
+    assert (today["삭제"], today["작업"]) == (2, 3)
+
+
+def test_a_purged_equipment_scenario_counts_as_a_delete() -> None:
+    """설비 시나리오 영구 삭제도 Capa 시나리오 영구 삭제처럼 「삭제」 에 든다. 지우지 못한 줄은 세지
+    않는다."""
+    lines = [
+        _line("2026-11-13T00:20:00.000Z", "data_equipment_scenario_delete"),
+        _line("2026-11-13T00:21:00.000Z", "data_equipment_scenario_delete", out="fail"),
+        _line("2026-11-13T00:22:00.000Z", "data_scenario_delete"),
     ]
 
     today = view.summary_table(lines, TODAY, TODAY).iloc[0]

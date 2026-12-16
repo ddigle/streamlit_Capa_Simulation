@@ -1,4 +1,4 @@
-# Purpose: 커뮤니티 허브(시계 주입 · 손 틱)의 들어옴 · 묶음 · moved · full · 만료 · 셈을 본다.
+# Purpose: 커뮤니티 허브(손 틱)의 들어옴 · 묶음 · moved · full · 만료 · 셈 · 이름표 · 바뀐 칸.
 
 """허브(`api/community.py`) — 통합인증 꺼짐(기기 열쇠 · 같은 출처)에서 허브 메서드와 웹소켓 경로를
 한 루프 안에서 부른다(`community_support.Guest`). 틱은 손으로 민다(`Hub.tick` — 벽시계 잠 없음)."""
@@ -8,10 +8,20 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
-from community_support import SAME_ORIGIN, Clock, Guest, device, join_say, run, settle
+from community_support import (
+    SAME_ORIGIN,
+    Clock,
+    FixedIds,
+    Guest,
+    device,
+    join_say,
+    run,
+    settle,
+)
 from starlette.applications import Starlette
 
 from capa_simulation.api import community
@@ -64,9 +74,16 @@ def test_the_paths_live_under_the_api_prefix() -> None:
         community.JOIN_PATH,
         community.SYNC_PATH,
         community.LEAVE_PATH,
+        community.OPEN_PATH,
+        community.SAVE_PATH,
         community.SOCKET_PATH,
     }
-    assert community.POLLED_PATHS == {community.STATUS_PATH, community.SYNC_PATH}
+    assert community.POLLED_PATHS == {
+        community.STATUS_PATH,
+        community.SYNC_PATH,
+        community.OPEN_PATH,
+        community.SAVE_PATH,
+    }
 
 
 def test_a_poll_join_welcomes_with_me_and_the_others() -> None:
@@ -590,3 +607,409 @@ def test_the_ticker_starts_with_the_first_socket_and_stops_when_the_village_empt
         assert ticker.done(), "빈 마을이면 멈춘다"
 
     run(scene)
+
+
+# --------------------------------------------------------------------------- 기능 이름표
+# 이웃이 낸 이름표 — 허브가 아는 것 · 모르는 것 · 글이 아닌 것이 섞였다.
+_LABEL: list[object] = ["delta", "zz", 3, "delta"]
+
+
+def _unlabeled_view(monkeypatch: pytest.MonkeyPatch, clock: Clock, *, labeled: bool) -> list[str]:
+    """이름표 없는 손님 둘(폴링 A · 웹소켓 C)이 받은 글 그대로 — 이웃 둘(폴링 B · 웹소켓 D)이
+    이름표를 냈는지만 다르다. 들어옴 · 고침 · 떠남 · 다시 묻기를 한 번씩 지난다."""
+    monkeypatch.setattr(community, "secrets", FixedIds())
+    hub = community.reset(clock=clock, autotick=False)
+    label: dict[str, Any] = {"caps": _LABEL} if labeled else {}
+    # 이름표 이웃은 열셋 밖 칸(새 판 화면이 더하는 칸 꼴)도 같은 고침에 싣는다 — 차례(v)는 그대로다.
+    extra: dict[str, Any] = {"po": 2, "zz": {"k": 1}} if labeled else {}
+    seen: list[str] = []
+    first = hub.join_poll(f"dev:{device(1)}", {"name": "감자"})
+    seen.append(first[1])
+    a = json.loads(first[1])["data"]
+    b = json.loads(hub.join_poll(f"dev:{device(2)}", {"name": "고구마", **label})[1])["data"]
+    say = [{"i": 1, "m": "안녕 <b>", "t": 0}]
+    patch_b = (
+        {"v": 1, "po": 1, **extra, "x": 5, "sy": say} if labeled else {"v": 1, "x": 5, "sy": say}
+    )
+    hub.sync(None, {"session": b["session"], "since": 0, "patch": patch_b})
+
+    async def scene() -> None:
+        c = await _guest().connect()
+        await c.say(join_say("옥수수", 3))
+        d = await _guest().connect()
+        await d.say({**join_say("당근", 4), **label})
+        hub.tick()
+        await settle()
+        clock.advance(0.1)
+        await d.say({"t": "p", "patch": {"x": 7, **extra, "em": {"i": 1, "k": "wave"}}})
+        hub.tick()
+        await settle()
+        seen.append(hub.sync(None, {"session": a["session"], "since": a["v"]})[1])
+        hub.leave(None, {"session": b["session"]})
+        await d.stop()
+        hub.tick()
+        await settle()
+        seen.append(hub.sync(None, {"session": a["session"], "since": 0})[1])
+        seen.extend(c.texts())
+        await c.stop()
+
+    run(scene)
+    return seen
+
+
+_PINNED: dict[str, Any] = json.loads(
+    (Path(__file__).parent / "fixtures" / "community" / "hub_unlabeled.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+def _hub_caps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """허브가 아는 이름표 둘(합성) — 이름표 손님에게 실제로 `cp` 가 붙게."""
+    monkeypatch.setattr(community, "CAPS", ("delta", "dm"))
+
+
+def test_unlabeled_guests_get_the_same_bytes_as_before_labels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hub_caps(monkeypatch)
+    plain = _unlabeled_view(monkeypatch, Clock(), labeled=False)
+    assert plain == _PINNED["hub"]
+    assert _unlabeled_view(monkeypatch, Clock(), labeled=True) == _PINNED["hub"], (
+        "이웃이 이름표를 내고 열셋 밖 칸을 실어도 이름표 없는 손님이 받는 글은 바이트까지 같다"
+    )
+
+
+def test_a_labeled_guest_gets_the_hub_caps_build_and_peer_labels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hub_caps(monkeypatch)
+    hub = community.current()
+    community.use_build("village-Demo_1.js")
+    a = _data(_poll(1, "감자", caps=["dm", "zz", 7, "dm"]))
+    assert list(a) == ["session", "instance", "me", "v", "peers", "caps", "build"]
+    assert a["caps"] == ["delta", "dm"] and a["build"] == "village-Demo_1.js"
+    assert list(a["me"]) == ["peer", "by", "name", "sid", "cp", "presence"]
+    assert a["me"]["cp"] == ["dm"], "허브가 아는 것만 · 허브 차례로 · 한 번씩"
+    b = _data(_poll(2, "고구마"))
+    assert list(b) == ["session", "instance", "me", "v", "peers"]
+    assert list(b["me"]) == ["peer", "by", "name", "sid", "presence"]
+    assert list(b["peers"][0]) == ["peer", "by", "name", "sid", "presence"]
+    v = hub.v
+
+    async def scene() -> None:
+        c = await _guest().connect()
+        # 바뀐 칸(delta)을 내지 않은 이름표 손님 — 고침도 전부 + cp 로 받는다.
+        await c.say({**join_say("옥수수", 3), "caps": ["dm"]})
+        welcome = c.last("welcome")
+        assert welcome["caps"] == ["delta", "dm"] and welcome["build"] == "village-Demo_1.js"
+        assert welcome["me"]["cp"] == ["dm"]
+        labels = [(p["name"], p["cp"]) for p in welcome["peers"]]
+        assert labels == [("감자", ["dm"]), ("고구마", [])], "이름표 없는 사람은 빈 목록"
+        hub.sync(None, {"session": a["session"], "since": 0, "patch": {"x": 2}})
+        hub.tick()
+        await settle()
+        assert [(p["name"], p["cp"]) for p in c.last("peers")["updated"]] == [("감자", ["dm"])]
+        seen_a = _data(hub.sync(None, {"session": a["session"], "since": v}))
+        assert [(p["name"], p["cp"]) for p in seen_a["joined"]] == [("옥수수", ["dm"])]
+        seen_b = hub.sync(None, {"session": b["session"], "since": v})[1]
+        assert '"cp"' not in seen_b and '"caps"' not in seen_b and '"build"' not in seen_b
+        await c.stop()
+
+    run(scene)
+
+
+@pytest.mark.parametrize(
+    "order", [("delta", "dm", "plain"), ("plain", "dm", "delta"), ("dm", "plain", "delta")]
+)
+def test_one_tick_draws_each_socket_in_its_own_form(
+    monkeypatch: pytest.MonkeyPatch, order: tuple[str, str, str]
+) -> None:
+    """같은 seen_v 의 바뀐 칸 소켓 · 이름표 소켓 · 이름표 없는 소켓이 한 틱에 받는 peers.
+
+    틱이 나눠 쥐는 것은 사람 목록과 바뀐 칸 글(바뀐 칸 소켓끼리)뿐이라 꼴은 갈래마다다
+    (들어온 차례를 바꿔도).
+    """
+    _hub_caps(monkeypatch)
+    hub = community.current()
+    a = _data(_poll(1, "감자", caps=["dm"]))
+    caps = {"delta": {"caps": ["delta"]}, "dm": {"caps": ["dm"]}, "plain": {}}
+
+    async def scene() -> dict[str, tuple[dict[str, Any], str]]:
+        guests = {kind: await _guest().connect() for kind in order}
+        for index, kind in enumerate(order, start=3):
+            await guests[kind].say({**join_say(f"이웃{index}", index), **caps[kind]})
+        hub.tick()
+        await settle()
+        hub.sync(None, {"session": a["session"], "since": 0, "patch": {"x": 2, "po": 1}})
+        hub.tick()
+        await settle()
+        frames = {kind: (g.last("peers"), g.texts()[-1]) for kind, g in guests.items()}
+        for guest in guests.values():
+            await guest.stop()
+        return frames
+
+    frames = run(scene)
+    delta, labeled, plain = frames["delta"][0], frames["dm"][0], frames["plain"][0]
+    assert delta["updated"] == [{"peer": a["me"]["peer"], "presence": {"x": 2, "po": 1}}]
+    assert [(p["name"], p["cp"], p["presence"]) for p in labeled["updated"]] == [
+        ("감자", ["dm"], {"x": 2, "po": 1})
+    ]
+    assert [list(p) for p in plain["updated"]] == [["peer", "by", "name", "sid", "presence"]]
+    assert plain["updated"][0]["presence"] == {"x": 2}, "이름표 없는 손님은 열셋 안 칸만"
+    assert '"cp"' not in frames["plain"][1] and '"po"' not in frames["plain"][1]
+
+
+def test_caps_that_are_not_a_list_count_as_unlabeled(monkeypatch: pytest.MonkeyPatch) -> None:
+    _hub_caps(monkeypatch)
+    for index, caps in enumerate(("delta", {"delta": True}, None, 3), start=1):
+        joined = _data(_poll(index, f"이웃{index}", caps=caps))
+        assert list(joined) == ["session", "instance", "me", "v", "peers"], caps
+        assert "cp" not in joined["me"]
+    empty = _data(_poll(9, "빈표", caps=[]))
+    assert empty["caps"] == ["delta", "dm"] and empty["build"] is None
+    assert empty["me"]["cp"] == [], "빈 목록도 이름표 손님이다"
+
+
+def test_a_session_knows_only_the_labels_both_sides_know(monkeypatch: pytest.MonkeyPatch) -> None:
+    _hub_caps(monkeypatch)
+    hub = community.current()
+    _poll(1, "옛판")
+    _poll(2, "새판", caps=["delta", "zz"])
+    sessions = {session.person.name: session for session in hub._sessions.values()}
+    assert not sessions["옛판"].knows("delta"), "이름표 없는 손님은 아무 기능도 모른다"
+    assert sessions["새판"].knows("delta")
+    assert not sessions["새판"].knows("dm"), "내지 않은 기능"
+    assert not sessions["새판"].knows("zz"), "허브가 모르는 기능"
+    assert community.OLD == "old"
+
+
+def test_the_build_is_null_until_the_host_names_it_and_a_reset_clears_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert community.build_name() is None
+    assert _data(_poll(1, "감자", caps=[]))["build"] is None
+    community.use_build("village-Demo_2.js")
+    assert _data(_poll(2, "고구마", caps=[]))["build"] == "village-Demo_2.js"
+    community.reset(clock=Clock(), autotick=False)
+    assert community.build_name() is None
+    assert community.CAPS == ("delta",), "바뀐 칸 하나 — 1:1 · 놀이는 그 기능을 짓는 단계가 더한다"
+
+
+# --------------------------------------------------------------------------- 바뀐 칸만
+def _delta_join(name: str, index: int) -> dict[str, Any]:
+    return {**join_say(name, index), "caps": ["delta"]}
+
+
+async def _tick() -> None:
+    community.current().tick()
+    await settle()
+
+
+def test_delta_sockets_get_only_the_changed_fields_and_null_for_a_removed_one() -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        a, b, u = await _guest().connect(), await _guest().connect(), await _guest().connect()
+        await a.say(_delta_join("감자", 1))
+        await b.say(_delta_join("고구마", 2))
+        await u.say(join_say("옥수수", 3))
+        await _tick()
+        a_peer = a.last("welcome")["me"]["peer"]
+        said = [{"i": 1, "m": "안녕", "t": 0}]
+        await a.say({"t": "p", "patch": {"v": 1, "x": 1, "y": 2, "fa": "AAAA", "sy": said}})
+        await _tick()
+        assert b.last("peers")["updated"] == [
+            {"peer": a_peer, "presence": {"v": 1, "x": 1, "y": 2, "fa": "AAAA", "sy": said}}
+        ]
+        # 게임은 몇 초마다 전부를 다시 보낸다 — 바뀐 x 하나만 나간다.
+        await a.say({"t": "p", "patch": {"v": 1, "x": 3, "y": 2, "fa": "AAAA", "sy": said}})
+        await _tick()
+        assert b.texts()[-1] == (
+            f'{{"t":"peers","v":{hub.v},"joined":[],'
+            f'"updated":[{{"peer":"{a_peer}","presence":{{"x":3}}}}],"left":[]}}'
+        )
+        await a.say({"t": "p", "patch": {"sy": None}})
+        await _tick()
+        assert b.last("peers")["updated"] == [{"peer": a_peer, "presence": {"sy": None}}]
+        assert u.last("peers")["updated"][0]["presence"] == {"v": 1, "x": 3, "y": 2, "fa": "AAAA"}
+        assert list(u.last("peers")["updated"][0]) == ["peer", "by", "name", "sid", "presence"]
+        # 같은 seen_v 의 바뀐 칸 소켓은 한 글을 함께 받는다 — 제 것도 실린다(통로가 거른다).
+        assert a.texts()[-1] == b.texts()[-1]
+        for guest in (a, b, u):
+            await guest.stop()
+
+    run(scene)
+
+
+def test_a_newcomer_comes_in_whole_and_the_unlabeled_see_only_the_frozen_thirteen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _hub_caps(monkeypatch)
+    hub = community.current()
+
+    async def scene() -> None:
+        b, u = await _guest().connect(), await _guest().connect()
+        await b.say(_delta_join("고구마", 2))
+        await u.say(join_say("옥수수", 3))
+        await _tick()
+        a = await _guest().connect()
+        await a.say({**join_say("감자", 1), "caps": ["delta", "dm"]})
+        await a.say({"t": "p", "patch": {"po": 1, "v": 1, "x": 4, "zz": [1]}})
+        await _tick()
+        joined = b.last("peers")["joined"]
+        assert [list(p) for p in joined] == [["peer", "by", "name", "sid", "cp", "presence"]]
+        assert joined[0]["cp"] == ["delta", "dm"]
+        assert joined[0]["presence"] == {"po": 1, "v": 1, "x": 4, "zz": [1]}
+        seen = u.last("peers")["joined"][0]["presence"]
+        assert list(seen.items()) == [("v", 1), ("x", 4)], "열셋 안 칸만 · 넣은 차례 그대로"
+        sent = len(u.says("peers"))
+        await a.say({"t": "p", "patch": {"po": 2, "zz": None}})
+        await _tick()
+        a_peer = a.last("welcome")["me"]["peer"]
+        assert b.last("peers")["updated"] == [{"peer": a_peer, "presence": {"po": 2, "zz": None}}]
+        assert len(u.says("peers")) == sent, "열셋 밖 칸만 바뀐 고침은 이름표 없는 손님에게 안 감"
+        assert len(community.LEGACY_FIELDS) == 13
+        for guest in (a, b, u):
+            await guest.stop()
+
+    run(scene)
+    assert hub.v > 0
+
+
+def test_a_full_ask_sends_everyone_on_the_next_tick_even_in_a_quiet_village(
+    clock: Clock,
+) -> None:
+    hub = community.current()
+
+    async def scene() -> None:
+        a, b = await _guest().connect(), await _guest().connect()
+        await a.say(_delta_join("감자", 1))
+        await b.say(_delta_join("고구마", 2))
+        await b.say({"t": "p", "patch": {"v": 1, "x": 5}})
+        await _tick()
+        await _tick()
+        asked, other = len(a.says("peers")), len(b.says("peers"))
+        await a.say({"t": "x", "k": "full"})
+        await _tick()
+        assert len(a.says("peers")) == asked + 1
+        everyone = a.last("peers")
+        assert everyone["updated"] == [] and everyone["v"] == hub.v
+        whole = {p["name"]: p for p in everyone["joined"]}
+        assert sorted(whole) == ["감자", "고구마"], "나도 실린다(통로가 거른다)"
+        assert whole["고구마"]["presence"] == {"v": 1, "x": 5}
+        assert whole["고구마"]["cp"] == ["delta"]
+        assert len(b.says("peers")) == other, "청하지 않은 소켓에는 가지 않는다"
+        # 사람마다 10초에 한 번 — 그 사이 청함은 버린다.
+        await a.say({"t": "x", "k": "full"})
+        await _tick()
+        assert len(a.says("peers")) == asked + 1
+        clock.advance(community.FULL_GAP_SECONDS)
+        await a.say({"t": "x", "k": "full"})
+        await _tick()
+        assert len(a.says("peers")) == asked + 2
+        await a.say({"t": "x", "k": "nope"})
+        await a.say({"t": "x"})
+        for guest in (a, b):
+            await guest.stop()
+
+    run(scene)
+    assert hub.snapshot()["dropped"] == 3
+
+
+def test_poll_sessions_follow_the_same_rule(clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:
+    hub = community.current()
+    p = _data(_poll(1, "감자", caps=["delta"]))
+    q = _data(_poll(2, "고구마", caps=["delta"]))
+    q_peer = q["me"]["peer"]
+    first = _data(hub.sync(None, {"session": p["session"], "since": p["v"]}))
+    assert [list(x) for x in first["joined"]] == [["peer", "by", "name", "sid", "cp", "presence"]]
+    hub.sync(None, {"session": q["session"], "since": 0, "patch": {"v": 1, "x": 5, "y": 6}})
+    seen = _data(hub.sync(None, {"session": p["session"], "since": first["v"]}))
+    assert seen["updated"] == [{"peer": q_peer, "presence": {"v": 1, "x": 5, "y": 6}}]
+    hub.sync(None, {"session": q["session"], "since": 0, "patch": {"x": 7, "y": 6}})
+    mine = _data(hub.sync(None, {"session": q["session"], "since": seen["v"]}))
+    assert mine["updated"] == [], "폴링 답에는 제 것을 싣지 않는다"
+    again = _data(hub.sync(None, {"session": p["session"], "since": seen["v"]}))
+    assert again["updated"] == [{"peer": q_peer, "presence": {"x": 7}}]
+    whole = _data(hub.sync(None, {"session": p["session"], "since": 0}))
+    assert whole["updated"] == [] and [x["name"] for x in whole["joined"]] == ["고구마"]
+    assert whole["joined"][0]["presence"] == {"v": 1, "x": 7, "y": 6}
+    # 떠남 기록이 걷힌 뒤 그보다 옛 차례도 전부(joined).
+    gone = _data(_poll(3, "옥수수", caps=["delta"]))
+    old = hub.v
+    hub.leave(None, {"session": gone["session"]})
+    monkeypatch.setattr(community, "LEFT_KEEP_SECONDS", 1.0)
+    clock.advance(2)
+    hub.sync(None, {"session": q["session"], "since": 0, "patch": {"x": 8}})
+    floor = _data(hub.sync(None, {"session": p["session"], "since": old}))
+    assert floor["updated"] == [] and floor["joined"][0]["presence"] == {"v": 1, "x": 8, "y": 6}
+
+
+def test_everyone_asked_below_the_kept_leavers_is_marked_whole(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """떠남 기록이 걷힌 뒤 전부를 다시 청하면 그 사이 떠난 사람을 `left` 로 낼 수 없다 — 바뀐 칸
+    손님에게는 `joined` 가 전체 목록이라는 표지 `whole` 을 준다(통로가 목록에 없는 사람을 걷는다).
+    떠남 기록이 다 있으면 `left` 에 실리고 표지는 없다."""
+    monkeypatch.setattr(community, "LEFT_KEEP_SECONDS", 1.0)
+    hub = community.current()
+    p = _data(_poll(1, "감자", caps=["delta"]))
+    u = _data(_poll(2, "고구마"))
+    gone = _data(_poll(3, "옥수수", caps=["delta"]))
+
+    def sync(who: dict[str, Any], since: int) -> dict[str, Any]:
+        return _data(hub.sync(None, {"session": who["session"], "since": since}))
+
+    async def scene() -> None:
+        a = await _guest().connect()
+        await a.say(_delta_join("당근", 4))
+        await _tick()
+        v = hub.v
+        hub.leave(None, {"session": gone["session"]})
+        early = sync(p, 0)
+        assert [x["name"] for x in early["left"]] == ["옥수수"] and "whole" not in early
+        clock.advance(2)
+        sync(u, 0)
+        polled = sync(p, 0)
+        assert list(polled) == ["instance", "v", "joined", "updated", "left", "whole"]
+        assert polled["whole"] is True and polled["left"] == []
+        assert sorted(x["name"] for x in polled["joined"]) == ["고구마", "당근"]
+        assert sync(p, v)["whole"] is True, "걷은 떠남보다 옛 차례"
+        assert "whole" not in sync(p, polled["v"])
+        assert list(sync(u, 0)) == ["instance", "v", "joined", "updated", "left"]
+        await a.say({"t": "x", "k": "full"})
+        await _tick()
+        asked = a.last("peers")
+        assert asked["whole"] is True and asked["left"] == []
+        assert sorted(x["name"] for x in asked["joined"]) == ["감자", "고구마", "당근"]
+        await a.stop()
+
+    run(scene)
+
+
+def test_removed_field_marks_are_kept_only_so_far(
+    clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(community, "GONE_KEEP", 2)
+    hub = community.current()
+    p = _data(_poll(1, "감자", caps=["delta"]))
+    q = _data(_poll(2, "고구마", caps=["delta"]))
+
+    def patch(body: dict[str, Any]) -> None:
+        clock.advance(0.2)
+        _data(hub.sync(None, {"session": q["session"], "since": 0, "patch": body}))
+
+    patch({"x": 1, "k1": 1, "k2": 1, "k3": 1})
+    before = hub.v
+    patch({"k1": None})
+    patch({"k2": None})
+    after = hub.v
+    patch({"k3": None})
+    session = hub._sessions[q["me"]["peer"]]
+    assert sorted(k for k in session.marks if k not in session.presence) == ["k2", "k3"]
+    recent = _data(hub.sync(None, {"session": p["session"], "since": after}))
+    assert recent["updated"] == [{"peer": q["me"]["peer"], "presence": {"k3": None}}]
+    older = _data(hub.sync(None, {"session": p["session"], "since": before}))
+    assert older["updated"] == [], "걷은 표지보다 옛 차례에서 묻는 손님은 그 사람을 전부로 받는다"
+    assert [x["presence"] for x in older["joined"]] == [{"x": 1}]
