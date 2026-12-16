@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { useEquipmentArchive, type ArchivedPick, type ArchiveTool } from '../../api/equipmentArchive.ts'
 import type { Pair, WriteOutcome } from '../../api/equipmentScenario.ts'
-import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 import { Caption, Checkbox, Notice as Place, Popover, Select, StButton, TextInput } from '../../ui/stlike/stlike.tsx'
 import { BlockedWrite, useWrite, type WriteDone } from './EquipmentWrites.tsx'
 
@@ -120,7 +119,7 @@ export function ArchiveWrites(props: {
                 <PickedForm key={box.picked.id} picked={box.picked} texts={texts} settling={view.isPlaceholderData} onDone={done} close={close} />
               </div>
             ) : (
-              <EmptyLine look="line">{texts.box_empty}</EmptyLine>
+              <Caption>{texts.box_empty}</Caption>
             )
           }
         </Popover>

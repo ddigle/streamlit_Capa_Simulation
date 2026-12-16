@@ -6,7 +6,6 @@ import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
-import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 import { staleMark } from '../../ui/stale.ts'
 import { Caption, Expander, Help, Notice as Place, Select, StButton, Tabs } from '../../ui/stlike/stlike.tsx'
 import { announce, errorText, SCREEN } from './common.ts'
@@ -65,7 +64,7 @@ function CompareBody(props: PanelProps) {
   }
   if (view.isError) return <Place kind="error">{errorText(view.error)}</Place>
   if (!data) return <Caption>{SHELL_TEXT.loading}</Caption>
-  if (data.empty) return <EmptyLine look="line">{data.empty}</EmptyLine>
+  if (data.empty) return <Caption>{data.empty}</Caption>
   const picked = data.picked
   const tables = data.tables ?? []
   const current = tables.find((item) => item.key === shown) ?? tables[0]
@@ -116,7 +115,7 @@ function CompareBody(props: PanelProps) {
               <DataTable key={current.key} screen={SCREEN} name={`equipment_compare_${current.key}`} table={current.table} label={current.label} />
             </div>
           ) : (
-            <EmptyLine look="line">{current.empty}</EmptyLine>
+            <Caption>{current.empty}</Caption>
           )}
         </>
       ) : null}
