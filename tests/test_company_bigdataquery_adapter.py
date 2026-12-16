@@ -1056,10 +1056,10 @@ def test_the_change_count_from_the_query_reaches_the_equipment_tables(
     seed = build_builtin_core_data()
     months = sorted(seed["생산계획년월"].unique())[:3]
     main = seed.loc[seed["생산계획년월"].isin(months)].reset_index(drop=True)
-    changes = [answer[months.index(month)] for month in main["생산계획년월"]]
 
-    def prepared(values: object) -> PreparedCoreDataset:
-        source = main.assign(설비대수변화관리=values)
+    def prepared(changes: list[object]) -> PreparedCoreDataset:
+        values = [changes[months.index(month)] for month in main["생산계획년월"]]
+        source = main.assign(설비대수변화관리=pd.Series(values, index=main.index))
         monkeypatch.setattr(
             adapter,
             "load_bigdataquery_module",
@@ -1068,7 +1068,7 @@ def test_the_change_count_from_the_query_reaches_the_equipment_tables(
         batch = adapter.BigDataQueryCoreDataProvider("DEMO 원천").fetch("SIM-001")
         return prepare_core_data_dataset(batch, load_builtin_display_order())
 
-    plain, changed = prepared(""), prepared(changes)
+    plain, changed = prepared(["", "", ""]), prepared(answer)
 
     for month, kept in zip(months, raw, strict=True):
         rows = changed.source_data["생산계획년월"].eq(month)

@@ -728,7 +728,7 @@ def test_reqb_route_keeps_its_first_appearance_slot_when_a_later_sibling_ranks_f
     assert reqb["STEP_SEQ"].tolist() == ["P100", "P200"]
 
 
-def _equipment_counts(source: pd.DataFrame) -> list[tuple[int, object, object, object]]:
+def _equipment_counts(source: pd.DataFrame) -> list[tuple[float | None, ...]]:
     """달마다 (월, 보유, 대여, 가용) — 세 표를 달 차례로 세운 값이고 빈 값은 None 이다."""
     tables = build_reference_tables(source, _display_order())
     merged = (
@@ -737,13 +737,10 @@ def _equipment_counts(source: pd.DataFrame) -> list[tuple[int, object, object, o
         .merge(tables["RQ_EQP_AVBL"], on=["생산계획년월", "공정"])
         .sort_values("생산계획년월")
     )
-    counts = merged[["설비보유", "설비대여평가", "가용대수"]].astype("object")
-    counts = counts.where(counts.notna(), None)
+    columns = ["생산계획년월", "설비보유", "설비대여평가", "가용대수"]
     return [
-        (int(month), *row)
-        for month, row in zip(
-            merged["생산계획년월"], counts.itertuples(index=False, name=None), strict=True
-        )
+        tuple(None if pd.isna(value) else float(value) for value in row)
+        for row in merged[columns].itertuples(index=False, name=None)
     ]
 
 
