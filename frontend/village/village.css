@@ -109,6 +109,10 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .talk .say input{flex:1 1 60px;width:100%}
 .talk .say input:read-only{opacity:.6}
 .talk .say .btn{flex:none;padding:0 12px;font-size:15px}
+/* 좁은 화면의 1:1 쪽 — 이름은 말 칸 위 「…에게」 에 있으니 머리에서는 읽어 주기만 한다(세운 전화에서 머리 단추부터 말 칸까지 굴리지 않고 다 보이게) */
+@media (max-width:700px){.side.talking{padding:8px 14px}.talkhead{margin-bottom:6px}.talkhead h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.talk{gap:4px;min-height:132px}.talk label{margin-bottom:2px}}
+/* 낮은 창에서 대화 칩이 서면 쪽이 넘친다 — 머리 단추는 남고 그 아래가 굴러간다 */
+@media (max-height:600px){.side.talking{padding-top:8px}.talkhead:has(+.chips:not([hidden])){position:sticky;top:0;z-index:1;margin-bottom:0;padding-bottom:6px;background:var(--c-panelTop);box-shadow:0 -5px 0 var(--c-panelTop)}}
 /* 놀이 — 청하기 카드는 창(모달) 위, 판은 오른쪽 곁 판 자리(「사람들」 판과 한 번에 하나), 접으면 오른쪽 아래 작은 단추 */
 .ask{position:absolute;z-index:7;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto;padding:10px 14px 12px;display:grid;gap:8px;font:700 16px/1.35 var(--font)}
 .askrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
@@ -211,7 +215,7 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .board p{background:var(--paper);border-radius:8px;padding:6px 10px;margin:5px 0;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 @media (max-width:760px){.deco.open{left:12px;right:12px;top:auto;width:auto;bottom:calc(var(--botH,120px) + 10px);max-height:36%}#stage.decoOpen .log,#stage.decoOpen .hotbar,#stage.decoOpen .emos{display:none}.deco.open .fl{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:64px;overflow-x:auto;padding-bottom:4px}}
-@media (max-width:700px){.pmenu .acts{grid-template-columns:repeat(2,minmax(0,1fr))}.pmenu .why{grid-column:1/-1}.talkhead h2{margin:0}.talk .lines{flex-basis:140px}h1{font-size:24px}.log{max-height:66px}.slot{width:46px;height:46px}.hotbar{gap:4px;padding:5px}.chat{flex-basis:100%}.hud-tl{font-size:15px;padding:6px 10px}.hud-tl .t{font-size:20px}.side{top:60px}.deco{top:96px}.where{font-size:15px;padding:8px 10px}.hud-tr{max-width:calc(100% - 150px)}}
+@media (max-width:700px){.pmenu .acts{grid-template-columns:repeat(2,minmax(0,1fr))}.pmenu .why{grid-column:1/-1}.talk .lines{flex-basis:140px}h1{font-size:24px}.log{max-height:66px}.slot{width:46px;height:46px}.hotbar{gap:4px;padding:5px}.chat{flex-basis:100%}.hud-tl{font-size:15px;padding:6px 10px}.hud-tl .t{font-size:20px}.side{top:60px}.deco{top:96px}.where{font-size:15px;padding:8px 10px}.hud-tr{max-width:calc(100% - 150px)}}
 /* 낮은 창 — 사람 카드의 단추는 두 줄씩 선다. 아래 띠 위만으로는 「사람들」 판에 편 카드의 단추가 안 들어가, 위로 올리고 모자라면 띠 위로 겹친다. 대화 줄은
    시계 판 오른쪽으로 비키고, 출석 카드가 떠 있으면 그 아래까지만 찬다. 좁기도 하면 접은 놀이 단추는 판 뒤다 */
 @media (max-height:600px){.pmenu .acts{grid-template-columns:repeat(2,minmax(0,1fr))}.pmenu .why{grid-column:1/-1}}
