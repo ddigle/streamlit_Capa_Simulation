@@ -423,8 +423,9 @@ def test_save_row_hands_apply_and_reset_to_the_screen_row() -> None:
     assert "if (act === 'apply') applyButton.click()" in wiring
     assert "else if (act === 'reset') resetButton.click()" in wiring
     assert "else if (act === 'focus') svg.focus({ preventScroll: true })" in wiring
-    # 화면이 층을 열지 않기로 하면(확인창을 걷음) 섬이 적어 둔 「… 여는 중…」 을 걷는다 — 편집은 왼쪽 칸
-    # 알림(`S.note`), 보기는 고른 것 칸(updateStatus 가 다시 쓴다). 보기에서는 이 말만 듣는다.
+    # 화면이 층을 열지 않기로 하면(확인창을 걷음) 섬이 적어 둔 「… 여는 중…」 을 걷는다 — 편집은
+    # 왼쪽 칸 알림(`S.note`), 보기는 고른 것 칸(updateStatus 가 다시 쓴다). 보기에서는 이 말만
+    # 듣는다.
     stay = wiring[wiring.index("if (act === 'stay') {") : wiring.index("} else if (VIEW) return")]
     for line in ("S.note = ''", "pickBox.textContent = ''", "updateStatus()"):
         assert line in stay, line
