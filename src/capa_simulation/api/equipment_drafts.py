@@ -1419,7 +1419,8 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
     snapshot = session_snapshot(session)
     if snapshot.token == item.token:
         return None
-    moved = pair_move.moved_from(item.stood) is not None
+    gone = pair_move.missing_text(item.stood)
+    moved = gone is not None or pair_move.moved_from(item.stood) is not None
     if not moved and not same_pair(item):
         return None
     opened = space_draft.open_draft(space_draft.Basis(session, snapshot), create=True)
@@ -1430,7 +1431,6 @@ def _first_notice(item: EquipmentDraft) -> dict[str, Any] | None:
         from capa_simulation.components.equipment_data_workspace import _replaced_by_words
 
         words = _replaced_by_words(item.token, snapshot)
-    gone = pair_move.missing_text(item.stood)
     if gone is not None:
         message = space_draft.plain_text(f"저장하지 않았습니다 — {gone}")
     else:

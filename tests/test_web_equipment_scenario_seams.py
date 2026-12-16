@@ -413,8 +413,10 @@ def test_a_gone_scenario_is_neither_side_of_the_comparison(
 
     refused = ask(old, official)
     assert refused.status == 404, refused.body
+    # 화면은 이 머리가 없는 답을 서버가 바뀐 것으로 읽는다 — 파일 답에도 있어야 엑셀을 받는다.
+    assert refused.header("x-capa-api") == "1"
     assert json.loads(refused.body)["error"] == "no_scenario"
     answer = ask(kept, old)
-    assert answer.status == 200, answer.body
+    assert answer.status == 200 and answer.header("x-capa-api") == "1", answer.body
     if path == "compare":
         assert json.loads(answer.body)["data"]["picked"]["scenario"] == OPERATIONS

@@ -318,18 +318,26 @@ def test_the_tab_that_archives_its_own_scenario_is_not_told_twice(world: Any) ->
     assert other.header("x-capa-eq-moved-note") is not None
 
 
-@pytest.mark.parametrize("seen_first", [False, True])
-def test_a_default_tab_is_told_why_its_save_was_not_written(world: Any, seen_first: bool) -> None:  # noqa: F811
+@pytest.mark.parametrize("case", ["first", "seen", "manual"])
+def test_a_default_tab_is_told_why_its_save_was_not_written(world: Any, case: str) -> None:  # noqa: F811
     """쌍을 고르지 않고 공식을 고치던 탭 — 다른 시나리오가 공식이 되고 옛 공식이 보관된 뒤 누른
-    저장이 까닭을 말한다(그 저장이 처음 알아채든, 곁 요청이 먼저 알아채 편집을 버렸든)."""
+    저장이 까닭을 말한다. 그 저장이 처음 알아챔 · 곁 요청이 먼저 알아채 편집을 버림 · 고치는 사이
+    입력 비가동만 저장돼 공식 리비전이 한 번 옮았던 때(`manual`)."""
     app, repository = world
     chosen = _clone(repository, "셋업 실무")
     draft_id = str(_open(app, None)["draft_id"])
     _ops(app, draft_id, None, QUAL)
+    if case == "manual":
+        cells = {("Process-A", 202608): 2.0}
+        repository.save_schedule_manual_downtime(
+            OPERATIONS, cells, processes=["Process-A"], months=[202608], expected_hash=None
+        )
+        _forget()
+        _ok(app, "GET", f"/equipment/drafts/{draft_id}", eq=None)
     _publish(repository, chosen)
     repository.archive_equipment_scenario(OPERATIONS)
     _forget()
-    if seen_first:
+    if case != "first":
         assert "설비 편집은 버렸습니다" in _gone(app, None)["full"]
 
     answer = _save(app, draft_id, None)

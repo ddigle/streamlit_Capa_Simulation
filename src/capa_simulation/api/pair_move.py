@@ -89,6 +89,11 @@ class Move:
         """편집본을 버리지 않은 옮김인가."""
         return not self.note and not self.quiet
 
+    @property
+    def missing(self) -> bool:
+        """옛 쌍의 시나리오가 사라진 옮김인가."""
+        return self.note.get("cause") == MISSING_CAUSE
+
     def header_values(self) -> list[tuple[bytes, bytes]]:
         pair = f"{self.new[0]}:{self.new[1] or ''}".encode("latin-1")
         values = [(MOVED_HEADER, pair)]
@@ -178,17 +183,22 @@ def moved_from(pair: Pair | None) -> Move | None:
 
 def missing_text(pair: Pair | None) -> str | None:
     """이 요청 탭이 `pair` 에서 옮긴 까닭이 시나리오가 사라진 것(보관 · 영구 삭제)이면 그 알림 글 —
-    누른 저장을 거절하는 쪽이 「다른 사용자가 저장해」 대신 쓴다."""
-    found = moved_from(pair)
-    if found is None or found.note.get("cause") != MISSING_CAUSE:
+    누른 저장을 거절하는 쪽이 「다른 사용자가 저장해」 대신 쓴다. 시나리오로 맞댄다 — 쌍을 고르지
+    않은 탭은 고치는 사이 입력 비가동만 저장돼도 선 리비전이 옮는다."""
+    if pair is None:
+        return None
+    with _LOCK:
+        found = _MOVES.get(_who())
+    if found is None or not found.missing or found.old[0] != pair[0]:
         return None
     return str(found.note["full"])
 
 
 def settled(pair: Pair | None, *, picked: bool = False) -> None:
     """`pair` 가 다시 합쳐졌다 — 이 탭이 그 쌍에서 옮긴 기록이 있으면 걷는다(다시 고른 쌍을 옛
-    옮김으로 막지 않게). 편집을 들고 앞당긴 기록은 사람이 그 쌍을 다시 골랐을 때만(`picked`)
-    걷는다 — 옛 쌍은 늘 합쳐진다. 사람이 골랐으면 지나온 자취도 끊는다."""
+    옮김으로 막지 않게 — 사라졌던 시나리오면 어느 리비전으로 다시 열리든). 편집을 들고 앞당긴 기록은
+    사람이 그 쌍을 다시 골랐을 때만(`picked`) 걷는다 — 옛 쌍은 늘 합쳐진다. 사람이 골랐으면 지나온
+    자취도 끊는다."""
     if pair is None:
         return
     key = _who()
@@ -196,7 +206,10 @@ def settled(pair: Pair | None, *, picked: bool = False) -> None:
         if picked:
             _TRAILS.pop(key, None)
         found = _MOVES.get(key)
-        if found is not None and found.old == pair and (picked or not found.carried):
+        if found is None:
+            return
+        again = found.old == pair or (found.missing and found.old[0] == pair[0])
+        if again and (picked or not found.carried):
             del _MOVES[key]
 
 
