@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from itertools import pairwise
 from typing import Any
 
@@ -2456,7 +2457,7 @@ def _judged_plan(
     live: dict[str, Any] | None,
     *,
     units: list[dict[str, Any]] | None = None,
-    view: dict[str, float] | None = None,
+    view: Mapping[str, float] | None = None,
     zones: list[dict[str, Any]] | None = None,
     columns: list[dict[str, Any]] | None = None,
     **settings: Any,
@@ -2564,7 +2565,7 @@ def test_a_name_picked_again_for_its_word_stays_inside_the_ring() -> None:
     줄보다 넓은 한 줄이 좁은 상자의 반출/이설 예정 테(2.5px ≈ 0.66mm · 들여다볼 테와 겹치면 3.25px ≈
     0.86mm)에 올라타지 않고 테 없는 같은 상자보다 글자가 작게 선다. 줄인 한 줄 아래 판정 글이 못
     서면(이름 글자 0.9 배가 5pt 아래) 처음 두 줄 그대로이고 판정 글은 없다(이름이 먼저다)."""
-    live = {
+    live: dict[str, dict[str, Any]] = {
         "u1": {"text": "고장", "rim": 0.66},
         "u2": {"text": "−11%", "rim": 0.86},
         "u3": {"text": "PM", "rim": 0.66},
@@ -2670,7 +2671,7 @@ def test_zone_tags_and_column_names_step_off_a_judged_word() -> None:
     word = next(unit for unit in first["units"] if unit["id"] == "u1")["live"]
 
     def size(pt: float) -> float:
-        return pt * 25.4 / 72 / mpu
+        return float(pt * 25.4 / 72 / mpu)
 
     body = size(word["pt"])
     word_box = {
