@@ -6,8 +6,8 @@ import { findPath, blockedIn, blocked, DIRV, meTile, inField, reachTile, onExit,
 import { resize, burst, float, writeSave, farmChanged } from './draw.js';
 import { netClose } from './net.js';
 import { setDeco, cancelHold, stow, decoClick } from './feats/deco.js';
-import { askPlay, tableMate, tableWait } from './feats/play.js';
-import { seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
+import { tableGo } from './feats/play.js';
+import { acrossFrom, onTable, seatAt, sitSeat, sitFront, spotsOf, standUp, toggleSit } from './feats/sit.js';
 import { FIELD, CROPS, FW, tCrop, tTill, tStage, tWet, mkTile, ripe } from './rules/farm.js';
 import { DOOR_FRONT } from './rules/house.js';
 import { PO } from './rules/pose.js';
@@ -145,7 +145,7 @@ function actFront() {
     if (!S.deco.hold && S.scene === SC.h && S.owner === S.sid) { const [mx, my] = meTile(), v = DIRV[S.me.dir]; decoClick(mx + v[0], my + v[1]); }
     return;
   }
-  if (m === 'sit') { const e = tableMate(); if (e) askPlay(e); else if (!tableWait()) standUp(); return; }
+  if (m === 'sit') { if (!tableGo()) standUp(); return; }
   const [tx, ty] = cursorTile();
   if (doTool(tx, ty)) return;
   const a = nearestAct(); if (a) { openAct(a.act); return; }
@@ -181,9 +181,10 @@ export function clickWorld(wx, wy) {
   }
   const who = personAt(wx, wy, tx, ty);
   if (who) { UI.card(who, 'stage'); return; }
-  // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
+  // 앉은 동안 — 앉은 칸을 다시 누르면 그대로, 마주 앉은 놀이 탁자를 누르면 Space 와 같고(두는 중이면 아무것도 하지 않는다), 닿는 쓸 거리(가게 · 게시판 …)는 앉은 채로 쓰고, 다른 곳을 누르면 일어서서 간다
   if (mode() === 'sit') {
     const [mx, my] = meTile(); if (tx === mx && ty === my) return;
+    if (onTable(wx, wy) && (tableGo() || (UI.playBusy() && acrossFrom()))) return;
     const a = actAt(tx, ty); if (a && actDist(a, mx, my) <= 1) { openAct(a); return; }
     standUp();
   }

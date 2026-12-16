@@ -65,8 +65,9 @@ export function tableMate() {
   if (!playOn() || playing() || asking()) return null;
   const e = acrossFrom(); return e && e.by && hearsPlay(e) && !isBlocked(e) ? e : null;
 }
-// 놀이 탁자에 마주 앉은 채 청하기 카드가 떠 있다 — 답을 기다리며 누른 Space 가 걸상에서 일으키거나 고르기 창을 띄우지 않게 한다
-export const tableWait = () => asking() && !!acrossFrom();
+// 놀이 탁자에 앉은 채 누른 Space · 탁자 — 맞은편에 같이 놀 이웃이 있으면 놀이를 고른다. 청하기 카드가 떠 있으면 아무것도 하지 않는다(답을 기다리며 누른 손이
+// 걸상에서 일으키거나 고르기 창을 띄우지 않게). 둘 다 아니면 거짓
+export function tableGo() { const e = tableMate(); if (e) askPlay(e); return !!e || (asking() && !!acrossFrom()); }
 
 // ---- 허브에 말하기 ----------------------------------------------------------------
 // 말 하나를 보내고 받음 확인(ok, 까닭)을 done 에 준다 — 6초 안에 안 오면 까닭 'dunno'. 끊겨 있어 못 보냈으면 거짓
