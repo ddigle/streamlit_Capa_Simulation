@@ -1,5 +1,5 @@
 // Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 밥 주기 · 다 자라게 하기 동작을 내보낸다.
-import { nowMs, today } from '../base.js';
+import { today } from '../base.js';
 import { OPEN } from '../rules/open.js';
 import { S, V, addPart } from '../state.js';
 import { blockedIn, everyoneHere, onExit } from '../scenes.js';
@@ -18,7 +18,7 @@ const SETTLE = 6;
 // 걷는 장 차례 — 선 장 · 걸음 하나 · 선 장 · 걸음 둘(1초에 아홉 장), 앉아 흔드는 꼬리는 1초에 네 번
 const GAIT = [0, 1, 0, 2];
 let calm = { matches: false };
-// 내가 마지막으로 한 돌봄 동작 — pa 칸 그대로({ i 번호, k: 1 밥 }). 번호는 켤 때의 초에서 이어 세어 다시 열어도 앞 번호와 겹치지 않는다
+// 내가 마지막으로 한 돌봄 동작 — pa 칸 그대로({ i 번호, k: 1 밥 }). 번호는 도구 동작(ac)처럼 켠 뒤 1부터 센다
 let act = null, actN = 0;
 
 // 데리고 다니는 동물이 보일 모습 — 자라기 문(rules/open.js grow)이 닫히면 새끼도 다 자란 모습으로 그리고 보낸다(저장의 g 는 안 고친다)
@@ -103,7 +103,6 @@ export function petInit() {
   // 받는 쪽은 꼴만 본다 — 풀리지 않는 글(첫 글자 · ':' · 길이)은 동물 없음. 새끼인지는 주인이 정해 싣은 그대로다
   addPres('pt', { put: () => mine, take: (raw) => (decPet(raw) ? raw : null) });
   // 돌본 동작 — 한 번도 안 했으면 칸이 없다. 받는 쪽은 모르는 칸 · 모르는 동작이 있으면 통째로 버린다
-  actN = Math.floor(nowMs() / 1000) % 1e9;
   addPres('pa', { put: () => act, take: decPa });
   addPart({
     at: '*', frame, list,
