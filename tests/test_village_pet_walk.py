@@ -10,7 +10,8 @@
 - **자리**: 장면을 옮기면(같은 칸 [5, 7] 을 지나는 농장 ↔ 집 포함) 새 장면의 곁에 곧바로
   서고, 주인이 자리에 앉으면 일어설 칸에 앉는다.
 - **이웃**: 받은 `pt` 의 동물을 그 사람 곁에 그린다. 글이 없거나 틀리면 동물 없음이다.
-- **비쳐 보임**: 동물이 비쳐 보이는 물건(see) 바로 뒤에 들면 사람 얼굴을 가릴 때처럼 그 물건이 옅어진다.
+- **비쳐 보임**: 동물이 비쳐 보이는 물건(see) 바로 뒤에 들면 사람 얼굴을 가릴 때처럼 그
+  물건이 옅어진다.
 - **문**: 자라기 문(`rules/open.js` 의 grow)을 닫으면 새끼도 다 자란 모습으로 그리고
   보내되 저장은 그대로다.
 - **동작**: 밥 주기(하루 한 번 · `pa` 에 `k: 1`)와 다 자라게 하기(걸쇠 · `pt` 다시 지음)는
@@ -235,23 +236,28 @@ _CROWD = r"""
 """
 
 
-# 비쳐 보이는 물건 — 데려온 동물(다 자란 강아지 · 새끼 고양이)이 쉬는 자리 바로 앞에 폭 16 · 키 40 의 see 물건을 세운다(주인의 얼굴은 그 밖).
-# 그 물건은 사람 얼굴을 가린 나무 · 키 큰 가구처럼 옅어지고, 곁(48점 옆)에 세운 같은 물건은 그대로다
+# 비쳐 보이는 물건 — 데려온 동물(다 자란 강아지 · 새끼 고양이)이 쉬는 자리 바로 앞에
+# 폭 16 · 키 40 의 see 물건을 세운다(주인의 얼굴은 그 밖). 그 물건은 사람 얼굴을 가린
+# 나무 · 키 큰 가구처럼 옅어지고, 곁(48점 옆)에 세운 같은 물건은 그대로다
 _VEIL = r"""
   start();
-  const veils = [0, 48].map((dx) => ({ see: 0.4, fade: 1, spr: { width: 16, height: 40 }, x: 0, y: 0, sy: 0, dx }));
+  const veils = [0, 48].map((dx) => ({ see: 0.4, fade: 1, spr: { width: 16, height: 40 },
+    x: 0, y: 0, sy: 0, dx }));
   St.addPart({ at: '*', list: (L) => {
     const p = seen.find((q) => gap(q, S.me.x, S.me.y) < 30); if (!p) return;
     for (const v of veils) { v.x = p.x - 8 + v.dx; v.y = p.y - 30; v.sy = p.y + 1; L.push(v); }
   } });
   const out = {};
-  for (const [name, pet] of [['dog', { k: 0, out: 1, hi: 1, a: [one({ g: 1 }), null] }], ['kitten', { k: 1, out: 1, hi: 1, a: [null, one()] }]]) {
+  const pets = [['dog', { k: 0, out: 1, hi: 1, a: [one({ g: 1 }), null] }],
+    ['kitten', { k: 1, out: 1, hi: 1, a: [null, one()] }]];
+  for (const [name, pet] of pets) {
     g.stand(16, 17); S.me.dir = 3; plant(pet); run(240);
     const p = seen[0];
     for (const v of veils) v.fade = 1;
     run(90);
     out[name] = { fade: veils.map((v) => Math.round(v.fade * 100) / 100),
-      meInside: g.draw.hidesFace({ ...veils[0], see: 0.4 }, S.me.x, S.me.y), at: [p.x, p.y], me: [S.me.x, S.me.y] };
+      meInside: g.draw.hidesFace({ ...veils[0], see: 0.4 }, S.me.x, S.me.y),
+      at: [p.x, p.y], me: [S.me.x, S.me.y] };
   }
   return out;
 """
@@ -279,8 +285,9 @@ def acts() -> Any:
 
 
 def test_a_pet_behind_a_see_through_thing_thins_it() -> None:
-    """동물이 나무 · 키 큰 가구 같은 비쳐 보이는 물건 바로 뒤에 들면, 주인 얼굴이 그 밖이어도 그 물건이
-    정한 진하기(0.4)까지 옅어진다(새끼 고양이처럼 키가 낮아도). 곁의 같은 물건은 그대로다."""
+    """동물이 나무 · 키 큰 가구 같은 비쳐 보이는 물건 바로 뒤에 들면, 주인 얼굴이 그 밖이어도
+    그 물건이 정한 진하기(0.4)까지 옅어진다(새끼 고양이처럼 키가 낮아도). 곁의 같은 물건은
+    그대로다."""
     got = _play(_VEIL, "village pet veil")
     for name in ("dog", "kitten"):
         assert got[name]["meInside"] is False, (name, got[name])

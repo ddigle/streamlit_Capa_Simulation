@@ -13,8 +13,9 @@
   표지판 글은 그릴 때 쓴다.
 - **이름표**: 나란히 앉거나 곁에 서도 이름표끼리 덮지 않게 이웃의 머리 위 글을 올린다. 내
   이름표는 제자리이고, 그네가 흔들려도 올린 만큼은 그대로다. 화면 위 끝이면 옆으로 비키고,
-  많이 뭉치면 몇 줄까지만 올린다. 놀이 탁자의 「같이 놀기」 안내 글도 이름을 덮지 않는다. 물건 대각선 아래
-  칸에 서면 가까운 쓸 거리 안내(「출하 상자 · Space」)가 내 이름표 위로 오르고 이웃은 그것도 비킨다.
+  많이 뭉치면 몇 줄까지만 올린다. 놀이 탁자의 「같이 놀기」 안내 글도 이름을 덮지 않는다.
+  물건 대각선 아래 칸에 서면 가까운 쓸 거리 안내(「출하 상자 · Space」)가 내 이름표 위로
+  오르고 이웃은 그것도 비킨다.
 """
 
 from __future__ import annotations
@@ -202,17 +203,21 @@ async function main() {
   out.table = { ...table, hints: hints.length, covered: covered(rows) };
   NET.feat = null;
 
-  // 출하 상자 대각선 아래 칸 — 가까운 쓸 거리 안내가 내 이름표를 덮으면 내 이름표 위로 오르고, 곁에 선 이웃은 그 둘을 다 비킨다.
-  // 상자 곁(덮지 않는 칸)에서는 안내가 상자 위 제자리다
+  // 출하 상자 대각선 아래 칸 — 가까운 쓸 거리 안내가 내 이름표를 덮으면 내 이름표 위로
+  // 오르고, 곁에 선 이웃은 그 둘을 다 비킨다. 상자 곁(덮지 않는 칸)에서는 안내가 상자 위 제자리다
   enter(SC.f); pose(null); S.name = '감자대장'; peerScene = 'f:me';
   const act = (x, y, list) => {
-    const got = beside(list, x * 16 + 8, y * 16 + 11), hint = texts.filter(([t]) => t === '출하 상자 · Space');
+    const got = beside(list, x * 16 + 8, y * 16 + 11);
+    const hint = texts.filter(([t]) => t === '출하 상자 · Space');
     // 상자 위 제자리(글 줄은 상자 가운데보다 dpr 만큼 아래) — 화면 점
-    const home = [((9 + 0.5) * 16 - V.camX) * V.S, (6 * 16 - 6 - V.camY) * V.S + V.dpr].map(Math.round);
+    const home = [((9 + 0.5) * 16 - V.camX) * V.S, (6 * 16 - 6 - V.camY) * V.S + V.dpr]
+      .map(Math.round);
     return { ...got, home, hints: hint.map(([, hx, hy]) => [Math.round(hx), Math.round(hy)]),
-      covered: covered([...got.got, ...hint.map(([t, hx, hy]) => [t, hx, hy, t.length * 26 + 20])]) };
+      covered: covered([...got.got,
+        ...hint.map(([t, hx, hy]) => [t, hx, hy, t.length * 26 + 20])]) };
   };
-  out.act = { diag: act(10, 7, []), side: act(8, 6, []), crowd: act(10, 7, [['고구마', 10 * 16 + 14, 7 * 16 + 11]]) };
+  out.act = { diag: act(10, 7, []), side: act(8, 6, []),
+    crowd: act(10, 7, [['고구마', 10 * 16 + 14, 7 * 16 + 11]]) };
   enter(SC.v); peerScene = 'v';
 
   // 나란한 그네 — 한 바퀴 동안 이름표끼리 덮은 때와, 이웃 이름표가 그린 몸에서 떨어진 만큼들
@@ -324,9 +329,9 @@ def test_a_crowd_does_not_pile_names_up_the_sky(ran: dict[str, Any]) -> None:
 
 
 def test_the_act_hint_does_not_cover_my_name(ran: dict[str, Any]) -> None:
-    """출하 상자 대각선 아래 칸에 서면 「출하 상자 · Space」 안내가 내 이름표 위로 올라 둘 다 보이고, 곁에
-    선 이웃의 이름표는 그 둘을 다 비킨다. 내 이름표는 제자리다. 상자 곁에 서서 안 덮으면 안내는 상자
-    위 제자리다."""
+    """출하 상자 대각선 아래 칸에 서면 「출하 상자 · Space」 안내가 내 이름표 위로 올라
+    둘 다 보이고, 곁에 선 이웃의 이름표는 그 둘을 다 비킨다. 내 이름표는 제자리다. 상자 곁에
+    서서 안 덮으면 안내는 상자 위 제자리다."""
     act = ran["act"]
     assert [row[0] for row in act["crowd"]["got"]] == ["고구마", "감자대장"]
     for case in ("diag", "side", "crowd"):
