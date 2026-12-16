@@ -9,14 +9,15 @@
 - ID: 겹치지 않고, 단계가 가리키는 상태 · 표적이 계획에 있다(`from` 으로 빌린 자리 포함).
 - 낱말: 동작 · 표적은 정해진 낱말만 쓴다 — 생성기가 구현하는 목록과 계획 형식의 목록이 같다.
 - 앱 글자: 원고의 [[버튼]] · ((메뉴)) · {{배지}} · 「인용」과 계획의 표적 글자가 앱 소스에 있다.
-  앱 글자를 바꾸면 여기서 깨진다 — 원고나 계획을 같은 변경에서 고친다.
+  앱 글자를 바꾸면 여기서 깨진다 — 원고나 계획을 같은 변경에서 고친다. 새 화면을 찍는 가이드
+  (계획 `surface: web`)는 새 화면 소스와 서버가 싣는 글만 본다 — 지금 화면에만 남은 이름은 깨진다.
 - 장부: 한 번 쓴 ID 는 사라지지 않는다(사내 덮어쓰기가 그 ID 에 붙는다). 빼려면 `retired` 로 옮긴다.
 - 틀: 찾기 칸 보기 낱말은 원고의 찾기 낱말 가운데 목록을 가장 좁히는 것이다(틀 「찾기」 구획을
   node 로 원고 위에서 돌린다). 지도 할 일 · 저장 사다리는 틀이 HOME 문장을 박아 그려 lob 만 쓴다.
 
 일반 시험은 뼈대가 있는 가이드 폴더(`howto/<가이드>/content.json`)마다 돈다. HOME `lob` 에만
-묶인 시험(네 쓰기 등급 · 사내 1단계 18상태 · 예시 자리 · 줄 고르기 · 공식 확인 · 저장 사다리 표 ·
-이어 붙인 인용)은 lob 만 본다.
+묶인 시험(네 쓰기 등급 · 사내 1단계가 찍는 상태 · 예시 자리 · 줄 고르기 · 공식 확인 · 저장
+사다리 표)은 lob 만 본다.
 
 `jsonschema` 는 `altair`(직접 의존)가 끌고 오는 전이 의존이라 개발 · 사내 가상환경에 늘 있다.
 py.typed 가 없어 mypy 에는 타입 없는 모듈로 들인다.
@@ -29,7 +30,7 @@ import functools
 import json
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,7 @@ import pytest
 from js_runner import run_js_json
 
 from capa_simulation import settings
+from capa_simulation.api.react_words import react_words
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -55,7 +57,7 @@ WRITES = core.WRITE_GRADES
 OPS = core.OPS
 TARGET_KINDS = core.TARGET_KINDS
 NAMED_TARGETS = core.NAMED_TARGETS
-# 사내 1단계(`db` · `shared` 상태는 건너뛴다)가 찍을 수 있는 상태 — handoff §4-4 의 18상태.
+# 사내 1단계(`db` · `shared` 상태는 건너뛴다)가 찍을 수 있는 상태.
 INTERNAL_FIRST_PASS = frozenset(
     {
         "01_home_main",
@@ -93,8 +95,11 @@ EXAMPLE_ONLY = frozenset(
 PLACEHOLDER = re.compile(
     r"…|\.\.\.|을\(를\)|[XY]%|시나리오명|공식버전명|(?<![A-Za-z/])[rv]?[NMn](?![A-Za-z/])"
 )
-# 앱이 여러 글 조각을 이어 만드는 인용 — 조각마다 앱 소스에 있어야 한다(가이드별, lob 만 쓴다).
+# 앱이 여러 글 조각을 이어 만드는 인용 — 조각마다 앱 소스에 있어야 한다(가이드별).
 SPANS: dict[str, dict[str, tuple[str, ...]]] = {
+    "available_equipment_status": {
+        "사용기준 HBM·EDP 밖": ("사용기준 ", "HBM", "EDP", " 밖 "),
+    },
     "lob": {
         "가용대수 편집값을 활성 시나리오에 적용했습니다.": (
             "가용대수",
@@ -255,35 +260,133 @@ def _current_ids(content: Any, plan: Any) -> list[str]:
     return ids
 
 
-@functools.cache
-def _app_strings() -> frozenset[str]:
-    """앱 소스(app.py · app_pages · src/capa_simulation)의 모든 문자열 상수(f-string 조각 포함)."""
-    sources = [
-        PROJECT_ROOT / "app.py",
-        *sorted((PROJECT_ROOT / "app_pages").glob("*.py")),
-        *sorted((PROJECT_ROOT / "src" / "capa_simulation").rglob("*.py")),
-    ]
+# 새 화면이 서버에서 받아 그대로 보이는 글 가운데 지금 화면 부품 파일에 남은 상수 — 이 파일들만 새
+# 화면 글로 친다(부품 폴더를 통째로 넣으면 지금 화면에만 남은 옛 이름이 새 화면 글로 지나간다).
+WEB_TEXT_COMPONENTS = (
+    "data_error_mark.py",
+    "equipment_data_workspace.py",
+    "equipment_master_tab.py",
+    "equipment_scenario_status.py",
+    "home_lob_figures.py",
+    "home_preference.py",
+    "month_editor.py",
+    "process_capa_canvas.py",
+    "process_capa_view.py",
+    "profile_caption.py",
+    "reference_grid.py",
+    "required_shortening_panel.py",
+    "scenario_management.py",
+    "scenario_status.py",
+    "shortening_board.py",
+)
+# 합성 표본의 층 이름(「C2 3F」) — 앱 글자가 아니라 표본 값이라 소스에 없다.
+FLOOR_NAME = re.compile(r"C\d \dF")
+# 새 화면 소스의 글자 — 따옴표 글 셋, 주석(버린다). 남는 자리의 `>글<` 이 화면 글(JSX)이다.
+_TS_TOKEN = re.compile(
+    r"""(?P<text>'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|//[^\n]*|/\*.*?\*/""",
+    re.DOTALL,
+)
+
+
+def _python_strings(paths: Iterable[Path], *, docstrings: bool = True) -> set[str]:
+    """파이썬 소스의 모든 문자열 상수(f-string 조각 포함). 설명글(docstring)은 뺄 수 있다."""
     found: set[str] = set()
-    for path in sources:
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+    for path in paths:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        skipped = {
+            id(node.value)
+            for node in ast.walk(tree)
+            if not docstrings
+            and isinstance(node, ast.Expr)
+            and isinstance(node.value, ast.Constant)
+        }
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and id(node) not in skipped
+            ):
                 found.add(node.value)
-    return frozenset(found)
+    return found
+
+
+def _typescript_strings(paths: Iterable[Path]) -> set[str]:
+    found: set[str] = set()
+    for path in paths:
+        source = path.read_text(encoding="utf-8")
+        for token in _TS_TOKEN.finditer(source):
+            text = token["text"]
+            if text:
+                found |= {piece for piece in re.split(r"\$\{[^{}]*\}", text[1:-1]) if piece}
+        rest = _TS_TOKEN.sub(lambda token: "''" if token["text"] else "", source)
+        found |= {piece.strip() for piece in re.findall(r">([^<>{}]+)<", rest) if piece.strip()}
+    return found
+
+
+def _on_web(guide: str) -> bool:
+    """그 가이드가 새 화면(React)을 찍는가 — 계획의 `surface`."""
+    return bool(_plan(guide).get("surface") == "web")
 
 
 @functools.cache
-def _app_text_blob() -> str:
-    return "\x00".join(sorted(_app_strings()))
+def _app_strings(web: bool = False) -> frozenset[str]:
+    """찍는 화면의 글자 — 지금 화면은 앱 소스(app.py · app_pages · src/capa_simulation)의 모든
+    문자열 상수, 새 화면은 화면 소스(frontend/src · 도면 부품)와 서버가 싣는 글이다."""
+    package = PROJECT_ROOT / "src" / "capa_simulation"
+    if not web:
+        sources = [
+            PROJECT_ROOT / "app.py",
+            *sorted((PROJECT_ROOT / "app_pages").glob("*.py")),
+            *sorted(package.rglob("*.py")),
+        ]
+        return frozenset(_python_strings(sources))
+    screens = [
+        path
+        for path in sorted((PROJECT_ROOT / "frontend" / "src").rglob("*.ts*"))
+        if ".test." not in path.name and "dev" not in path.parts
+    ]
+    parts = sorted((package / "components" / "space_layout_editor_assets").glob("*.js"))
+    server = [
+        path
+        for path in sorted(package.rglob("*.py"))
+        if "components" not in path.parts or path.name in WEB_TEXT_COMPONENTS
+    ]
+    found = _typescript_strings([*screens, *parts]) | _python_strings(server, docstrings=False)
+    for generated in sorted((package / "api" / "gen").glob("*.json")):
+        found |= set(_strings(_load(generated)))
+    # 서버가 「이름 · 값」 으로 이어 보낸 머리 글은 화면이 이름만 떼어 단추에 쓰기도 한다.
+    return frozenset(found | {piece for text in found for piece in text.split(" · ")})
 
 
-def _in_app(text: str) -> bool:
-    """`text` 가 앱 문자열 상수 **하나** 안에 들어 있다."""
-    return text in _app_text_blob()
+@functools.cache
+def _app_text_blob(web: bool = False) -> str:
+    return "\x00".join(sorted(_app_strings(web)))
 
 
-def _key_in_app(key: str) -> bool:
-    """`st-key` 이름 — 상수 그대로이거나 상수 둘을 이은 것(`f"condition_field_{name}"`)."""
-    strings = _app_strings()
+def _in_app(text: str, web: bool = False) -> bool:
+    """`text` 가 앱 문자열 상수 **하나** 안에 들어 있다. 새 화면 가이드는 새 화면이 바꾼 단추
+    이름(`react_words.RENAMED`)의 옛 이름도 받지 않는다."""
+    return text in _app_text_blob(web) and not (web and react_words(text) != text)
+
+
+def _key_in_app(key: str, web: bool = False) -> bool:
+    """`st-key` 이름 — 상수 그대로이거나 상수 둘을 이은 것(`f"condition_field_{name}"`). 새 화면
+    가이드의 `key:` 는 `data-key` 이고, 조회 조건 칸 · HOME 그림 이름은 촬영기가 새 화면 자리로
+    옮긴다(`page_guide_helpers_web.js`)."""
+    if web:
+        key = key.removeprefix("condition_field_")
+        if re.fullmatch(
+            r"(production_lob|plan_detail|key_process_heatmap|bottleneck_detail)_(labels|months)",
+            key,
+        ):
+            return True
+    strings = _app_strings(True) | _app_strings() if web else _app_strings()
+    if web and any(
+        key[:at] in strings and key[at + 1 :] in strings
+        for at, letter in enumerate(key)
+        if letter == "_"
+    ):
+        return True  # 읽기 표의 이름은 `화면_표` 로 잇는다(`ui/DataTable.tsx`)
     return key in strings or any(
         key[:cut] in strings and key[cut:] in strings for cut in range(1, len(key))
     )
@@ -576,7 +679,7 @@ def test_states_form_a_tree_from_one_entry(guide: str) -> None:
         seen.append(state["id"])
 
 
-def test_internal_first_pass_reaches_the_eighteen_read_only_states() -> None:
+def test_internal_first_pass_reaches_the_read_only_states() -> None:
     """사내 1단계는 `db` · `shared` 를 건너뛴다 — 그 앞을 지나는 상태는 사내 화면이 될 수 없다."""
     plan = _plan()
 
@@ -702,8 +805,14 @@ def test_button_labels_in_the_script_are_app_labels(guide: str) -> None:
         label for text in _strings(_content(guide)) for label in re.findall(r"\[\[(.+?)\]\]", text)
     }
 
+    web = _on_web(guide)
     assert labels
-    assert sorted(label for label in labels if label not in _app_strings()) == []
+    assert (
+        sorted(
+            label for label in labels if label not in _app_strings(web) or not _in_app(label, web)
+        )
+        == []
+    )
 
 
 def test_the_save_reach_table_names_buttons_the_app_still_has() -> None:
@@ -718,7 +827,7 @@ def test_the_save_reach_table_names_buttons_the_app_still_has() -> None:
     ]
 
     assert len(names) >= len(concept["rows"])
-    assert sorted(name for name in names if not _in_app(name)) == []
+    assert sorted(name for name in names if not _in_app(name, _on_web("lob"))) == []
 
 
 @pytest.mark.parametrize("guide", GUIDES)
@@ -735,7 +844,7 @@ def test_menu_and_badge_chips_in_the_script_appear_in_the_app(guide: str) -> Non
         }
 
     assert chips
-    assert sorted(chip for chip in chips if not _in_app(chip)) == []
+    assert sorted(chip for chip in chips if not _in_app(chip, _on_web(guide))) == []
 
 
 @pytest.mark.parametrize("guide", GUIDES)
@@ -749,17 +858,20 @@ def test_quoted_app_phrases_in_the_script_appear_in_the_app(guide: str) -> None:
     own_names = {group[1] for group in content["groups"]} | {
         task["title"] for task in content["tasks"]
     }
+    web = _on_web(guide)
     missing = []
     used_spans = set()
     for text in _strings(content):
         for quote in re.findall(r"「(.+?)」", text):
             for fragment in (part.strip() for part in PLACEHOLDER.split(quote)):
-                if len(fragment) < 2 or fragment in own_names or _in_app(fragment):
+                if len(fragment) < 2 or fragment in own_names or _in_app(fragment, web):
                     continue
                 if fragment in spans:
                     used_spans.add(fragment)
                     missing += [
-                        f"{quote} ← {piece!r}" for piece in spans[fragment] if not _in_app(piece)
+                        f"{quote} ← {piece!r}"
+                        for piece in spans[fragment]
+                        if not _in_app(piece, web)
                     ]
                 else:
                     missing.append(f"{quote} ← {fragment!r}")
@@ -794,14 +906,15 @@ def test_plan_target_and_action_words_are_app_words(guide: str) -> None:
                     if isinstance(op.get(field), str)
                 ]
 
+    web = _on_web(guide)
     missing = []
     for kind, text in sorted(set(words)):
         if kind in ("key", "EXPANDER", "KEY_BUTTON"):
-            found = _key_in_app(text)
+            found = _key_in_app(text, web)
         elif kind in EXACT_WORDS:
-            found = text in _app_strings()
+            found = text in _app_strings(web)
         else:
-            found = _in_app(text)
+            found = _in_app(text, web) or (web and FLOOR_NAME.fullmatch(text) is not None)
         if not found:
             missing.append(f"{kind}:{text}")
 

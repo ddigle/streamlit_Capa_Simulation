@@ -102,9 +102,9 @@ def _named(name: str, arg: str | None, last_edit: LastEdit | None) -> str:
         "HEADER_BAND": "__g.headerBand()",
         "PAGE_TITLE": "__g.pageTitle()",
         "DIALOG": "__g.dialog()",
-        "DIALOG_SECTIONS": (
-            "(__g.dialog() && __g.dialog().querySelector('[data-testid=\"stButtonGroup\"]'))"
-        ),
+        "DIALOG_SECTIONS": "__g.sections()",
+        "POPOVER": "__g.popover()",
+        "CHART": "__g.chart()",
         "GRID": "__g.grid()",
         "LAST_GRID": "__g.lastGrid()",
         "EGRID": "__g.egrid()",
@@ -200,6 +200,9 @@ def _number_text(value: float) -> str:
 class Camera:
     """브라우저 세션 하나를 계획의 낱말로 몬다. 상태마다 `capture` 가 한 장을 찍는다."""
 
+    # 페이지에 심는 도우미 — 새 화면 판(`page_guide_capture_web.WebCamera`)은 제 것으로 바꾼다.
+    helpers: str = HELPERS_JS
+
     def __init__(
         self,
         browser: Any,
@@ -236,7 +239,7 @@ class Camera:
         )
         self.context.set_default_timeout(ACTION_TIMEOUT_MS)
         self.context.add_init_script(STYLE_JS)
-        self.context.add_init_script(HELPERS_JS)
+        self.context.add_init_script(self.helpers)
         self.page = self.context.new_page()
         self.last_edit = None
 
@@ -252,7 +255,7 @@ class Camera:
     # -- 페이지 쪽
 
     def js(self, expression: str, arg: Any = None) -> Any:
-        return self.page.evaluate(f"(arg) => {{ {HELPERS_JS}; return ({expression}); }}", arg)
+        return self.page.evaluate(f"(arg) => {{ {self.helpers}; return ({expression}); }}", arg)
 
     def safe(self, expression: str, arg: Any = None) -> Any:
         """다시 읽는 중(첫 방문 테마 새로고침)에 끊긴 evaluate 는 None 으로."""
