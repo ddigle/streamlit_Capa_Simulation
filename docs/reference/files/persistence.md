@@ -248,9 +248,9 @@
     대조 뒤 경계 행 하나)가 관리 쓰기다.
     시뮬레이션 시나리오 이름은 완전 일치로 가른다(`repository._require_unique_scenario_name`).
   - **치우기**: 보관(`archive_equipment_scenario`) · 되살리기(`unarchive_equipment_scenario` — 지금 공통 대장 · 층 캔버스와 맞을 때만) ·
-    영구 삭제(`purge_equipment_scenario` — 보관본만, 이름과 본 양(`EquipmentScenarioExtent`) 대조). 지금 공식은 보관 · 삭제가 안 된다
-    (`EquipmentScenarioIsOfficial`). 목록(`load_scenario_catalog`)의 `scenarios` 는 쓰는 것뿐이고 보관본은 `archived` 다.
-    보관본에는 이름도 쓰지 않는다.
+    영구 삭제(`purge_equipment_scenario` — 보관본만, 이름과 본 양(`EquipmentScenarioExtent`) 대조). 지금 공식은 보관 · 삭제 불가
+    (`EquipmentScenarioIsOfficial`). 목록(`load_scenario_catalog`)은 쓰는 것 `scenarios` 와 보관본 `archived` 다.
+    보관본은 이름 · 리비전명 · 되돌리기도 거절한다.
   - **E7 리비전 도구**: 리비전명(`rename_schedule_revision` — 이름표 한 칸만 UPDATE, 비우면 NULL, 비교 후 쓰기 →
     `EquipmentScheduleRevisionNameMoved`, 같은 이름이면 쓰지 않음)과 되돌리기(`restore_schedule_revision` —
     고른 리비전을 **지금 공통 대장**과 합친 일정·비가동으로 같은 시나리오에 새 리비전 `origin='restore'`, 메모 「rK 일정으로

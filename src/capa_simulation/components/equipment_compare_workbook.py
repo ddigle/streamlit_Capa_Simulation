@@ -47,7 +47,8 @@ AVAILABILITY_SHEET: Final = "공정×월 가용 차이"
 TITLE: Final = "설비 시나리오 견주기"
 FORMER_NAME_COLUMN: Final = "옛 이름"
 MANUAL_SHARE_COLUMN: Final = "그중 입력 비가동"
-# 날 수 · 대수 차이의 엑셀 숫자 꼴 — 화면 글(「44일 늦음」 · 「−1.50」)과 같은 글로 보인다.
+# 날 수 · 대수 차이의 엑셀 숫자 꼴 — 화면 글(「44일 늦음」 · 「−1.50」)과 같은 꼴이다. 둘째 자리보다
+# 작은 차이는 화면만 자리를 늘려 보이고 엑셀 칸은 0.00 으로 줄어든다(칸 값은 그대로).
 SHIFT_FORMAT: Final = '#,##0"일 늦음";#,##0"일 빠름"'
 UNITS_FORMAT: Final = "#,##0.00"
 SIGNED_UNITS_FORMAT: Final = '+#,##0.00;"−"#,##0.00;0.00'
