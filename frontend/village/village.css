@@ -61,6 +61,9 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .log p b{font-weight:700;color:var(--acc);margin-right:6px}
 .log p.sys{color:var(--c-sysText);background:var(--c-pineDeepA56)}
 .log p .tag{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;background:var(--acc);color:var(--dark);font:700 13px/1.2 var(--font)}
+/* 1:1 줄만 눌린다(그 대화를 연다) — 나머지 줄은 무대로 지나간다 */
+.log.talks p.dm{pointer-events:auto;cursor:pointer;user-select:none;touch-action:manipulation}
+@media (pointer:coarse){.log.talks p.dm{padding-block:8px}}
 .log p i{font-style:normal;color:var(--c-whereText);font-size:13px;margin-left:6px}
 .say{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .say input{flex:1 1 150px;min-height:44px;font-size:16px;border-radius:10px;border:3px solid var(--woodd);background:var(--paper);color:var(--dark);padding:0 12px}

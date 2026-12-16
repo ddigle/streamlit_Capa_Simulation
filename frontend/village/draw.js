@@ -5,7 +5,7 @@ import { ctx, lx, ART, BRIDGE, NET, S, TOOLS, SC, cv, V, LC, UI, store, tellAll,
 import { bakeGround, ownerEntry, viewedHouse, everyoneHere, inField, enter, refreshMail, nearestAct, restage, solidHouse, visitFarm } from './scenes.js';
 import { drawFarm, farmLights, homeFront } from './scenes/farm.js';
 import { drawRoom, roomLights } from './scenes/house.js';
-import { netTick, forgetHeard, nameOf, myName, emote } from './net.js';
+import { netTick, forgetHeard, nameOf, myName, emote, ownerDue } from './net.js';
 import { keys, unstick, moveMe, cursorTile, hoverNow } from './input.js';
 import { personSprite, bakeTurn } from './art/people.js';
 import { shadowSprite } from './art/kit.js';
@@ -476,11 +476,11 @@ function slowTick() {
   const now = performance.now();
   UI.hud(); UI.net(); UI.peopleTick(); checkDay(); measureInsets(); forgetHeard(); dmTick();
   playTick(now); tellAll('slow', now);
-  // 주인이 5초 넘게 안 보이면 마을로(다시 붙는 몇 초는 기다린다)
+  // 주인이 5초 넘게 안 보이면 마을로(다시 붙는 몇 초는 기다린다). 서버가 다시 떠 주인이 늦게 붙는 중이면 그때까지(ownerDue)
   if (S.owner && S.owner !== S.sid) {
     if (ownerEntry(S.owner)) S.ownerGone = 0;
     else if (!S.ownerGone) S.ownerGone = now;
-    else if (now - S.ownerGone > 5000) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', ...VILLAGE.fromFarm, true); }
+    else if (now - S.ownerGone > 5000 && !ownerDue()) { UI.toast('이웃이 나가서 마을로 돌아왔어요'); enter('v', ...VILLAGE.fromFarm, true); }
   }
   stampTick(now);
   if (S.dirty && now - (S.savedAt || 0) > 2000) { S.savedAt = now; writeSave(); }

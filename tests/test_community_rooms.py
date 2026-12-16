@@ -811,6 +811,31 @@ def test_when_both_are_gone_the_one_who_left_first_loses(clock: Clock, watched: 
     _pass(clock, 31, *others)
     b.join("고구마")
     assert b.see().sheet["done"] == {"win": 0, "why": "quit"}
+    assert b.sheet["again"]["ms"] == 14000, "다시 하기는 기다림이 다한 때부터 센다"
+
+
+@pytest.mark.parametrize("wired", [False, True])
+@pytest.mark.parametrize("back", [1, 2])
+@pytest.mark.parametrize("seconds", [70, 6 * 3600])
+def test_an_empty_village_does_not_keep_an_old_table(
+    clock: Clock, seconds: int, back: int, wired: bool
+) -> None:
+    """둘 다 나가 훑기가 멎어도 판은 제때 끝난 것이다 — 한참 뒤 혼자 온 사람에게 판 장이 없다."""
+    names = {1: "감자", 2: "고구마"}
+    a, b = (Player(index, name) for index, name in names.items())
+    _seat(a, b, "om")
+    a.leave()
+    clock.advance(3)
+    b.leave()
+    clock.advance(seconds)
+
+    async def come() -> _Inbox:
+        if wired:
+            return (await Socket(back, names[back]).come()).box
+        return Player(back, names[back]).see().box
+
+    assert [item for item in run(come).log if item["k"] == "room"] == []
+    assert not _hub().rooms._rooms
 
 
 def test_a_finished_table_waits_for_the_one_who_is_away(clock: Clock) -> None:

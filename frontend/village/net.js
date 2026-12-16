@@ -92,22 +92,24 @@ export function netTick() {
 const heardKey = (s) => s.i + '|' + s.t + '|' + s.m;
 // 구경하던 집 · 농장 주인은 사람 열쇠로만 안다. 서버가 다시 떠 열쇠가 모두 바뀌었을 때만 — 내 열쇠가 그가 떠날 때의 것(S.sid — 이어진 뒤에야 새로 읽는다)과
 // 다르면 — 곧 같은 아이디로 온 사람에게 장면 주인을 옮긴다. 같은 서버에서 그 아이디로 온 사람은 놓은 아이디를 이어 가진 남이다.
-// 15초는 떠난 것을 안 때(끊긴 사이 떠났으면 다시 이어진 때)부터 센다 — 서버가 오래 내려갔다 떠도 구경을 잇는다. 보이는 것은 누구나 구경하는 농장 · 집뿐이라,
-// 둘만의 말인 1:1 대화(rules/dm.js 의 seeTalks — 끊긴 때부터)보다 넉넉히 잇는다
+// 15초는 떠난 것을 안 때(끊긴 사이 떠났으면 다시 이어진 때)부터 센다 — 서버가 오래 내려갔다 떠도 구경을 잇고, 그동안은 마을로 돌려보내지 않는다.
+// 보이는 것은 누구나 구경하는 농장 · 집뿐이라, 둘만의 말인 1:1 대화(rules/dm.js 의 seeTalks — 끊긴 때부터)보다 넉넉히 잇는다
 const OWNER_BACK_MS = 15000;
 function followOwner(e) {
   const gone = NET.ownerLeft;
-  if (!gone || !S.owner || S.owner === S.sid || e.key === S.owner || !e.name || e.name !== gone.name) return;
+  if (!gone || gone.key !== S.owner || e.key === S.owner || !e.name || e.name !== gone.name) return;
   const me = bridgeCall(() => BRIDGE.me(), null); if (!me || typeof me.by !== 'string' || me.by === gone.hub) return;
   if (performance.now() - gone.at > OWNER_BACK_MS) { NET.ownerLeft = null; return; }
   NET.ownerLeft = null; S.owner = e.key; S.sceneKey = S.sceneKey[0] + ':' + e.key; S.ownerGone = 0; S.peopleDirty = true; UI.where();
 }
+// 서버가 다시 떠 구경하던 주인을 아직 기다리나 — 느린 돌림(draw.js)이 이때는 마을로 돌려보내지 않는다. 같은 서버에서 떠난 주인은 기다리지 않는다
+export const ownerDue = () => { const g = NET.ownerLeft; return !!g && g.key === S.owner && g.hub !== S.sid && performance.now() - g.at <= OWNER_BACK_MS; };
 function onPeers(ch) {
   if (!ch || typeof ch !== 'object') return;
   for (const p of Array.isArray(ch.left) ? ch.left : []) {
     if (!p || typeof p.peer !== 'string') continue;
     const gone = NET.peers.get(p.peer);
-    if (gone && S.owner && S.owner !== S.sid && gone.key === S.owner && gone.name) NET.ownerLeft = { name: gone.name, at: performance.now(), hub: S.sid };
+    if (gone && S.owner && S.owner !== S.sid && gone.key === S.owner && gone.name) NET.ownerLeft = { key: gone.key, name: gone.name, at: performance.now(), hub: S.sid };
     NET.peers.delete(p.peer);
   }
   const seen = [...(Array.isArray(ch.joined) ? ch.joined : []), ...(Array.isArray(ch.updated) ? ch.updated : [])];
