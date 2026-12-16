@@ -1629,7 +1629,8 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
         mini = page["mini"]
         assert mini["y"] + mini["h"] <= strip["height"] + 1e-6
         sheet = plan["sheet"]
-        assert abs(mini["x"] + mini["w"] - (sheet["w"] - sheet["left"] - sheet["right"])) < 1e-6
+        room_w = sheet["w"] - sheet["left"] - sheet["right"]
+        assert abs(mini["x"] + mini["w"] + _mini_inset() - room_w) < 1e-6
         frame = mini["frame"]
         assert (
             mini["x"] - 1e-6 <= frame["x"]
@@ -1640,7 +1641,52 @@ def test_a_multi_sheet_title_strip_fits_beside_the_small_map(
             assert item["y"] - half >= 1 - 1e-6
             assert item["y"] + half <= strip["height"] + 1e-6
             assert item["x"] + item["w"] <= strip["text"] + 1e-6
-        assert strip["text"] + 4 <= mini["x"] + 1e-6
+        assert strip["text"] + 4 - _mini_inset() <= mini["x"] + 1e-6
+
+
+def _mini_lines() -> tuple[float, float]:
+    """작은 지도 테 · 이 쪽 자리 테 굵기(mm — 기본값 표)."""
+    settings = _run({"settings": [None]})["settings"][0]
+    return float(settings["miniLine"]), float(settings["miniFrameLine"])
+
+
+def _mini_inset() -> float:
+    """작은 지도를 띠 오른쪽 끝 안으로 들인 몫 — 지도 테 · 이 쪽 자리 테 가운데 굵은 것의 절반."""
+    return max(_mini_lines()) / 2
+
+
+@pytest.mark.parametrize("pages", [2, 4, 9])
+@pytest.mark.parametrize(
+    "view", [{"x": 0, "top": 0, "w": 160, "h": 100}, {"x": 0, "top": 0, "w": 100, "h": 160}]
+)
+def test_the_small_map_frames_stay_inside_the_right_end_of_the_strip(
+    view: dict[str, float], pages: int
+) -> None:
+    """작은 지도가 제목 칸 오른쪽 끝에 딱 붙으면 테 굵기의 바깥 절반이 띠(SVG) 밖이라 잘린다 —
+    지도는 테(지도 테 · 이 쪽 자리 테 가운데 굵은 것) 굵기의 절반만큼 안으로 든다. 끝 열 쪽의 이 쪽
+    자리 테는 지도 오른쪽 끝에 서므로 그 테까지 띠 안이다. 그리기는 같은 표의 굵기를 쓴다."""
+    body = {
+        "view": view,
+        "units": _grid_units(4, 4),
+        "columns": [],
+        "zones": [],
+        "settings": {"paper": "A4", "pages": pages},
+        "band": [{"text": "C1 2F 레이아웃", "pt": 11, "weight": 700, "row": 0}],
+    }
+    out = _run({"planBand": [body]})["planBand"][0]
+    sheet = out["plan"]["sheet"]
+    room_w = sheet["w"] - sheet["left"] - sheet["right"]
+    line, frame_line = _mini_lines()
+    rights = []
+    for page in out["pages"]:
+        mini, frame = page["mini"], page["mini"]["frame"]
+        assert mini["x"] + mini["w"] + line / 2 <= room_w + 1e-9
+        assert frame["x"] + frame["w"] + frame_line / 2 <= room_w + 1e-9
+        rights.append(frame["x"] + frame["w"])
+    assert abs(max(rights) - (out["pages"][0]["mini"]["x"] + out["pages"][0]["mini"]["w"])) < 1e-6
+    editor = (space_layout_editor._ASSETS / "editor.js").read_text(encoding="utf-8")
+    assert "'stroke-width': PRINT_SETTINGS.miniLine }" in editor
+    assert "'stroke-width': PRINT_SETTINGS.miniFrameLine }" in editor
 
 
 def test_the_title_material_is_measured_before_the_values_are_known() -> None:

@@ -61,9 +61,12 @@ const PRINT_SETTINGS = Object.freeze({
   bandGap: 4,
   bandLine: 1.35,
   bandLift: 1,
-  // 여러 장이면 제목 칸 오른쪽 끝에 서는 전체 속 이 쪽 자리(작은 지도) — 높이(mm)와 띠 폭에서 넘지 않을 몫.
+  // 여러 장이면 제목 칸 오른쪽 끝에 서는 전체 속 이 쪽 자리(작은 지도) — 높이(mm)와 띠 폭에서 넘지 않을 몫, 지도 테 · 그 안 이 쪽 자리
+  // 테 굵기(mm). 지도는 굵은 테 굵기의 절반만큼 띠 오른쪽 끝 안으로 들인다(`printBandPage` — 테가 쪽 밖으로 잘리지 않게).
   miniMm: 12,
   miniShare: 0.3,
+  miniLine: 0.2,
+  miniFrameLine: 0.3,
   // 「!」 · 운영 비가동 표지 반지름(mm) — 상자 위 변에 반쯤 걸쳐 세우고, 이름 자리는 그만큼 내린다.
   badgeMm: 1.1,
   // 「고른 곳」 둘레(칸).
@@ -693,14 +696,15 @@ function printBandRoom(cells, sheet, view, many, em) {
 }
 
 // 쪽 하나의 제목 칸 배치(mm, 띠 왼쪽 위가 0) — 칸 글은 짜기가 정한 글 폭(`plan.band.text`)에, 여러 장이면 오른쪽 끝에 작은 지도와
-// 그 안의 이 쪽 자리(frame). {items: printBand 칸(y 는 `bandLift` 만큼 내림), mini {x, y, w, h, frame {x, y, w, h}} | null}.
+// 그 안의 이 쪽 자리(frame). 지도는 테(`miniLine` · `miniFrameLine` 가운데 굵은 것) 굵기의 절반만큼 띠 오른쪽 끝 안으로 들여 끝 열
+// 쪽의 이 쪽 자리 테까지 띠 안에 든다. {items: printBand 칸(y 는 `bandLift` 만큼 내림), mini {x, y, w, h, frame {x, y, w, h}} | null}.
 function printBandPage(plan, cells, page, em) {
   const lift = PRINT_SETTINGS.bandLift
   const items = printBand(cells, plan.band.text, em).items.map((item) => ({ ...item, y: item.y + lift }))
   const box = plan.band.mini
   if (!box || plan.pages.length < 2) return { items, mini: null }
   const view = plan.view
-  const left = printRoomW(plan.sheet) - box.w
+  const left = printRoomW(plan.sheet) - box.w - Math.max(PRINT_SETTINGS.miniLine, PRINT_SETTINGS.miniFrameLine) / 2
   const k = box.h / view.h
   const win = page.window
   return {

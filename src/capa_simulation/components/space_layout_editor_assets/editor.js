@@ -9469,9 +9469,9 @@ export default function (component) {
     }
     const mini = layout.mini
     if (mini) {
-      node.append(el('rect', { x: mini.x, y: mini.y, width: mini.w, height: mini.h, fill: pal.surface, stroke: pal.frame, 'stroke-width': 0.2 }))
+      node.append(el('rect', { x: mini.x, y: mini.y, width: mini.w, height: mini.h, fill: pal.surface, stroke: pal.frame, 'stroke-width': PRINT_SETTINGS.miniLine }))
       const f = mini.frame
-      node.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': 0.3 }))
+      node.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: pal.text, 'fill-opacity': 0.18, stroke: pal.text, 'stroke-width': PRINT_SETTINGS.miniFrameLine }))
     }
     return node
   }
