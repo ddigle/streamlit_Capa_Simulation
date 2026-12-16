@@ -507,12 +507,14 @@ class Rooms:
 
     def _tend(self, room: _Room, now: float) -> None:
         """시간이 바꾸는 것 — 차례 넘김 · 끊긴 채 기다림이 끝남 · 끝난 판 걷기."""
-        game = games.expire(room.game, now)
+        game, ended = games.expire(room.game, now), now
         ends = [(end, seat) for seat in (0, 1) if (end := room.waits(seat)) is not None]
-        if ends and now >= min(ends)[0]:
-            game = games.resign(game, min(ends)[1])
+        if game.done is None and ends and now >= min(ends)[0]:
+            # 마을이 비면 훑기가 멎는다 — 알아챈 때가 아니라 기다림이 다한 때에 끝난 것이다.
+            ended, seat = min(ends)
+            game = games.resign(game, seat)
         if game is not room.game:
-            self._set(room, game, now)
+            self._set(room, game, now, ended)
         if room.ended is None:
             return
         # 끊긴 사람이 기다림 안에 돌아오면 끝난 판(보상 번호)을 보게.
@@ -539,11 +541,12 @@ class Rooms:
             if person.player is not None and person.player.room is room:
                 person.player.room = None
 
-    def _set(self, room: _Room, game: games.Game, now: float) -> None:
-        """판이 바뀌었다 — 놀이판은 그대로고 자리 쪽만 바뀌었어도 판 번호를 올려 둘에게 보낸다."""
+    def _set(self, room: _Room, game: games.Game, now: float, ended: float | None = None) -> None:
+        """판이 바뀌었다 — 놀이판은 그대로고 자리 쪽만 바뀌었어도 판 번호를 올려 둘에게 보낸다.
+        `ended` 는 끝난 때(없으면 `now`)다."""
         room.game = games.touch(game) if game is room.game else game
         if not room.live and room.ended is None:
-            room.ended = now
+            room.ended = now if ended is None else ended
             room.rw = self._reward(room, now)
         for seat, person in enumerate(room.seats):
             if seat not in room.out:
