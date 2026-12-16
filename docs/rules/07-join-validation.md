@@ -104,10 +104,10 @@
     (「NA」 · 「null」 글자는 그대로 — DB 길이 받는 글자와 같게), 숫자는 `round_trip`(최단 표기 글자가 그 실수를 그대로 돌려받음)이다.
     남는 열 셋(`SOURCE_CSV_EXTRA_COLUMNS`)은 읽지 않고, 그 밖의 모르는 열 · 모자란 계약 열 · 겹친 머리 · 칸 수가 머리와 다른 줄 ·
     깨진 따옴표 · 시뮬레이션 ID 빈 행은 올릴 때 멈춘다(입력 곁 한 줄 — pandas 는 칸 수가 다른 줄을 조용히 받는다).
-  - 계약 글자 칸 가운데 DB 조회가 숫자로 넘길 수 있는 일곱(`SOURCE_CSV_NUMBER_TEXT_COLUMNS`)은 값이 모두 숫자 글자인 칸만 실수 칸으로
+  - 계약 글자 칸 가운데 DB 조회가 숫자로 넘길 수 있는 여덟(`SOURCE_CSV_NUMBER_TEXT_COLUMNS`)은 값이 모두 숫자 글자인 칸만 실수 칸으로
     넘겨 정규화가 DB 길과 같은 글자(정수꼴 `3` → `3.0`)를 짓는다. DB 조회가 그 칸을 글자로 넘긴다고 사내에서 확인되면 묶음을 비운다
     (`docs/TODO.md` 2장 「BigDataQuery 어댑터·등록」).
-  - 설비대수변화관리는 빈 글자(DB 본 조회문 상수와 같은 값)로 두고 파일 값은 버린다. 원천 보정은 같은 함수(`apply_source_corrections`)다.
+  - 설비대수변화관리(변화대수)는 파일 값이다 — DB 길처럼 보유대수에 더한다(4장). 원천 보정은 같은 함수(`apply_source_corrections`)다.
   - **CUSTOM 은 파일 값이고 규칙은 둘째 표 길과 같다** — 파일 행에서 센 답(`custom_rows_of` — 빈 CUSTOM 줄 · 빈 달 줄도 셈)으로 같은
     `attach_custom_values` 를 불러 한 Capa Code 에 CUSTOM 둘 이상 · 빈 CUSTOM 부품은 멈추고(글 낱말은 「CSV 파일」 — `FILE_WORDS`),
     대소문자 표기 하나로 · Capa Code 빈 행 「-」 도 같은 정규화다. CUSTOM 원천 표 환경변수 · 끄개(`CAPA_BDQ_CUSTOM_SOURCE`) · 조회 SQL ·

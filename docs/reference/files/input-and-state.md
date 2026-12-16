@@ -119,13 +119,13 @@
     숫자 칸 꼴은 pandas 가 파일 전체로 정하므로, 다른 코드 행의 글자 탓에 글자로 읽힌 숫자 계약 칸은 고른 행만 글자마다 `float`
     로 되돌린다(`_restore_number_columns` — 수 글자가 아닌 값이 하나라도 있으면 그대로 두어 정규화가 멈춘다).
   - 공급자 `SourceCsvCoreDataProvider`(`CoreDataProvider` 규약): `fetch` 가 코드(앞뒤 공백 뗌 · 어댑터의 `is_valid_simulation_code`)
-    → 파일 다시 흘려 읽기(요약과 다르면 「올린 파일이 바뀌었습니다」) → 고른 코드 행 → 숫자 글자 칸 맞춤 → 설비대수변화관리 빈 글자
-    (DB 조회문 상수와 같음) → CUSTOM 붙이기(`custom_rows_of` 답 · `FILE_WORDS` — 둘째 표와 같은 판정 · 정규화) → 원천 보정
+    → 파일 다시 흘려 읽기(요약과 다르면 「올린 파일이 바뀌었습니다」) → 고른 코드 행 → 숫자 글자 칸 맞춤 →
+    CUSTOM 붙이기(`custom_rows_of` 답 · `FILE_WORDS` — 둘째 표와 같은 판정 · 정규화) → 원천 보정
     (어댑터 `apply_source_corrections`) 차례로 DB 등록과 같은 `CoreDataBatch` 를 낸다. `custom_check` 는 None(대조 없음 — 끄개의
     「붙이지 않음」 아님)이고 CUSTOM 값 종류 수는 `custom_kinds` 로 남긴다(화면이 메모를 짓는다). CUSTOM 원천 표 · 끄개 · 조회 SQL ·
     패키지 판정은 부르지 않는다.
   - 숫자 글자 칸 맞춤 `align_number_text_columns`: `SOURCE_CSV_NUMBER_TEXT_COLUMNS`(DB 조회가 숫자로 넘길 수 있는 계약 글자 칸
-    일곱) 가운데 값이 모두 숫자 글자인 칸은 실수 칸으로 넘겨 정규화가 DB 길과 같은 글자(정수꼴 `3` → `3.0`)를 짓는다. 앞자리 0 ·
+    여덟) 가운데 값이 모두 숫자 글자인 칸은 실수 칸으로 넘겨 정규화가 DB 길과 같은 글자(정수꼴 `3` → `3.0`)를 짓는다. 앞자리 0 ·
     앞뒤 공백 · 글자가 하나라도 든 칸은 그대로다. DB 조회가 이 칸들을 글자로 넘긴다고 확인되면 묶음을 비운다(그때는 파일 글자
     그대로가 DB 와 같다 — 두 꼴 모두 `tests/test_source_csv.py` 의 두 길 같음 시험이 본다).
   - 원천 유형 `SOURCE_CSV_SOURCE_TYPE`(`CSV_CORE_DATA_UPLOAD`). 시험 견본은 `tests/source_csv_samples.py`(내장 합성 시드 값).

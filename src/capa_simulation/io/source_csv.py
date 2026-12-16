@@ -13,9 +13,10 @@
 - 남는 열 셋(`SOURCE_CSV_EXTRA_COLUMNS`)과 값 없는 이름 없는 열(줄 끝 쉼표)은 읽지 않고 알리지
   않는다. 그 밖의 모르는 열 · 모자란 계약 열 · 겹친 머리는 멈춘다.
 - 공급자(`SourceCsvCoreDataProvider`)는 DB 등록 공급자와 같은 원천 묶음(`CoreDataBatch`)을 낸다 —
-  설비대수변화관리는 비우고(DB 조회문의 빈 글자 상수와 같음), CUSTOM 은 파일 값을 둘째 표와 같은
-  판정 · 정규화로 붙이고(`custom_rows_of` · `FILE_WORDS`), 원천 보정은 DB 길과 같은 함수
-  (`apply_source_corrections`)다. CUSTOM 원천 표 · 끄개 · 조회 SQL · 패키지는 보지 않는다.
+  설비대수변화관리(변화대수)는 파일 값 그대로이고(DB 조회문의 `sum_chg_qty` 와 같은 칸 — 파생이
+  보유대수에 더한다), CUSTOM 은 파일 값을 둘째 표와 같은 판정 · 정규화로 붙이고(`custom_rows_of` ·
+  `FILE_WORDS`), 원천 보정은 DB 길과 같은 함수(`apply_source_corrections`)다. CUSTOM 원천 표 ·
+  끄개 · 조회 SQL · 패키지는 보지 않는다.
 - 스크립트용 `read_core_data_csv` 는 경로만 받고 곧바로 78열 검사를 해 남는 열 셋을 뺄 수 없다 —
   같은 계약 객체를 쓰는 이 읽기를 따로 둔다.
 """
@@ -44,6 +45,7 @@ from capa_simulation.io.core_data_source import (
     CoreDataContract,
     load_core_data_contract,
 )
+from capa_simulation.services.core_data_derivation import EQUIPMENT_CHANGE_COLUMN
 from capa_simulation.services.custom_source_check import (
     FILE_WORDS,
     attach_custom_values,
@@ -60,7 +62,7 @@ SOURCE_CSV_ENCODINGS: Final = ("utf-8-sig", "cp949")
 
 # DB 조회가 숫자로 넘길 수 있는 계약 글자 칸 — 파일에서 그 칸의 값이 모두 숫자 글자이면 DB 길이
 # 숫자 칸을 받은 꼴(실수 칸)로 넘겨, 정규화가 두 길에 같은 글자(정수꼴 `3` → `3.0`)를 짓게 한다
-# (`align_number_text_columns`). DB 조회가 이 칸들을 글자로 넘긴다고 확인되면 이 묶음을 비운다 —
+# (`align_number_text_columns`). DB 조회가 글자로 넘긴다고 확인된 칸은 이 묶음에서 뺀다 —
 # 그때는 파일 글자 그대로가 DB 길과 같다.
 SOURCE_CSV_NUMBER_TEXT_COLUMNS: Final = (
     "Step수",
@@ -70,12 +72,11 @@ SOURCE_CSV_NUMBER_TEXT_COLUMNS: Final = (
     "Para",
     "STEP_SEQ",
     "MCP_SEQ",
+    EQUIPMENT_CHANGE_COLUMN,
 )
 
 SIMULATION_ID_COLUMN: Final = "시뮬레이션 ID"
 PLAN_ID_COLUMN: Final = "PLAN ID"
-# 원천 웹 파일에도 값이 오지만 DB 조회문은 빈 글자 상수로 받는 칸 — 두 길이 같게 비운다.
-EQUIPMENT_CHANGE_COLUMN: Final = "설비대수변화관리"
 
 EMPTY_FILE_TEXT: Final = "빈 파일입니다 — 원천 웹에서 받은 시나리오 CSV 를 올리세요."
 DECODE_TEXT: Final = (
@@ -304,9 +305,8 @@ class SourceCsvCoreDataProvider:
 
         차례: 코드(앞뒤 공백 뗌 · 저장할 수 있는 꼴) → 파일 다시 흘려 읽기(요약과 다르거나 없으면
         「올린 파일이 바뀌었습니다」) → 고른 코드 행(0행이면 멈춤) → 숫자 글자 칸 맞춤
-        (`align_number_text_columns`) → 설비대수변화관리 비움 → CUSTOM 붙이기(파일에서 센 답 ·
-        `FILE_WORDS`) → 원천 보정(`apply_source_corrections`). 멈춤은 `SourceCsvError` 이거나 CUSTOM
-        판정의 `ValueError` 다.
+        (`align_number_text_columns`) → CUSTOM 붙이기(파일에서 센 답 · `FILE_WORDS`) → 원천 보정
+        (`apply_source_corrections`). 멈춤은 `SourceCsvError` 이거나 CUSTOM 판정의 `ValueError` 다.
         """
         self.custom_kinds = None
         code = simulation_code.strip()
@@ -322,7 +322,6 @@ class SourceCsvCoreDataProvider:
         if rows.empty:
             raise SourceCsvError(f"올린 파일에 시뮬레이션 코드 {code} 의 행이 없습니다.")
         align_number_text_columns(rows, SOURCE_CSV_NUMBER_TEXT_COLUMNS)
-        rows[EQUIPMENT_CHANGE_COLUMN] = pd.Series("", index=rows.index, dtype="string")
         rows, check = attach_custom_values(rows, custom_rows_of(rows), words=FILE_WORDS)
         self.custom_kinds = check.kinds
         return CoreDataBatch(
