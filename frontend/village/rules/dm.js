@@ -9,12 +9,14 @@ export const SET_TOKENS = 10, SET_REFILL = 1100;
 
 // ---- 대화 묶음 ---------------------------------------------------------------
 // 글은 메모리에만 둔다. 대화 하나 = { id: 화면이 쥐는 열쇠, by · name: 상대, hub: 그 by 를 안 서버, lines, unread: 안 읽은 수, draft: 쓰던 글, at: 마지막으로 오간
-// 때, gone: 마을을 떠난 때(있으면 null), told: 마지막 알림 때 }. open 은 지금 보고 있는 대화의 id(없으면 0), hub 는 지금 서버를 가르는 내 사람 열쇠(서버가 다시
+// 때, heard: 온 말 차례(마지막으로 온 것이 가장 크다), gone: 마을을 떠난 때(있으면 null), told: 마지막 알림 때 }. open 은 지금 보고 있는 대화의 id(없으면 0), hub 는 지금 서버를 가르는 내 사람 열쇠(서버가 다시
 // 뜨면 모두의 열쇠가 바뀐다), cut 은 연결이 끊긴 때(이어져 있으면 null), near 는 놀이 판 아래에 대화를 펴 둔 상대의 열쇠(없으면 null — 보던 대화와 같이 읽은 것으로 친다)
-export const newBook = () => ({ talks: [], last: 0, open: 0, hub: null, cut: null, near: null });
+export const newBook = () => ({ talks: [], last: 0, heard: 0, open: 0, hub: null, cut: null, near: null });
 export const talkOf = (book, id) => book.talks.find((t) => t.id === id) || null;
 export const talkBy = (book, by) => book.talks.find((t) => t.by === by) || null;
 export const unreadOf = (book) => book.talks.reduce((n, t) => n + t.unread, 0);
+// 안 읽은 말이 있는 대화 가운데 가장 최근에 온 것(없으면 null) — 막은 사람(his(사람 열쇠, 아이디) 가 참)의 것은 치지 않는다
+export const lastUnread = (book, his) => book.talks.reduce((a, t) => (t.unread && !his(t.by, t.name) && (!a || t.heard > a.heard) ? t : a), null);
 // 그 사람과의 대화 — 없으면 새로. 여덟이 찼으면 보고 있지 않은 것 가운데 가장 오래 말이 없던 것을 걷는다
 export function talkWith(book, by, name, now) {
   let t = talkBy(book, by);
@@ -23,7 +25,7 @@ export function talkWith(book, by, name, now) {
       const old = book.talks.filter((x) => x.id !== book.open).reduce((a, b) => (b.at < a.at ? b : a));
       book.talks.splice(book.talks.indexOf(old), 1);
     }
-    t = { id: ++book.last, by, name, hub: book.hub, lines: [], unread: 0, draft: '', at: now, gone: null, told: null };
+    t = { id: ++book.last, by, name, hub: book.hub, lines: [], unread: 0, heard: 0, draft: '', at: now, gone: null, told: null };
     book.talks.push(t);
   }
   t.name = name; t.hub = book.hub; t.at = now; return t;
@@ -41,7 +43,7 @@ export const addSent = (t, i, m, now) => addLine(t, { i, mine: true, m, st: 'sen
 // 온 말 — 보고 있지 않은 대화면(here 거짓 — 화면이 숨었으면 펼친 대화도) 안 읽은 수를 올리고, 그 대화에서 20초 안에 알리지 않았으면 toast 참
 export function addHeard(book, by, name, m, now, here) {
   const t = talkWith(book, by, name, now); addLine(t, { i: null, mine: false, m, st: 'got', code: null, at: now });
-  if (here && (book.open === t.id || book.near === by)) return { talk: t, toast: false };
+  t.heard = ++book.heard; if (here && (book.open === t.id || book.near === by)) return { talk: t, toast: false };
   t.unread = Math.min(LINES, t.unread + 1);
   const toast = t.told === null || now - t.told >= TOAST_GAP; if (toast) t.told = now;
   return { talk: t, toast };
