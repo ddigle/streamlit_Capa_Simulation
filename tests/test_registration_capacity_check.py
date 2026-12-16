@@ -39,6 +39,7 @@ from capa_simulation.services.core_data_pipeline import (
 from capa_simulation.services.unit_capacity import (
     JOIN_BLANK_VALUE,
     JOIN_DUPLICATE_KEY,
+    JOIN_NONPOSITIVE,
     ReferenceJoinProblem,
 )
 
@@ -92,6 +93,33 @@ def test_a_blank_run_rate_on_a_live_route_is_caught_before_saving() -> None:
     assert "새 리비전으로 저장하면 r2부터 계산이 섭니다." in notice
 
 
+def test_a_zero_vital_on_a_live_route_names_its_shape_and_points_to_the_vital_table() -> None:
+    """편중률 0 이하 멈춤도 꼴 「0 이하」 와 수가 메모에 실리고(꼴 없는 「(RQ_VITAL)」 이
+    아니다), 푸는 길은 기준 정보 「여유율」 표다."""
+    frame = SEED.source_data.copy()
+    month = int(frame.loc[frame["공정"].eq(PROCESS), "생산계획년월"].min())
+    frame.loc[frame["공정"].eq(PROCESS) & frame["생산계획년월"].eq(month), "편중률"] = 0.0
+
+    check = check_registration_capacity(_prepared(frame).reference_tables)
+
+    assert check.stopped and check.problem is not None
+    assert (check.problem.table, check.problem.shape) == ("RQ_VITAL", JOIN_NONPOSITIVE)
+    assert check.memo().startswith("대당 Capa 계산 멈춤(RQ_VITAL 0 이하 키 ")
+    assert PROCESS not in check.memo()
+    assert "기준 정보 화면 「여유율」 표에서 그 칸에 0보다 큰 값을 넣고" in check.fix_hint(1)
+    assert not check.fixed_at_source
+
+
+def test_a_broken_table_hint_names_area_name_among_the_shapes() -> None:
+    """원천에서 새 코드로 등록해야만 풀리는 꼴의 글은 Area_Name 도 꼽는다(표 자체가 깨진 꼴 넷)."""
+    check = RegistrationCapacityCheck("RQ_UPEH의 Area_Name은 Main 또는 MI여야 합니다: ['X']")
+
+    assert check.fix_hint(1) == (
+        "표 자체가 깨진 꼴(컬럼 · 월 형식 · 연결 키 · Area_Name)이라 기준 정보 화면에서는 고칠 수 "
+        "없습니다 — 원천을 고쳐 새 코드로 등록하세요."
+    )
+
+
 def _upeh_table_damaged(area: str, process: str, column: str, value: float | None) -> pd.DataFrame:
     """한 공정의 첫 달 `area` 행의 `column` 칸을 `value` 로 — UPEH 표 자체의 값 칸 멈춤."""
     frame = SEED.source_data.copy()
@@ -115,8 +143,8 @@ def test_an_upeh_table_stop_names_its_shape_and_points_to_the_upeh_table(
     source: Callable[[], pd.DataFrame], label: str
 ) -> None:
     """UPEH 표 자체의 값 칸(Main UPEH 빈 값 · MI ST 0)도 꼴과 수가 메모에 실리고, 푸는 길은 기준
-    정보 「UPEH」 표다 — MI ST 0 을 「표 자체가 깨진 꼴 — 원천 다시 등록」 으로 보내지 않는다(사내
-    리뷰 202611111500 발견 3)."""
+    정보 「UPEH」 표다 — MI ST 0 을 「표 자체가 깨진 꼴 — 원천에서 새 코드로 등록」 으로 보내지
+    않는다(사내 리뷰 202611111500 발견 3)."""
     check = check_registration_capacity(_prepared(source()).reference_tables)
 
     assert check.stopped and check.problem is not None
@@ -143,7 +171,7 @@ def test_a_blank_run_rate_only_on_routes_dropped_anyway_does_not_warn() -> None:
 def test_zero_and_blank_siblings_stand_today_but_a_revision_saved_earlier_stays_stopped() -> None:
     """형제 행이 0 과 빈 값뿐인 키 — 지금 등록은 0 을 골라 그 경로만 빠지고 계산이 선다. 0 을 먼저
     고르기 전(2026-11-01 사용자 결정 전)에 저장한 리비전은 원천 행 차례대로 빈 값일 수 있고 내용을
-    고칠 수 없어 그대로 멈춘다 — 같은 원천을 다시 등록해야 풀린다(사내 리뷰 202611041000 발견 1 이
+    고칠 수 없어 그대로 멈춘다 — 원천에서 새 코드로 등록해야 풀린다(사내 리뷰 202611041000 발견 1 이
     재는 갈래 가운데 하나, 런북 8-12 `영빈`).
     """
     frame = SEED.source_data.copy()
@@ -175,7 +203,8 @@ def _plan_only_source() -> pd.DataFrame:
 def test_a_plan_only_source_is_caught_by_its_empty_route_tables() -> None:
     """경로 행이 없으면 대당 Capa 는 멈추지 않고 0행으로 끝난다 — 그 리비전을 불러온 계산 화면이
     조회기간 자리에서 처음 멈췄다(2026-11-08 사용자 결정 U3 — 등록 점검이 빈 표를 잡는다). 글은 표
-    이름 대신 기준 정보 화면 이름을 쓰고, 앱에서 고칠 수 없으니 원천을 다시 등록하라고 한다."""
+    이름 대신 기준 정보 화면 이름을 쓰고, 앱에서 고칠 수 없으니 원천에서 새 코드로 등록하라고
+    한다."""
     tables = _prepared(_plan_only_source()).reference_tables
     assert tables["RQ_UPEH"].empty and tables["RQ_REQB"].empty and tables["RQ_EQP_AVBL"].empty
 
@@ -188,7 +217,7 @@ def test_a_plan_only_source_is_caught_by_its_empty_route_tables() -> None:
     assert notice == (
         "저장은 했지만 r1은 대당 Capa 계산이 멈춥니다 — 공정이 든 경로 행(계획기초정보여부 N)이 "
         "없는 원천이라 「UPEH」 · 「STEP 구성」 · 「가용대수」 표가 비었습니다. 앱에서 "
-        "고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천에 경로 행을 넣어 다시 등록하세요."
+        "고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천에 경로 행을 넣어 새 코드로 등록하세요."
     )
     assert "RQ_" not in notice
 
@@ -216,8 +245,8 @@ def test_route_rows_dropped_for_blank_cs_point_at_their_cs_not_at_missing_rows()
     assert notice == (
         f"저장은 했지만 r1은 대당 Capa 계산이 멈춥니다 — CS 가 빈 경로 행 {routes:,}개를 빼자 "
         "공정이 든 행이 남지 않아 「UPEH」 · 「STEP 구성」 · 「가용대수」 표가 비었습니다. "
-        "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천 경로 행의 CS 를 채워 다시 "
-        "등록하세요."
+        "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천 경로 행의 CS 를 채워 새 "
+        "코드로 등록하세요."
     )
     assert "없는 원천" not in notice and "경로 행을 넣어" not in notice
 
@@ -238,7 +267,9 @@ def test_a_registration_carries_its_blank_cs_route_rows_into_the_check(tmp_path:
     )
 
     assert registration.capacity.blank_cs_routes == prepared.blank_cs.route_rows
-    assert registration.capacity.notice(1).endswith("원천 경로 행의 CS 를 채워 다시 등록하세요.")
+    assert registration.capacity.notice(1).endswith(
+        "원천 경로 행의 CS 를 채워 새 코드로 등록하세요."
+    )
     [scenario] = repository.list_scenarios()
     saved = repository.load_revision(scenario.active_revision_id)
     assert saved.revision.note == (
@@ -256,7 +287,7 @@ def test_a_route_only_source_is_caught_by_its_empty_plan_table() -> None:
     """반대로 경로 행만 있으면 대당 Capa 는 서지만 HOME · 생산 계획 · 표준 목표가
     「RQ_PKG_PLAN에 선택할 생산계획년월 데이터가 없습니다」 로 처음 멈췄다(검수 보드
     st-route-only — U3 와 같은 꼴). 글은 멈추는 화면과 표의 화면 이름을 쓰고, 원천에 계획 행을
-    넣어 다시 등록하라고 한다."""
+    넣어 새 코드로 등록하라고 한다."""
     tables = _prepared(_route_only_source()).reference_tables
     assert tables["RQ_PKG_PLAN"].empty and not tables["RQ_REQB"].empty
 
@@ -269,7 +300,7 @@ def test_a_route_only_source_is_caught_by_its_empty_plan_table() -> None:
     assert notice == (
         "저장은 했지만 r1은 HOME · 생산 계획 · 표준 목표 계산이 멈춥니다 — 계획 행"
         "(계획기초정보여부 Y)이 없는 원천이라 「PKG PLAN」 표가 비었습니다. 앱에서 고칠 수 없어 "
-        "새 리비전으로는 풀리지 않습니다 — 원천에 계획 행을 넣어 다시 등록하세요."
+        "새 리비전으로는 풀리지 않습니다 — 원천에 계획 행을 넣어 새 코드로 등록하세요."
     )
     assert "RQ_" not in notice and "대당 Capa" not in notice
 
@@ -286,7 +317,8 @@ def test_one_empty_route_table_names_only_itself_without_guessing_why() -> None:
         assert check.empty == ("RQ_EQP_AVBL",)
         assert check.notice(1) == (
             "저장은 했지만 r1은 대당 Capa 계산이 멈춥니다 — 「가용대수」 표가 비었습니다. "
-            "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천을 고쳐 다시 등록하세요."
+            "앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천을 고쳐 새 코드로 "
+            "등록하세요."
         )
 
 
@@ -350,7 +382,7 @@ def test_a_stopping_source_is_still_saved_with_its_shape_in_the_memo(tmp_path: P
                 "RQ_RUN_RATE의 연결 키가 중복되었습니다: 1건, 예시 []",
                 ReferenceJoinProblem("RQ_RUN_RATE", JOIN_DUPLICATE_KEY, keys=1, rows=2),
             ),
-            "원천을 고쳐 다시 등록하세요.",
+            "원천을 고쳐 새 코드로 등록하세요.",
         ),
         (
             RegistrationCapacityCheck(
@@ -374,15 +406,15 @@ def test_a_stopping_source_is_still_saved_with_its_shape_in_the_memo(tmp_path: P
         # 채워 풀리지 않는다 — 「UPEH」 탭으로 보내지 않는다.
         (
             RegistrationCapacityCheck("RQ_UPEH의 연결 키가 중복되었습니다: 1건, 예시 []"),
-            "원천을 고쳐 다시 등록하세요.",
+            "원천을 고쳐 새 코드로 등록하세요.",
         ),
         (
             RegistrationCapacityCheck("RQ_UPEH의 Area_Name은 Main 또는 MI여야 합니다: ['X']"),
-            "원천을 고쳐 다시 등록하세요.",
+            "원천을 고쳐 새 코드로 등록하세요.",
         ),
         (
             RegistrationCapacityCheck("RQ_UPEH의 필수 연결 키에 누락값이 있습니다."),
-            "원천을 고쳐 다시 등록하세요.",
+            "원천을 고쳐 새 코드로 등록하세요.",
         ),
     ],
 )
@@ -391,9 +423,9 @@ def test_the_fix_hint_points_to_where_the_shape_can_be_fixed(
 ) -> None:
     assert expected in check.fix_hint(1)
     assert expected in check.notice(1)
-    # 원천 다시 등록으로만 푸는 꼴인지(자동 갱신 사유 끝 — 검수 보드 sc-runner-word)는 푸는 길
-    # 글과 같은 갈래다.
-    assert check.fixed_at_source == check.fix_hint(1).endswith("다시 등록하세요.")
+    # 원천에서 새 코드로 등록으로만 푸는 꼴인지(자동 갱신 사유 끝 — 검수 보드 sc-runner-word)는
+    # 푸는 길 글과 같은 갈래다.
+    assert check.fixed_at_source == check.fix_hint(1).endswith("새 코드로 등록하세요.")
 
 
 @pytest.mark.parametrize(
@@ -409,10 +441,10 @@ def test_the_fix_hint_points_to_where_the_shape_can_be_fixed(
 def test_empty_route_and_plan_tables_are_fixed_only_at_the_source(
     check: RegistrationCapacityCheck,
 ) -> None:
-    """빈 경로 표 · 빈 계획 표는 원천을 다시 등록해야 풀린다 — 자동 갱신 사유 끝을 「…은
+    """빈 경로 표 · 빈 계획 표는 원천에서 새 코드로 등록해야 풀린다 — 자동 갱신 사유 끝을 「…은
     남겼습니다」 까지만 쓰는 갈래다(검수 보드 sc-runner-word)."""
     assert check.fixed_at_source
-    assert check.fix_hint(1).endswith("다시 등록하세요.")
+    assert check.fix_hint(1).endswith("새 코드로 등록하세요.")
 
 
 def test_a_check_that_did_not_stop_is_not_fixed_at_the_source() -> None:

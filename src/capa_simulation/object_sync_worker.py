@@ -478,6 +478,10 @@ class ObjectSyncWorker:
                 "앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 올렸습니다 — %s",
                 ", ".join(reexported),
             )
+        copy = outcome.unpublished_copy
+        if copy is not None and not copy.stored:
+            # 미게시 세대가 이 서버 디스크에만 있다 — 막힌 동안 다시 판정마다 다시 올린다.
+            _LOGGER.warning("미게시 세대를 버킷에 남기지 못했습니다 — %s", copy.failure)
         if outcome.settled is not None:
             self._note_success(outcome.settled)
         if outcome.confirm_deferred:

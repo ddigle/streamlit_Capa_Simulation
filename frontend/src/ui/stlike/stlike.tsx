@@ -6,6 +6,7 @@ import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
 import { KpiCard } from '../KpiCard.tsx'
 import { usePopoverDismiss } from '../modal.ts'
+import { usePanelPlace } from '../popoverPlace.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../Tip.tsx'
 import { Dialog as KitDialog } from '../kit/Dialog.tsx'
 import './stlike.css'
@@ -356,10 +357,12 @@ export function Popover(props: {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLElement>(null)
   const tip = useTip('center')
   const close = useCallback(() => setOpen(false), [])
   // 바깥 누름 · Esc 로 닫고, Esc 면 안에 있던 초점을 이 단추로 돌린다(지금 st.popover — ui/modal.ts).
   usePopoverDismiss(open, close, box, toggle)
+  usePanelPlace(open, panel, toggle)
   return (
     <div className="stl-popover" ref={box} data-key={props.name}>
       <button
@@ -378,7 +381,7 @@ export function Popover(props: {
       </button>
       {props.help ? <TipBubble tip={tip} text={props.help} /> : null}
       {open ? (
-        <section className="stl-popover-panel" aria-label={props.label}>
+        <section ref={panel} className="stl-popover-panel" aria-label={props.label}>
           {typeof props.children === 'function' ? props.children(close) : props.children}
         </section>
       ) : null}

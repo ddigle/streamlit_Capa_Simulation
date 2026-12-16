@@ -20,7 +20,10 @@ export type MergePreview = {
   locked: boolean
   error: string | null
   comparison?: TableData
+  /** 덧붙일 쪽 리비전에 있는 달(오름차순 — 중간이 빌 수 있다). */
   months?: { value: number; label: string }[]
+  /** 서버 업무 오늘 — 달 판의 「이번 달부터」. */
+  today?: string
   start?: number
   end?: number
   overlap?: { count: number; options: { value: MergePolicy; label: string }[] }

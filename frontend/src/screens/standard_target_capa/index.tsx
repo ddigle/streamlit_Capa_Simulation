@@ -1,5 +1,6 @@
 // Purpose: 표준 목표 — 지금 앱 app_pages/standard_target_capa.py 와 같은 화면.
-// 사이드바 「표준 목표 조건」 카드(조회일 · 공정 필터 +
+// 사이드바 조회 조건 패널에 「공정」 줄(공용 공정 — 주차 표 · CSV 만 좁힘, SharedProcess.tsx)을 더하고, 「표준 목표 조건」 카드(조회일 ·
+// 공정 필터(한 줄 값 칸 + 고르기 판 — 필요 단축 일정 카드와 같은 부품) +
 // 공용 기본값 배지 · 복원 · 상세 · 제품 분류 수준 · PKG 기준, 로직 분석이면 고르는 일곱 칸), 본문 결과 상자(맨 위 「표시 항목」
 // 전환 줄 + 오른쪽 끝 「가용설비 붙여넣기」 · 「입력 지우기」, 주차 표 · 빈 결과 한 줄 · 로직 분석), 「예외 처리 공정」 펼침,
 // 팝업 둘. 그리는 수 · 글 · 알림은 모두 서버 덩이 그대로다(결정 4). 화면 값은 이 탭이 들고(결정 7) 요청마다 싣는다.
@@ -10,7 +11,7 @@ import type { Source } from '../../api/queries.ts'
 import type { AlertNote, Conditions as ShellConditions } from '../../api/types.ts'
 import { SidebarCard } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
-import { appStore, useApp } from '../../state/app.ts'
+import { useApp } from '../../state/app.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
@@ -34,9 +35,12 @@ import {
 } from './api.ts'
 import { noteResolved, useConditions, weekDates } from './conditions.ts'
 import { ClearDialog, PasteDialog } from './dialogs.tsx'
+import { noteProcessRow, SharedProcessPicker, useSharedAsk } from './SharedProcess.tsx'
+import '../required_shortening/shortening.css'
+import { ProcessPicker as CardProcessPicker } from '../required_shortening/dialogs.tsx'
 import './standard_target.css'
 import { asTable, ErrorMark, LogicBody, WeeklyBody } from './views.tsx'
-import { Expander, HelpTip, MultiSelect, Segmented, Select, Toggle, WithReason } from './widgets.tsx'
+import { Expander, HelpTip, Segmented, Select, Toggle, WithReason } from './widgets.tsx'
 
 const TITLE = '표준 목표'
 
@@ -58,7 +62,8 @@ export default function StandardTarget() {
   const resolved = useApp((state) => state.resolved)
   const source: Source = { revision, period }
   const [values, update] = useConditions(revision)
-  const view = useTargetView(source, values, resolved)
+  const shared = useSharedAsk()
+  const view = useTargetView(source, values, shared, resolved)
   const data = view.data
   const queryClient = useQueryClient()
   const [exceptionsOpen, setExceptionsOpen] = useScreenValue(SCREEN, 'exceptions.open', false)
@@ -79,8 +84,7 @@ export default function StandardTarget() {
   useEffect(() => {
     // 앞 결과를 잠시 보이는 동안(placeholder)에는 맞추지 않는다 — 그 답은 지금 화면 값의 답이 아니다.
     if (!data || placeholder) return
-    const conditions = block<ShellConditions>(data, 'conditions')
-    if (conditions) appStore.getState().noteConditions(SCREEN, conditions)
+    noteProcessRow(block<ShellConditions>(data, 'conditions'), data.view.process)
     const notes = block<{ items: AlertNote[] }>(data, 'alerts')?.items ?? []
     alertsStore.getState().ingest(notes, { title: TITLE, href: SCREEN })
     const shown = data.view
@@ -185,13 +189,15 @@ export default function StandardTarget() {
             ) : null}
             {shown.filter ? (
               <>
-                <MultiSelect
-                  label={shown.filter.label}
+                <CardProcessPicker
+                  name={shown.filter.label}
+                  help={shown.filter.help}
+                  empty={shown.filter.placeholder}
+                  clearLabel={shown.filter.clear}
                   options={shown.filter.options}
                   selected={shown.filter.selected}
-                  placeholder={shown.filter.placeholder}
-                  onChange={(processes) => update({ processes, page: 0 })}
-                  testId="stc-filter"
+                  onApply={(processes) => update({ processes, page: 0 })}
+                  dataKey="stc-filter"
                 />
                 <p className="stc-caption stc-badge-line" data-testid="stc-filter-badge">
                   <span className="stc-badge" data-color={shown.filter.badge.color}>
@@ -254,6 +260,7 @@ export default function StandardTarget() {
           </div>
         </SidebarCard>
       ) : null}
+      <SharedProcessPicker process={shown?.process} whole={(shown?.filter?.options ?? []).map((option) => option.value)} />
       {view.isError ? (
         <div className="capa-data-error" role="alert">
           {(view.error instanceof ApiError ? view.error.detail : null) ?? SHELL_TEXT.failed}
@@ -306,7 +313,7 @@ export default function StandardTarget() {
             <WeeklyBody
               body={body}
               texts={texts}
-              csvHref={weeklyCsvHref(source, values)}
+              csvHref={weeklyCsvHref(source, values, shared)}
               onPage={(page) => update({ page })}
               dates={weekDates(values, shown?.dates, { period, answered: placeholder ? data?.meta.period : period, preset: shown?.preset, data: shown?.data_months })}
             />

@@ -14,8 +14,9 @@
 - **물방울 벽지**: 무늬마다 세 점 넘게 크고 모서리가 깎여 네모가 아니며, 줄마다 엇갈린다. 꼭지는
   한 줄만 뾰족하고(길면 병 목으로 보인다) 맨 아랫줄도 걸레받이에서 떨어진다.
 - **집 옆벽**: 방을 보는 테가 맨 위부터 바닥 줄까지 끊기지 않고, 칸마다 되풀이하는 가로줄이 없다.
-- **동그란 눈**: 세 점 폭 · 네 점 높이에 네 모서리가 그 얼굴의 피부색이고 왼쪽 위에 빛 한 점이 있다.
-  기본 눈이 선 줄에 서고, 다른 눈 셋과 여러 점이 다르며, 안경을 쓰면 안경알에 들게 작아진다.
+- **동그란 눈**: 세 점 폭 · 네 점 높이에 네 모서리가 먹색이 아니고 피부보다 탁하지 않으며, 왼쪽 위에
+  빛 한 점이 있다. 기본 눈이 선 줄에 서고, 다른 눈 셋과 여러 점이 다르며, 안경을 쓰면 안경알에 들게
+  작아진다.
 """
 
 from __future__ import annotations
@@ -121,8 +122,10 @@ async function main() {
     }
     return { wood: n, leaf };
   });
-  // 나란히 놓은 의자 셋의 담요 — 하나만 놓았을 때에 견준 보이는 점의 몫
-  const trio = [1, 2, 3].map((x) => ({ t: 'garden_chair', x, y: 2, r: 0 }));
+  // 나란히 놓은 의자 셋의 담요 — 하나만 놓았을 때에 견준 보이는 점의 몫. 오른쪽부터 놓아도
+  // 저장하고 보내는 글은 왼쪽부터라, 다시 열면 오른쪽 의자가 앞에 온다
+  const put = [3, 2, 1].map((x) => ({ t: 'garden_chair', x, y: 2, r: 0 }));
+  const trio = D.readDeco({ k: '', o: D.encItems(put) }).items;
   const [all, one] = [trio, trio.slice(0, 1)].map((list) => shows(list, [], RAMP.blossom).length);
   out.blankets = all / one;
 
@@ -234,11 +237,15 @@ async function main() {
     const white = find(dots[round], PAL.white);
     const glassy = charSprite(lk, dir, 0, 0, L.setWear(glass, 'eye', round));
     const behind = find(at(glassy), PAL.outline).length;
-    // 동그란 눈이 기본 눈 얼굴에 없던 색을 얼마나 들여오나(흰 빛은 뺀다)
-    const own = new Set(), d = pics[0].getContext('2d').d;
-    for (let i = 0; i < d.length; i += 4) own.add([d[i], d[i + 1], d[i + 2]].join());
-    const fresh = dots[round].filter((c) => c && c !== key(PAL.white) && !own.has(c)).length;
-    return { lk, dir, plain: eye[0], round: eye[round], white, apart, behind, fresh };
+    // 네 모서리와 그 사람 피부의 채도
+    const vivid = (c) => {
+      const p = c.split(',').map(Number); return 1 - Math.min(...p) / Math.max(...p);
+    };
+    const edge = eye[0].filter(([, y]) => y === eye[0][0][1]).flatMap(([x, y]) => (
+      [[x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 2], [x + 1, y + 2]].map(([a, b]) => (
+        vivid(dots[round][(b - 13) * 8 + a - 8])))));
+    const skin = vivid(key(L.SKIN[+lk[0]]));
+    return { lk, dir, plain: eye[0], round: eye[round], white, apart, behind, edge, skin };
   }));
   return out;
 }
@@ -342,4 +349,4 @@ def test_round_eyes_are_round(ran: dict[str, Any]) -> None:
         assert len(face["white"]) == len(centers)
         assert min(face["apart"]) >= 8 * len(centers), "다른 눈과 갈리지 않는다"
         assert face["behind"] < len(face["round"]) / 2, "안경알이 까맣게 찬다"
-        assert face["fresh"] == 0, "눈가에 그 얼굴에 없던 색이 낀다"
+        assert min(face["edge"]) >= face["skin"] + 0.02, "눈가가 피부보다 탁하다"

@@ -161,7 +161,7 @@ _CELL_STOPS = (
     ),
     (re.compile(r"(?P<table>RQ_UPEH)의 MI 행 ST 값은 0보다 커야 합니다"), "MI 행 ST 0 이하 칸"),
 )
-# 모듈수 표 — 기준 정보 편집표가 아니라 앱에서 고칠 수 없다. 원천을 고쳐 다시 등록해야 풀린다
+# 모듈수 표 — 기준 정보 편집표가 아니라 앱에서 고칠 수 없다. 원천을 고쳐 새 코드로 등록해야 풀린다
 # (`scenario_registration.RegistrationCapacityCheck.fix_hint` 와 같은 말).
 _MODULE_TABLE = "RQ_MODULE"
 
@@ -169,12 +169,12 @@ _MODULE_TABLE = "RQ_MODULE"
 # 원천에서만 채워지는 표가 빈 리비전을 연 계산 화면이 조회기간을 정하다 멈춘 글(`month_filter` —
 # 그 화면이 처음 읽는 표의 이름이 글 머리다). 경로 표(계획 행만 있는 원천)와 계획 표(경로 행만
 # 있는 원천 — HOME · 생산 계획 · 표준 목표가 멈춘다)는 앱에서 채울 수 없다 — 내부 표 이름 대신
-# 기준 정보 · 생산 계획 화면의 표 이름과 원천을 고쳐 다시 등록하라는 말로 바꾼다(검수 보드
+# 기준 정보 · 생산 계획 화면의 표 이름과 원천을 고쳐 새 코드로 등록하라는 말로 바꾼다(검수 보드
 # st-month-text, 2차 보드 Q2-27). 표 → 화면 이름은 등록 점검과 한 사전(`ROUTE_TABLES` ·
 # `PLAN_TABLES`)이다.
 _EMPTY_MONTH_TABLE = re.compile(r"(?P<table>RQ_[A-Z_]+)에 선택할 생산계획년월 데이터가 없습니다")
 EMPTY_SOURCE_TABLES: Final[Mapping[str, str]] = {**ROUTE_TABLES, **PLAN_TABLES}
-EMPTY_TABLE_STOP = "{name} 표가 비어 계산이 멈춥니다 — 원천을 고쳐 다시 등록하세요."
+EMPTY_TABLE_STOP = "{name} 표가 비어 계산이 멈춥니다 — 원천을 고쳐 새 코드로 등록하세요."
 
 
 def empty_source_table_stop(exc: BaseException) -> str | None:
@@ -237,7 +237,8 @@ def screen_error_public(message: str) -> str:
 
 def screen_error_goto(message: str) -> tuple[str, str, str] | None:
     """사용자가 고칠 원인인데 화면이 「그 화면으로」 를 주지 않은 글의 고칠 곳 — 경로 · 계획 표가 빈
-    리비전(`EMPTY_TABLE_STOP` — 원천을 고쳐 다시 등록)은 시나리오 관리 「DB 등록」. 아니면 None."""
+    리비전(`EMPTY_TABLE_STOP` — 원천을 고쳐 새 코드로 등록)은 시나리오 관리 「DB 등록」. 아니면
+    None."""
     if EMPTY_TABLE_STOP.removeprefix("{name}") in message:
         return (tab_label(SCENARIO_MANAGEMENT), SCENARIO_MANAGEMENT.href, REGISTRATION_TAB_NAME)
     return None
@@ -503,8 +504,8 @@ def bootstrap_error_message(
 
     **경로 표 · 계획 표가 빈 리비전**이 조회기간을 정하다 멈춘 글(「RQ_REQB에 선택할
     생산계획년월 데이터가 없습니다」)은 「「STEP 구성」 표가 비어 계산이 멈춥니다 — 원천을 고쳐
-    다시 등록하세요.」 꼴로 바꾼다(`empty_source_table_stop` — 계획 표는 「「PKG PLAN」 표가 비어
-    …」) — 모든 계산 화면의 오류 알림이 이 함수를 지난다.
+    새 코드로 등록하세요.」 꼴로 바꾼다(`empty_source_table_stop` — 계획 표는 「「PKG PLAN」 표가
+    비어 …」) — 모든 계산 화면의 오류 알림이 이 함수를 지난다.
 
     **계산 멈춤 자리는 그 화면의 공정 표시명(`labels`)을 넘긴다** — 그러면 나머지 예외 글 속 예시
     키(`예시 [{…}]`)를 화면 꼴 「YY.MM 공정 표시명 양산구분」 으로 바꾼다(`stop_examples.
@@ -613,9 +614,10 @@ def calculation_stop_notice(
 
     기준 정보 편집표의 칸(빈 칸 · 숫자 아닌 칸 · 0 이하 칸 · UPEH 표 Main · MI 행 값)이면 고칠
     표를 말하고 「그 화면으로」 가 기준 정보를 연다. 모듈수(`RQ_MODULE`)는 앱에서 고칠 수 없어
-    화면을 달지 않고 원천을 다시 등록하라고 말한다. 줄의 화면 칸이 고칠 화면이 되므로 어느 화면의
-    일인지는 전문 첫머리가 말한다. 서비스의 오류 글은 바꾸지 않고 전문 뒤에 싣되 내부 표 이름만
-    화면 이름으로 바꾼다 — 모듈수 전문만 조회기간 밖 글의 고칠 곳 안내(첫머리와 같은 말)를 뺀다.
+    화면을 달지 않고 원천에서 새 코드로 등록하라고 말한다. 줄의 화면 칸이 고칠 화면이 되므로 어느
+    화면의 일인지는 전문 첫머리가 말한다. 서비스의 오류 글은 바꾸지 않고 전문 뒤에 싣되 내부 표
+    이름만 화면 이름으로 바꾼다 — 모듈수 전문만 조회기간 밖 글의 고칠 곳 안내(첫머리와 같은 말)를
+    뺀다.
     """
     if not isinstance(exc, ValueError):
         return None
@@ -650,11 +652,13 @@ def calculation_stop_notice(
         # 조회기간 밖 글의 고칠 곳 대목은 첫머리와 같은 말이라 뺀다(두 번 읽히지 않게).
         body = body.replace(f" — {simulation_cache.OUTSIDE_PERIOD_MODULE_FIX}", "")
         return CalculationStop(
-            text=f"대당 Capa 계산 멈춤 — 모듈수 {what} · 앱에서 고칠 수 없음 — 원천을 다시 등록",
+            text=(
+                f"대당 Capa 계산 멈춤 — 모듈수 {what} · 앱에서 못 고침 — 원천에서 새 코드로 등록"
+            ),
             goto=None,
             message=(
                 f"{lead} 모듈수는 앱에서 고칠 수 없어 새 리비전으로는 풀리지 않습니다 — 원천의 "
-                f"모듈수를 고쳐 다시 등록하세요.\n\n{body}"
+                f"모듈수를 고쳐 새 코드로 등록하세요.\n\n{body}"
             ),
         )
     blank = cell == _BLANK_CELL

@@ -11,7 +11,7 @@ import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
 import { dmInit, dmOn, dmAway, hearsDm, isBlocked, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
-import { askPlay, hearsPlay, playFold, playInit, playOn } from './feats/play.js';
+import { askPlay, hearsPlay, playFold, playInit, playOn, unseenPay } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
@@ -116,7 +116,7 @@ UI.emotes = () => {
 UI.hud = () => {
   const d = dayNow(); $('#hClock').textContent = clockText();
   $('#hDay').textContent = dayLabel(d) + '일 · ' + WEATHER_KO[weatherOf(d)];
-  $('#hCoin').textContent = S.save.coins.toLocaleString('ko-KR') + '원';
+  $('#hCoin').textContent = (S.save.coins - unseenPay()).toLocaleString('ko-KR') + '원';
 };
 UI.where = () => { const visit = S.owner && S.owner !== S.sid; $('#hWhere').textContent = sceneLabelOf(S.sceneKey) + (visit ? ' · 구경 중' : ''); };
 // 사람들 판 열고 닫기 — 닫으면 보던 1:1 대화도 닫혀, 단추로 다시 열면 사람들 쪽이다. 열면 펼친 놀이 판은 접힌다(곁 판은 한 번에 하나)
@@ -132,7 +132,7 @@ export function toggleSide() { showSide($('#side').hidden); }
 // 사람을 누르거나 「사람들」 판 줄에서 고르면 뜨는 카드 하나 — 창(모달)이 아니라 걷기 · 그리기는 그대로 돈다. 자리는 둘이다:
 // stage(캔버스에서 누름 — 그 사람 곁에 띄우고 무대 안으로 당김, 사람을 따라 옮김) · side(사람들 판 줄의 「고르기」 — 그 줄 바로 아래에 펼침).
 // 열쇠 k 는 이웃의 peer 또는 'me'. 닫힘 — Esc · 다른 곳 누르기 · 걷기 · 창 열기 · 상대가 장면을 떠남(stage) · 상대가 마을을 떠남(side) · 사람들 판 닫기
-const CARD = { el: null, k: null, at: null, sc: '', t: 0, w: 0, h: 0, vw: 0, left: NaN, top: NaN };
+const CARD = { el: null, k: null, at: null, sc: '', t: 0, w: 0, h: 0, room: '', left: NaN, top: NaN };
 const cardPeer = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
 const pickBtn = (k) => [...document.querySelectorAll('#whoList [data-card-for]')].find((b) => b.dataset.cardFor === k) || null;
 function markPicked() { for (const b of document.querySelectorAll('#whoList [data-card-for]')) { const on = CARD.at === 'side' && b.dataset.cardFor === CARD.k; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } }
@@ -187,10 +187,11 @@ UI.cardClose = (back) => {
   CARD.k = null; CARD.at = null; c.hidden = true; markPicked();
   if (had) ((back && at === 'side' && pickBtn(k)) || cv).focus({ preventScroll: true });
 };
-function measureCard() { const c = CARD.el; CARD.w = c.offsetWidth; CARD.h = c.offsetHeight; CARD.vw = V.cw; }
+const cardRoom = () => V.cw + 'x' + V.ch; // 단추 줄 수는 창의 폭 · 높이로 바뀐다(village.css)
+function measureCard() { const c = CARD.el; CARD.w = c.offsetWidth; CARD.h = c.offsetHeight; CARD.room = cardRoom(); }
 // 그 사람(그린 발 점 — 자리에 앉았으면 그 자리) 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다
 function placeCard() {
-  if (CARD.vw !== V.cw) measureCard();
+  if (CARD.room !== cardRoom()) measureCard();
   const { x: fx, y0: fy } = spotsOf(everyoneHere())(cardPeer(CARD.k));
   const W = V.cw / V.dpr, H = V.ch / V.dpr, bot = (V.insB * V.S) / V.dpr;
   const sx = (wx) => (wx * V.S - Math.round(V.camX * V.S)) / V.dpr, sy = (wy) => (wy * V.S - Math.round(V.camY * V.S)) / V.dpr;
@@ -220,6 +221,7 @@ UI.open = (title, build) => {
   const card = $('#card'); card.textContent = '';
   card.append(btn('닫기', 'ghost x', UI.close), el('h2', null, title)); build(card);
   $('#modal').classList.add('on'); card.setAttribute('aria-label', title); setInert(true);
+  card.scrollTop = 0; // 늘 맨 위부터 — 앞 창을 굴려 둔 자리가 남는다(감춘 동안에는 고쳐지지 않아 띄운 뒤에 적는다)
   // 첫 초점은 닫기 단추 — 입력 칸에 주면 터치 화면에서 자판이 바로 올라온다
   const first = card.querySelector('.x'); if (first) first.focus({ preventScroll: true });
   keys.clear(); S.me.path = null;

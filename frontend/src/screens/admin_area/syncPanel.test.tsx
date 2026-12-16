@@ -30,6 +30,13 @@ describe('DB 동기화 몸', () => {
     expect(writeText).toHaveBeenCalledWith(SECTION.copy)
   })
 
+  it('값 줄의 라벨은 굵게 — 굵은 글 표시(별표)가 글자로 남지 않는다', () => {
+    const view = render(<SyncBody section={SECTION} />)
+    const lines = [...view.container.querySelectorAll('.adm-caption')]
+    expect(lines.map((line) => line.textContent)).toEqual(['마지막 올림 · 없음', '세대 · 7'])
+    expect(lines.map((line) => line.querySelector('strong')?.textContent)).toEqual(['마지막 올림', '세대'])
+  })
+
   it('「복사」 글이 없는 답(옛 서버)이면 단추 없이 값 줄만', () => {
     const view = render(<SyncBody section={{ ...SECTION, copy: undefined }} />)
     expect(view.container.querySelector('.adm-diag-copy')).toBeNull()

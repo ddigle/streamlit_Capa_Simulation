@@ -12,6 +12,8 @@ import { AppShell } from './AppShell.tsx'
 
 const API = { 'X-Capa-Api': '1', 'Content-Type': 'application/json' }
 const HEADLINE = '이 화면에 오류가 났습니다 — 다른 화면은 그대로 쓸 수 있습니다'
+/** 팝업 곁 한 줄(NB-VOC-1 나) — 봉투 글 대신 무엇이 안 됐는지와 오류 기록을 볼 자리. */
+const POPUP_FAILED = '글을 올리지 못했습니다 — VOC 화면에 오류 기록'
 
 function envelope(data: unknown, status = 200): Response {
   return new Response(JSON.stringify({ data, alerts: [], versions: {} }), { status, headers: API })
@@ -190,7 +192,7 @@ describe('머리 띠 「VOC」 — 껍데기 배선(보드 MB-VOC 나)', () => {
     await waitFor(() => expect(dialog()?.querySelector('[data-key=voc_post_form]')).not.toBeNull())
     fireEvent.change(dialog()?.querySelector('[data-key=voc_post_title] input') as HTMLInputElement, { target: { value: '합성 제목' } })
     fireEvent.submit(dialog()?.querySelector('[data-key=voc_post_form]') as HTMLFormElement)
-    await waitFor(() => expect(dialog()?.querySelector('[data-key=voc_post_form_error] [role=alert]')?.textContent).toBe(HEADLINE))
+    await waitFor(() => expect(dialog()?.querySelector('[data-key=voc_post_form_error] [role=alert]')?.textContent).toBe(POPUP_FAILED))
     expect(screenFailures.getState().notes.home).toBeUndefined()
     expect(screenFailures.getState().notes.voc?.failure.kind).toBe('RuntimeError')
     expect(view.container.querySelector('[data-testid=capa-screen-home] [data-key=capa_page_failure]')).toBeNull()

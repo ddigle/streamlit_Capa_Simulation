@@ -299,8 +299,10 @@ def keep_items(registry: dict[str, Any], names: Sequence[str]) -> list[str]:
 
 
 def write_registry(path: Path, registry: Mapping[str, Any]) -> None:
-    """등록부를 저장소 꼴(들여쓰기 1 · 한글 그대로 · 끝 줄바꿈)로 다시 쓴다."""
-    path.write_text(json.dumps(registry, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    """등록부를 저장소 꼴(들여쓰기 1 · 한글 그대로 · 끝 줄바꿈 · 줄끝 LF)로 다시 쓴다 —
+    Windows 글 모드도 CRLF 로 바꾸지 않게 `newline` 을 준다."""
+    text = json.dumps(registry, ensure_ascii=False, indent=1) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 # ---------------------------------------------------------------------------------- 진입

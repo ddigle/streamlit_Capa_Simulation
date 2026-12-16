@@ -69,6 +69,11 @@ run(async () => {
     count: V.count.map(({ gs, steps }) => {
       const save = { gs }; for (const [g, end] of steps) E.countGame(save, g, end); return save.gs;
     }),
+    recount: [['win', [2, 3, 1]], ['draw', [2, 3, 1]], ['lose', [2, 3, 1]], ['?', [2, 3, 1]],
+      ['win', [0, 0, 0]]].map(([end, rp]) => {
+      const save = { gs: { rp } }; E.recountGame(save, 'rp', 'lose', end);
+      E.recountGame(save, 'zz', 'lose', 'win'); return save.gs.rp;
+    }),
     stamp: V.stamp.map(({ save, steps }) => {
       const ops = { take: (d) => E.takeStamp(save, d), shut: (d) => void E.shutStamp(save, d),
         show: (d) => E.stampShow(save.att, d), on: (d) => E.stampOn(save.att, d) };
@@ -225,6 +230,9 @@ def test_the_hub_reward_id_is_one_we_accept() -> None:
 
 def test_games_are_tallied(rules: dict[str, Any]) -> None:
     assert not _differ(VECTORS["count"], rules["count"])
+    # 짐으로 센 한 판을 끝난 대로 고친다 — 판 수는 그대로, 모르는 끝이면 손대지 않고, 0 아래로
+    # 가지 않는다
+    assert rules["recount"] == [[3, 2, 1], [2, 2, 2], [2, 3, 1], [2, 3, 1], [1, 0, 0]]
 
 
 def test_one_stamp_a_day_and_nothing_is_lost_by_resting(rules: dict[str, Any]) -> None:

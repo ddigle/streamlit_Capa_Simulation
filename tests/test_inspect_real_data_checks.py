@@ -6904,10 +6904,11 @@ def test_a_blank_in_a_later_table_is_carried_on_the_first_line(
     assert first.endswith(" · 이어서 VITAL 빈 값 키 1 · 경로 1"), first
 
 
-def test_a_stop_that_raises_a_plain_error_after_the_blanks_is_named_by_kind_only(
+def test_a_nonpositive_stop_after_the_blanks_is_named_by_its_shape_only(
     blank_stop_db: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """메운 뒤 0 이하 검사(문구에 공정 이름이 실린다)로 멈춰도 종류만 적고 블록은 끝까지 간다."""
+    """메운 뒤 0 이하 검사(문구에 공정 이름이 실린다)로 멈추면 꼴과 수만 적고(다른 연결 꼴과 같은
+    `<표> 0 이하 키 n · 경로 m` — 문구 · 종류 이름은 싣지 않는다) 블록은 끝까지 간다."""
     with duckdb.connect(str(blank_stop_db)) as connection:
         connection.execute('UPDATE rev_data.rq_vital SET "편중률" = 0')
 
@@ -6915,7 +6916,9 @@ def test_a_stop_that_raises_a_plain_error_after_the_blanks_is_named_by_kind_only
 
     assert code == 0
     _assert_no_leak(output)
-    assert "- 8-12K S1 r1 · 실패(ValueError)" in _uncoded(_summary(output))
+    lines = [line for line in _uncoded(_summary(output)) if line.startswith("- 8-12K S1 r1 · ")]
+    assert len(lines) == 1, lines
+    assert lines[0].startswith("- 8-12K S1 r1 · VITAL 0 이하 키 ") and " · 경로 " in lines[0]
 
 
 @pytest.mark.parametrize(

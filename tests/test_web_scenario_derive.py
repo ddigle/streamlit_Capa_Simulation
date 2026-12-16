@@ -497,8 +497,6 @@ def test_the_derive_texts_come_from_the_current_screen_source() -> None:
     for name in (
         "merge_comparison",
         "merge_range",
-        "merge_start",
-        "merge_end",
         "merge_overlap",
         "merge_sources",
         "merge_preview",

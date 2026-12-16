@@ -77,7 +77,8 @@ export function dmSaved() {
 export function knowPeople(list) {
   atHub(); const people = list.filter((p) => p && typeof p.by === 'string' && p.by).map((p) => ({ by: p.by, name: cleanText(p.name, NAME_MAX).trim() }));
   const next = followBlocked(blocked(), DM.known, people); keepKnown(); if (!next) return;
-  S.save.blk = next; markDirty();
+  // 막은 사람이 스스로 바꾼 것이라 내가 손댄 것이 아니다(keepKnown 과 같은 까닭)
+  S.save.blk = next; markQuiet();
   // 바뀐 아이디로만 다시 맞춘다 — 옛 아이디를 푸는 말은 허브가 쥔 그 사람까지 풀고, 아직 못 보낸 옛 아이디 막기는 그 아이디를 새로 가질 남을 막는다
   DM.told.blk = DM.told.blk.filter((n) => holdsName(next, n)); DM.desk.jobs = DM.desk.jobs.filter((j) => j.k !== 'blk' || !j.b.on || holdsName(next, j.b.n));
   fitHub();

@@ -3,7 +3,8 @@
 // 「새 n」), 명단 줄 뒤 빈 새 줄(채운 가장 뒤 새 줄 + 10), 줄 규칙(명단 줄은 등급만 · 나 자신 · 환경변수 개발자 줄은 모두 잠금 · 새 줄은 등록일
 // · 등록 길 잠금 — 고치려 하면 그 까닭), 읽지 못한 칸은 빨갛게 남아 「고칠 칸 n개」 로 세고 저장을 막는다. 고침은 업무 키(견주는 꼴 loginid)
 // 단위 초안으로 화면 값 칸에 두어 명단이 다시 와도 제 줄에 붙고, 저장 판 · 벽 · 쓰는 차례는 서버(PUT /admin/access-list)가 지금 함수로 본다.
-// 편집 표에 줄 지우기 op 가 없어 뺄 사람은 「빼기」 고르기 칸으로 고른다(비우면 되살림).
+// 편집 표에 줄 지우기 op 가 없어 뺄 사람은 「빼기」 고르기 칸으로 고른다(비우면 되살림). 받아 둔 명단 파일이 저장소에서 사라졌다고 읽힌 동안만
+// 작업 줄에 「기억한 명단으로 파일 다시 만들기」(새 화면 몫 — POST /admin/access-list/restore)가 선다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { parseInput } from '../../grid/core/format.ts'
@@ -246,6 +247,20 @@ export function AccessListBody(props: { section: Extract<AccessSection, { visibl
     }
   }
 
+  // 기억한 명단으로 파일 다시 만들기 — 서버가 저장소에 파일이 없는지 다시 보고 쓴다(표의 고침은 그대로 — 명단 사람 · 등급이 바뀌지 않는다).
+  const restore = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const answer = await send('POST', '/admin/access-list/restore', {})
+      const data = answer.data ?? {}
+      flash(answer.message, answer.ok && String(data.level) === 'success' ? 'success' : 'error')
+      reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const discard = () => {
     setDraft(EMPTY_DRAFT)
     setProblem(null)
@@ -259,6 +274,9 @@ export function AccessListBody(props: { section: Extract<AccessSection, { visibl
         <Button label={section.discard} icon="delete_sweep" help={section.discard_help} onClick={discard} name="admin_area_access_list_discard" />
       ) : null}
       <Button label={section.reread} icon="refresh" onClick={reread} name="admin_area_access_list_reread" />
+      {section.read && section.restore ? (
+        <Button label={section.restore.label} icon="restore_page" help={section.restore.help} onClick={restore} name="admin_area_access_list_restore" />
+      ) : null}
       {errorsLine ? (
         <span className="adm-access-errors" data-key="admin_area_access_list_errors">
           {errorsLine}

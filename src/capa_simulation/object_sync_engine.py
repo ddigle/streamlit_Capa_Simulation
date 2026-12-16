@@ -23,6 +23,11 @@
 들어갔는데 답이 끊겼으면 `pending` 이 그 사실을 들고 있어 다음 회차가 자기 포인터를 남의 것으로
 읽지 않는다.
 
+게시하지 못한 세대(미게시)는 로컬 게시 상태 파일에 더해 버킷 `generations/unpublished/` 에도 사본을
+남긴다(`_keep_unpublished_copy`). 디스크가 사라지는 서버에서는 로컬 파일만으로 그 세대를 되찾지
+못한다. 사본은 덤이다 — 못 올려도 회차 · 시작 받기 결과는 그대로이고, 막힌 동안의 다시 판정(일꾼
+300초)과 시작 받기의 시도마다 있는지 보고 없으면 다시 올린다.
+
 print 도 종료 코드도 내지 않는다. 결과를 값으로 돌려주고, 사람이 읽을 글은 부르는 쪽이 그 결과로
 찍는다. 진행 중에 찍어야 하는 줄(스냅샷을 떴다·올렸다)은 `report` 로 구조화된 사건을 넘긴다.
 Streamlit 을 import 하지 않고 `subprocess` 도 직접 부르지 않는다 — 앱의 `subprocess` 자리는
@@ -76,6 +81,8 @@ from capa_simulation.services.object_storage_manifest import (
     FAILURE_OTHER,
     FAILURE_REMOTE_EMPTY,
     FAILURE_SCHEMA_NEWER,
+    FAILURE_TIMEOUT,
+    FAILURE_UNREACHABLE,
     BootDecision,
     DatasetName,
     Member,
@@ -207,6 +214,16 @@ Report: TypeAlias = Callable[[PublishProgress], None]
 
 
 @dataclass(frozen=True)
+class ParkedCopy:
+    """미게시 세대를 버킷에 남긴 결과. `stored` 면 이 회차에 올렸거나 이미 있음을 봤다. 못 올렸으면
+    `failure` 가 실패 갈래 낱말이다(서버 글은 싣지 않는다)."""
+
+    key: str
+    stored: bool
+    failure: str | None = None
+
+
+@dataclass(frozen=True)
 class PublishOutcome:
     """회차 하나의 결과."""
 
@@ -229,6 +246,8 @@ class PublishOutcome:
     # 바뀌지 않았는데 앞 세대 멤버가 저장소에 없거나 확인이 애매해 다시 뜨기로 한 DB(올렸으면
     # `uploaded` 에도 든다).
     restored: tuple[DatasetName, ...] = ()
+    # 이 회차가 끝날 때 미게시 세대가 있으면 그 버킷 사본을 남긴 결과(`dry_run` 은 늘 None).
+    unpublished_copy: ParkedCopy | None = None
 
     @property
     def seq(self) -> int | None:
@@ -281,6 +300,41 @@ def _park_pending(paths: SyncPaths, state: GenerationState, reason: str) -> Gene
     updated = replace(state, pending=None, unpublished=unpublished)
     sync_state.write_generation(paths.generation, updated)
     return updated
+
+
+def _keep_unpublished_copy(
+    client: ObjectStorageClient, state: GenerationState, *, scratch_dir: Path
+) -> ParkedCopy | None:
+    """미게시 세대가 있으면 버킷 사본(`generations/unpublished/`)이 있는지 보고 없으면 올린다.
+
+    예외를 내지 않는다 — 로컬 미게시가 정본이고 사본은 덤이다. 확인이 애매하면(없는 객체에 403 을
+    주는 저장소 등) 같은 바이트를 다시 올리고, 저장소가 답하지 않으면 올리기를 부르지 않고 다음
+    판정으로 미룬다 — 작은 호출의 재시도가 겹쳐 회차 제한 시간을 넘기지 않게. 펜스는 미게시로
+    옮기지 않으므로 사본도 없다. 미게시 칸의 포인터 본문을 읽지 못하면(다른 스키마) 키 없이
+    「그 밖의 실패」 다 — 시작 받기가 그것을 「스냅샷이 깨짐」 으로 바꾸지 않게.
+    """
+    parked = state.unpublished
+    if parked is None:
+        return None
+    try:
+        key = manifest.unpublished_copy_key(parked.pointer_json)
+    except ValueError:
+        return ParkedCopy(key="", stored=False, failure=FAILURE_OTHER)
+    try:
+        if client.head(key) is not None:
+            return ParkedCopy(key=key, stored=True)
+    except (ObjectStorageError, OSError, ValueError) as exc:
+        kind = classify_failure(exc)
+        if kind in (FAILURE_TIMEOUT, FAILURE_UNREACHABLE):
+            return ParkedCopy(key=key, stored=False, failure=kind)
+    body = manifest.unpublished_copy_to_json(
+        parked.pointer_json, reason=parked.reason, own=tuple(parked.observed)
+    )
+    try:
+        client.put_text(key, body, scratch_dir=scratch_dir)
+    except (ObjectStorageError, OSError) as exc:
+        return ParkedCopy(key=key, stored=False, failure=classify_failure(exc))
+    return ParkedCopy(key=key, stored=True)
 
 
 def _settle_pending(
@@ -390,6 +444,9 @@ def publish_generation(
             head_seq=remote.head_seq,
             settled=settled,
             elapsed_seconds=_since(started),
+            unpublished_copy=(
+                None if dry_run else _keep_unpublished_copy(client, state, scratch_dir=scratch)
+            ),
         )
     parent = _base_pointer(state)
     if parent is None:
@@ -455,6 +512,11 @@ def init_generation(
             head_seq=remote.head_seq,
             settled=settled,
             elapsed_seconds=_since(started),
+            unpublished_copy=(
+                _keep_unpublished_copy(client, state, scratch_dir=scratch)
+                if settle is _Settle.PARKED
+                else None
+            ),
         )
     outcome = _publish_members(
         client,
@@ -581,7 +643,7 @@ def _publish_members(
         # 스냅샷을 올린 뒤 다시 확인한다. 이 사이에 남이 올렸으면 포인터를 게시하지 않는다.
         current = read_remote_head(client)
         if current.head_key != (None if parent is None else parent.pointer_key):
-            _park_pending(paths, replace(state, pending=pending), UNPUBLISHED_MOVED)
+            parked = _park_pending(paths, replace(state, pending=pending), UNPUBLISHED_MOVED)
             return PublishOutcome(
                 decision=PushDecision.PUBLISH,
                 head_seq=current.head_seq,
@@ -589,8 +651,9 @@ def _publish_members(
                 pointer=pointer,
                 uploaded=results,
                 lock_seconds=lock_seconds,
-                elapsed_seconds=_since(started),
                 restored=restored,
+                unpublished_copy=_keep_unpublished_copy(client, parked, scratch_dir=scratch),
+                elapsed_seconds=_since(started),
             )
 
         # 포인터 PUT **앞에** 적는다. 그 PUT 의 답이 끊겨도 다음 회차가 자기 포인터를 알아본다.
@@ -613,11 +676,12 @@ def _publish_members(
         except ObjectStorageError:
             return replace(sent, confirm_deferred=True, elapsed_seconds=_since(started))
         if after.forked:
-            _park_pending(paths, state, UNPUBLISHED_FORKED)
+            parked = _park_pending(paths, state, UNPUBLISHED_FORKED)
             return replace(
                 sent,
                 head_seq=after.head_seq,
                 stop=PublishStop.FORKED,
+                unpublished_copy=_keep_unpublished_copy(client, parked, scratch_dir=scratch),
                 elapsed_seconds=_since(started),
             )
         if after.head_key != pointer.pointer_key:
@@ -1023,6 +1087,10 @@ def _boot_once(
         )
         if settle is _Settle.UNCONFIRMED:
             return None
+    if read.readable:
+        # 앞 시도 · 앞 일꾼이 올리지 못한 사본도 여기서 다시 본다 — 앱이 뜨지 않고 머무는 동안은
+        # 대신 올려 줄 일꾼이 없다.
+        _keep_unpublished_copy(client, state, scratch_dir=scratch)
     decision = manifest.decide_boot(
         head_key=remote.head_key,
         forked=bool(remote.forked),
@@ -1300,12 +1368,62 @@ def fetch_copy(
         scratch.rmdir()
 
 
+@dataclass(frozen=True)
+class NewerMember:
+    """마이그레이션 판이 이 코드보다 새로운 멤버 하나(DB 이름 · 그 판 · 코드 판)."""
+
+    dataset: DatasetName
+    file_version: int
+    code_version: int
+
+
+def members_newer_than_code(members: Mapping[DatasetName, Member]) -> tuple[NewerMember, ...]:
+    """멤버 판이 이 코드가 아는 마이그레이션보다 새로운 DB 들 — 받기(`boot_pull`)가
+    `FAILURE_SCHEMA_NEWER` 로 머무는 것과 같은 대조다. 포인터에 실린 값이라 받지 않는다."""
+    found: list[NewerMember] = []
+    for name in DATASET_NAMES:
+        member = members.get(name)
+        if member is None:
+            continue
+        code_version = snapshot_export.code_migration_version(name)
+        verdict = manifest.compare_migration_version(
+            file_version=member.migration_version, code_version=code_version
+        )
+        if verdict == "newer":
+            found.append(NewerMember(name, member.migration_version, code_version))
+    return tuple(found)
+
+
+def newer_text(newer: Collection[NewerMember]) -> str:
+    """「시뮬레이션 판 42 · 코드 41」 꼴 — DB 이름 · 수뿐이다."""
+    return " · ".join(
+        f"{manifest.DATASET_LABELS[item.dataset]} 판 {item.file_version} · 코드 {item.code_version}"
+        for item in newer
+    )
+
+
+class RollbackNewerThanCode(ValueError):
+    """되돌릴 세대의 DB 판이 이 코드보다 새롭다 — 이 코드로 뜬 서버는 그 세대를 받지 않고
+    「점검 중」(`FAILURE_SCHEMA_NEWER`)에 머문다. 기본으로 거절하고 `allow_newer` 만 지난다."""
+
+    def __init__(self, seq: int, newer: tuple[NewerMember, ...]) -> None:
+        self.seq = seq
+        self.newer = newer
+        super().__init__(
+            f"세대 seq {seq} 의 DB 판이 이 코드보다 새롭습니다({newer_text(newer)}) — 이 코드로 뜬 "
+            "서버는 그 세대를 받지 못하고 「점검 중」 에 머뭅니다. 멤버 판이 이 코드 이하인 다른 "
+            "세대를 고르세요. 운영 서버에 실린 코드가 그 판 이상인 것을 알 때만 --allow-newer 를 "
+            "붙입니다."
+        )
+
+
 def rollback(
     client: ObjectStorageClient,
     *,
     to_seq: int,
     token: str | None = None,
     note: str,
+    allow_newer: bool = False,
     scratch_dir: Path | None = None,
 ) -> Pointer:
     """그 세대의 멤버를 그대로 적은 새 HEAD 를 낸다. 지우지 않고 앞으로만 간다.
@@ -1313,11 +1431,18 @@ def rollback(
     갈라졌어도 맨 위 seq + 1 이라 풀린다. 쓰던 앱이 있으면 그 일꾼은 HEAD 가 움직인 것을 보고
     멈춘다(CI/CD 로 새 pod 가 이 세대를 받는다). 멤버 스냅샷이 저장소에 있는지 먼저 본다.
 
+    그 세대의 멤버 판이 이 코드보다 새로우면 아무것도 내지 않고 거절한다(`RollbackNewerThanCode`
+    — 이 코드로 뜬 서버가 「점검 중」 에 묶인다). `allow_newer` 는 운영 서버 코드가 그 판 이상인
+    것을 사람이 알 때의 덮개다(이 PC 의 코드가 운영보다 뒤인 경우).
+
     포인터를 낸 뒤 한 번 더 본다 — 보존 밖 세대는 정리가 옛 판정대로 지우는 틈이 있다(`prune`). 그
     멤버가 사라졌으면 이 HEAD 로는 새 pod 가 뜨지 못하므로 성공으로 끝내지 않는다.
     """
     scratch = scratch_dir or snapshot_export.prepare_scratch()
     target = _choose_pointer(client, to_seq, token=token, scratch=scratch)
+    newer = members_newer_than_code(target.members)
+    if newer and not allow_newer:
+        raise RollbackNewerThanCode(target.seq, newer)
     _require_members(client, target.members)
     remote = read_remote_head(client)
     assert remote.head_key is not None
@@ -1362,13 +1487,15 @@ def plan_prune(
     include_orphans: bool = False,
 ) -> PrunePlan:
     """목록만 읽어 판정한다. 정리 접두(`PRUNE_PREFIXES`)와 지킴 표지(`KEEP_PREFIX`) 밖은 보지
-    않는다.
+    않는다. 고아까지 지울 때(`include_orphans` — 사람이 돌리는 정리)만 미게시 세대 사본
+    (`UNPUBLISHED_PREFIX`)도 나열한다.
 
-    지킴 표지는 목록 한 번으로 읽고 GET 하지 않는다. 그 목록이 실패하면 판정 전체가 실패해 아무것도
-    지우지 않는다 — 표지를 못 읽은 채 판정하면 지킨 세대가 지울 거리에 든다.
+    지킴 표지 · 사본은 목록 한 번으로 읽고 GET 하지 않는다. 그 목록이 실패하면 판정 전체가 실패해
+    아무것도 지우지 않는다 — 못 읽은 채 판정하면 지킨 세대 · 사본의 스냅샷이 지울 거리에 든다.
     """
     pointers = client.list_all_objects(manifest.HEAD_PREFIX)
     pins = client.list_all_objects(manifest.KEEP_PREFIX)
+    parked = client.list_all_objects(manifest.UNPUBLISHED_PREFIX) if include_orphans else []
     snapshots = [
         record
         for name in DATASET_NAMES
@@ -1381,6 +1508,7 @@ def plan_prune(
         keep_days=keep_days,
         include_orphans=include_orphans,
         pins=[manifest.ListedObject(item.key, item.last_modified) for item in pins],
+        unpublished=[manifest.ListedObject(item.key, item.last_modified) for item in parked],
     )
 
 

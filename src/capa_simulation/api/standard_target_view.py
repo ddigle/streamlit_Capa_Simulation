@@ -16,6 +16,14 @@
 그 리비전의 여섯 칸을 실어, 리비전 저장(사이드바 — 이 갈래 밖)이 프리셋 **전부**를 실을 수 있게
 한다(calc Q1 권장 가).
 
+**공용 공정(질의 `process` 여러 번 · `origin`).** 화면들이 같이 쓰는 공정은 **주차 표 · 주차 CSV
+만** 좁힌다 — 카드 「공정 필터」(`processes`)가 고른 공정 안에서 걸린 공정만 셈한다(`weekly_result`
+— 카드로 그 공정만 고른 때와 같은 키라, 고르지 않은 공정의 오류가 표를 막지 않는다). 카드 값 ·
+공용 기본값 배지 · 프리셋 · 양식 · 로직 분석 · 빈칸 알림(ST-17)에는 닿지 않는다. 카드가 고르지
+않은 공정은 걸리지 않고 「이 화면에 없음」 이다. 사이드바 「공정」 줄은 지금 앱에 짝이 없어 지문
+덩이가 아니라 `view.process` 에 싣는다 — 주차 표가 선 회차에만 세우고(로직 분석 · 저장된 가용대수
+없음은 이 값이 결과를 바꾸지 않는다), 본문이 멈춘 회차에는 잠긴 줄이다.
+
 **쓰기.** 붙여넣기 적용 · 입력 초기화는 등급 `target.availability`(관리자부터)를 서버가 먼저 보고,
 저장소 벽(`@audited` 바닥 동작)이 한 번 더 본다. 두 번 누름 막이(지금 세대 칸)는 요청마다 멱등
 키로 바꿨다 — 같은 키 · 같은 글이면 쓰지 않고 든 결과를 다시 낸다. 겹친 저장 대조는 지금처럼
@@ -33,6 +41,7 @@ import threading
 from calendar import monthrange
 from collections import OrderedDict
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -43,6 +52,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from capa_simulation.api import calc_entry, read_gate
+from capa_simulation.api.shared_process_row import applied
 from capa_simulation.api.write_gate import grade_refusal
 
 if TYPE_CHECKING:
@@ -107,6 +117,13 @@ LOGIC_FIELDS: Final[tuple[tuple[str, str], ...]] = (
 DATE_LABEL: Final = "조회일"
 FILTER_LABEL: Final = "공정 필터"
 FILTER_PLACEHOLDER: Final = "미선택 시 전체 공정"
+# 공정을 고르는 곳이 둘이라(사이드바 「공정」 = 지금 보기만, 카드 = 리비전에 저장) 카드 이름 줄 끝
+# 풍선이 가른다 — 새 화면만의 글이다.
+FILTER_HELP: Final = (
+    "이 화면이 셀 공정입니다. 신규 리비전을 저장하면 다음 공용 기본값이 됩니다. "
+    "조회 조건의 「공정」 은 여러 화면이 같이 쓰는 거름입니다 — 여기서 고른 공정 안에서 "
+    "주차 표 · CSV 만 좁히고 저장되지 않습니다."
+)
 RESTORE_LABEL: Final = "공용 기본값으로 복원"
 DETAIL_LABEL: Final = "상세"
 LEVEL_LABEL: Final = "제품 분류 수준"
@@ -155,6 +172,8 @@ class Params:
     pkg: bool = False
     page: int = 0
     logic: tuple[str | None, ...] = ()
+    shared: tuple[str, ...] = ()
+    origin: str | None = None
 
 
 def _day(text: str | None) -> date | None:
@@ -192,6 +211,8 @@ def parse_params(query: Mapping[str, str]) -> Params:
     if not page_text.isdigit():
         raise ViewError(422, "bad_page", "쪽 번호 꼴이 아닙니다.")
     logic = _texts(query.get("logic"), allow_null=True) or ()
+    several = getattr(query, "getlist", None)
+    shared = several("process") if several is not None else [query.get("process")]
     return Params(
         start=_day(query.get("start")),
         end=_day(query.get("end")),
@@ -202,6 +223,8 @@ def parse_params(query: Mapping[str, str]) -> Params:
         pkg=bool(_flag(query.get("pkg"))),
         page=int(page_text),
         logic=tuple(logic)[: len(LOGIC_FIELDS)],
+        shared=tuple(dict.fromkeys(value for value in shared if value)),
+        origin=query.get("origin") or None,
     )
 
 
@@ -545,6 +568,7 @@ def weekly_csv(
         build_hierarchical_monthly_export,
     )
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
+    from capa_simulation.services.excel_csv import excel_csv_bytes
 
     export = build_hierarchical_monthly_export(
         table,
@@ -552,7 +576,7 @@ def weekly_csv(
         column_labels=COLUMN_LABELS,
         decimal_places=decimal_places,
     )
-    return bytes(export.to_csv(index=False).encode("utf-8-sig"))
+    return excel_csv_bytes(export)
 
 
 def _frame_table(frame: pd.DataFrame, formats: Mapping[str, str] | None = None) -> dict[str, Any]:
@@ -638,6 +662,8 @@ class Opened:
     process_options: list[str] = field(default_factory=list)
     public_default: list[str] = field(default_factory=list)
     processes: list[str] = field(default_factory=list)
+    # 공용 공정 가운데 카드가 고른 공정 안에 있는 것 — 주차 표 · CSV 만 좁힌다(빈 목록 = 그대로).
+    narrowed: list[str] = field(default_factory=list)
     exception_rows: int = 0
     metric: str = "일 표준 가능량"
     show_detail: bool = False
@@ -813,7 +839,14 @@ def open_view(
     opened.public_default = [p for p in preset.standard_target_processes if p in allowed]
     asked = params.processes if params.processes is not None else opened.public_default
     opened.processes = [p for p in asked if p in allowed]
+    opened.narrowed = applied(params.shared, card_processes(opened))
     return opened
+
+
+def card_processes(opened: Opened) -> list[str]:
+    """카드 「공정 필터」 가 고른 공정(비면 전체) — 표시순서 차례. 공용 공정 줄의 선택지다."""
+    chosen = set(opened.processes)
+    return [p for p in opened.process_options if p in chosen] or list(opened.process_options)
 
 
 # --------------------------------------------------------------------------- 덩이 · 화면 값
@@ -902,15 +935,59 @@ def source_token(opened: Opened) -> str:
     return opened.source.content_token
 
 
+def shared_process_view(
+    opened: Opened, params: Params, kind: str, stop: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """사이드바 「공정」 줄(공용 공정 — 여러 개 따라감)과 그 판 글. 본문(`kind`)이 주차 표가 아닌
+    회차는 줄이 없다(`row` None). 본문이 멈춘 회차(`stop` — 오류 덩이)는 공정 선택지가 있어도 잠긴
+    줄이다. `options` 는 머리 칩 · 화면 탭 표지가 읽는 선택지라 줄이 없는 회차에도 싣는다(표지는
+    화면 단위다)."""
+    from capa_simulation.api.shared_process_row import picker_texts, process_row
+
+    if stop is not None:
+        return stopped_process_view(stop["message"])
+    choices = card_processes(opened)
+    row = None
+    if kind == "weekly":
+        row = process_row(
+            choices,
+            opened.labels.unique_format_func(choices) if choices else str,
+            screen=TITLE,
+            shared=params.shared,
+            origin=params.origin,
+        )
+    return {"row": row, "options": choices, "picker": picker_texts()}
+
+
+def stopped_process_view(message: str) -> dict[str, Any]:
+    """계산이 멈춘 회차의 잠긴 「공정」 줄 — 본문 빈 상태 줄과 같은 글 또는 「계산 멈춤」."""
+    from capa_simulation.api.shared_process_row import picker_texts, process_row
+    from capa_simulation.page_bootstrap import stopped_field_value
+
+    row = process_row((), screen=TITLE, stopped=stopped_field_value(message))
+    return {"row": row, "options": [], "picker": picker_texts()}
+
+
 def compute_view(
     source: calc_entry.CalcSource, selected: tuple[int, int], params: Params
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """화면 덩이(등록표 id → 자료)와 화면 값(`view`). 서지 않는 덩이는 키를 두지 않는다."""
+    opened = open_view(source, selected, params)
+    blocks, view = _screen(opened, params)
+    # 「공정」 줄은 본문이 정해진 뒤 정한다 — 주차 계산은 공정 선택지가 선 뒤에도 멈출 수 있다.
+    stop = blocks.get(f"{VIEW}/error")
+    view["process"] = shared_process_view(opened, params, view["body"]["kind"], stop)
+    return blocks, view
+
+
+def _screen(opened: Opened, params: Params) -> tuple[dict[str, Any], dict[str, Any]]:
+    """`compute_view` 의 덩이 · 화면 값 — 「공정」 줄 빼고."""
     from capa_simulation.api.react_words import INPUT_CLEAR_LABEL
     from capa_simulation.api.shell_status import conditions
     from capa_simulation.auth import request_context
+    from capa_simulation.components.required_shortening_panel import PROCESS_CLEAR_LABEL
 
-    opened = open_view(source, selected, params)
+    source, selected = opened.source, opened.selected
     blocks: dict[str, Any] = {f"{VIEW}/title": {"items": [TITLE]}}
     if opened.effective is not None and opened.stage == "applied":
         period: tuple[str, int, int] = ("applied", *opened.effective)
@@ -958,6 +1035,7 @@ def compute_view(
     label_of = opened.labels.unique_format_func(opened.process_options)
     view["filter"] = {
         "label": FILTER_LABEL,
+        "help": FILTER_HELP,
         "placeholder": FILTER_PLACEHOLDER,
         "options": _option_list(opened.process_options, label_of),
         "selected": opened.processes,
@@ -966,6 +1044,7 @@ def compute_view(
         "badge": badge,
         "caption": caption,
         "restore": RESTORE_LABEL,
+        "clear": PROCESS_CLEAR_LABEL,
     }
     logic_view = opened.metric == "로직 분석"
     view["output"] = {
@@ -1056,7 +1135,8 @@ class WeeklyResult:
 
 
 def weekly_result(opened: Opened) -> WeeklyResult:
-    """지금 화면 `else:` 갈래와 같은 차례(멈추면 ValueError)."""
+    """지금 화면 `else:` 갈래와 같은 차례(멈추면 ValueError). 공용 공정이 걸렸으면 그 공정만
+    셈한다."""
     from capa_simulation.services.display_order import apply_display_order
     from capa_simulation.services.display_order_scopes import (
         PAGE_STANDARD_TARGET,
@@ -1078,23 +1158,34 @@ def weekly_result(opened: Opened) -> WeeklyResult:
     tables = source.active["tables"]
     detail_level = opened.level if opened.show_detail else "공정"
     pkg_basis = opened.pkg and opened.metric == "일 표준 가능량"
-    key = standard_target_weekly_cache_key(
-        opened.scenario_key,
-        availability=opened.availability,
-        start_date=opened.dates.start,
-        end_date=opened.dates.end,
-        detail_level=detail_level,
-        processes=opened.processes,
-    )
-    weekly = get_standard_target_weekly_result(
-        key,
-        pkg=False,
-        _scenario_tables=tables,
-        _reference_tables=source.reference_tables,
-        _weekly_availability=opened.availability,
-    )
+
+    def calculated(processes: Sequence[str], *, pkg: bool = False) -> pd.DataFrame:
+        assert opened.dates is not None and opened.availability is not None
+        return get_standard_target_weekly_result(
+            standard_target_weekly_cache_key(
+                opened.scenario_key,
+                availability=opened.availability,
+                start_date=opened.dates.start,
+                end_date=opened.dates.end,
+                detail_level=detail_level,
+                processes=processes,
+            ),
+            pkg=pkg,
+            _scenario_tables=tables,
+            _reference_tables=source.reference_tables,
+            _weekly_availability=opened.availability,
+        )
+
+    drawn = opened.narrowed or opened.processes
+    weekly = calculated(drawn)
+    counted = weekly
+    if opened.narrowed:
+        # 빈칸 알림은 카드가 고른 공정으로 센다. 그 가운데 멈춘 공정이 있어 셈할 수 없으면 표에 선
+        # 공정만 센다.
+        with suppress(ValueError):
+            counted = calculated(opened.processes)
     missing = (
-        weekly.loc[weekly["가용대수"].isna(), ["공정", "Weeknum"]]
+        counted.loc[counted["가용대수"].isna(), ["공정", "Weeknum"]]
         .drop_duplicates()
         .reset_index(drop=True)
     )
@@ -1109,13 +1200,7 @@ def weekly_result(opened: Opened) -> WeeklyResult:
     decimal_places = OUTPUT_METRICS[opened.metric]
     file_metric = opened.metric
     if pkg_basis:
-        weekly = get_standard_target_weekly_result(
-            key,
-            pkg=True,
-            _scenario_tables=tables,
-            _reference_tables=source.reference_tables,
-            _weekly_availability=opened.availability,
-        )
+        weekly = calculated(drawn, pkg=True)
         value_column = PKG_EQUIVALENT_COLUMN
         title = "일 표준 가능량 (PKG Kea)"
         decimal_places = 2
@@ -1635,7 +1720,11 @@ def view_route(request: Request) -> JSONResponse:
             return envelope(
                 {
                     "blocks": blocks,
-                    "view": {"body": {"kind": "error"}, "texts": _texts_block()},
+                    "view": {
+                        "body": {"kind": "error"},
+                        "texts": _texts_block(),
+                        "process": stopped_process_view(message),
+                    },
                     "meta": _meta(request, None, chosen),
                 }
             )

@@ -1,6 +1,6 @@
 /* HOME 차트 개선 겹층(그림 위 같은 크기 판 · 이번 달 띠 · 달 넘기기) — 갈래 L0a.
    그림 자리 감싸개(capa-home-fig)와 월 칸(capa-home-month-canvas)이 겹층의 위치 기준이다. 겹층은 붙는 띠(손잡이 7 · 달 머리 6 · 구획 제목 5)보다
-   아래 층(1 ~ 3)이고 누름 · 풍선은 그림이 받는다(pointer-events 없음). 색은 토큰 변수와 그 비침(color-mix)뿐이다. */
+   아래 층(1 ~ 3)이고 누름은 그림이 받는다(pointer-events 없음). 그림 풍선은 겹층 위에 뜬다(아래 풍선 판). 색은 토큰 변수와 그 비침(color-mix)뿐이다. */
 .capa-home-fig {
   position: relative;
 }
@@ -13,6 +13,11 @@
   /* 인쇄에 남기는 판(print="keep" — 판정 끔 막)은 바탕색이라 브라우저 인쇄 기본(배경 그래픽 끔)에서도 찍히게 한다(안 칸이 물려받음). */
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+/* 그림 풍선 판 — Plotly 는 풍선만 그리는 svg 를 그림 끝에 따로 둔다. 그 판만 겹층(2) · 이번 달 띠(1) 위로 올려, 따라 보기 막이 풍선 글을 흐리거나
+   가리지 않게 한다. 그림과 이 판 사이에 쌓임 칸(z-index 를 준 감싸개)을 두면 판이 그 안에 갇혀 다시 막 아래로 간다. */
+.capa-home-month-canvas .main-svg:has(> .hoverlayer) {
+  z-index: 3;
 }
 .capa-home-veil,
 .capa-home-ring,
@@ -69,6 +74,12 @@
 :root[data-theme='dark'] .capa-home-month-band {
   mix-blend-mode: screen;
 }
+/* 상세 B/N 끝 짝 줄(펼치기 단추 줄 — follow.css 32px)은 시트 밖이라 띠를 그 위, 시트 아래 테에서 끝낸다. 인쇄는 그 줄이 없어 그대로 끝까지다. */
+@media screen {
+  .capa-home-month-canvas:has(> .capa-home-bn-foot) > .capa-home-month-band {
+    bottom: 32px;
+  }
+}
 .capa-home-month-band::before,
 .capa-home-month-head-line {
   position: absolute;
@@ -96,6 +107,21 @@
   padding: 0;
   border: 0;
   transform: translateY(-50%);
+}
+/* 판을 내려 손잡이 줄이 붙으면 줄 위로 삐져나온 몫(단추 18 − 손잡이)/2 만큼 내려 화면 칸 위끝에 잘리지 않게 한다 — 줄이 붙는 선에 닿기 그만큼
+   앞부터 같은 빠르기로 내려 단추가 그 자리에 멈춰 선다(달 머리 줄과 같은 스크롤 연동 — 모르는 브라우저는 줄 가운데 그대로). */
+@supports (animation-timeline: view()) {
+  .capa-home-month-step {
+    --home-step-over: calc((18px - var(--home-scrollbar, 10px)) / 2);
+    animation: capa-home-month-step linear both;
+    animation-timeline: --capa-home-board;
+    animation-range: exit-crossing calc(-1 * var(--home-step-over)) exit-crossing 0px;
+  }
+}
+@keyframes capa-home-month-step {
+  to {
+    translate: 0 var(--home-step-over);
+  }
 }
 .capa-home-month-step-key {
   flex: none;

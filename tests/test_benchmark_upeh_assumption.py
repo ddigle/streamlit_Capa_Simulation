@@ -115,6 +115,30 @@ def test_a_failure_names_only_the_stage_and_the_exception_kind(tmp_path: Path) -
     assert str(caught.value) == "설비 읽기 실패 — LookupError"
 
 
+def test_a_reference_join_halt_is_named_like_the_app_failure_kind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """대당 Capa 가 기준정보 연결로 멈추면 종류는 앱 집계(`failure_kind`)와 같은 `ValueError` 다 —
+    하위 클래스 이름(`ReferenceJoinError`)으로 적으면 런북 6-3 a · 지난 리뷰와 갈린다."""
+    from capa_simulation.services.unit_capacity import (
+        JOIN_NONPOSITIVE,
+        ReferenceJoinError,
+        ReferenceJoinProblem,
+    )
+
+    scenario = DuckDBScenarioRepository(tmp_path / benchmark.SCENARIO_DATABASE)
+    scenario.initialize()
+    ensure_initial_scenario(scenario)
+
+    def halted(**_tables: pd.DataFrame) -> pd.DataFrame:
+        raise ReferenceJoinError("멈춤", ReferenceJoinProblem("RQ_VITAL", JOIN_NONPOSITIVE))
+
+    monkeypatch.setattr(benchmark, "calculate_unit_capacity", halted)
+    with pytest.raises(RuntimeError) as caught:
+        benchmark.measure(tmp_path, percent=110, today=date(2026, 1, 1))
+    assert str(caught.value) == "대당 Capa·소요대수 실패 — ValueError"
+
+
 def test_it_reads_the_official_equipment_scenario_not_the_wrapper(
     copy_folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -53,10 +53,11 @@ function posesHere(people) {
 export const swayOf = (s) => (s && s.kind === 'swing' && !matchMedia('(prefers-reduced-motion: reduce)').matches ? swingSway(Date.now(), s.x) : 0);
 // 보이는 사람마다 자세와 발 점 — 그리기 · 사람 누르기 · 사람 카드 자리가 모두 이것을 쓴다(그린 곳과 누르는 곳이 같게). 이웃은 받은 자세를 이 장면 자리
 // 표로 판정한 것이고 자리에 앉았으면 그 자리 발 점, 아니면 따라 그리는 자리(rx · ry)다. 나(null)는 내 자세 그대로. y 는 그네가 흔들린 만큼 옮긴 값, y0 은
-// 흔들기 앞의 발 줄(그리는 차례 · 그림자 · 카드 자리가 쓴다). 흔들림은 여기서만 더하고 내 자리(S.me) · 보내는 presence 에는 넣지 않는다
+// 흔들기 앞의 발 줄(그리는 차례 · 그림자 · 카드 자리 · 이름표 벌리기가 쓴다), swings 는 그네에 앉았는가다. 흔들림은 여기서만 더하고 내 자리(S.me) · 보내는
+// presence 에는 넣지 않는다
 export function spotsOf(people) {
   const poses = posesHere(people), out = new Map();
-  const spot = (po, seat, x, y0) => ({ po, x, y: y0 + swayOf(seat), y0 });
+  const spot = (po, seat, x, y0) => ({ po, x, y: y0 + swayOf(seat), y0, swings: !!seat && seat.kind === 'swing' });
   for (const e of people) { const r = poses.get(e); out.set(e, spot(r.po, r.seat, ...(r.seat ? seatFoot(r.seat) : [e.rx, e.ry]))); }
   const me = spot(S.me.po, S.me.seat, S.me.x, S.me.y);
   return (e) => (e ? out.get(e) : me);

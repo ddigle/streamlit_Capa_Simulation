@@ -556,6 +556,7 @@ def capacity_csv(table: pd.DataFrame, classification_columns: Sequence[str]) -> 
         build_hierarchical_monthly_export,
     )
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
+    from capa_simulation.services.excel_csv import excel_csv_bytes
 
     export = build_hierarchical_monthly_export(
         table,
@@ -563,7 +564,7 @@ def capacity_csv(table: pd.DataFrame, classification_columns: Sequence[str]) -> 
         column_labels=COLUMN_LABELS,
         decimal_places=0,
     )
-    return export.to_csv(index=False, float_format="%.0f").encode("utf-8-sig")
+    return excel_csv_bytes(export, float_format="%.0f")
 
 
 def securement_csv(table: pd.DataFrame) -> bytes:
@@ -572,6 +573,7 @@ def securement_csv(table: pd.DataFrame) -> bytes:
         build_hierarchical_monthly_export,
     )
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
+    from capa_simulation.services.excel_csv import excel_csv_bytes
     from capa_simulation.services.securement_rate import SECUREMENT_DIMENSIONS
 
     export = build_hierarchical_monthly_export(
@@ -581,7 +583,7 @@ def securement_csv(table: pd.DataFrame) -> bytes:
         decimal_places=2,
         value_format="percent",
     )
-    return export.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(export)
 
 
 def required_csv(table: pd.DataFrame, classification_columns: Sequence[str]) -> bytes:
@@ -590,6 +592,7 @@ def required_csv(table: pd.DataFrame, classification_columns: Sequence[str]) -> 
         build_hierarchical_monthly_export,
     )
     from capa_simulation.components.monthly_table_base import COLUMN_LABELS
+    from capa_simulation.services.excel_csv import excel_csv_bytes
 
     export = build_hierarchical_monthly_export(
         table,
@@ -597,7 +600,7 @@ def required_csv(table: pd.DataFrame, classification_columns: Sequence[str]) -> 
         column_labels=COLUMN_LABELS,
         decimal_places=2,
     )
-    return export.to_csv(index=False, float_format="%.2f").encode("utf-8-sig")
+    return excel_csv_bytes(export, float_format="%.2f")
 
 
 def _workbook(
@@ -1162,6 +1165,8 @@ def _required_export(ctx: Context, item: Any) -> pd.DataFrame:
 def list_file(ctx: Context, tab: str, index: int) -> FileOut | None:
     """제외 목록 원본 CSV(지금 `render_exclusion_table` 의 「CSV 다운로드」 — 파일은 원본 공정명 ·
     `utf-8-sig`). 번호는 본문 펼침 덩이의 `index` 다. 그 목록이 없으면 None."""
+    from capa_simulation.services.excel_csv import excel_csv_bytes
+
     if tab == "unit-capacity":
         if index != 0:
             return None
@@ -1178,7 +1183,7 @@ def list_file(ctx: Context, tab: str, index: int) -> FileOut | None:
         return None
     if export is None:
         return None
-    return FileOut(name, export.to_csv(index=False).encode("utf-8-sig"), CSV_MIME)
+    return FileOut(name, excel_csv_bytes(export), CSV_MIME)
 
 
 def _oversized(ctx: Context, item: Any, index: int) -> dict[str, Any]:

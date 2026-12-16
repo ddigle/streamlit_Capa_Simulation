@@ -31,6 +31,7 @@ from capa_simulation.services.equipment_contract import (
     INVESTMENT_CAPA_COLUMN,
     PARENT_EQUIPMENT_COLUMN,
 )
+from capa_simulation.services.excel_csv import excel_csv_text
 
 # 「도면」 칸 — 그 호기가 지금 도면 어디에 있는가. 배치 편집 중에는 편집기가 브라우저가 쥔 편집으로
 # 덮어 쓴다(트레이로 뺀 호기는 미배치, 다른 층으로 보낸 호기는 「다른 층으로 보냄」).
@@ -171,12 +172,12 @@ def default_place(row: Mapping[Any, Any]) -> str:
 def floor_csv(frame: pd.DataFrame, *, building: str, floor: str) -> dict[str, str]:
     """「호기 정보」 창 「CSV」 의 도면에 선 호기 — ``{"text": CSV 글, "file": 파일 이름}``.
 
-    글은 `frame.to_csv(index=False)` 그대로(BOM 없음 — 브라우저가 내려받을 때 붙인다)라, 옛
-    도면 아래 내려받기(`.encode("utf-8-sig")`)와 BOM 을 붙인 바이트가 같다. `frame` 은 그 층
-    도면에 선 호기(공정소분류 필터 뒤)의 모든 칸이다.
+    글은 내려받는 CSV 한 곳(`excel_csv.excel_csv_text` — 수식 꼴 글 앞 `'`)의 BOM 없는 글이다
+    (브라우저가 내려받을 때 BOM 을 붙인다). `frame` 은 그 층 도면에 선 호기(공정소분류 필터 뒤)의
+    모든 칸이다.
     """
     return {
-        "text": frame.to_csv(index=False),
+        "text": excel_csv_text(frame),
         "file": FLOOR_CSV_NAME.format(building=building, floor=floor),
     }
 

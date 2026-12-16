@@ -1260,6 +1260,42 @@ def test_rollback_refuses_a_generation_whose_snapshot_is_gone(rig: SimpleNamespa
         engine.rollback(rig.client, to_seq=1, note="되돌림")
 
 
+def test_rollback_refuses_a_generation_newer_than_the_code_unless_allowed(
+    rig: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """옛 코드로 되돌린 날 새 판 세대를 고르면 그 서버가 「점검 중」 에 묶인다 — 받기가 머무는
+    대조(`FAILURE_SCHEMA_NEWER`)를 되돌릴 때 먼저 한다. 덮개는 운영 코드가 그 판 이상일 때 몫."""
+    _save(rig)
+    assert _publish(rig).published
+    heads = rig.store.pointer_keys()
+    monkeypatch.setattr(snapshot_export, "code_migration_version", lambda _dataset: 0)
+
+    refusal = "seq 1 의 DB 판이 이 코드보다"
+    with pytest.raises(engine.RollbackNewerThanCode, match=refusal) as refused:
+        engine.rollback(rig.client, to_seq=1, note="되돌림")
+
+    assert rig.store.pointer_keys() == heads
+    assert [item.dataset for item in refused.value.newer] == ["simulation", "equipment"]
+    assert all(item.code_version == 0 for item in refused.value.newer)
+    assert "--allow-newer" in str(refused.value)
+    pointer = engine.rollback(rig.client, to_seq=1, note="되돌림", allow_newer=True)
+    assert pointer.seq == 3
+    assert engine.members_newer_than_code(pointer.members) == refused.value.newer
+
+
+def test_rollback_takes_a_generation_older_than_the_code(
+    rig: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """새 코드가 마이그레이션 전 세대로 되돌리는 것(받은 뒤 마이그레이션이 다시 건다)은 막지 않는다
+    — 거절은 코드보다 새 판에만이다. 같은 판(되돌림 판 + 지킨 세대)은 위 시험들이 본다."""
+    monkeypatch.setattr(snapshot_export, "code_migration_version", lambda _dataset: 10_000)
+
+    pointer = engine.rollback(rig.client, to_seq=1, note="되돌림")
+
+    assert pointer.seq == 2
+    assert engine.members_newer_than_code(pointer.members) == ()
+
+
 def test_a_rollback_keeps_the_writer_mark(rig: SimpleNamespace) -> None:
     """되돌린 HEAD 도 운영 앱의 정본이다. `manual` 이면 표지 없는 PC 가 그 위로 올린다."""
     _save(rig)
@@ -1700,7 +1736,11 @@ def test_prune_never_lists_outside_its_prefixes(rig: SimpleNamespace) -> None:
     engine.prune(rig.client, include_orphans=True)
 
     prefixes = {key for op, key in rig.store.operations() if op == "list-objects-v2"}
-    assert prefixes == {*manifest.PRUNE_PREFIXES, manifest.KEEP_PREFIX}
+    assert prefixes == {
+        *manifest.PRUNE_PREFIXES,
+        manifest.KEEP_PREFIX,
+        manifest.UNPUBLISHED_PREFIX,
+    }
     assert "access/access_list.json" in rig.store.objects
 
 

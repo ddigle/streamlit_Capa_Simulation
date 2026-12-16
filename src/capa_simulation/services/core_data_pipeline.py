@@ -15,6 +15,7 @@ from capa_simulation.io.core_data_source import (
     normalize_core_data,
 )
 from capa_simulation.services.core_data_derivation import BlankCsDrop
+from capa_simulation.services.excel_csv import excel_csv_bytes
 from capa_simulation.services.extra_process_merge import (
     ActiveExtraPack,
     CapacityCheck,
@@ -195,4 +196,4 @@ def reference_conflict_memo(conflicts: pd.DataFrame) -> str:
 
 def reference_conflicts_to_csv(conflicts: pd.DataFrame) -> bytes:
     """Encode the complete conflict report for direct Excel-compatible download."""
-    return conflicts.to_csv(index=False).encode("utf-8-sig")
+    return excel_csv_bytes(conflicts)

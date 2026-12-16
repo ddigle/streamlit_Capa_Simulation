@@ -232,7 +232,7 @@
   overflow: hidden;
 }
 .st-widgets .st-segmented-options button {
-  min-height: 28px;
+  min-height: var(--capa-control-h-sm);
   padding: 1.75px 8.75px;
   border: 0;
   border-left: 1px solid var(--st-border-color);
@@ -735,7 +735,7 @@
   min-width: 0;
 }
 .st-widgets .st-pill {
-  min-height: 28px;
+  min-height: var(--capa-control-h-sm);
   padding: 1.75px 10.5px;
   border: 1px solid var(--st-border-color);
   border-radius: 999px;

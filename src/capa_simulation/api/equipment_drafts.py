@@ -279,7 +279,8 @@ class EquipmentDraft:
         """표 op · 작은 편집표 · 일괄 삭제 · 엑셀·CSV 넣기의 결과를 설비 편집본에 쓴다 — 세 표 ·
         이름 바꿈 · 못 읽은 칸 · 되돌리기 가운데 바뀐 것이 있으면 세대를 올린다(지금
         `apply_master_grid_result` · `_remember_edits` 의 세대 규칙 — 내용이 그대로면 올리지
-        않는다). 표 모양은 부르는 쪽이 `rebuild_view` 로 다시 짓는다(그때 표가 본 세대를 적는다)."""
+        않는다). 되돌리기 단계는 같은 물건인지로 견준다(`_same_steps`). 표 모양은 부르는 쪽이
+        `rebuild_view` 로 다시 짓는다(그때 표가 본 세대를 적는다)."""
         from capa_simulation.components.equipment_data_workspace import same_frame_content
 
         held = self.buffer()
@@ -292,7 +293,7 @@ class EquipmentDraft:
             frames_moved
             or held.pending_renames() != value.renames
             or dict(held.overlay) != dict(value.overlay)
-            or tuple(held.undo) != tuple(value.undo)
+            or not _same_steps(held.undo, value.undo)
         )
         if any(new is not old for old, new in zip(held.frames, value.frames, strict=True)):
             # 표가 그대로인 쓰기(행 불러오기 등)는 표 묶음을 새로 짓지 않는다 — 편집본 수명 표지
@@ -304,6 +305,12 @@ class EquipmentDraft:
         self.loaded = tuple(value.loaded)
         if changed:
             held.bump()
+
+
+def _same_steps(old: Sequence[Any], new: Sequence[Any]) -> bool:
+    """되돌리기 묶음이 같은 단계들인가 — 단계는 옛 표(DataFrame)를 들어 값으로 견주면 참 · 거짓이
+    정해지지 않아 멈춘다(통째 단계 · 지운 줄을 든 단계)."""
+    return len(old) == len(new) and all(a is b for a, b in zip(old, new, strict=True))
 
 
 class EquipmentDraftBook:

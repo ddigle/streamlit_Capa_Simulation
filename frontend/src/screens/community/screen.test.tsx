@@ -1,4 +1,4 @@
-// Purpose: 시험 — 커뮤니티 화면: 저장된 아이디가 없으면 폼 → 들어가면 게임 창(/village.html · sandbox 없음)과 아이디 저장 · 다리는 창 전에 · 저장된 아이디면 바로 들어감 · 거절은 폼(입력 곁 글) · <Activity hidden> 이면 leave 와 숨김 알림, 다시 보이면 다시 들어감 · 다른 창 판 · 아이디 바꾸기 · 말 없음 닫기(1008) 뒤 다시 붙는 중.
+// Purpose: 시험 — 커뮤니티 화면: 저장된 아이디가 없으면 폼 → 들어가면 게임 창(/village.html · sandbox 없음)과 아이디 저장 · 다리는 창 전에 · 저장된 아이디면 바로 들어감 · 거절은 폼(입력 곁 글) · <Activity hidden> 이면 leave 와 숨김 알림, 다시 보이면 다시 들어감(숨은 게임 창에 초점을 남기지 않음) · 다른 창 판 · 아이디 바꾸기 · 말 없음 닫기(1008) 뒤 다시 붙는 중.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Activity } from 'react'
@@ -149,6 +149,29 @@ describe('커뮤니티 화면', () => {
     expect(view.container.querySelector('.stl-notice[data-kind="error"]')?.textContent).toContain('이미 쓰는 아이디예요')
     expect(view.container.querySelector('iframe')).toBeNull()
     expect(view.container.querySelector('.cm-hold')).toBeNull()
+  })
+
+  it('게임을 누른 채 숨으면(브라우저 「뒤로」) 초점이 숨은 게임 창에 남지 않는다 — 다른 자리에 있던 초점은 그대로', async () => {
+    window.localStorage.setItem(`${NAME_KEY_PREFIX}${await saveKey()}`, '감자')
+    const sockets: FakeSocket[] = []
+    const view = mount(sockets)
+    await waitFor(() => expect(sockets).toHaveLength(1))
+    welcome(sockets[0] as FakeSocket, '감자')
+    const frame = screen.getByTestId('community-frame')
+    frame.focus()
+    expect(document.activeElement).toBe(frame)
+    act(() => view.hide(true))
+    expect(document.activeElement).toBe(document.body)
+
+    act(() => view.hide(false))
+    const other = document.body.appendChild(document.createElement('button'))
+    try {
+      other.focus()
+      act(() => view.hide(true))
+      expect(document.activeElement).toBe(other)
+    } finally {
+      other.remove()
+    }
   })
 
   it('숨으면(<Activity hidden>) 통로를 닫고 게임에 숨김을 알리며, 다시 보이면 그 아이디로 조용히 다시 들어간다', async () => {
