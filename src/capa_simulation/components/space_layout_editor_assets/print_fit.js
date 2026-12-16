@@ -483,9 +483,9 @@ function printOverlapSum(rect, list) {
   return sum
 }
 
-// 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 표지 · 앞서 놓은 꼬리표)과
-// 덜 겹치는 곳, 같으면 기둥 자리(columns — 기둥 몸통과 기둥 이름이 먼저 설 가운데 자리)와, 그것도 같으면 설비 상자(boxes)와 덜 겹치는
-// 곳, 다 같으면 차례. 차례: 고른 정렬의 위 변 안쪽(`top` — 화면 자리) → 그 정렬의 위 변 바로 바깥(`above` — 화면이 덮인 꼬리표를 올리는
+// 영역 꼬리표 자리(왼쪽 위 {x, y}, 칸) — 영역 zone {x, top, w, h, align} 의 후보 가운데 이름(blockers — 설비명 · 판정 글 · 표지 · 앞서
+// 놓은 꼬리표)과 덜 겹치는 곳, 같으면 기둥 자리(columns — 기둥 몸통과 기둥 이름이 먼저 설 가운데 자리)와, 그것도 같으면 설비 상자(boxes)와
+// 덜 겹치는 곳, 다 같으면 차례. 차례: 고른 정렬의 위 변 안쪽(`top` — 화면 자리) → 그 정렬의 위 변 바로 바깥(`above` — 화면이 덮인 꼬리표를 올리는
 // 자리) → 다른 정렬의 위 변 안쪽(`top-left` · `top-center` · `top-right`) · 바깥(`above-…`) → 아래 모서리 안쪽(`bottom-left` ·
 // `bottom-right`). 자리마다 찍을 범위 bounds 안으로 민다(그래도 범위 밖으로 나가는 몫이 적은 곳이 먼저). tag {w, h}. {x, y, spot, overlap}.
 function printZoneSpot(zone, tag, blockers, boxes, bounds, columns = []) {
@@ -520,7 +520,7 @@ function printZoneSpot(zone, tag, blockers, boxes, bounds, columns = []) {
   return { x: best.x, y: best.y, spot: best.spot, overlap: best.overlap }
 }
 
-// 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
+// 기둥 이름 자리 — 기둥 가운데에 서고, 다른 이름(설비명 · 판정 글 · 영역 이름표 · 앞서 놓은 기둥 이름)과 겹치면 둘레 넷(위 ·
 // 오른쪽 · 아래 · 왼쪽) 가운데 덜 겹치는 곳으로 비킨다(같으면 그 차례, 가운데가 가장 덜 겹치면 그대로). 자리마다 찍을 범위 bounds
 // {x, top, w, h} 안으로 밀어 넣는다 — 종이 끝에서 잘려 안 보이는 이름이 없게(캔버스 가장자리 기둥은 가운데여도 안쪽으로 든다). columns 는
 // [{id, label, x, top, w, h}], blockers 는 [{x, y, w, h}](칸), size(label) 는 이름표 {w, h}(칸). [{id, label, x, y, w, h, spot,
@@ -864,21 +864,31 @@ function printLayout(input, missing) {
     const cy = spot.top + spot.h / 2
     // 판정 글(상태 · 차이 — `input.live`) — 이름 아래 남은 자리에 선다(상자는 그 설비 상자 전체에서 테 몫을 뺀 것). 글자가 가장 큰 꼴이
     // 그 자리를 남기지 않으면 판정 글이 드는 꼴만 모아 같은 셈(`printLabelPick` — 최소 글자까지)으로 다시 고른다: 두 줄 이름이 상자를
-    // 다 써 판정 글이 빠지는 대신 한 줄 이름 아래 판정 글이 선다. 드는 꼴이 없으면 처음 고른 꼴 그대로이고 판정 글은 없다.
+    // 다 써 판정 글이 빠지는 대신 한 줄 이름 아래 판정 글이 선다. 다시 고를 때 이름 자리 폭은 좌우 테 안쪽이다(`fillW` 몫도 그 안에서
+    // 잰다) — 두 줄보다 넓은 한 줄이 좁은 상자의 반출/이설 예정 테에 올라타지 않게. 드는 꼴이 없으면 처음 고른 꼴 그대로이고 판정 글은 없다.
     const said = liveOf(unit)
     let live = null
+    let liveBox = null
     if (said && said.text) {
       const words = em(String(said.text), 700)
       const rim = Number(said.rim) || 0
       const under = (option) => printLiveUnder({ x: unit.x, top: unit.top, w: unit.w, h: unit.h }, rim, cy, option, words, mpu)
       live = under(chosen)
       if (!live) {
-        const roomy = tries.get(unit.id).filter((option) => under({ ...option, pt: printLabelPt(spot, option.lines, mpu, em, printMaxPt(floors)) }))
-        const other = printLabelPick({ w: spot.w, h: spot.h }, roomy, floors, mpu, em)
-        if (other) {
+        const narrow = { w: Math.max(spot.w - (2 * rim) / mpu, 0), h: spot.h }
+        const roomy = tries.get(unit.id)
+          .filter((option) => under({ ...option, pt: printLabelPt(narrow, option.lines, mpu, em, printMaxPt(floors)) }))
+        const other = printLabelPick(narrow, roomy, floors, mpu, em)
+        const again = other && under(other)
+        if (again) {
           chosen = other
-          live = under(other)
+          live = again
         }
+      }
+      if (live) {
+        const size = unitPt(live.pt)
+        const tall = size * PRINT_SETTINGS.lineGap
+        liveBox = { x: live.x - (words * size) / 2, y: live.y - tall / 2, w: words * size, h: tall }
       }
     }
     if (chosen.kind === 'prefix') prefixUsed = true
@@ -887,9 +897,11 @@ function printLayout(input, missing) {
     const tall = chosen.lines.length * size * PRINT_SETTINGS.lineGap
     placed.push({
       id: unit.id, name: unit.name, lines: chosen.lines, pt: chosen.pt, x: cx, y: cy, box: { x: cx - wide / 2, y: cy - tall / 2, w: wide, h: tall },
-      ...(live ? { live } : {}),
+      ...(live ? { live, liveBox } : {}),
     })
   }
+  // 영역 꼬리표 · 기둥 이름이 덮지 않을 글 — 설비명 상자와(판정 글이 선 설비는) 그 아래 판정 글 상자.
+  const wordBoxes = placed.flatMap((label) => (label.liveBox ? [label.box, label.liveBox] : [label.box]))
   const written = new Set(placed.map((label) => label.name))
   for (const [name, id] of missed) if (!written.has(name)) { hidden.push(id); hiddenNames.push(name) }
   // 영역 꼬리표가 덮지 않을 「!」 · 운영 비가동 표지(상자 위 변에 반쯤 걸쳐 줄 사이 틈으로 나온다).
@@ -914,7 +926,7 @@ function printLayout(input, missing) {
     return [body, { x: column.x + (column.w - box.w) / 2, y: column.top + (column.h - box.h) / 2, w: box.w, h: box.h }]
   })
   // 영역 이름표(꼬리표) — 글자는 늘 표의 영역 글자 `zonePt`(보드 답 P3 (나) — 최소 글자 · 설비명 크기와 상관없이). 자리는 설비명 ·
-  // 표지를 덮지 않는 곳, 그다음 기둥 몸통 · 기둥 이름 자리를 덮지 않는 곳(`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로
+  // 판정 글 · 표지를 덮지 않는 곳, 그다음 기둥 몸통 · 기둥 이름 자리를 덮지 않는 곳(`printZoneSpot` — 고른 정렬의 위 변 안쪽 → 위 변 바로
   // 바깥 → 다른 모서리).
   const zonePt = PRINT_SETTINGS.zonePt
   const unitBoxes = units.map((unit) => ({ x: unit.x, y: unit.top, w: unit.w, h: unit.h }))
@@ -924,13 +936,13 @@ function printLayout(input, missing) {
     const size = unitPt(zonePt)
     const w = em(zone.label, 700) * size + size * 0.9
     const h = size * 1.6
-    const taken = [...placed.map((label) => label.box), ...badgeBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
+    const taken = [...wordBoxes, ...badgeBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h }))]
     const spot = printZoneSpot(zone, { w, h }, taken, unitBoxes, view, columnSpots)
     zones.push({ id: zone.id, label: zone.label, pt: zonePt, x: spot.x, y: spot.y, w, h, spot: spot.spot, overlap: spot.overlap })
   }
-  // 기둥 이름 — 위 이름표들을 피해 놓는다.
+  // 기둥 이름 — 위 이름표들(설비명 · 판정 글 · 영역 꼬리표)을 피해 놓는다.
   const blockers = [
-    ...placed.map((label) => label.box),
+    ...wordBoxes,
     ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h })),
   ]
   const columns = printColumnSpots(columnsIn.filter((column) => column.label), blockers, columnSize, view)
@@ -952,7 +964,7 @@ function printLayout(input, missing) {
       text: bandRoom.text,
       mini: pages.length > 1 ? bandRoom.mini : null,
     },
-    units: placed.map(({ box, name, ...rest }) => rest),
+    units: placed.map(({ box, liveBox, name, ...rest }) => rest),
     hidden,
     cut,
     prefix: prefixUsed ? prefix : '',
