@@ -97,6 +97,7 @@ run(async () => {
 )
 
 # 갈래를 더하지 않은 세 창 — 가게 · 출하 상자 · 「내 모습」
+# (옷장은 제 갈래 다섯 — 모습 · 옷 · 모자 · 소품 · 탈 — 을 시작 함수에서 스스로 건다)
 WINDOWS = {
     "shop": """
 div [씨앗 · 가구 가게]
@@ -194,51 +195,65 @@ div [출하 상자]
 div [내 모습]
  button.btn.ghost.x ! "닫기"
  h2 "내 모습"
- div.av
-  canvas 30x45
+ div.wd-av
+  canvas.wd-view 30x45
   div
-   p.field(span "아이디 ", b "보라")
-   h3 "피부"
-   div.pick
-    button.on [피부 1] + {background:#f7d6bb} !
-    button [피부 2] - {background:#eab48f} !
-    button [피부 3] - {background:#c78d65} !
-    button [피부 4] - {background:#8d5a3b} !
-   h3 "머리 모양"
-   div.pick
-    button [짧은 머리] - {background:#f6e4c4} ! "짧"
-    button.on [긴 머리] + {background:#f6e4c4} ! "긴"
-    button [올림 머리] - {background:#f6e4c4} ! "올"
-    button [챙 모자] - {background:#f6e4c4} ! "챙"
-   h3 "머리 색"
-   div.pick
-    button [머리 색 1] - {background:#3b2a20} !
-    button [머리 색 2] - {background:#6b4226} !
-    button.on [머리 색 3] + {background:#c4823f} !
-    button [머리 색 4] - {background:#e9c46a} !
-    button [머리 색 5] - {background:#2f3a4f} !
-    button [머리 색 6] - {background:#b5485d} !
-   h3 "윗옷"
-   div.pick
-    button [윗옷 1] - {background:#e76f51} !
-    button [윗옷 2] - {background:#2a9d8f} !
-    button [윗옷 3] - {background:#e9c46a} !
-    button.on [윗옷 4] + {background:#457b9d} !
-    button [윗옷 5] - {background:#9b5de5} !
-    button [윗옷 6] - {background:#f4a3c0} !
-    button [윗옷 7] - {background:#6a994e} !
-    button [윗옷 8] - {background:#f1faee} !
-   h3 "바지"
-   div.pick
-    button [바지 1] - {background:#3d405b} !
-    button [바지 2] - {background:#6b705c} !
-    button [바지 3] - {background:#264653} !
-    button [바지 4] - {background:#7f5539} !
-    button.on [바지 5] + {background:#1d3557} !
- div.row {marginTop:14px}
+   div.tabs.wd-tabs [갈래] role=group
+    button.btn.ghost.on + ! "모습"
+    button.btn.ghost - ! "옷"
+    button.btn.ghost - ! "모자"
+    button.btn.ghost - ! "소품"
+    button.btn.ghost - ! "탈"
+   div.wd-box
+    p.field(span "아이디 ", b "보라")
+    h3 "피부"
+    div.pick
+     button.on [피부 1] + {background:#f7d6bb} !
+     button [피부 2] - {background:#eab48f} !
+     button [피부 3] - {background:#c78d65} !
+     button [피부 4] - {background:#8d5a3b} !
+    h3 "눈"
+    div.pick
+     button.on [기본 눈] + {background:#f6e4c4} !
+      canvas.wd-see 13x13 {width:39px;height:39px;imageRendering:pixelated}
+     button [동그란 눈] - {background:#f6e4c4} !
+      canvas.wd-see 13x13 {width:39px;height:39px;imageRendering:pixelated}
+     button [반짝이는 눈] - {background:#f6e4c4} !
+      canvas.wd-see 13x13 {width:39px;height:39px;imageRendering:pixelated}
+     button [웃는 눈] - {background:#f6e4c4} !
+      canvas.wd-see 13x13 {width:39px;height:39px;imageRendering:pixelated}
+    h3 "머리 모양"
+    div.pick
+     button [짧은 머리] - {background:#f6e4c4} !
+      canvas.wd-see 20x18 {width:40px;height:36px;imageRendering:pixelated}
+     button.on [긴 머리] + {background:#f6e4c4} !
+      canvas.wd-see 20x18 {width:40px;height:36px;imageRendering:pixelated}
+     button [올림 머리] - {background:#f6e4c4} !
+      canvas.wd-see 20x18 {width:40px;height:36px;imageRendering:pixelated}
+     button [챙 모자] - {background:#f6e4c4} !
+      canvas.wd-see 20x18 {width:40px;height:36px;imageRendering:pixelated}
+     button [단발머리] - {background:#f6e4c4} !
+      canvas.wd-see 20x18 {width:40px;height:36px;imageRendering:pixelated}
+     button [양 갈래 머리] - {background:#f6e4c4} !
+      canvas.wd-see 20x18 {width:40px;height:36px;imageRendering:pixelated}
+     button [곱슬머리] - {background:#f6e4c4} !
+      canvas.wd-see 20x18 {width:40px;height:36px;imageRendering:pixelated}
+    h3 "머리 색"
+    div.pick
+     button [머리 색 1] - {background:#3b2a20} !
+     button [머리 색 2] - {background:#6b4226} !
+     button.on [머리 색 3] + {background:#c4823f} !
+     button [머리 색 4] - {background:#e9c46a} !
+     button [머리 색 5] - {background:#2f3a4f} !
+     button [머리 색 6] - {background:#b5485d} !
+     button [은색] - {background:#b8c2cc} !
+     button [분홍] - {background:#f49ac1} !
+     button [하늘] - {background:#7fb2e5} !
+     button [보라] - {background:#9d93e8} !
+ div.row.wd-act
   button.btn.ghost ! "돌려 보기"
   button.btn.ghost ! "아무렇게나"
-  button.btn.on ! "이대로 하기"
+  button.btn.on aria-disabled=false ! "이대로 하기"
 """,
 }
 

@@ -2,8 +2,8 @@
 # ruff: noqa: E501
 
 """가게(`feats/shop.js`)와 옷장(`feats/wardrobe.js`)은 갈래 · 출하 줄 · 미리보기를 밖에서 받는다.
-등록한 것이 없으면 갈래 줄이 서지 않고(그때의 세 창은 `test_village_windows.py` 가 본다), 여기서는
-**가짜 갈래를 등록했을 때**를 작은 가짜 DOM 위에서 실제로 돌려 본다.
+등록한 것이 없으면 갈래 줄이 서지 않고(그때의 세 창은 `test_village_windows.py` 가 본다 — 옷장은
+제 갈래 다섯을 스스로 건다), 여기서는 **가짜 갈래를 등록했을 때**를 작은 가짜 DOM 위에서 실제로 돌려 본다.
 
 - **갈래**: 둘부터 줄이 서고, 누르면 그 갈래만 서며, 다시 채워도 초점이 제 칸에 남는다.
 - **문**(`rules/open.js`): 하나씩 닫은 사본에서 그 갈래만 빠지고, 저장을 읽은 결과는 같다. 닫힌
@@ -147,7 +147,7 @@ run(async () => {
   const rows = () => [texts('.tabs button'), win.querySelectorAll('.tabs button').map((b) => b.attrs['aria-pressed'])];
   const el = Ui.el, spr = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-  // 등록이 없으면 줄이 없다
+  // 등록이 없으면 줄이 없다(옷장은 제 갈래 다섯)
   UI.shop(); out.alone = [rows()[0], texts('h3')]; UI.avatar(); out.alone.push(rows()[0]);
 
   // 가게 — 가짜 갈래 하나와 닫힌 갈래 하나
@@ -201,7 +201,9 @@ run(async () => {
   UI.avatar('fake'); const pv = win.querySelector('.wd-view'), dots = () => pv.getContext('2d').d.reduce((h, v) => (h * 31 + v) >>> 0, 7);
   const shots = [dots()]; ctx.dir = 1; ctx.paint(); shots.push(dots()); ctx.wear = 'AAAAAAFAAA'; ctx.dir = 0; ctx.paint(); shots.push(dots());
   beat(); out.ward = { rows: rows(), keys: Object.keys(ctx).sort(), shots: new Set(shots).size, draws: draws.slice(-2), b: texts('b') };
+  // 안 산 모자를 입어 보는 중이면 저장하지 않고 창이 남는다. 벗고 나면 저장한다
   ctx.look[1] = 3; ctx.done(); out.ward.done = [S.save.look, UI.modalOpen(), toasts(), S.save.wear];
+  ctx.wear = ''; ctx.done(); out.ward.done.push(S.save.look, UI.modalOpen(), toasts().slice(-1), S.save.wear);
 
   // 타이머 — 두 창을 어떻게 오가도 하나, 닫으면 다음 박자에 멎는다
   Shop.addShelf({ id: 'wear', n: '꾸밈', open: () => true, fill: (b) => void Ward.wearView(b) });
@@ -245,8 +247,9 @@ def seats() -> dict[str, Any]:
 
 
 def test_one_shelf_stands_without_a_row(seats: dict[str, Any]) -> None:
-    assert seats["alone"] == [[], ["씨앗", "가구"], []]
-    assert seats["bare"] == [1, []]
+    wardrobe = ["모습", "옷", "모자", "소품", "탈"]
+    assert seats["alone"] == [[], ["씨앗", "가구"], wardrobe]
+    assert seats["bare"] == [0, wardrobe]
 
 
 def test_a_second_shelf_raises_the_row(seats: dict[str, Any]) -> None:
@@ -315,12 +318,13 @@ def test_twice_needs_the_second_press_in_time(seats: dict[str, Any]) -> None:
 
 def test_the_wardrobe_hands_over_its_preview(seats: dict[str, Any]) -> None:
     got = seats["ward"]
-    assert got["rows"] == [["모습", "가짜"], ["false", "true"]]
+    assert got["rows"] == [["모습", "옷", "모자", "소품", "탈", "가짜"], [*["false"] * 5, "true"]]
     assert got["keys"] == ["again", "dir", "done", "look", "paint", "wear"]
     assert got["shots"] == 3
     # 함께 그릴 것은 다시 그릴 때마다 불리고, 셋째 값은 미리보기가 움직인 횟수다
     assert got["draws"] == [["function", 0, 0], ["function", 0, 1]]
-    assert got["done"] == ["03234", False, ["모습을 바꿨어요"], ""]
+    refused = "안 산 것은 입어 보기만 돼요 — 가게에서 살 수 있어요"
+    assert got["done"] == ["01234", True, [refused], "", "03234", False, ["모습을 바꿨어요"], ""]
 
 
 def test_one_preview_timer_for_both_windows(seats: dict[str, Any]) -> None:

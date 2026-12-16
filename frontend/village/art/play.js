@@ -38,6 +38,8 @@ export function hitPlay(w, h, room, x, y) {
 
 // ---- 보이는 것 --------------------------------------------------------------------
 const lookOf = (ui, seat) => { const lk = ui.looks && ui.looks[seat]; return validLook(lk) ? lk : '00000'; };
+// 차림 글(lx) — 신발 던지기의 사람만 입는다(손은 모습 글자 그대로). 없으면 빈 글
+const lxOf = (ui, seat) => { const lx = ui.wears && ui.wears[seat]; return typeof lx === 'string' ? lx : ''; };
 // 끝난 모습 — 'me' · 'you' · 'draw', 안 끝났으면 null
 const endOf = (room) => (!room.done ? null : room.done.win === null ? 'draw' : room.done.win === room.me ? 'me' : 'you');
 // 새 shown 뒤 지난 ms. 움직임 줄임이거나 온 때를 모르면 이미 끝까지 간 것이다
@@ -65,7 +67,7 @@ function sceneOf(room, ui, t) {
     s.pick = s.mine ? ui.pick || null : null; s.cur = s.mine ? ui.cur || null : null; s.glint = glint(ui, t, st.line.length > 0);
     return s;
   }
-  s.looks = [lookOf(ui, me), lookOf(ui, 1 - me)];
+  s.looks = [lookOf(ui, me), lookOf(ui, 1 - me)]; s.wears = [lxOf(ui, me), lxOf(ui, 1 - me)];
   const gone = since(room, ui, t), mineYours = (pair) => [pair[me], pair[1 - me]];
   if (g === 'sh') return shoeScene(s, room, ui, t, gone);
   const open = staying(room, ui, t), shaking = open && gone < OPEN_MS;
@@ -563,8 +565,8 @@ function pushBar(x, W, f, push) {
   const a = X + at(push);
   R(x, a - 2, Y - 3, 5, h + 5, PAL.outline); R(x, a - 1, Y - 2, 3, h + 3, PAL.white); R(x, a + 1, Y - 2, 1, h + 3, RAMP.cloth[1]); R(x, a - 1, Y + h, 3, 1, RAMP.cloth[0]);
 }
-// 던질 사람 — 마을에서 걷는 그 모습이 던지는 줄 뒤에 선다. 차면 다리가 나간다
-function thrower(x, f, lk, kick, X) { const c = charSprite(lk, 3, kick ? 1 : 0, 0); R(x, X - 6, f.base, 13, 2, PAL.groundShadow); put(x, c, X - 12, f.base - 33); }
+// 던질 사람 — 마을에서 걷는 그 모습 · 차림이 던지는 줄 뒤에 선다. 차면 다리가 나간다
+function thrower(x, f, lk, kick, X, lx) { const c = charSprite(lk, 3, kick ? 1 : 0, 0, lx); R(x, X - 6, f.base, 13, 2, PAL.groundShadow); put(x, c, X - 12, f.base - 33); }
 // 먼지 — 떨어진 자리 · 헛디딘 발밑
 function dust(x, X, Y, n) { for (const [a, b] of [[-5, 0], [-2, -2], [2, -3], [5, -1]]) { const p = X + Math.round(a * (0.6 + n * 0.35)), q = Y + Math.round(b * (0.6 + n * 0.5)); R(x, p, q, 3 - (n > 2 ? 1 : 0), 2, RAMP.dirt[4]); R(x, p, q + 1, 3 - (n > 2 ? 1 : 0), 1, RAMP.dirt[2]); } }
 
@@ -574,8 +576,8 @@ function drawField(x, W, H, s) {
   windFlag(x, f, s.w);
   if (s.best[1] !== null) bestFlag(x, f, 1, s.best[1]);
   const at = (k) => { const [m, up] = flightAt(k, s.path); return [Math.round(meterX(f, m)), Math.round(f.base - 2 - up * f.up)]; };
-  if (s.both) thrower(x, f, s.looks[1], false, 27);
-  thrower(x, f, s.looks[s.who], s.kick && !!s.path && s.path.a !== null, 11);
+  if (s.both) thrower(x, f, s.looks[1], false, 27, s.wears[1]);
+  thrower(x, f, s.looks[s.who], s.kick && !!s.path && s.path.a !== null, 11, s.wears[s.who]);
   const thrown = s.path && s.path.a !== null;
   // 궤적 — 지나온 길의 점. 다음 번을 겨누는 동안에는 여리게 남는다
   if (thrown) for (let i = 1; i < 40; i++) { const k = i / 40; if (k > s.shoe) break; const [a, b] = at(k); if (b < 2) continue; if (i % 2 === 0) { R(x, a, b, 2, 2, PAL.blue05); R(x, a, b, 1, 1, PAL.white); } }
