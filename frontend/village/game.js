@@ -11,6 +11,9 @@ import { buildArt } from './art/objects.js';
 import { buildPeople } from './art/people.js';
 import { encFarm } from './rules/farm.js';
 import { encHouse } from './rules/house.js';
+import { decoFarmInit } from './feats/deco_farm.js';
+import { petInit } from './feats/pet.js';
+import { ranchInit } from './feats/ranch.js';
 import { stampWait } from './feats/stamp.js';
 import { SAVE_PREFIX, SAVE_KEY_RE } from './rules/save.js';
 import { VILLAGE } from './rules/stages.js';
@@ -43,7 +46,10 @@ function boot() {
   holdClock(() => (typeof BRIDGE.now === 'function' ? BRIDGE.now() : null));
   const fresh = loadSave();
   S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
-  UI.init(); bindInput(); refreshMail();
+  UI.init();
+  // 우리가 선 칸에는 꾸밈이 못 서므로 목장이 농장 꾸미기보다 먼저다
+  ranchInit(); decoFarmInit(); petInit();
+  bindInput(); refreshMail();
   S.scene = SC.v; resize();
   enter('v', ...VILLAGE.start, true);
   checkDay();
