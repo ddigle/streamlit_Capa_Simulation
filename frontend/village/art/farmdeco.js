@@ -196,6 +196,8 @@ export function decoLight(it) {
 // 위로 더 올림, 그림자 반지름]. 꺼진 그림이 따로 없어 장 번호(f)는 안 본다
 const BORN = Object.freeze({ farm_lamp: ['lamp', 2, 0, 5], farm_bush: ['bush', -3, 1, 9] });
 const DECOS = new Map();
+// 캐시에 든 칸 꾸밈 · 물건 그림 수 — 미리 굽기(feats/deco_farm.js)가 한 번에 구운 장을 세고, 시험이 들어서는 프레임에 구운 장을 센다
+export const decoBaked = () => TILES.size + DECOS.size;
 export function decoSprite(id, r = 0, f = 0) {
   const s = r ? 1 : 0, born = BORN[id], key = id + s + (born ? 0 : f); let c = DECOS.get(key); if (c) return c;
   if (born) { const base = ART[born[0]]; if (!base) throw new Error('장면 그림을 아직 안 구웠다 ' + id); DECOS.set(key, (c = s ? mirror(base) : base)); return c; }

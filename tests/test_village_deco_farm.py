@@ -20,6 +20,7 @@
 - **앉는 자리**: 정원 의자 · 그네를 놓으면 내 농장 · 이웃 농장에 같은 자리가 서고, 집으면 걷힌다.
 - **그리기**: 밟는 칸 꾸밈은 덧판 한 장으로 그리고 그사이 꾸밈이 안 바뀌면 다시 굽지 않는다.
   켜진 등은 놓은 차례와 상관없이 같은 여덟이고 넘는 등은 꺼진 그림이다.
+- **미리 굽기**: 내 꾸밈 그림은 켤 때 모두, 그 뒤 바뀌면 느린 돌림마다 여덟 장까지 구워 내 농장에 들어서는 프레임이 굽지 않는다.
 """
 
 from __future__ import annotations
@@ -342,6 +343,50 @@ def test_flat_tiles_are_one_sheet_and_the_lit_lamps_do_not_depend_on_order() -> 
     was, now, back = got["cells"]
     assert was == [0, 0] and now[0] > 0 and now[1] > 0, "바뀐 칸 · 이음이 안 그려진다"
     assert back == was
+
+
+# 꾸밈 가득한 0단계 판 — 칸마다 칸 꾸밈(세 줄에 한 줄은 막는 칸), 물건 예순을 흩어 놓고 내 땅에 맞춘 것. half 0 · 1 은 칸 꾸밈 종류의 앞 · 뒤
+# 반과 물건 방향이 달라 그림이 겹치지 않는 두 판이다
+_FULL = r"""
+  const full = (shift) => {
+    const D0 = g.decor, w = g.SC.f.w, h = g.SC.f.h, ids = (solid) => D0.FTILE.map((t, n) => [t, n]).filter(([t]) => !t.solid === !solid).map(([, n]) => n);
+    const half = (list) => list.filter((_, i) => (i < list.length / 2) === !shift);
+    const flat = half(ids(0)), wall = half(ids(1)), tiles = [], items = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) tiles.push([(y + shift) % 3 ? flat[(x + y + shift) % flat.length] : wall[(x + shift) % wall.length], x, y]);
+    const kinds = ['lantern', 'windmill', 'well', 'swing', 'scarecrow', 'birdhouse', 'parasol', 'planter', 'signpost', 'garden_chair', 'woodpile', 'haybale'];
+    for (let i = 0; i < 60; i++) items.push({ t: kinds[(i + shift) % kinds.length], x: 1 + ((i * 5 + shift) % (w - 3)), y: 1 + ((i * 3) % (h - 3)), r: (i + shift) % 2 });
+    return D0.writeDeco(D0.settleDeco({ tiles, items, more: {} }, 0, g.farmScene.farmLand(g.state.bareOver(), 0)));
+  };
+"""
+
+
+def test_my_decorated_farm_is_baked_before_i_walk_in() -> None:
+    """꾸밈 가득한 내 농장 — 켤 때 그 그림을 모두 미리 구워, 마을에서 걸어 들어서는 프레임은 칸 꾸밈 · 물건 그림을
+    한 장도 새로 굽지 않는다. 마을에 있는 동안 다른 판을 받아 꾸밈이 바뀌면 느린 돌림마다 여덟 장까지만 굽고, 다 구운
+    뒤 들어서면 역시 0 장이다(목장의 미리 굽기와 같은 꼴 — plan-p3 6장 「첫 프레임」)."""
+    got = _play(
+        r"""
+  const counts = () => { const d = D.readDeco(S.save.farm.deco); return [d.tiles.length, d.items.length]; };
+  const walkIn = () => { const n = A.decoBaked(); Sc.enter('f:me', 1, 10, 3); g.frame(); g.frame(); return A.decoBaked() - n; };
+  out.first = [...counts(), walkIn(), drew(A.decoSprite('windmill', 0)) + drew(A.decoSprite('windmill', 1))];
+  Sc.enter('v', 20, 14, 1); g.frame();
+  S.save = { ...S.save, farm: { ...S.save.farm, deco: full(1) } }; St.tellAll('taken');
+  const per = [];
+  for (let i = 0; i < 40; i++) { const n = A.decoBaked(); St.tellAll('slow', now); per.push(A.decoBaked() - n); }
+  out.second = [...counts(), Math.max(...per), per.reduce((a, b) => a + b, 0), walkIn()];
+  return out;
+""",
+        "미리 굽기",
+        _FULL + "  g.S.save.farm.deco = full(0);",
+    )
+    tiles, items, enter, mills = got["first"]
+    assert tiles >= 60 and items >= 8, got["first"]
+    assert mills >= 1, "풍차가 그려진다"
+    assert enter == 0, f"들어서는 프레임에 {enter}장을 구웠다"
+    tiles, items, most, total, enter = got["second"]
+    assert tiles >= 60 and items >= 8, got["second"]
+    assert 0 < most <= 8 and total > 8, got["second"]
+    assert enter == 0, f"다 구운 뒤 들어서는 프레임에 {enter}장을 구웠다"
 
 
 def test_the_ghost_shows_where_and_whether_it_fits() -> None:

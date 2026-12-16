@@ -10,7 +10,7 @@ import { farmLand, START } from '../scenes/farm.js';
 import { litOf } from '../scenes/house.js';
 import { addDeco, letGo, takeFromInv, takeUp } from './deco.js';
 import { inked, mk } from '../art/kit.js';
-import { DECO_FRAMES, decoLight, decoSpot, decoSprite, tileSpot, tileSprite, tileVar } from '../art/farmdeco.js';
+import { DECO_FRAMES, decoBaked, decoLight, decoSpot, decoSprite, tileSpot, tileSprite, tileVar } from '../art/farmdeco.js';
 import { DECO_MAX, FDECO, FDECO_BY, FTILE, decoSolid, encItems, encTiles, itemFits, joinMask, nookMask, readDeco, seenDeco, settleDeco, tileFits, writeDeco } from '../rules/decor.js';
 import { pickItem } from '../rules/house.js';
 import { houseSeats } from '../rules/pose.js';
@@ -89,12 +89,17 @@ function shown() {
   if (e) heard = { owner: S.owner, fk: e.p.fk || '', fo: e.p.fo || '', fb: e.p.fb || '' };
   return heard.owner === S.owner ? heard : NONE;
 }
+// 칸 꾸밈 (tx, ty) 의 그림 — 같은 종류 이웃 이음 · 칸 무늬, 막는 칸은 두 줄 담의 모서리까지. 놓인 물건의 그림 — 켜진 등(lit)에 못 든 등은 꺼진 그림.
+// 그리기(build · bakeFlat)와 미리 굽기(warm)가 같은 것을 부른다
+const tilePic = (d, n, tx, ty) => tileSprite(FTILE[n].id, joinMask(d, tx, ty), tileVar(tx, ty), FTILE[n].solid ? nookMask(d, tx, ty) : 0);
+const itemPic = (it, lit) => decoSprite(it.t, it.r, FDECO_BY[it.t].light && !lit.has(it) ? 1 : 0);
+const litIn = (items) => litOf(items, (it) => !!FDECO_BY[it.t].light);
 // 밟는 칸 꾸밈은 장면만 한 덧판 한 장에 굽는다 — 칸마다 그린 그림을 쥐고, 다시 지을 때 그림이 달라진 칸(놓거나 걷은 칸과 그 이웃의 이음)만 지우고
 // 다시 그린다. 장면 크기가 바뀌면 새 판. 깔린 칸이 없으면 null
 let sheet = null, sheetCells = new Map();
 function bakeFlat(d, sc) {
   const want = new Map(), at = (i) => [(i % sc.w) * 16, Math.floor(i / sc.w) * 16];
-  for (const [n, tx, ty] of d.tiles) if (!FTILE[n].solid) want.set(ty * sc.w + tx, tileSprite(FTILE[n].id, joinMask(d, tx, ty), tileVar(tx, ty)));
+  for (const [n, tx, ty] of d.tiles) if (!FTILE[n].solid) want.set(ty * sc.w + tx, tilePic(d, n, tx, ty));
   if (!sheet || sheet.width !== sc.w * 16 || sheet.height !== sc.h * 16) { if (!want.size) return null; sheet = mk(sc.w * 16, sc.h * 16)[0]; sheetCells = new Map(); }
   const x = sheet.getContext('2d');
   for (const [i, spr] of sheetCells) if (want.get(i) !== spr) { x.clearRect(...at(i), 16, 16); sheetCells.delete(i); }
@@ -104,15 +109,15 @@ function bakeFlat(d, sc) {
 // 지은 그림 · 막힘 · 빛 — 받은 꾸밈과 그 밑 땅이 같으면 다시 짓지 않는다. base 는 꾸밈이 막기 앞의 덧땅(놓을 수 있나를 볼 때 쓴다)
 let view = null, base = null;
 function build(key, d, sc) {
-  const things = [], lit = litOf(d.items, (it) => !!FDECO_BY[it.t].light);
+  const things = [], lit = litIn(d.items);
   for (const [n, tx, ty] of d.tiles) {
-    if (!FTILE[n].solid) continue; const id = FTILE[n].id, p = tileSpot(id, tx, ty);
-    things.push({ spr: tileSprite(id, joinMask(d, tx, ty), tileVar(tx, ty), nookMask(d, tx, ty)), x: p.x, y: p.y, sy: p.sy, sh: p.sh });
+    if (!FTILE[n].solid) continue; const p = tileSpot(FTILE[n].id, tx, ty);
+    things.push({ spr: tilePic(d, n, tx, ty), x: p.x, y: p.y, sy: p.sy, sh: p.sh });
   }
   // 같은 줄(sy)에 선 물건은 (y, x) 차례로 넣는다 — 그리기는 같은 sy 를 넣은 차례로 그린다. 켜진 여덟에 못 든 등은 꺼진 그림
   for (const it of [...d.items].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const p = decoSpot(it), off = !!FDECO_BY[it.t].light && !lit.has(it);
-    things.push({ it, spr: decoSprite(it.t, it.r, off ? 1 : 0), x: p.x, y: p.y, sy: p.sy, sh: p.sh, spin: DECO_FRAMES[it.t] > 2, ...(it.t === 'farm_lamp' && { see: SEE, fade: 1 }) });
+    const p = decoSpot(it);
+    things.push({ it, spr: itemPic(it, lit), x: p.x, y: p.y, sy: p.sy, sh: p.sh, spin: DECO_FRAMES[it.t] > 2, ...(it.t === 'farm_lamp' && { see: SEE, fade: 1 }) });
   }
   return { key, sheet: bakeFlat(d, sc), things, lights: [...lit].map(decoLight), solid: decoSolid(d, sc.w), seats: houseSeats({ items: d.items }, FDECO_BY) };
 }
@@ -126,6 +131,23 @@ function land(o, z) {
   for (const i of view.solid) o.solid.add(i);
   o.seats.push(...view.seats);
 }
+// ---- 미리 굽기 — 내 농장의 꾸밈 그림을 켤 때 모두, 그 뒤 바뀌면 느린 돌림마다 WARM_SLOW 장까지 굽는다(내 농장에 처음 들어서는 프레임이 굽지 않게) ----------
+// 들어설 때 짓는 꾸밈(land — 받은 글을 내 땅에 거른 것)과 같은 판을 같은 함수로 부른다. 내 농장에 서 있는 동안은 그리기가 구우니 쉰다
+const WARM_SLOW = 8;
+let warmKey = null, warmTodo = [];
+function warm(most) {
+  if (!S.save || !S.save.farm || (S.scene === SC.f && S.owner === S.sid)) return;
+  const m = myDeco(), z = zNow(), open = myOpen(), key = [ver.n, z, open.hen ? 1 : 0, open.big ? 1 : 0].join('|');
+  if (key !== warmKey) {
+    const d = seenDeco(m.fk, m.fo, z, farmLand(myBase(z, m.gone, open), z)), lit = litIn(d.items);
+    warmKey = key; warmTodo = [...d.tiles.map(([n, tx, ty]) => () => tilePic(d, n, tx, ty)), ...d.items.map((it) => () => itemPic(it, lit))];
+    // 풍차 날개 — 그리기가 시계로 돌려 쓰는 장
+    for (const it of d.items) for (let f = 1; DECO_FRAMES[it.t] > 2 && f < DECO_FRAMES[it.t]; f++) warmTodo.push(() => decoSprite(it.t, it.r, f));
+  }
+  const n0 = decoBaked();
+  while (warmTodo.length && decoBaked() - n0 < most) warmTodo.pop()();
+}
+
 // 물건은 그림 상자가 화면에 걸치는 동안 그린다. 풍차 날개는 구운 세 장을 돌려 쓴다
 const SPIN_MS = 260;
 const inView = (q) => q.x + q.spr.width > V.camX - 4 && q.x < V.camX + V.vw + 4 && q.y + q.spr.height > V.camY - 4 && q.y < V.camY + V.vh + 4;
@@ -287,7 +309,7 @@ const ops = {
 
 // 입구가 저장을 읽고 창을 세운 뒤, 첫 장면에 들고 첫 보냄이 나가기 앞에 한 번 부른다. 목장(ranchInit)이 먼저 걸어 우리가 선 칸을 덧땅에 먼저 넣는다
 export function decoFarmInit() {
-  settleMine();
+  settleMine(); warm(Infinity);
   addDeco('f', ops);
   // 이웃에게 — 내 꾸밈이 없으면 빈 글이라 칸째 안 나간다. 받은 글은 꼴(길이 · 글자)만 보고 구경할 때 장면에 맞춰 푼다
   const most = DECO_MAX[DECO_MAX.length - 1], text = (max) => (s) => (typeof s === 'string' ? s.slice(0, max) : null);
@@ -299,6 +321,7 @@ export function decoFarmInit() {
     under(ctx) { if (view && view.sheet) ctx.drawImage(view.sheet, 0, 0); },
     lights(out) { if (view) out.push(...view.lights); },
     came() { heard = { owner: null, ...NONE }; base = null; },
+    slow() { warm(WARM_SLOW); },
     taken() { settleMine(); },
   });
 }
