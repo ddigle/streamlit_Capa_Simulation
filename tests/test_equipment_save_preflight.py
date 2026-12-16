@@ -310,12 +310,13 @@ def test_a_stale_space_layout_save_still_writes_the_pending_fab_layout(tmp_path:
 # 새 서버의 설비 저장 한 곳(`api/space_draft._save_locked`)이 쓰기 **앞에** 부르는 저장 전 검사 —
 # 지금 `save_equipment_buffer` · `_save_equipment_frames` 의 칸 초안(`unsaved_grid_drafts` 와 같은
 # `prune_overlay`) · 기존 보유대수 예시 행(`_example_baseline_rows`) · 모듈 묶음 바둑판
-# (`saved_master_violations` 의 `module_layout_violations`) · 낡은 세션(`stale_save_reasons`).
+# (`saved_master_violations` 의 `module_layout_violations`) · 낡은 세션(`stale_save_reasons` 에 새
+# 화면의 「이 시나리오에 넣기」 를 더한 `stale_lines`).
 NEW_SERVER_CHECKS = (
     "unread_cells",
     "_example_rows",
     "module_layout_violations",
-    "stale_save_reasons",
+    "stale_lines",
 )
 NEW_SERVER_SAVE = "src/capa_simulation/api/space_draft.py"
 
@@ -396,6 +397,7 @@ def test_the_new_server_equipment_save_checks_before_it_writes() -> None:
     for check in NEW_SERVER_CHECKS:
         before = [call.lineno for call in _named_calls(locked, check)]
         assert before and min(before) < writes[0].lineno, (check, before, writes[0].lineno)
+    assert len(_named_calls(functions["stale_lines"], "stale_save_reasons")) == 1
     entry = [name for name, node in functions.items() if _named_calls(node, "_save_locked")]
     assert entry == ["save"], entry
     save = functions["save"]
