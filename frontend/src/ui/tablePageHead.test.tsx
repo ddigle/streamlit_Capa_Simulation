@@ -1,5 +1,5 @@
-// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고 굴림 거리 · 머리 높이를 재며(Static Capa 두 표 — 보드 답 D3-FIT 줄 3 · 원천 품질 · 가용설비 Summary 표 — MA-FIT 줄 9), 손잡이를 켠 표(pageBar — Summary 표 둘)가 가로로 넘칠 때만 표 위 붙박이 손잡이를 세우고(켜지 않은 Static Capa 두 표는 넘쳐도 머리 줄만 — MA-FIT 줄 2), 머리 줄은 상자 테두리 몫만큼 늦게 내려 붙는 선에 딱 닿으며, 높이 상한 표 · 켜지 않은 표는 재지 않고 지금처럼 제 그릇 안에서 붙는지 본다.
-import { cleanup, render } from '@testing-library/react'
+// Purpose: 공용 읽기 표(DataTable) 머리 줄 페이지 붙임 — pageHead 를 켠 내용 높이 표만 머리 줄이 탭 줄 밑에 붙고 굴림 거리 · 머리 높이를 재며(Static Capa 두 표 — 보드 답 D3-FIT 줄 3 · 원천 품질 · 가용설비 Summary 표 — MA-FIT 줄 9), 손잡이를 켠 표(pageBar — Summary 표 둘)가 가로로 넘칠 때만 표 위 붙박이 손잡이를 세우고(켜지 않은 Static Capa 두 표는 넘쳐도 머리 줄만 — MA-FIT 줄 2), 머리 줄은 상자 테두리 몫만큼 늦게 내려 붙는 선에 딱 닿으며, 높이 상한 표 · 켜지 않은 표는 재지 않고 지금처럼 제 그릇 안에서 붙고, 칸 판을 연 막대는 그 머리 줄 위 층에 서는지 본다.
+import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TableBlock } from '../api/types.ts'
 import { DataTable } from './DataTable.tsx'
@@ -40,6 +40,16 @@ function overflowing(): void {
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
     return this.classList.contains('capa-table-scroll') ? 900 : 0
   })
+}
+
+/** 그 선택자 규칙이 적은 z-index(쉼표로 묶인 규칙 포함 · 나중 것이 이긴다) — 없으면 NaN 이라 견줌이 실패한다. */
+function layer(css: string, selector: string): number {
+  let found = Number.NaN
+  for (const rule of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const value = /(?:^|[;\s])z-index:\s*(-?\d+)/.exec(rule[2] ?? '')
+    if (value && (rule[1] ?? '').split(',').some((part) => part.trim() === selector)) found = Number(value[1])
+  }
+  return found
 }
 
 describe('읽기 표 머리 줄 페이지 붙임', () => {
@@ -96,6 +106,30 @@ describe('읽기 표 머리 줄 페이지 붙임', () => {
     expect(at).toBeGreaterThanOrEqual(0)
     expect(screens.slice(at, screens.indexOf('}', at))).toContain('--capa-pagehead-start: var(--capa-bar-outline-width);')
     expect(screens.slice(screens.indexOf('.capa-table-scroll {'), at)).toContain('border: var(--capa-bar-outline-width) solid')
+  })
+
+  it('칸 판을 열면 막대 층이 붙는 머리 줄 · 손잡이 · 찾기 상자 띠보다 높아 판 첫 줄 「모두 고르기」 가 덮이지 않는다', () => {
+    overflowing()
+    const element = box('content', true, true)
+    const table = element.parentElement as HTMLElement
+    const tools = table.querySelector('.capa-table-tools') as HTMLElement
+    expect(tools.hasAttribute('data-open')).toBe(false)
+    fireEvent.click(tools.querySelector('[aria-label="칸 보이기 · 숨기기"]') as HTMLElement)
+    fireEvent.click(tools.querySelector('[aria-label="찾기"]') as HTMLElement)
+    // 판은 막대 안에 서므로(창에 고정해도 막대 층에 갇힘) 같은 표의 다른 층과는 막대 층으로 견준다 — 막대 인라인 층은 없어 CSS 가 정한다.
+    expect(tools.querySelector('.capa-table-pick-menu')?.textContent).toContain('모두 고르기')
+    expect([tools.hasAttribute('data-open'), tools.style.zIndex]).toEqual([true, ''])
+    const screens = fs.readFileSync(`${src}/styles/screens.css`, 'utf8')
+    const page = fs.readFileSync(`${src}/ui/pageHead.css`, 'utf8')
+    const open = layer(screens, '.capa-table-tools[data-open]')
+    const below = [
+      ['.capa-pagehead-row', page],
+      ['.capa-pagehead-bar', page],
+      ['.capa-find-rail', screens],
+    ] as const
+    for (const [selector, css] of below) {
+      expect([selector, table.querySelector(selector) !== null, open > layer(css, selector)]).toEqual([selector, true, true])
+    }
   })
 
   it('손잡이를 켜지 않은 표(Static Capa 두 표 · 원천 품질)는 가로로 넘쳐도 손잡이 없이 머리 줄만 — 받은 꼴(MA-FIT 줄 2) 그대로', () => {
