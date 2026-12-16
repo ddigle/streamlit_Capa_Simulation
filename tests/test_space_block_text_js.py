@@ -1,4 +1,4 @@
-# Purpose: Space FAB 층 블록 글자 줄 배치(이름 크기를 지키는 단축 줄 · 먼저 남는 판정 줄)를 node 로 본다.
+# Purpose: Space FAB 층 블록 글자 줄 배치(이름 크기를 지키는 단축 줄 · 먼저 남는 판정 줄)를 본다.
 
 """editor.js 의 `// <block-text>` 구획(`blockTextLayout`)을 글자 그대로 떼어 node 로 돌린다
 (node·bun 이 없으면 건너뛰고 CI 에서는 실패 — `test_space_module_group._node`).
