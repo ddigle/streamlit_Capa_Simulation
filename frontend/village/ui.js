@@ -10,7 +10,7 @@ import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
 import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
-import { dmInit, dmOn, dmAway, hearsDm, isBlocked, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
+import { dmInit, dmOn, dmAway, hearsDm, isBlocked, openUnread, talkTo, block, unblock, paint as dmPaint } from './feats/dm.js';
 import { askPlay, hearsPlay, playFold, playInit, playOn, unseenPay } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
@@ -44,8 +44,8 @@ UI.log = (name, m, where, announce, by) => {
   S.talk.push({ name, m, t: Date.now(), by: by || null }); if (S.talk.length > 12) S.talk.shift();
   if (announce) $('#sayLive').textContent = name + ': ' + m;
 };
-// 1:1 로 온 말 — 앞에 「1:1」 표를 단다. 게시판 「최근 이야기」(S.talk)에는 넣지 않는다
-UI.dmLog = (name, m, by) => { const p = sayLine(name, m, by); p.classList.add('dm'); p.prepend(el('span', 'tag', '1:1')); addLog(p); };
+// 1:1 로 온 말 — 앞에 「1:1」 표를 달고, 누르면 go(그 대화를 연다). 게시판 「최근 이야기」(S.talk)에는 넣지 않는다
+UI.dmLog = (name, m, by, go) => { const p = sayLine(name, m, by); p.classList.add('dm'); p.prepend(el('span', 'tag', '1:1')); p.onclick = go; addLog(p); };
 // 막은 사람의 줄을 걷는다 — his(사람 열쇠, 아이디) 가 참인 줄
 UI.hush = (his) => { for (const p of document.querySelectorAll('#log p[data-by]')) if (his(p.dataset.by, p.dataset.name)) p.remove(); };
 UI.sys = (m) => { addLog(el('p', 'sys', m)); $('#sayLive').textContent = m; };
@@ -313,7 +313,7 @@ UI.help = () => UI.open('도움말', (card) => {
   const k = el('div', 'keys'), dm = dmOn(), play = playOn();
   // 1:1 · 놀이가 꺼진 서버(끄개 · 옛 허브)에서는 그 글쇠도 말하지 않는다
   [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기' + (play ? '(놀이 탁자에 마주 앉았으면 같이 놀기)' : '') + ' · 집 꾸미는 동안은 앞 가구 집기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'],
-    ['Enter', '말하기(말풍선 · 대화창)' + (dm ? ' · 1:1 ' + (play ? '이나 놀이 판을 ' : '쪽을 ') + '펼쳐 두면 1:1 로' : '')], ...(play ? [['1 ~ 9 · 0 · Space', '같이 놀기에서 내 차례면: 손(1 가위 · 2 바위 · 3 보) · 구슬 수(0 은 열 개) · 홀 1 · 짝 2 · 신발은 Space 두 번']] : []), ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
+    ['Enter', '말하기(말풍선 · 대화창)' + (dm ? ' · 안 읽은 1:1 이 있거나 1:1 ' + (play ? '이나 놀이 판을 ' : '쪽을 ') + '펼쳐 두면 1:1 로' : '')], ...(play ? [['1 ~ 9 · 0 · Space', '같이 놀기에서 내 차례면: 손(1 가위 · 2 바위 · 3 보) · 구슬 수(0 은 열 개) · 홀 1 · 짝 2 · 신발은 Space 두 번']] : []), ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
     .forEach(([a, b]) => { const kb = el('kbd', null, a); k.append(kb, el('span', null, b)); });
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));
@@ -351,16 +351,18 @@ UI.init = () => {
     if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); inp.blur(); cv.focus(); return; }
     // 말 칸의 Enter 도 여기서 끝난다 — 오르면 창 처리기가 한 번 더 세어, 1:1 쪽이나 놀이 판을 펼쳐 둔 동안 초점이 1:1 칸으로 옮겨 가 다음 공개 말이 둘만의 말로
     // 나간다. 보낸 뒤에도 초점은 이 칸에 둔다(이어서 쓴다)
-    if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; sendSay(); inp.focus({ preventScroll: true });
+    if (ev.key !== 'Enter') return; ev.preventDefault(); ev.stopPropagation(); if (ev.isComposing || ev.keyCode === 229) return; if (!sendSay(ev.repeat)) inp.focus({ preventScroll: true });
   });
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
   dmInit();
   playInit();
   UI.hotbar(); UI.emotes(); UI.net(); UI.hud();
 };
-function sendSay() {
+// 안 읽은 1:1 을 열었으면 참 — 공개 말을 보낸 뒤 초점이 이 칸에 남으므로, 빈 칸의 Enter 는 온 1:1 에 답하려는 것이다(held: 보낸 Enter 를 누른 채면 열지 않는다)
+function sendSay(held) {
   const inp = $('#sayIn'); const m = cleanText(inp.value, SAY_MAX).trim();
+  if (!m && !held && openUnread()) { inp.value = ''; return true; }
   // 너무 빨리 말하면 글을 그대로 둔다(허브가 받지 않는다)
-  if (m && !say(m)) return;
-  inp.value = ''; inp.blur(); cv.focus();
+  if (m && !say(m)) return false;
+  inp.value = ''; inp.blur(); cv.focus(); return false;
 }
