@@ -5,14 +5,17 @@
 `test_village_furniture.py` · `test_village_wear_art.py`)이 본다.
 
 - **그네**: 위에서 아래로 들보 하나 → 다리 · 밧줄 네 토막 → 다리 사이에 뜬 널 → 다리 둘. 널이
-  다리에 닿거나 바닥 틀과 이어지면 선반으로 보인다.
-- **정원 의자**: 사람이 앉아도 등받이가 머리 양옆과 위로, 팔걸이가 몸 양옆으로 보인다.
+  다리에 닿거나 바닥 틀과 이어지면 선반으로 보인다. 둘이 앉아도 사이로 널이 보이고, 덩굴이 감긴
+  다리는 나무가 먼저 보인다.
+- **정원 의자**: 사람이 앉아도 등받이가 머리 양옆으로(탈을 안 쓰면 위로도), 팔걸이가 몸 양옆으로
+  보인다. 나란히 놓으면 담요가 의자마다 보여 긴 의자 하나로 이어지지 않는다.
 - **벽등**: 테두리를 벗긴 속이 거의 다 밝은 한 덩이이고(어두운 쇠판이 따로 놀지 않는다), 벽지 여덟
   어디에서나 둘레가 벽과 갈린다.
-- **물방울 벽지**: 무늬마다 세 점 넘게 크고 모서리가 깎여 네모가 아니며, 줄마다 엇갈린다.
+- **물방울 벽지**: 무늬마다 세 점 넘게 크고 모서리가 깎여 네모가 아니며, 줄마다 엇갈린다. 꼭지는
+  한 줄만 뾰족하고(길면 병 목으로 보인다) 맨 아랫줄도 걸레받이에서 떨어진다.
 - **집 옆벽**: 방을 보는 테가 맨 위부터 바닥 줄까지 끊기지 않고, 칸마다 되풀이하는 가로줄이 없다.
-- **동그란 눈**: 세 점 폭 · 네 점 높이에 네 모서리가 먹색이 아니고 왼쪽 위에 빛 한 점이 있다. 기본
-  눈이 선 줄에 서고, 다른 눈 셋과 여러 점이 다르며, 안경을 쓰면 안경알에 들게 작아진다.
+- **동그란 눈**: 세 점 폭 · 네 점 높이에 네 모서리가 그 얼굴의 피부색이고 왼쪽 위에 빛 한 점이 있다.
+  기본 눈이 선 줄에 서고, 다른 눈 셋과 여러 점이 다르며, 안경을 쓰면 안경알에 들게 작아진다.
 """
 
 from __future__ import annotations
@@ -26,13 +29,14 @@ from js_runner import run_js_json
 from test_village_scene_table import CANVAS_JS
 
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
-# 앉혀 볼 사람 — 짧은 머리 · 긴 머리 · 곰탈 · 밀짚모자
+# 앉혀 볼 사람 — 짧은 머리 · 긴 머리 · 곰 머리탈 · 토끼 머리탈 · 곰 전신탈 · 공룡 전신탈 · 밀짚모자
 SITTERS: list[list[Any]] = [["10030", {}], ["01251", {}]]
-SITTERS += [["00000", {"head": 1}], ["00000", {"hat": 3}]]
+SITTERS += [["00000", {"head": 1}], ["00000", {"head": 4}]]
+SITTERS += [["00000", {"suit": 1}], ["00000", {"suit": 6}], ["00000", {"hat": 3}]]
 FACES = ["00000", "20110", "30241"]
 # 앉은 사람의 머리 위 · 머리 양옆 · 몸 양옆에 남아 보여야 하는 의자 점 수. 얼굴보다 넓은 탈 · 챙은
 # 위를 가린다
-SHOWS = {"bare": (20, 40, 40), "head": (0, 12, 40), "hat": (0, 30, 40)}
+SHOWS = {"bare": (20, 50, 34), "head": (0, 24, 40), "suit": (0, 20, 14), "hat": (0, 45, 40)}
 # 벽과 갈린다고 보는 밝기 차(0 ~ 255)와 둘레 점 가운데 그래야 하는 몫, 밝은 점으로 보는 밝기
 APART, SHARE, LIT = 50, 0.95, 100
 
@@ -46,7 +50,7 @@ async function main() {
   const { charSprite } = await load('art/people.js'), L = await load('rules/look.js');
   const H = await load('rules/house.js'), D = await load('rules/decor.js');
   const Po = await load('rules/pose.js'), Sc = await load('scenes.js');
-  const { PAL } = await load('palette.js');
+  const { PAL, RAMP } = await load('palette.js');
   const key = (hex) => rgbaOf(hex).slice(0, 3).join();
   const dotAt = (s, x, y) => {
     if (x < 0 || y < 0 || x >= s.width || y >= s.height) return null;
@@ -87,6 +91,40 @@ async function main() {
     }
     return { w: s.width, rows };
   });
+
+  // 칸에 놓고 앉힌 그림에서 사다리 하나의 색이 남아 보이는 점들 — 물건은 준 차례대로 겹친다
+  const shows = (items, folk, ramp) => {
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 96; c.height = 64;
+    for (const it of items) {
+      const p = A.decoSpot(it); x.drawImage(A.decoSprite(it.t, it.r), p.x, p.y);
+    }
+    Po.houseSeats({ items }, D.FDECO_BY).forEach((seat, i) => {
+      if (!folk[i]) return; const [fx, fy] = Po.seatFoot(seat);
+      const man = charSprite(folk[i], seat.dir, 0, 2, '');
+      x.drawImage(man, fx - L.PERSON.ox, fy - L.PERSON.oy);
+    });
+    const want = new Set(ramp.map(key)), out = [];
+    for (let Y = 0; Y < 64; Y++) for (let X = 0; X < 96; X++) {
+      const p = dotAt(c, X, Y); if (p && want.has(p.join())) out.push([X, Y]);
+    }
+    return out;
+  };
+  // 둘이 앉은 그네의 널, 덩굴이 감긴 다리(들보 밑 ~ 풀 위)의 나무 점과 잎 · 꽃 점
+  out.seated = [0, 1].map((r) => (
+    shows([{ t: 'swing', x: 1, y: 2, r }], ['10030', '21143'], RAMP.awning).length));
+  out.leg = [0, 1].map((r) => {
+    const s = A.decoSprite('swing', r), wood = new Set(RAMP.wood.map(key)); let n = 0, leaf = 0;
+    const green = new Set([...RAMP.leaf, ...RAMP.blossom, ...RAMP.cloth].map(key));
+    for (let y = 8; y < 31; y++) for (let x = 0; x < 9; x++) {
+      const p = dotAt(s, r ? s.width - 1 - x : x, y); if (!p) continue;
+      if (wood.has(p.join())) n++; else if (green.has(p.join())) leaf++;
+    }
+    return { wood: n, leaf };
+  });
+  // 나란히 놓은 의자 셋의 담요 — 하나만 놓았을 때에 견준 보이는 점의 몫
+  const trio = [1, 2, 3].map((x) => ({ t: 'garden_chair', x, y: 2, r: 0 }));
+  const [all, one] = [trio, trio.slice(0, 1)].map((list) => shows(list, [], RAMP.blossom).length);
+  out.blankets = all / one;
 
   // 2) 정원 의자 — 앉은 사람 둘레에 남아 보이는 의자 점
   out.chair = [0, 1].flatMap((r) => input.sitters.map(([lk, wear]) => {
@@ -154,7 +192,8 @@ async function main() {
     const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]];
     const cut = corners.filter(([a, c]) => !b.some(([x, y]) => x === a && y === c)).length;
     const whole = x0 > 0 && x1 < 95 && y1 < 26;
-    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, cut, whole };
+    const wide = [...Array(y1 - y0 + 1).keys()].map((j) => ys.filter((y) => y === y0 + j).length);
+    return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, cut, whole, wide };
   });
 
   // 5) 집 옆벽 — 양옆 열여섯 점 폭의 줄마다의 색 글, 맨 아래 줄의 세로 줄마다의 색 글
@@ -195,7 +234,11 @@ async function main() {
     const white = find(dots[round], PAL.white);
     const glassy = charSprite(lk, dir, 0, 0, L.setWear(glass, 'eye', round));
     const behind = find(at(glassy), PAL.outline).length;
-    return { lk, dir, plain: eye[0], round: eye[round], white, apart, behind };
+    // 동그란 눈이 기본 눈 얼굴에 없던 색을 얼마나 들여오나(흰 빛은 뺀다)
+    const own = new Set(), d = pics[0].getContext('2d').d;
+    for (let i = 0; i < d.length; i += 4) own.add([d[i], d[i + 1], d[i + 2]].join());
+    const fresh = dots[round].filter((c) => c && c !== key(PAL.white) && !own.has(c)).length;
+    return { lk, dir, plain: eye[0], round: eye[round], white, apart, behind, fresh };
   }));
   return out;
 }
@@ -236,6 +279,9 @@ def test_a_swing_hangs_from_two_ropes(ran: dict[str, Any]) -> None:
         for left, plank, right in (row for row in rows if len(row) == 3):
             assert plank[1] - plank[0] + 1 >= swing["w"] / 2, "널이 두 사람이 앉기에 좁다"
             assert min(plank[0] - left[1], right[0] - plank[1]) >= 2, "널이 다리에 닿는다"
+    assert min(ran["seated"]) >= 12, "둘이 앉으면 널이 안 보인다"
+    for leg in ran["leg"]:
+        assert leg["leaf"] * 4 <= leg["wood"], "덩굴이 다리를 덮는다"
 
 
 def test_a_garden_chair_shows_around_whoever_sits(ran: dict[str, Any]) -> None:
@@ -245,6 +291,7 @@ def test_a_garden_chair_shows_around_whoever_sits(ran: dict[str, Any]) -> None:
         assert seat["above"] >= above, seat
         assert min(seat["left"], seat["right"]) >= beside, seat
         assert min(seat["arms"]) >= arms, seat
+    assert ran["blankets"] == 3, "나란히 놓은 의자의 담요가 덮인다"
 
 
 def test_a_wall_lamp_is_one_bright_piece_on_every_paper(ran: dict[str, Any]) -> None:
@@ -260,6 +307,9 @@ def test_the_drop_paper_has_drops_not_squares(ran: dict[str, Any]) -> None:
     first, second = sorted({d["y"] for d in drops})[:2]
     by = [{d["x"] % 16 for d in drops if d["y"] == y} for y in (first, second)]
     assert by[0].isdisjoint(by[1]), "위아래 줄이 나란하다"
+    assert {tuple(d["wide"][:2]) for d in drops} == {(1, 3)}, "꼭지가 길거나 뭉툭하다"
+    # 걸레받이는 27줄부터 — 그 앞에 빈 줄이 하나는 있다
+    assert max(d["y"] + d["h"] for d in ran["drops"]) <= 26, "방울이 걸레받이에 얹힌다"
 
 
 def test_the_side_walls_run_without_rungs(ran: dict[str, Any]) -> None:
@@ -292,3 +342,4 @@ def test_round_eyes_are_round(ran: dict[str, Any]) -> None:
         assert len(face["white"]) == len(centers)
         assert min(face["apart"]) >= 8 * len(centers), "다른 눈과 갈리지 않는다"
         assert face["behind"] < len(face["round"]) / 2, "안경알이 까맣게 찬다"
+        assert face["fresh"] == 0, "눈가에 그 얼굴에 없던 색이 낀다"
