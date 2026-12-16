@@ -39,7 +39,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 0,
     },
     "docs/rules/02-runtime-and-verification.md": {
-        "날짜": 7,
+        "날짜": 6,
         "사용자 결정": 3,
         "가지 이름": 0,
         "보드 답": 0,
@@ -130,7 +130,7 @@ BASELINE: dict[str, dict[str, int]] = {
         "보드 답": 27,
     },
     "docs/reference/files/components.md": {
-        "날짜": 238,
+        "날짜": 237,
         "사용자 결정": 41,
         "가지 이름": 0,
         "보드 답": 11,
