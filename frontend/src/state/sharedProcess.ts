@@ -66,7 +66,7 @@ export type SharedProcessState = {
   /** 고른 값을 그대로 둔다(기준 정보 판의 「적용」). */
   set: (values: readonly string[], origin: string, labels?: Readonly<Record<string, string>>) => void
   clear: () => void
-  /** HOME 「선택 공정 적용」 · 「라인 그룹」 뒤 — 이번 선택지 가운데 켠 공정을 복사한다(모두 켰으면 지움). */
+  /** HOME 공정 필터 「적용」 · 「전체」 · 「라인 그룹」 뒤 — 이번 선택지 가운데 켠 공정을 복사한다(모두 켰으면 지움). */
   publishFromHome: (included: Iterable<string>, options: readonly string[], labels?: Readonly<Record<string, string>>) => void
   /** 따라가는 화면이 공정 칸을 그린 때 그 선택지를 적는다(같으면 쓰지 않는다). */
   noteDrawn: (screen: string, mode: Mode, options: readonly string[], selected?: string | null) => void

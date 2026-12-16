@@ -2836,7 +2836,7 @@
   },
   {
    "owner": "home",
-   "evidence": "브라우저(worklog w5-policy/out/r8-after.json · r8-more.json · r8-more-manual.json — tools/check_r8.py · check_r8_more.py) · 코드(state/localEdits.closeAsk · shell/AppShell close)",
+   "evidence": "브라우저(worklog w5-policy/out/r8-after.json · r8-more.json · r8-more-manual.json — tools/check_r8.py · check_r8_more.py) · 코드(state/localEdits.leaveList · shell/tabClose useTabClose — 앱 안 확인창) · vitest(shell/tabClose.test.tsx 「적용 전 편집이 있는 탭은 앱 안 확인창이 묻는다 …」 · 「적용 전 편집이 없으면(주황 점만 있어도) 묻지 않고 곧바로 닫는다」)",
    "id": "test_page_tabs::test_editor_edits_mark_only_the_current_tab_and_ask_before_leaving",
    "confidence": "상",
    "verdict": "해당 없음",

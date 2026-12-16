@@ -1,4 +1,4 @@
-// Purpose: 시험 — HOME 풍선 자리가 지금 Streamlit 풍선 자리와 같은 꼴이다: 구획 제목 표지 ⓘ(st.caption help) · 「공정 필터」 팝업 머리 ⓘ(st.markdown help) · 「선택 공정 적용」 · 잠긴 그룹 단추(st.button help)는 공용 풍선, 브라우저 title 없음. 조건 칸 값 글자는 지금처럼 title.
+// Purpose: 시험 — HOME 구획 제목 줄 끝 표지 ⓘ(지금 st.caption help)는 공용 풍선이고 브라우저 title 이 없으며, 제목 글은 지금처럼 title 이다(공정 필터 판의 풍선은 ui/kit/ProcessPicker.test 가 본다).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TIP_DELAY_FALLBACK_MS } from '../../ui/Tip.tsx'

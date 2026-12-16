@@ -196,7 +196,7 @@ export type ProcessFilter = {
   labels: Record<string, string>
 }
 
-/** 팝업 「선택 공정 적용」 · 「라인 그룹」 — 고른 공정(선택지 차례)에 지금 포함 목록의 선택지 밖 공정을 그대로 붙인다
+/** 공정 필터 「적용」 · 「전체」 · 「라인 그룹」 — 고른 공정(선택지 차례)에 지금 포함 목록의 선택지 밖 공정을 그대로 붙인다
  *  (services/process_selection.apply_dialog_selection 과 같은 규칙 — 보이지 않는 공정은 건드리지 않는다). */
 export function applyDialogSelection(
   chosen: Iterable<string>,
