@@ -304,6 +304,16 @@ function hiddenByUnit(o: Vec3, d: Vec3, distance: number, units: readonly UnitBo
   return false
 }
 
+/** 그 자리(at)의 눈에서 설비 겉면의 점이 보이는가 — 벽 · 기둥 · 다른 설비가 먼저 닿으면 가린 것이다. */
+export function seesPoint(at: Vec2, point: Vec3, unit: UnitBox, scene: GazeScene): boolean {
+  const eye: Vec3 = { x: at.x, y: EYE_M, z: at.y }
+  const to: Vec3 = { x: point.x - eye.x, y: point.y - eye.y, z: point.z - eye.z }
+  const length = Math.hypot(to.x, to.y, to.z)
+  if (!(length > 0)) return false
+  const way: Vec3 = { x: to.x / length, y: to.y / length, z: to.z / length }
+  return nearestBlock(eye, way, scene) >= length && !hiddenByUnit(eye, way, length, scene.units, unit)
+}
+
 /**
  * 시선이 향한 설비 — 눈 (x, EYE_M, y) 에서 눈길 한가운데 줄이 GAZE_RANGE_M 안에서 먼저 닿은 설비 상자(바닥 0 ~ 높이).
  * 벽 · 기둥이 먼저 닿으면 그 설비는 아니다. 한가운데 줄에 닿은 설비가 없으면, 설비 가운데(높이 절반)가 눈길에서 GAZE_CONE_RAD

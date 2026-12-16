@@ -40,15 +40,18 @@ import {
   GHOST_OPACITY,
   UNIT_HATCH_OPACITY,
   atlasCell,
+  buildLabelAtlas,
   createMaterialKit,
   dimHex,
   dimShare,
   edgeColor,
   fitFontPx,
+  fontPx,
   gridTilePx,
   hatchTone,
   labelAtlasPlan,
   luminance,
+  makeSignTexture,
   mixHex,
   parseHex,
   patternPalette,
@@ -96,13 +99,13 @@ import {
   towerLamps,
   triggerReach,
   unitSlots,
-  walkFov,
 } from './renderer.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloorPaintData } from './fixtures.ts'
 import { buildScene } from './scene.ts'
 import { plateLayout } from './signs.ts'
 import type { Opening, Portal, Rect, UnitBox } from './types.ts'
 import { JUDGED_HATCH_OPACITY, lampOf, STOPPED_HATCH_OPACITY, unitHatches } from './unitPaint.ts'
+import { walkFov } from './walkView.ts'
 
 const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps
 
@@ -269,6 +272,30 @@ describe('무늬 · 글자판 짜임', () => {
     expect(truncateToFit('ABCDEFGHIJ', measure, 55)).toBe('ABCD…')
     expect(truncateToFit('ABC', measure, 55)).toBe('ABC')
     expect(truncateToFit('ABC', measure, 5)).toBe('…')
+  })
+
+  it('글꼴에 적는 글자 크기는 0.1 단위로 내린다 — 칸 폭에 꼭 맞춘 이름 · 안내판 글이 「…」 로 잘리지 않는다', () => {
+    expect([fontPx(30.26), fontPx(30.2), fontPx(35.84), fontPx(26)]).toEqual(['30.2', '30.2', '35.8', '26.0'])
+    // 글자 폭이 글자 크기에 비례하는 캔버스 — 건 글꼴의 크기로 잰다.
+    const drawn: string[] = []
+    const held: Record<string, unknown> = {}
+    const ctx = new Proxy(held, {
+      get: (_, name) => {
+        if (name === 'measureText') return (text: string) => ({ width: Array.from(text).length * 0.613 * Number(/([\d.]+)px/.exec(String(held['font']))?.[1]) })
+        if (name === 'fillText') return (text: string) => void drawn.push(text)
+        return held[String(name)] ?? (() => undefined)
+      },
+    })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => ctx) as unknown as HTMLCanvasElement['getContext'])
+    const palette = scenePalette('light')
+    const names = Array.from({ length: 12 }, (_, i) => 'DEMO-WGR-0123456789'.slice(0, 8 + i))
+    buildLabelAtlas(names.map((text) => ({ text, style: 'plate', color: '#336699' })), 4096, palette, 1)
+    expect(drawn.slice(0, 11)).toEqual(names.slice(0, 11))
+    drawn.length = 0
+    const signs = Array.from({ length: 20 }, (_, i) => '→ C1 2F · 비활성 층 DEMO 아홉'.padEnd(40, '가').slice(0, 8 + i))
+    for (const text of signs) makeSignTexture(text, '', false, palette, 1)
+    expect(drawn).toEqual(signs)
+    vi.restoreAllMocks()
   })
 
   it('무늬 난수는 씨앗이 같으면 같다', () => {

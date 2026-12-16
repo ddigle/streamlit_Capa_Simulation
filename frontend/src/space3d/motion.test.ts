@@ -15,6 +15,7 @@ import {
   lookDirection,
   portalAt,
   rightOf,
+  seesPoint,
   stepPose,
   wrapYaw,
   type MoveInput,
@@ -363,6 +364,19 @@ describe('시선 — 눈길이 향한 설비', () => {
     expect(gazeTarget(pose(3, 5), gazeWorld([far]))).toBeNull()
     const near = unit('NEAR', { x: 3 + GAZE_RANGE_M - 0.5, y: 4, w: 2, h: 2 })
     expect(gazeTarget(pose(3, 5), gazeWorld([near]))?.id).toBe('NEAR')
+  })
+
+  it('겉면의 점이 보이는가 — 벽 · 기둥 · 다른 설비가 눈과 그 점 사이에 있으면 가린 것이고, 제 몸 · 점 뒤의 것은 아니다', () => {
+    const target = unit('T', { x: 8, y: 4, w: 2, h: 2 })
+    const eye = { x: 2, y: 5 }
+    const name = { x: 8, y: 2, z: 5 }
+    expect(seesPoint(eye, name, target, gazeWorld([target]))).toBe(true)
+    expect(seesPoint(eye, name, target, gazeWorld([target, unit('BACK', { x: 11, y: 4, w: 2, h: 2 })], [], [wall([14, 3], [14, 7])]))).toBe(true)
+    expect(seesPoint(eye, name, target, gazeWorld([target, unit('FRONT', { x: 5, y: 4, w: 1, h: 2 })]))).toBe(false)
+    expect(seesPoint(eye, name, target, gazeWorld([target], [{ rect: { x: 5, y: 4.8, w: 0.4, h: 0.4 } }]))).toBe(false)
+    expect(seesPoint(eye, name, target, gazeWorld([target], [], [wall([5, 3], [5, 7])]))).toBe(false)
+    // 낮은 설비 너머로는 보인다.
+    expect(seesPoint(eye, name, target, gazeWorld([target, unit('LOW', { x: 5, y: 4, w: 1, h: 2 }, 1.2)]))).toBe(true)
   })
 
   it('pitch 를 따라 줄이 기운다 — 내려다보면 낮은 보관 설비 옆면에, 높이 들면 아무것도 아니다', () => {

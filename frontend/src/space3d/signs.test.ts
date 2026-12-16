@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { ORBIT_FOV_DEG, ORBIT_PITCH_RAD, ORBIT_START_AZ, ORBIT_TARGET_M, PLINTH_M, SIGN_FIT, SIGN_HIDE_PX, SIGN_LIFT, SIGN_MAX_PX, SIGN_MIN_PX, SIGN_PANEL_M, SIGN_WIDE_MIN_PX } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData, demoFloorPaintData } from './fixtures.ts'
+import { sidePlate, signPanel, unitFaces, unitTopM } from './plates.ts'
 import { placeOrbitCamera } from './renderer.ts'
 import { buildScene } from './scene.ts'
-import { CELL_GAP, planSigns, plateLayout, plateRise, sidePlate, signBox, signGeometry, signMaterial, signPanel, signShape, unitFaces, unitTopM } from './signs.ts'
+import { CELL_GAP, planSigns, plateLayout, plateRise, signBox, signGeometry, signMaterial, signShape } from './signs.ts'
 import type { UnitBox, Vec2 } from './types.ts'
 
 const t = TOKENS.palettes.light

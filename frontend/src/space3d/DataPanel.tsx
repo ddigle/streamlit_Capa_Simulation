@@ -5,7 +5,7 @@
 import { useState, type Ref } from 'react'
 import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
-import type { Fact, ScreenPoint, UnitBox, UnitRing } from './types.ts'
+import type { Fact, Rect, ScreenPoint, UnitBox, UnitRing } from './types.ts'
 import { unitName } from './unitFind.ts'
 import type { UnitMark } from './unitPaint.ts'
 
@@ -23,8 +23,12 @@ export function distanceText(meters: number): string {
   return SPACE3D_TEXT.distance(value)
 }
 
-/** 카드가 비켜 설 자리 — 칸 위 띠(머리 조각 아래 끝 + 틈, px)와 오른쪽 아래 상자(작은 지도) · 왼쪽 아래 상자(발치 조작)의 폭 · 높이(틈 포함, px). */
-export type PanelReserve = { top?: number; corner?: { w: number; h: number } | null; foot?: { w: number; h: number } | null }
+/** 카드가 비켜 설 자리 — 칸 위 띠(머리 조각 아래 끝 + 틈, px)와 오른쪽 아래 상자(작은 지도) · 왼쪽 아래 상자(발치 조작)의 폭 · 높이(틈 포함, px), 덮지 않을 상자(보고 있는 설비의 이름판 — 칸 왼쪽 위 기준 px)와 같은 설비에서 지금 서 있는 옆(side). */
+export type PanelReserve = { top?: number; corner?: { w: number; h: number } | null; foot?: { w: number; h: number } | null; keep?: Rect | null; side?: PanelSide | undefined }
+/** 이름판을 비켜 선 옆. */
+export type PanelSide = 'right' | 'left'
+/** 처음 비켜 설 때는 오른쪽이고, 왼쪽이 이만큼(px) 넘게 덜 옮길 때만 왼쪽이다 — 정면에서는 두 쪽이 엇비슷해 설비마다 서는 옆이 갈린다. */
+const PANEL_SIDE_PX = 40
 
 function finiteOr(value: number, fallback: number): number {
   return Number.isFinite(value) ? value : fallback
@@ -33,14 +37,16 @@ function finiteOr(value: number, fallback: number): number {
 /**
  * 카드 왼쪽 위 자리 — 설비 윗면 자리 위에 가운데 맞춰 띄우고, 칸 밖이면 가장자리 안으로 당긴다(화면 밖 · 카메라 뒤도 가장자리에 붙음).
  * 비켜 설 자리(reserve)가 있으면 카드를 그 밖에 둔다 — 위 띠는 띠 아래에 카드가 들어갈 만큼 칸이 높을 때만, 아래 두 상자는 겹칠 때 위 · 안쪽 옆
- * 자리 가운데 두 상자 모두와 겹치지 않고 가장 덜 옮기는 곳으로(그런 자리가 없으면 그대로 — 조작이 카드 위에 그려진다). `edge` 는 당겨 붙였는가.
+ * 자리 가운데 두 상자 모두와 겹치지 않고 가장 덜 옮기는 곳으로(그런 자리가 없으면 그대로 — 조작이 카드 위에 그려진다). 덮지 않을 상자(keep)와 겹치면 같은 높이로 그
+ * 오른쪽(왼쪽이 훨씬 가까우면 왼쪽) 옆에 서고, 칸 · 두 상자에 걸려 옆에 설 수 없으면 그대로다. 한번 비켜 선 옆(side)은 설 수 있는 동안 바꾸지 않는다 —
+ * 둘러볼 때 카드가 좌우로 건너뛰지 않게. `edge` 는 당겨 붙였는가, `side` 는 이번에 비켜 선 옆.
  */
 export function panelPlace(
   point: ScreenPoint,
   panel: { w: number; h: number },
   box: { w: number; h: number },
   reserve: PanelReserve = {},
-): { x: number; y: number; edge: boolean } {
+): { x: number; y: number; edge: boolean; side?: PanelSide | undefined } {
   const wantX = point.x - panel.w / 2
   const wantY = point.y - panel.h - PANEL_LIFT_PX
   const top = finiteOr(reserve.top ?? 0, 0)
@@ -68,7 +74,19 @@ export function panelPlace(
     x = best.x
     y = best.y
   }
-  return { x, y, edge: !point.visible || x !== wantX || y !== wantY }
+  const { keep } = reserve
+  let side: PanelSide | undefined
+  // 비켜 선 뒤에는 틈만큼 더 벗어나야 제자리로 돌아간다(경계에서 오가지 않게).
+  const slack = reserve.side ? PANEL_EDGE_PX : 0
+  if (keep && x < keep.x + keep.w + slack && x + panel.w + slack > keep.x && y < keep.y + keep.h + slack && y + panel.h + slack > keep.y) {
+    const from = x
+    const [right, left] = [keep.x + keep.w + PANEL_EDGE_PX, keep.x - PANEL_EDGE_PX - panel.w]
+    const fits = (at: number) => at >= PANEL_EDGE_PX && at <= maxX && !hits(at, y)
+    const first = reserve.side ?? (Math.abs(left - from) + PANEL_SIDE_PX < Math.abs(right - from) ? 'left' : 'right')
+    side = ([first, 'right', 'left'] as const).find((name) => fits(name === 'left' ? left : right))
+    if (side) x = side === 'left' ? left : right
+  }
+  return { x, y, edge: !point.visible || x !== wantX || y !== wantY, side }
 }
 
 /**

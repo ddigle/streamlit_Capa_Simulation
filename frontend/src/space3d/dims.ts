@@ -44,6 +44,17 @@ export const STAND_OFF_M = 1.5
 export const STAND_VIEW_M = 3
 export const STAND_STEP_M = 0.5
 export const STAND_STEPS = 3
+/** 설비 앞 — 겉면 정면이 이 거리보다 좁으면 그 통로에서 비켜 서서 이름판을 비스듬히 본다(겉면 앞을 이 간격으로 훑어 고름 — 임의 값). */
+export const STAND_CLEAR_M = 2.5
+export const STAND_ASIDE_M = 0.25
+/** 비켜 서며 면 끝을 지나쳐도 되는 거리 — 면이 짧은 작은 설비는 면 앞 안에서는 이름판이 좁은 칸에 다 들 만큼 비켜 설 수 없다. */
+export const STAND_PAST_M = 1
+/** 비켜 선 자리에서 이름판이 눈길 가운데에서 벗어나는 끝(가로 · 세로, 눈길 앞 1 m 에서의 m) — 폭 390 화면의 칸(반 폭 0.40)과 머리 조각 아래 · 발치 위에도 이름판이 다 든다. */
+export const PLATE_ASIDE = 0.38
+export const PLATE_RISE = 0.4
+export const PLATE_FALL = 0.34
+/** 이름판이 이만큼 넓게 보이면(눈길 앞 1 m 에서의 m) 글이 넉넉히 읽힌다 — 이보다 넓다고 더 좋은 자리는 아니다. */
+export const PLATE_WIDE = 0.3
 /** 큰 지도 누름 — 막힌 자리(벽 · 기둥 · 설비 · 도면 밖)에서 가까운 빈 자리를 이 간격의 격자로 이 거리 안에서 찾는다. */
 export const SNAP_STEP_M = 0.25
 export const SNAP_RADIUS_M = 6
