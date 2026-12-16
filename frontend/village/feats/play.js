@@ -205,9 +205,9 @@ function begin(r) {
   const a = document.activeElement, typing = !!a && a.tagName === 'INPUT' && a !== u.inp;
   // 앞 상대에게 쓰던 글이 새 상대에게 가지 않게
   if (u.by !== rival().by) { u.by = rival().by; u.inp.value = ''; if (a === u.inp) { eatEnter(); cv.focus({ preventScroll: true }); } }
-  if (eager && UI.modalOpen()) UI.close();
   if (eager && slim() && S.deco.on) setDeco(false);
   PL.fold = !eager && !r.done && (typing || (slim() && S.deco.on));
+  if (eager && UI.modalOpen()) UI.close();
   if (PL.fold || UI.modalOpen()) UI.toast(rivalName() + ' 님과 ' + eul(GAMES[r.g]) + ' 시작해요');
 }
 // look 의 답 — 앉은 판이 없다. 두던 판이 있었으면 서버가 다시 떴거나(사람 열쇠가 바뀜) 끊긴 사이에 끝난 것이다. 끝난 판은 허브가 걷은 것이라 다시 하기만 걷힌다
@@ -312,8 +312,10 @@ export function quit() {
   const lost = !r.done && PL.seen.delete(r.tb); if (lost) { countGame(S.save, r.g, 'lose'); markDirty(); }
   PL.left.set(r.tb, { told: false, busy: false, lost }); shut(); pumpLeft();
 }
-// 화면을 눌러 낸 뒤 · 물음을 닫은 뒤 초점이 설 자리 — 단추에 남으면 이어 누른 Space · Enter 가 그 단추를 다시 누른다. 오목은 판, 나머지는 캔버스
-function stand() { (PL.room && PL.room.g === 'om' ? PL.ui.board : cv).focus({ preventScroll: true }); }
+// 화면을 눌러 낸 뒤 · 물음을 닫은 뒤 초점이 설 자리 — 단추에 남으면 이어 누른 Space · Enter 가 그 단추를 다시 누른다. 오목은 판(아직 안 펼쳤으면 캔버스), 나머지는 캔버스
+function stand() { (PL.room && PL.room.g === 'om' && !PL.ui.pane.hidden ? PL.ui.board : cv).focus({ preventScroll: true }); }
+// 판을 펴 둔 동안 닫힌 창의 초점 자리 — 판이 없거나 접었으면 거짓
+UI.playStand = () => { if (!PL.room || PL.fold || !PL.ui) return false; stand(); return true; };
 function askQuit() {
   if (!playing()) { quit(); return; }
   const tb = PL.room.tb; stand();

@@ -226,10 +226,11 @@ UI.open = (title, build) => {
   const first = card.querySelector('.x'); if (first) first.focus({ preventScroll: true });
   keys.clear(); S.me.path = null;
 };
-// 닫으면 연 단추로 초점을 돌려준다(없으면 게임 화면)
+// 닫으면 연 단추로 초점을 돌려준다(없으면 게임 화면). 놀이 판을 펴 둔 채 머리 띠 단추로 연 창이면 놀이가 초점을 쥔다 — 단추에 돌아가면 이어 누른 Space 가
+// 신발을 멈추지 않고 그 창을 다시 연다
 // 창이 열린 동안 뒤의 단추들은 누를 수도 Tab 으로 갈 수도 없게
 function setInert(on) { for (const q of ['header.top', '.bottom', '#side', '#deco', '#cv', '#play', '#playChip', '#stampCard']) { const e = $(q); if (e) e.inert = on; } }
-UI.close = () => { $('#modal').classList.remove('on'); setInert(false); const r = S.modalRet; S.modalRet = null; (r && r.isConnected && r !== document.body && !r.closest('#modal') ? r : cv).focus({ preventScroll: true }); };
+UI.close = () => { $('#modal').classList.remove('on'); setInert(false); const r = S.modalRet; S.modalRet = null; if (r && r.closest('header.top') && UI.playStand()) return; (r && r.isConnected && r !== document.body && !r.closest('#modal') ? r : cv).focus({ preventScroll: true }); };
 // 창이 열려 있는 동안 Tab 은 놀이 청하기 카드(창 위에 떠도 누를 수 있다 — 문서 차례도 창보다 앞)와 창 안에서만 돈다
 UI.trapTab = (ev) => {
   const card = $('#card'); const list = ['#ask', '#card'].flatMap((q) => [...$(q).querySelectorAll('button:not([disabled]),input,[tabindex]:not([tabindex="-1"])')]).filter((x) => x.offsetParent);
