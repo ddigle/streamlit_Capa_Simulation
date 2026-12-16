@@ -688,7 +688,8 @@ def _stop_message(exc: BaseException) -> str:
 
 def _stopped(out: dict[str, Any], message: str) -> dict[str, Any]:
     """멈춘 회차 — 자리에는 「데이터 Error」 마크(빈 상태 글이면 회색 한 줄)만, 글은 ST-20 알림으로
-    (지금 `data_error_mark.render_data_error` · `place_html`). 표 · 범위 · 공정 칸은 서지 않는다."""
+    (지금 `data_error_mark.render_data_error` · `place_html`). 표 · 범위 · 공정 칸은 서지 않는다.
+    `message` 는 원문이다 — 빈 상태 판정이 원문 대조라 새 화면 낱말로 바꾼 글을 받으면 빗나간다."""
     from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
     from capa_simulation.page_bootstrap import empty_state
 
@@ -1514,9 +1515,10 @@ def _view(request: Request, dataset: str) -> JSONResponse:
         selected = calc_entry.default_period(query.get("from"), query.get("to"))
         from capa_simulation.io.reference_cache import NO_OFFICIAL_MESSAGE, NoActiveRevision
 
-        message = _message(NoActiveRevision(NO_OFFICIAL_MESSAGE))
         # 멈춘 회차와 같은 자리 꼴 — 빈 상태 글이라 마크 대신 회색 한 줄 「공식버전 없음」
         # (지금 place_html · empty_state_html) · 알림은 SC-01 하나(data_error_note 빈 상태 갈래).
+        # 빈 상태는 원문으로 가른다 — 새 화면 낱말은 거절 글(`_message`)에만.
+        message = _stop_message(NoActiveRevision(NO_OFFICIAL_MESSAGE))
         blocks = _stopped(
             {
                 f"{VIEW}/title": {"items": [TITLE]},
