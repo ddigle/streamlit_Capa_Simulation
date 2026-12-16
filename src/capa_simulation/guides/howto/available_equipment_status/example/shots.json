@@ -1,5 +1,5 @@
 {
- "version": "available_equipment_status@2026-12-16",
+ "version": "available_equipment_status@2026-12-17",
  "mode": "example",
  "viewport": [
   1440,
@@ -25,13 +25,13 @@
     ],
     "side_body": [
      1068.0,
-     228.9,
+     233.5,
      345.0,
-     632.0
+     628.0
     ],
     "save_btn": [
      1068.0,
-     505.8,
+     510.4,
      101.8,
      32.0
     ]

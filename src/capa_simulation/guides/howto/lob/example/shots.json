@@ -1,5 +1,5 @@
 {
- "version": "lob@2026-12-16",
+ "version": "lob@2026-12-17",
  "mode": "example",
  "viewport": [
   1440,
@@ -37,7 +37,7 @@
    "targets": {
     "official_cell": [
      718.4,
-     289.0,
+     292.0,
      116.0,
      34.0
     ],
@@ -67,19 +67,19 @@
    "targets": {
     "pref_compare_box": [
      181.0,
-     170.6,
+     170.0,
      417.2,
      188.6
     ],
     "pref_compare_scenario": [
      195.0,
-     218.2,
+     217.6,
      389.2,
      56.5
     ],
     "pref_compare_revision": [
      195.0,
-     288.7,
+     288.1,
      389.2,
      56.5
     ]
