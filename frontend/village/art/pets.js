@@ -384,11 +384,10 @@ const paint = (look, dir, fr, pose) => (dir === RIGHT ? mirror(petCanvas(look, L
 
 // ---- 그림 꺼내기 — p 는 decPet 이 낸 것(또는 같은 꼴 { kind, baby, f, w }) -----------------------------
 // 장 — 자세 이름(petPose 의 넷 + 먹기)에 방향 · 장 번호를 그 자세에 있는 것으로 접는다. 걷기와 서기는 같은 그림(0 이 선 장, 1 · 2 가 걸음)이고
-// 자는 모습은 한 장, 먹는 모습은 옆만 있다(오른쪽이 아니면 왼쪽)
+// 자는 모습은 한 장, 먹는 모습은 두 장이고 둘 다 옆만 있다(오른쪽이 아니면 왼쪽)
 function shot(dir, fr, pose) {
   const d = dir === BACK || dir === LEFT || dir === RIGHT ? dir : 0, n = fr === 1 || fr === 2 ? fr : 0;
-  if (pose === 'lie') return [LEFT, 0, 'lie'];
-  if (pose === 'eat') return [d === RIGHT ? RIGHT : LEFT, n & 1, 'eat'];
+  if (pose === 'lie' || pose === 'eat') return [d === RIGHT ? RIGHT : LEFT, pose === 'eat' ? n & 1 : 0, pose];
   return pose === 'sit' ? [d, n & 1, 'sit'] : [d, n, 'stand'];
 }
 // 생김새 열쇠 — 그림이 같으면 열쇠도 같다: 민무늬의 무늬 색과 얼굴(그림이 아직 하나다)은 열쇠에 넣지 않는다
@@ -407,14 +406,16 @@ export function petArt(p, dir = 0, fr = 0, pose = 'stand') { const look = petLoo
 const BAKE_MAX = 4;
 let left = BAKE_MAX;
 export function petTurn() { left = BAKE_MAX; }
-// 기본 모습(생김새 · 입은 것이 모두 0) — 종류 · 새끼마다 선 · 앉은 네 방향과 자는 한 장. 지우지 않고 몫도 쓰지 않는다. 그림을 세울 때 한 번 굽는다
-const BASE = [];
-const baseAt = (look, [d, , pose]) => BASE[look.kind + 2 * look.baby][pose === 'lie' ? 8 : pose === 'sit' ? 4 + d : d];
+// 기본 모습(생김새 · 입은 것이 모두 0) — 종류 · 새끼마다 선 · 앉은 네 방향과 자는 두 방향(먹기는 선 장으로 갈음). 지우지 않고 몫도 쓰지 않는다.
+// 그림을 세울 때 buildPets 로 미리 굽는다 — 안 구워 둔 장은 처음 쓰는 프레임에 그 한 장만 몫 밖으로 굽는다
+const BASE = new Map();
+function baseAt({ kind, baby }, [d, , pose]) {
+  const as = pose === 'eat' ? 'stand' : pose, key = `${kind}${baby}${as}${d}`; let s = BASE.get(key);
+  if (!s) BASE.set(key, (s = d === RIGHT ? mirror(baseAt({ kind, baby }, [LEFT, 0, as])) : petCanvas(petLook({ kind, baby, f: '', w: '' }), d, 0, as)));
+  return s;
+}
 export function buildPets() {
-  for (const n of [0, 1, 2, 3]) {
-    const look = petLook({ kind: n & 1, baby: n >> 1, f: '', w: '' });
-    BASE[n] = [...['stand', 'sit'].flatMap((pose) => [0, BACK, LEFT, RIGHT].map((d) => paint(look, d, 0, pose))), paint(look, LEFT, 0, 'lie')];
-  }
+  for (const kind of [0, 1]) for (const baby of [0, 1]) for (const d of [0, BACK, LEFT, RIGHT]) for (const pose of ['stand', 'sit', 'lie']) if (pose !== 'lie' || d >= LEFT) baseAt({ kind, baby }, [d, 0, pose]);
 }
 // 몫이 다 차면 그 동물의 구워 둔 그림(같은 자세 같은 방향 → 선 모습 같은 방향 → 선 모습 다른 방향), 그것도 없으면 기본 모습 — 다음 프레임에 다시 굽는다.
 // 발 점이 모든 자세에서 같아 선 그림이 대신 서도 자리가 튀지 않는다

@@ -1,8 +1,8 @@
 # Purpose: 텃밭마을 강아지 · 고양이 그림이 고른 그림과 점 하나까지 같고 잘린 장이 없는지 본다.
 
 """반려동물 그림(`frontend/village/art/pets.js`)을 node 의 점 캔버스로 굽고 점을 읽는다(캔버스는
-`test_village_scene_table.py` 의 `CANVAS_JS`). 한 벌은 스물다섯 장 — 선 그림 네 방향 × 걸음 셋,
-앉은 그림 네 방향 × 꼬리 둘, 자는 한 장, 먹는 그림 두 방향 × 고개 둘.
+`test_village_scene_table.py` 의 `CANVAS_JS`). 한 벌은 스물여섯 장 — 선 그림 네 방향 × 걸음 셋,
+앉은 그림 네 방향 × 꼬리 둘, 자는 그림 두 방향, 먹는 그림 두 방향 × 고개 둘.
 
 - **고른 그림과 같음**: 지문(`village_pets_art.json`)은 사용자가 고른 그리기 코드를 같은 점
   캔버스로 구워 자세마다 하나로 줄인 것이다. 생김새 열쇠는 보내는 글(`rules/pet.js` 의 pt)의 앞
@@ -14,8 +14,13 @@
 - **새끼**: 무늬 여덟 × 귀 넷이 서로 다르게 보이고, 발 점이 어른과 같고, 어른보다 작다.
 - **밥그릇 · 자리**: 먹는 장의 주둥이가 밥에 닿고 더 숙인 장은 그릇 안으로 들어간다(선 장은
   아니다). 하트 · 이름의 아래 끝(`petBox` 의 up)에는 어떤 모자도 안 닿는다.
-- **캐시**: 예순하나가 걷고 앉고 자고 먹어도 1,200칸 아래라 다시 굽지 않고, 한 프레임에 새로 굽는
-  것은 넉 장이고, 모르는 글자 · 얼굴 · 민무늬의 무늬 색으로 열쇠가 늘지 않는다.
+- **표의 줄마다**: `rules/pet.js` 의 표(생김새 · 입은 것)에 있는 모든 값을 한 칸씩 바꿔 그린다 —
+  표에 줄이 늘면 그림 없이는 멈춘다. 먼저 구운 이웃과 한 칸만 달라도 그 이웃의 그림을 받지
+  않는다(빈 캐시에서 구운 그림과 견준다).
+- **캐시**: 예순하나가 저마다 열일곱 장(걷기 열둘 · 앉기 둘 · 잠 하나 · 먹기 둘)을 쓰면 1,200칸
+  아래라 다시 굽지 않는다. 더 쓰면 오래 안 쓴 것부터 지운다. 한 프레임에 새로 굽는 것은 넉 장이고,
+  모르는 글자 · 얼굴 · 민무늬의 무늬 색으로 열쇠가 늘지 않는다. 기본 모습을 미리 안 구워 두어도
+  몫이 찬 프레임에 던지지 않는다.
 """
 
 from __future__ import annotations
@@ -30,7 +35,7 @@ from test_village_scene_table import CANVAS_JS
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "community" / "village_pets_art.json"
 POSES = ["stand", "sit", "lie", "eat"]
-SHOTS = 25  # 한 생김새의 장 수
+SHOTS = 26  # 한 생김새의 장 수
 
 # 점 캔버스에 「한 조각만 옮겨 붙이기」(아홉 칸 drawImage — 크기 그대로)를 더한다
 PET_CANVAS_JS = (
@@ -57,7 +62,7 @@ const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 const four = [0, 1, 2, 3], cross = (a, b) => a.flatMap((x) => b.map((y) => [x, y]));
 const SHOTS = {
   stand: cross(four, [0, 1, 2]), sit: cross(four, [0, 1]),
-  lie: [[2, 0]], eat: cross([2, 3], [0, 1]),
+  lie: [[2, 0], [3, 0]], eat: cross([2, 3], [0, 1]),
 };
 const EACH = Object.entries(SHOTS).flatMap(([pose, list]) => list.map(([d, f]) => [d, f, pose]));
 // 새로 굽는 장의 수 — 한 장을 구울 때마다 테두리를 한 번 두르며 점을 한 번 읽는다
@@ -86,9 +91,12 @@ const mark = (...list) => {
 
 async function main() {
   const load = (name) => import(input.game + name);
-  const { PAL } = await load('palette.js'), { decPet } = await load('rules/pet.js');
+  const { PAL } = await load('palette.js'), { decPet, PLOOK, PWEAR } = await load('rules/pet.js');
   const A = await load('art/pets.js'), { w: W, h: H, ox: OX, oy: OY } = A.PET_CELL;
   const ink = rgbaOf(PAL.outline).slice(0, 3).join();
+  // 칸마다 값의 수 — 규칙의 표에서 읽는다
+  const racks = [0, 1, 2].map((slot) => 1 + PWEAR.filter((w) => w.slot === slot).length);
+  const sizes = [...Object.values(PLOOK).map((list) => list.length), ...racks];
   const looks = input.codes.map((code) => [code, decPet(code + ':')]);
 
   const CASES = {
@@ -189,7 +197,7 @@ async function main() {
       const walk = () => { for (const [d, f] of SHOTS.stand) settle(() => [d, f, 'walk']); };
       const rest = () => {
         for (const f of [0, 1]) settle((i) => [i % 4, f, 'sit']);
-        settle(() => [2, 0, 'lie']);
+        settle((i) => [2 + (i % 2), 0, 'lie']);
         for (const f of [0, 1]) settle((i) => [2 + (i % 2), f, 'eat']);
       };
       walk(); out.walk = A.petCached(); rest(); out.all = A.petCached();
@@ -197,6 +205,56 @@ async function main() {
       // 온갖 장을 다 꺼내도 상한을 안 넘는다
       for (const [, p] of looks.slice(0, 80)) for (const shot of EACH) A.petArt(p, ...shot);
       out.cap = A.petCached(); return out;
+    },
+
+    sizes: () => sizes,
+
+    async parts() {
+      // 한 칸만 다른 이웃 — 첫 글자는 종류 · 새끼 넷, 이어 생김새 일곱 · 입은 것 셋
+      const views = [[0, 0, 'sit'], [2, 1, 'stand'], [1, 0, 'stand'], [2, 0, 'lie']];
+      const wrong = [], alike = []; let n = 0;
+      for (const head of 'ABCD') {
+        const home = head + 'CBDABBABCC', of = (art, code) => views.map((v) => (
+          mark(art(decPet(code + ':'), ...v)))).join();
+        const base = of(A.petArt, home);
+        for (let i = 0; i < sizes.length; i++) for (let v = 0; v < sizes[i]; v++) {
+          const code = home.slice(0, i + 1) + 'ABCDEFGHIJKLMNOP'[v] + home.slice(i + 2); n++;
+          if (code === home) continue;
+          const alone = await load('art/pets.js?' + code), got = of(A.petArt, code);
+          if (got !== of(alone.petArt, code)) wrong.push(code);
+          if (got === base) alike.push(head + i);
+        }
+      }
+      return { wrong, alike, n };
+    },
+
+    oldest() {
+      // 상한까지 채운 뒤 가장 먼저 구운 장을 꺼내고 하나 더 굽는다 — 둘째로 구운 장이 지워진다
+      const fresh = (q) => { const was = bakes; A.petArt(...q); return bakes > was; }, kept = [];
+      for (const [, p] of looks) for (const shot of EACH) {
+        if (kept.length === 1200) break;
+        if (fresh([p, ...shot])) kept.push([p, ...shot]);
+      }
+      const full = A.petCached(), [first, second, third] = kept, again = fresh(first);
+      const more = fresh([{ kind: 0, baby: 0, f: 'HHHDDFA', w: 'EEE' }, 0, 0, 'stand']);
+      return { full, again, more, after: [first, third, second].map(fresh), end: A.petCached() };
+    },
+
+    async cold() {
+      // 기본 모습을 미리 안 구운 판 — 몫이 찬 프레임에 처음 본 동물도 그 자세의 기본 모습으로 선다
+      const plain = (await load('art/pets.js?cold')).petArt, off = []; let n = 0;
+      const far = (kind, baby, c) => ({ kind, baby, f: c + 'EBCCAA', w: 'BBA' });
+      A.petTurn(); for (const c of 'ABCD') A.petSprite(far(0, 0, c), 0, 0, 'stand');
+      const draw = (kind, baby, shot) => A.petSprite(far(kind, baby, 'F'), ...shot);
+      for (const kind of [0, 1]) for (const baby of [0, 1]) for (const [d, f, pose] of EACH) {
+        if (f || pose === 'eat') continue;
+        const want = mark(plain({ kind, baby, f: '', w: '' }, d, 0, pose)), was = bakes; n++;
+        const s = draw(kind, baby, [d, 0, pose]);
+        if (mark(s) !== want || bakes - was > 1) off.push(`${kind}${baby} ${pose}${d}`);
+        if (draw(kind, baby, [d, 0, pose]) !== s) off.push(`${kind}${baby} ${pose}${d} 다시`);
+      }
+      const ate = draw(0, 0, [2, 1, 'eat']) === draw(0, 0, [2, 0, 'stand']), was = bakes;
+      A.buildPets(); return { off, n, ate, built: bakes - was, cached: A.petCached() };
     },
 
     keys() {
@@ -212,7 +270,8 @@ async function main() {
       same('모르는 글자', A.petArt({ ...p, w: '__?' }, 0, 0, 'stand'));
       same('뒤 판의 글자', A.petArt({ ...p, f: p.f + 'ZZ' }, 0, 0, 'stand'));
       const grown = A.petCached() - n0, lie = A.petArt(p, 2, 0, 'lie');
-      for (const d of four) same('자는 모습 방향 ' + d, A.petArt(p, d, 1, 'lie'), lie);
+      for (const d of [0, 1, 2]) same('자는 모습 방향 ' + d, A.petArt(p, d, 1, 'lie'), lie);
+      alike['자는 모습 오른쪽'] = A.petArt(p, 3, 1, 'lie') !== lie;
       same('앞을 보고 먹기', A.petArt(p, 0, 2, 'eat'), A.petArt(p, 2, 0, 'eat'));
       same('새끼의 옷', A.petArt({ ...pup, w: 'AAC' }, 0, 0), A.petArt(pup, 0, 0, 'stand'));
       return { alike, grown };
@@ -242,16 +301,15 @@ def _fixture() -> dict[str, Any]:
     return data
 
 
-def _run(what: str, codes: list[str] | None = None) -> dict[str, Any]:
+def _run(what: str, codes: list[str] | None = None) -> Any:
     case = {
         "game": GAME_DIR.as_uri() + "/",
         "what": what,
         "codes": list(_fixture()["looks"]) if codes is None else codes,
     }
-    out: dict[str, Any] = run_js_json(
+    return run_js_json(
         _RUNNER, what="강아지 · 고양이 그림 시험", stdin=json.dumps(case), timeout=240
     )
-    return out
 
 
 def test_every_look_is_the_chosen_picture() -> None:
@@ -269,9 +327,9 @@ def test_every_look_is_the_chosen_picture() -> None:
 
 def test_fixture_meets_every_pair_of_choices() -> None:
     """종류 · 새끼마다 두 칸의 값 짝이 모두 나온다 — 얽히는 갈래를 건너뛰지 않는다."""
-    sizes = [8, 8, 8, 4, 4, 6, 4, 5, 5, 5]
-    letters = "ABCDEFGH"
-    pairs = [(i, j) for i in range(10) for j in range(i + 1, 10)]
+    sizes = _run("sizes", [])
+    letters = "ABCDEFGHIJKLMNOP"
+    pairs = [(i, j) for i in range(len(sizes)) for j in range(i + 1, len(sizes))]
     seen = {(c[0], i, c[1 + i], j, c[1 + j]) for c in _fixture()["looks"] for i, j in pairs}
     want = {
         (head, i, letters[m], j, letters[n])
@@ -281,6 +339,17 @@ def test_fixture_meets_every_pair_of_choices() -> None:
         for n in range(sizes[j])
     }
     assert want - seen == set()
+
+
+def test_every_row_of_the_table_has_its_own_picture() -> None:
+    """규칙의 표에 있는 값마다 그림이 있고, 한 칸만 다른 이웃이 먼저 구운 그림을 받지 않는다."""
+    out, sizes = _run("parts", []), _run("sizes", [])
+    assert out["n"] == 4 * sum(sizes)
+    assert out["wrong"] == []
+    # 안 갈리는 것은 얼굴(6번 칸 — 그림이 아직 하나다)과 새끼가 안 입는 옷(9번 칸)뿐이다
+    faces = [head + "6" for head in "ABCD" for _ in range(sizes[6] - 1)]
+    cloth = [head + "9" for head in "CD" for _ in range(sizes[9] - 1)]
+    assert sorted(out["alike"]) == sorted(faces + cloth)
 
 
 def test_no_picture_is_cut_or_off_its_foot() -> None:
@@ -326,6 +395,20 @@ def test_sixty_one_pets_fit_the_cache() -> None:
     assert out["most"] == 4
     assert out["empty"] == 0
     assert out["cap"] == 1200
+
+
+def test_the_longest_unseen_picture_goes_first() -> None:
+    out = _run("oldest")
+    assert (out["full"], out["again"], out["more"]) == (1200, False, True)
+    assert out["after"] == [False, False, True], "꺼낸 장은 남고 그다음 오래된 장이 지워진다"
+    assert out["end"] == 1200
+
+
+def test_an_unbuilt_set_does_not_throw() -> None:
+    out = _run("cold", [])
+    assert out["off"] == []
+    assert (out["n"], out["ate"], out["cached"]) == (2 * 2 * 10, True, 4)
+    assert out["built"] == 0, "이미 구운 기본 모습을 다시 굽지 않는다"
 
 
 def test_keys_do_not_grow_for_the_same_picture() -> None:
