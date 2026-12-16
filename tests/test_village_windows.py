@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 창이 맨 위부터 열리는지, 세 창의 요소가 그대로인지, 단추가 글자색을 적는지 본다.
+# Purpose: 텃밭마을 창 — 맨 위부터 열림 · 세 창 요소 · 단추 글자색 · 비치지 않는 닫기 띠를 본다.
 
 """창(`frontend/village/ui.js` 의 `UI.open`)은 카드 하나를 다시 채워 쓴다. 브라우저는 감췄다 다시
 띄운 상자의 굴림 자리를 되살리고, 감춘 동안에는 굴림 자리를 고쳐 적어도 듣지 않는다 — 그대로면 앞
@@ -9,6 +9,9 @@
 
 게임 문서는 `color-scheme: dark` 라 글자색을 적지 않은 단추는 흰 글자가 된다. 밝은 판 위의 단추에서
 읽히지 않으므로, 글 크기를 적은 단추 꼴은 글자색도 적어야 한다.
+
+창을 굴려도 닫기 단추는 위에 남는다. 그 밑으로 글 · 단추가 비쳐 지나가지 않도록 창 제목은 머리 띠로
+붙박이고, 띠와 닫기 단추의 맨 아래 칠은 비치지 않는 빛깔이다.
 
 실제 브라우저에서 보는 것은 저장소 밖 하네스가 한다.
 """
@@ -240,3 +243,44 @@ def test_buttons_with_text_name_their_color() -> None:
     assert {".btn", ".fi", ".pick button"} <= set(sized)
     bare = [name for name, body in sized.items() if not re.search(r"(^|;)color:", body)]
     assert bare == []
+
+
+def _rules() -> dict[str, str]:
+    css = (GAME_DIR / "village.css").read_text(encoding="utf-8")
+    text = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    got: dict[str, str] = {}
+    for names, body in re.findall(r"([^{}]+)\{([^{}]*)\}", text):
+        for name in names.split(","):
+            got[name.strip()] = got.get(name.strip(), "") + ";" + body
+    return got
+
+
+def _solid(body: str) -> bool:
+    """칠의 맨 아래 겹이 알파 없는 빛깔(palette.js 의 #rrggbb)인가."""
+    paint = re.findall(r"(?:^|;)background:([^;]*)", body)
+    if not paint:
+        return False
+    layers, deep = [""], 0
+    for ch in paint[-1]:
+        deep += (ch == "(") - (ch == ")")
+        if ch == "," and deep == 0:
+            layers.append("")
+        else:
+            layers[-1] += ch
+    last = re.fullmatch(r"var\(--([\w-]+)\)", layers[-1].strip())
+    pal = (GAME_DIR / "palette.js").read_text(encoding="utf-8")
+    key = last and re.search(rf"['\s]{re.escape(last.group(1))}'?: PAL\.(\w+),", pal)
+    hexa = key and re.search(rf"\s{key.group(1)}: '(#[0-9a-f]+)',", pal)
+    return hexa is not None and len(hexa.group(1)) == 7
+
+
+def test_the_close_button_stands_on_a_solid_title_band() -> None:
+    """창 제목 · 닫기 단추가 붙박이고, 띠와 닫기는 비치지 않으며, 닫기가 띠보다 위다."""
+    rules = _rules()
+    head, band = rules.get(".card>h2", ""), rules.get(".card>h2::before", "")
+    close = rules.get(".card .x", "")
+    assert "position:sticky" in head and "position:sticky" in close
+    assert _solid(band)
+    assert _solid(rules.get(".panel .btn.ghost.x", ""))
+    z = [int(m.group(1)) if (m := re.search(r"z-index:(-?\d+)", b)) else 0 for b in (head, close)]
+    assert z[1] > z[0]
