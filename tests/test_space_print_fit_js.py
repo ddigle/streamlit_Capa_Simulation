@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from itertools import pairwise
 from typing import Any
 
@@ -2456,7 +2457,7 @@ def _judged_plan(
     live: dict[str, Any] | None,
     *,
     units: list[dict[str, Any]] | None = None,
-    view: dict[str, float] | None = None,
+    view: Mapping[str, float] | None = None,
     zones: list[dict[str, Any]] | None = None,
     columns: list[dict[str, Any]] | None = None,
     **settings: Any,
@@ -2670,7 +2671,7 @@ def test_zone_tags_and_column_names_step_off_a_judged_word() -> None:
     word = next(unit for unit in first["units"] if unit["id"] == "u1")["live"]
 
     def size(pt: float) -> float:
-        return pt * 25.4 / 72 / mpu
+        return float(pt * 25.4 / 72 / mpu)
 
     body = size(word["pt"])
     word_box = {
