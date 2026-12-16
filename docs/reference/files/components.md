@@ -857,10 +857,10 @@
     다시 조립한다(`--example --assemble-only`, 작업 폴더가 없으면 촬영부터) — 데이터 자리 밖이 틀과 같은지와 창이
     앱 테마 값(`capa-theme` 의 `"Dark"`·`"Light"`)을 대소문자 없이 따르는지를 `tests/test_page_guide_theme.py` 가 본다.
   - 생성기 `scripts/build_page_guide.py` 가 앱 사본을 띄워 찍고(`page_guide_capture(_web).py` + 페이지 도우미
-    `page_guide_helpers(_web).js` — 여덟 계획 모두 `surface: web` 이라 새 화면 서버를 `_web` 짝으로 찍는다, Playwright 는 저장소 밖) 조립한다(`page_guide_core.py` — 자르기 · 상자 % · 덮어쓰기 ·
-    매개값 · 리뷰 한 줄). `--example` 은 `git archive` 사본 + 검수용 합성 샘플 시드(`scripts/generate_review_sample.py --out <사본>
+    `page_guide_helpers(_web).js` — `_web` 은 새 화면(`surface: web` — 여덟 모두), Playwright 는 저장소 밖) 조립한다(`page_guide_core.py` — 자르기 · 상자 % · 덮어쓰기 ·
+    매개값 · 리뷰 한 줄). `--example` 은 `git archive` 사본 + 합성 샘플 시드(`scripts/generate_review_sample.py --out <사본>
     --no-csv --skip-inspect` — 사본 뿌리에 두 DB, 모듈은 자식 앱 환경이 끈다), `--internal` 은 런북 6-3 사본 트리에서만 돈다(사내판 —
-    쉼). 결과는 늘 저장소 밖(`--dist`)에 쓰고, 예시판은 사람이 정본 자리로 복사해 커밋한다.
+    쉼). 결과는 저장소 밖(`--dist`)에 쓰고, 예시판은 사람이 복사해 커밋한다.
   - 사내 1단계는 쓰기 등급(`writes`)이 사슬에 `db` · `shared` 인 상태를 건너뛰고 예시 그림으로 대신하며, 사본 두 DB 의
     크기 · sha256 이 앞뒤로 같아야 한다. 「앞」은 그 `--work` 의 첫 촬영 앞에 적은 기준 지문(`db_baseline.json`)이고, 같은
     `--work` 로 다시 돌 때도(`--states` 여부와 상관없이) 그것과 견줘 사본이 이미 다르면 앱을 띄우지 않고 멈춘다 — 바뀐 DB 를

@@ -844,7 +844,7 @@ Admin Area 여섯째 탭 「접속 · 작업 기록」 은 개발자에게만 �
 | **따라하기 가이드** | |
 | `build_page_guide.py` | 앱 사본을 띄워 가이드를 찍고 원고 · 덮어쓰기와 한 파일 HTML 로 묶는다(`--example` 합성 예시판 — 시드는 `generate_review_sample.py` · `--internal` 사내판(쉼), 결과는 저장소 밖) |
 | `check_page_guide.py` | 덮어쓰기 · 매개값 · 촬영 결과를 뼈대에 대 보고 리뷰 한 줄을 낸다(`--accepted` 로 검수 마친 판과 견줘 바뀐 자리만 `바뀜 n/N`, `--accept` 로 그 판을 쓴다) |
-| `page_guide_core.py` · `page_guide_capture.py` · `page_guide_helpers.js` | 생성기 부품 — 조립 · 덮어쓰기(순수), Playwright 촬영, 페이지 도우미 |
+| `page_guide_core.py` · `page_guide_capture(_web).py` · `page_guide_helpers(_web).js` | 생성기 부품 — 조립 · 덮어쓰기(순수), 촬영, 페이지 도우미 |
 | **배포·병행 개발** | |
 | `build_deploy_package.py` | 사내 배포 ZIP 을 만들고 금지 파일을 검사한다(미커밋 수정·`origin/main` 과 다른 HEAD·이미 있는 같은 stamp 태그·런북 7장 stamp·자리표·화면 확인 수가 어긋나면 멈춤). `--split <ZIP> [--parts N]` 은 다 만든 ZIP 을 조각으로 나누고 메일 본문 파일 `.mail.txt` 를 곁에 쓴다 |
 | `build_site_index.py` | GitHub Pages 첫 화면(뿌리 `index.html` 자료 목록)을 `site/catalog.json` 으로 쓴다(`--check` 는 다르면 실패) |
