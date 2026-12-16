@@ -185,16 +185,14 @@ describe('규격 겉', () => {
     expect(open).toHaveBeenCalledTimes(1)
   })
 
-  it('둘째 값은 같은 칸에 이어 서고, 곁 자리를 주면 이름 · 값이 한 묶음으로 왼쪽에 선다', () => {
+  it('둘째 값은 같은 칸에 이어 서고, 곁 자리를 주면 이름 · 값(둘째 값까지)이 한 묶음으로 왼쪽에 선다', () => {
     const view = render(<KpiCard item={{ label: '호기 변동', value: <b>개선 2</b> }} more={[{ label: '신규 투자', value: '6', unit: '대' }]} beside={<i>막대</i>} />)
     const card = view.container.firstElementChild as HTMLElement
     expect([...card.children].map((child) => [child.className, child.textContent])).toEqual([
-      ['kit-kpi-figure', '호기 변동개선 2'],
+      ['kit-kpi-figure', '호기 변동개선 2신규 투자6대'],
       ['', '막대'],
-      ['kit-kpi-label', '신규 투자'],
-      ['kit-kpi-value', '6대'],
     ])
-    expect(card.querySelector('.kit-kpi-line')?.textContent).toBe('개선 2')
+    expect([...(card.firstElementChild?.children ?? [])].map((child) => child.className)).toEqual(['kit-kpi-label', 'kit-kpi-line', 'kit-kpi-label', 'kit-kpi-value'])
   })
 
   it('왼쪽 상태색 띠가 없고 판정 색은 네모에만 선다 — 큰 값 · 회색 줄은 글 색', () => {

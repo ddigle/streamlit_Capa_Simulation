@@ -177,6 +177,13 @@ export function KpiCard(props: {
       <Tag className={join(skin.label, props.labelClass)}>{name(item, props.help)}</Tag>
       {shown(item)}
       {notes(item)}
+      {more.map((data) => (
+        <Fragment key={data.label}>
+          <Tag className={skin.label}>{name(data, null)}</Tag>
+          {shown(data)}
+          {notes(data)}
+        </Fragment>
+      ))}
     </>
   )
   return (
@@ -188,13 +195,6 @@ export function KpiCard(props: {
       ) : null}
       {beside ? <div className={skin.figure}>{body}</div> : body}
       {beside}
-      {more.map((data) => (
-        <Fragment key={data.label}>
-          <Tag className={skin.label}>{name(data, null)}</Tag>
-          {shown(data)}
-          {notes(data)}
-        </Fragment>
-      ))}
       {compare.length ? (
         <ul className={look === 'kit' ? 'kit-kpi-compare' : 'capa-metric-compare'} data-key={props.dataKey ? `${props.dataKey}_compare` : undefined}>
           {compare.map((line) => (

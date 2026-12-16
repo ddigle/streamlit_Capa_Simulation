@@ -189,7 +189,7 @@ function SheetDrawing(props: { part: 'labels' | 'months' }) {
     <svg className="kx-sheet" width={props.part === 'labels' ? '100%' : columns.length * 100} height={120} role="img" aria-label={props.part === 'labels' ? '줄 이름 견본' : '월 시트 견본'}>
       {['머리', ...SHEET_ROWS].map((row, y) =>
         columns.map((month, x) => (
-          <text key={`${row}-${month}`} x={x * 100 + 8} y={y * 30 + 20} data-head={y === 0 || undefined}>
+          <text key={`${row}-${month}`} x={props.part === 'labels' ? 8 : x * 100 + 50} y={y * 30 + 18} textAnchor={props.part === 'labels' ? 'start' : 'middle'} data-head={y === 0 || undefined}>
             {y === 0 ? month : props.part === 'labels' ? row : (x * 7 + y * 11) % 40}
           </text>
         )),
@@ -445,7 +445,7 @@ export default function KitDevPage() {
                 Case2
               </>
             }
-            tools={<DownloadMenu label="내려받기" size="sm" align="end" items={[{ label: 'CSV', href: '#csv', file: 'demo.csv' }]} />}
+            tools={<DownloadMenu label="내려받기" size="sm" align="end" quiet items={[{ label: 'CSV', href: '#csv', file: 'demo.csv' }]} />}
           >
             <Bars />
           </FigureFrame>
