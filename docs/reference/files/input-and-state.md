@@ -157,7 +157,7 @@
     끄개를 내린 갈래는 그 시험이 직접 바꾼다. 같은 판정(`custom_source_problem`)을 DB 등록 탭의 저장 단추 잠금 · `AD-04` 와 Admin
     「서버 시작 점검」 의 「CUSTOM 원천 표」 줄(`AD-01`)이 읽는다 — 그 줄 · 제목 판정 · `AD-01` 은 `tests/test_custom_table_setting.py`,
     잠금 · `AD-04` 는 `tests/test_bigdataquery_registration.py` 가 본다.
-  - 본 조회문이 `omitt_yn` 을 `누락여부` · `시뮬레이션 누락여부` 두 칸에 함께 쓰는 것과 늘 빈 글자인 `'' AS 설비대수변화관리` 는 의도라 결함으로 보고 고치지 않는다.
+  - 본 조회문이 `omitt_yn` 을 `누락여부` · `시뮬레이션 누락여부` 두 칸에 함께 쓰는 것은 의도다. `sum_chg_qty` 는 보유대수에 더하는 변화대수다(4장).
   - CUSTOM 원천 끄개(`BDQ_CUSTOM_SOURCE_ENV` = `CAPA_BDQ_CUSTOM_SOURCE`, 2026-11-24 정식판 마감 1번 — 7장)는 값이 `off`(앞뒤 공백 ·
     대소문자 무시)일 때만 끈다(`custom_source_on` — 비었거나 `of` · `false` 같은 다른 값은 켬, 부를 때마다 읽는다 — 메모리 공유 스위치와
     같은 꼴). 끄면 표 이름을 판정하지 않고(`custom_source_problem` 이 None — 변수가 없거나 꼴이 틀려도) 패키지 뒤 CUSTOM 원천 표를 묻지
