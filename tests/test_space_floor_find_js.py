@@ -1,4 +1,4 @@
-# Purpose: 새 화면 층 보기의 「설비 찾기」 칸 — 서는 때 · 고른 뒤 · 접기를 본다.
+# Purpose: 새 화면 층 보기의 「설비 찾기」 칸 — 서는 때 · 고른 뒤 · 시선 끌기 · 접기를 본다.
 
 """새 화면(React 판)은 층 보기 도구 줄에도 FAB 과 같은 「설비 찾기」 칸을 세운다.
 
@@ -7,9 +7,10 @@
   없다.
 - 이 층 도면에 있는 호기는 보내지 않고 그 자리에서 맞추고, 다른 층 호기와 이 층 도면에 없는 호기는
   FAB 처럼 `find` 를 보낸다.
+- 화면을 다 옮긴 뒤 그 호기 테에 시선을 한 번 끈다(「호기 정보」 목록 줄과 같은 테 · 같은 값).
 
 고르기 · 잠금은 `editor.js` 선언을 글자 그대로 떼어 node 로 돌린다(node·bun 이 없으면 건너뛰고
-CI 에서는 실패). 칸 자리 · 확대는 브라우저로 본다.
+CI 에서는 실패). 칸 자리 · 확대 · 움직임은 브라우저로 본다.
 """
 
 from __future__ import annotations
@@ -134,6 +135,17 @@ def test_only_a_react_floor_view_with_find_in_its_data_gets_the_box() -> None:
     assert "const FLOOR_FIND = SAVE_ROW && VIEW && !FAB && data.find !== undefined" in JS
     marks = "for (const node of [findInput.closest('.sle-find'), findList])"
     assert f"{marks} node.classList.toggle('sle-fab-only', !FLOOR_FIND)\n  syncFindLock()" in JS
+
+
+def test_the_found_unit_gets_one_look_after_the_view_has_moved() -> None:
+    """시선 끌기 — 고르기 · 확대 · 창 비키기를 마친 뒤 그 호기 테에 건다(옮기면 테가 걷힌다). 도면에
+    없거나 그 날 숨은 호기는 그 앞에서 끝난다. 「설비 찾기」 칸이 층 보기에도 서는 새 화면만이다."""
+    body = _js_decl("function applyFocus(focus = data.focus) {")
+    assert body.index("if (shift) panBy(") < body.index("if (FLOOR_FIND) attractRing(item)")
+    assert body.index("if (!onCanvas(item)) return") < body.index("attractRing(item)")
+    ring = _js_decl("function attractRing(item) {")
+    assert "overlay.querySelector('.sle-group-box')" in ring and "'.sle-rect'" in ring
+    assert "attractTo([ring.getBoundingClientRect()], 'pick')" in ring
 
 
 def test_the_floor_toolbar_folds_words_before_a_second_line() -> None:

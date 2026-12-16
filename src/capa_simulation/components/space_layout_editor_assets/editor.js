@@ -9913,7 +9913,10 @@ export default function (component) {
   // 상자다. 같은 묶음의 다른 모듈 줄 · 같은 줄을 다시 누르면 걸지 않는다.
   function attractPicked(before, item) {
     const after = [...S.selection]
-    if (!attractPick(before, after, attractKeyOf, () => true, ATTRACT_MOST).length) return
+    if (attractPick(before, after, attractKeyOf, () => true, ATTRACT_MOST).length) attractRing(item)
+  }
+  // 지금 고른 것의 강조 테(묶음 상자 · 낱 호기 상자)로 시선을 한 번 끈다 — 「설비 찾기」 는 같은 호기를 다시 골라도 부른다(`applyFocus`).
+  function attractRing(item) {
     const ring = overlay.querySelector('.sle-group-box') || S.groups.get(item.id)?.querySelector('.sle-rect')
     if (ring) attractTo([ring.getBoundingClientRect()], 'pick')
   }
@@ -11470,7 +11473,8 @@ export default function (component) {
   // 숨은 호기(겹친 반입 예정 — 파이썬은 겹침을 모른다)는 「호기 정보」 목록 줄 찾아가기(`goToUnit`)처럼 고르지도 맞추지도 않고, 그린
   // 뒤에 `focusHidden`({epoch, id, token, covered})을 한 번 보내 파이썬이 알림창으로 까닭을 말한다. 편집의 미배치 칸 호기는 고르기만
   // 한다(칩이 고른 표지). 고른 호기를 서버로 보내지 않는다 — 필요 단축 칸은 같은 콜백이 파이썬에서 쥐었다(`notePick` 규칙 그대로).
-  // 층 보기의 칸(`FLOOR_FIND`)에서 이 층 호기를 고르면 받은 신호 대신 그 호기를 넘겨 부른다(`focus` — 고를 때마다 새 토큰).
+  // React 판 층 보기(`FLOOR_FIND`)는 화면을 다 옮긴 뒤 그 호기 테에 시선을 한 번 끈다(`attractRing` — 설계 규칙 UI-NAV-02). 그 층 보기의
+  // 칸에서 이 층 호기를 고르면 받은 신호 대신 그 호기를 넘겨 부른다(`focus` — 고를 때마다 새 토큰).
   // <search-focus>
   function focusPlan(focus, seen, known, hidden) {
     if (!focus || typeof focus !== 'object') return null
@@ -11507,6 +11511,7 @@ export default function (component) {
       ? clearOfSheet(stage.getBoundingClientRect(), sheetBox.getBoundingClientRect(), rect)
       : null
     if (shift) panBy(shift.dx * unitsPerPx(), shift.dy * unitsPerPx())
+    if (FLOOR_FIND) attractRing(item)
   }
 
   // ---------------------------------------------------------------- 크기 바뀜
