@@ -427,7 +427,7 @@ function paintPane(u) {
   if (!r) return;
   const early = opening(), done = !!r.done && !early, hot = canAgain(), me = hot && r.again.did[r.me], other = hot && r.again.did[1 - r.me];
   // 끝난 판이 아직 펼쳐지는 중이면 앞 글을 그대로 둔다
-  if (!r.done || done) setText(u.chip, GAMES[r.g] + ' · ' + (done ? winText(r.done.win, r.me) : myTurn() ? '내 차례' : '상대 차례')); u.chip.classList.toggle('on', myTurn() || (other && !me));
+  if (!r.done || done) { const [g, how] = u.chip.children; setText(g, GAMES[r.g] + ' · '); setText(how, done ? winText(r.done.win, r.me) : myTurn() ? '내 차례' : '상대 차례'); } u.chip.classList.toggle('on', myTurn() || (other && !me));
   if (!open) return;
   const stone = (seat) => (r.g !== 'om' ? '' : r.st.bk === seat ? '흑 ' : '백 ');
   u.pane.classList.toggle('om', r.g === 'om'); setText(u.name, GAMES[r.g]); setText(u.meName, stone(r.me) + '나'); setText(u.youName, stone(1 - r.me) + rivalName()); setText(u.score, scoreText(r)); setText(u.out, r.done ? '닫기' : '나가기');
