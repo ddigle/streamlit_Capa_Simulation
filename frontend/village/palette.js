@@ -457,3 +457,24 @@ export const PET = Object.freeze({
   white: '#f1eef6', ink: '#0d0b10', shine: '#6d5f62', nose: '#d9788a', blush: '#c9808a',
 });
 for (const steps of Object.values(PET)) Object.freeze(steps);
+
+// 가축 · 우리 집 · 먹이통 · 생산품 — 위의 털(FUR)과 재료에 없는 것만. 앞의 아홉은 RAMP 와 같은 꼴(다섯 단, 0 이 가장 어둡다)이고 뒤는 낱색이다. art/animals.js 만 쓴다.
+// spot 젖소 얼룩 · horn 뿔 · shorn 털 깎은 몸 · moss 닭장 지붕 · clay 외양간 지붕 · hay 건초 · egg 달걀 · milk 우유 · ribbon 양털 끈 / eye 젖소 눈알 · 닭 눈에 비친 빛 · hoof 먼 발굽 · 가까운 발굽 ·
+// hole 닭장 문 · 외양간 다락 · 닭장 창의 속 / pane 창유리 · label 우유병 띠의 빛
+export const HERD = Object.freeze({
+  spot: [RAMP.iron[0], '#26242c', '#37343f', '#524f5c', '#767383'],
+  horn: ['#8f7b58', '#bda67c', '#dfcda6', '#f3e8cc', FUR.cream[4]],
+  shorn: ['#a08069', '#d3b59b', '#efd8c3', '#fbebdd', '#fffaf3'],
+  moss: ['#2f4a2c', '#47703c', '#5f9150', '#83b46c', '#b5d99a'],
+  clay: ['#6a2c1c', '#97452c', '#c0623f', '#dc8a5f', '#f5b98f'],
+  hay: ['#9a7420', '#c79a34', '#e8c25a', '#f7dc8a', '#fff2c0'],
+  egg: ['#b98a68', '#dcb491', '#f2d6ba', '#fcebda', PAL.white],
+  milk: ['#93a9ba', '#c3d4df', '#e8f0f4', '#f8fcfd', PAL.white],
+  ribbon: ['#7a2438', '#a83a50', '#cf5a6c', '#e98b95', '#ffcdd0'],
+  eye: ['#0d0b10', '#c3bccf'],
+  hoof: ['#4a2f26', '#5e3b2f'],
+  hole: ['#241510', '#3a2418', '#3a2a20'],
+  pane: ['#b4cbd8'],
+  label: ['#d2e5fb'],
+});
+for (const steps of Object.values(HERD)) Object.freeze(steps);
