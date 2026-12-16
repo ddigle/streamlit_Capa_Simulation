@@ -157,8 +157,8 @@ def test_the_found_unit_gets_one_look_after_the_view_has_moved() -> None:
 
 def test_the_floor_toolbar_folds_words_before_a_second_line() -> None:
     """칸 하나가 늘어도 한 줄이 먼저다 — 「레이아웃 인쇄」 다음에 「단축키」 · 「화면 고정」 을
-    아이콘만으로, 그다음 칸을 줄이고, 그래도 넘치면 둘째 줄이다. 고른 호기 글은 칸에 밀려 사라지지
-    않게 최소 폭을 지킨다."""
+    아이콘만으로, 그다음 칸을 줄이고, 그래도 넘치면 둘째 줄이다. 고른 호기 글은 칸을 줄이기 전까지
+    최소 폭(설비명 몫)을 지키고, 그 뒤로는 남는 몫이라 말줄임될 수 있다."""
     steps = "['is-vfit1', 'is-hfit1', 'is-hfit2', 'is-fit6']"
     assert f"  const FIND_FIT_STEPS = {steps}\n" in JS
     fit = between("  function fitToolbar() {", "\n  }\n")

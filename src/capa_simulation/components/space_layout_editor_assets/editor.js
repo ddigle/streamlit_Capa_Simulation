@@ -11127,8 +11127,8 @@ export default function (component) {
   // 넓어진다 — 켜기 · 제목 · 찾기 · 확대 묶음이 첫 줄 하나에 남는다(세 줄로 접히지 않게). 켜기가 비치지 않으면 FAB 보기 차례 그대로다.
   const LEAD_FIT_STEPS = ['is-fit1', 'is-hfit1', 'is-fit2', 'is-fit3', 'is-hfit2', 'is-fit6']
   // 「설비 찾기」 칸이 선 층 보기(`has-floor-find`) — 「레이아웃 인쇄」 ① 다음에 위 두 걸음(`is-hfit1` · `is-hfit2`)을 더 접고 나서 ⑥.
-  // 고른 호기 한 줄(`sle-pick`)은 120px(설비명 몫)을 지키고, `is-hfit2` 부터는 칸을 120 으로 줄인 나머지를 쓴다 — 찾은 호기 이름이 칸에
-  // 밀려 사라지지 않게.
+  // 고른 호기 한 줄(`sle-pick`)은 `is-hfit2` 앞까지 120px(설비명 몫)을 지킨다. `is-hfit2` 부터는 칸을 120 으로 줄인 나머지뿐이라 더 좁은
+  // 창에서는 이름도 말줄임된다 — 온 글은 그 줄의 풍선이고, 찾은 호기는 도면의 고른 테가 짚는다.
   const FIND_FIT_STEPS = ['is-vfit1', 'is-hfit1', 'is-hfit2', 'is-fit6']
   function fitToolbar() {
     toolbar.classList.remove(...FIT_STEPS, ...EDIT_FIT_STEPS, ...VIEW_FIT_STEPS)
