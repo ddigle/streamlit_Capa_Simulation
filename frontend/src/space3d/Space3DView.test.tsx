@@ -37,6 +37,7 @@ import Space3DView, { DAY_COMMIT_MS, forgetSpace3DPoses, MINIMAP_NARROW_PX, pose
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { Space3DUnavailable, type FloorScene, type OrbitGoal, type OrbitPose, type Pose, type ScreenPoint, type UnitBox, type ViewMode } from './types.ts'
 import { findUnits, unitName } from './unitFind.ts'
+import { plateOnScreen } from './walkView.ts'
 
 type FakeViewer = {
   canvas: HTMLCanvasElement
@@ -2725,6 +2726,26 @@ describe('3D 화면 읽기 · 누름', () => {
     fireEvent.keyDown(box(), { code: 'KeyM', key: 'm' })
     expect(watched.has(panel)).toBe(false)
   })
+
+  it('걷기에서는 데이터 창이 보고 있는 설비의 이름판 옆에 서고, 둘러보기에서는 설비 위 그대로다', async () => {
+    const sized = (name: string, panelPx: number, stagePx: number) => function (this: HTMLElement) {
+      return this.classList.contains('capa-space3d-panel') ? panelPx : name.startsWith('client') && this.classList.contains('capa-space3d-stage') ? stagePx : 0
+    }
+    for (const [name, panelPx, stagePx] of [['offsetWidth', 220, 0], ['offsetHeight', 180, 0], ['clientWidth', 0, 1300], ['clientHeight', 0, 780]] as const) vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(sized(name, panelPx, stagePx))
+    const { view, box, send } = mount()
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    const at = () => Number(/translate\((-?\d+)px/.exec(view.getByTestId('capa-space3d-panel').style.transform)?.[1])
+    const pose = seeing(UNIT_A)
+    const plate = plateOnScreen(unitOf(SCENE_1F, UNIT_A), pose, { w: 1300, h: 780 })
+    if (!plate) throw new Error('이름판이 보이지 않는다')
+    hold.point = { x: 650, y: plate.y + 20, visible: true }
+    send({ act: 'pose', ...pose })
+    expect(plate.x < 650 && plate.x + plate.w > 650).toBe(true)
+    expect(at()).toBe(Math.round(plate.x + plate.w + PANEL_EDGE_PX))
+    send({ act: 'mode', mode: 'orbit' })
+    send({ act: 'pick', id: UNIT_A })
+    expect(at()).toBe(650 - 110)
+  })
 })
 
 describe('3D 보기 도우미', () => {
@@ -2780,6 +2801,26 @@ describe('3D 보기 도우미', () => {
     // 두 상자가 함께 서면 하나를 비키다 다른 하나 밑으로 들지 않는다 — 둘 다 안 겹치는 자리 가운데 덜 옮기는 쪽.
     expect(panelPlace({ x: 420, y: 600, visible: true }, panel, box, { top: 70, corner, foot: { w: 426, h: 122 } })).toEqual({ x: 320, y: 378, edge: true })
     expect(panelPlace({ x: 500, y: 600, visible: true }, panel, box, { top: 70, corner, foot: { w: 426, h: 100 } })).toEqual({ x: 380, y: 400, edge: true })
+  })
+
+  it('데이터 창 자리 — 이름판과 겹치면 같은 높이로 그 오른쪽, 왼쪽이 훨씬 가까울 때만 왼쪽이고, 옆에 설 폭이 없으면 그대로다', () => {
+    const panel = { w: 200, h: 100 }
+    const box = { w: 800, h: 600 }
+    const keep = { x: 320, y: 150, w: 160, h: 40 }
+    // 정면 — 창이 가운데에서 이름판 위쪽을 덮는다.
+    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70 })).toEqual({ x: 300, y: 70, edge: true })
+    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep })).toEqual({ x: 480 + PANEL_EDGE_PX, y: 70, edge: true })
+    // 오른쪽이 조금 멀어도 오른쪽이고(좌우로 건너뛰지 않음), 많이 멀면 왼쪽이다.
+    expect(panelPlace({ x: 390, y: 170, visible: true }, panel, box, { top: 70, keep }).x).toBe(480 + PANEL_EDGE_PX)
+    expect(panelPlace({ x: 370, y: 170, visible: true }, panel, box, { top: 70, keep }).x).toBe(320 - PANEL_EDGE_PX - 200)
+    // 겹치지 않으면(위 · 옆) 그대로다.
+    expect(panelPlace({ x: 400, y: 250, visible: true }, panel, box, { top: 70, keep: { ...keep, y: 250 } })).toEqual({ x: 300, y: 138, edge: false })
+    expect(panelPlace({ x: 600, y: 170, visible: true }, panel, box, { top: 70, keep })).toEqual({ x: 500, y: 70, edge: true })
+    // 오른쪽이 칸 밖 · 작은 지도에 걸리면 왼쪽, 두 쪽 다 안 되면 그대로다.
+    expect(panelPlace({ x: 640, y: 170, visible: true }, panel, box, { top: 70, keep: { ...keep, x: 560 } }).x).toBe(560 - PANEL_EDGE_PX - 200)
+    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep, corner: { w: 250, h: 460 } }).x).toBe(320 - PANEL_EDGE_PX - 200)
+    expect(panelPlace({ x: 178, y: 170, visible: true }, panel, { w: 356, h: 600 }, { top: 70, keep: { ...keep, x: 98 } })).toEqual({ x: 78, y: 70, edge: true })
+    expect(panelPlace({ x: 400, y: 170, visible: true }, panel, box, { top: 70, keep: null }).x).toBe(300)
   })
 
   it('데이터 창 자리 — 칸 폭 640 ~ 1300 어디서나 작은 지도 · 발치 두 상자와 겹치지 않는다', () => {

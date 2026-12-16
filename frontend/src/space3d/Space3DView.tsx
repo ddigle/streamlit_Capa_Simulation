@@ -12,7 +12,7 @@
 // 조준 점은 걷는다. 큰 지도를 눌러 닫거나 순회 띠 「끝내기」 를 누른 뒤 곧바로 온 누름(두 번 누름의 둘째)은 밑에 있던 그림 · 작은 지도를 고르지도 마우스를 잡지도 않는다.
 // 둘러보기에서는 왼쪽 끌기가 돌리기, 오른쪽 · Shift 끌기가 보는 곳 옮기기이고, 발치 「전체 보기」 · 0 이 처음 맞춤으로 되돌린다(fitView). 옮겨 가기는 그리는
 // 쪽이 셈하고 이 칸의 프레임 고리가 회차마다 잇는다. 조작(머리 조각 · 지도 · 발치)은 데이터 창 위에 그리고, 데이터 창은 머리 조각 아래 · 작은 지도 · 발치
-// 밖에 서며 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 둘러보기로 데려온 설비는 데이터 창이 그 위에 다 들지 못하는 낮은 · 좁은 칸이면 모자란 만큼 그림을
+// 밖에 서며 머리 조각과 발치 사이 높이를 넘지 않는다(넘치면 창 안에서 굴림). 걷기에서는 보고 있는 설비의 이름판 옆으로 비켜 선다(옆에 설 폭이 없으면 그대로). 둘러보기로 데려온 설비는 데이터 창이 그 위에 다 들지 못하는 낮은 · 좁은 칸이면 모자란 만큼 그림을
 // 내려 창 밑에 보이게 한다(보는 곳은 그 설비 그대로 — lowerOrbit).
 // 발치는 마우스 누름을 초점으로 쥐지 않고 칸에 넘긴다(잠긴 단추 · 값 칸이 쥐면 걷기 키가 말없이 멎음 — 손가락 · 날짜 칸은 그대로).
 // 순회 — 「설비 찾기」 로 거른 목록을 차례로 삼아 발치 띠(앞 · 다음 · 끝내기) · N · P · 큰 지도의 번호 설비 누름으로 하나씩 간다(tour.ts 셈).
@@ -71,6 +71,7 @@ import {
   type ViewMode,
 } from './types.ts'
 import { unitName } from './unitFind.ts'
+import { plateOnScreen } from './walkView.ts'
 import './space3d.css'
 
 /** 탐침 · 시험이 바깥 칸에 보내는 명령 사건 이름. */
@@ -343,6 +344,9 @@ export default function Space3DView(props: Space3DViewProps) {
       broughtRef.current = null
       viewer?.lowerOrbit(id, panelClear(panel.offsetHeight, pane, reserve))
     }
+    // 걷기에서는 보고 있는 설비의 이름판도 덮지 않는다.
+    const seen = modeRef.current === 'walk' ? sceneRef.current.units.find((item) => item.id === id) : undefined
+    if (seen) reserve.keep = plateOnScreen(seen, poseRef.current, pane)
     const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, pane, reserve)
     panel.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
     panel.dataset['edge'] = place.edge ? '1' : ''
