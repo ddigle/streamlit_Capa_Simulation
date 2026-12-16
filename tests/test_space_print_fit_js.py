@@ -2564,7 +2564,7 @@ def test_a_name_picked_again_for_its_word_stays_inside_the_ring() -> None:
     줄보다 넓은 한 줄이 좁은 상자의 반출/이설 예정 테(2.5px ≈ 0.66mm · 들여다볼 테와 겹치면 3.25px ≈
     0.86mm)에 올라타지 않고 테 없는 같은 상자보다 글자가 작게 선다. 줄인 한 줄 아래 판정 글이 못
     서면(이름 글자 0.9 배가 5pt 아래) 처음 두 줄 그대로이고 판정 글은 없다(이름이 먼저다)."""
-    live = {
+    live: dict[str, dict[str, Any]] = {
         "u1": {"text": "고장", "rim": 0.66},
         "u2": {"text": "−11%", "rim": 0.86},
         "u3": {"text": "PM", "rim": 0.66},
@@ -2629,7 +2629,7 @@ def test_a_judged_word_follows_the_name_under_a_badge_and_at_a_cut_edge() -> Non
     ]
     units = [{"group": None, "flag": False, "offline": False, **unit} for unit in units]
     live = {key: {"text": "고장", "rim": 0} for key in ("u1", "u2", "u3")}
-    view = {"x": 0, "top": 0, "w": 60, "h": 40}
+    view: dict[str, float] = {"x": 0, "top": 0, "w": 60, "h": 40}
     plain = _judged_plan(None, units=units, view=view, scope="pick")
     plan = _judged_plan(live, units=units, view=view, scope="pick")
     before = {unit["id"]: unit for unit in plain["units"]}
@@ -2666,7 +2666,7 @@ def test_zone_tags_and_column_names_step_off_a_judged_word() -> None:
     units = [{"group": None, "flag": False, "offline": False, **unit} for unit in units]
     live = {"u1": {"text": "고장", "rim": 0}}
     first = _judged_plan(live, units=units)
-    mpu = first["mpu"]
+    mpu = float(first["mpu"])
     word = next(unit for unit in first["units"] if unit["id"] == "u1")["live"]
 
     def size(pt: float) -> float:
