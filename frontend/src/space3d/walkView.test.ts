@@ -1,4 +1,4 @@
-// Purpose: 시험 — 걷기 화면 셈(walkView.ts): 이름판이 비친 상자가 실제 걷기 카메라의 투영과 같은가 · 둘 이상이면 칸에 다 든 면 · 크게 비친 면 차례 · 등 뒤와 이름판 없는 면은 null · 이름판과 표지 판을 아우른 상자와, 다가서는 동안 데이터 창이 그 글을 비켜 서는가.
+// Purpose: 시험 — 걷기 화면 셈(walkView.ts): 이름판이 비친 상자가 실제 걷기 카메라의 투영과 같은가 · 둘 이상이면 칸에 다 든 면 · 크게 비친 면 차례 · 등 뒤와 이름판 없는 면은 null · 이름판과 표지 판을 아우른 상자와, 바로 · 비스듬히 다가서는 동안 데이터 창이 그 글을 비켜 선 자리를 지키는가.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { panelPlace, type PanelSide } from './DataPanel.tsx'
@@ -97,6 +97,32 @@ describe('걷기 화면 — 옆면의 글(이름판 · 표지 판)이 비친 상
         stood.push(at.x)
       }
       expect(Math.max(...stood.slice(1).map((x, i) => Math.abs(x - (stood[i] ?? x))))).toBeLessThan(60)
+    }
+  })
+
+  it('비켜 선 자리에서 비스듬히 다가가는 동안 데이터 창은 많아야 한 번 다른 옆으로 옮기고, 설비 위로 되돌아가지 않는다', () => {
+    const panel = { w: 190, h: 151 }
+    const camera = new THREE.PerspectiveCamera()
+    for (const size of [{ w: 1302, h: 678 }, { w: 982, h: 498 }]) {
+      for (const way of [1, -1]) {
+        let [side, at]: [PanelSide | undefined, number | undefined] = [undefined, undefined]
+        const stood: number[] = []
+        const yaw = -Math.PI / 2 - way * 0.99
+        for (let walked = 0; walked <= 1.7; walked += 0.05) {
+          const pose: Pose = { x: 13 + way * 1.75 + Math.cos(yaw) * walked, y: 15.15 + Math.sin(yaw) * walked, yaw, pitch: 0 }
+          camera.fov = walkFov(size.w / size.h)
+          camera.aspect = size.w / size.h
+          placeWalkCamera(camera, pose)
+          camera.updateProjectionMatrix()
+          const top = new THREE.Vector3(13, UNIT.height, 12).project(camera)
+          const point = { x: ((top.x + 1) / 2) * size.w, y: ((1 - top.y) / 2) * size.h, visible: true }
+          const place = panelPlace(point, panel, size, { top: 58, keep: wordsOnScreen(told, pose, size), side, at })
+          expect(place.side, `${size.w} ${way} ${walked.toFixed(2)}`).toBeDefined()
+          ;[side, at] = [place.side, place.x]
+          stood.push(place.x)
+        }
+        expect(stood.slice(1).filter((x, i) => Math.abs(x - (stood[i] ?? x)) > 120), `${size.w} ${way}`).toHaveLength(1)
+      }
     }
   })
 })

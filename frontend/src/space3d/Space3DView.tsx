@@ -218,8 +218,8 @@ export default function Space3DView(props: Space3DViewProps) {
   const shownRef = useRef<string | null>(null)
   // 그리는 쪽에 마지막으로 건 강조(undefined = 아직 걸지 않음 — 장면 · 그리는 쪽이 새로 서면 다시 건다).
   const highlightRef = useRef<string | null | undefined>(undefined)
-  // 데이터 창이 그 설비의 이름판 · 표지 판을 비켜 선 옆 — 같은 설비를 보는 동안 지킨다.
-  const asideRef = useRef<{ id: string; side: PanelSide | undefined }>({ id: '', side: undefined })
+  // 데이터 창이 그 설비의 이름판 · 표지 판을 비켜 선 옆과 그 왼쪽 끝(px) — 같은 설비를 보는 동안 지킨다. 왼쪽 끝은 창이 떠 있는 동안만이다.
+  const asideRef = useRef<{ id: string; side: PanelSide | undefined; at: number | undefined }>({ id: '', side: undefined, at: undefined })
   const keysRef = useRef(new Set<string>())
   const lookRef = useRef({ dx: 0, dy: 0 })
   const insideRef = useRef<string | null>(null)
@@ -319,7 +319,10 @@ export default function Space3DView(props: Space3DViewProps) {
     const stage = stageRef.current
     const viewer = viewerRef.current
     const id = shownRef.current
-    if (!panel || !stage || !id) return
+    if (!panel || !stage || !id) {
+      asideRef.current.at = undefined
+      return
+    }
     const point = viewer?.project(id) ?? null
     if (!point) {
       panel.style.visibility = 'hidden'
@@ -348,10 +351,12 @@ export default function Space3DView(props: Space3DViewProps) {
     }
     // 걷기에서는 보고 있는 설비의 이름판 · 표지 판도 덮지 않는다.
     const seen = modeRef.current === 'walk' ? sceneRef.current.units.find((item) => item.id === id) : undefined
-    if (seen) reserve.keep = wordsOnScreen(seen, poseRef.current, pane)
-    if (asideRef.current.id === id) reserve.side = asideRef.current.side
+    if (seen) {
+      reserve.keep = wordsOnScreen(seen, poseRef.current, pane)
+      if (asideRef.current.id === id) Object.assign(reserve, { side: asideRef.current.side, at: asideRef.current.at })
+    }
     const place = panelPlace(point, { w: panel.offsetWidth, h: panel.offsetHeight }, pane, reserve)
-    asideRef.current = { id, side: place.side }
+    asideRef.current = { id, side: place.side, at: place.x }
     panel.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
     panel.dataset['edge'] = place.edge ? '1' : ''
   }, [])

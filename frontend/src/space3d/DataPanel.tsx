@@ -23,8 +23,8 @@ export function distanceText(meters: number): string {
   return SPACE3D_TEXT.distance(value)
 }
 
-/** 카드가 비켜 설 자리 — 칸 위 띠(머리 조각 아래 끝 + 틈, px)와 오른쪽 아래 상자(작은 지도) · 왼쪽 아래 상자(발치 조작)의 폭 · 높이(틈 포함, px), 덮지 않을 상자(보고 있는 설비의 이름판 · 표지 판 — 칸 왼쪽 위 기준 px)와 같은 설비에서 지금 서 있는 옆(side). */
-export type PanelReserve = { top?: number; corner?: { w: number; h: number } | null; foot?: { w: number; h: number } | null; keep?: Rect | null; side?: PanelSide | undefined }
+/** 카드가 비켜 설 자리 — 칸 위 띠(머리 조각 아래 끝 + 틈, px)와 오른쪽 아래 상자(작은 지도) · 왼쪽 아래 상자(발치 조작)의 폭 · 높이(틈 포함, px), 덮지 않을 상자(보고 있는 설비의 이름판 · 표지 판 — 칸 왼쪽 위 기준 px)와 같은 설비에서 지금 서 있는 옆(side) · 그 왼쪽 끝(at, px). */
+export type PanelReserve = { top?: number; corner?: { w: number; h: number } | null; foot?: { w: number; h: number } | null; keep?: Rect | null; side?: PanelSide | undefined; at?: number | undefined }
 /** 이름판 · 표지 판을 비켜 선 옆. */
 export type PanelSide = 'right' | 'left'
 /** 처음 비켜 설 때는 오른쪽이고, 왼쪽이 이만큼(px) 넘게 덜 옮길 때만 왼쪽이다 — 정면에서는 두 쪽이 엇비슷해 설비마다 서는 옆이 갈린다. */
@@ -39,8 +39,9 @@ function finiteOr(value: number, fallback: number): number {
  * 비켜 설 자리(reserve)가 있으면 카드를 그 밖에 둔다 — 위 띠는 띠 아래에 카드가 들어갈 만큼 칸이 높을 때만, 아래 두 상자는 겹칠 때 위 · 안쪽 옆
  * 자리 가운데 두 상자 모두와 겹치지 않고 가장 덜 옮기는 곳으로(그런 자리가 없으면 그대로 — 조작이 카드 위에 그려진다). 덮지 않을 상자(keep)와 겹치면 같은 높이로 그
  * 오른쪽(왼쪽이 훨씬 가까우면 왼쪽) 옆에 서고, 칸 · 두 상자에 걸려 옆에 설 수 없으면 그대로다. 한번 비켜 선 옆(side)은 설 수 있는 동안 바꾸지 않는다 —
- * 둘러볼 때 카드가 좌우로 건너뛰지 않게. 비켜 선 뒤 설비에 바싹 다가서 두 옆 모두 좁아지면 가운데로 돌아가지 않고 선 옆의 칸 끝에 붙는다. `edge` 는
- * 당겨 붙였는가, `side` 는 이번에 비켜 선 옆.
+ * 둘러볼 때 카드가 좌우로 건너뛰지 않게. 비켜 선 뒤 설비에 바싹 다가서 두 옆 모두 좁아지면 가운데로 돌아가지 않고 선 옆의 칸 끝에 붙는다. 선 자리(at)를 주면
+ * 글에서 벗어나도 설비 위로 돌아가지 않고 거기 머문다 — 비스듬히 다가설 때 글이 지나간 쪽으로 다시 건너뛰지 않게. `edge` 는 당겨 붙였는가, `side` 는 이번에
+ * 비켜 선 옆.
  */
 export function panelPlace(
   point: ScreenPoint,
@@ -77,9 +78,10 @@ export function panelPlace(
   }
   const { keep } = reserve
   let side: PanelSide | undefined
+  const over = (cx: number, gap: number) => Boolean(keep && cx < keep.x + keep.w + gap && cx + panel.w + gap > keep.x && y < keep.y + keep.h + gap && y + panel.h + gap > keep.y)
+  const held = reserve.side && Number.isFinite(reserve.at) ? Math.min(maxX, Math.max(PANEL_EDGE_PX, reserve.at ?? 0)) : null
   // 비켜 선 뒤에는 틈만큼 더 벗어나야 제자리로 돌아간다(경계에서 오가지 않게).
-  const slack = reserve.side ? PANEL_EDGE_PX : 0
-  if (keep && x < keep.x + keep.w + slack && x + panel.w + slack > keep.x && y < keep.y + keep.h + slack && y + panel.h + slack > keep.y) {
+  if (keep && (over(x, reserve.side ? PANEL_EDGE_PX : 0) || (held !== null && over(held, 0)))) {
     const from = x
     const [right, left] = [keep.x + keep.w + PANEL_EDGE_PX, keep.x - PANEL_EDGE_PX - panel.w]
     const fits = (at: number) => at >= PANEL_EDGE_PX && at <= maxX && !hits(at, y)
@@ -88,7 +90,7 @@ export function panelPlace(
     const end = reserve.side === 'left' ? PANEL_EDGE_PX : maxX
     if (side) x = side === 'left' ? left : right
     else if (reserve.side && fits(end)) [x, side] = [end, reserve.side]
-  }
+  } else if (held !== null && !hits(held, y)) [x, side] = [held, reserve.side]
   return { x, y, edge: !point.visible || x !== wantX || y !== wantY, side }
 }
 

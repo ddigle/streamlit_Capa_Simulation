@@ -2747,6 +2747,15 @@ describe('3D 화면 읽기 · 누름', () => {
     hold.point = { x: 600, y: plate.y + 20, visible: true }
     send({ act: 'pose', ...pose })
     expect(at()).toBe(right)
+    // 설비 윗면 자리가 글 밖으로 벗어나도 그 자리에 머물고, 눈을 돌려 창이 걷혔다 다시 서면 설비 위에서 시작한다.
+    expect(plate.x).toBeGreaterThan(20 + 220 + PANEL_EDGE_PX)
+    hold.point = { x: 130, y: plate.y + 20, visible: true }
+    send({ act: 'pose', ...pose })
+    expect(at()).toBe(right)
+    send({ act: 'pose', ...pose, yaw: pose.yaw + Math.PI })
+    expect(view.queryByTestId('capa-space3d-panel')).toBeNull()
+    send({ act: 'pose', ...pose })
+    expect(at()).toBe(20)
     hold.point = { x: 650, y: plate.y + 20, visible: true }
     send({ act: 'mode', mode: 'orbit' })
     send({ act: 'pick', id: UNIT_A })
@@ -2877,6 +2886,26 @@ describe('3D 보기 도우미', () => {
     expect(at({ side: 'left', foot: { w: 250, h: 460 } })).toEqual({ x: 300, y: 70, edge: true })
   })
 
+  it('데이터 창 자리 — 비켜 선 뒤에는 글에서 벗어나거나 글이 칸을 나가도 선 자리에 머문다', () => {
+    const panel = { w: 200, h: 100 }
+    const box = { w: 800, h: 600 }
+    const keep = { x: 320, y: 150, w: 160, h: 40 }
+    const at = (x: number, more: PanelReserve = {}) => panelPlace({ x, y: 170, visible: true }, panel, box, { top: 70, keep, ...more })
+    // 설비 윗면 자리가 왼쪽으로 지나가 글과 겹치지 않는다 — 선 자리를 모르면 그리로 돌아가고, 알면 머문다.
+    expect(at(150, { side: 'right' })).toEqual({ x: 50, y: 70, edge: true })
+    expect(at(150, { side: 'right', at: 500 })).toEqual({ x: 500, y: 70, edge: true, side: 'right' })
+    expect(at(150, { side: 'right', at: 500, keep: null })).toEqual({ x: 500, y: 70, edge: true, side: 'right' })
+    expect(at(700, { side: 'left', at: 60 })).toMatchObject({ x: 60, side: 'left' })
+    // 글과 겹치면 전처럼 글을 따라 옆에 선다 — 선 자리 쪽으로 글이 온 때도 그렇다.
+    expect(at(400, { side: 'right', at: 560 })).toMatchObject({ x: 480 + PANEL_EDGE_PX, side: 'right' })
+    expect(at(150, { side: 'right', at: 470 })).toMatchObject({ x: 480 + PANEL_EDGE_PX, side: 'right' })
+    // 칸이 좁아지면 칸 안으로 당기고, 작은 지도 밑이거나 비켜 선 적이 없거나 수가 아니면 머물지 않는다.
+    expect(at(150, { side: 'right', at: 900 })).toMatchObject({ x: 800 - 200 - PANEL_EDGE_PX, side: 'right' })
+    expect(at(150, { side: 'right', at: 500, corner: { w: 250, h: 460 } })).toEqual({ x: 50, y: 70, edge: true })
+    expect(at(150, { at: 500 })).toEqual({ x: 50, y: 70, edge: true })
+    expect(at(150, { side: 'right', at: Number.NaN })).toEqual({ x: 50, y: 70, edge: true })
+  })
+
   it('데이터 창 자리 — 칸 폭 640 ~ 1300 어디서나 작은 지도 · 발치 두 상자와 겹치지 않는다', () => {
     const corner = { w: 218, h: 151 }
     const bad: string[] = []
@@ -2886,9 +2915,9 @@ describe('3D 보기 도우미', () => {
           const box = { w, h: 578 }
           for (let px = 0; px <= w; px += 30) {
             for (let py = 100; py <= 578; py += 30) {
-              // 이름판을 비켜 서거나 칸 끝에 붙어도 그렇다(칸을 거의 채운 이름판).
+              // 이름판을 비켜 서거나 칸 끝에 붙거나(칸을 거의 채운 이름판) 선 자리에 머물러도 그렇다.
               const keep = { x: px - w * 0.35, y: py - 40, w: w * 0.7, h: 300 }
-              for (const aside of [{}, { keep }, { keep, side: 'right' }, { keep, side: 'left' }] as const) {
+              for (const aside of [{}, { keep }, { keep, side: 'right' }, { keep, side: 'left' }, { side: 'right', at: w * 0.8 }, { side: 'left', at: 60 }] as const) {
                 const at = panelPlace({ x: px, y: py, visible: true }, panel, box, { top: 62, corner, foot, ...aside })
                 const low = at.y + panel.h
                 if ((at.x + panel.w > w - corner.w && low > box.h - corner.h) || (at.x < foot.w && low > box.h - foot.h) || at.y < 62) bad.push(`${w} ${px},${py} ${JSON.stringify(aside)} → ${at.x},${at.y}`)
