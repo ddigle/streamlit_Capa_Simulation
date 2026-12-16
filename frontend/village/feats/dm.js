@@ -10,7 +10,7 @@ import { MARK_MS, BLOCK_MAX, newBook, talkOf, talkBy, talkWith, readTalk, unread
 // 글 · 대화는 이 물건에만 있다 — 저장하지 않고 콘솔에도 적지 않는다(화면을 닫으면 사라진다). known: 막은 사람 열쇠(by) → 목록에 적힌 아이디 ·
 // told: 이 허브에 맞춘 막은 목록 · 받지 않기 · ui: 화면이 서면 쥐는 자리(없으면 아무것도 그리지 않는다) · eat: 쓰던 대화 쪽이 저절로 사라진 뒤 첫 Enter 를 먹는 때의 끝 ·
 // nearPaint: 놀이 판 아래 대화를 다시 그리는 함수(feats/play.js 가 건다)
-const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0, eat: 0, nearPaint: null };
+const DM = { book: newBook(), desk: newDesk(), known: new Map(), told: { blk: [], off: null }, ui: null, shown: 0, eat: 0, nearPaint: null, from: null };
 const EAT_MS = 3000;
 const OFFLINE = '연결이 끊겨 말을 보내지 못했어요 — 다시 이어지면 말해요';
 const now = () => performance.now();
@@ -102,7 +102,10 @@ function heard(it) {
   const from = it.from && typeof it.from === 'object' ? it.from : {}, name = cleanText(from.name, NAME_MAX).trim(), m = cleanText(it.m, SAY_MAX).trim();
   if (typeof from.by !== 'string' || !from.by || !name || !m || from.by === S.sid || refusal().dm) return;
   if (shutOf(from.by, name)) return;
+  // 읽은 대화에 새로 온 말이면 「모두에게」 로 넘긴 것을 잊는다 — 안 읽은 첫 줄이 온 차례(ask)를 적어 공개 말 칸이 누구에게 말할지 물을 때 쓴다
+  const was = talkBy(DM.book, from.by); if (was && !was.unread) { was.pass = false; was.ask = null; }
   const got = addHeard(DM.book, from.by, name, m, now(), !S.hidden), live = '1:1 ' + name + ': ' + m;
+  if (got.talk.unread && got.talk.ask == null && !got.talk.pass) got.talk.ask = got.talk.heard;
   // 놀이 판 아래에서 보고 있으면 그 판의 읽기 자리로 읽어 준다(좁은 창에서는 아래 대화창이 걷혀 있다)
   if (DM.book.near === from.by && !S.hidden) { $('#plLive').textContent = live; return; }
   if (DM.book.open === got.talk.id && !S.hidden) { $('#sayLive').textContent = live; return; }
@@ -163,6 +166,33 @@ function openLine(id, by) {
   if (!dmOn()) return;
   const t = talkOf(DM.book, id) || talkBy(DM.book, by); if (t) openTalk(t.id); else ifHere(by, talkTo);
 }
+// ---- 공개 말 칸에 친 답 ---------------------------------------------------------------
+// 공개 말 칸에 글을 쓰기 시작한 때까지 온 1:1 의 차례 — 칸이 비면 null(다음에 글자가 드는 때로 다시 적는다)
+export function sayFrom(v) { if (!v.trim()) DM.from = null; else if (DM.from === null) DM.from = DM.book.heard; }
+// 공개 말 칸의 글을 보내기 앞에 — 글을 쓰기 시작하기 앞에 와서 아직 안 읽은 1:1 이 있으면 누구에게 말할지 한 번 묻고 참. 공개로 한마디 한 뒤 초점이 칸에 남은 채
+// 온 1:1 에 곧바로 친 답이 모두에게 나가지 않게. 「모두에게」 면 go 로 보내고, 그 사람은 그 대화를 읽을 때까지 · 함께 기다리던 이는 새 말이 올 때까지 다시 묻지 않는다
+export function whomFirst(inp, go) {
+  if (!dmOn()) return false;
+  const from = DM.from === null ? DM.book.heard : DM.from;
+  const list = DM.book.talks.filter((t) => t.unread && t.ask != null && t.ask <= from && !t.pass && !shutOf(t.by, t.name)); if (!list.length) return false;
+  const t = list.reduce((a, b) => (b.heard > a.heard ? b : a));
+  let first = null;
+  UI.open('누구에게 말할까요?', (card) => {
+    const row = el('div', 'row');
+    // 묻는 창을 연 Enter 를 아직 누르고 있으면 되풀이가 단추를 누르지 않게
+    row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.repeat) ev.preventDefault(); });
+    first = btn(t.name + '에게만', 'on', () => { UI.close(); ifHere(t.by, () => toTalk(t, inp)); });
+    row.append(first, btn('모두에게', 'ghost', () => { t.pass = true; for (const k of list) k.ask = null; UI.close(); go(); })); card.append(row);
+  });
+  if (first) first.focus({ preventScroll: true });
+  return true;
+}
+// 공개 말 칸의 글을 그 대화 칸으로 옮긴다(보내지는 않는다) — 쓰다 만 1:1 글이 있으면 그 뒤에 잇는다
+function toTalk(t, inp) {
+  const v = inp.value.trim(); inp.value = ''; sayFrom('');
+  if (v) t.draft = t.draft.trim() ? t.draft.trimEnd() + ' ' + v : v;
+  openTalk(t.id);
+}
 // 입력 칸으로 — 창이 낮아 쪽 전체가 구르면 칸이 있는 맨 아래를 보인다
 function toInput() { const u = DM.ui; u.side.scrollTop = u.side.scrollHeight; u.inp.focus({ preventScroll: true }); }
 // 펼쳐 둔 대화 쪽의 칸으로 — 펼친 것이 없으면 거짓
@@ -189,16 +219,18 @@ function stopWhy(t) {
 }
 function sendLine() {
   const t = talkOf(DM.book, DM.book.open); if (!t || !dmOn()) return;
-  if (sendFrom(DM.ui.inp, t, () => openTalk(t.id))) t.draft = '';
+  sendFrom(DM.ui.inp, t, () => openTalk(t.id)); t.draft = DM.ui.inp.value;
 }
 // 칸의 글을 그 대화로 보낸다 — 칸을 비웠으면 참. 보내지 못한 글은 칸에 둔다. 막은 사람이거나 내 1:1 받기가 꺼져 있으면 하나씩 먼저 묻고, 풀거나 켜면 then
+// 옮겨 이은 글이 한 번에 보낼 길이를 넘으면 앞만 보내고 나머지는 칸에 남는다
 function sendFrom(inp, t, then) {
-  const m = cleanText(inp.value, SAY_MAX).trim(); if (!m) { inp.value = ''; return true; }
+  const all = Array.from(inp.value), rest = all.slice(SAY_MAX).join('').trimStart();
+  const m = cleanText(all.slice(0, SAY_MAX).join(''), SAY_MAX).trim(); if (!m) { inp.value = rest; return !rest; }
   if (shutOf(t.by, t.name)) { askFree(shutName(t), () => { if (stopWhy(t) || !takeFirst(then)) then(); }); return false; }
   const why = stopWhy(t); if (why) { UI.toast(why); return false; }
   if (takeFirst(then)) return false;
   const i = NET.connected ? post('dm', t.by, { m }) : null; if (i === null) { UI.toast(OFFLINE); return false; }
-  addSent(t, i, m, now()); inp.value = ''; paint(); return true;
+  addSent(t, i, m, now()); inp.value = rest; paint(); return !rest;
 }
 
 // ---- 놀이 판 아래 한 줄 대화 ---------------------------------------------------------
