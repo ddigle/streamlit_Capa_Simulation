@@ -150,12 +150,13 @@ export function syncMe() {
   if (S.saveKey && m.saveKey !== S.saveKey) { S.saveKey = null; S.srv = null; store.ok = false; UI.sys('다른 사람으로 바뀌었어요 — 커뮤니티 화면을 다시 열어 주세요.'); }
   S.peopleDirty = true; if (S.scene) UI.where();
 }
-// 기능 이름표 — 이어질 때마다 다리에서 다시 읽는다(되돌림 · 올림 사이에 허브 판이 바뀔 수 있다). 옛 바깥 틀(features 없음)이면 아는 기능 없음 —
-// 그 바깥 틀은 허브에 이름표를 내지 않아 이웃의 새 칸(자세 등)이 오지 않는다
+// 기능 이름표 — 이어질 때마다 다리에서 다시 읽는다(되돌림 · 올림 사이에 허브 판이 바뀔 수 있다). features 를 모르는 바깥 틀이면 아는 기능 없음 —
+// 그 바깥 틀은 허브에 이름표를 내지 않아 이웃의 새 칸(자세 등)이 오지 않는다. 바깥 틀이 이 게임보다 옛 판인지는 다리에 한 사람에게 보내기(room.send)가
+// 있는지로 본다 — 탭을 연 뒤 배포되면 커뮤니티 탭만 다시 열어도 게임은 새 판, 바깥 틀은 옛 판이다
 const NO_FEAT = { delta: false, dm: false, play: false, build: null };
 const OTHER_BUILD = '판이 바뀌었어요 — 브라우저를 새로 고쳐 주세요';
 function readFeatures() {
-  const oldFrame = typeof BRIDGE.features !== 'function', f = oldFrame ? null : bridgeCall(() => BRIDGE.features(), null);
+  const f = typeof BRIDGE.features === 'function' ? bridgeCall(() => BRIDGE.features(), null) : null, oldFrame = typeof BRIDGE.features !== 'function' || typeof BRIDGE.room.send !== 'function';
   NET.feat = f && typeof f === 'object' ? { delta: f.delta === true, dm: f.dm === true, play: f.play === true, build: typeof f.build === 'string' && f.build ? f.build : null } : NO_FEAT;
   // 판 알림 — 결과물 게임인데 바깥 틀이 옛 판이거나 허브가 아는 게임 파일 이름이 이 게임 파일과 다르면 한 번만. 이름만 견주므로 올린 판 · 되돌린
   // 판을 가리지 않는 글이다(자동 새로 고침은 없다 — 다른 화면에서 고치던 것을 잃지 않게)

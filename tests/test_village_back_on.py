@@ -12,8 +12,9 @@
   내려가 있었는지는 세지 않는다. 같은 서버면 아이디를 이어 가진 남이라 잇지 않는다.
 - **구경하던 곳의 이름**: 서버가 다시 떠 주인이 나보다 늦게 돌아와도(사람 열쇠는 바뀜) 장소 판에 그
   사람 이름이 다시 선다 — 주인의 상태가 이어짐과 함께 오든 조금 늦게 오든 같다.
-- **판 알림**: 결과물 게임인데 바깥 틀이 이름표를 모르거나(다리에 `features` 없음 — 탭이 옛 판)
-  허브가 아는 게임 파일이 다르면 새로 고치라고 한 번만 알린다. 새 판 · 되돌린 판을 가리지 않는다.
+- **판 알림**: 결과물 게임인데 바깥 틀이 이름표(`features`)나 한 사람에게 보내기(`room.send`)를
+  모르는 옛 판이거나(탭을 연 뒤 배포됨) 허브가 아는 게임 파일이 다르면 새로 고치라고 한 번만
+  알린다. 새 판 · 되돌린 판을 가리지 않는다.
 
 실제 서버 · 옛 결과물 탭으로 보는 것은 저장소 밖 E2E(`sit_mix.py` · `caps_mix.py`)가 한다.
 """
@@ -34,14 +35,15 @@ BENCH_STAND = [15, 15]
 BUILD = "village-AAAA1111.js"
 SAME = {"delta": True, "dm": False, "play": False, "build": BUILD}
 
-# 판 알림 — [게임 파일 이름(개발 문서는 없음), 다리가 낸 이름표, 알림 수]. 이름표 false 는
-# `features` 가 없는 옛 바깥 틀
+# 판 알림 — [게임 파일 이름(개발 문서는 없음), 다리가 낸 이름표, 한 사람에게 보낼 줄 아나, 알림
+# 수]. 이름표 false 는 `features` 가 없는 바깥 틀이다
 NOTICES: dict[str, list[Any]] = {
-    "same": [BUILD, SAME, 0],
-    "other-hub-build": [BUILD, {**SAME, "build": "village-BBBB2222.js"}, 1],
-    "old-hub": [BUILD, {**SAME, "delta": False, "build": None}, 0],
-    "old-frame": [BUILD, False, 1],
-    "dev-document": [None, False, 0],
+    "same": [BUILD, SAME, True, 0],
+    "other-hub-build": [BUILD, {**SAME, "build": "village-BBBB2222.js"}, True, 1],
+    "old-hub": [BUILD, {**SAME, "delta": False, "build": None}, True, 0],
+    "frame-without-features": [BUILD, False, False, 1],
+    "frame-without-send": [BUILD, SAME, False, 1],
+    "dev-document": [None, False, False, 0],
 }
 
 # 구경하던 집 주인(감자)이 떠난 뒤 온 사람 — [끊겨 있던 ms(0 은 끊기지 않음), 서버가 다시 떴나,
@@ -71,23 +73,24 @@ async function main() {
   let told = [], toasts = [], sent = [], onPeers = null, onConnection = null;
   UI.sys = (m) => told.push(m); UI.toast = (m) => toasts.push(m);
   const me = { peer: 'p-me', by: 'by-me', name: '나', sid: 1 };
-  const bridge = (features) => ({
+  const bridge = (features, sends) => ({
     me: () => me,
     room: {
       presence: (patch) => sent.push(patch),
       onPeers: (f) => { onPeers = f; }, onConnection: (f) => { onConnection = f; },
+      ...(sends ? { send: () => null, onMessage: () => () => {}, prefs: () => {} } : {}),
     },
     onHidden: () => {},
     ...(features ? { features: () => features } : {}),
   });
-  const hold = (features) => {
-    holdStage(null, null, null, null, bridge(features)); Net.netInit();
+  const hold = (features, sends) => {
+    holdStage(null, null, null, null, bridge(features, sends)); Net.netInit();
   };
   ART.tree = [null, null, null]; SC.v = Scenes.buildVillage(); S.scene = SC.v; S.sceneKey = 'v';
   S.save = { look: '00000' };
 
   // 옛 자리 — hash 로 내가 이기는 이웃과 지는 이웃을 하나씩 고른다
-  hold(input.same);
+  hold(input.same, true);
   const seat = Sit.seatAt(...input.bench), key = P.seatKey(...input.bench), by = {};
   for (let i = 0; !by.wins || !by.loses; i++) {
     const id = 'by-' + i; by[P.seatWinner(key, ['by-me', id]) === 'by-me' ? 'wins' : 'loses'] = id;
@@ -150,8 +153,8 @@ async function main() {
 
   // 판 알림 — 이어질 때마다 보되 한 번만
   out.notices = {};
-  for (const [why, [build, features]] of Object.entries(input.notices)) {
-    hold(features); NET.build = build; NET.newTold = false; told = []; toasts = [];
+  for (const [why, [build, features, sends]] of Object.entries(input.notices)) {
+    hold(features, sends); NET.build = build; NET.newTold = false; told = []; toasts = [];
     onConnection(true); onConnection(false); onConnection(true);
     out.notices[why] = { told, toasts };
   }
@@ -213,6 +216,6 @@ def test_the_place_gets_its_owner_name_back(ran: dict[str, Any]) -> None:
 @pytest.mark.parametrize("why", NOTICES)
 def test_a_different_build_is_told_once(ran: dict[str, Any], why: str) -> None:
     """바깥 틀 · 허브와 게임의 판이 다를 때만, 여러 번 이어져도 대화창 줄과 알림창에 한 번이다."""
-    got, count = ran["notices"][why], NOTICES[why][2]
+    got, count = ran["notices"][why], NOTICES[why][3]
     assert (len(got["told"]), len(got["toasts"])) == (count, count)
     assert all("새로 고쳐" in text for text in [*got["told"], *got["toasts"]])
