@@ -410,22 +410,49 @@ def test_unfinished_edits_match_the_source_once_and_stay_off_the_open_ones() -> 
 def test_the_space_guide_tells_what_the_3d_view_now_shares_with_the_drawing() -> None:
     """「3D 보기」 절 — 면 색과 덧표시가 도면과 같고, 고른 설비로 다가서며, 필요 단축의
     공정 칩은 3D 에서도 누른다. 데이터 창은 설비를 덮지 않게 곁에 서고, 큰 지도 풍선은 덧표시도
-    말한다. 모든 사람의 Guide 다."""
+    말한다. 새 화면 판 Guide 의 절이고 막힌 사람 · 개발자 판 모두에 선다."""
     source = _source("space_status")
-    part = " ".join(
-        source[source.index("#### 3D 보기") : source.index("#### 레이아웃 인쇄")].split()
-    )
-    for told in (
-        "면 색 · 지연 · 보관 · 필요 단축 색과 흐림은 도면 그대로",
-        "**정지 중** 은 상자에 빗금, **운영 비가동** `II` · **미확인** `!`",
-        "도면에서 설비를 고른 채 켜면 걷기는 그 설비 앞에 서고",
-        "맨 위 `필요 단축` 줄이 당길 날수와 남은 날입니다",
-        "정지 중은 빗금으로 그리고(큰 지도에는 `II` · `!` · 날수 글도)",
-        "「호기 정보」 창은 도면에서 씁니다",
-        "필요 단축의 `이 층 공정` 칩은 3D 에서도 누릅니다",
-        "그 위에 필요 단축의 범례 줄과 순회 중의 순회 띠",
-        "누른 설비 곁에 뜹니다",
-        "단계(와 테 · 덧표시 이름)",
-    ):
-        assert told in part, told
-    assert "필요 단축 강조는 도면에서" not in part
+    for unfinished in (False, True):
+        shown = react_guide("space_status", source, unfinished=unfinished)
+        part = " ".join(
+            shown[shown.index("#### 3D 보기") : shown.index("#### 레이아웃 인쇄")].split()
+        )
+        for told in (
+            "면 색 · 지연 · 보관 · 필요 단축 색과 흐림은 도면 그대로",
+            "**정지 중** 은 상자에 빗금, **운영 비가동** `II` · **미확인** `!`",
+            "도면에서 설비를 고른 채 켜면 걷기는 그 설비 앞에 서고",
+            "맨 위 `필요 단축` 줄이 당길 날수와 남은 날입니다",
+            "정지 중은 빗금으로 그리고(큰 지도에는 `II` · `!` · 날수 글도)",
+            "「호기 정보」 창은 도면에서 씁니다",
+            "필요 단축의 `이 층 공정` 칩은 3D 에서도 누릅니다",
+            "그 위에 필요 단축의 범례 줄과 순회 중의 순회 띠",
+            "누른 설비 곁에 뜹니다",
+            "단계(와 테 · 덧표시 이름)",
+        ):
+            assert told in part, (unfinished, told)
+        assert "필요 단축 강조는 도면에서" not in part
+
+
+def test_only_the_new_screen_guide_tells_the_3d_view() -> None:
+    """「3D 보기」 는 새 화면에만 있는 토글이다 — 지금 앱이 함께 읽는 원문에는 「3D」 가 한
+    곳도 없고(없는 토글 · 없는 절을 말하지 않는다 — 연결 층은 「→ C1 2F」 가 붙는 데까지),
+    새 화면 판 Guide 는 막힌 사람 · 개발자 판 모두 사이드바 토글 · 절 · 3D 기준일 칸 · 통로로
+    층 옮기기를 말한다(짝 목록이 더한다)."""
+    source = _source("space_status")
+    assert source.count("3D") == 0
+    # 「3D」 낱말 없이 3D 에만 있는 것을 말하는 글도 원문에 두지 않는다.
+    for only_3d in ("걷기", "둘러보기", "순회", "통로", "데이터 창", "이름판"):
+        assert only_3d not in source, only_3d
+    assert "이은 반입구·문\n    곁에 「→ C1 2F」 가 붙습니다.\n" in source
+    for unfinished in (False, True):
+        shown = react_guide("space_status", source, unfinished=unfinished)
+        for told in (
+            "- **3D 보기** — 켜면 층 도면 자리에 그 층이 3D 로 섭니다(아래 「3D 보기」).",
+            "(아래 「기준일 페이더」 — 3D 보기에서는 칸 왼쪽 아래 기준일 칸, 아래 「3D 보기」)",
+            "줄이 서고(3D 보기에서는\n  기준일 칸이 「… · 오늘 고정」 한 칸으로 잠깁니다)",
+            "3D 보기에서 그리로 들어서면 그 층으로 옮깁니다(위 「3D 보기」).",
+        ):
+            assert told in shown, (unfinished, told)
+        assert shown.index("#### 3D 보기 — 사이드바 「Space 도면」 상자의 토글") < shown.index(
+            "#### 레이아웃 인쇄 — 층 도면 도구 줄"
+        )
