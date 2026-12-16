@@ -62,5 +62,5 @@ export function decoClick(tx, ty, at) {
     return;
   }
   const it = at ? pickItem(h, ...at, furnDrawn) : itemAt(h, tx, ty);
-  if (it) { h.items.splice(h.items.indexOf(it), 1); S.deco.hold = { t: it.t, r: it.r, from: 'room', orig: it }; houseChanged(); UI.deco(); }
+  if (it) { h.items.splice(h.items.indexOf(it), 1); S.deco.hold = { t: it.t, r: it.r, from: 'room', orig: it }; S.hover = null; houseChanged(); UI.deco(); }
 }

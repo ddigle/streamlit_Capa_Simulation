@@ -196,8 +196,9 @@ function drawSpray(d, t) {
 }
 function drawCursor(sc, house, t) {
   if (house && S.deco.on && S.owner === S.sid) {
-    const h = S.hover; if (!h) return;
-    const tx = Math.floor(h.x / 16), ty = Math.floor(h.y / 16), hold = S.deco.hold;
+    // 집은 가구는 마우스가 움직일 때까지, 손가락이면 놓을 때까지 있던 자리에 비쳐 보인다(올린 자리가 없다)
+    const h = S.hover, hold = S.deco.hold, from = hold && hold.orig; if (!h && !from) return;
+    const [tx, ty] = h ? [Math.floor(h.x / 16), Math.floor(h.y / 16)] : [from.x, from.y];
     if (hold) {
       const f = FURN_BY[hold.t]; const ok = canPlace(house, hold.t, tx, ty, null, meBox());
       ctx.globalAlpha = 0.75; ctx.drawImage(furnSprite(hold.t, hold.r), ...furnSpot({ t: hold.t, x: tx, y: ty })); ctx.globalAlpha = 1;

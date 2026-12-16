@@ -11,6 +11,8 @@
 - **여럿이 놓인 방**(처음 집 · 키 큰 것이 앞뒤로 겹친 집): 단단한 것이 보이는 점은 그것, 벽 · 깔개가
   보이는 점은 그 칸에 단단한 것이 없으면 그것이 들린다. 칸으로 들리던 점은 하나도 안 들리게 되지
   않는다.
+- **보이기**: 마우스를 올리면 금빛 테가 솟은 몸까지 두른다. 집은 가구는 올린 자리가 없을 때(손가락 ·
+  아직 움직이지 않은 마우스) 있던 자리에 비쳐 보여 들린 줄을 알고, 마우스가 움직이면 따라간다.
 - **누르기**: 처음 집의 아홉을 몸의 위 · 가운데 · 아래에서 `clickWorld` 로 누르면 그것이 들리고,
   글쇠 길(칸만 줌)은 앞 칸의 가구를 그대로 집는다.
 
@@ -53,17 +55,34 @@ _RUNNER = (
     + r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 async function main() {
-  const { S, SC, UI, holdStage } = await import(input.game + 'state.js');
+  const { S, SC, UI, V, holdStage } = await import(input.game + 'state.js');
   const Scenes = await import(input.game + 'scenes.js');
   const Draw = await import(input.game + 'draw.js');
   const Input = await import(input.game + 'input.js');
   const Deco = await import(input.game + 'feats/deco.js');
   const H = await import(input.game + 'rules/house.js');
   const Art = await import(input.game + 'art/furniture.js');
-  Object.setPrototypeOf(UI, new Proxy({}, { get: () => () => {} }));
-  UI.deco = () => {};
-  holdStage(null, null, null, null, { onHidden: () => {} });
-  SC.h = Scenes.buildHouse();
+  const { PAL } = await import(input.game + 'palette.js');
+  for (const k of Object.keys(UI)) UI[k] = () => false;
+  // 그리기가 부르는 그림 붙이기 · 테 두르기만 적는 붓. 다음 프레임 · 시계는 흉내
+  let calls = [], boxes = [], next = null, now = 1000;
+  Object.defineProperty(globalThis, 'performance', { value: { now: () => now } });
+  globalThis.requestAnimationFrame = (f) => { next = f; return 1; };
+  globalThis.matchMedia = () => ({ matches: false });
+  UI.toast = (m) => { throw new Error(m); };
+  const brush = {
+    globalAlpha: 1, strokeStyle: '',
+    drawImage(spr, x, y) { calls.push([spr, x, y, this.globalAlpha]); },
+    strokeRect(...r) { boxes.push([this.strokeStyle, ...r]); },
+    measureText: (text) => ({ width: text.length * 26 }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+  };
+  const ctx = new Proxy(brush, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  const bridge = { onHidden: () => {}, status: () => '', room: { send() {}, onMessage() {} } };
+  const stage = { dataset: {}, width: 800, height: 600 };
+  holdStage(stage, ctx, { width: 200, height: 150 }, ctx, bridge);
+  Object.assign(V, { dpr: 1, cw: 800, ch: 600, S: 3 }); S.slowT = 1;
+  SC.h = Scenes.buildHouse(); SC.h.grounds.set('0:0,0', {});
   S.sid = 'me'; S.owner = 'me'; S.scene = SC.h; S.sceneKey = 'h:me';
   Object.assign(S.me, { x: 5 * 16 + 8, y: 7 * 16 + 11 });
   const place = (rows) => rows.map(([t, x, y, r]) => ({ t, x, y, r }));
@@ -92,13 +111,13 @@ async function main() {
   };
 
   // 그림 크기 · 홀로 놓인 가구의 몸 점
-  const boxes = [], alone = [];
+  const fit = [], alone = [];
   for (const f of Object.values(H.FURN_BY)) for (const r of [0, 1]) {
     const it = { t: f.id, x: 3, y: f.layer === 'wall' ? 1 : 4, r }, h = { items: [it] };
     const b = H.bodyBox(it), c = Art.furnSprite(f.id, r);
     const want = [it.x * 16, it.y * 16 - f.up, f.w * 16, f.h * 16 + f.up];
     const fits = c.width === b.w + 2 && c.height === b.h + 2;
-    boxes.push([f.id, fits && JSON.stringify([b.x, b.y, b.w, b.h]) === JSON.stringify(want)]);
+    fit.push([f.id, fits && JSON.stringify([b.x, b.y, b.w, b.h]) === JSON.stringify(want)]);
     const top = paint([it]); let seen = 0, missed = 0;
     for (let i = 0; i < top.length; i++) if (top[i] === 0) {
       seen++; if (pick(h, i % W, Math.floor(i / W)) !== 0) missed++;
@@ -148,8 +167,27 @@ async function main() {
   }
   const keys = [[1, 2], [1, 1], [6, 5], [7, 2]].map((t) => lifted(() => Deco.decoClick(...t)));
   const chair = lifted(() => Input.clickWorld(6 * 16 + 8, 5 * 16 + 8));
+
+  // 한 프레임 — 그 이름의 가구가 붙은 자리 [x, y, 진하기]들과 두른 테 [색 이름, x, y, 폭, 높이]들
+  S.save.look = '00000'; S.save.farm = { t: [] };
+  const frame = (name) => {
+    calls = []; boxes = []; now += 16; if (!next) Draw.startLoops(); next(now);
+    if (S.err) throw new Error('그리다 멈춤');
+    const of = (spr) => spr === Art.furnSprite(name, 0) || spr === Art.furnSprite(name, 1);
+    const tone = (c) => ['gold', 'placeOk', 'placeBad'].find((k) => PAL[k] === c) || c;
+    const at = calls.filter(([spr]) => of(spr)).map(([, ...r]) => r);
+    return { at, boxes: boxes.map(([c, ...r]) => [tone(c), ...r]) };
+  };
+  const shelf = S.save.house.items.find((it) => it.t === 'shelf');
+  const b = H.bodyBox(shelf), top = [b.x + 10.5, b.y + 3.5], show = { body: [b.x, b.y, b.w, b.h] };
+  S.hover = { x: top[0], y: top[1] }; show.over = frame('shelf');
+  Input.clickWorld(...top); show.lifted = frame('shelf');
+  S.hover = null; show.away = frame('shelf');
+  S.hover = { x: 4 * 16 + 8, y: 3 * 16 + 8 }; show.carried = frame('shelf');
+  Deco.cancelHold(); S.hover = null; show.back = frame('shelf');
+  S.deco.hold = { t: 'teddy', r: 0, from: 'inv' }; show.taken = frame('teddy');
   return {
-    boxes, alone, presses, keys, chair, count: S.save.house.items.length,
+    boxes: fit, alone, presses, keys, chair, count: S.save.house.items.length, show,
     rooms: { first: sweep(H.defaultHouse().items), crowded: sweep(place(input.crowded)) },
     legal: H.settleItems(place(input.crowded)).length,
   };
@@ -209,3 +247,22 @@ def test_the_key_way_looks_at_the_tile(ran: dict[str, Any]) -> None:
     깔개 위 의자 칸의 한가운데(다리 사이)를 눌러도 의자다."""
     assert ran["keys"] == ["shelf", None, "chair", "lamp"]
     assert ran["chair"] == "chair"
+
+
+def test_the_hover_box_wraps_the_whole_body(ran: dict[str, Any]) -> None:
+    """책장의 솟은 몸에 마우스를 올리면 금빛 테가 바닥 칸이 아니라 몸 상자를 두른다."""
+    x, y, w, h = ran["show"]["body"]
+    assert ran["show"]["over"]["boxes"] == [["gold", x + 0.5, y + 0.5, w - 1, h - 1]]
+    assert h > 16
+
+
+def test_a_lifted_piece_stays_in_sight(ran: dict[str, Any]) -> None:
+    """집은 책장은 있던 자리에 비쳐 보이고(손가락을 떼어도), 마우스가 움직이면 그 칸으로 따라가며,
+    내려놓으면 다시 또렷하다. 창고에서 꺼낸 것은 있던 자리가 없어 올린 자리가 있을 때만 보인다."""
+    show = ran["show"]
+    x, y, _, _ = show["body"]
+    home = {"at": [[x - 1, y - 1, 0.75]], "boxes": [["placeOk", 16.5, 32.5, 31, 15]]}
+    assert show["lifted"] == show["away"] == home
+    assert show["carried"]["at"] == [[4 * 16 - 1, y + 16 - 1, 0.75]]
+    assert show["back"] == {"at": [[x - 1, y - 1, 1]], "boxes": []}
+    assert show["taken"] == {"at": [], "boxes": []}
