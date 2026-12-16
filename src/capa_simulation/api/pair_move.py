@@ -66,10 +66,10 @@ NOTICE_CODE: Final = "SB-14"
 # 지금 `report_session_notices` 의 SB-14 계기 글.
 NOTICE_CAUSE: Final = "고른 설비 일정이 지금 공통 대장과 합쳐지지 않음"
 MISSING_CAUSE: Final = "보던 설비 시나리오를 보관하거나 영구 삭제함"
-DISCARDED_TAIL: Final = " 저장하지 않은 {what}은 버렸습니다."
+DISCARDED_TAIL: Final = " 저장하지 않은 {what} 버렸습니다."
 # 시나리오가 사라진 알림의 짧은 글 — 버린 것이 있으면 그 말이 먼저다(이름이 길면 뒤가 줄임표로
 # 잘린다).
-MISSING_SHORT: Final = "저장하지 않은 {what}을 버렸습니다 — {why} {after} 옮겼습니다"
+MISSING_SHORT: Final = "저장하지 않은 {what} 버렸습니다 — {why} {after} 옮겼습니다"
 EQUIPMENT_EDITS: Final = "설비 편집"
 MANUAL_EDITS: Final = "입력 비가동"
 
@@ -303,7 +303,11 @@ def move_message(
 ) -> str:
     """알림 글 — 지금 `_move_after_incompatible` 과 같은 말."""
     from capa_simulation.persistence.equipment_repository import EquipmentScenarioIncompatible
-    from capa_simulation.services.korean_particle import object_particle, with_direction_particle
+    from capa_simulation.services.korean_particle import (
+        object_particle,
+        with_direction_particle,
+        with_topic_particle,
+    )
 
     if isinstance(error, EquipmentScenarioIncompatible):
         before = f"「{error.scenario_name}」 r{error.revision_no}"
@@ -320,7 +324,9 @@ def move_message(
         f"{before}{object_particle(before)} 지금 공통 대장과 합칠 수 없어 "
         f"{with_direction_particle(after)} 열었습니다 — {reason}"
     )
-    return message + (DISCARDED_TAIL.format(what=EQUIPMENT_EDITS) if discarded else "")
+    return message + (
+        DISCARDED_TAIL.format(what=with_topic_particle(EQUIPMENT_EDITS)) if discarded else ""
+    )
 
 
 def _discard(user: str, tab: str, old: Pair, *, gone: bool = False) -> bool:
@@ -368,6 +374,7 @@ def missing_message(
     곳이 없음) 그 사실만. `dropped` 는 버린 편집의 이름(없으면 빈 글)이다."""
     from capa_simulation.services.korean_particle import (
         with_direction_particle,
+        with_object_particle,
         with_subject_particle,
         with_topic_particle,
     )
@@ -394,8 +401,8 @@ def missing_message(
         return message, message
     gone = f"{with_subject_particle(name)} 보관되어" if name else why
     return (
-        message + DISCARDED_TAIL.format(what=dropped),
-        MISSING_SHORT.format(what=dropped, why=gone, after=after),
+        message + DISCARDED_TAIL.format(what=with_topic_particle(dropped)),
+        MISSING_SHORT.format(what=with_object_particle(dropped), why=gone, after=after),
     )
 
 
