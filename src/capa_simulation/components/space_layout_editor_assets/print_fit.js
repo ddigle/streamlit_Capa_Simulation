@@ -864,8 +864,8 @@ function printLayout(input, missing) {
     const cy = spot.top + spot.h / 2
     // 판정 글(상태 · 차이 — `input.live`) — 이름 아래 남은 자리에 선다(상자는 그 설비 상자 전체에서 테 몫을 뺀 것). 글자가 가장 큰 꼴이
     // 그 자리를 남기지 않으면 판정 글이 드는 꼴만 모아 같은 셈(`printLabelPick` — 최소 글자까지)으로 다시 고른다: 두 줄 이름이 상자를
-    // 다 써 판정 글이 빠지는 대신 한 줄 이름 아래 판정 글이 선다. 다시 고를 꼴은 이름 폭이 좌우 테 안쪽에도 들어야 한다 — 두 줄보다 넓은
-    // 한 줄이 좁은 상자의 반출/이설 예정 테에 올라타지 않게. 드는 꼴이 없으면 처음 고른 꼴 그대로이고 판정 글은 없다.
+    // 다 써 판정 글이 빠지는 대신 한 줄 이름 아래 판정 글이 선다. 다시 고를 때 이름 자리 폭은 좌우 테 안쪽이다(`fillW` 몫도 그 안에서
+    // 잰다) — 두 줄보다 넓은 한 줄이 좁은 상자의 반출/이설 예정 테에 올라타지 않게. 드는 꼴이 없으면 처음 고른 꼴 그대로이고 판정 글은 없다.
     const said = liveOf(unit)
     let live = null
     let liveBox = null
@@ -873,17 +873,12 @@ function printLayout(input, missing) {
       const words = em(String(said.text), 700)
       const rim = Number(said.rim) || 0
       const under = (option) => printLiveUnder({ x: unit.x, top: unit.top, w: unit.w, h: unit.h }, rim, cy, option, words, mpu)
-      const inRing = (option) => {
-        const half = (Math.max(...option.lines.map((line) => em(line, 600))) * unitPt(option.pt)) / 2
-        return cx - half >= unit.x + rim / mpu - 1e-9 && cx + half <= unit.x + unit.w - rim / mpu + 1e-9
-      }
       live = under(chosen)
       if (!live) {
-        const roomy = tries.get(unit.id).filter((option) => {
-          const sized = { ...option, pt: printLabelPt(spot, option.lines, mpu, em, printMaxPt(floors)) }
-          return inRing(sized) && under(sized)
-        })
-        const other = printLabelPick({ w: spot.w, h: spot.h }, roomy, floors, mpu, em)
+        const narrow = { w: Math.max(spot.w - (2 * rim) / mpu, 0), h: spot.h }
+        const roomy = tries.get(unit.id)
+          .filter((option) => under({ ...option, pt: printLabelPt(narrow, option.lines, mpu, em, printMaxPt(floors)) }))
+        const other = printLabelPick(narrow, roomy, floors, mpu, em)
         const again = other && under(other)
         if (again) {
           chosen = other

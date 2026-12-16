@@ -2553,17 +2553,23 @@ def test_a_print_without_judged_words_is_the_same_plan(paper: str, pages: int) -
 
 
 def _ringed_floor() -> list[dict[str, Any]]:
-    """`_judged_floor` 와 같은 층에 상자만 6 × 5칸 — 두 줄 이름이 판정 글 자리를 다 쓰고, 다시
-    고를 한 줄 이름은 상자 폭을 거의 다 써 테 몫(mm)에 따라 테 안쪽에 들거나 넘는다."""
-    return [{**unit, "h": 5.0} for unit in _judged_floor()]
+    """`_judged_floor` 와 같은 층에 상자만 7 × 5칸(u3 은 6 × 5칸) — 두 줄 이름이 판정 글 자리를 다
+    쓰고, 다시 고를 한 줄 이름은 상자 폭을 거의 다 써 테 몫(mm)에 따라 글자가 작아지거나 두 줄로
+    남는다."""
+    return [{**unit, "w": 6.0 if unit["id"] == "u3" else 7.0, "h": 5.0} for unit in _judged_floor()]
 
 
 def test_a_name_picked_again_for_its_word_stays_inside_the_ring() -> None:
-    """다시 고른 꼴(두 줄 → 한 줄)은 이름 폭이 좌우 테 안쪽에도 들어야 한다 — 두 줄보다 넓은 한
-    줄이 좁은 상자의 테에 올라타지 않게. 반출/이설 예정 테(2.5px ≈ 0.66mm) 안에는 드는 한 줄이
-    서고, 들여다볼 테와 겹친 테(3.25px ≈ 0.86mm)에는 올라타면 그 설비는 처음 두 줄 그대로이고
-    판정 글은 없다(이름이 먼저다)."""
-    live = {"u1": {"text": "고장", "rim": 0.66}, "u2": {"text": "−11%", "rim": 0.86}}
+    """다시 고를 때 이름 자리 폭은 좌우 테 안쪽이다 — 이름이 쓸 폭 몫(`fillW`)도 그 안에서 잰다. 두
+    줄보다 넓은 한 줄이 좁은 상자의 반출/이설 예정 테(2.5px ≈ 0.66mm · 들여다볼 테와 겹치면 3.25px ≈
+    0.86mm)에 올라타지 않고 테 없는 같은 상자보다 글자가 작게 선다. 줄인 한 줄 아래 판정 글이 못
+    서면(이름 글자 0.9 배가 5pt 아래) 처음 두 줄 그대로이고 판정 글은 없다(이름이 먼저다)."""
+    live = {
+        "u1": {"text": "고장", "rim": 0.66},
+        "u2": {"text": "−11%", "rim": 0.86},
+        "u3": {"text": "PM", "rim": 0.66},
+        "u6": {"text": "고장", "rim": 0},
+    }
     units = _ringed_floor()
     plain, judged = _judged_plan(None, units=units), _judged_plan(live, units=units)
     before = {unit["id"]: unit for unit in plain["units"]}
@@ -2571,13 +2577,16 @@ def test_a_name_picked_again_for_its_word_stays_inside_the_ring() -> None:
     boxes = {unit["id"]: unit for unit in units}
     for key in live:
         assert len(before[key]["lines"]) == 2 and "live" not in before[key]
-    assert len(after["u1"]["lines"]) == 1 and after["u1"]["live"]["pt"] >= 5
-    assert after["u2"] == before["u2"]
+    for key in ("u1", "u2", "u6"):
+        assert len(after[key]["lines"]) == 1 and after[key]["live"]["pt"] >= 5
+    assert after["u2"]["pt"] <= after["u1"]["pt"] < after["u6"]["pt"]
+    assert after["u3"] == before["u3"]
     for key, said in live.items():
         label = after[key]
         wide = max(_em(line, 600) for line in label["lines"]) * label["pt"] * 25.4 / 72
-        room = boxes[key]["w"] * judged["mpu"] - 2 * said["rim"]
-        assert wide <= room + 1e-9, (key, label, wide, room)
+        room = (boxes[key]["w"] * judged["mpu"] - 2 * said["rim"]) * 0.92
+        if len(label["lines"]) == 1:
+            assert wide <= room + 1e-9, (key, label, wide, room)
 
 
 def _roomy_demo_floor() -> list[dict[str, Any]]:
