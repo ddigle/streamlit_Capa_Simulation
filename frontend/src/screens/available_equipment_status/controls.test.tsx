@@ -115,7 +115,7 @@ describe('ScreenTabs', () => {
       { id: 'preference', label: 'Preference', icon: 'tune' },
     ] as const
     render(<ScreenTabs items={items} value="master" onChange={() => {}} label="가용설비 현황" dots={new Set(['preference'] as const)} testId="tabs" />)
-    expect(screen.getByRole('tab', { name: /Preference/ }).querySelector('.eq-tab-dot')).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /설비 마스터/ }).querySelector('.eq-tab-dot')).toBeNull()
+    expect(screen.getByRole('tab', { name: /Preference/ }).querySelector('.kit-tab-dot')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: /설비 마스터/ }).querySelector('.kit-tab-dot')).toBeNull()
   })
 })

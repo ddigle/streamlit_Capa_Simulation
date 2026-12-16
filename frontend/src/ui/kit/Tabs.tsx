@@ -1,11 +1,10 @@
 // Purpose: 공용 탭 줄 부품(규격 K7) — 한 화면 · 한 팝업 안의 갈래를 밑줄 탭으로 바꾼다(그림 + 이름 + 적용 전 점). 몸(tabpanel)과 고른 탭 값은 부르는 쪽이 쥔다.
-// 앱 탭 줄(shell/PageTabs)은 틀이고, 짧은 보기 · 종류는 고르기 묶음(Segmented)이다. look 은 옮기는 동안만 쓰는 옛 겉 이름이다(단추 선례 — Button.tsx).
-import { useRef, type Ref } from 'react'
+// 앱 탭 줄(shell/PageTabs)은 틀이고, 짧은 보기 · 종류는 고르기 묶음(Segmented)이다.
+import { useLayoutEffect, useRef, type Ref } from 'react'
 import { Icon } from '../Icon.tsx'
 import './tabs.css'
 
-export type LegacyTabsLook = 'stl' | 'calc' | 'eq' | 'hs' | 'lc'
-/** 글쇠 — roving(규격): 줄에 한 번 닿고 ← → · Home · End 로 옮김. arrows · each 는 옮기는 동안만 — 화살표만 · 탭마다 Tab 으로 닿음. */
+/** 글쇠 — roving(규격): 줄에 한 번 닿고 ← → · Home · End 로 옮김. arrows · each 는 글쇠를 한 꼴로 맞추기 전 자리만(장부) — 화살표만 · 탭마다 Tab 으로 닿음. */
 export type TabKeys = 'roving' | 'arrows' | 'each'
 
 export type TabItem<K extends string = string> = {
@@ -32,32 +31,7 @@ export type TabsProps<K extends string = string> = {
   sticky?: boolean | undefined
   listRef?: Ref<HTMLDivElement> | undefined
   keys?: TabKeys | undefined
-  look?: LegacyTabsLook | undefined
 }
-
-type Skin = {
-  list: string
-  tab: string
-  keys: TabKeys
-  /** 적용 전 점 — 요소로 두나(말까지), 표지만 다나(CSS 가 그림). */
-  dot?: string
-  mark?: boolean
-  /** 줄 이름을 말하지 않는 겉(산출 결과). */
-  unnamed?: boolean
-  /** 탭에 값 글을 다나. */
-  values?: boolean
-}
-const SKINS: Record<LegacyTabsLook, Skin> = {
-  stl: { list: 'stl-tabs', tab: 'stl-tab', keys: 'roving' },
-  calc: { list: 'calc-tabs', tab: 'calc-tab', keys: 'arrows', unnamed: true },
-  eq: { list: 'eq-tabs', tab: 'eq-tab', keys: 'each', dot: 'eq-tab-dot', values: true },
-  hs: { list: 'hs-tabs', tab: 'hs-tab', keys: 'each', dot: 'hs-tab-dot' },
-  lc: { list: 'capa-st-tabs', tab: 'capa-st-tab', keys: 'each', mark: true },
-}
-const KIT: Skin = { list: 'kit-tabs', tab: 'kit-tab', keys: 'roving', dot: 'kit-tab-dot' }
-
-/** 옛 겉 이름 목록(그물이 읽는다) — 겉을 걷으면(규격 ④) 준다. */
-export const TABS_LOOKS = Object.keys(SKINS) as LegacyTabsLook[]
 
 /** 누른 글쇠가 가리키는 탭 차례 — 옮기지 않는 글쇠면 null. */
 function stepTo(key: string, at: number, count: number, keys: TabKeys): number | null {
@@ -71,20 +45,29 @@ function stepTo(key: string, at: number, count: number, keys: TabKeys): number |
 }
 
 export function Tabs<K extends string = string>(props: TabsProps<K>) {
-  const skin = props.look ? SKINS[props.look] : KIT
-  const keys = props.keys ?? skin.keys
-  const { items, value, onChange, listRef } = props
+  const { items, value, onChange, listRef, keys = 'roving' } = props
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const at = items.findIndex((item) => item.key === value)
+  // 좁은 창에서 탭이 넘치면 고른 탭이 다 보이게 줄만 옆으로 민다(화면은 구르지 않는다).
+  useLayoutEffect(() => {
+    const tab = tabs.current[at]
+    const list = tab?.parentElement
+    if (!tab || !list) return
+    const box = list.getBoundingClientRect()
+    const own = tab.getBoundingClientRect()
+    if (own.left < box.left) list.scrollLeft -= box.left - own.left
+    else if (own.right > box.right) list.scrollLeft += own.right - box.right
+  }, [at])
   return (
     <div
       ref={listRef}
-      className={skin.list}
+      className="kit-tabs"
       role="tablist"
-      aria-label={skin.unnamed ? undefined : props.label}
+      aria-label={props.label}
       data-key={props.name}
       data-testid={props.testId}
       data-stale-slow={props.staleSlow}
-      data-sticky={(skin === KIT && props.sticky) || undefined}
+      data-sticky={props.sticky || undefined}
     >
       {items.map((item, index) => (
         <button
@@ -95,13 +78,11 @@ export function Tabs<K extends string = string>(props: TabsProps<K>) {
           type="button"
           role="tab"
           id={item.id}
-          className={skin.tab}
+          className="kit-tab"
           aria-selected={item.key === value}
           aria-controls={item.panel}
           tabIndex={keys === 'each' ? undefined : item.key === value ? 0 : -1}
           data-key={item.name}
-          data-tab={skin.values ? item.key : undefined}
-          data-pending={(skin.mark && Boolean(item.pending)) || undefined}
           onClick={() => onChange(item.key)}
           onKeyDown={(event) => {
             const next = stepTo(event.key, index, items.length, keys)
@@ -114,7 +95,7 @@ export function Tabs<K extends string = string>(props: TabsProps<K>) {
         >
           <Icon name={item.icon} />
           <span>{item.label}</span>
-          {skin.dot && item.pending ? <span className={skin.dot} aria-label={item.pending} /> : null}
+          {item.pending ? <span className="kit-tab-dot" aria-label={item.pending} /> : null}
         </button>
       ))}
     </div>

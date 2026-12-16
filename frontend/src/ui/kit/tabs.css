@@ -1,5 +1,6 @@
 /* 공용 탭 줄 규격 겉(K7 — docs/react/kit/k07-tabs.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 줄 아래 선은 줄 칸 안쪽 아래에 그리고(가로로 밀어도
-   제자리) 고른 탭 밑줄이 그 선 위에 겹친다 — 탭이 칸 밖으로 넘치지 않아 세로로 구를 몫이 없다(UI-PRF-03). */
+   제자리) 고른 탭 밑줄이 그 선 위에 겹친다 — 탭이 칸 밖으로 넘치지 않아 세로로 구를 몫이 없다(UI-PRF-03). 글꼴은 서는 자리에서
+   물려받는다 — 규격 글꼴 파일을 싣기 전에 이름만 바꾸면 대체 글꼴로 그려진다. */
 .kit-tabs {
   --c-tab-h: var(--t-tab-h);
   display: flex;
@@ -30,7 +31,7 @@
   border-radius: var(--t-tab-radius);
   background: var(--t-tab-bg);
   color: var(--t-tab-text);
-  font-family: var(--t-font-sans);
+  font-family: inherit;
   font-size: var(--t-type-body-size);
   font-weight: var(--t-tab-weight);
   line-height: var(--t-lh-tight);

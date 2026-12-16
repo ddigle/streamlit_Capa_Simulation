@@ -328,7 +328,7 @@ export type TabSpec = { key: string; label: string; icon?: string | null | undef
 
 /** st.tabs — 고른 탭은 바탕색 밑줄 · 글자색. 화살표 · Home · End 로 옮긴다. */
 export function Tabs(props: { tabs: readonly TabSpec[]; value: string; onChange: (key: string) => void; label: string }) {
-  return <KitTabs look="stl" label={props.label} items={props.tabs} value={props.value} onChange={props.onChange} />
+  return <KitTabs label={props.label} items={props.tabs} value={props.value} onChange={props.onChange} />
 }
 
 /** 자리 알림(st.error · st.warning · st.success · st.info) — 입력 곁 거부 · 경고처럼 그 자리에서 고칠 것만. */

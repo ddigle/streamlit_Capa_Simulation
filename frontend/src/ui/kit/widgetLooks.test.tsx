@@ -1,10 +1,10 @@
-// Purpose: 화면의 작은 부품(배지 · 칩 · 토글 · 펼침 · 고르기 묶음 · 라디오 · 칩 고르기 · 탭 줄)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
+// Purpose: 화면의 작은 부품(배지 · 칩 · 토글 · 펼침 · 고르기 묶음 · 라디오 · 칩 고르기)이 공용 부품(옛 겉 look)으로 그려도 짜임 · 클래스 · 표지가 옮기기 전 그대로인지 — 옛 겉 모두를 상태별로 그려 낸 글을 표(옮기기 전 코드로 뜬 것)와 견준다.
 import { cleanup, render } from '@testing-library/react'
 import { createElement, type ReactElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Expander as AdminExpander } from '../../screens/admin_area/parts.tsx'
-import { ScreenTabs, Segmented as EquipmentSegmented } from '../../screens/available_equipment_status/controls.tsx'
-import { Expander as CalcExpander, InnerTabs, Segmented as CalcSegmented, Toggle as CalcToggle } from '../../screens/calculation_result/controls.tsx'
+import { Segmented as EquipmentSegmented } from '../../screens/available_equipment_status/controls.tsx'
+import { Expander as CalcExpander, Segmented as CalcSegmented, Toggle as CalcToggle } from '../../screens/calculation_result/controls.tsx'
 import { Segmented as ConstraintSegmented, Toggle as ConstraintToggle } from '../../screens/constraint_simulation/widgets.tsx'
 import { ViewSwitch } from '../../screens/home/HomeBoard.tsx'
 import { Expander as HomeExpander } from '../../screens/home/index.tsx'
@@ -17,14 +17,13 @@ import { StExpander, StRadio, StToggle } from '../../screens/space_status/widget
 import { Expander as TargetExpander, Segmented as TargetSegmented, Toggle as TargetToggle } from '../../screens/standard_target_capa/widgets.tsx'
 import { homeStore } from '../../state/home.ts'
 import { Badge as WidgetBadge, Expander as WidgetExpander, Toggle as WidgetToggle } from '../controls.tsx'
-import { Badge as LikeBadge, Expander as LikeExpander, Radio as LikeRadio, Segmented as LikeSegmented, Tabs as LikeTabs } from '../stlike/stlike.tsx'
+import { Badge as LikeBadge, Expander as LikeExpander, Radio as LikeRadio, Segmented as LikeSegmented } from '../stlike/stlike.tsx'
 import { Badge, BADGE_LOOKS } from './Badge.tsx'
 import { Chip, CHIP_LOOKS } from './Chip.tsx'
 import { Expander, EXPANDER_LOOKS } from './Expander.tsx'
 import { Pills, PILLS_LOOKS } from './Pills.tsx'
 import { Radio, RADIO_LOOKS } from './Radio.tsx'
 import { Segmented, SEGMENTED_LOOKS } from './Segmented.tsx'
-import { Tabs, TABS_LOOKS } from './Tabs.tsx'
 import { Toggle, TOGGLE_LOOKS } from './Toggle.tsx'
 import { WIDGET_LOOKS } from './widgetLooks.table.ts'
 
@@ -324,59 +323,6 @@ const PARTS: Record<string, { looks: readonly string[]; cases: Record<string, Re
           ]}
           selected={['a']}
           onPress={press}
-        />
-      ),
-    },
-  },
-  tabs: {
-    looks: TABS_LOOKS,
-    cases: {
-      'stl 그림': (
-        <LikeTabs
-          label="시나리오 관리 탭"
-          tabs={[
-            { key: 'a', label: 'A', icon: 'list' },
-            { key: 'b', label: 'B' },
-          ]}
-          value="a"
-          onChange={press}
-        />
-      ),
-      'calc 보통': (
-        <InnerTabs
-          tabs={[
-            { label: 'A', icon: 'list' },
-            { label: 'B', icon: 'table' },
-          ]}
-          active="A"
-          onPick={press}
-        />
-      ),
-      'eq 점': (
-        <ScreenTabs
-          label="가용설비 현황"
-          items={[
-            { id: 'a', label: 'A', icon: 'list' },
-            { id: 'b', label: 'B', icon: 'table' },
-          ]}
-          value="a"
-          dots={new Set(['b'] as const)}
-          onChange={press}
-          testId="demo-id"
-        />
-      ),
-      'hs 점': (
-        <Tabs look="hs" label="HOME 설정" items={AB.map((label, index) => ({ key: label, label, icon: 'list', name: `demo_${index}`, pending: index ? '저장 안 함' : undefined }))} value="A" onChange={press} />
-      ),
-      'lc 적용 전': (
-        <Tabs
-          look="lc"
-          label="부하 환산"
-          name="demo"
-          staleSlow="true"
-          items={AB.map((label, index) => ({ key: label, label, icon: 'list', id: `t_${label}`, panel: `p_${label}`, pending: index ? '적용 전 편집 있음' : undefined }))}
-          value="A"
-          onChange={press}
         />
       ),
     },

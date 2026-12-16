@@ -148,8 +148,9 @@ export function HomeSettingsDialog(props: { open: boolean; source: Source; toggl
       {props.open && data ? (
         <>
           <Tabs
-            look="hs"
             listRef={tabRow}
+            sticky
+            keys="each"
             label={data.texts.title}
             items={tabs.map((item, index) => ({
               key: String(index),

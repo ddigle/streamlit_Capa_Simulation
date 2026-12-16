@@ -1,4 +1,4 @@
-// Purpose: 시험 견본 — 작은 부품(배지 · 칩 · 토글 · 펼침 · 고르기 묶음 · 라디오 · 칩 고르기 · 탭 줄)을 공용 부품으로 옮기기 전 코드로 겉 · 상태마다 떠 둔 그려 낸 글(widgetLooks.test.tsx 가 견준다 — 겉을 걷을 때 줄을 지운다).
+// Purpose: 시험 견본 — 작은 부품(배지 · 칩 · 토글 · 펼침 · 고르기 묶음 · 라디오 · 칩 고르기)을 공용 부품으로 옮기기 전 코드로 겉 · 상태마다 떠 둔 그려 낸 글(widgetLooks.test.tsx 가 견준다 — 겉을 걷을 때 줄을 지운다).
 export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
   badge: {
     'st 보통':
@@ -189,17 +189,5 @@ export const WIDGET_LOOKS: Record<string, Record<string, string>> = {
       '<div class="eqm-chips" role="group" aria-label="단계" id="ID"><button type="button" class="eqm-chip" aria-pressed="true">A</button><button type="button" class="eqm-chip" aria-pressed="false">B</button></div>',
     'home 칠함 · 점선 · 잠김':
       '<div class="capa-pill-row" data-key="demo" data-columns="2"><button type="button" class="capa-pill" data-key="p1" data-kind="primary" aria-describedby="ID">A</button><span class="capa-tip" role="tooltip" id="ID" hidden="">풍선 글</span><button type="button" class="capa-pill" data-key="p2" data-kind="secondary" data-dashed="true" disabled="">B</button></div>',
-  },
-  tabs: {
-    'stl 그림':
-      '<div class="stl-tabs" role="tablist" aria-label="시나리오 관리 탭"><button type="button" role="tab" class="stl-tab" aria-selected="true" tabindex="0"><span class="capa-icon" aria-hidden="true">list</span><span>A</span></button><button type="button" role="tab" class="stl-tab" aria-selected="false" tabindex="-1"><span>B</span></button></div>',
-    'calc 보통':
-      '<div class="calc-tabs" role="tablist" data-key="calculation_result_active_tab"><button type="button" role="tab" class="calc-tab" aria-selected="true" tabindex="0"><span class="capa-icon" aria-hidden="true">list</span><span>A</span></button><button type="button" role="tab" class="calc-tab" aria-selected="false" tabindex="-1"><span class="capa-icon" aria-hidden="true">table</span><span>B</span></button></div>',
-    'eq 점':
-      '<div class="eq-tabs" role="tablist" aria-label="가용설비 현황" data-testid="demo-id"><button type="button" role="tab" aria-selected="true" class="eq-tab" data-tab="a"><span class="capa-icon" aria-hidden="true">list</span><span>A</span></button><button type="button" role="tab" aria-selected="false" class="eq-tab" data-tab="b"><span class="capa-icon" aria-hidden="true">table</span><span>B</span><span class="eq-tab-dot" aria-label="저장하지 않은 편집"></span></button></div>',
-    'hs 점':
-      '<div class="hs-tabs" role="tablist" aria-label="HOME 설정"><button type="button" role="tab" class="hs-tab" aria-selected="true" data-key="demo_0"><span class="capa-icon" aria-hidden="true">list</span><span>A</span></button><button type="button" role="tab" class="hs-tab" aria-selected="false" data-key="demo_1"><span class="capa-icon" aria-hidden="true">list</span><span>B</span><span class="hs-tab-dot" aria-label="저장 안 함"></span></button></div>',
-    'lc 적용 전':
-      '<div class="capa-st-tabs" role="tablist" aria-label="부하 환산" data-key="demo" data-stale-slow="true"><button type="button" role="tab" id="ID" aria-selected="true" aria-controls="ID" class="capa-st-tab"><span class="capa-icon" aria-hidden="true">list</span><span>A</span></button><button type="button" role="tab" id="ID" aria-selected="false" aria-controls="ID" class="capa-st-tab" data-pending="true"><span class="capa-icon" aria-hidden="true">list</span><span>B</span></button></div>',
   },
 }

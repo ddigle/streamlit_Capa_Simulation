@@ -521,11 +521,9 @@ const SMALL: Record<string, Small> = {
     wrappers: ['screens/available_equipment_status/controls.tsx ScreenTabs', 'screens/calculation_result/controls.tsx InnerTabs', 'ui/stlike/stlike.tsx Tabs'],
     // 앱 탭 줄(틀).
     others: ['shell/PageTabs.tsx PageTabs'],
-    looks: {
-      'screens/home_settings/index.tsx HomeSettingsDialog': 'hs',
-      'screens/load_conversion/index.tsx LoadConversion': 'lc',
-    },
-    css: ['calc-tabs', 'capa-page-tabs', 'capa-st-tabs', 'eq-tabs', 'hs-tabs', 'stl-tabs'],
+    // 탭 줄은 옛 겉을 걷었다 — 모두 규격 겉이다.
+    looks: {},
+    css: ['capa-page-tabs'],
     drawn: ['shell/PageTabs.tsx capa-page-tabs'],
   },
 }
@@ -569,6 +567,14 @@ const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
       'ui/stlike/MonthRangePicker.tsx',
     ],
   },
+}
+
+// 탭 줄 글쇠를 한 꼴(줄에 한 번 닿고 ← → · Home · End)로 맞추기 전 자리 — 화살표만(arrows) · 탭마다 Tab 으로 닿음(each). 새 탭 줄은 keys 없이 부른다.
+const TAB_KEYS: Record<string, string> = {
+  'screens/available_equipment_status/controls.tsx ScreenTabs': 'each',
+  'screens/calculation_result/controls.tsx InnerTabs': 'arrows',
+  'screens/home_settings/index.tsx HomeSettingsDialog': 'each',
+  'screens/load_conversion/index.tsx LoadConversion': 'each',
 }
 
 describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
@@ -631,5 +637,19 @@ describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
 
   it.each(Object.entries(ELEMENTS))('%s 을 바로 적는 화면은 장부뿐이다(N3)', (_name, { pattern, sites }) => {
     expect(outside(/\.tsx$/).filter((name) => pattern.test(code(name)))).toEqual([...sites].sort())
+  })
+
+  it('탭 줄 글쇠를 규격과 달리 두는 자리는 장부뿐이다', () => {
+    const keys: Record<string, string> = {}
+    for (const name of outside(/\.tsx$/)) {
+      const body = code(name)
+      for (const { local } of kitImports(body, 'Tabs')) {
+        for (const { at, attrs } of openings(body, local)) {
+          const held = written(attrs, 'keys')
+          if (held !== null) keys[`${name} ${definitionAt(body, at)}`] = held
+        }
+      }
+    }
+    expect(keys).toEqual(TAB_KEYS)
   })
 })

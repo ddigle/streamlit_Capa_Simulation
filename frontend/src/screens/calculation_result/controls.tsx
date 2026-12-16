@@ -18,14 +18,16 @@ export function InnerTabs(props: {
   onPick: (label: string) => void
 }) {
   return (
-    <KitTabs
-      look="calc"
-      label="산출 결과"
-      name="calculation_result_active_tab"
-      items={props.tabs.map((tab) => ({ key: tab.label, label: tab.label, icon: tab.icon }))}
-      value={props.active}
-      onChange={props.onPick}
-    />
+    <div className="calc-tab-slot">
+      <KitTabs
+        label="산출 결과"
+        name="calculation_result_active_tab"
+        keys="arrows"
+        items={props.tabs.map((tab) => ({ key: tab.label, label: tab.label, icon: tab.icon }))}
+        value={props.active}
+        onChange={props.onPick}
+      />
+    </div>
   )
 }
 

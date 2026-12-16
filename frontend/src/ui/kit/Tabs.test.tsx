@@ -1,7 +1,7 @@
 // Purpose: 공용 탭 줄(규격 K7) — 줄에 한 번 닿고 ← → · Home · End 로 옮기며(끝에서 돎), 고른 탭 · 몸 · 적용 전 점을 말하고, 밑줄이 줄 아래 선 위에 겹친다(세로로 구를 몫 없음).
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Tabs } from './Tabs.tsx'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
@@ -63,6 +63,24 @@ describe('공용 탭 줄', () => {
       return at()
     })
     expect(walked).toEqual([1, 2, 0, 2, 0, 2])
+  })
+
+  it('넘친 줄은 고른 탭이 다 보일 만큼만 옆으로 밀린다 — 다 보이면 그대로', () => {
+    // 줄 폭 200, 탭 폭 150 씩 — 줄이 밀린 만큼 탭이 왼쪽으로 간다.
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const list = this.closest('[role=tablist]') as HTMLElement | null
+      if (!list || this === list) return new DOMRect(0, 0, 200, 40)
+      return new DOMRect([...list.children].indexOf(this) * 150 - list.scrollLeft, 0, 150, 40)
+    })
+    const draw = (value: string) => <Tabs label="견본" items={ITEMS} value={value} onChange={() => undefined} />
+    const { getByRole, rerender } = render(draw('a'))
+    const list = getByRole('tablist')
+    const walked = ['a', 'b', 'c', 'b', 'a'].map((value) => {
+      rerender(draw(value))
+      return list.scrollLeft
+    })
+    expect(walked).toEqual([0, 100, 250, 150, 0])
+    rect.mockRestore()
   })
 
   it('밑줄은 줄 아래 선 위에 겹친다 — 둘 다 안쪽 그림자이고 탭이 칸 밖으로 넘치지 않는다(UI-PRF-03)', () => {

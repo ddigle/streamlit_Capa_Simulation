@@ -23,9 +23,9 @@ export function ScreenTabs<T extends string>(props: {
 }) {
   return (
     <KitTabs
-      look="eq"
       label={props.label}
       testId={props.testId}
+      keys="each"
       items={props.items.map((item) => ({ key: item.id, label: item.label, icon: item.icon, pending: props.dots?.has(item.id) ? '저장하지 않은 편집' : undefined }))}
       value={props.value}
       onChange={props.onChange}
