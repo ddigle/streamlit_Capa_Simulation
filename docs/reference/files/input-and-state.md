@@ -401,7 +401,7 @@
 - `src/capa_simulation/io/reference_cache.py` — 세션 활성 리비전의 표·공용 표시순서 경계다(5장 1, XLSB 대체 없음). 활성
   리비전이 없는 읽기는 `NoActiveRevision`(`RuntimeError`)이고, `page_bootstrap.bootstrap_error_message` 가 저장소를 보고 글 넷
   (`reference_cache` 의 `NO_OFFICIAL_MESSAGE` · `EMPTY_STORE_MESSAGE`(시나리오가 하나도 없음 — DB 등록) ·
-  `ARCHIVED_ONLY_MESSAGE`(보관함 › 되돌리기 — 작은 결정 a8) · `NOT_LOADED_MESSAGE`(공식은 있는데
+  `ARCHIVED_ONLY_MESSAGE`(보관함 › 되살리기 — 작은 결정 a8) · `NOT_LOADED_MESSAGE`(공식은 있는데
   이 세션이 안 불러옴))로 가른다(`no_revision_message` — 그 갈래만 저장소를 읽고 없는 DB 는 만들지 않는다). 그 글은 오류가 아니라 빈
   상태다 — 화면은 「데이터 Error」 마크 대신 회색 한 줄(「공식버전 없음」)을 세운다(`page_bootstrap.empty_state` · `data_error_mark`). 공식버전이 없는 세 갈래의 알림은 화면마다 따로 내지 않고 상태 알림
   `SC-01` 하나이고, 멈춘 회차의 사이드바 잠긴 값 칸도 「계산 멈춤」 대신 그 회색 줄 글이다(`page_bootstrap.stopped_field_value` —

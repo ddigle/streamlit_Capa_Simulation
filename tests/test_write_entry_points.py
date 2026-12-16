@@ -415,7 +415,7 @@ LEDGER: dict[tuple[str, str, str], str] = {
     (_api("production_plan"), "revision_save_sync", "save_revision"): SAME_BODY,
     # 새 시나리오를 짓는 넷(머지 · 덧씌우기 · 복제 · 연도 Shift)은 같은 본문의 둘째 요청이 첫 답이고
     # 창 밖은 저장소가 같은 이름을 거절한다. 원천 등록은 같은 이름 거절이다(규칙 9장 — 쓰기 앞 사내
-    # 조회). 목록 저장은 본 이름 · 차례, 공식 지정은 본 공식 번호를 대조한다. 보관 · 되돌리기 · 영구
+    # 조회). 목록 저장은 본 이름 · 차례, 공식 지정은 본 공식 번호를 대조한다. 보관 · 되살리기 · 영구
     # 삭제는 대상 상태가 이미 바뀌었으면 「없음」 으로 거절한다.
     (_api("scenario_derive"), "_save", "create_scenario"): SAME_BODY,
     (_api("scenario_mgmt"), "list_save_route", "apply_scenario_list_edits"): VERSION_CHECK,

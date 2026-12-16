@@ -293,7 +293,7 @@ def test_scenario_management_shows_each_grade_its_buttons_and_tabs(
     _clean(app)
     labels = visible_labels(app)
     assert "보관본" in {box.label for box in app.selectbox}, "보관본 목록은 모두"
-    assert ("되돌리기" in labels) is at_least[grades.EDITOR]
+    assert ("되살리기" in labels) is at_least[grades.EDITOR]
     assert any(DELETE_BUTTON_LABEL in label for label in labels) is at_least[grades.MANAGER]
 
 
@@ -905,7 +905,7 @@ def test_the_missing_official_alert_points_only_at_what_the_grade_can_do(
     monkeypatch: pytest.MonkeyPatch, grade: str
 ) -> None:
     """공식버전 없음 상태 알림(`SC-01`)의 할 일 절은 그 등급에 있는 단추만 가리킨다 — 「공식으로
-    지정…」 은 관리자부터, DB 등록 · 「되돌리기」 는 실무자부터, 열람은 할 일 없이 관리자부터라는
+    지정…」 은 관리자부터, DB 등록 · 「되살리기」 는 실무자부터, 열람은 할 일 없이 관리자부터라는
     말뿐이고 「그 화면으로」 가 멈추는 DB 등록 탭으로 가지 않는다(UI-INP-07 예외)."""
     as_grade(monkeypatch, grade)
     publishes = grade in (grades.MANAGER, grades.DEVELOPER)
@@ -923,7 +923,7 @@ def test_the_missing_official_alert_points_only_at_what_the_grade_can_do(
                 else page_bootstrap.SCENARIO_TAB_NAME
             )
         if missing == "archived_only":
-            assert ("「되돌리기」" in words) is registers, words
+            assert ("「되살리기」" in words) is registers, words
 
 
 def test_off_the_operational_server_the_missing_official_alert_keeps_the_full_steps(

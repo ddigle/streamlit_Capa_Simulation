@@ -98,7 +98,7 @@ ACTIONS: Final[Mapping[str, Action]] = _actions(
     ("scenario.create", EDITOR, "새 시나리오를 저장할"),
     ("scenario.db_register", EDITOR, "DB 등록을 할"),
     ("scenario.list_edit", EDITOR, "시나리오 이름 · 차례를 바꿀"),
-    ("scenario.archive", EDITOR, "시나리오를 보관하거나 되돌릴"),
+    ("scenario.archive", EDITOR, "시나리오를 보관하거나 되살릴"),
     ("revision.rename", EDITOR, "리비전 이름을 바꿀"),
     ("scenario.delete", MANAGER, "시나리오를 영구 삭제할"),
     ("official.publish", MANAGER, "공식 지정을 할"),

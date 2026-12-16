@@ -256,7 +256,7 @@ def without_scenario(draft: ListDraft, scenario_id: str, revision_ids: Iterable[
 
 
 def rebased_order(draft: ListDraft, before: Sequence[str], after: Sequence[str]) -> ListDraft:
-    """이 세션이 보관 · 되돌리기 · 삭제로 저장 차례를 바꿨다 — 순서 고침의 본 차례를 그 차례로
+    """이 세션이 보관 · 되살리기 · 삭제로 저장 차례를 바꿨다 — 순서 고침의 본 차례를 그 차례로
     옮긴다. 본 차례가 이미 달랐으면(남이 먼저 바꿈) 그대로 둔다."""
     if draft.order is None or draft.order_base != tuple(before):
         return draft

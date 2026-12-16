@@ -318,7 +318,7 @@ def test_clone_shift_archive_restore_and_delete(host: Any) -> None:
     assert box["data"]["confirm"] == "확인: 「시험 복제본」을 그대로 입력하세요"
     assert re.search(r"리비전 \d+개", box["data"]["scope"])
     status, restored = _post(host, "/api/v1/scenario-mgmt/restore", {"scenario_id": clone_id})
-    assert status == 200 and restored["data"]["notices"][0]["text"].endswith("되돌렸습니다.")
+    assert status == 200 and restored["data"]["notices"][0]["text"].endswith("되살렸습니다.")
     _post(host, "/api/v1/scenario-mgmt/archive", {"scenario_id": clone_id, "confirmed": True})
     status, wrong = _post(
         host, "/api/v1/scenario-mgmt/delete", {"scenario_id": clone_id, "typed": "아님"}
@@ -524,7 +524,7 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
     같은 열쇠 거름(write_gate)은 이 창구들의 둘째 요청을 거르지 않는다. 장부
     (`test_write_entry_points.LEDGER`)에 적은 거름이 같은 본문의 둘째 요청을 막는다: 같은 본문
     (복제 · 연도 Shift — 첫 성공 답을 그대로 받는다), 버전 대조(목록 저장 · 공식 지정), 상태
-    바꾸기(보관 · 되돌리기 · 영구 삭제). 저장소는 한 번만 바뀐다. 같은 이름의 다른 본문은 새 쓰기라
+    바꾸기(보관 · 되살리기 · 영구 삭제). 저장소는 한 번만 바뀐다. 같은 이름의 다른 본문은 새 쓰기라
     이름 유일이 받고, 다른 이름은 따로 선다."""
     repository = _repository()
     _status, body = _get(host, VIEW)
@@ -597,7 +597,7 @@ def test_a_second_request_with_another_key_writes_once_or_is_refused(host: Any) 
     assert (status, again["error"]) == (409, "official_moved")
     assert repository.latest_official_release().release_no == latest.release_no + 1
 
-    # 상태 바꾸기 — 보관 · 되돌리기 · 영구 삭제(이미 바뀐 대상은 「없음」 거절).
+    # 상태 바꾸기 — 보관 · 되살리기 · 영구 삭제(이미 바뀐 대상은 「없음」 거절).
     archive = {"scenario_id": clone_id, "confirmed": True}
     restore = {"scenario_id": clone_id}
     delete = {"scenario_id": clone_id, "typed": "두 번 고친 이름"}

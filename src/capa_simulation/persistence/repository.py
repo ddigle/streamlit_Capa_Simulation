@@ -2402,7 +2402,7 @@ class DuckDBScenarioRepository:
                 raise KeyError(f"리비전을 찾을 수 없습니다: {revision_id}")
             if str(owner[1]) != "ACTIVE":
                 raise ValueError(
-                    "보관된 시나리오의 리비전명은 바꿀 수 없습니다. 먼저 목록으로 되돌리세요."
+                    "보관된 시나리오의 리비전명은 바꿀 수 없습니다. 먼저 보관함에서 되살리세요."
                 )
             changed = connection.execute(
                 """

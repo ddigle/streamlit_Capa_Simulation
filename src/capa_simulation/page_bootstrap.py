@@ -340,17 +340,17 @@ _MISSING_OFFICIAL_TEXTS: Final[Mapping[MissingOfficial, tuple[str, str]]] = {
         "공식으로 정하세요.",
     ),
     "archived_only": (
-        "공식버전이 없습니다 — 보관본만 있음 · 목록 관리 「보관함」 › 「되돌리기」",
+        "공식버전이 없습니다 — 보관본만 있음 · 목록 관리 「보관함」 › 「되살리기」",
         "공식버전이 없고 보관본만 있어 지정할 시나리오가 없습니다 — 시나리오 관리 › Capa "
-        "시나리오 › 목록 관리의 「보관함」 에서 「되돌리기」 한 뒤 「공식으로 지정…」 으로 "
+        "시나리오 › 목록 관리의 「보관함」 에서 「되살리기」 한 뒤 「공식으로 지정…」 으로 "
         "리비전 하나를 공식으로 정하세요.",
     ),
 }
 
 
 # 공식 지정을 할 수 없는 등급(관리자 아래 — `official.publish`)의 글. 할 일 절이 그 등급에 없는
-# 단추(「공식으로 지정…」 · 열람의 DB 등록 · 「되돌리기」)를 가리키지 않게 등급마다 고른다(설계 규칙
-# UI-INP-07 예외 — 등급 밖 기능은 없는 기능). 실무자는 DB 등록 · 되돌리기까지, 열람은 할 일이 없다.
+# 단추(「공식으로 지정…」 · 열람의 DB 등록 · 「되살리기」)를 가리키지 않게 등급마다 고른다(설계 규칙
+# UI-INP-07 예외 — 등급 밖 기능은 없는 기능). 실무자는 DB 등록 · 되살리기까지, 열람은 할 일이 없다.
 OFFICIAL_BY_MANAGER: Final = "공식 지정은 관리자부터입니다 — 그 등급의 사람에게 요청하세요."
 _EDITOR_MISSING_OFFICIAL_TEXTS: Final[Mapping[MissingOfficial, tuple[str, str]]] = {
     "none": (
@@ -364,9 +364,9 @@ _EDITOR_MISSING_OFFICIAL_TEXTS: Final[Mapping[MissingOfficial, tuple[str, str]]]
         + OFFICIAL_BY_MANAGER,
     ),
     "archived_only": (
-        "공식버전이 없습니다 — 보관본만 있음 · 목록 관리 「보관함」 › 「되돌리기」",
+        "공식버전이 없습니다 — 보관본만 있음 · 목록 관리 「보관함」 › 「되살리기」",
         "공식버전이 없고 보관본만 있습니다 — 시나리오 관리 › Capa 시나리오 › 목록 관리의 "
-        "「보관함」 에서 「되돌리기」 하세요. " + OFFICIAL_BY_MANAGER,
+        "「보관함」 에서 「되살리기」 하세요. " + OFFICIAL_BY_MANAGER,
     ),
 }
 _VIEWER_MISSING_OFFICIAL_TEXTS: Final[Mapping[MissingOfficial, tuple[str, str]]] = {
@@ -377,8 +377,8 @@ _VIEWER_MISSING_OFFICIAL_TEXTS: Final[Mapping[MissingOfficial, tuple[str, str]]]
         + OFFICIAL_BY_MANAGER,
     ),
     "archived_only": (
-        "공식버전이 없습니다 — 보관본만 있음 · 되돌리기는 실무자부터",
-        "공식버전이 없고 보관본만 있어 불러올 기준이 없습니다 — 보관본 되돌리기는 실무자부터, "
+        "공식버전이 없습니다 — 보관본만 있음 · 되살리기는 실무자부터",
+        "공식버전이 없고 보관본만 있어 불러올 기준이 없습니다 — 보관본 되살리기는 실무자부터, "
         + OFFICIAL_BY_MANAGER,
     ),
 }
@@ -841,10 +841,10 @@ def prune_named_choice(key: str, names: Mapping[str, str], *, default: str) -> N
 
     Streamlit 1.63 선택 상자는 고른 항목의 글자를 주고받는다. 빠른 두 번 누름의 둘째 회차는
     브라우저가 아직 첫 누름 전 글자를 보내는데, 첫 누름이 그 글자를 바꿨거나(이름 바꾸기) 그 항목을
-    선택지에서 뺐으면(보관본 되돌리기·지우기) 지금 선택지로 풀리지 않는다. `prune_choice` 는 그
+    선택지에서 뺐으면(보관본 되살리기·지우기) 지금 선택지로 풀리지 않는다. `prune_choice` 는 그
     자리를 기본값으로 바꾸고, 같은 회차의 단추 누름이 고르지 않은 항목에 걸렸다(2026-10-27 E2E —
     설비 시나리오 「이름 바꾸기」 가 운영 일정에 같은 이름 쓰기를 하고 그 성공을 알림, 보관함
-    「되돌리기」 가 다른 보관본까지 되돌림). 그래서 둘을 가른다.
+    「되살리기」 가 다른 보관본까지 되살림). 그래서 둘을 가른다.
 
     - 앞 회차들이 그린 글자를 세션에 들어 두고(`{key}__names` — 글자 → 값), 풀리지 않은 글자가 그중
       하나이고 그 값이 아직 선택지에 있으면 그 값을 잇는다 — 글자만 바뀐 항목은 고름이 그대로다.

@@ -14,7 +14,7 @@
 - **올라와 있는 리비전**은 요청 `source` 다(`calc_entry` — 빈 값 = 최신 공식버전). 「불러오기」 는
   쓰기가 아니라 브라우저가 고른 리비전을 바꾸는 일이고, 이 창구는 그 전에 막힘 까닭
   (`revision_block_reason`) · 프리셋 조회기간을 준다(`/scenario-mgmt/activation`).
-- **쓰기**(공식 지정 · 목록 저장 · 복제 · 연도 Shift · 보관 · 되돌리기)는 지금 화면이 부르는 저장소
+- **쓰기**(공식 지정 · 목록 저장 · 복제 · 연도 Shift · 보관 · 되살리기)는 지금 화면이 부르는 저장소
   함수 그대로다. 등급 벽은 저장소 감사 표지(`@audited`)가 실제 등급으로 선다 — 화면 등급
   칸(`ui.can`)은 단추를 숨길 뿐이다. 뒤처리는 지금 화면이 비우는 프로세스 캐시를 같이
   비운다(세션 칸 비우기는
@@ -511,7 +511,7 @@ def screen_texts() -> dict[str, Any]:
         "archive_lock_help": sm.ARCHIVE_LOCK_HELP,
         "delete_lock_help": sm.DELETE_LOCK_HELP,
         "delete_run": sm.DELETE_BUTTON_LABEL,
-        "restore": "되돌리기",
+        "restore": "되살리기",
         "archived_label": "보관본",
         "archived_empty": "보관된 시나리오가 없습니다.",
         "list_empty": "저장된 시나리오가 없습니다.",
@@ -1017,7 +1017,7 @@ def archive_route(request: Request, body: Mapping[str, Any]) -> Response:
 
 
 def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
-    """보관함 「되돌리기」(`POST /scenario-mgmt/restore {scenario_id}`)."""
+    """보관함 「되살리기」(`POST /scenario-mgmt/restore {scenario_id}`)."""
     from capa_simulation.components.literal_markdown import literal_markdown
     from capa_simulation.components.scenario_management import ARCHIVED_GONE_MESSAGE
     from capa_simulation.services.korean_particle import object_particle
@@ -1041,7 +1041,7 @@ def restore_route(request: Request, body: Mapping[str, Any]) -> Response:
         raise Refused(409, "archived_gone", ARCHIVED_GONE_MESSAGE) from error
     _after_archive()
     name = summary.scenario_name
-    message = f"{literal_markdown(name)}{object_particle(name)} 목록으로 되돌렸습니다."
+    message = f"{literal_markdown(name)}{object_particle(name)} 되살렸습니다."
     return _envelope({"notices": [_notice("success", _plain(message))]})
 
 
@@ -1081,7 +1081,7 @@ def delete_route(request: Request, body: Mapping[str, Any]) -> Response:
 
 
 def _after_archive() -> None:
-    """보관 · 되돌리기 뒤 프로세스 캐시 — 지금 화면이 비우는 것과 같다."""
+    """보관 · 되살리기 뒤 프로세스 캐시 — 지금 화면이 비우는 것과 같다."""
     from capa_simulation.persistence.cache import (
         clear_global_comparison_scenario_cache,
         clear_global_main_cases_cache,
