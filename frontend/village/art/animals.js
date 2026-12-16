@@ -1,5 +1,5 @@
 // Purpose: 텃밭마을 가축 그림 — 닭 · 양 · 젖소와 새끼의 걸음 · 먹기 · 쉬기 · 앞뒤 모습, 닭장 · 외양간 · 먹이통, 달걀 · 양털 · 우유 · 먹이를 그려 캐시하고 놓을 자리 · 누르기 상자를 낸다(순수 — 상태를 안 읽는다).
-import { FUR, HERD, PAL, RAMP, ROOM } from '../palette.js';
+import { FUR, HERD, PAL, PET, RAMP, ROOM } from '../palette.js';
 import { clamp, shade } from '../base.js';
 import { chk, kit, mirror, mk, outline, rim } from './kit.js';
 import { KINDS, TROUGH } from '../rules/herd.js';
@@ -73,7 +73,7 @@ function sprite(w, h, draw, edge = outline) { const [c, x] = mk(w, h); const k =
 // 얼룩에 닿는 둘레 한 줄을 밝게 둘러 까만 알이 따로 서게 한다(흰자를 크게 두면 알은 얼룩에 묻히고 하얀 세로 줄만 남는다)
 const cowEye = (g, X, Y, inner, n = 3) => {
   for (let y = Y - 1; y <= Y + n; y++) for (let x = X - 1; x <= X + 2; x++) { const c = g.at(x, y); if ((x >= X && x < X + 2) !== (y >= Y && y < Y + n) && c && c.p.tag === 'head' && c.r === COAT.coal) g.dot(x, y, 1, 1, shade(COAT.coal[4], -0.15)); }
-  g.dot(X, Y, 2, n, HERD.eye[0]); g.dot(inner > 0 ? X : X + 1, Y + 1, 1, 1, PAL.white);
+  g.dot(X, Y, 2, n, PET.ink); g.dot(inner > 0 ? X : X + 1, Y + 1, 1, 1, PAL.white);
 };
 const sheepEye = (g, X, Y, inner) => { g.dot(X, Y, 2, 3, INK); g.dot(inner > 0 ? X : X + 1, Y, 1, 1, PAL.white); };
 // 숙인 머리가 같은 빛깔 몸에 묻히지 않게, 머리(tag head) 둘레의 몸 한 줄을 어둡게
@@ -130,7 +130,7 @@ const CHICK = {
     '..bbbbbb..'],
 };
 // 닭 눈 2×2 — 하얀 얼굴이라 반짝임은 옅은 보랏빛 회색
-const henEye = (g, X, Y) => { g.dot(X, Y, 2, 2, INK); g.dot(X, Y, 1, 1, HERD.eye[1]); };
+const henEye = (g, X, Y) => { g.dot(X, Y, 2, 2, INK); g.dot(X, Y, 1, 1, HERD.glint[0]); };
 // 세 동물이 함께 쓰는 인자 — baby 새끼 · thin 털 깎은 양 · fr 걸음 0 ~ 2 · po 는 walk(왼쪽 옆) · front · back(걸음이 있다) · eat · rest(왼쪽 옆 한 장)
 function henArt(o) {
   const po = o.po, fr = o.fr || 0, rest = po === 'rest', back = po === 'back', eat = po === 'eat', W = o.baby ? COAT.chick : COAT.white, B = COAT.beak, hop = fr === 2 ? -1 : 0;
@@ -675,13 +675,13 @@ function troughArt(fill) { // 먹이통 18×20 — 0 빔 · 1 조금 · 2 가득
 // 생산품 · 작은 그림 18×18
 function eggArt() { const [c, x] = mk(18, 18), k = kit(x); const g = cells(16, 16); g.put(['...eeee...', '..eeeeee..', '..eeeeee..', '.eeeeeeee.', '.eeeeeeee.', 'eeeeeeeeee', 'eeeeeeeeee', 'eeeeeeeeee', 'eeeeeeeeee', '.eeeeeeee.', '.eeeeeeee.', '...eeee...'], 3, 3, { e: { r: HERD.egg, lo: 1.3 } }); g.bake(k); return rim(c); }
 function woolArt() {
-  return sprite(18, 18, (g) => { g.put(['....www...', '..wwwwwww.', '.wwwwwwwww', 'wwwwwwwwww', 'wwwwwwwwww', '.wwwwwwwww', 'wwwwwwwwww', '.wwwwwwww.', '...www....'].map((r) => r + '..'), 3, 4, { w: { r: COAT.wool, tag: 'w', lo: 1.3 } }); g.tint('w', curl); g.put(['ssssssssss'], 3, 8, { s: { r: HERD.ribbon } }); g.put(['s.s', 's.s'], 6, 9, { s: { r: HERD.ribbon } }); }, rim);
+  return sprite(18, 18, (g) => { g.put(['....www...', '..wwwwwww.', '.wwwwwwwww', 'wwwwwwwwww', 'wwwwwwwwww', '.wwwwwwwww', 'wwwwwwwwww', '.wwwwwwww.', '...www....'].map((r) => r + '..'), 3, 4, { w: { r: COAT.wool, tag: 'w', lo: 1.3 } }); g.tint('w', curl); g.put(['ssssssssss'], 3, 8, { s: { r: PET.rose } }); g.put(['s.s', 's.s'], 6, 9, { s: { r: PET.rose } }); }, rim);
 }
 function milkArt() {
   const [c, x] = mk(18, 18), k = kit(x), C = HERD.milk;
-  k.P(6, 0, 4, 2, ROOM.quilt[2]); k.P(6, 0, 4, 1, HERD.label[0]); k.P(6, 2, 4, 2, C[2]); k.P(6, 2, 1, 2, C[4]); k.P(5, 4, 6, 1, C[2]);
+  k.P(6, 0, 4, 2, ROOM.quilt[2]); k.P(6, 0, 4, 1, PET.dish[3]); k.P(6, 2, 4, 2, C[2]); k.P(6, 2, 1, 2, C[4]); k.P(5, 4, 6, 1, C[2]);
   for (let j = 0; j < 11; j++) for (let i = 0; i < 8; i++) k.px(4 + i, 5 + j, C[clamp(Math.round(3.4 - 1.6 * (j / 10) + (i === 0 ? 1 : i === 7 ? -1 : 0) + (chk(4 + i, 5 + j) ? 0.18 : -0.18)), 0, 4)]);
-  k.P(4, 9, 8, 4, ROOM.quilt[3]); k.P(4, 9, 1, 4, HERD.label[0]); k.P(11, 9, 1, 4, ROOM.quilt[2]); k.P(7, 10, 2, 2, C[4]); k.px(5, 6, PAL.white);
+  k.P(4, 9, 8, 4, ROOM.quilt[3]); k.P(4, 9, 1, 4, PET.dish[3]); k.P(11, 9, 1, 4, ROOM.quilt[2]); k.P(7, 10, 2, 2, C[4]); k.px(5, 6, PAL.white);
   return rim(c);
 }
 function feedArt() { // 먹이 자루 — 목을 묶고 이름표 띠에 낟알을 그렸다

@@ -441,7 +441,8 @@ export const FARM = Object.freeze({
 for (const steps of Object.values(FARM)) Object.freeze(steps);
 
 // 강아지 · 고양이 — art/pets.js 가 쓴다. fur 는 rules/pet.js 의 털 차례(무늬 색도 이 표)이고 iris 는 눈 차례(까만 눈 · 웃는 눈은 빈칸), teal ~ straw 는 입는 것의 재료 사다리로
-// RAMP 처럼 다섯 단, 0 이 가장 어둡다. dish 는 밥그릇의 네 단이고, 나머지는 얼굴의 점 — 눈 흰자 · 짙은 털의 먹 · 코의 빛 · 고양이 코 · 짙은 털의 볼
+// RAMP 처럼 다섯 단, 0 이 가장 어둡다. dish 는 밥그릇의 네 단이고, 나머지는 얼굴의 점 — 눈 흰자 · 짙은 털의 먹 · 코의 빛 · 고양이 코 · 짙은 털의 볼.
+// rose · dish · ink 는 가축 그림(art/animals.js)의 양털 끈 · 우유병 띠의 빛 · 젖소 눈알도 함께 쓴다
 export const PET = Object.freeze({
   fur: [FUR.cream, FUR.ochre, FUR.brown, Object.freeze(['#2d1a12', '#462b1f', '#614231', '#815d48', '#a6836c']), FUR.ash, FUR.coal, FUR.snow, FUR.orange],
   iris: [null, '#f0c437', '#7cc463', '#5ea2e0', '#b5743f', null],
@@ -458,9 +459,9 @@ export const PET = Object.freeze({
 });
 for (const steps of Object.values(PET)) Object.freeze(steps);
 
-// 가축 · 우리 집 · 먹이통 · 생산품 — 위의 털(FUR)과 재료에 없는 것만. 앞의 아홉은 RAMP 와 같은 꼴(다섯 단, 0 이 가장 어둡다)이고 뒤는 낱색이다. art/animals.js 만 쓴다.
-// spot 젖소 얼룩 · horn 뿔 · shorn 털 깎은 몸 · moss 닭장 지붕 · clay 외양간 지붕 · hay 건초 · egg 달걀 · milk 우유 · ribbon 양털 끈 / eye 젖소 눈알 · 닭 눈에 비친 빛 · hoof 먼 발굽 · 가까운 발굽 ·
-// hole 닭장 문 · 외양간 다락 · 닭장 창의 속 / pane 창유리 · label 우유병 띠의 빛
+// 가축 · 우리 집 · 먹이통 · 생산품 — 위의 털(FUR) · 재료 · PET 에 없는 것만. 앞의 여덟은 RAMP 와 같은 꼴(다섯 단, 0 이 가장 어둡다)이고 뒤는 낱색이다. art/animals.js 만 쓴다.
+// spot 젖소 얼룩 · horn 뿔 · shorn 털 깎은 몸 · moss 닭장 지붕 · clay 외양간 지붕 · hay 건초 · egg 달걀 · milk 우유 / glint 닭 눈에 비친 빛 · hoof 먼 발굽 · 가까운 발굽 ·
+// hole 닭장 문 · 외양간 다락 · 닭장 창의 속 · pane 창유리
 export const HERD = Object.freeze({
   spot: [RAMP.iron[0], '#26242c', '#37343f', '#524f5c', '#767383'],
   horn: ['#8f7b58', '#bda67c', '#dfcda6', '#f3e8cc', FUR.cream[4]],
@@ -470,11 +471,9 @@ export const HERD = Object.freeze({
   hay: ['#9a7420', '#c79a34', '#e8c25a', '#f7dc8a', '#fff2c0'],
   egg: ['#b98a68', '#dcb491', '#f2d6ba', '#fcebda', PAL.white],
   milk: ['#93a9ba', '#c3d4df', '#e8f0f4', '#f8fcfd', PAL.white],
-  ribbon: ['#7a2438', '#a83a50', '#cf5a6c', '#e98b95', '#ffcdd0'],
-  eye: ['#0d0b10', '#c3bccf'],
+  glint: ['#c3bccf'],
   hoof: ['#4a2f26', '#5e3b2f'],
   hole: ['#241510', '#3a2418', '#3a2a20'],
   pane: ['#b4cbd8'],
-  label: ['#d2e5fb'],
 });
 for (const steps of Object.values(HERD)) Object.freeze(steps);
