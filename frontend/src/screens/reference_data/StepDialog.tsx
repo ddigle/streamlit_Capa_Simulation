@@ -9,6 +9,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { changeStep, errorText, type RouteChoice, type WriteReply } from './api.ts'
 
@@ -72,22 +73,17 @@ export function StepDialog(props: {
       <Dialog look="ref" size="lg" open title={texts.title} onClose={props.onClose} name="capacity_step_dialog">
         {droppedLine ? <p className="capa-caption">{droppedLine}</p> : null}
         <span className="capa-field-label">{texts.mode}</span>
-        <div className="capa-segments" role="radiogroup" aria-label={texts.mode} data-key="capacity_step_mode">
-          {(['add', 'delete'] as const).map((value) => (
-            <button
-              key={value}
-              type="button"
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-              role="radio"
-              aria-checked={mode === value}
-              className="capa-segment"
-              data-active={mode === value || undefined}
-              onClick={() => setMode(value)}
-            >
-              {value === 'add' ? texts.add : texts.delete}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          look="kinds"
+          label={texts.mode ?? ''}
+          options={[
+            { value: 'add', label: texts.add ?? '' },
+            { value: 'delete', label: texts.delete ?? '' },
+          ]}
+          value={mode}
+          onChange={setMode}
+          name="capacity_step_mode"
+        />
         <label className="capa-field">
           <span className="capa-field-label">{texts.route}</span>
           <select className="capa-select" data-key="capacity_step_route" value={route?.id ?? ''} onChange={(event) => setRouteId(event.target.value)}>

@@ -1,10 +1,14 @@
 // Purpose: 공정 Capa 상세가 쓰는 작은 조작 부품 — 지금 Streamlit 위젯 꼴(tertiary 단추 · pills · segmented_control · toggle · 팝오버 메뉴 · 접는 상자 · 캡션 풍선 ⓘ · 배지)을 이 화면 안에서 같은 모습으로 짓는다(결정 9).
 // 글은 서버가 준다.
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { usePopoverDismiss } from '../../ui/modal.ts'
-import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge as KitBadge } from '../../ui/kit/Badge.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Pills as KitPills } from '../../ui/kit/Pills.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
@@ -26,13 +30,11 @@ export function Caption(props: { icon?: string | null; strong?: string; text: st
   )
 }
 
-const BADGE_COLORS = new Set(['gray', 'blue', 'green', 'orange', 'red', 'violet', 'yellow'])
-
 export function Badge(props: { color: string; text: string }) {
   return (
-    <span className="pcd-badge" data-color={BADGE_COLORS.has(props.color) ? props.color : 'gray'}>
+    <KitBadge look="pcd" mark={props.color}>
       {props.text}
-    </span>
+    </KitBadge>
   )
 }
 
@@ -79,51 +81,20 @@ export function PageLink(props: { label: string; icon?: string; href: string; di
 /** st.pills(selection_mode="multi") — 라벨은 숨기고(접근 이름만) 칩 여럿. */
 export function Pills(props: { label: string; options: [string, string][]; selected: readonly string[]; dataKey: string; onToggle: (value: string) => void }) {
   return (
-    <fieldset className="pcd-pills" data-key={props.dataKey}>
-      <legend className="capa-sr-only">{props.label}</legend>
-      {props.options.map(([value, text]) => {
-        const on = props.selected.includes(value)
-        return (
-          <button key={value} type="button" className="pcd-pill" aria-pressed={on} data-on={on || undefined} onClick={() => props.onToggle(value)}>
-            {text}
-          </button>
-        )
-      })}
-    </fieldset>
+    <KitPills look="pcd" label={props.label} options={props.options.map(([value, label]) => ({ value, label }))} selected={props.selected} onPress={props.onToggle} name={props.dataKey} />
   )
 }
 
-/** st.segmented_control(required) — 붙은 단추 하나 고름(라디오). */
+/** st.segmented_control(required) — 붙은 단추 하나 고름(단추마다 Tab · Enter · Space — 다른 고르기 묶음과 같은 글쇠). */
 export function Segmented(props: { label: string; options: [string, string][]; value: string; dataKey: string; onChange: (value: string) => void }) {
-  const name = useId()
-  return (
-    <fieldset className="pcd-segmented" data-key={props.dataKey}>
-      <legend className="capa-sr-only">{props.label}</legend>
-      {props.options.map(([value, text]) => {
-        const on = props.value === value
-        return (
-          <label key={value} className="pcd-segment" data-on={on || undefined}>
-            <input type="radio" name={name} value={value} checked={on} onChange={() => props.onChange(value)} />
-            <span>{text}</span>
-          </label>
-        )
-      })}
-    </fieldset>
-  )
+  const { options, dataKey, ...rest } = props
+  return <KitSegmented look="pcd" {...rest} options={options.map(([value, label]) => ({ value, label }))} name={dataKey} />
 }
 
 /** st.toggle — 스위치 + 글 + 풍선. */
 export function Toggle(props: { label: string; on: boolean; disabled?: boolean; help?: string | null; dataKey: string; onChange: (on: boolean) => void }) {
-  return (
-    <span className="pcd-toggle-wrap" data-key={props.dataKey}>
-      <label className="pcd-toggle" data-disabled={props.disabled || undefined}>
-        <input type="checkbox" checked={props.on} disabled={props.disabled} onChange={(event) => props.onChange(event.target.checked)} />
-        <span className="pcd-switch" aria-hidden="true" />
-        <span>{props.label}</span>
-      </label>
-      <Help text={props.help} />
-    </span>
-  )
+  const { on, dataKey, ...rest } = props
+  return <KitToggle look="pcd" {...rest} checked={on} name={dataKey} />
 }
 
 /** st.popover 꼴 메뉴 — 단추를 누르면 아래에 판이 서고, 밖을 누르거나 Esc 면 닫힌다. */
@@ -160,27 +131,8 @@ export function Download(props: { label: string; href: string; fileName: string;
 
 /** st.expander 꼴 접는 상자 — 펼침은 부르는 쪽이 쥔다(화면 값 칸). */
 export function Expander(props: { label: string; icon?: string; open: boolean; dataKey: string; onToggle: (open: boolean) => void; children: ReactNode }) {
-  const body = useId()
-  return (
-    // 머리를 품은 칸 — 화면이 다시 읽는 동안 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css parts).
-    <section className="pcd-expander capa-exp capa-stale-split" data-key={props.dataKey} data-open={props.open || undefined}>
-      <button
-        type="button"
-        className="pcd-expander-head capa-exp-head capa-stale-head"
-        data-icon={props.icon ? '' : undefined}
-        aria-expanded={props.open}
-        aria-controls={body}
-        onClick={() => props.onToggle(!props.open)}
-      >
-        <ExpanderHeadParts icon={props.icon} open={props.open} label={props.label} />
-      </button>
-      {props.open ? (
-        <div className="pcd-expander-body" id={body}>
-          {props.children}
-        </div>
-      ) : null}
-    </section>
-  )
+  const { dataKey, ...rest } = props
+  return <KitExpander look="pcd" {...rest} name={dataKey} />
 }
 
 /** 「데이터 Error」 마크 — 글은 알림(PD-01)으로만 간다(지금 data_error_mark). `next` 는 마크 곁 「Alarm 확인 필요」(서버 글). */

@@ -15,6 +15,7 @@ import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/s
 import { FOLLOWERS, sharedProcessStore, useSharedProcess } from '../../state/sharedProcess.ts'
 import { SingleProcessPicker } from '../../shell/processField.tsx'
 import { SHELL_TEXT } from '../../text/shell.ts'
+import { Expander } from '../../ui/kit/Expander.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import {
   EMPTY_CONDITIONS,
@@ -471,12 +472,11 @@ function ShortMonths(props: { short: Short }) {
     <Box name="constraint_sim_short" title={short.title} help={short.help}>
       {short.line ? <Caption text={short.line} /> : null}
       {short.months.length ? (
-        <details className="cs-expander" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-          <summary>달마다 보기</summary>
+        <Expander look="cs" label="달마다 보기" open={open} onToggle={setOpen}>
           {short.months.map((line) => (
             <Caption key={line} text={line} />
           ))}
-        </details>
+        </Expander>
       ) : null}
       {short.overdrawn.map((line) => (
         <Caption key={line} text={`:material/warning: ${line}`} />

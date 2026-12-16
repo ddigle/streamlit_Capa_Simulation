@@ -21,6 +21,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 import { useOneLine } from '../../ui/oneLine.ts'
 import { newMonthColumns } from '../../ui/newColumns.ts'
@@ -288,25 +289,14 @@ export default function ReferenceData() {
   return (
     <div className="capa-reference" data-testid="reference-data">
       <h1 className="capa-sr-only">{block<{ items: string[] }>(data, 'title')?.items[0] ?? TITLE}</h1>
-      <div className="capa-segments" role="radiogroup" aria-label="기준 정보 종류" data-key="reference_dataset">
-        {kinds.map(([name, label]) => (
-          <button
-            key={name}
-            type="button"
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-            role="radio"
-            aria-checked={dataset === name}
-            className="capa-segment"
-            data-active={dataset === name || undefined}
-            data-pending={pending.has(name) || undefined}
-            data-value={name}
-            onClick={() => pick(name)}
-          >
-            {label}
-            {pending.has(name) ? <span className="capa-segment-dot" aria-hidden="true" /> : null}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        look="kinds"
+        label="기준 정보 종류"
+        name="reference_dataset"
+        options={kinds.map(([name, label]) => ({ value: name, label, pending: pending.has(name) }))}
+        value={dataset}
+        onChange={pick}
+      />
       {view.isError ? (
         <div className="capa-data-error" role="alert">
           {errorText(view.error, SHELL_TEXT.failed)}

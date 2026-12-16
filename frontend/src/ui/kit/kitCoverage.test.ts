@@ -1,4 +1,4 @@
-// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 둔다(장부는 줄기만 한다 — 낡은 줄도 실패).
+// Purpose: 갈라 쓰기 금지 그물(docs/react/kit.md 「그물」) 소스 훑기 — 팝업 <dialog> 는 공용 팝업 부품과 제목 줄 없는 판에만 서고 화면은 팝업 껍데기를 짓지 않으며, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐이고, 옛 겉 팝업(겉 · 크기 단계까지) · 단추를 쓰는 곳과 팝업 CSS 뿌리 이름은 장부 밖에서 새로 생기지 않으며, 화면 CSS 는 부품 클래스 · 부품 크기 값을 덮지 못하고 부품 CSS 는 낱값 치수를 부품 크기 값에만 두고, 작은 부품(배지 · 칩 …)은 화면 정의 · 옛 겉 자리 · CSS 뿌리 · 손으로 지은 요소가 장부뿐이다(장부는 줄기만 한다 — 낡은 줄도 실패).
 import { describe, expect, it } from 'vitest'
 
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
@@ -259,7 +259,7 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
   it('화면 CSS · 소스는 부품 클래스(kit-…)를 고르거나 달지 않고 부품 크기 값(--c-…)을 덮지 않는다(보드 답 D2-Q3 가 — 값 읽기는 남의 화면 섬 몫)', () => {
     const touching = [...files(/\.css$/), ...files(/\.tsx?$/)]
       .filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/'))
-      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|proc)/m.test(code(name)))
+      .filter((name) => /(?:^|[^\w-])--c-[a-z][\w-]*['"]?\s*:|\.kit-[a-z]|['"`\s]kit-(?:dialog|btn|proc|badge|chip|toggle|exp|seg|radio|pill|tab)/m.test(code(name)))
     expect(touching).toEqual([])
   })
 
@@ -275,5 +275,374 @@ describe('갈라 쓰기 금지 그물 — 팝업 · 단추', () => {
           .map((part) => `${name}: ${part}`),
       )
     expect(loose).toEqual([])
+  })
+})
+
+// ------------------------------------------------------------------ 작은 부품(K6 · K7 · K11 · K13)
+// N1 — 이름이 그 갈래인 화면 부품(Badge · Chip …)은 공용 부품을 부르는 얇은 감싸개(wrappers)뿐이고, 그 갈래가 아닌데 이름이 겹치는 것은 others 에
+// 까닭과 함께 적는다. looks 는 화면이 공용 부품을 옛 겉(look)으로 바로 부르는 자리다 — 겉을 걷을 때(규격 ④) 줄을 지우고, 새 자리는 look 없이 부른다.
+// N2 — css 는 그 갈래 이름(roots)으로 끝나는 화면 CSS 뿌리(지금 벌). 새 뿌리는 짓지 않는다(겉은 공용 부품 · 부품 토큰으로).
+// N3 — drawn 은 화면이 그 뿌리 이름을 요소에 바로 다는 자리 — 묶는 칸이거나 그 갈래 밖의 것뿐이다(갈래 부품은 공용 부품이 그린다).
+type Small = { names: string; roots: string; wrappers: string[]; others: string[]; looks: Record<string, string>; css: string[]; drawn: string[] }
+const SMALL: Record<string, Small> = {
+  Badge: {
+    names: 'Badge',
+    roots: 'badges?',
+    wrappers: ['screens/process_capa_detail/Controls.tsx Badge', 'ui/controls.tsx Badge', 'ui/stlike/stlike.tsx Badge'],
+    others: [],
+    looks: {
+      'screens/constraint_simulation/widgets.tsx InlineMarkdown': 'cs',
+      'screens/home_settings/MonthlyTabs.tsx MonthlyEditor': 'hs',
+      'screens/required_shortening/parts.tsx ProcessCard': 'shk · shk',
+      'screens/required_shortening/progress.tsx ProgressCard': 'shk · prog',
+      'screens/required_shortening/progress.tsx ProgressUnitsView': 'prog · prog · prog',
+      'screens/scenario_management/SidePanels.tsx ChangesPanel': 'stl',
+      'screens/standard_target_capa/index.tsx StandardTarget': 'stc',
+      'screens/static_capa/index.tsx ResultBox': 'capa',
+    },
+    css: ['capa-badge', 'cs-badge', 'hs-badge', 'pcd-badge', 'shk-badge', 'shk-badges', 'shk-prog-badge', 'st-badge', 'stc-badge', 'stl-badge'],
+    // 배지 둘을 묶는 칸.
+    drawn: ['screens/required_shortening/parts.tsx shk-badges'],
+  },
+  Chip: {
+    names: 'Chip',
+    roots: 'chips?',
+    wrappers: [],
+    others: [
+      // 머리 띠 칩(앱 틀 — 판을 여는 단추) 셋.
+      'shell/HeaderChips.tsx ChangesChip',
+      'shell/HeaderChips.tsx NoticeChip',
+      'shell/HeaderChips.tsx ProcessChip',
+      // 그림 위 겹층의 값 글(자리를 px 로 받는 그림 몫).
+      'screens/home/overlay/Chip.tsx Chip',
+    ],
+    looks: {
+      'screens/available_equipment_status/controls.tsx MultiSelect': 'eq',
+      'screens/calculation_result/controls.tsx MultiSelect': 'calc',
+      'screens/constraint_simulation/widgets.tsx MultiSelect': 'cs',
+      'screens/home_settings/DisplayTab.tsx ProcessChips': 'hs',
+      'screens/process_capa_detail/ConditionCard.tsx ProductFilter': 'pcd',
+      'screens/required_shortening/parts.tsx ChipView': 'shk',
+      'screens/scenario_management/ListGrid.tsx ListGrid': 'smg',
+      'space3d/DataPanel.tsx DataPanel': 'map3d · map3d',
+      'ui/ValueBand.tsx ValueBand': 'band',
+      'ui/controls.tsx MultiSelect': 'st',
+    },
+    css: [
+      'calc-chip',
+      'capa-band-chip',
+      'capa-chip',
+      'capa-date-chip',
+      'capa-home-chip',
+      'capa-home-legend-chip',
+      'capa-month-chip',
+      'capa-multipick-chip',
+      'capa-multipick-chips',
+      'capa-space3d-chip',
+      'capa-status-legend-chip',
+      'cs-chip',
+      'eq-chip',
+      'eqm-chip',
+      'eqm-chips',
+      'hs-chip',
+      'hs-chips',
+      'pcd-chip',
+      'shk-chip',
+      'smg-calc-chip',
+      'st-chip',
+    ],
+    drawn: [
+      // 그림 범례의 색 네모(K4 범례 자리) · 그림 위 값 글.
+      'screens/home/HomeBoard.tsx capa-status-legend-chip',
+      'screens/home/LegendChips.tsx capa-home-legend-chip',
+      'screens/home/LegendChips.tsx capa-status-legend-chip',
+      'screens/home/overlay/Chip.tsx capa-home-chip',
+      // 칩을 묶는 칸.
+      'screens/home_settings/DisplayTab.tsx hs-chips',
+      // 기준 정보 「표 조건」 여러 개 고르기 칸이 고른 값을 보이는 칩(K6 여럿 고르기 칸).
+      'screens/reference_data/pickers.tsx capa-multipick-chip',
+      'screens/reference_data/pickers.tsx capa-multipick-chips',
+      // 머리 띠 칩(앱 틀).
+      'shell/HeaderChips.tsx capa-chip',
+      // 날짜 · 달 판의 빠른 선택(K6 날짜 칸).
+      'ui/stlike/DateRangeField.tsx capa-date-chip',
+      'ui/stlike/MonthRangePicker.tsx capa-month-chip',
+    ],
+  },
+  Toggle: {
+    names: 'Toggle|Switch',
+    // 판 · 사이드바 · 편집 줄을 여닫는 단추(…-toggle)는 토글이 아니라 단추라 뺀다.
+    roots: '(?<!popover-|sidebar-|card-)toggle|switch',
+    wrappers: [
+      'screens/calculation_result/controls.tsx Toggle',
+      'screens/constraint_simulation/widgets.tsx Toggle',
+      'screens/home/HomeSidebar.tsx Toggle',
+      'screens/load_conversion/ConversionTab.tsx Toggle',
+      'screens/process_capa_detail/Controls.tsx Toggle',
+      'screens/space_status/widgets.tsx StToggle',
+      'screens/standard_target_capa/widgets.tsx Toggle',
+      'ui/controls.tsx Toggle',
+    ],
+    others: [
+      // 고르기 묶음(K6 — 표 보기 · 생산계획 LOB 보기) 둘과 「주차별」 여는 단추.
+      'screens/home/HomeBoard.tsx ViewSwitch',
+      'screens/home/LobChartSwitch.tsx LobChartSwitch',
+      'screens/required_shortening/parts.tsx WeeksToggle',
+      // 도면 편집기 섬 안쪽(값만 맞춘다).
+      'space/SpaceScreen.tsx LockableToggle',
+    ],
+    looks: {},
+    css: [
+      'calc-toggle',
+      'capa-home-view-switch',
+      'capa-st-toggle',
+      'capa-toggle',
+      'cs-toggle',
+      'pcd-switch',
+      'pcd-toggle',
+      'smg-au-toggle',
+      'st-toggle',
+      'stc-toggle',
+    ],
+    drawn: [
+      // 토글과 ⓘ 를 묶는 칸.
+      'screens/scenario_management/AutoUpdateTab.tsx smg-au-toggle',
+    ],
+  },
+  Expander: {
+    names: 'Expander',
+    roots: 'expander',
+    wrappers: [
+      'screens/admin_area/parts.tsx Expander',
+      'screens/calculation_result/controls.tsx Expander',
+      'screens/home/index.tsx Expander',
+      'screens/process_capa_detail/Controls.tsx Expander',
+      'screens/required_shortening/parts.tsx Expander',
+      'screens/space_status/widgets.tsx StExpander',
+      'screens/standard_target_capa/widgets.tsx Expander',
+      'ui/controls.tsx Expander',
+      'ui/stlike/stlike.tsx Expander',
+    ],
+    others: [],
+    looks: {
+      'screens/constraint_simulation/index.tsx ShortMonths': 'cs',
+      'screens/home_settings/PastTab.tsx PastTableBox': 'hs',
+      'screens/required_shortening/progress.tsx ProgressCard': 'out',
+    },
+    css: ['adm-expander', 'calc-expander', 'capa-home-expander', 'cs-expander'],
+    drawn: [],
+  },
+  Segmented: {
+    names: 'Segmented|Segments',
+    roots: 'segmented|segments?|seg',
+    wrappers: [
+      'screens/available_equipment_status/controls.tsx Segmented',
+      'screens/calculation_result/controls.tsx Segmented',
+      'screens/constraint_simulation/widgets.tsx Segmented',
+      'screens/process_capa_detail/Controls.tsx Segmented',
+      'screens/space_status/LayerParts.tsx StSegmented',
+      'screens/standard_target_capa/widgets.tsx Segmented',
+      'ui/stlike/stlike.tsx Segmented',
+    ],
+    others: [],
+    looks: {
+      'screens/available_equipment_status/MasterGrid.tsx MasterGrid': 'eqm',
+      'screens/home/HomeBoard.tsx ViewSwitch': 'homeview',
+      'screens/home/HomeSidebar.tsx HomeViewCard': 'home',
+      'screens/home/LobChartSwitch.tsx LobChartSwitch': 'homeview',
+      'screens/load_conversion/ConversionTab.tsx ConversionTab': 'lc',
+      'screens/reference_data/StepDialog.tsx StepDialog': 'kinds',
+      'screens/reference_data/index.tsx ReferenceData': 'kinds',
+      'screens/required_shortening/index.tsx BasisPick': 'shk',
+      'screens/space_status/FloorList.tsx Buildings': 'space',
+      'shell/AlertCenter.tsx AlarmPanel': 'alarm',
+    },
+    css: [
+      'calc-segment',
+      'calc-segmented',
+      'capa-alarm-seg',
+      'capa-segment',
+      'capa-segmented',
+      'capa-segments',
+      'capa-st-segment',
+      'capa-st-segmented',
+      'cs-segment',
+      'cs-segmented',
+      'eq-segment',
+      'eq-segmented',
+      'eqm-seg',
+      'pcd-segment',
+      'pcd-segmented',
+      'shk-segmented',
+      'st-segmented',
+      'stc-segment',
+      'stc-segmented',
+      'stl-segment',
+      'stl-segmented',
+    ],
+    drawn: [],
+  },
+  Radio: {
+    names: 'Radio',
+    roots: 'radios?',
+    wrappers: ['screens/space_status/widgets.tsx StRadio', 'ui/stlike/stlike.tsx Radio'],
+    others: [],
+    looks: {
+      'screens/admin_area/GradePreview.tsx GradePreviewPopover': 'stlbare',
+      'screens/home/HomeDialogs.tsx KeyProcessDialog': 'home',
+      'screens/required_shortening/dialogs.tsx LevelBody': 'shk',
+    },
+    css: ['capa-home-radio', 'shk-radios', 'stl-radio'],
+    drawn: [],
+  },
+  Pills: {
+    names: 'Pills?',
+    roots: 'pills?',
+    wrappers: ['screens/process_capa_detail/Controls.tsx Pills', 'screens/space_status/LayerParts.tsx StPills'],
+    others: [],
+    looks: {
+      'screens/available_equipment_status/MasterGrid.tsx BulkSet': 'eqm',
+      'screens/available_equipment_status/NewUnit.tsx NewField': 'eqm',
+      'screens/available_equipment_status/UnitDetail.tsx DetailField': 'eqm',
+      'screens/constraint_simulation/widgets.tsx PresetNumber': 'cs',
+      'screens/home/HomeSidebar.tsx Chips': 'home',
+      'screens/home/HomeSidebar.tsx LineClassRow': 'home',
+    },
+    css: ['capa-pill', 'cs-pill', 'cs-pills', 'pcd-pill', 'pcd-pills', 'st-pill'],
+    // 이름 줄과 칩 줄을 묶는 칸.
+    drawn: ['screens/space_status/LayerParts.tsx st-pills'],
+  },
+  Tabs: {
+    names: 'Tabs',
+    // 탭 한 칸(…-tab)은 앱 탭 줄(틀)의 조각 이름이 많아 줄 이름으로만 본다.
+    roots: 'tabs',
+    wrappers: ['screens/available_equipment_status/controls.tsx ScreenTabs', 'screens/calculation_result/controls.tsx InnerTabs', 'ui/stlike/stlike.tsx Tabs'],
+    // 앱 탭 줄(틀).
+    others: ['shell/PageTabs.tsx PageTabs'],
+    // 탭 줄은 옛 겉을 걷었다 — 모두 규격 겉이다.
+    looks: {},
+    css: ['capa-page-tabs'],
+    drawn: ['shell/PageTabs.tsx capa-page-tabs'],
+  },
+}
+
+// N3 — 작은 부품이 맡은 요소 · 역할을 화면이 바로 적는 자리. 공용 부품 밖에 남은 것은 부품과 일이 다른 것뿐이다.
+const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
+  '밀이 단추(role=switch)': { pattern: /role="switch"/, sites: [] },
+  '탭(role=tab · tablist)': {
+    pattern: /role="tab(?:list)?"/,
+    // 앱 탭 줄(틀) · Admin 왼쪽 세로 목록(면을 고르는 줄 — 밑줄 탭이 아님).
+    sites: ['screens/admin_area/AdminList.tsx', 'shell/PageTabs.tsx'],
+  },
+  '펼침(<details>)': { pattern: /<details[\s>]/, sites: [] },
+  '라디오(type=radio · role=radio · radiogroup)': {
+    pattern: /type="radio"|role="radio(?:group)?"/,
+    sites: [],
+  },
+  '켜고 끄는 단추(aria-pressed)': {
+    pattern: /aria-pressed=/,
+    sites: [
+      // 편집 표 막대의 도구(전체 화면 · 변경 목록 · 조회 범위 밖).
+      'grid/view/GridToolbar.tsx',
+      // 그림 범례 · 그림 위 막대 단추(그림 틀 몫).
+      'screens/home/LegendChips.tsx',
+      'screens/home/ShareFocus.tsx',
+      // 고르기 상자의 펼친 목록 한 줄.
+      'screens/space_status/widgets.tsx',
+      'ui/controls.tsx',
+      // 앱 틀 — 테마 단추 · 탭 고정.
+      'shell/HeaderBand.tsx',
+      'shell/PageTabs.tsx',
+      // 도면 편집기 섬 안쪽.
+      'space/SpaceScreen.tsx',
+      // 날짜 · 달 판의 칸과 빠른 선택.
+      'ui/stlike/DateRangeField.tsx',
+      'ui/stlike/MonthRangePicker.tsx',
+    ],
+  },
+}
+
+// 탭 줄 글쇠를 한 꼴(줄에 한 번 닿고 ← → · Home · End)로 맞추기 전 자리 — 화살표만(arrows) · 탭마다 Tab 으로 닿음(each). 새 탭 줄은 keys 없이 부른다.
+const TAB_KEYS: Record<string, string> = {
+  'screens/available_equipment_status/controls.tsx ScreenTabs': 'each',
+  'screens/calculation_result/controls.tsx InnerTabs': 'arrows',
+  'screens/home_settings/index.tsx HomeSettingsDialog': 'each',
+  'screens/load_conversion/index.tsx LoadConversion': 'each',
+}
+
+describe('갈라 쓰기 금지 그물 — 작은 부품', () => {
+  /** 화면 · 틀의 소스(공용 부품 · 개발 견본 밖). */
+  const outside = (suffix: RegExp) => files(suffix).filter((name) => !name.startsWith('ui/kit/') && !name.startsWith('dev/'))
+
+  it.each(Object.entries(SMALL))('%s — 화면의 부품 정의는 공용 부품을 부르는 감싸개뿐이다(N1)', (kit, small) => {
+    const found: Record<'wrappers' | 'others', string[]> = { wrappers: [], others: [] }
+    for (const name of outside(/\.tsx$/)) {
+      const body = code(name)
+      for (const match of body.matchAll(new RegExp(`^(?:export )?(?:default )?(?:function|const|let)\\s+([A-Z]?\\w*(?:${small.names}))\\b(?=[(<:\\s])`, 'gm'))) {
+        const owner = `${name} ${match[1] ?? ''}`
+        if (!/^(?:St)?[A-Z]/.test(match[1] ?? '')) continue
+        const at = match.index ?? 0
+        const end = [...body.matchAll(DEFINITION)].map((item) => item.index ?? 0).find((value) => value > at)
+        const drawn = kitImports(body, kit).some(({ local }) => new RegExp(`<${local}[\\s>]`).test(body.slice(at, end)))
+        found[drawn ? 'wrappers' : 'others'].push(owner)
+      }
+    }
+    expect(found.wrappers.sort()).toEqual([...small.wrappers].sort())
+    expect(found.others.sort()).toEqual([...small.others].sort())
+  })
+
+  it.each(Object.entries(SMALL))('%s — 옛 겉(look)은 감싸개와 장부의 자리에서만 부른다(N1)', (kit, small) => {
+    const looks: Record<string, string> = {}
+    for (const name of outside(/\.tsx$/)) {
+      const body = code(name)
+      for (const { local } of kitImports(body, kit)) {
+        for (const { at, attrs } of openings(body, local)) {
+          const look = written(attrs, 'look')
+          const owner = `${name} ${definitionAt(body, at)}`
+          if (look === null || small.wrappers.includes(owner)) continue
+          looks[owner] = looks[owner] ? `${looks[owner]} · ${look}` : look
+        }
+      }
+    }
+    expect(looks).toEqual(small.looks)
+  })
+
+  it.each(Object.entries(SMALL))('%s — 그 갈래 이름의 화면 CSS 뿌리는 장부 밖에서 새로 생기지 않는다(N2)', (_kit, small) => {
+    const roots = new Set(
+      outside(/\.css$/).flatMap((name) => [...code(name).matchAll(new RegExp(`\\.([a-z][a-z0-9-]*-(?:${small.roots}))(?![\\w-])`, 'g'))].map((match) => match[1] ?? '')),
+    )
+    expect([...roots].sort()).toEqual([...small.css].sort())
+  })
+
+  it.each(Object.entries(SMALL))('%s — 화면은 그 갈래의 요소를 손으로 짓지 않는다(N3)', (_kit, small) => {
+    const drawn = new Set(
+      outside(/\.tsx$/).flatMap((name) =>
+        [...code(name).matchAll(/className=(?:"([^"]*)"|\{`([^`]*)`)/g)].flatMap((match) =>
+          (match[1] ?? match[2] ?? '')
+            .split(/\s+/)
+            .filter((word) => new RegExp(`^[a-z][a-z0-9-]*-(?:${small.roots})$`).test(word))
+            .map((word) => `${name} ${word}`),
+        ),
+      ),
+    )
+    expect([...drawn].sort()).toEqual([...small.drawn].sort())
+  })
+
+  it.each(Object.entries(ELEMENTS))('%s 을 바로 적는 화면은 장부뿐이다(N3)', (_name, { pattern, sites }) => {
+    expect(outside(/\.tsx$/).filter((name) => pattern.test(code(name)))).toEqual([...sites].sort())
+  })
+
+  it('탭 줄 글쇠를 규격과 달리 두는 자리는 장부뿐이다', () => {
+    const keys: Record<string, string> = {}
+    for (const name of outside(/\.tsx$/)) {
+      const body = code(name)
+      for (const { local } of kitImports(body, 'Tabs')) {
+        for (const { at, attrs } of openings(body, local)) {
+          const held = written(attrs, 'keys')
+          if (held !== null) keys[`${name} ${definitionAt(body, at)}`] = held
+        }
+      }
+    }
+    expect(keys).toEqual(TAB_KEYS)
   })
 })

@@ -1,0 +1,50 @@
+/* 공용 펼침 규격 겉(K11 — docs/react/kit/k11-expander.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 머리는 단추와 같은 높이 단. */
+.kit-exp {
+  --c-exp-head-h: var(--t-control-h);
+  min-width: 0;
+  border: var(--t-border-w) solid var(--t-border-subtle);
+  border-radius: var(--t-card-radius);
+  background: var(--t-layer-1);
+  color: var(--t-text);
+}
+.kit-exp-head {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--t-sp-2);
+  width: 100%;
+  min-height: var(--c-exp-head-h);
+  margin: 0;
+  padding: 0 var(--t-sp-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--t-type-body-size);
+  font-weight: var(--t-type-section-weight);
+  text-align: left;
+  cursor: pointer;
+}
+.kit-exp-head .capa-icon {
+  flex: none;
+  color: var(--t-text-2);
+  font-size: var(--t-icon-md);
+}
+.kit-exp-label {
+  min-width: 0;
+}
+.kit-exp-head:hover {
+  background: var(--t-layer-hover);
+}
+.kit-exp-head:focus-visible {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: calc(-1 * var(--t-focus-w));
+}
+.kit-exp-body {
+  padding: var(--t-sp-3);
+  border-top: var(--t-border-w) solid var(--t-border-subtle);
+}
+.kit-exp-body[hidden] {
+  display: none;
+}

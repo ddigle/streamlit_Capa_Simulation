@@ -1,0 +1,59 @@
+/* 공용 토글 규격 겉(K6 — docs/react/kit/k06-fields.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 줄 높이는 단추와 같은 단이고
+   밀이 단추는 작은 단추 높이의 몫이다. 체크 칸은 눈에서만 걷고 초점 · 누름은 그대로 받는다. */
+.kit-toggle {
+  --c-toggle-h: calc(var(--t-control-h-sm) * 0.75);
+  --c-toggle-w: calc(var(--t-control-h-sm) * 1.6);
+  --c-toggle-knob: calc(var(--c-toggle-h) - 2 * var(--t-sp-1));
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--t-sp-3);
+  min-height: var(--t-control-h);
+  color: var(--t-text);
+  font-family: inherit;
+  font-size: var(--t-type-body-size);
+  cursor: pointer;
+}
+.kit-toggle-input {
+  position: absolute;
+  width: var(--t-border-w);
+  height: var(--t-border-w);
+  margin: 0;
+  opacity: 0;
+}
+.kit-toggle-track {
+  position: relative;
+  flex: none;
+  width: var(--c-toggle-w);
+  height: var(--c-toggle-h);
+  border-radius: var(--t-radius-pill);
+  background: var(--t-border-strong);
+}
+.kit-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: var(--t-sp-1);
+  left: var(--t-sp-1);
+  width: var(--c-toggle-knob);
+  height: var(--c-toggle-knob);
+  border-radius: var(--t-radius-pill);
+  background: var(--t-text-on-brand);
+}
+.kit-toggle-input:checked + .kit-toggle-track {
+  background: var(--t-brand);
+}
+.kit-toggle-input:checked + .kit-toggle-track::after {
+  left: calc(100% - var(--c-toggle-knob) - var(--t-sp-1));
+}
+.kit-toggle-input:focus-visible + .kit-toggle-track {
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+.kit-toggle[data-disabled] {
+  color: var(--t-text-3);
+  cursor: not-allowed;
+}
+.kit-toggle[data-disabled] .kit-toggle-track {
+  background: var(--t-border-subtle);
+}

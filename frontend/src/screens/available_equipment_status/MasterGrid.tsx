@@ -27,6 +27,8 @@ import { pasteWholeCell, stripPasted } from '../../text/excelCsv.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { useFitHeight } from '../../ui/fitHeight.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Pills } from '../../ui/kit/Pills.tsx'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { keepGridView, takeGridView, type GridView } from './gridCarry.ts'
 import { COLSET_KEY, DATE_PLACEHOLDER, DELETE_TIP, MT, SCOPE_LABELS, type GridPayload, type MasterColumn, type MasterRow } from './masterTypes.ts'
 import { GridTip } from './GridTip.tsx'
@@ -633,14 +635,15 @@ export function MasterGrid(props: {
       {/* 볼 칸 줄과 그 위에 뜨는 한 줄(지금 .emg-note.is-float — 흐름 밖이라 표를 밀지 않는다). */}
       <div className="eqm-barwrap">
         <div className="eqm-bar">
-          {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 칸 묶음 단추 묶음(지금 grid.js emg-seg) */}
-          <div className="eqm-seg" role="group" aria-label="볼 칸 묶음" data-testid="equipment_master_colset">
-            {grid.colSets.map(([key, label, tip]) => (
-              <button key={key} type="button" title={tip} aria-pressed={key === (set?.[0] ?? '')} onClick={() => pickColSet(key)}>
-                {label}
-              </button>
-            ))}
-          </div>
+          {/* 칸 묶음 단추 묶음(지금 grid.js emg-seg). */}
+          <Segmented
+            look="eqm"
+            label="볼 칸 묶음"
+            testId="equipment_master_colset"
+            options={grid.colSets.map(([key, label, tip]) => ({ value: key, label, tip }))}
+            value={set?.[0] ?? ''}
+            onChange={pickColSet}
+          />
           <div className="eqm-legend">
             <span className="eqm-scope" data-scope="scenario" title={`${grid.scenario.name || '지금 설비 시나리오'}에만 저장`}>
               시나리오
@@ -1026,23 +1029,16 @@ function BulkSet(props: {
       </select>
       <span>에</span>
       {column?.kind === 'choice' ? (
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 고르는 칸 낱말 칩 묶음
-        <div className="eqm-chips" role="group" aria-label={column.name}>
-          {(column.options ?? []).concat(column.blank ? [''] : []).map((option) => (
-            <button
-              key={option || '(비움)'}
-              type="button"
-              className="eqm-chip"
-              aria-pressed={chosen && value === option}
-              onClick={() => {
-                setValue(option)
-                setChosen(true)
-              }}
-            >
-              {option || '(비움)'}
-            </button>
-          ))}
-        </div>
+        <Pills
+          look="eqm"
+          label={column.name}
+          options={(column.options ?? []).concat(column.blank ? [''] : []).map((option) => ({ value: option, label: option || '(비움)' }))}
+          selected={chosen ? [value] : []}
+          onPress={(option) => {
+            setValue(option)
+            setChosen(true)
+          }}
+        />
       ) : (
         <input
           className="eqm-input"

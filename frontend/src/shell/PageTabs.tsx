@@ -11,6 +11,7 @@ import type { Manifest } from '../api/types.ts'
 import { ContextMenu } from '../ui/ContextMenu.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { focusLost } from '../ui/modal.ts'
+import { revealScroll } from '../ui/stripScroll.ts'
 import { Funnel } from './HeaderChips.tsx'
 
 /** 메뉴 자리 — 누른 자리(마우스) 또는 탭 아래 왼쪽 끝(키보드). 창 밖으로 나가면 부품이 안으로 들인다. */
@@ -42,16 +43,6 @@ export function fill(template: string, values: Record<string, string | number>):
 export function shortText(value: string, limit: number): string {
   const flat = value.split(/\s+/).filter(Boolean).join(' ')
   return flat.length <= limit ? flat : `${flat.slice(0, limit - 1).trimEnd()}…`
-}
-
-/** 가장자리 흐림 폭(지금 탭 줄 EDGE_PX — 2rem). */
-export const EDGE_PX = 32
-
-/** 지금 탭이 보이게 할 가로 위치 — 보이면 그대로, 왼쪽 · 오른쪽으로 벗어나면 가장자리 폭만큼 들인다(지금 revealScroll). */
-export function revealScroll(left: number, right: number, scrollLeft: number, clientWidth: number, edge = EDGE_PX): number {
-  if (left < scrollLeft + edge) return Math.max(0, left - edge)
-  if (right > scrollLeft + clientWidth - edge) return right - clientWidth + edge
-  return scrollLeft
 }
 
 /** 초점 둘 곳이 사라졌으면(닫은 탭의 단추가 함께 걷혀 문서나 닫힌 확인창 칸에 남음) 지금 탭 단추에 초점을 둔다 — 사용자가 다른 곳에 둔 초점은 그대로. */

@@ -4,6 +4,9 @@ import { useContext, useEffect, useId, useRef, useState, type ReactNode } from '
 import { createPortal } from 'react-dom'
 import { PageBoxSlotContext } from '../../shell/slots.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
+import { Tabs as KitTabs } from '../../ui/kit/Tabs.tsx'
 import { Help } from '../../ui/controls.tsx'
 import { TipBubble, useTip } from '../../ui/Tip.tsx'
 
@@ -19,23 +22,14 @@ export function ScreenTabs<T extends string>(props: {
   testId: string
 }) {
   return (
-    <div className="eq-tabs" role="tablist" aria-label={props.label} data-testid={props.testId}>
-      {props.items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role="tab"
-          aria-selected={props.value === item.id}
-          className="eq-tab"
-          data-tab={item.id}
-          onClick={() => props.onChange(item.id)}
-        >
-          <Icon name={item.icon} />
-          <span>{item.label}</span>
-          {props.dots?.has(item.id) ? <span className="eq-tab-dot" aria-label="저장하지 않은 편집" /> : null}
-        </button>
-      ))}
-    </div>
+    <KitTabs
+      label={props.label}
+      testId={props.testId}
+      keys="each"
+      items={props.items.map((item) => ({ key: item.id, label: item.label, icon: item.icon, pending: props.dots?.has(item.id) ? '저장하지 않은 편집' : undefined }))}
+      value={props.value}
+      onChange={props.onChange}
+    />
   )
 }
 
@@ -49,21 +43,14 @@ export function Segmented(props: {
   testId: string
 }) {
   return (
-    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 단추 묶음(st.segmented_control)의 접근성 이름
-    <div className="eq-segmented" role="group" aria-label={props.label} data-testid={props.testId}>
-      {props.options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={props.value === option}
-          className="eq-segment"
-          onClick={() => props.onChange(option)}
-          data-pending={props.disabled?.has(option) || undefined}
-        >
-          {option}
-        </button>
-      ))}
-    </div>
+    <KitSegmented
+      look="eq"
+      label={props.label}
+      options={props.options.map((option) => ({ value: option, label: option, pending: props.disabled?.has(option) }))}
+      value={props.value}
+      onChange={props.onChange}
+      testId={props.testId}
+    />
   )
 }
 
@@ -159,9 +146,7 @@ export function MultiSelect(props: {
       >
         {props.value.length ? (
           props.value.map((value) => (
-            <span key={value} className="eq-chip">
-              {labelOf.get(value) ?? value}
-            </span>
+            <Chip key={value} look="eq" text={labelOf.get(value) ?? value} />
           ))
         ) : (
           <span className="eq-placeholder">{props.placeholder}</span>

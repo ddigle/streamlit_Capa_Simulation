@@ -2,6 +2,8 @@
 // 카드의 현재 일정 기준 전환 · 「단축 없는 호기 흐리게」 · 기준 달 한 줄, 도면 위 못 칠함 자리 · 쉼 표지, FAB 아래 요약 한 줄 ·
 // 「도면에 자리가 없는 추가 호기」 펼침, 층 아래 칸(머리 줄 · 「이 층 공정」 칩 · 누른 호기 상세 · 목록 둘 · 빈 글).
 import { Icon } from '../../ui/Icon.tsx'
+import { Pills as KitPills } from '../../ui/kit/Pills.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
 import type { FloorPanel, LayerStop, PickedView, ScreenLayer, TableData } from './api.ts'
 import { FloorTableView } from './FloorTable.tsx'
 import { Help, StButton, StCaption, StCheckbox, StExpander } from './widgets.tsx'
@@ -18,22 +20,14 @@ export function StSegmented(props: {
 }) {
   return (
     <div className="capa-space-row capa-space-segmented-row">
-      <fieldset className="st-segmented" aria-label={props.label} data-testid={props.testId}>
-        <div className="st-segmented-options">
-          {props.options.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={props.value === option}
-              onClick={() => {
-                if (props.value !== option) props.onChange(option)
-              }}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <KitSegmented
+        look="space"
+        label={props.label}
+        options={props.options.map((option) => ({ value: option, label: option }))}
+        value={props.value}
+        onChange={props.onChange}
+        testId={props.testId}
+      />
       <Help text={props.help} />
     </div>
   )
@@ -54,23 +48,13 @@ export function StPills(props: {
         <span>{props.label}</span>
         <Help text={props.help} />
       </div>
-      <fieldset className="st-pills-options" aria-label={props.label}>
-        {props.options.map((option) => {
-          const on = props.value === option.value
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={on}
-              className="st-pill"
-              data-selected={on || undefined}
-              onClick={() => props.onChange(on ? null : option.value)}
-            >
-              {option.text}
-            </button>
-          )
-        })}
-      </fieldset>
+      <KitPills
+        look="space"
+        label={props.label}
+        options={props.options.map((option) => ({ value: option.value, label: option.text }))}
+        selected={props.value === null ? [] : [props.value]}
+        onPress={(value) => props.onChange(value === props.value ? null : value)}
+      />
     </div>
   )
 }

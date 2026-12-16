@@ -3,6 +3,7 @@
 // 보이고 「과부족」 을 잠근다. 칸 꼴은 표 보기 단추 줄(ViewSwitch — capa-segmented · capa-segment)과 같다.
 import { useStore } from 'zustand'
 import type { HomeStore, LobChart } from '../../state/home.ts'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import type { MarkBox } from './types.ts'
 
 /** 서버 새 덩이 home/lob_chart 꼴(api/home_touch.lob_chart — 표 보기 table_views 와 같은 꼴). 과부족 보기면 `texts` 에 막대 끝 밖 글 자리
@@ -17,24 +18,14 @@ export function LobChartSwitch(props: { block: LobChartBlock; box: MarkBox; stor
   const shown = block.locked ? block.value : held
   return (
     <div className="capa-home-lob-chart" style={{ left: box.x, top: box.y + box.h / 2, width: box.w, height: box.h / 2 }}>
-      <fieldset className="capa-segmented capa-home-view-switch" aria-label="생산계획 LOB 보기" data-key="home_lob_chart">
-        {block.options.map((option) => {
-          const active = option.value === shown
-          return (
-            <button
-              key={option.value}
-              type="button"
-              className="capa-segment"
-              aria-pressed={active}
-              data-active={active || undefined}
-              disabled={block.locked && option.value !== block.value}
-              onClick={() => props.store.getState().setLobChart(option.value)}
-            >
-              {option.label}
-            </button>
-          )
-        })}
-      </fieldset>
+      <Segmented
+        look="homeview"
+        label="생산계획 LOB 보기"
+        name="home_lob_chart"
+        options={block.options.map((option) => ({ ...option, disabled: block.locked && option.value !== block.value }))}
+        value={shown}
+        onChange={(value) => props.store.getState().setLobChart(value)}
+      />
     </div>
   )
 }

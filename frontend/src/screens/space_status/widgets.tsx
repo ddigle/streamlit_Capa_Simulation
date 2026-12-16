@@ -1,9 +1,11 @@
 // Purpose: Space 현황 화면의 입력 부품 — 지금 앱의 Streamlit 단추 · 고르기 · 토글 · 라디오 · 체크 · 팝오버 · 펼침 · 캡션 꼴(결정 9).
 // 글은 모두 부르는 쪽(서버가 지은 글)이 넘긴다. 풍선(help)은 지금 앱처럼 이름 곁 「?」 표지에 걸고, 꺼진 칸은 칸 자체에 건다.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Radio as KitRadio } from '../../ui/kit/Radio.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { Help as TipHelp, TipBubble, useTip } from '../../ui/Tip.tsx'
 import { fuzzyFilter } from './fuzzy.ts'
@@ -38,26 +40,7 @@ export function StToggle(props: {
   help?: string | null | undefined
   testId?: string | undefined
 }) {
-  const checked = props.disabled ? false : props.checked
-  return (
-    <label className="st-toggle" data-disabled={props.disabled || undefined}>
-      <input
-        type="checkbox"
-        role="switch"
-        className="st-toggle-input"
-        checked={checked}
-        disabled={props.disabled}
-        aria-checked={checked}
-        data-testid={props.testId}
-        onChange={(event) => props.onChange(event.currentTarget.checked)}
-      />
-      <span className="st-toggle-track" aria-hidden="true">
-        <span className="st-toggle-knob" />
-      </span>
-      <span className="st-toggle-label">{props.label}</span>
-      <Help text={props.help} />
-    </label>
-  )
+  return <KitToggle look="space" {...props} />
 }
 
 export function StCheckbox(props: {
@@ -97,34 +80,8 @@ export function StRadio(props: {
   disabledOptions?: Readonly<Record<string, string>> | undefined
   testId?: string | undefined
 }) {
-  const name = useId()
-  return (
-    <div className="st-radio" role="radiogroup" aria-label={props.label} data-testid={props.testId}>
-      <div className="st-widget-label">
-        <span>{props.label}</span>
-        <Help text={props.help} />
-      </div>
-      <div className="st-radio-options">
-        {props.options.map((option) => {
-          const locked = props.disabledOptions?.[option]
-          return (
-            <label key={option} className="st-radio-option" data-disabled={locked ? true : undefined} title={locked}>
-              <input
-                type="radio"
-                name={name}
-                value={option}
-                checked={props.value === option}
-                disabled={Boolean(locked)}
-                onChange={() => props.onChange(option)}
-              />
-              <span className="st-radio-dot" aria-hidden="true" />
-              <span>{option}</span>
-            </label>
-          )
-        })}
-      </div>
-    </div>
-  )
+  const { options, disabledOptions, ...rest } = props
+  return <KitRadio look="space" {...rest} options={options.map((option) => ({ value: option, label: option, why: disabledOptions?.[option] }))} />
 }
 
 /** 고르기 칸 — 지금 Streamlit selectbox 꼴(칸을 누르면 목록, 글자를 치면 기본 퍼지 거름 · 맞음 점수 차례). 이름 줄은
@@ -305,7 +262,6 @@ export function StExpander(props: {
   children: ReactNode
   testId?: string | undefined
 }) {
-  const bodyId = useId()
   const [held, setHeld] = useState(false)
   // 숨은 화면(<Activity hidden>)은 효과를 걷는다 — 그때 접어 둔다(걷힐 때도 같은 길).
   useEffect(() => () => setHeld(false), [])
@@ -315,14 +271,9 @@ export function StExpander(props: {
     props.onToggle?.(!open)
   }
   return (
-    <section className="st-expander capa-exp" data-open={open || undefined} data-testid={props.testId}>
-      <button type="button" className="st-expander-head capa-exp-head" aria-expanded={open} aria-controls={bodyId} onClick={toggle}>
-        <ExpanderHeadParts open={open} label={props.label} />
-      </button>
-      <div className="st-expander-body" id={bodyId} hidden={!open}>
-        {open ? props.children : null}
-      </div>
-    </section>
+    <KitExpander look="space" label={props.label} open={open} onToggle={toggle} testId={props.testId}>
+      {props.children}
+    </KitExpander>
   )
 }
 

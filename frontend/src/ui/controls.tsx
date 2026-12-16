@@ -3,9 +3,12 @@
 // 서버에서 받아 넘긴다(결정 4) — 이 파일은 글을 짓지 않는다. 조합(한글 입력기) 중인 칸에는 값을 다시 쓰지
 // 않는다(frontend 12-2).
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ExpanderHeadParts } from './ExpanderHead.tsx'
 import { Icon } from './Icon.tsx'
+import { Badge as KitBadge } from './kit/Badge.tsx'
+import { Chip } from './kit/Chip.tsx'
 import { Button as KitButton } from './kit/Button.tsx'
+import { Expander as KitExpander } from './kit/Expander.tsx'
+import { Toggle as KitToggle } from './kit/Toggle.tsx'
 import { StateBox } from './StateBox.tsx'
 import { Help as TipHelp } from './Tip.tsx'
 import './controls.css'
@@ -262,12 +265,7 @@ export function MultiSelect(props: {
         <span className="st-select-value">
           {props.value.length ? (
             props.value.map((item) => (
-              <span key={item} className="st-chip">
-                {item}
-                <button type="button" aria-label={`${item} 빼기`} onClick={() => toggle(item)}>
-                  <Icon name="close" />
-                </button>
-              </span>
+              <Chip key={item} look="st" text={item} onRemove={() => toggle(item)} />
             ))
           ) : (
             <span className="st-select-placeholder">{props.placeholder}</span>
@@ -296,13 +294,8 @@ export function MultiSelect(props: {
 }
 
 export function Toggle(props: { label: string; checked: boolean; onChange: (value: boolean) => void; dataKey?: string | undefined; hideLabel?: boolean | undefined }) {
-  return (
-    <label className="st-toggle" data-key={props.dataKey}>
-      <input type="checkbox" role="switch" aria-checked={props.checked} checked={props.checked} onChange={(event) => props.onChange(event.currentTarget.checked)} />
-      <span className="st-toggle-track" aria-hidden="true" />
-      <span className={props.hideLabel ? 'capa-sr-only' : undefined}>{props.label}</span>
-    </label>
-  )
+  const { hideLabel, dataKey, ...rest } = props
+  return <KitToggle look="st" {...rest} labelHidden={hideLabel} name={dataKey} />
 }
 
 export function Checkbox(props: { label: string; checked: boolean; onChange: (value: boolean) => void; dataKey?: string | undefined }) {
@@ -358,26 +351,9 @@ export function Expander(props: {
   /** 다시 읽는 동안 머리만 천천히 흐림(지금 st.expander 머리 기본 낡음 흐림 — ui/stale.ts staleMark). */
   staleSlow?: 'true' | undefined
 }) {
-  const bodyId = useId()
-  return (
-    <section className="st-expander capa-exp" data-key={props.dataKey} data-open={props.open || undefined}>
-      <button
-        type="button"
-        className="st-expander-head capa-exp-head"
-        data-icon={props.icon ? '' : undefined}
-        data-stale-slow={props.staleSlow}
-        aria-expanded={props.open}
-        aria-controls={bodyId}
-        onClick={() => props.onToggle(!props.open)}
-      >
-        <ExpanderHeadParts icon={props.icon} open={props.open} label={props.label} />
-      </button>
-      {/* 접어도 안의 글 칸 값은 지킨다(지금 st.expander 는 접어도 위젯이 산다). */}
-      <div className="st-expander-body" id={bodyId} hidden={!props.open}>
-        {props.children}
-      </div>
-    </section>
-  )
+  // 접어도 안의 글 칸 값은 지킨다(지금 st.expander 는 접어도 위젯이 산다).
+  const { dataKey, ...rest } = props
+  return <KitExpander look="st" {...rest} name={dataKey} />
 }
 
 export function Divider() {
@@ -386,9 +362,9 @@ export function Divider() {
 
 export function Badge(props: { color: string; children: ReactNode }) {
   return (
-    <span className="st-badge" data-color={props.color}>
+    <KitBadge look="st" mark={props.color}>
       {props.children}
-    </span>
+    </KitBadge>
   )
 }
 

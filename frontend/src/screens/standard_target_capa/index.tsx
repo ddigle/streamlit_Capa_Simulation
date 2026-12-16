@@ -16,6 +16,7 @@ import { useScreenValue } from '../../state/screenValues.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataTable } from '../../ui/DataTable.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/kit/Badge.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
 import {
@@ -201,9 +202,9 @@ export default function StandardTarget() {
                   dataKey="stc-filter"
                 />
                 <p className="stc-caption stc-badge-line" data-testid="stc-filter-badge">
-                  <span className="stc-badge" data-color={shown.filter.badge.color}>
+                  <Badge look="stc" mark={shown.filter.badge.color}>
                     {shown.filter.badge.text}
-                  </span>{' '}
+                  </Badge>{' '}
                   {shown.filter.caption}
                 </p>
                 {shown.filter.override ? (

@@ -1,0 +1,111 @@
+/* 공용 탭 줄 규격 겉(K7 — docs/react/kit/k07-tabs.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 바깥 칸(-row)이 줄 아래 선 · 붙박이 바탕 ·
+   넘침 표지를 그리고(가로로 밀어도 제자리) 안쪽 줄이 옆으로 민다 — 고른 탭 밑줄은 그 선 위에 겹친다. 탭이 칸 밖으로 넘치지 않아 세로로 구를 몫이
+   없다(UI-PRF-03). 글꼴은 서는 자리에서 물려받는다 — 규격 글꼴 파일을 싣기 전에 이름만 바꾸면 대체 글꼴로 그려진다. */
+.kit-tabs-row {
+  --c-tab-h: var(--t-tab-h);
+  /* 흐림 폭은 ui/stripScroll 의 EDGE_PX 와 같은 값 — 그 바깥 쪽 절반은 화살표 표지가 서게 다 비운다. */
+  --c-tab-fade: var(--t-sp-7);
+  --c-tab-mark: var(--t-sp-3);
+  position: relative;
+  flex: none;
+  min-width: 0;
+  box-shadow: inset 0 calc(-1 * var(--t-border-w)) 0 var(--t-tab-box-border);
+}
+/* 붙박은 줄 — 밑으로 구르는 몸이 비치지 않게 바탕을 깐다. */
+.kit-tabs-row[data-sticky] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--t-layer-1);
+}
+.kit-tabs {
+  display: flex;
+  gap: var(--t-tab-gap);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+/* 탭이 더 있는 쪽은 가장자리를 흐리고 화살표 표지를 단다. 표지는 누름을 받지 않는다 — 그 밑 탭이 눌린다. */
+.kit-tabs-row[data-more='start'] > .kit-tabs {
+  mask-image: linear-gradient(to right, transparent var(--t-sp-5), black var(--c-tab-fade));
+}
+.kit-tabs-row[data-more='end'] > .kit-tabs {
+  mask-image: linear-gradient(to left, transparent var(--t-sp-5), black var(--c-tab-fade));
+}
+.kit-tabs-row[data-more='both'] > .kit-tabs {
+  mask-image: linear-gradient(
+    to right,
+    transparent var(--t-sp-5),
+    black var(--c-tab-fade),
+    black calc(100% - var(--c-tab-fade)),
+    transparent calc(100% - var(--t-sp-5))
+  );
+}
+.kit-tabs-row:is([data-more='start'], [data-more='both'])::before,
+.kit-tabs-row:is([data-more='end'], [data-more='both'])::after {
+  content: '';
+  position: absolute;
+  top: calc((var(--c-tab-h) - var(--c-tab-mark)) / 2);
+  z-index: 1;
+  box-sizing: border-box;
+  width: var(--c-tab-mark);
+  height: var(--c-tab-mark);
+  border: solid var(--t-tab-text);
+  border-width: 0 0 var(--t-border-w-strong) var(--t-border-w-strong);
+  pointer-events: none;
+}
+.kit-tabs-row::before {
+  left: var(--t-sp-2);
+  transform: rotate(45deg);
+}
+.kit-tabs-row::after {
+  right: var(--t-sp-2);
+  transform: rotate(-135deg);
+}
+.kit-tab {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--t-sp-2);
+  height: var(--c-tab-h);
+  margin: 0;
+  padding: 0 var(--t-tab-pad-x);
+  border: 0;
+  border-radius: var(--t-tab-radius);
+  background: var(--t-tab-bg);
+  color: var(--t-tab-text);
+  font-family: inherit;
+  font-size: var(--t-type-body-size);
+  font-weight: var(--t-tab-weight);
+  line-height: var(--t-lh-tight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-tab .capa-icon {
+  font-size: var(--t-icon-md);
+}
+.kit-tab:hover {
+  background: var(--t-tab-hover-bg);
+}
+.kit-tab[aria-selected='true'] {
+  background: var(--t-tab-selected-bg);
+  box-shadow: inset 0 calc(-1 * var(--t-tab-underline-h)) 0 var(--t-tab-indicator);
+  color: var(--t-tab-selected-text);
+  font-weight: var(--t-tab-selected-weight);
+}
+.kit-tab[aria-selected='true']:hover {
+  background: var(--t-tab-hover-bg);
+}
+/* 초점 테두리는 강조색 2px(UI-ACC-05 — 권하는 값 「대비 · 초점 테두리」). 줄이 넘친 것을 자르므로 안쪽에 그린다. */
+.kit-tab:focus-visible {
+  outline: var(--t-border-w-strong) solid var(--t-focus);
+  outline-offset: calc(-1 * var(--t-border-w-strong));
+}
+/* 남은 편집이 있는 탭의 점 — 앱 탭 줄의 적용 전 점과 같은 색. */
+.kit-tab-dot {
+  flex: none;
+  width: var(--t-sp-3);
+  height: var(--t-sp-3);
+  border-radius: var(--t-radius-pill);
+  background: var(--t-pending-dot);
+}

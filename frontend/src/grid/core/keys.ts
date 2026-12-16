@@ -260,12 +260,12 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   {
     key: 'ArrowLeft',
     does: '왼쪽 칸 · 앞 탭 · 앞 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 왼쪽으로 돌기',
-    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx', 'ui/kit/ProcessPicker.tsx'],
+    where: ['grid/core/keys.ts', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx', 'ui/kit/ProcessPicker.tsx', 'ui/kit/Tabs.tsx'],
   },
   {
     key: 'ArrowRight',
     does: '오른쪽 칸 · 다음 탭 · 다음 달 · 옆 판 칸막이 폭(Ctrl+Shift 는 탭 옮김) · 3D 걷기 오른쪽으로 돌기',
-    where: ['grid/core/keys.ts', 'screens/calculation_result/controls.tsx', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx', 'ui/kit/ProcessPicker.tsx'],
+    where: ['grid/core/keys.ts', 'screens/home/BottleneckKeys.tsx', 'screens/scenario_management/ListManagement.tsx', 'shell/PageTabs.tsx', 'space3d/motion.ts', 'ui/SidePane.tsx', 'ui/kit/ProcessPicker.tsx', 'ui/kit/Tabs.tsx'],
   },
   // 3D 보기 걷기 · 지도 · 순회 · 기준일(`[` `]`) · 전체 보기(`0`) — 글쇠 자리(code)로 읽고 Ctrl · ⌘ · Alt 가 함께면 받지 않는다(Space3DView). 마우스 대안은 끌기 · 「둘러보기」 · 「지도」 · 작은 지도 · 찾기 칸 누름 · 순회 띠 · 발치 기준일 칸 · 「전체 보기」.
   { key: 'KeyW', does: '3D 걷기 앞으로(↑ 와 같음)', where: ['space3d/motion.ts'] },
@@ -286,8 +286,8 @@ export const APP_KEYS: readonly AppKeyRow[] = [
   { key: 'Numpad0', does: '3D 둘러보기 전체 보기(숫자판 0)', where: ['space3d/Space3DView.tsx'] },
   { key: 'PageUp', does: '한 화면 위(Alt 는 왼쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
   { key: 'PageDown', does: '한 화면 아래(Alt 는 오른쪽 칸 묶음)', where: ['grid/core/nav.ts'] },
-  { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄 · 공정 판 첫 타일', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx', 'ui/kit/ProcessPicker.tsx'] },
-  { key: 'End', does: '줄 끝 칸(Ctrl 은 표 끝 칸) · 메뉴 끝 줄 · 공정 판 끝 타일', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx', 'ui/kit/ProcessPicker.tsx'] },
+  { key: 'Home', does: '줄 첫 칸(Ctrl 은 표 첫 칸) · 메뉴 첫 줄 · 첫 탭 · 공정 판 첫 타일', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx', 'ui/kit/ProcessPicker.tsx', 'ui/kit/Tabs.tsx'] },
+  { key: 'End', does: '줄 끝 칸(Ctrl 은 표 끝 칸) · 메뉴 끝 줄 · 끝 탭 · 공정 판 끝 타일', where: ['grid/core/nav.ts', 'ui/ContextMenu.tsx', 'ui/kit/ProcessPicker.tsx', 'ui/kit/Tabs.tsx'] },
   { key: 'F2', does: '칸 · 줄 이름 편집 열기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx', 'screens/scenario_management/ListGrid.tsx'] },
   { key: 'F3', does: '찾기 다음 일치(Shift 는 이전)', where: ['grid/core/keys.ts', 'grid/view/GridToolbar.tsx'] },
   { key: 'Delete', does: '고른 칸 · 고른 줄 지우기', where: ['grid/core/keys.ts', 'screens/available_equipment_status/MasterGrid.tsx'] },

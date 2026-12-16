@@ -1,5 +1,5 @@
 // Purpose: 화면 고유 단추 · 칸 높이는 단추 높이 단계 이름(보통 --st-min-element-height · 작은 --capa-control-h-sm · 큰 --capa-control-h-lg — 틀 35 · 28 · 40, iX 32 · 24 · 40)을 읽고 같은 줄 이웃 단추와 한 높이 · 한 세로 가운데에 선다(보드 NB-IX-HEIGHT 가 · UI-CON-07).
-// 낱값 높이 28 · 30 · 34 · 35 · 36 · 38 · 40px(2rem · 2.5rem)은 단추 · 칸이 아닌 자리(탭 · 제목 줄 · 표 머리 · 띄움 · 얼굴 그림 · 겹친 칸의 안쪽 조각 · 표 안 칸 ·
+// 낱값 높이 28 · 30 · 34 · 35 · 36 · 38 · 40px(2rem · 2.5rem)은 단추 · 칸이 아닌 자리(제목 줄 · 표 머리 · 띄움 · 얼굴 그림 · 겹친 칸의 안쪽 조각 · 표 안 칸 ·
 // 메뉴 항목 줄 · 달력 칸 · 차례 판 · 값 띠 · 글 줄)에만 남는다.
 import { describe, expect, it } from 'vitest'
 
@@ -12,8 +12,6 @@ const src = here.slice(0, here.lastIndexOf('/styles/'))
 
 /** 단추 · 칸이 아니라 낱값 높이가 남는 자리 — 선택자 : 까닭. */
 const NOT_CONTROLS: Record<string, string> = {
-  '.calc-tab': '산출 결과 안쪽 탭 줄(탭 높이)',
-  '.capa-st-tab': '생산 계획 안쪽 탭 줄(탭 높이)',
   '.calc-heading': '산출 결과 표 제목 줄(제목 줄 높이)',
   '.stc-heading-row': '표준 목표 표 제목 줄(제목 줄 높이)',
   '.capa-home-summary > summary': 'HOME 「Capa 요약」 펼침 제목 줄',

@@ -4,8 +4,10 @@
 // ProcessPicker)을 쓴다. 나머지는 공용 꼴(ui/stlike)과 속성 · 생김이 달라(고르기 잠금 · 머리 칸 · 펼침 꺾쇠 자리 · 토글)
 // 이 화면 안에 둔다.
 import { useId, type ReactNode } from 'react'
-import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 import type { Option } from './api.ts'
 
@@ -35,43 +37,12 @@ export function Segmented(props: {
   value: string
   onChange: (value: string) => void
 }) {
-  return (
-    <fieldset className="stc-segmented" aria-label={props.label} data-testid="stc-output">
-      {props.options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={option === props.value}
-          className="stc-segment"
-          data-selected={option === props.value || undefined}
-          onClick={() => {
-            if (option !== props.value) props.onChange(option)
-          }}
-        >
-          {option}
-        </button>
-      ))}
-    </fieldset>
-  )
+  return <KitSegmented look="stc" {...props} options={props.options.map((option) => ({ value: option, label: option }))} testId="stc-output" />
 }
 
 /** 토글(`st.toggle`). */
 export function Toggle(props: { label: string; checked: boolean; onChange: (value: boolean) => void; testId?: string }) {
-  return (
-    <label className="stc-toggle" data-testid={props.testId}>
-      <input
-        type="checkbox"
-        role="switch"
-        checked={props.checked}
-        aria-checked={props.checked}
-        onChange={(event) => props.onChange(event.target.checked)}
-      />
-      <span className="stc-toggle-track" aria-hidden="true">
-        <span className="stc-toggle-thumb" />
-      </span>
-      <span className="stc-toggle-label">{props.label}</span>
-    </label>
-  )
+  return <KitToggle look="stc" {...props} />
 }
 
 /** 체크(`st.checkbox`). */
@@ -140,24 +111,6 @@ export function Expander(props: {
   /** 화면이 다시 읽는 동안 머리를 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림 — screens.css data-stale-slow). */
   staleSlow?: 'true' | undefined
 }) {
-  const bodyId = useId()
-  return (
-    // 머리는 펼침 머리 한 벌(ui/ExpanderHead — 지금 st.expander 33px · 왼쪽 세모 · 바탕 없음, 두 앱 장면 w10-scr-b exp).
-    <section className="stc-expander capa-exp" data-testid={props.testId} data-open={props.open || undefined}>
-      <button
-        type="button"
-        data-stale-slow={props.staleSlow}
-        className="stc-expander-head capa-exp-head"
-        aria-expanded={props.open}
-        aria-controls={bodyId}
-        onClick={() => props.onToggle(!props.open)}
-      >
-        <ExpanderHeadParts open={props.open} label={props.label} />
-      </button>
-      <div className="stc-expander-body" id={bodyId} hidden={!props.open}>
-        {props.open ? props.children : null}
-      </div>
-    </section>
-  )
+  return <KitExpander look="stc" {...props} />
 }
 

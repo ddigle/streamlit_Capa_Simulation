@@ -1,15 +1,23 @@
 // Purpose: 개발용 경로 /_dev/kit — 공통 부품 규격 열세 갈래(docs/react/kit.md)를 고른 방향 겉(iX)으로 한 장에 그린다(「하나 더」 확인 그림 재료 · 화면 목록 밖).
-// 팝업 · 확인창 · 붙여넣기 창(손잡이 포함) · 단추 · 작업 줄 · 저장 줄 · 공정 고르기 판은 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
+// 지은 갈래(팝업 · 단추 · 작업 줄 · 고르기 · 공정 고르기 판 · 탭 · 펼침 · 칩 · 배지)는 공용 부품(ui/kit) 그대로 — 팝업은 견본 표지(KitSpecimen) 안이라 모달이 아니라 제자리에
 // 열린 채 선다. 아직 부품을 짓지 않은 갈래는 규격 견본 짜임(kitSpecimen.css)으로 그린다.
 // 질의: ?theme=dark · ?density=view(기본 work — 촘촘). 두 밀도는 「밀도」 띠에서 나란히 본다.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { ActionRow, SaveRow } from '../ui/kit/ActionBar.tsx'
+import { Badge } from '../ui/kit/Badge.tsx'
 import { Button } from '../ui/kit/Button.tsx'
+import { Chip } from '../ui/kit/Chip.tsx'
 import { ConfirmDialog } from '../ui/kit/ConfirmDialog.tsx'
 import { Dialog, KitSpecimen } from '../ui/kit/Dialog.tsx'
+import { Expander } from '../ui/kit/Expander.tsx'
 import { PasteWindow } from '../ui/kit/PasteWindow.tsx'
+import { Pills } from '../ui/kit/Pills.tsx'
 import { ProcessBoard, ProcessPicker } from '../ui/kit/ProcessPicker.tsx'
+import { Radio } from '../ui/kit/Radio.tsx'
+import { Segmented } from '../ui/kit/Segmented.tsx'
+import { Tabs } from '../ui/kit/Tabs.tsx'
+import { Toggle } from '../ui/kit/Toggle.tsx'
 import '../tokens/gen/kit-ix.css'
 import './kitSpecimen.css'
 
@@ -39,6 +47,17 @@ function Field(props: { label: string; value: string; num?: boolean; trail?: str
   )
 }
 
+const VIEWS = [
+  { value: 'value', label: '값' },
+  { value: 'diff', label: '차이' },
+  { value: 'percent', label: '% 차이' },
+]
+const TAB_ITEMS = [
+  { key: 'upeh', label: 'UPEH', icon: 'speed' },
+  { key: 'count', label: '보유대수', icon: 'table_rows' },
+  { key: 'rate', label: '효율', icon: 'percent', pending: '적용 전 편집 있음' },
+  { key: 'days', label: '일수' },
+]
 const MONTHS = ['26.11', '26.12', '27.01', '27.02']
 const ROWS: [string, number[]][] = [
   ['DEMO-PROC-A', [104.2, 98.7, 96.1, 101.3]],
@@ -136,7 +155,12 @@ function Density(props: { step: 'work' | 'view' }) {
 export default function KitDevPage() {
   const query = new URLSearchParams(window.location.search)
   const density = query.get('density') === 'view' ? 'view' : 'work'
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState('upeh')
+  const [past, setPast] = useState(true)
+  const [fold, setFold] = useState(true)
+  const [view, setView] = useState('value')
+  const [picked, setPicked] = useState(['a'])
+  const [revision, setRevision] = useState('r3')
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', query.get('theme') === 'dark' ? 'dark' : 'light')
     // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -229,20 +253,45 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K6" title="고르기 · 입력 칸">
-          <fieldset className="kx-seg" aria-label="보기">
-            {['값', '차이', '% 차이'].map((label, index) => (
-              <button key={label} type="button" aria-pressed={index === 0} className="kx-seg-item">
-                {label}
-              </button>
-            ))}
-          </fieldset>
+          <div className="kx-chips">
+            <Segmented label="보기" options={VIEWS} value={view} onChange={setView} />
+            <Segmented
+              label="종류"
+              size="sm"
+              options={[
+                { value: 'upeh', label: 'UPEH', pending: true },
+                { value: 'count', label: '보유대수' },
+                { value: 'rate', label: '효율', why: '고른 리비전에 효율이 없습니다' },
+              ]}
+              value="count"
+              onChange={shut}
+            />
+            <Pills
+              label="표시"
+              options={[
+                { value: 'a', label: 'DEMO-A' },
+                { value: 'b', label: 'DEMO-B' },
+                { value: 'c', label: 'DEMO-C', disabled: true },
+              ]}
+              selected={picked}
+              onPress={(value) => setPicked(picked.includes(value) ? picked.filter((item) => item !== value) : [...picked, value])}
+            />
+          </div>
+          <Radio
+            label="리비전"
+            options={[
+              { value: 'r3', label: 'r3', caption: '11월 정기 확정' },
+              { value: 'r2', label: 'r2', caption: '가용 보정' },
+              { value: 'r1', label: 'r1', why: '보관된 리비전입니다' },
+            ]}
+            value={revision}
+            onChange={setRevision}
+          />
           <div className="kx-fields">
             <Field label="공정" value="DEMO-PROC-A 외 3" trail="expand_more" />
             <Field label="UPEH" value="1,240.5" num />
-            <span className="kx-toggle" role="switch" aria-checked="true" aria-label="Past 포함">
-              <span className="kx-toggle-track" />
-              <span>Past 포함</span>
-            </span>
+            <Toggle label="Past 포함" checked={past} onChange={setPast} />
+            <Toggle label="비교" checked={false} disabled help="비교 시나리오가 없습니다" onChange={setPast} />
           </div>
           {/* 공정 고르기 판 — 조건 카드 팝오버 속 · HOME 변형(구역 · 전체 ON · OFF · 복원 · 그룹). 팝업 꼴은 K1 칸. */}
           <div className="kx-popover">
@@ -274,21 +323,7 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K7" title="탭">
-          <div className="kx-tabs" role="tablist" aria-label="탭 견본">
-            {['UPEH', '보유대수', '효율', '일수'].map((label, index) => (
-              <button
-                key={label}
-                type="button"
-                role="tab"
-                aria-selected={tab === index}
-                className="kx-tab"
-                onClick={() => setTab(index)}
-              >
-                {label}
-                {index === 2 ? <span className="kx-dot" aria-label="적용 전 편집 있음" /> : null}
-              </button>
-            ))}
-          </div>
+          <Tabs label="탭 견본" items={TAB_ITEMS} value={tab} onChange={setTab} />
         </Section>
 
         <Section id="K2" title="편집 표(시트 편집기)">
@@ -374,13 +409,12 @@ export default function KitDevPage() {
         </Section>
 
         <Section id="K11" title="펼침">
-          <div className="kx-exp">
-            <div className="kx-exp-head">
-              <Icon name="expand_more" />
-              <span>요약 공지</span>
-            </div>
-            <div className="kx-exp-body">DEMO 공지 두 줄</div>
-          </div>
+          <Expander label="요약 공지" open={fold} onToggle={setFold}>
+            DEMO 공지 두 줄
+          </Expander>
+          <Expander label="달마다 보기" icon="table_rows" open={!fold} onToggle={(open) => setFold(!open)}>
+            26.11 · 26.12 · 27.01
+          </Expander>
         </Section>
 
         <Section id="K12" title="팝오버 · 메뉴">
@@ -399,19 +433,15 @@ export default function KitDevPage() {
 
         <Section id="K13" title="칩 · 배지">
           <div className="kx-chips">
-            <span className="kx-chip" data-on="">
-              공식 v4
-            </span>
-            <span className="kx-chip">Case1</span>
-            <span className="kx-badge" data-tone="warning">
-              확인 필요
-            </span>
-            <span className="kx-badge" data-tone="shortage">
-              부족
-            </span>
-            <span className="kx-badge" data-tone="secure">
-              확보
-            </span>
+            <Chip text="공식 v4" on />
+            <Chip text="Case1" />
+            <Chip text="DEMO-PROC-A" onRemove={shut} />
+            <Badge>숨김</Badge>
+            <Badge tone="warning" icon="edit_note">
+              적용 전
+            </Badge>
+            <Badge tone="shortage">부족</Badge>
+            <Badge tone="secure">확보</Badge>
           </div>
         </Section>
 

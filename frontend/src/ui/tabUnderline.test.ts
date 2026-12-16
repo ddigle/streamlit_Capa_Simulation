@@ -1,43 +1,32 @@
-// Purpose: 탭 줄 다섯(부하 환산 · 시나리오 관리 · 산출 결과 · 가용설비 현황 · HOME 설정)의 고른 표시가 지금 st.tabs 처럼 아래 선 위에 같은 두께(2px)로 겹치는지 서식 소스로 지킨다.
+// Purpose: 화면 안 탭 줄 다섯(부하 환산 · 시나리오 관리 · 산출 결과 · 가용설비 현황 · HOME 설정)이 공용 탭 줄을 규격 겉으로 쓰고, 화면 서식이 탭 줄 꼴(높이 · 선 · 간격)을 따로 쥐지 않는지 소스로 지킨다.
 import { describe, expect, it } from 'vitest'
 
 // 저장소 파일은 node fs 로 읽는다(시험에서만 — 이 파일 경로에서 frontend/src 뿌리를 센다).
 const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as { readFileSync(path: string, encoding: 'utf8'): string }
 const here = ((import.meta as { filename?: string }).filename ?? '').replace(/\\/g, '/')
 const SRC = here.slice(0, here.lastIndexOf('/ui/'))
+const read = (path: string) => fs.readFileSync(`${SRC}/${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 
-/** 선택자 하나가 든 규칙들의 선언(주석 걷음 · 뒤 규칙이 앞을 덮음 · @media 안 규칙도 든다). */
-function rule(path: string, selector: string): Record<string, string> {
-  const css = fs.readFileSync(`${SRC}/${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-  const out: Record<string, string> = {}
-  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const heads = (match[1] ?? '').split(',').map((part) => part.replace(/\s+/g, ' ').trim())
-    if (!heads.includes(selector)) continue
-    for (const line of (match[2] ?? '').split(';')) {
-      const at = line.indexOf(':')
-      if (at >= 0) out[line.slice(0, at).trim()] = line.slice(at + 1).trim()
-    }
-  }
-  return out
-}
-
+// [탭 줄을 그리는 소스, 그 화면 서식, 걷은 옛 탭 줄 이름]
 const BARS: [string, string, string][] = [
-  ['screens/load_conversion/load_conversion.css', '.capa-st-tabs', '.capa-st-tab'],
-  ['ui/stlike/stlike.css', '.stl-tabs', '.stl-tab'],
-  ['screens/calculation_result/calc.css', '.calc-tabs', '.calc-tab'],
-  ['screens/available_equipment_status/equipment.css', '.eq-tabs', '.eq-tab'],
-  ['screens/home_settings/settings.css', '.hs-tabs', '.hs-tab'],
+  ['screens/load_conversion/index.tsx', 'screens/load_conversion/load_conversion.css', 'capa-st-tab'],
+  ['ui/stlike/stlike.tsx', 'ui/stlike/stlike.css', 'stl-tab'],
+  ['screens/calculation_result/controls.tsx', 'screens/calculation_result/calc.css', 'calc-tab'],
+  ['screens/available_equipment_status/controls.tsx', 'screens/available_equipment_status/equipment.css', 'eq-tab'],
+  ['screens/home_settings/index.tsx', 'screens/home_settings/settings.css', 'hs-tab'],
 ]
 
-describe('탭 줄 고른 표시(지금 st.tabs — 아래 선 위에 같은 두께로 겹침)', () => {
-  it.each(BARS)('%s — 아래 선은 칸 안쪽 그림자 2px, 탭 밑줄 2px 은 음수 margin 없이 그 선 위에 선다(세로 넘침 · 자르기 없음)', (path, list, tab) => {
-    const bar = rule(path, list)
-    expect(bar['box-shadow']).toMatch(/^inset 0 -2px 0 var\(--[a-z-]+\)$/)
-    expect(bar['border-bottom']).toBeUndefined()
-    expect(bar['overflow-y']).toBeUndefined()
-    const item = rule(path, tab)
-    expect(item['border-bottom']).toBe('2px solid transparent')
-    expect(item['margin-bottom']).toBeUndefined()
-    expect(rule(path, `${tab}[aria-selected='true']`)['border-bottom-color']).toMatch(/^var\(--/)
+describe('화면 안 탭 줄 — 공용 탭 줄 한 꼴', () => {
+  it.each(BARS)('%s 는 공용 탭 줄을 부르고, %s 에 탭 · 탭 줄 꼴이 없다', (source, css, old) => {
+    expect(read(source)).toMatch(/<(?:Kit)?Tabs[\s>]/)
+    expect(read(css).match(new RegExp(`\\.${old}s?(?![\\w-])`, 'g'))).toBeNull()
+  })
+
+  it('탭 높이 · 안 여백 · 굵기 · 간격 · 선은 바탕 토큰에서 온다 — 낱값이 없다', () => {
+    const css = read('ui/kit/tabs.css')
+    for (const token of ['--t-tab-h', '--t-tab-pad-x', '--t-tab-weight', '--t-tab-gap', '--t-tab-box-border', '--t-tab-underline-h', '--t-tab-indicator', '--t-tab-selected-text']) {
+      expect([token, css.includes(`var(${token})`)]).toEqual([token, true])
+    }
+    expect(css.match(/\d+(?:\.\d+)?(?:px|rem)/g)).toBeNull()
   })
 })

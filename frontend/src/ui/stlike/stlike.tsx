@@ -2,9 +2,13 @@
 // 색 · 둥글기 · 글꼴은 토큰 변수만 쓴다(결정 9 — 모습은 그대로).
 // 잠긴 단추의 까닭 풍선은 잠긴 동안만 단다(설계 규칙 UI-INP-07) — 단추를 감싼 칸이 마우스 · 키보드 초점을 받는다.
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
-import { ExpanderHeadParts } from '../ExpanderHead.tsx'
 import { Icon } from '../Icon.tsx'
+import { Badge as KitBadge } from '../kit/Badge.tsx'
 import { Button as KitButton } from '../kit/Button.tsx'
+import { Expander as KitExpander } from '../kit/Expander.tsx'
+import { Radio as KitRadio } from '../kit/Radio.tsx'
+import { Segmented as KitSegmented } from '../kit/Segmented.tsx'
+import { Tabs as KitTabs } from '../kit/Tabs.tsx'
 import { KpiCard } from '../KpiCard.tsx'
 import { usePopoverDismiss } from '../modal.ts'
 import { usePanelPlace } from '../popoverPlace.ts'
@@ -49,26 +53,15 @@ export function Segmented<T extends string>(props: {
   icons?: Partial<Record<T, string>> | undefined
   compact?: boolean | undefined
 }) {
-  const group = useId()
+  const { options, labelHidden, icons, compact, ...rest } = props
   return (
-    <fieldset className="stl-field stl-fieldset" data-key={props.name}>
-      <legend className={props.labelHidden ? 'capa-sr-only' : 'stl-label'}>{props.label}</legend>
-      <div className="stl-segmented" data-compact={props.compact || undefined}>
-        {props.options.map((option) => (
-          <label key={option} className="stl-segment" data-checked={option === props.value || undefined}>
-            <input
-              type="radio"
-              name={group}
-              value={option}
-              checked={option === props.value}
-              onChange={() => props.onChange(option)}
-            />
-            <Icon name={props.icons?.[option]} />
-            <span>{option}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <KitSegmented
+      look="stl"
+      {...rest}
+      labelShown={!labelHidden}
+      size={compact ? 'sm' : undefined}
+      options={options.map((option) => ({ value: option, label: option, icon: icons?.[option] }))}
+    />
   )
 }
 
@@ -254,29 +247,7 @@ export function Radio(props: {
   onChange: (value: string) => void
   name?: string | undefined
 }) {
-  const group = useId()
-  return (
-    <div className="stl-field" data-key={props.name} role="radiogroup" aria-label={props.label}>
-      <div className="stl-label">{props.label}</div>
-      <div className="stl-radio-list">
-        {props.options.map((option) => (
-          <label key={option.value} className="stl-radio">
-            <input
-              type="radio"
-              name={group}
-              checked={option.value === props.value}
-              onChange={() => props.onChange(option.value)}
-            />
-            <span className="stl-radio-dot" aria-hidden="true" />
-            <span className="stl-radio-text">
-              <span>{option.label}</span>
-              {option.caption ? <span className="stl-caption">{option.caption}</span> : null}
-            </span>
-          </label>
-        ))}
-      </div>
-    </div>
-  )
+  return <KitRadio look="stl" {...props} />
 }
 
 /** st.popover — 단추 아래 떠 있는 칸. 바깥 누름 · Esc 로 닫는다. */
@@ -331,33 +302,16 @@ export function Expander(props: {
   name?: string | undefined
   children: ReactNode
 }) {
-  const bodyId = useId()
-  return (
-    // 지금 st.expander 와 같은 한 벌 — 상자 · 머리(왼쪽 세모 · 33px · 마우스 올림 바탕 · 펼치면 아래 모서리 각짐)는 공용 .capa-exp ·
-    // .capa-exp-head(styles/screens.css), 본문은 안쪽 1rem.
-    <section className="stl-expander capa-exp" data-key={props.name} data-open={props.open || undefined}>
-      <button
-        type="button"
-        className="stl-expander-head capa-exp-head"
-        aria-expanded={props.open}
-        aria-controls={bodyId}
-        onClick={() => props.onToggle(!props.open)}
-      >
-        <ExpanderHeadParts open={props.open} label={props.label} />
-      </button>
-      <div className="stl-expander-body" id={bodyId} hidden={!props.open}>
-        {props.children}
-      </div>
-    </section>
-  )
+  // 지금 st.expander 와 같은 한 벌 — 상자 · 머리(왼쪽 세모 · 33px · 마우스 올림 바탕 · 펼치면 아래 모서리 각짐)는 공용 .capa-exp ·
+  // .capa-exp-head(styles/screens.css), 본문은 안쪽 1rem.
+  return <KitExpander look="stl" {...props} />
 }
 
 export function Badge(props: { color: string; icon?: string | null | undefined; children: ReactNode }) {
   return (
-    <span className="stl-badge" data-color={props.color}>
-      <Icon name={props.icon} />
+    <KitBadge look="stl" mark={props.color} icon={props.icon}>
       {props.children}
-    </span>
+    </KitBadge>
   )
 }
 
@@ -374,44 +328,7 @@ export type TabSpec = { key: string; label: string; icon?: string | null | undef
 
 /** st.tabs — 고른 탭은 바탕색 밑줄 · 글자색. 화살표 · Home · End 로 옮긴다. */
 export function Tabs(props: { tabs: readonly TabSpec[]; value: string; onChange: (key: string) => void; label: string }) {
-  const list = useRef<HTMLDivElement>(null)
-  const move = (step: number | 'home' | 'end') => {
-    const keys = props.tabs.map((tab) => tab.key)
-    const at = keys.indexOf(props.value)
-    const next = step === 'home' ? 0 : step === 'end' ? keys.length - 1 : (at + step + keys.length) % keys.length
-    const key = keys[next]
-    if (key) {
-      props.onChange(key)
-      const buttons = list.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-      buttons?.[next]?.focus()
-    }
-  }
-  const steps: Record<string, number | 'home' | 'end'> = { ArrowRight: 1, ArrowLeft: -1, Home: 'home', End: 'end' }
-  return (
-    <div className="stl-tabs" role="tablist" aria-label={props.label} ref={list}>
-      {props.tabs.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          role="tab"
-          className="stl-tab"
-          aria-selected={tab.key === props.value}
-          tabIndex={tab.key === props.value ? 0 : -1}
-          onClick={() => props.onChange(tab.key)}
-          onKeyDown={(event) => {
-            const step = steps[event.key]
-            if (step !== undefined) {
-              event.preventDefault()
-              move(step)
-            }
-          }}
-        >
-          <Icon name={tab.icon} />
-          <span>{tab.label}</span>
-        </button>
-      ))}
-    </div>
-  )
+  return <KitTabs label={props.label} items={props.tabs} value={props.value} onChange={props.onChange} />
 }
 
 /** 자리 알림(st.error · st.warning · st.success · st.info) — 입력 곁 거부 · 경고처럼 그 자리에서 고칠 것만. */

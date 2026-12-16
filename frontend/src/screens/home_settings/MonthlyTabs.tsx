@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { EditGrid } from '../../grid/index.ts'
 import type { CellValue } from '../../grid/core/format.ts'
 import { LocalTable } from '../../grid/model/local.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/kit/Badge.tsx'
 import type { Execution, ExecutionRow, Monthly, SettingsData, Threshold } from './api.ts'
 import { gridHeight, readRows, useFormGrid } from './formGrid.ts'
 import { Box, Caption, Checkbox, Form, Heading, HelpTip, NoticeLine, NumberField, SaveRow, numberText, toNumber, useNote, useSaver } from './parts.tsx'
@@ -139,10 +139,9 @@ function MonthlyEditor(props: { data: SettingsData; profile: Monthly; kind: 'adv
   }
   const mark = profile.hidden ? (
     <span className="hs-badge-line">
-      <span className="hs-badge">
-        <Icon name="visibility_off" />
+      <Badge look="hs" icon="visibility_off">
         {profile.hidden.label}
-      </span>
+      </Badge>
       <HelpTip text={profile.hidden.help} />
     </span>
   ) : null

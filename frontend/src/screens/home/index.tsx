@@ -18,6 +18,7 @@ import { appStore, useApp } from '../../state/app.ts'
 import { homeStore, useHome } from '../../state/home.ts'
 import { SHELL_TEXT } from '../../text/shell.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
 import { staleMark, useReadingNote } from '../../ui/stale.ts'
 import { checkChip, homeSearch, homeViewKey, summaryHref, useHomeView, type ChipCheck, type HomeData, type HomeView } from './api.ts'
 import { useHomeStages } from './stages.ts'
@@ -114,13 +115,9 @@ export function Expander(props: { label: string; name: string; className?: strin
     }
   }, [])
   return (
-    // 머리를 품은 칸(.capa-stale-split) — 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
-    <details ref={box} className={`capa-home-expander capa-stale-split${props.className ? ` ${props.className}` : ''}`} data-key={props.name}>
-      <summary className="capa-stale-head">
-        <span className="capa-home-expander-label">{props.label}</span>
-      </summary>
-      <div className="capa-home-expander-body">{props.children}</div>
-    </details>
+    <KitExpander look="home" boxRef={box} label={props.label} name={props.name} place={props.className}>
+      {props.children}
+    </KitExpander>
   )
 }
 

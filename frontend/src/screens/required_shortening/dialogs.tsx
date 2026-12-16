@@ -9,6 +9,7 @@ import type { AlertNote } from '../../api/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Dialog } from '../../ui/kit/Dialog.tsx'
 import { ProcessBoard } from '../../ui/kit/ProcessPicker.tsx'
+import { Radio } from '../../ui/kit/Radio.tsx'
 import { Tipped } from '../../ui/Tip.tsx'
 import { sendJson, VIEW_PATH, WriteError, type Baselines, type Cumulative, type WriteResult } from './api.ts'
 import { Help, Popover } from './parts.tsx'
@@ -93,6 +94,8 @@ function LevelBody(props: { field: LevelField; onPick: (level: number) => void; 
   const { field } = props
   const [typed, setTyped] = useState(String(field.entry))
   const [refusal, setRefusal] = useState<string | null>(null)
+  const { preset } = field
+  const chosen = preset === null ? undefined : field.options.find((option) => Math.abs(preset - option.value) < 1e-9)
   const submit = async () => {
     const answer = await getJson<{ level: number | null; refusal: string | null }>(
       `${VIEW_PATH}/level?value=${encodeURIComponent(typed)}`,
@@ -106,19 +109,13 @@ function LevelBody(props: { field: LevelField; onPick: (level: number) => void; 
   useImperativeHandle(props.confirm, () => () => void submit())
   return (
     <div className="shk-dialog-section">
-      <div className="shk-radios" role="radiogroup" aria-label={field.label}>
-        {field.options.map((option) => (
-          <label key={option.value}>
-            <input
-              type="radio"
-              name="shk-level"
-              checked={field.preset !== null && Math.abs(field.preset - option.value) < 1e-9}
-              onChange={() => props.onPick(option.value)}
-            />
-            {option.text}
-          </label>
-        ))}
-      </div>
+      <Radio
+        look="shk"
+        label={field.label}
+        options={field.options.map((option) => ({ value: String(option.value), label: option.text }))}
+        value={chosen ? String(chosen.value) : null}
+        onChange={(value) => props.onPick(Number(value))}
+      />
       <div className="shk-row-inline">
         <input
           className="shk-input"

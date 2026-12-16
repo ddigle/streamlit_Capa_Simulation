@@ -6,6 +6,7 @@ import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
 import { inline } from '../../ui/markdown.ts'
 import { usePopoverDismiss } from '../../ui/modal.ts'
 import { usePanelPlace } from '../../ui/popoverPlace.ts'
@@ -195,14 +196,9 @@ export function Expander(props: { title: string; icon: string; name: string; chi
     setOpen(!open)
   }
   return (
-    <section className="adm-expander" data-key={props.name} data-open={open || undefined}>
-      <button type="button" className="adm-expander-head" aria-expanded={open} onClick={toggle}>
-        <Icon name={props.icon} />
-        <span>{props.title}</span>
-        <Icon name={open ? 'expand_less' : 'expand_more'} className="adm-expander-chevron" />
-      </button>
-      {open ? <div className="adm-expander-body">{props.children}</div> : null}
-    </section>
+    <KitExpander look="adm" label={props.title} icon={props.icon} name={props.name} open={open} onToggle={toggle}>
+      {props.children}
+    </KitExpander>
   )
 }
 

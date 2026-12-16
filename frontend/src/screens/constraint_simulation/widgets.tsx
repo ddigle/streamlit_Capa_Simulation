@@ -3,6 +3,11 @@
 // 글(라벨 · 풍선)은 모두 서버 덩이에서 온다(결정 4).
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../../ui/Icon.tsx'
+import { Badge } from '../../ui/kit/Badge.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
+import { Pills } from '../../ui/kit/Pills.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
 import { Help as TipHelp, Tipped } from '../../ui/Tip.tsx'
 
 /** 라벨 끝 ⓘ — 마우스 1초 · 초점 0.8초에 연다(지금 위젯 help 풍선 — 공용 풍선 부품: Streamlit 풍선 모습 · Esc 닫힘). 표지 자리 · 크기는 이 화면 꼴. */
@@ -37,9 +42,9 @@ export function InlineMarkdown(props: { text: string }) {
         const badge = /^:([a-z]+)-badge\[([^\]]*)\]$/.exec(part)
         if (badge) {
           return (
-            <span key={index} className="capa-badge cs-badge" data-color={badge[1]}>
+            <Badge key={index} look="cs" mark={badge[1]}>
               {unescape(badge[2] ?? '')}
-            </span>
+            </Badge>
           )
         }
         return <span key={index}>{unescape(part)}</span>
@@ -140,24 +145,14 @@ export function Segmented(props: {
 }) {
   return (
     <div className="cs-segmented-row" data-key={props.name}>
-      <fieldset className="cs-segmented" disabled={props.disabled}>
-        <legend className="capa-sr-only">{props.label}</legend>
-        {props.options.map((option) => {
-          return (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={props.value === option.value}
-              className="cs-segment"
-              onClick={() => {
-                if (!props.disabled && option.value !== props.value) props.onChange(option.value)
-              }}
-            >
-              {option.text}
-            </button>
-          )
-        })}
-      </fieldset>
+      <KitSegmented
+        look="cs"
+        label={props.label}
+        disabled={props.disabled}
+        options={props.options.map((option) => ({ value: option.value, label: option.text }))}
+        value={props.value}
+        onChange={props.onChange}
+      />
       <Help text={props.help} />
     </div>
   )
@@ -171,27 +166,8 @@ export function Toggle(props: {
   disabled?: boolean | undefined
   onChange: (value: boolean) => void
 }) {
-  const id = useId()
-  return (
-    <div className="cs-toggle-row" data-key={props.name} data-disabled={props.disabled || undefined}>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={props.value}
-        aria-label={props.label}
-        disabled={props.disabled}
-        className="cs-toggle"
-        onClick={() => props.onChange(!props.value)}
-      >
-        <span className="cs-toggle-knob" />
-      </button>
-      <label htmlFor={id} className="cs-toggle-label">
-        {props.label}
-      </label>
-      <Help text={props.help} />
-    </div>
-  )
+  const { value, ...rest } = props
+  return <KitToggle look="cs" {...rest} checked={value} />
 }
 
 /** 숫자 칸(+/− 단추) — Enter · 칸 떠남에 확정한다. 범위 밖이면 끝으로 끼운다(위젯이 막는 것과 같은 결과). */
@@ -300,21 +276,15 @@ export function PresetNumber(props: {
         <Help text={field.help} />
         <ResetMark name={props.name} label={field.label} reset={reset} disabled={field.disabled} />
       </div>
-      <fieldset className="cs-pills" data-tone={field.tone}>
-        <legend className="capa-sr-only">{field.label}</legend>
-        {field.presets.map((preset) => (
-          <button
-            key={String(preset)}
-            type="button"
-            className="cs-pill"
-            aria-pressed={field.value === preset}
-            disabled={field.disabled}
-            onClick={() => props.onChange(preset)}
-          >
-            {label(preset)}
-          </button>
-        ))}
-      </fieldset>
+      <Pills
+        look="cs"
+        tone={field.tone}
+        label={field.label}
+        options={field.presets.map((preset) => ({ value: String(preset), label: label(preset) }))}
+        selected={[String(field.value)]}
+        disabled={field.disabled}
+        onPress={(_value, index) => props.onChange(field.presets[index] ?? null)}
+      />
       <div className="cs-number-row">
         <NumberField
           name={`${props.name}_input`}
@@ -373,17 +343,13 @@ export function MultiSelect(props: {
       <div className="cs-multi" data-disabled={props.disabled || undefined} data-open={open || undefined}>
         <div className="cs-multi-box">
           {props.value.map((unit) => (
-            <span key={unit} className="cs-chip">
-              <span>{texts.get(unit) ?? unit}</span>
-              <button
-                type="button"
-                aria-label={`${texts.get(unit) ?? unit} 빼기`}
-                disabled={props.disabled}
-                onClick={() => props.onChange(props.value.filter((item) => item !== unit))}
-              >
-                <Icon name="close" />
-              </button>
-            </span>
+            <Chip
+              key={unit}
+              look="cs"
+              text={texts.get(unit) ?? unit}
+              disabled={props.disabled}
+              onRemove={() => props.onChange(props.value.filter((item) => item !== unit))}
+            />
           ))}
           <input
             id={id}

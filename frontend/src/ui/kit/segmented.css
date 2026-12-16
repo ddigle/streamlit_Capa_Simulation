@@ -1,0 +1,86 @@
+/* 공용 고르기 묶음 규격 겉(K6 — docs/react/kit/k06-fields.md) — 범위 [data-kit-theme] 안의 바탕 토큰(--t-*)만 읽는다. 높이는 단추와 같은 단. */
+.kit-seg {
+  --c-seg-h: var(--t-control-h);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: inherit;
+  font-size: var(--t-type-body-size);
+}
+.kit-seg[data-size='sm'] {
+  --c-seg-h: var(--t-control-h-sm);
+}
+.kit-seg-label {
+  margin-bottom: var(--t-sp-1);
+  padding: 0;
+  color: var(--t-text-2);
+  font-size: var(--t-type-small-size);
+  line-height: var(--t-type-small-lh);
+}
+.kit-seg-items {
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.kit-seg-item {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--t-btn-gap);
+  height: var(--c-seg-h);
+  margin: 0 0 0 calc(-1 * var(--t-border-w));
+  padding: 0 var(--t-sp-5);
+  border: var(--t-border-w) solid var(--t-btn-secondary-border);
+  border-radius: 0;
+  background: var(--t-layer-1);
+  color: var(--t-btn-secondary-text);
+  font: inherit;
+  font-weight: var(--t-btn-weight);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.kit-seg-item:first-child {
+  margin-left: 0;
+  border-start-start-radius: var(--t-btn-radius);
+  border-end-start-radius: var(--t-btn-radius);
+}
+.kit-seg-item:last-of-type {
+  border-start-end-radius: var(--t-btn-radius);
+  border-end-end-radius: var(--t-btn-radius);
+}
+.kit-seg-item .capa-icon {
+  font-size: var(--t-icon-md);
+}
+.kit-seg-item:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--t-btn-secondary-hover);
+}
+/* 고름은 칠하지 않는다 — 옅은 바탕 + 강조색 테두리 · 글(칠한 것은 작업 단위의 주 단추 하나 — UI-CON-08). */
+.kit-seg-item[aria-pressed='true'] {
+  position: relative;
+  z-index: 1;
+  border-color: var(--t-brand);
+  background: var(--t-btn-secondary-hover);
+  color: var(--t-brand-text);
+}
+.kit-seg-item:focus-visible {
+  position: relative;
+  outline: var(--t-focus-w) solid var(--t-focus);
+  outline-offset: var(--t-focus-offset);
+}
+.kit-seg-item:disabled,
+.kit-seg-item[aria-disabled='true'] {
+  background: var(--t-layer-2);
+  color: var(--t-text-3);
+  cursor: not-allowed;
+}
+/* 적용 전 편집이 있는 갈래의 점. */
+.kit-seg-dot {
+  flex: none;
+  width: var(--t-sp-3);
+  height: var(--t-sp-3);
+  border-radius: var(--t-radius-pill);
+  background: var(--t-pending-dot);
+}

@@ -69,49 +69,6 @@
   padding: 4px 20px 24px;
 }
 
-/* 아래 선은 탭 줄 칸 안쪽 아래 2px 에 그린다(안쪽 그림자 — 가로로 밀어도 선은 제자리). 고른 탭 밑줄(2px)은 그 선 위에 같은 두께로
-   겹친다(지금 st.tabs). 탭이 칸 밖으로 넘치지 않아(음수 margin 없음) 세로로 구를 몫이 없다(UI-PRF-03 — Admin .adm-tabs 와 같은 꼴). */
-.hs-tabs {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  box-shadow: inset 0 -2px 0 var(--capa-border);
-  background: var(--capa-surface);
-}
-.hs-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 12px 9px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  font-size: var(--st-font-sizes-sm);
-  line-height: 1.6;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.hs-tab:hover {
-  color: var(--capa-accent);
-}
-.hs-tab[aria-selected='true'] {
-  border-bottom-color: var(--capa-accent);
-  color: var(--capa-accent);
-}
-.hs-tab:focus-visible {
-  outline: 2px solid var(--capa-accent);
-  outline-offset: -2px;
-}
-.hs-tab-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--capa-pending-mark);
-}
 /* 탭 몸 — 지금 st.tabs 패널(위 1rem) 안 상자들은 칸 사이 1rem(잰 값: 탭 줄 아래 → 첫 상자 14 · 상자 사이 14). */
 .hs-tabpanel {
   display: grid;

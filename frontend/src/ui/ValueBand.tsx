@@ -2,6 +2,7 @@
 // 글 · 값 · 판정 낱말은 모두 서버 덩이 그대로이고(결정 4) 띠는 줄을 세우기만 한다 — ⓘ 글은 받은 글을 줄로 이을 뿐 새 낱말을 짓지 않는다.
 // 판정은 색 띠만이 아니라 낱말(「■ 부족」)로도 선다(UI-ACC-03). 창이 좁으면 칸이 다음 줄로 내려앉고 잘리지 않는다(UI-ACC-02).
 import type { ReactNode } from 'react'
+import { Chip } from './kit/Chip.tsx'
 import { Help } from './Tip.tsx'
 import './valueBand.css'
 
@@ -54,7 +55,7 @@ export function ValueBand(props: {
                     {item.verdict.text}
                   </span>
                 ) : null}
-                {item.chip ? <span className="capa-band-chip">{item.chip}</span> : null}
+                {item.chip ? <Chip look="band" text={item.chip} /> : null}
                 <Help text={item.help} label={`${item.label} 내역`} />
               </dd>
             </div>

@@ -1,4 +1,4 @@
-/* 가용설비 현황 — 지금 Streamlit 위젯 꼴(탭 줄 · 고르기 줄 · 고르기 · 여럿 고르기 · 테두리 상자 · 설정 상자)을 토큰으로 입힌다. */
+/* 가용설비 현황 — 지금 Streamlit 위젯 꼴(고르기 줄 · 고르기 · 여럿 고르기 · 테두리 상자 · 설정 상자)을 토큰으로 입힌다. */
 .eq-screen {
   display: grid;
   gap: var(--capa-block-gap);
@@ -11,45 +11,6 @@
   gap: 7px;
 }
 
-/* st.tabs — 아이콘 + 이름, 고른 탭은 강조색 밑줄 */
-/* 아래 선은 탭 줄 칸 안쪽 아래 2px 에 그린다(안쪽 그림자 — 가로로 밀어도 선은 제자리). 고른 탭 밑줄(2px)은 그 선 위에 같은 두께로
-   겹친다(지금 st.tabs). 탭이 칸 밖으로 넘치지 않아(음수 margin 없음) 세로로 구를 몫이 없다(UI-PRF-03 — Admin .adm-tabs 와 같은 꼴). */
-.eq-tabs {
-  display: flex;
-  gap: 1.25rem;
-  overflow-x: auto;
-  box-shadow: inset 0 -2px 0 var(--capa-border);
-}
-.eq-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0.55rem 0.1rem;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--capa-text);
-  font: inherit;
-  font-size: 12.25px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-/* 지금 st.tabs 꼴 — 산출 결과 탭(.calc-tab)과 같은 12.25px · 고른 탭은 굵게 하지 않는다. */
-.eq-tab[aria-selected='true'] {
-  border-bottom-color: var(--capa-accent);
-  color: var(--capa-accent);
-}
-.eq-tab:focus-visible {
-  outline: 2px solid var(--capa-accent);
-  outline-offset: 1px;
-}
-.eq-tab-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--capa-alert-check);
-}
 .eq-tab-body {
   display: grid;
   gap: var(--capa-block-gap);

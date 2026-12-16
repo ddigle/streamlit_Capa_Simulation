@@ -15,6 +15,7 @@ import {
   type AlarmRow,
 } from '../state/alerts.ts'
 import { csvField } from '../text/excelCsv.ts'
+import { Segmented } from '../ui/kit/Segmented.tsx'
 import { fill } from './PageTabs.tsx'
 
 /** 알림에 딸린 표의 CSV — 머리 줄 + 행(원본 값). 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 감싼다(지금 alert_center `tableCsv` — BOM 은
@@ -815,19 +816,13 @@ export function AlarmPanel(props: {
         </button>
       </div>
       <div className="capa-alarm-filters">
-        <fieldset className="capa-alarm-seg" aria-label={props.texts.level_filter}>
-          {levels.map((level) => (
-            <button
-              key={level}
-              type="button"
-              data-value={level}
-              aria-pressed={filter.level === level}
-              onClick={() => setFilter({ ...filter, level })}
-            >
-              {level === 'all' ? props.texts.all : (props.levels[level] ?? level)}
-            </button>
-          ))}
-        </fieldset>
+        <Segmented
+          look="alarm"
+          label={props.texts.level_filter ?? ''}
+          options={levels.map((level) => ({ value: level, label: (level === 'all' ? props.texts.all : props.levels[level]) ?? level }))}
+          value={filter.level}
+          onChange={(level) => setFilter({ ...filter, level })}
+        />
         <select aria-label={props.texts.page_filter} value={filter.page} onChange={(event) => setFilter({ ...filter, page: event.target.value })}>
           <option value="">{props.texts.all_pages}</option>
           {pages.map((page) => (

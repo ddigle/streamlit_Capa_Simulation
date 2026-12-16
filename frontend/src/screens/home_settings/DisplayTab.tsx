@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useScreenValue } from '../../state/screenValues.ts'
 import { EditGrid } from '../../grid/index.ts'
 import { LocalTable } from '../../grid/model/local.ts'
-import { Icon } from '../../ui/Icon.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
 import type { KeyProcess, ProcessGroup, SettingsData, Summary, Top5 } from './api.ts'
 import { Box, Button, Caption, Checkbox, Form, Heading, HelpTip, NoticeLine, NumberField, SaveRow, SelectField, numberText, toNumber, useNote, useSaver } from './parts.tsx'
 
@@ -98,12 +98,13 @@ function ProcessChips(props: {
       </span>
       <div className="hs-chips">
         {props.selected.map((value) => (
-          <span key={value} className="hs-chip" data-absent={byValue.get(value)?.absent || undefined}>
-            <span>{byValue.get(value)?.label ?? value}</span>
-            <button type="button" aria-label={`${byValue.get(value)?.label ?? value} 빼기`} onClick={() => props.onChange(props.selected.filter((item) => item !== value))}>
-              <Icon name="close" />
-            </button>
-          </span>
+          <Chip
+            key={value}
+            look="hs"
+            mark={byValue.get(value)?.absent}
+            text={byValue.get(value)?.label ?? value}
+            onRemove={() => props.onChange(props.selected.filter((item) => item !== value))}
+          />
         ))}
         <select
           className="hs-chip-add"

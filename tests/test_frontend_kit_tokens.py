@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -121,6 +122,19 @@ def test_light_field_bottom_line_meets_three_to_one() -> None:
         for surface, under in surfaces.items():
             ratio = _contrast(line, under)
             assert ratio >= 3.0, f"{name} {surface}: {ratio:.2f}"
+
+
+def test_the_pending_dot_is_the_mark_the_rest_of_the_app_wears() -> None:
+    """공용 탭 · 고르기의 적용 전 점은 앱 탭 줄 · 사이드바의 적용 전 표지와 같은 색이다."""
+    tokens = json.loads((export.OUT_DIR / "tokens.json").read_text(encoding="utf-8"))["palettes"]
+    for name, data in export.sources().items():
+        for theme in ("light", "dark"):
+            kit = data[theme]["--t-pending-dot"]
+            assert kit.lower() == tokens[theme]["PENDING_MARK"].lower(), (name, theme)
+    for sheet, selector in (("tabs.css", ".kit-tab-dot"), ("segmented.css", ".kit-seg-dot")):
+        css = (FRONTEND_SRC / "ui" / "kit" / sheet).read_text(encoding="utf-8")
+        body = css[css.index(f"{selector} {{") :].split("}", 1)[0]
+        assert "background: var(--t-pending-dot);" in body, sheet
 
 
 def test_every_token_the_kit_reads_is_declared() -> None:

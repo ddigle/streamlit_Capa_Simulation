@@ -2,8 +2,7 @@
 
 > 새 화면(`frontend/`) 공용 부품을 갈래마다 한 벌로 짓는 규격의 정본이다. 규칙 id 는 [`docs/design_rules.md`](../design_rules.md),
 > 규칙이 답하지 않는 갈래는 [`docs/design_principles.md`](../design_principles.md) 가 이긴다. 지금 앱(Streamlit)은 밖이다. 수치는
-> 규칙집 4장 권하는 값(아침 보드 MA-NUM)이고 TODO 「iX 겉 · 수치 싣기」 가 입혔다. 이 문서는 색인 · 세 층 · 공통
-> 규칙이고, 갈래 K1 ~ K13 규격은 하위 문서 한 장씩(`docs/react/kit/`)이다.
+> 규칙집 4장 권하는 값이다. 이 문서는 색인 · 세 층 · 공통 규칙이고, 갈래 K1 ~ K13 규격은 하위 문서 한 장씩(`docs/react/kit/`)이다.
 
 ## 1. 세 층
 
@@ -36,17 +35,18 @@
 | ⑤ 옛 것 지움 | 옛 부품 · CSS 뿌리 · 옛 모음 | 없음 |
 | ⑥ 그물 조임 | 장부 0 · 들이기 금지 | 없음 |
 
-갈래 차례: 팝업 · 확인창 · 붙여넣기 창과 단추 → 고르기 · 탭 · 칩 · 펼침 → 표 · 편집 표 겉과 빈 칸 · 받는 중 상자 → 그림 틀 → (따로)
-큰 표 바닥 옮김.
+갈래 차례: 팝업 · 단추 → 고르기 · 탭 · 칩 · 펼침 → 표 겉 · 상태 · 팝오버 · 옆 판 → 그림 틀 → (따로) 큰 표 바닥 옮김.
 
 | 갈래(하위 문서) | 부품 | 지금 단계 |
 |---|---|---|
 | [K1 팝업 · 확인창 · 붙여넣기 창](kit/k01-dialog.md) | `ui/kit/Dialog` · `ConfirmDialog` · `PasteWindow` | ② · ③ 끝 · 확인창은 ④ 까지 |
 | [K2 편집 표](kit/k02-edit-grid.md) · [K3 읽기 표](kit/k03-data-table.md) · [K4 그림 틀](kit/k04-figure-frame.md) | 견본 짜임(`dev/kitSpecimen.css`) | ① 초안 · K4 는 겉 값 한 곳(서버) |
 | [K5 단추 · 작업 줄 · 저장 줄](kit/k05-button.md) | `ui/kit/Button` · `ActionBar` | ② 끝 · 단추 부품 열다섯 ③ 끝 |
-| [K6 고르기 · 입력 칸](kit/k06-fields.md) | `ui/kit/ProcessPicker`(공정 판) | 공정 판 ④ 끝 · 나머지 ① |
-| [K7 탭](kit/k07-tabs.md) · [K8 옆 판](kit/k08-side-pane.md) · [K9 상태 그릇](kit/k09-state-box.md) | 견본 짜임 | ① 초안 |
-| [K10 KPI 칸](kit/k10-kpi-card.md) · [K11 펼침](kit/k11-expander.md) · [K12 팝오버 · 메뉴](kit/k12-popover-menu.md) · [K13 칩 · 배지](kit/k13-chip-badge.md) | 견본 짜임 | ① 초안 |
+| [K6 고르기 · 입력 칸](kit/k06-fields.md) | `Segmented` · `Radio` · `Pills` · `Toggle` · `ProcessPicker` | 고르기 ③ 끝 · 공정 판 ④ 끝 · 입력 칸 ① |
+| [K7 탭](kit/k07-tabs.md) | `ui/kit/Tabs` | ④ 끝 |
+| [K8 옆 판](kit/k08-side-pane.md) · [K9 상태 그릇](kit/k09-state-box.md) | 견본 짜임 | ① 초안 |
+| [K10 KPI 칸](kit/k10-kpi-card.md) · [K12 팝오버 · 메뉴](kit/k12-popover-menu.md) | 견본 짜임 | ① 초안 |
+| [K11 펼침](kit/k11-expander.md) · [K13 칩 · 배지](kit/k13-chip-badge.md) | `Expander` · `Chip` · `Badge` | ③ 끝 |
 
 ## 3. 맞춤 원칙
 
@@ -58,26 +58,26 @@
 
 ## 4. 갈래 규격
 
-갈래마다 하위 문서 한 장이다(2장 표). 칸: 부품 · 변형 · 상태 · 동작 · 키보드 · 접근성 · 토큰 ·
-해도 되는 · 안 되는 맞춤 · 지금 벌. K1 · K5 · K6 공정 판은 칸이 찼다. 하위 문서는 이 문서를 다시 적지 않고, 크기 상한은 갈래를 채운
-크기다(`tests/test_doc_budget.py`).
+갈래마다 하위 문서 한 장 — 칸: 부품 · 변형 · 상태 · 동작 · 키보드 · 접근성 · 토큰 ·
+해도 되는 · 안 되는 맞춤 · 지금 벌. 이 문서의 글을 다시 적지 않고,
+상한은 채운 크기다(`tests/test_doc_budget.py`).
 
 ## 5. 갈라 쓰기 금지 그물
 
-장부는 줄기만 한다 — 장부 밖 새 낱벌도, 사라졌는데 남은 줄도 실패다.
+장부는 줄기만 한다 — 새 낱벌도, 사라졌는데 남은 줄도 실패다.
 
 | # | 그물 | 어디 | 지금 |
 |---|---|---|---|
-| N1 | 부품 정의 — 팝업 껍데기는 짓지 않음, 화면 단추 부품은 공용 단추를 부르는 감싸개뿐, 옛 겉 자리는 장부 밖에 새로 없음 | `ui/kit/kitCoverage.test.ts` | 걸림 |
-| N2 | CSS 뿌리 · 덮기 — 팝업 뿌리 이름(…-dialog) 장부 밖 금지, 화면은 `kit-…` · `--c-…` 를 못 덮음 | 같은 곳 | 걸림 |
-| N3 | 원소 자리 — `<dialog>` 는 공용 부품 + 제목 줄 없는 판 · 전체 화면 표, 붙여넣기 창 다섯은 `PasteWindow`, 브라우저 확인 창 없음 | 같은 곳 · `ui/modalCoverage.test.ts` | 걸림 |
+| N1 | 부품 정의 — 화면의 팝업 · 단추 · 작은 부품은 공용 부품을 부르는 감싸개뿐, 옛 겉 자리는 장부뿐 | `ui/kit/kitCoverage.test.ts` | 걸림 |
+| N2 | CSS 뿌리 · 덮기 — 팝업 · 작은 부품 뿌리 이름(…-dialog · -tabs · -badge …) 장부 밖 금지, 화면은 `kit-…` · `--c-…` 를 못 덮음 | 같은 곳 | 걸림 |
+| N3 | 원소 자리 — `<dialog>` 는 공용 부품 + 제목 줄 없는 판 · 전체 화면 표, 붙여넣기 손잡이 · 탭 · 라디오 · 밀이 단추 · `<details>` 는 공용 부품 + 장부, 브라우저 확인 창 없음 | 같은 곳 · `ui/modalCoverage.test.ts` | 걸림 |
 | N4 | 낱값 치수 — 공용 부품 CSS 는 부품 크기 값(`--c-*`) 밖 px · rem 낱값 금지 | 같은 곳 | 걸림 |
 | N5 | 들이기 — 옮김이 끝난 옛 모음을 다시 들이지 못함 | — | ⑥ 때 |
 | N6 | 그림 — 새 화면 그림 창구 · 견본 하나 | — | K4 때 |
-| N7 | 규격 시험 — 부품마다 변형 · 토큰 이름 · 키보드 · 접근성 이름 | `ui/kit/*.test.tsx` | K1 · K5 · K6 판 |
-| N8 | 견본 — `/_dev/kit` 이 모든 부품 · 변형을 그림, 바탕 토큰 범위 · 이름 벌 | `tests/test_frontend_kit_tokens.py` · `dev/KitDevPage.test.tsx` | 걸림(토큰 · K1) |
+| N7 | 규격 시험 — 부품마다 변형 · 토큰 이름 · 키보드 · 접근성 이름 | `ui/kit/*.test.tsx` | 지은 갈래 |
+| N8 | 견본 — `/_dev/kit` 이 모든 부품 · 변형을 그림, 바탕 토큰 범위 · 이름 벌 | `tests/test_frontend_kit_tokens.py` · `dev/KitDevPage.test.tsx` | 걸림 |
 
 ## 6. 견본 화면
 
-개발 길 `/_dev/kit` — 열세 갈래를 고른 방향 겉으로 한 장에 그린다. `?theme=dark`, `?density=view`. 지은 부품은 그대로(팝업은
-`KitSpecimen` 안 제자리), 나머지 갈래는 견본 짜임(`dev/kitSpecimen.css`)이다 — 갈래를 지을 때 그 짜임을 공용 부품으로 옮긴다. 확인 그림은 1280 · 1440 × 밝음 · 어둠이다.
+개발 길 `/_dev/kit` — 열세 갈래를 고른 방향 겉으로 한 장에 그린다. `?theme=dark`, `?density=view`. 지은 갈래는 부품 그대로(팝업은
+`KitSpecimen` 안 제자리), 나머지는 견본 짜임이다. 확인 그림은 1280 · 1440 × 밝음 · 어둠이다.

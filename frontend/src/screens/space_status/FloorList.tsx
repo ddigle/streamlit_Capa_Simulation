@@ -3,6 +3,7 @@
 // 편집 초안(층 → 사유)은 화면 값 칸에 둔다 — 화면이 살아 있어 다른 탭에 다녀와도 그대로다(지금은 위젯 밖 세션 칸).
 import { useMemo, useState } from 'react'
 import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import type { FloorStateAnswer, FloorStateEditor, ScreenData } from './api.ts'
 import { FloorTableView, HeadCell } from './FloorTable.tsx'
 import { StButton, StCaption, StExpander, StNotice, StToggle } from './widgets.tsx'
@@ -161,21 +162,15 @@ function Buildings(props: { editor: FloorStateEditor; draft: FloorDraft; onDraft
         const label =
           state === null ? `${building} · 사용 ${rows.filter((row) => draft[row.floor] === undefined).length}/${rows.length}` : building
         return (
-          <fieldset key={building} className="st-segmented">
-            <legend className="st-widget-label">{label}</legend>
-            <div className="st-segmented-options">
-              {editor.bulk.map((item) => (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={state === item.value}
-                  onClick={() => state !== item.value && setBuilding(building, item.value)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+          <Segmented
+            key={building}
+            look="space"
+            label={label}
+            labelShown
+            options={editor.bulk}
+            value={state}
+            onChange={(value) => setBuilding(building, value)}
+          />
         )
       })}
     </div>

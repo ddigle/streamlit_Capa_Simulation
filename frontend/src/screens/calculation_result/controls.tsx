@@ -2,9 +2,13 @@
 // 글은 모두 서버 덩이에서 받는다(결정 4) — 여기는 꼴과 키보드 동작만.
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { usePopoverDismiss } from '../../ui/modal.ts'
-import { ExpanderHeadParts } from '../../ui/ExpanderHead.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
+import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
+import { Segmented as KitSegmented } from '../../ui/kit/Segmented.tsx'
+import { Tabs as KitTabs } from '../../ui/kit/Tabs.tsx'
+import { Toggle as KitToggle } from '../../ui/kit/Toggle.tsx'
+import { Chip } from '../../ui/kit/Chip.tsx'
 import { Help as TipHelp } from '../../ui/Tip.tsx'
 
 /** 안쪽 탭 줄(st.tabs — 아이콘 + 글, 열린 탭은 강조색 밑줄). 화살표 키로 옮긴다. */
@@ -13,34 +17,16 @@ export function InnerTabs(props: {
   active: string
   onPick: (label: string) => void
 }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([])
   return (
-    <div className="calc-tabs" role="tablist" data-key="calculation_result_active_tab">
-      {props.tabs.map((tab, index) => (
-        <button
-          key={tab.label}
-          ref={(element) => {
-            refs.current[index] = element
-          }}
-          type="button"
-          role="tab"
-          className="calc-tab"
-          aria-selected={tab.label === props.active}
-          tabIndex={tab.label === props.active ? 0 : -1}
-          onClick={() => props.onPick(tab.label)}
-          onKeyDown={(event) => {
-            const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-            if (!step) return
-            event.preventDefault()
-            const next = (index + step + props.tabs.length) % props.tabs.length
-            refs.current[next]?.focus()
-            props.onPick(props.tabs[next]?.label ?? tab.label)
-          }}
-        >
-          <Icon name={tab.icon} />
-          <span>{tab.label}</span>
-        </button>
-      ))}
+    <div className="calc-tab-slot">
+      <KitTabs
+        label="산출 결과"
+        name="calculation_result_active_tab"
+        keys="arrows"
+        items={props.tabs.map((tab) => ({ key: tab.label, label: tab.label, icon: tab.icon }))}
+        value={props.active}
+        onChange={props.onPick}
+      />
     </div>
   )
 }
@@ -72,19 +58,7 @@ export function Segmented(props: {
   return (
     <div className="calc-field" data-key={props.name}>
       <Label id={id} text={props.label} help={props.help} />
-      <fieldset className="calc-segmented" aria-labelledby={id}>
-        {props.options.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={option === props.value}
-            className="calc-segment"
-            onClick={() => props.onPick(option)}
-          >
-            {option}
-          </button>
-        ))}
-      </fieldset>
+      <KitSegmented look="calc" label={props.label} labelledBy={id} options={props.options.map((option) => ({ value: option, label: option }))} value={props.value} onChange={props.onPick} />
     </div>
   )
 }
@@ -128,15 +102,8 @@ export function SelectBox(props: {
 
 /** st.toggle — 밀어 켜는 단추 + 글. */
 export function Toggle(props: { label: string; value: boolean; onChange: (value: boolean) => void; name: string }) {
-  return (
-    <label className="calc-toggle" data-key={props.name}>
-      <input type="checkbox" role="switch" aria-checked={props.value} checked={props.value} onChange={(event) => props.onChange(event.target.checked)} />
-      <span className="calc-toggle-track" aria-hidden="true">
-        <span className="calc-toggle-thumb" />
-      </span>
-      <span>{props.label}</span>
-    </label>
-  )
+  const { value, ...rest } = props
+  return <KitToggle look="calc" {...rest} checked={value} />
 }
 
 /** st.button(width="stretch") — 카드 안 넓은 단추. */
@@ -188,9 +155,7 @@ export function MultiSelect(props: {
         >
           {props.value.length === 0 ? <span className="calc-multi-placeholder">{props.placeholder}</span> : null}
           {props.value.map((value) => (
-            <span key={value} className="calc-chip">
-              {textOf(value)}
-            </span>
+            <Chip key={value} look="calc" text={textOf(value)} />
           ))}
           <Icon name="keyboard_arrow_down" className="calc-select-chevron" />
         </button>
@@ -256,17 +221,5 @@ export function DownloadButton(props: { label: string; href: string; file: strin
 
 /** 접는 상자(st.expander) — 편 상태는 부르는 쪽(화면 값 칸)이 든다. */
 export function Expander(props: { label: string; open: boolean; onToggle: (open: boolean) => void; name: string; children: ReactNode }) {
-  const body = useId()
-  return (
-    // 머리를 품은 칸(.capa-stale-split) — 화면이 다시 읽는 동안 펼침 머리만 천천히 흐린다(지금 st.expander 머리 기본 낡음 흐림, screens.css).
-    // 머리는 펼침 머리 한 벌(ui/ExpanderHead — 지금 st.expander 33px · 왼쪽 세모 · 바탕 없음, 두 앱 장면 w10-scr-b exp).
-    <section className="calc-expander capa-exp capa-stale-split" data-key={props.name} data-open={props.open || undefined}>
-      <button type="button" className="calc-expander-head capa-exp-head capa-stale-head" aria-expanded={props.open} aria-controls={body} onClick={() => props.onToggle(!props.open)}>
-        <ExpanderHeadParts open={props.open} label={props.label} />
-      </button>
-      <div className="calc-expander-body" id={body} hidden={!props.open}>
-        {props.open ? props.children : null}
-      </div>
-    </section>
-  )
+  return <KitExpander look="calc" {...props} />
 }
