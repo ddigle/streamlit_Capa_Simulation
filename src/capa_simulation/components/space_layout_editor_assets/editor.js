@@ -9301,7 +9301,7 @@ export default function (component) {
       labels.append(text)
     }
     // 그 밖 요소 이름표.
-    for (const caption of printCaptions(plan.view, plan.mpu, plan.minPt, em)) {
+    for (const caption of printCaptions(plan.view, plan.mpu, plan.markMinPt, em)) {
       const text = el('text', { class: 'sle-mark-text', x: caption.x, y: caption.y, 'font-size': caption.size, 'text-anchor': caption.anchor, 'dominant-baseline': 'central' })
       if (caption.ink) text.style.fill = caption.ink
       text.textContent = caption.text

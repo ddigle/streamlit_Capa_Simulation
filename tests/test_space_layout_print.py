@@ -170,7 +170,7 @@ def test_the_minimum_letter_is_a_number_box_whose_blank_shows_the_automatic_lett
     assert (
         "S.printChoice = printChoice({ ...S.printChoice, minPt: printMinInput.value })" in section
     )
-    assert "printCaptions(plan.view, plan.mpu, plan.minPt, em)" in section
+    assert "printCaptions(plan.view, plan.mpu, plan.markMinPt, em)" in section
     assert "{ hidden, minPt: plan.minPt }" in section
 
 

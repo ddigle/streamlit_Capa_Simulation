@@ -59,7 +59,7 @@ const run = {
   bundleLooks: () => PRINT_BUNDLE_LOOKS,
   bundleLook: (mods) => printBundleLook(mods),
   caption: ([caption, w, h, bounds]) => printCaptionInside(caption, w, h, bounds),
-  splitAt: ([view, pages, sheet, margin, band]) => printSplit(view, pages, sheet, margin, band),
+  splitAt: ([view, need, sheet, margin, band]) => printSplit(view, need, sheet, margin, band),
   planBand: (body) => {
     const plan = printPlan({ ...body, em })
     const cellsOf = (page) => (body.title
@@ -367,8 +367,9 @@ def test_the_split_makes_exactly_the_chosen_sheets_at_the_biggest_scale() -> Non
 @pytest.mark.parametrize("paper", ["A4", "A3"])
 def test_the_person_picks_the_sheets_and_the_letters_never_change_them(paper: str) -> None:
     """장수는 사람이 고른 그대로다(사내 요청 「기본 한장 · 매수 고르기」) — 장수가 늘면 1칸이
-    커지고, 최소 글자는 무엇을 적어도 장수 · 1칸 · 나눔을 바꾸지 않는다. 비우면 어느 장수에서도
-    이름이 빠지지 않는다."""
+    커지고, 최소 글자는 무엇을 적어도 장수를 바꾸지 않는다(한 장이면 1칸도 같고, 여러 장이면
+    보통 글자 상한보다 큰 이름이 이음매 겹침만 넓힌다). 비우면 어느 장수에서도 이름이 빠지지
+    않는다."""
     floor = _c2_floor()
     letters = [None, 3, 8, 12, 20]
     scales = []
@@ -382,11 +383,54 @@ def test_the_person_picks_the_sheets_and_the_letters_never_change_them(paper: st
             }
         )["plan"]
         assert {len(plan["pages"]) for plan in plans} == {count}
-        assert len({(plan["mpu"], plan["cols"], plan["rows"]) for plan in plans}) == 1
+        assert len({(plan["mpu"], plan["cols"], plan["rows"]) for plan in plans[:3]}) == 1
+        assert {plan["mpu"] <= plans[0]["mpu"] for plan in plans} == {True}
+        assert count > 1 or len({plan["mpu"] for plan in plans}) == 1
         assert plans[0]["hidden"] == [] and plans[0]["missing"] is None
         assert plans[0]["leastPt"] == min(label["pt"] for label in plans[0]["units"]) >= 3
         scales.append(plans[0]["mpu"])
     assert scales == sorted(scales) and len(set(scales)) == 5
+
+
+def _whole_on_a_page(box: dict[str, float], plan: dict[str, Any]) -> bool:
+    """글 상자(칸)가 어느 한 쪽의 범위 안에 온전히 드는가."""
+    return any(
+        box["x"] >= window["x"] - 1e-6
+        and box["x"] + box["w"] <= window["x"] + window["w"] + 1e-6
+        and box["y"] >= window["top"] - 1e-6
+        and box["y"] + box["h"] <= window["top"] + window["h"] + 1e-6
+        for window in (page["window"] for page in plan["pages"])
+    )
+
+
+@pytest.mark.parametrize("letter", [None, 12, 20])
+@pytest.mark.parametrize("pages", [2, 4, 6, 9])
+@pytest.mark.parametrize("paper", ["A4", "A3"])
+def test_a_name_on_a_seam_stands_whole_on_one_of_the_sheets(
+    paper: str, pages: int, letter: int | None
+) -> None:
+    """이웃 쪽은 이음매에 걸린 설비명이 적어도 한 쪽에는 온전히 서도록 겹친다 — 겹침이 10mm 뿐이면
+    그보다 넓은 한 줄 이름(20mm 남짓)이 두 쪽에 반씩만 찍힌다. 넓은 상자 하나(30칸)가 섞여도 겹침은
+    이름 길이까지만 넓어져 1칸이 크게 줄지 않는다."""
+    floor = _c2_floor()
+    wide = {**floor["units"][0], "id": "wide", "name": "DEMO-TCB-900", "x": 60, "top": 70, "w": 30}
+    settings = {"paper": paper, "pages": pages, "minPt": letter, "margin": 5}
+    plain, mixed = _run(
+        {
+            "plan": [
+                {**floor, "settings": settings},
+                {**floor, "units": [*floor["units"], wide], "settings": settings},
+            ]
+        }
+    )["plan"]
+    for plan in (plain, mixed):
+        assert len(plan["pages"]) == pages
+        assert all(_whole_on_a_page(box, plan) for box in _name_boxes(plan))
+        first, second = plan["pages"][0]["window"], plan["pages"][-1]["window"]
+        assert first["x"] == first["top"] == 0
+        assert second["x"] + second["w"] == pytest.approx(200)
+        assert second["top"] + second["h"] == pytest.approx(120)
+    assert mixed["mpu"] >= plain["mpu"] * (0.9 if letter is None else 0.7)
 
 
 def test_an_empty_minimum_gives_every_name_the_biggest_letter_it_can_hold() -> None:
@@ -455,8 +499,9 @@ def test_a_typed_minimum_keeps_every_letter_at_or_above_it_and_leaves_out_the_re
         assert all(label["pt"] >= letter for label in plan["units"])
         assert len(plan["units"]) + len(plan["hidden"]) == names
         assert (plan["missing"] or {"n": 0})["n"] == len(plan["hidden"])
-        # 기둥 이름도 그 글자 이상이고 영역 이름표는 늘 8pt 다.
-        assert {column["pt"] for column in plan["columns"]} == {max(7, letter)}
+        # 기둥 이름 · 요소 이름표는 최소 글자를 6 ~ 8pt 안에서만 따르고 영역 이름표는 늘 8pt 다.
+        assert plan["markMinPt"] == min(max(letter, 6), 8)
+        assert {column["pt"] for column in plan["columns"]} == {max(7, plan["markMinPt"])}
         assert {zone["pt"] for zone in plan["zones"]} == {8}
     assert [len(plan["hidden"]) for plan in plans] == [0, names, 0, 0, 0, names]
     assert {label["pt"] for label in plans[4]["units"]} == {12}

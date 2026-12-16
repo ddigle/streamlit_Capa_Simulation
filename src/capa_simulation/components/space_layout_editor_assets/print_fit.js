@@ -10,7 +10,7 @@
 // `tests/test_space_print_fit_js.py` 가 이 파일 전체를 node 로 돌린다. React 로 옮길 때 이 몫은 그대로 들고 간다.
 
 // 기본값 · 고를 값. 값을 바꾸면 이 표 한 곳을 고친다. 용지는 세로 기준 mm 이고 방향은 도면 모양과 장수에 맞춰 저절로 고른다
-// (`printOrient`). 1칸은 용지 · 장수 · 여백 · 범위가 정한다 — 최소 글자는 장수도 1칸도 바꾸지 않고, 그 1칸에서 이름마다 설 글자만
+// (`printOrient`). 1칸은 용지 · 장수 · 여백 · 범위가 정한다 — 최소 글자는 장수를 바꾸지 않고, 그 1칸에서 이름마다 설 글자만
 // 거른다(`printLabelPick`).
 // `stamp` 는 용지의 짧은 변에 늘 비우는 자리(mm)다 — 프린터가 출력한 사람 정보를 찍는 자리라 도면 · 제목 칸을 두지 않는다. 세로 쪽은
 // 아래이고, 가로로 눕힌 쪽은 `stampSides` 의 변(왼쪽 · 오른쪽)이다. A3 는 A4 와 같은 비율(√2 배)이고, 칸이 없는 더 큰 용지는 `stamp` 다.
@@ -27,6 +27,8 @@ const PRINT_SETTINGS = Object.freeze({
   // 단계씩 내려가며 본다(`printFloors`).
   minPtRange: Object.freeze([3, 20]),
   fitPt: 8,
+  // 기둥 이름 · 그 밖 요소 이름표는 최소 글자를 이 안에서만 따른다 — 설비명을 작게 줄여도 읽히고, 크게 적어도 도면을 덮지 않게.
+  markMinPt: Object.freeze([6, 8]),
   stamp: 14,
   // 눕힌 쪽에서 비울 짧은 변. 어느 쪽에 찍히는지 정해지면 그 하나만 둔다.
   stampSides: Object.freeze(['left', 'right']),
@@ -37,7 +39,7 @@ const PRINT_SETTINGS = Object.freeze({
   // 층 전체 · 지금 고른 호기 범위(「고른 곳 보기」 와 같은 둘레 `pickPad`).
   scopes: Object.freeze(['floor', 'pick']),
   scope: 'floor',
-  // 여러 장을 이어 붙일 겹침(mm).
+  // 여러 장을 이어 붙일 겹침(mm) — 이보다 넓은 설비명이 있으면 그 이름이 한 쪽에는 온전히 설 만큼 더 겹친다(`printAxisMpu`).
   sheetOverlap: 10,
   // 글자(pt) — 설비명(모듈로 나뉜 설비의 Main 설비명도) 상한 · 기둥 · 영역 · 그 밖 요소 이름표 · 제목 칸 · 제목. 최소 글자를 설비명
   // 상한보다 크게 적으면 그 값이 상한이다.
@@ -121,18 +123,45 @@ function printRoomW(sheet) {
   return sheet.w - sheet.left - sheet.right
 }
 
-// 고른 장수 pages 로 나누기 — cols × rows = pages 인 나눔 가운데 1칸이 가장 큰 것. 쪽마다 겹침 `sheetOverlap` mm. 쪽 sheet
-// (`printSheets` 의 것), 위 여백 margin, 아래 제목 칸 band. 한 장이면 범위(view {w, h})가 쪽에 꽉 차는 1칸이다. {cols, rows, mpu}.
-function printSplit(view, pages, sheet, margin, band) {
+// 한 방향으로 n 쪽(쪽마다 tile mm)을 이어 length 칸을 덮는 가장 큰 1칸(mm). 이웃 쪽은 `sheetOverlap` 이상이면서 이음매에 걸린
+// 설비명이 적어도 한 쪽에는 온전히 설 만큼 겹친다 — 이름은 제 상자(가장 큰 것 cells 칸)와 가장 길게 쓴 때(mm)를 넘지 않으므로, 그
+// 둘 가운데 하나를 겹침으로 잡은 두 1칸 중 큰 쪽이다.
+function printAxisMpu(length, n, tile, cells, mm) {
+  const across = tile * n
+  const least = PRINT_SETTINGS.sheetOverlap * (n - 1)
+  const byName = (across - Math.max(least, mm * (n - 1))) / length
+  const byBox = Math.min((across - least) / length, across / (length + cells * (n - 1)))
+  return Math.max(byName, byBox)
+}
+
+// 이름 자리 boxes [{w, h, em}](칸 · 한 줄로 쓴 글자 폭)와 글자 상한 maxPt 에서 이음매 겹침이 품을 설비명 크기 — 가로 · 세로 저마다
+// 가장 큰 상자(칸)와 가장 길게 쓴 이름(mm, 세로는 두 줄). {w, h, wMm, hMm}.
+function printSeam(boxes, maxPt) {
+  const most = (list) => list.reduce((big, value) => Math.max(big, value), 0)
+  const size = maxPt * PRINT_PT_MM
+  return {
+    w: most(boxes.map((box) => box.w)),
+    h: most(boxes.map((box) => box.h)),
+    wMm: most(boxes.map((box) => box.em)) * size,
+    hMm: boxes.length ? 2 * PRINT_SETTINGS.lineGap * size : 0,
+  }
+}
+
+// 고른 장수 pages 로 나누기 — cols × rows = pages 인 나눔 가운데 1칸이 가장 큰 것. 쪽 sheet(`printSheets` 의 것), 위 여백 margin,
+// 아래 제목 칸 band, 이음매 겹침이 품을 설비명 seam(`printSeam`). 한 장이면 범위(view {w, h})가 쪽에 꽉 차는 1칸이다.
+// {cols, rows, mpu}.
+function printSplit(view, pages, sheet, margin, band, seam = printSeam([], 0)) {
   const tileW = printRoomW(sheet)
   const tileH = sheet.h - margin - sheet.foot - band
-  const overlap = PRINT_SETTINGS.sheetOverlap
   let best = { cols: 1, rows: pages, mpu: 0 }
   if (!(view.w > 0) || !(view.h > 0) || tileW <= 0 || tileH <= 0) return best
   for (let cols = 1; cols <= pages; cols += 1) {
     if (pages % cols) continue
     const rows = pages / cols
-    const mpu = Math.min((tileW * cols - overlap * (cols - 1)) / view.w, (tileH * rows - overlap * (rows - 1)) / view.h)
+    const mpu = Math.min(
+      printAxisMpu(view.w, cols, tileW, seam.w, seam.wMm),
+      printAxisMpu(view.h, rows, tileH, seam.h, seam.hMm),
+    )
     if (mpu > best.mpu + 1e-9) best = { cols, rows, mpu }
   }
   return best
@@ -140,10 +169,10 @@ function printSplit(view, pages, sheet, margin, band) {
 
 // 방향 고르기 — 고른 장수로 나눈 1칸이 더 큰 쪽(같으면 범위가 넓적하면 가로). 제목 칸은 방향마다 폭이 달라 줄 수가 다르므로
 // bandOf(쪽) 로 그 방향의 {height, …}(`printBandRoom`)를 받는다. {sheet, band, split}.
-function printOrient(view, paper, margin, pages, bandOf) {
+function printOrient(view, paper, margin, pages, bandOf, seam) {
   const [tall, wide] = printSheets(paper, margin).map((sheet) => {
     const band = bandOf(sheet)
-    return { sheet, band, split: printSplit(view, pages, sheet, margin, band.height) }
+    return { sheet, band, split: printSplit(view, pages, sheet, margin, band.height, seam) }
   })
   const gain = wide.split.mpu - tall.split.mpu
   return gain > 1e-9 || (Math.abs(gain) <= 1e-9 && view.w >= view.h) ? wide : tall
@@ -217,11 +246,15 @@ function printFloors(minPt) {
   return Array.from({ length: top - low + 1 }, (_, k) => top - k)
 }
 
+// 설비명 글자의 상한(pt) — `unitMaxPt`, 최소 글자를 더 크게 적었으면 그 값.
+function printMaxPt(floors) {
+  return Math.max(PRINT_SETTINGS.unitMaxPt, floors[0])
+}
+
 // 이름이 설 꼴 — 문턱 floors 를 큰 것부터 내려가며, 그 문턱에 드는 첫 꼴(tries 차례 — `printLabelTries`)이다. 이름마다 따로 내려가
 // 작은 상자 하나가 다른 이름의 글자를 줄이지 않는다. 어느 문턱에도 안 들면 null. {kind, lines, pt}.
 function printLabelPick(room, tries, floors, mpu, em) {
-  const maxPt = Math.max(PRINT_SETTINGS.unitMaxPt, floors[0])
-  const sized = tries.map((option) => ({ ...option, pt: printLabelPt(room, option.lines, mpu, em, maxPt) }))
+  const sized = tries.map((option) => ({ ...option, pt: printLabelPt(room, option.lines, mpu, em, printMaxPt(floors)) }))
   for (const floor of floors) {
     const hit = sized.find((option) => option.pt >= floor - 1e-9)
     if (hit) return hit
@@ -679,8 +712,8 @@ function printRecolor(value, map) {
 //   band: [{text, pt, weight, swatch?, row}]   (title 이 없을 때) 잴 제목 칸 칸 그대로
 //   em(text, weight)
 // }
-// 돌려줌: {sheet(`printSheets` 의 것 — 여백 left · right · foot 까지), view, margin(위 여백), minPt(이 짜기가 지킨 가장 작은 글자
-// 문턱 — 요소 이름표 · 알림도 이 값), leastPt(종이에 선 설비명의 가장 작은 글자 | null), mpu, cols, rows,
+// 돌려줌: {sheet(`printSheets` 의 것 — 여백 left · right · foot 까지), view, margin(위 여백), minPt(이 짜기가 지킨 설비명의 가장
+// 작은 글자 문턱 — 알림), markMinPt(기둥 이름 · 요소 이름표가 지킬 최소 글자), leastPt(종이에 선 설비명의 가장 작은 글자 | null), mpu, cols, rows,
 // pages [{index, col, row, window, map}], band {height, top, text, mini} (`printBandRoom` — 쪽마다 `printBandPage` 가 놓는다), units
 // [{id, lines, pt, x, y}], hidden [id](빠진 설비명 — 알림), missing(제목 칸 「이름 빠짐」 칸 재료 `printMissing` | null),
 // cut [id](「고른 곳」 범위 끝에 걸려 범위 안 몫에 이름이 안 드는 곁 호기 — 고른 범위가 자른 것이라 알리지 않는다. 층 전체는
@@ -730,6 +763,7 @@ function printLayout(input, missing) {
   const margin = set.margin
   const floors = printFloors(set.minPt)
   const minPt = floors[floors.length - 1]
+  const markMinPt = Math.min(Math.max(minPt, PRINT_SETTINGS.markMinPt[0]), PRINT_SETTINGS.markMinPt[1])
   const inView = (box) => box.x < view.x + view.w && view.x < box.x + box.w && box.top < view.top + view.h && view.top < box.top + box.h
   // 범위 안에 온전히 든 상자(「고른 곳」 범위 끝에 걸린 곁 호기가 아닌 것).
   const whole = (box) => box.x >= view.x - 1e-9 && box.x + box.w <= view.x + view.w + 1e-9
@@ -739,16 +773,6 @@ function printLayout(input, missing) {
   const named = units.filter((unit) => !unit.bare)
   const prefix = printCommonPrefix(named.map((unit) => unit.name))
   const tries = new Map(named.map((unit) => [unit.id, printLabelTries(unit.name, prefix, em)]))
-  // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭). 1칸 · 방향 ·
-  // 나눔은 고른 장수가 정하고 이름은 보지 않는다.
-  const title = input.title
-  const bandCells = title
-    ? printTitleCells(title.words, {
-      ...(title.values || {}), mm: PRINT_WIDEST.mm, page: set.pages, pages: set.pages, prefix, missing,
-    }, title.entries)
-    : input.band || []
-  const { sheet, band: bandRoom, split } = printOrient(view, paper, margin, set.pages,
-    (sheetOf) => printBandRoom(bandCells, sheetOf, view, set.pages > 1, em))
   // 범위 안 몫(칸) — 범위 끝에 걸린 호기는 그 몫에 이름을 쓴다.
   const insideOf = (box) => {
     const x0 = Math.max(box.x, view.x)
@@ -756,6 +780,17 @@ function printLayout(input, missing) {
     const w = Math.max(Math.min(box.x + box.w, view.x + view.w) - x0, 0)
     return { x: x0, top: t0, w, h: Math.max(Math.min(box.top + box.h, view.top + view.h) - t0, 0) }
   }
+  // 제목 칸 높이는 1칸을 정하기 전에 방향마다 잰다(그 방향 용지 폭에 늘어놓은 줄 수 — 여러 장이면 작은 지도 몫을 뺀 폭). 방향 · 나눔은
+  // 고른 장수가 정하고, 이름은 이웃 쪽이 겹칠 폭만 정한다.
+  const title = input.title
+  const bandCells = title
+    ? printTitleCells(title.words, {
+      ...(title.values || {}), mm: PRINT_WIDEST.mm, page: set.pages, pages: set.pages, prefix, missing,
+    }, title.entries)
+    : input.band || []
+  const { sheet, band: bandRoom, split } = printOrient(view, paper, margin, set.pages,
+    (sheetOf) => printBandRoom(bandCells, sheetOf, view, set.pages > 1, em),
+    printSeam(named.map((unit) => ({ ...insideOf(unit), em: em(unit.name, 600) })), printMaxPt(floors)))
   const band = bandRoom.height
   const mpu = split.mpu
   const pages = printWindows(view, split, sheet, margin, band)
@@ -806,7 +841,7 @@ function printLayout(input, missing) {
     }
   }
   // 기둥 이름 글자 · 이름표 크기 — 아래 영역 꼬리표가 피할 기둥 자리와 기둥 이름 놓기가 함께 쓴다.
-  const columnPt = Math.max(PRINT_SETTINGS.columnPt, minPt)
+  const columnPt = Math.max(PRINT_SETTINGS.columnPt, markMinPt)
   const columnSize = (label) => {
     const size = unitPt(columnPt)
     return { w: em(label, 700) * size, h: size * 1.2 }
@@ -846,6 +881,7 @@ function printLayout(input, missing) {
     view,
     margin,
     minPt,
+    markMinPt,
     leastPt: placed.length ? Math.min(...placed.map((label) => label.pt)) : null,
     mpu,
     cols: split.cols,
