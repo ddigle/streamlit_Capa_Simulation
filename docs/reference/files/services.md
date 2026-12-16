@@ -268,7 +268,7 @@
     `build_q_core_data` 는 그 프레임만 준다. `WF 구분` 표기는 등록에서 하나로 맞추고(`unify_case_variants`) 계산 쪽
     조인은 대소문자 무시로 바꾸지 않는다.
   - `공정` 은 표를 만들기 전에 앞뒤 공백을 뗀다(대소문자는 둔다) — `P1`·`P1 ` 이 두 행이면 대당 Capa 가 늘 멈춘다.
-  - 변화대수(`EQUIPMENT_CHANGE_COLUMN`)를 수로 읽어 보유대수에 더한다(4장, 못 읽으면 멈춤).
+  - 변화대수(`EQUIPMENT_CHANGE_COLUMN`)를 수로 읽어 보유대수에 더한다(4장).
   - 원천 `CUSTOM` 의 정규화는 여기 한 곳(`normalize_custom_values`)이다 — 앞뒤 공백을 떼고 대소문자 표기를
     `unify_case_variants` 로 모으며, 빈 값(NULL · 빈 글자 · 공백뿐)은 표지 `CUSTOM_BLANK`(`"-"`) 하나로 세운다. 붙여넣기 ·
     부대공정 양식 쪽에 따로 정규화를 두지 않는다. 표지는 편집표 붙여넣기 · CSV 왕복에서 빈 값으로 읽히지 않는다

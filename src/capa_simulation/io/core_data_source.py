@@ -179,9 +179,9 @@ def normalize_core_data(
         if column.dtype == "string":
             normalized[column.name] = series.astype("string")
         elif column.dtype == "integer":
-            normalized[column.name] = numeric_series(series, column.name, integer=True)
+            normalized[column.name] = _numeric_series(series, column.name, integer=True)
         else:
-            normalized[column.name] = numeric_series(series, column.name, integer=False)
+            normalized[column.name] = _numeric_series(series, column.name, integer=False)
     _validate_production_month(normalized["생산계획년월"])
     normalized = normalized.reset_index(drop=True)
     normalized.attrs["source_dtypes"] = source_dtypes
@@ -228,9 +228,7 @@ def core_data_hash(frame: pd.DataFrame) -> str:
     return digest.hexdigest()
 
 
-def numeric_series(series: pd.Series, column_name: str, *, integer: bool) -> pd.Series:
-    """한 칸을 수로 읽는다 — 빈 글자 · 공백뿐은 빈 값이고, 수로 못 읽는 글자가 있으면 칸 이름과 행
-    수를 적어 멈춘다(값은 싣지 않는다). 계약 글자 칸을 수로 쓰는 파생도 같은 판정을 부른다."""
+def _numeric_series(series: pd.Series, column_name: str, *, integer: bool) -> pd.Series:
     if pd.api.types.is_numeric_dtype(series.dtype) and not pd.api.types.is_bool_dtype(series.dtype):
         # read_csv·DuckDB 가 이미 숫자로 읽은 컬럼에는 공백 문자열이 있을 수 없다. 그런데
         # 공백을 찾으려고 매번 문자열로 바꾸는 것이 정규화 시간의 71% 였다(호출당 0.4s,

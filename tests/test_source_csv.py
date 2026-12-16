@@ -814,15 +814,15 @@ def test_provider_keeps_the_file_equipment_change_and_custom() -> None:
     assert CUSTOM_BLANK not in set(frame["CUSTOM"])
 
 
-def test_a_file_change_count_that_is_not_a_number_stops_the_registration() -> None:
-    """파일의 변화대수 칸에 수가 아닌 글자가 있으면 등록이 멈춘다 — DB 길과 같은 파생의 같은 글이고
-    말없이 0 대로 넘어가지 않는다."""
+def test_a_file_change_count_that_is_not_a_number_counts_as_zero() -> None:
+    """파일의 변화대수 칸에 수가 아닌 글자가 있으면 DB 길과 같이 0 대로 보고 그 칸 수를 센다."""
     rows = _with_custom(demo_core_rows(6))
     for row in rows:
-        row["설비대수변화관리"] = "Y" if row["공정"] else ""
+        row["설비대수변화관리"] = "Y"
 
-    with pytest.raises(ValueError, match="변환할 수 없는 값이 있습니다: 설비대수변화관리"):
-        _prepared(_fetched(rows))
+    prepared = _prepared(_fetched(rows))
+
+    assert prepared.unread_changes == len(rows)
 
 
 def test_provider_batch_carries_no_custom_check() -> None:

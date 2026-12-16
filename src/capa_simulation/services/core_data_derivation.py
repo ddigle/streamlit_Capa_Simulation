@@ -14,7 +14,6 @@ import pandas as pd
 from capa_simulation.io.core_data_source import (
     CoreDataContract,
     normalize_core_data,
-    numeric_series,
 )
 from capa_simulation.services.frame_contracts import normalize_demand_basis
 from capa_simulation.services.product_type import apply_edp_wf_division
@@ -179,10 +178,27 @@ class BlankCsDrop:
 
 @dataclass(frozen=True)
 class DerivedCoreData:
-    """RQ 파생용 작업 프레임과 그 프레임에서 뺀 CS 빈 행 수."""
+    """RQ 파생용 작업 프레임과 그 프레임에서 뺀 CS 빈 행 수 · 0 대로 본 변화대수 칸 수."""
 
     frame: pd.DataFrame
     blank_cs: BlankCsDrop
+    unread_changes: int = 0
+
+
+def unread_change_notice(count: int) -> str:
+    """수로 못 읽어 0 대로 본 변화대수 칸의 등록 결과 알림. 없으면 빈 글."""
+    if not count:
+        return ""
+    return (
+        f"원천 변화대수({EQUIPMENT_CHANGE_COLUMN}) {count:,}칸을 숫자로 읽지 못해 0 대로 보고 "
+        "저장했습니다. 그 행의 총 보유 · 가용 대수에는 변화대수가 더해지지 않았습니다 — 원천의 그 "
+        "칸을 확인하세요."
+    )
+
+
+def unread_change_memo(count: int) -> str:
+    """리비전 메모에 붙이는 짧은 조각. 없으면 빈 글."""
+    return f"변화대수 {count:,}칸 숫자 아님(0 대로 봄)" if count else ""
 
 
 def reject_unmapped_cs_codes(core: pd.DataFrame) -> None:
@@ -379,33 +395,43 @@ def derive_q_core_data(
     # 전에 해도 남는 행의 값이 같고, 뺀 경로 행을 남은 계획과 같은 꼴로 맞대려고 먼저 한다.
     core, blank_cs = _drop_blank_cs_rows(core)
     core["양산구분"] = core["CS"].map(dict(CS_PRODUCTION_CLASSES)).astype("string")
-    core["설비보유"], core["가용대수"] = _owned_and_available(core)
+    change, unread_changes = _change_counts(core[EQUIPMENT_CHANGE_COLUMN])
+    core["설비보유"], core["가용대수"] = _owned_and_available(core, change)
     core["WF 구분"] = unify_case_variants(core["WF 구분"])
     core["CUSTOM"] = normalize_custom_values(core["CUSTOM"])
     # EDP-TSV 의 `Top` 을 `Top_e` 로 가른다. 원천에는 `Top_e` 가 없으므로 입력은 그대로
     # 받고 여기서 한 번만 바꾼다 — 아래로 내려가는 16개 RQ 표와 화면이 전부 같은 값을 본다.
     core = apply_edp_wf_division(core)
-    return DerivedCoreData(frame=core, blank_cs=blank_cs)
+    return DerivedCoreData(frame=core, blank_cs=blank_cs, unread_changes=unread_changes)
 
 
-def _owned_and_available(core: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+def _change_counts(changes: pd.Series) -> tuple[pd.Series, int]:
+    """(변화대수, 수로 못 읽은 칸 수) — 빈 값과 못 읽는 글자는 0 대다.
+
+    못 읽는 글자에 등록을 멈추지 않고 0 대로 보되 그 수를 등록 알림 · 메모로 알린다. 사내가 쓰던
+    셈과 같은 판정이고, 무한대는 대수가 아니라 못 읽은 글자로 친다.
+    """
+    text = changes.astype("string").str.strip()
+    counts = pd.to_numeric(text, errors="coerce").astype("Float64")
+    counts = counts.mask(counts.abs().eq(float("inf")).fillna(False))
+    unread = counts.isna() & text.fillna("").ne("")
+    return counts.fillna(0.0), int(unread.sum())
+
+
+def _owned_and_available(core: pd.DataFrame, change: pd.Series) -> tuple[pd.Series, pd.Series]:
     """(총 보유대수, 가용대수) — 보유는 원천 `설비보유` + 변화대수, 가용은 거기서 대여평가를 뺀다.
 
     원천 행에서 더해 두면 보유 · 가용 두 표와 빈 대여 채움(`blank_lent_as_zero`)이 모두 같은 보유를
     보아 `보유 − 대여 = 가용` 이 그대로 선다. 원천 스냅샷에는 두 칸이 받은 값 그대로 남는다.
 
-    - 빈 변화대수는 0 대다 — 이 칸을 빈 글자로 받은 원천은 더하기 전과 같은 표가 된다.
+    - 빈 변화대수는 0 대다(`_change_counts`) — 이 칸을 빈 글자로 받은 원천은 더하기 전과 같은 표다.
     - 빈 `설비보유` 는 모르는 값이라 변화대수가 있어도 빈 값이다.
-    - 수로 못 읽는 글자는 다른 대수 칸처럼 멈춘다 — 0 으로 보면 변화대수가 말없이 빠진다.
     - 합이 음수여도 0 으로 자르지 않는다 — 대여가 보유보다 큰 원천과 같이 확보율 계산이 멈춰
       알린다(`securement_rate`).
     - 변화대수가 더해진 행만 두 값을 소수 9자리로 맞춘다. 소수 대수는 더하면 이진 찌꺼기가 남아
       (`10.1 + 0.2 − 10.3` 이 0 보다 조금 작다) 딱 0 인 가용이 음수가 되고 확보율이 멈춘다. 가용은
       맞추기 전 합에서 뺀다 — 맞춘 보유에서 빼면 9자리보다 긴 대여에서 같은 음수가 난다.
     """
-    change = numeric_series(
-        core[EQUIPMENT_CHANGE_COLUMN], EQUIPMENT_CHANGE_COLUMN, integer=False
-    ).fillna(0.0)
     changed = change.ne(0.0)
     owned = core["설비보유"] + change
     available = owned - core["설비대여평가"]

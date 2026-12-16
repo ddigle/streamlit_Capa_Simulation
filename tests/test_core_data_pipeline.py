@@ -22,6 +22,8 @@ from capa_simulation.services.core_data_derivation import (
     derive_q_core_data,
     plan_row_mask,
     reject_unmapped_cs_codes,
+    unread_change_memo,
+    unread_change_notice,
 )
 from capa_simulation.services.core_data_pipeline import (
     PreparedCoreDataset,
@@ -792,19 +794,33 @@ def test_a_source_without_change_counts_derives_the_same_sixteen_tables() -> Non
         ), name
 
 
-def test_an_unreadable_equipment_change_count_stops_the_derivation() -> None:
-    """수로 못 읽는 글자는 0 대로 보지 않고 멈춘다 — 칸 이름과 행 수만 적고 값은 싣지 않는다. CS 가
-    비어 빠지는 행의 글자는 보지 않는다(표에 들지 않는 행이다)."""
-    source = pd.concat([_core_data_row()] * 3, ignore_index=True)
-    source["생산계획년월"] = [202608, 202609, 202610]
-    source[EQUIPMENT_CHANGE_COLUMN] = pd.array(["1", "DEMO_글자", "2"], dtype="string")
+def test_an_unreadable_equipment_change_count_is_zero_and_counted() -> None:
+    """수로 못 읽는 글자(무한대 포함)는 0 대로 보고 그 칸 수를 센다 — 등록 알림 · 메모가 그 수를
+    적고 값은 싣지 않는다. CS 가 비어 빠지는 행의 글자는 세지 않는다(표에 들지 않는 행이다)."""
+    changes = ["1", "DEMO_글자", "inf", "nan", "", None, "2"]
+    source = pd.concat([_core_data_row()] * len(changes), ignore_index=True)
+    source["생산계획년월"] = [202601 + index for index in range(len(changes))]
+    source["설비보유"] = 10.0
+    source["설비대여평가"] = 3.0
+    source[EQUIPMENT_CHANGE_COLUMN] = pd.array(changes, dtype="string")
 
-    with pytest.raises(ValueError, match="설비대수변화관리 \\(1행\\)") as caught:
-        build_reference_tables(source, _display_order())
-    assert "DEMO_글자" not in str(caught.value)
+    assert [row[1] for row in _equipment_counts(source)] == [
+        11.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        10.0,
+        12.0,
+    ]
+    derived = derive_q_core_data(source)
+    assert derived.unread_changes == 3
+    for text in (unread_change_notice(3), unread_change_memo(3)):
+        assert "3칸" in text and "DEMO_글자" not in text
+    assert unread_change_notice(0) == unread_change_memo(0) == ""
 
-    source["CS"] = ["MP", "", "MP"]
-    assert [row[0] for row in _equipment_counts(source)] == [202608, 202610]
+    source["CS"] = ["MP", "", "MP", "MP", "MP", "MP", "MP"]
+    assert derive_q_core_data(source).unread_changes == 2
 
 
 def test_a_change_count_that_pushes_available_below_zero_stops_the_securement_rate() -> None:

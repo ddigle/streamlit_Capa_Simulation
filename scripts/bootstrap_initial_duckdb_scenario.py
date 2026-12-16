@@ -16,6 +16,7 @@ from capa_simulation.persistence import (
     ScenarioCreate,
     ScenarioPreset,
 )
+from capa_simulation.services.core_data_derivation import unread_change_memo, unread_change_notice
 from capa_simulation.services.month_filter import available_month_range
 from capa_simulation.services.reference_transformer import build_reference_tables_with_conflicts
 from capa_simulation.settings import CORE_DATA_CSV_PATH, DUCKDB_PATH, PROJECT_ROOT
@@ -176,6 +177,7 @@ def main() -> None:
                     if existing
                     else "Core_Data.csv와 XLSB 표시순서의 일회성 DuckDB 초기 이관"
                 ),
+                unread_change_memo(built.unread_changes),
                 built.blank_cs.memo(),
             )
             if part
@@ -185,6 +187,8 @@ def main() -> None:
         # 화면 등록과 같은 규칙 — 막지 않고 빼되, 몇 행을 뺐는지는 알리고 리비전 메모에 남긴다.
         # 「빼고 저장했습니다」 라 저장이 끝난 뒤에 찍는다.
         print(built.blank_cs.notice())
+    if built.unread_changes:
+        print(unread_change_notice(built.unread_changes))
     release = repository.publish_official_revision(
         snapshot.scenario.scenario_id,
         snapshot.revision.revision_id,
