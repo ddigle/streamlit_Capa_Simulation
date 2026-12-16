@@ -1239,3 +1239,93 @@ def test_the_window_edit_colours_come_from_the_master_grid_tokens() -> None:
     for name in ("cell-changed-fill", "cell-changed-mark", "cell-error-fill", "cell-error-line"):
         assert name in palette and f"var(--sle-{name})" in CSS
     assert "var(--sle-cell-lock-fill)" in CSS and "cell-lock-fill" in palette
+
+
+_RENDER_MENU = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'))
+let made = 0
+let active = null
+function node(tag) {
+  const out = {
+    tagName: tag.toUpperCase(), className: '', type: '', dataset: {}, checked: false, children: [],
+    parent: null, own: '',
+    get textContent() {
+      return out.children.length ? out.children.map((kid) => kid.textContent).join('') : out.own
+    },
+    set textContent(text) { out.own = String(text) },
+    append(...kids) { for (const kid of kids) { kid.parent = out; out.children.push(kid) } },
+    replaceChildren(...kids) {
+      for (const kid of out.children) kid.parent = null
+      out.children = []
+      out.append(...kids)
+    },
+    querySelectorAll(name) {
+      const found = []
+      const walk = (at) => {
+        for (const kid of at.children) {
+          if (kid.tagName === name.toUpperCase()) found.push(kid)
+          walk(kid)
+        }
+      }
+      walk(out)
+      return found
+    },
+    querySelector(name) { return out.querySelectorAll(name)[0] || null },
+    contains(one) {
+      for (let at = one; at; at = at.parent) if (at === out) return true
+      return false
+    },
+    focus() { active = out },
+  }
+  return out
+}
+const document = { createElement: (tag) => { if (tag === 'input') made += 1; return node(tag) } }
+const sheetMenuList = node('div')
+const host = { getRootNode: () => ({ activeElement: active }) }
+const S = { sheetState: { filters: {} }, sheetMenu: { find: '' } }
+const menuColumn = () => ({ name: '공정', type: 'text' })
+const menuValues = () => input.values
+const closeMenu = () => {}
+const sheetMenuName = {}
+const sheetMenuRange = { hidden: false }
+const [sheetMenuFrom, sheetMenuTo] = [node('input'), node('input')]
+const isFocused = () => false
+const setText = (one, text) => { one.textContent = text }
+%s
+const boxes = () => sheetMenuList.querySelectorAll('input')
+renderMenu()
+const first = made
+boxes()[1].focus()
+const held = active
+renderMenu()
+const again = { made: made - first, held: active === held && sheetMenuList.contains(held) }
+S.sheetState.filters['공정'] = { values: [input.values[1].key] }
+renderMenu()
+const narrowed = {
+  made: made - first, key: active.dataset.key, inList: sheetMenuList.contains(active),
+  checked: boxes().map((box) => box.checked),
+}
+process.stdout.write(JSON.stringify({ first, again, narrowed }))
+"""
+
+
+def test_a_rerun_with_the_same_values_keeps_the_open_filter_menu_boxes() -> None:
+    """칸 필터 값 판이 열린 채 회차가 다시 와도(저절로 다시 묻는 색 기준 등) 값 · 글 · 체크가 같으면
+    칸을 다시 세우지 않는다 — 초점을 쥔 체크 칸이 그대로라 화면 읽기가 같은 이름을 또 읽지 않는다.
+    규칙이 바뀌면 다시 세우고 초점은 같은 값의 새 칸으로 돌린다."""
+    start = JS.index("  function renderMenu() {")
+    code = JS[start : JS.index("  // 고른 값 묶음 → 그 칸 규칙.", start)]
+    values = [
+        {"key": "a", "text": "DEMO 공정 A", "count": 2},
+        {"key": "b", "text": "DEMO 공정 B", "count": 1},
+        {"key": "c", "text": "DEMO 공정 C", "count": 4},
+    ]
+    out = _node(_RENDER_MENU % code, {"values": values})
+    assert out["first"] == 3
+    assert out["again"] == {"made": 3, "held": True}
+    assert out["narrowed"] == {
+        "made": 6,
+        "key": "b",
+        "inList": True,
+        "checked": [False, True, False],
+    }

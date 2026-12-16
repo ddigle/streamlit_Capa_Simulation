@@ -10610,12 +10610,21 @@ export default function (component) {
       none.textContent = '찾는 값이 없습니다.'
       nodes.push(none)
     }
-    const active = host.getRootNode().activeElement
-    const focusedKey = active && sheetMenuList.contains(active) ? active.dataset.key : undefined
-    sheetMenuList.replaceChildren(...nodes)
-    if (focusedKey !== undefined) {
-      const again = [...sheetMenuList.querySelectorAll('input')].find((box) => box.dataset.key === focusedKey)
-      if (again) again.focus({ preventScroll: true })
+    // 선 줄과 글 · 값 · 체크가 모두 같으면(회차가 다시 와도 칸 값이 그대로) 다시 세우지 않는다 — 초점을 새 칸에 돌려주면 화면
+    // 읽기가 같은 이름을 또 읽는다.
+    const shown = [...sheetMenuList.children]
+    const boxOf = (row) => row.querySelector('input')
+    const same = shown.length === nodes.length && nodes.every((row, at) => shown[at].className === row.className
+      && shown[at].textContent === row.textContent && boxOf(shown[at])?.dataset.key === boxOf(row)?.dataset.key
+      && boxOf(shown[at])?.checked === boxOf(row)?.checked)
+    if (!same) {
+      const active = host.getRootNode().activeElement
+      const focusedKey = active && sheetMenuList.contains(active) ? active.dataset.key : undefined
+      sheetMenuList.replaceChildren(...nodes)
+      if (focusedKey !== undefined) {
+        const again = [...sheetMenuList.querySelectorAll('input')].find((one) => one.dataset.key === focusedKey)
+        if (again) again.focus({ preventScroll: true })
+      }
     }
     const ranged = column.type === 'date' || column.type === 'number'
     sheetMenuRange.hidden = !ranged
@@ -11684,10 +11693,14 @@ export default function (component) {
       findList.scrollTop = row.offsetTop + row.offsetHeight - findList.clientHeight
     }
   }
-  // 친 글로 다시 거른다. `keep` 이면 고른 줄을 이름으로 이어 쥔다(회차가 와 후보가 바뀐 때), 아니면 첫 후보다.
+  // 친 글로 다시 거른다. `keep` 이면 고른 줄을 이름으로 이어 쥔다(회차가 와 후보가 바뀐 때), 아니면 첫 후보다. 회차가 와도 거른
+  // 후보가 그대로면 줄을 다시 세우지 않는다 — 고른 줄(aria-activedescendant)이 새 줄로 바뀌어 화면 읽기가 또 읽거나 굴린 자리가
+  // 맨 위로 튀지 않게.
   function renderFind(keep) {
+    const hits = findMatches(findInput.value, FIND.names)
+    if (keep && S.findHits && hits.length === S.findHits.length && hits.every((name, at) => name === S.findHits[at])) return
     const before = keep && S.findHits && S.findActive >= 0 ? S.findHits[S.findActive] : null
-    S.findHits = findMatches(findInput.value, FIND.names)
+    S.findHits = hits
     S.findShown = Math.min(S.findHits.length, FIND_CHUNK)
     const again = before === null ? -1 : S.findHits.indexOf(before)
     S.findActive = S.findHits.length ? Math.max(again, 0) : -1
