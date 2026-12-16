@@ -165,7 +165,8 @@ function whyText(why, tile) {
   if (why === 'max') return tile ? '칸 꾸밈은 ' + most.tiles + '칸까지 깔 수 있어요' : '농장에는 물건을 ' + most.items + '개까지 둘 수 있어요';
   return tile ? '여기엔 깔 수 없어요' : '여기엔 놓을 수 없어요';
 }
-// 붓으로 한 칸 — 깔았으면 참. 못 깔면 그 까닭을 알린다(끄는 동안은 뗄 때까지 한 번 — 같은 칸 꾸밈이 이미 깔린 칸은 조용히). 다 쓰면 손을 놓는다
+// 붓으로 한 칸 — 깔았으면 참. 못 깔면 그 까닭을 알린다(끄는 동안은 뗄 때까지 한 번 — 같은 칸 꾸밈이 이미 깔린 칸은 조용히). 다 쓰면 손을 놓는다.
+// 깔린 칸을 집어 든 붓은 한 칸 깔면 옮긴 것이다 — 그 뒤로는 창고의 붓이라 취소 · 든 채 저장이 제자리에 다시 깔지 않는다(손에 든 것은 그대로 — 끌기가 같은 것인지 본다)
 const paint = { said: false };
 function layTile(m, h, x, y) {
   const tiles = tilesBox(), why = (tiles[h.t] || 0) > 0 ? tileFits(m.d, h.tile, x, y, zNow(), landNow(), meBox()) : 'none';
@@ -175,6 +176,7 @@ function layTile(m, h, x, y) {
     return false;
   }
   m.d.tiles.push([h.tile, x, y]); if (!--tiles[h.t]) delete tiles[h.t];
+  if (h.from === 'room') { h.from = 'inv'; delete h.orig; }
   changed(m); if (!tiles[h.t]) letGo();
   return true;
 }

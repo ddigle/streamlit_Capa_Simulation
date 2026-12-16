@@ -13,10 +13,11 @@
 - **칠하기**: 칸 꾸밈 붓을 들고 지나는 칸마다 하나씩 깔고 그만큼 창고에서 준다. 다 쓰면 손을
   놓는다. 막는 칸이 길을 막으면 「길을 막아요」, 끄는 동안 알림은 한 번. 글쇠는 앞 칸에 하나.
 - **집기 · 되돌리기 · 든 채 저장**: 놓인 물건 · 칸을 누르면 다시 든다. 취소는 제자리, 든 채
-  적는 저장 사본에는 제자리(또는 창고)에 있는 것으로 센다.
+  적는 저장 사본에는 제자리(또는 창고)에 있는 것으로 센다. 집은 칸을 다른 칸에 깔면 옮긴 것이다.
 - **저장 맞추기**: `settleMine` 은 단계 · 내 우리에 못 서는 꾸밈을 창고로 보내고(조용한
   손댐), 맞춘 판은 다시 돌려도 안 바뀐다. `stageLoss(z)` · `penLoss(kind)` 는 그 수를 미리
   센다. 다른 판을 받으면 맞춘다.
+- **앉는 자리**: 정원 의자 · 그네를 놓으면 내 농장 · 이웃 농장에 같은 자리가 서고, 집으면 걷힌다.
 - **그리기**: 밟는 칸 꾸밈은 덧판 한 장으로 그리고 그사이 꾸밈이 안 바뀌면 다시 굽지 않는다.
   켜진 등은 놓은 차례와 상관없이 같은 여덟이고 넘는 등은 꺼진 그림이다.
 """
@@ -210,6 +211,13 @@ def test_picking_cancelling_and_saving_while_holding() -> None:
   const c2 = JSON.parse(JSON.stringify(S.save)); De.keepHold(c2);
   out.tileCopy = [c2.farm.deco, c2.tiles];
   De.cancelHold(); out.tileBack = [deco().k, S.save.tiles.dirt];
+  // 집은 칸을 다른 칸에 깔면 옮긴 것 — 남은 붓은 창고의 붓이라
+  // 든 채 저장 · 취소에 제자리가 다시 깔리지 않는다
+  click(18, 17);
+  out.moved = [click(19, 17), deco().k ?? null, S.save.tiles.dirt, S.deco.hold && S.deco.hold.t];
+  const c3 = JSON.parse(JSON.stringify(S.save)); De.keepHold(c3);
+  out.movedCopy = [c3.farm.deco.k, c3.tiles];
+  De.cancelHold(); out.movedBack = [deco().k, S.save.tiles.dirt];
   return [out, placed];
 """,
         "집기 · 되돌리기",
@@ -222,6 +230,40 @@ def test_picking_cancelling_and_saving_while_holding() -> None:
     assert out["tile"] == [True, "dirt", 2, None]
     assert out["tileCopy"] == [placed, {"dirt": 1}]
     assert out["tileBack"] == ["ASR", 1]
+    assert out["moved"] == [True, "ATR", 1, "dirt"]
+    assert out["movedCopy"] == ["ATR", {"dirt": 1}], "옮긴 칸이 저장 사본에서 둘이 된다"
+    assert out["movedBack"] == ["ATR", 1], "옮긴 뒤 취소가 제자리에 하나 더 깐다"
+
+
+def test_garden_seats_stand_here_and_next_door_and_go_with_the_thing() -> None:
+    got = _play(
+        r"""
+  home(0, { inv: { garden_chair: 1, swing: 1 } });
+  const seats = () => S.farmOver.seats.map((s) => [s.x, s.y, s.dir, s.kind]);
+  const at = (x, y) => !!g.sit.seatAt(x, y);
+  out.none = seats();
+  De.takeFromInv('garden_chair'); out.put = [click(20, 17)];
+  De.takeFromInv('swing'); S.deco.hold.r = 1; out.put.push(click(16, 3));
+  out.here = [seats(), at(20, 17), at(16, 3), at(17, 3)];
+  g.tick(); const p = room;
+  // 같은 꾸밈을 받은 이웃 농장에도 같은 자리
+  Sc.enter('v', 20, 14, 1);
+  g.peer('near', g.presOf(g.save(0), { fo: p.fo }));
+  Sc.enter('f:near', 1, 10, 3);
+  out.there = [seats(), at(20, 17), at(17, 3)];
+  // 집으면 그 자리도 걷힌다
+  Sc.enter('f:me', 1, 10, 3); De.setDeco(true);
+  out.pick = [click(20, 17), S.deco.hold.t, seats(), at(20, 17)];
+  return out;
+""",
+        "앉는 자리",
+    )
+    swing, chair = [[17, 3, 0, "chair"], [16, 3, 0, "chair"]], [20, 17, 0, "chair"]
+    assert got["none"] == []
+    assert got["put"] == [True, True]
+    assert got["here"] == [[*swing, chair], True, True, True], "돌린 그네는 칸도 뒤집힌다"
+    assert got["there"] == [[*swing, chair], True, True]
+    assert got["pick"] == [True, "garden_chair", swing, False]
 
 
 def test_my_save_is_settled_to_the_stage_and_the_pens() -> None:
