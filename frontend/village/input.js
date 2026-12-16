@@ -164,11 +164,13 @@ function peopleHere() {
   return [...people.map((e) => row(e.peer, e.p.lk, at(e))), row('me', S.save.look, at(null))];
 }
 // 누른 사람 — 내 몸은 바로 위 칸까지 덮으므로, 내가 골렸어도 누른 칸이 내 발 칸이 아니고 쓸 거리 · 출구 · 자리가 있으면 나를 빼고 다시 고른다(문 앞에
-// 서서 문을, 가게 앞에 서서 가게를 누를 수 있게). 아무것도 없는 칸이면 그대로 나다
+// 서서 문을, 가게 앞에 서서 가게를 누를 수 있게). 아무것도 없는 칸이면 그대로 나다. 나와 겹쳐 선 이웃(막 들어와 첫 자리에 함께 선 사람들)이 있으면 그 이웃이
+// 먼저다 — 나는 맨 끝에 그려져 늘 그 위라, 그러지 않으면 그 이웃을 누를 수 없다
 function personAt(wx, wy, tx, ty) {
   const list = peopleHere(), who = pickPerson(list, wx, wy); if (who !== 'me') return who;
+  const me = list.pop(), under = pickPerson(list.filter((p) => Math.hypot(p.x - me.x, p.y - me.y) < 8), wx, wy); if (under) return under;
   const [mx, my] = meTile(); if (tx === mx && ty === my) return who;
-  return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) ? pickPerson(list.slice(0, -1), wx, wy) : who;
+  return actAt(tx, ty) || onExit(S.scene, tx, ty) || seatAt(tx, ty) ? pickPerson(list, wx, wy) : who;
 }
 // 차례 — 꾸미기 · 밭 다음에 사람(사람 카드 — 앉은 채 누르면 앉은 채로 뜬다), 그다음 장면 안 쓸 거리 · 자리 · 걷기
 export function clickWorld(wx, wy) {

@@ -13,6 +13,8 @@
 - **내 몸이 덮은 것**: 선 몸은 바로 위 칸까지 덮는다 — 위 칸에 쓸 거리(가게 · 게시판 · 출하 상자 ·
   우편함) · 출구(집 문) · 자리가 있으면 내 카드 대신 그것을 쓰고, 그 자리에 앉아 보이는 이웃이
   있으면 그 사람이 눌린다. 아무것도 없는 위 칸과 내 발 칸은 내 카드다.
+- **겹쳐 선 이웃**: 막 들어온 사람은 모두 첫 자리에 선다. 나와 겹쳐 선 이웃이 있으면 그 몸을 누를
+  때 내 카드 대신 그 이웃의 카드가 뜬다.
 
 상자 모양과 겹친 사람 고르기는 `test_village_hit.py` 벡터가, 실제 화면에서 카드가 뜨고 그 단추로
 앉고 일어서는 것은 저장소 밖 하네스(`pcard.py` · `pcard_sit.py`)가 본다.
@@ -145,6 +147,10 @@ async function main() {
   peer('hal', 'v', seat(input.bench), { po: 2, se: input.bench }); stand(input.stand);
   out.behind = press(...mid(input.bench));
   leave('hal');
+  // 나와 겹쳐 선 이웃 — 첫 자리에 함께 선 이웃, 바로 옆 칸 이웃
+  stand([24, 18]); const [px, py] = foot([24, 18]);
+  peer('ivy', 'v', [px, py]); out.pile = press(px, py - 12); leave('ivy');
+  peer('jan', 'v', foot([25, 18])); out.beside = press(px, py - 12); leave('jan');
 
   // 농장 — 밭 칸은 사람보다 먼저, 밭 밖은 사람
   go('f:by-me'); stand([4, 12]);
@@ -251,3 +257,10 @@ def test_bare_ground_above_me_is_still_me(ran: dict[str, Any]) -> None:
 def test_a_seated_neighbour_behind_me_is_pressed(ran: dict[str, Any]) -> None:
     """이웃이 앉은 자리 앞에 내가 서서 그 자리를 누르면 앉은 이웃의 카드다."""
     assert ran["behind"]["cards"] == _card("hal")
+
+
+def test_a_neighbour_standing_on_my_spot_can_be_pressed(ran: dict[str, Any]) -> None:
+    """나와 같은 자리에 선 이웃의 몸은 내 몸에 다 가린다 — 그 몸을 누르면 이웃의 카드다. 옆 칸에
+    선 이웃은 내 몸을 누르는 데 끼어들지 않는다."""
+    assert ran["pile"]["cards"] == _card("ivy")
+    assert ran["beside"]["cards"] == _card("me")
