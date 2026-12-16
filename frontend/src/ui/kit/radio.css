@@ -4,7 +4,7 @@
   --c-radio-dot: var(--t-icon-md);
   min-width: 0;
   color: var(--t-text);
-  font-family: var(--t-font-sans);
+  font-family: inherit;
   font-size: var(--t-type-body-size);
 }
 .kit-radio-label {

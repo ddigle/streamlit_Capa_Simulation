@@ -6,7 +6,7 @@
 끄면 `Toggle`. 높이는 단추와 같은 단이다.
 
 - **`Segmented`**: 붙은 단추 가운데 하나. `size` sm · md, 갈래마다 `icon` · `tip`(뜻) · `why`(잠긴 까닭 — 그 갈래만 잠그고 풍선이 말함) · `pending`(적용 전 점), 묶음째
-  `disabled`(까닭은 곁 ⓘ). 단추마다 Tab 으로 닿고 Enter · Space 로 고른다 — 화살표 키로 옮기지 않는다. 고른 것을 다시 누르면 아무 일도 없다.
+  `disabled`(까닭은 곁 ⓘ). 단추마다 Tab 으로 닿고 Enter · Space 로 고른다 — 화살표 키로 옮기지 않는다. 고른 것을 다시 누르면 아무 일도 없다. 고름은 칠하지 않고 옅은 바탕 + 테두리로 보인다(UI-CON-08).
   이름표를 보이면(`labelShown`) 위에 선다. 값 `--c-seg-h`.
 - **`Radio`**: 동그라미 목록(`row` 면 옆으로). 갈래마다 `caption` · `why`. 브라우저 라디오라 묶음에 한 번 닿고 화살표 키로 옮긴다. 값 `--c-radio-dot`.
 - **`Pills`**: 떨어진 칩. 무엇이 켜졌는지(`selected`)와 누른 뒤 일(`onPress`)은 부르는 쪽이 쥔다. 칩마다 `help` · `disabled` · `dashed`. 켬은 칩(K13)과 같은

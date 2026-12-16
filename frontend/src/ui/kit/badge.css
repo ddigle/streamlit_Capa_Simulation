@@ -6,7 +6,7 @@
   flex: none;
   align-items: center;
   gap: var(--t-sp-2);
-  padding: 0 var(--t-sp-3);
+  padding: var(--t-sp-1) var(--t-sp-3);
   border-radius: var(--t-radius-sm);
   background: var(--c-badge-bg);
   color: var(--c-badge-ink);

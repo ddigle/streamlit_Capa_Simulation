@@ -11,7 +11,7 @@
   gap: var(--t-sp-3);
   min-height: var(--t-control-h);
   color: var(--t-text);
-  font-family: var(--t-font-sans);
+  font-family: inherit;
   font-size: var(--t-type-body-size);
   cursor: pointer;
 }

@@ -20,7 +20,7 @@
   border-radius: inherit;
   background: transparent;
   color: inherit;
-  font-family: var(--t-font-sans);
+  font-family: inherit;
   font-size: var(--t-type-body-size);
   font-weight: var(--t-type-section-weight);
   text-align: left;

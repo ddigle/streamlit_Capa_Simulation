@@ -12,7 +12,7 @@
   border: var(--t-border-w) solid var(--t-border-strong);
   border-radius: var(--t-chip-radius);
   color: var(--t-text);
-  font-family: var(--t-font-sans);
+  font-family: inherit;
   font-size: var(--t-type-body-size);
 }
 .kit-chip > span:not(.capa-icon) {

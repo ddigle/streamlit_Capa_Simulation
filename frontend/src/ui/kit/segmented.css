@@ -6,7 +6,7 @@
   margin: 0;
   padding: 0;
   border: 0;
-  font-family: var(--t-font-sans);
+  font-family: inherit;
   font-size: var(--t-type-body-size);
 }
 .kit-seg[data-size='sm'] {
@@ -57,12 +57,13 @@
 .kit-seg-item:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--t-btn-secondary-hover);
 }
+/* 고름은 칠하지 않는다 — 옅은 바탕 + 강조색 테두리 · 글(칠한 것은 작업 단위의 주 단추 하나 — UI-CON-08). */
 .kit-seg-item[aria-pressed='true'] {
-  background: var(--t-btn-primary-bg);
-  color: var(--t-btn-primary-text);
-}
-.kit-seg-item[aria-pressed='true']:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--t-btn-primary-hover);
+  position: relative;
+  z-index: 1;
+  border-color: var(--t-brand);
+  background: var(--t-btn-secondary-hover);
+  color: var(--t-brand-text);
 }
 .kit-seg-item:focus-visible {
   position: relative;
