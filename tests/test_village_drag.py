@@ -540,14 +540,16 @@ def test_only_my_own_places_can_be_decorated(ops: Any) -> None:
 
 
 def test_the_panel_takes_its_words_from_the_place(ops: Any) -> None:
-    """단추와 판의 이름 · 갈래 줄 · 벽지와 바닥 — 갈래가 하나뿐인 집에는 갈래 줄이 없고, 농장에는
-    벽지 · 바닥이 없다. 모르는 갈래를 쥐고 있으면 첫 갈래다."""
+    """단추와 판의 이름 · 갈래 줄 · 벽지와 바닥 — 집은 가구 갈래 여섯 뒤에 벽지 · 바닥이 갈래로 서고
+    (그 칸은 그 갈래에서만 펴짐 — `test_village_house_deco.py`), 농장에는 벽지 · 바닥이 없다. 모르는
+    갈래를 쥐고 있으면 첫 갈래다."""
     off, on, home = ops["off"], ops["on"], ops["home"]
     assert (off["shown"], off["open"], off["button"]) == (True, False, "농장 꾸미기")
     assert (on["open"], on["button"], on["label"]) == (True, "꾸미기 끝", "농장 꾸미기")
     assert on["tabs"] == [["땅", True, "true"], ["물건", False, "false"]]
     assert on["walls"] == [False, False] and ops["filled"] == [["fill", "ground"]]
-    assert (home["label"], home["tabs"], home["walls"]) == ("집 꾸미기", None, [True, True])
+    assert (home["label"], home["walls"]) == ("집 꾸미기", [False, False])
+    assert [t[0] for t in home["tabs"]][-2:] == ["벽지", "바닥"] and len(home["tabs"]) == 8
     assert ops["picked"] == "thing" and ops["focus"] == ["ground", "땅"]
     assert ops["lost"] == "ground"
 
