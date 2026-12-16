@@ -1,5 +1,5 @@
-// Purpose: 3D 보기 데이터 창 — 시선이 향한(걷기) · 누른(둘러보기) 설비 위에 붙는 작은 카드(이름 · 범례 · 단계 · 테 · 상태 줄 · 거리)와 그 자리 셈.
-// 줄은 장면이 지은 차례 그대로(호기 정보 창 칸 · 지연 · 비가동 — 단계 칩과 같은 「단계」 줄만 거름)이고 PANEL_ROWS 줄까지 보인 뒤 나머지는 접는다. 자리는 부르는 쪽이
+// Purpose: 3D 보기 데이터 창 — 시선이 향한(걷기) · 누른(둘러보기) 설비 위에 붙는 작은 카드(이름 · 범례 · 원천 표지 · 단계 · 테 · 덧표시 · 판정 줄 · 상태 줄 · 거리)와 그 자리 셈.
+// 줄은 장면이 지은 차례 그대로(판정 · 필요 단축 줄 → 호기 정보 창 칸 · 지연 · 비가동 — 단계 칩과 같은 「단계」 줄만 거름)이고 합쳐 PANEL_ROWS 줄까지 보인 뒤 나머지는 접는다. 자리는 부르는 쪽이
 // 그림 자리(project)를 따라 transform 으로 옮긴다 — 카드는 다시 그리지 않는다. 높이 상한(maxH)도 부르는 쪽이 잰 칸에서 주고, 넘치면 카드 안에서
 // 굴린다.
 import { useState, type Ref } from 'react'
@@ -7,6 +7,7 @@ import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import type { Fact, ScreenPoint, UnitBox, UnitRing } from './types.ts'
 import { unitName } from './unitFind.ts'
+import type { UnitMark } from './unitPaint.ts'
 
 /** 접기 전 보이는 상태 줄 수. */
 export const PANEL_ROWS = 10
@@ -84,24 +85,35 @@ export function panelClear(panelH: number, box: { w: number; h: number }, reserv
 /** 머리 단계 칩과 겹치는 상태 줄 이름(장면 facts 의 칸 이름). */
 const STAGE_FACT = '단계'
 
-/** 카드가 싣는 상태 줄 — 머리 단계 칩과 같은 값의 「단계」 줄은 거른다(같은 것을 두 번 세우지 않음, UI-TXT-07). */
-export function panelFacts(unit: Pick<UnitBox, 'facts' | 'stage'>): readonly Fact[] {
+/** 카드가 싣는 줄 — 판정 · 필요 단축 줄이 맨 앞이고(접혀도 늘 보임), 머리 단계 칩과 같은 값의 「단계」 줄은 거른다(같은 것을 두 번 세우지 않음, UI-TXT-07). */
+export function panelFacts(unit: Pick<UnitBox, 'facts' | 'stage'> & Partial<Pick<UnitBox, 'lead'>>): readonly Fact[] {
   const stage = unit.stage.trim()
-  if (!stage) return unit.facts
-  return unit.facts.filter((fact) => !(fact.name === STAGE_FACT && fact.value.trim() === stage))
+  const facts = stage ? unit.facts.filter((fact) => !(fact.name === STAGE_FACT && fact.value.trim() === stage)) : unit.facts
+  return unit.lead?.length ? [...unit.lead, ...facts] : facts
 }
 
-/** 카드가 세우는 테 칩 — 반입 전 · 반출/이설 예정(둘 다 사실이면 둘 다, 반입 전 먼저). 단계 칩이 이미 「반출/이설 예정」 이면 거듭 세우지 않는다(UI-TXT-07). */
-export function panelMarks(unit: Pick<UnitBox, 'pre' | 'exitPlan' | 'stage'>): { kind: UnitRing; text: string }[] {
-  const marks: { kind: UnitRing; text: string }[] = []
+/** 덧표시와 같은 뜻을 이미 말하는 단계 이름 — 그때는 칩을 거듭 세우지 않는다. */
+const MARK_STAGE: Partial<Record<UnitMark, string>> = { stopped: '정지', storage: '보관 설비', offline: '운영 비가동' }
+
+/**
+ * 카드가 세우는 칩 — 테(반입 전 · 반출/이설 예정 — 둘 다 사실이면 둘 다, 반입 전 먼저)와 덧표시(도면 풍선과 같은 낱말 · 차례). 단계 칩 · 범례 글이 이미 말한
+ * 뜻은 거듭 세우지 않는다(UI-TXT-07).
+ */
+export function panelMarks(unit: Pick<UnitBox, 'pre' | 'exitPlan' | 'stage'> & Partial<Pick<UnitBox, 'marks' | 'legend'>>): { kind: UnitRing | UnitMark; text: string }[] {
+  const marks: { kind: UnitRing | UnitMark; text: string }[] = []
+  const stage = unit.stage.trim()
   if (unit.pre) marks.push({ kind: 'pre', text: SPACE3D_TEXT.ring.pre })
-  if (unit.exitPlan && unit.stage.trim() !== SPACE3D_TEXT.ring.exit) marks.push({ kind: 'exit', text: SPACE3D_TEXT.ring.exit })
+  if (unit.exitPlan && stage !== SPACE3D_TEXT.ring.exit) marks.push({ kind: 'exit', text: SPACE3D_TEXT.ring.exit })
+  for (const kind of unit.marks ?? []) {
+    const text = SPACE3D_TEXT.mark[kind]
+    if (stage !== MARK_STAGE[kind] && unit.legend?.trim() !== text) marks.push({ kind, text })
+  }
   return marks
 }
 
-/** 설비를 말하는 낱말 — 범례 글 · 단계 · 테 이름 차례. 빈 것 · 거듭된 것은 뺀다(큰 지도 풍선 · 화면 읽기 글). */
-export function unitWords(unit: Pick<UnitBox, 'legend' | 'stage' | 'pre' | 'exitPlan'>): string[] {
-  const words = [unit.legend ?? '', unit.stage, ...panelMarks(unit).map((mark) => mark.text)].map((word) => word.trim())
+/** 설비를 말하는 낱말 — 범례 글(판정이 있으면 판정 이름) · 원천 표지 · 단계 · 테 이름 · 덧표시 차례. 빈 것 · 거듭된 것은 뺀다(큰 지도 풍선 · 화면 읽기 글). */
+export function unitWords(unit: Pick<UnitBox, 'legend' | 'stage' | 'pre' | 'exitPlan'> & Partial<Pick<UnitBox, 'marks' | 'live'>>): string[] {
+  const words = [unit.legend ?? '', unit.live?.mark ?? '', unit.stage, ...panelMarks(unit).map((mark) => mark.text)].map((word) => word.trim())
   return [...new Set(words)].filter(Boolean)
 }
 
@@ -119,8 +131,8 @@ export function DataPanel(props: {
   const facts = panelFacts(unit)
   const rows = open ? facts : facts.slice(0, PANEL_ROWS)
   const rest = facts.length - PANEL_ROWS
-  // 색 점 — 상자 색의 뜻인 범례 글 곁에 선다(범례 글이 없으면 단계 칩 앞).
-  const dot = <span className="capa-space3d-dot" style={{ background: unit.fill }} aria-hidden="true" />
+  // 색 점 — 상자 색의 뜻인 범례 글 곁에 선다(범례 글이 없으면 단계 칩 앞). 판정 빗금이면 점에도 같은 쪽 빗금을 얹는다.
+  const dot = <span className="capa-space3d-dot" data-hatch={unit.live?.hatch || undefined} style={{ backgroundColor: unit.fill, color: unit.ink }} aria-hidden="true" />
   return (
     // 카드 안 누름(줄 펼치기)이 칸의 둘러보기 · 마우스 잡기로 번지지 않게 한다.
     <div
@@ -145,13 +157,20 @@ export function DataPanel(props: {
         ) : unit.stage ? (
           dot
         ) : null}
+        {unit.live?.mark ? <span className="capa-space3d-virtual">{unit.live.mark}</span> : null}
         {unit.stage ? <span className="capa-space3d-chip">{unit.stage}</span> : null}
-        {panelMarks(unit).map((mark) => (
-          <span key={mark.kind} className="capa-space3d-chip" data-ring={mark.kind}>
-            <span className="capa-space3d-ring" data-ring={mark.kind} aria-hidden="true" />
-            {mark.text}
-          </span>
-        ))}
+        {panelMarks(unit).map(({ kind, text }) =>
+          kind === 'pre' || kind === 'exit' ? (
+            <span key={kind} className="capa-space3d-chip" data-ring={kind}>
+              <span className="capa-space3d-ring" data-ring={kind} aria-hidden="true" />
+              {text}
+            </span>
+          ) : (
+            <span key={kind} className="capa-space3d-chip" data-mark={kind}>
+              {text}
+            </span>
+          ),
+        )}
       </div>
       {rows.length ? (
         <dl className="capa-space3d-facts">

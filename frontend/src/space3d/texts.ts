@@ -96,6 +96,8 @@ export const SPACE3D_TEXT = {
   /** 화면 읽기 — 기준일이 바뀐 때 · 순회를 옮긴 때. */
   saidDay: (day: string) => `기준일 ${day}`,
   saidTour: (index: number, count: number, name: string, words: readonly string[]) => [`순회 ${index} / ${count}`, name, ...words].join(' · '),
+  /** 발치 범례 줄의 접근성 이름. */
+  legend: '범례',
   /** 덧표시 낱말 — 도면 풍선과 같은 낱말 · 차례(UI-CON-02). */
   mark: { stopped: '정지 중', delay: '지연', storage: '보관', offline: '운영 비가동', flag: '미확인(오늘 기준)' },
 } as const
