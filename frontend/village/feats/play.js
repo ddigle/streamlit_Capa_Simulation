@@ -363,15 +363,17 @@ function endText(r) {
   const q = r.done.why, won = r.done.win === r.me, how = r.done.win === null ? '' : q === 'time' ? (won ? ' · 상대가 시간을 넘겼어요' : ' · 시간을 넘겼어요') : q === 'quit' && won ? ' · 상대가 나갔어요' : '';
   return winText(r.done.win, r.me) + how + (won && PL.paid ? ' · +' + PL.paid + '원' : '');
 }
+// 신발 — 방금 던진 사람과 그 거리
+const thrown = (r) => (r.st.shown.seat === r.me ? '나 ' : '상대 ') + meters([r.st.shown.d]);
 // 방금 펼친 판 — 화면 읽기 프로그램에 읽어 준다(그림에는 글이 없다)
 function roundText(r) {
-  const s = r.st.shown; if (r.g === 'sh') return (s.seat === r.me ? '나 ' : '상대 ') + meters([s.d]);
+  const s = r.st.shown; if (r.g === 'sh') return thrown(r);
   const end = ' — ' + winText(s.win, r.me);
   if (r.g === 'ho') return (s.c === null ? '구슬을 안 숨김' : '구슬 ' + s.c + '개') + end;
   const hand = (k) => (s.h[k] === null ? '안 냄' : HANDS[s.h[k]]); return '나 ' + hand(r.me) + ', 상대 ' + hand(1 - r.me) + end;
 }
 // 신발 — 방금 떨어진 거리. 점수 글은 가장 먼 한 번이라 그보다 짧게 던진 거리는 여기서만 보인다
-const lastText = (r) => (r.g === 'sh' && r.st.shown && !opening() ? ' · 방금 ' + meters([r.st.shown.d]) : '');
+const lastText = (r) => (r.g === 'sh' && r.st.shown && !opening() ? ' · 방금 ' + thrown(r) : '');
 // 낸 것의 답을 기다리는 동안의 글(느린 연결에서는 몇 초다)
 const sentText = (r) => (r.g === 'ho' ? (hiding(r) ? '숨겼어요' : '골랐어요') : { om: '두었어요', rp: '냈어요', sh: '던졌어요' }[r.g]);
 function turnText(r) {
