@@ -93,5 +93,8 @@ describe('공용 탭 줄', () => {
     expect(rule(".kit-tab[aria-selected='true']")).toContain('box-shadow: inset 0 calc(-1 * var(--t-tab-underline-h)) 0 var(--t-tab-indicator);')
     expect(rule('.kit-tab')).toContain('height: var(--c-tab-h);')
     expect(css).not.toMatch(/margin-bottom|overflow-y|border-bottom/)
+    // 초점 테두리는 2px 을 안쪽에(줄이 넘친 것을 자른다 — UI-ACC-05).
+    expect(rule('.kit-tab:focus-visible')).toContain('outline: var(--t-border-w-strong) solid var(--t-focus);')
+    expect(rule('.kit-tab:focus-visible')).toContain('outline-offset: calc(-1 * var(--t-border-w-strong));')
   })
 })
