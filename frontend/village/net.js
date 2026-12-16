@@ -72,9 +72,9 @@ export function netTick() {
 const heardKey = (s) => s.i + '|' + s.t + '|' + s.m;
 // 구경하던 집 · 농장 주인은 사람 열쇠로만 안다. 서버가 다시 떠 열쇠가 모두 바뀌었을 때만 — 내 열쇠가 그가 떠날 때의 것(S.sid — 이어진 뒤에야 새로 읽는다)과
 // 다르면 — 곧 같은 아이디로 온 사람에게 장면 주인을 옮긴다. 같은 서버에서 그 아이디로 온 사람은 놓은 아이디를 이어 가진 남이다.
-// 연결이 끊긴 사이 떠났으면 떠난 때는 끊긴 때다(cutAt — 이어져 있으면 null). 1:1 대화(rules/dm.js 의 seeTalks)와 같은 규칙이다
+// 15초는 떠난 것을 안 때(끊긴 사이 떠났으면 다시 이어진 때)부터 센다 — 서버가 오래 내려갔다 떠도 구경을 잇는다. 보이는 것은 누구나 구경하는 농장 · 집뿐이라,
+// 둘만의 말인 1:1 대화(rules/dm.js 의 seeTalks — 끊긴 때부터)보다 넉넉히 잇는다
 const OWNER_BACK_MS = 15000;
-let cutAt = null;
 function followOwner(e) {
   const gone = NET.ownerLeft;
   if (!gone || !S.owner || S.owner === S.sid || e.key === S.owner || !e.name || e.name !== gone.name) return;
@@ -87,7 +87,7 @@ function onPeers(ch) {
   for (const p of Array.isArray(ch.left) ? ch.left : []) {
     if (!p || typeof p.peer !== 'string') continue;
     const gone = NET.peers.get(p.peer);
-    if (gone && S.owner && S.owner !== S.sid && gone.key === S.owner && gone.name) NET.ownerLeft = { name: gone.name, at: cutAt ?? performance.now(), hub: S.sid };
+    if (gone && S.owner && S.owner !== S.sid && gone.key === S.owner && gone.name) NET.ownerLeft = { name: gone.name, at: performance.now(), hub: S.sid };
     NET.peers.delete(p.peer);
   }
   const seen = [...(Array.isArray(ch.joined) ? ch.joined : []), ...(Array.isArray(ch.updated) ? ch.updated : [])];
@@ -164,7 +164,7 @@ function readFeatures() {
 function onConnection(v) {
   NET.connected = !!v;
   // 다시 붙으면 다 보낸다 — 끊긴 동안 방이 내 상태를 잊었다. 앉아 있던 자리에 그사이 누가 앉았으면 일어선 상태로 보낸다(통로는 사람들을 먼저 준다)
-  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); dmLinked(); playLinked(); cutAt = null; } else { if (cutAt === null) cutAt = performance.now(); dmCut(); playCut(); }
+  if (NET.connected) { syncMe(); readFeatures(); NET.last = {}; NET.lastSendT = -1e9; NET.fullT = performance.now(); checkSeat(true); netTick(); dmLinked(); playLinked(); } else { dmCut(); playCut(); }
   UI.net();
 }
 export function netInit() {

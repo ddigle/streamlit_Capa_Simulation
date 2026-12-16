@@ -8,8 +8,8 @@
   거기 앉아 보이면 같은 자리 다툼의 hash 를 보지 않고 돌아온 쪽이 일어서고, 아무도 없으면 앉은 채
   그 자리를 다시 보낸다.
 - **구경하던 집 주인**: 주인이 떠난 뒤 같은 아이디로 온 사람은 서버가 다시 떠 사람 열쇠가 모두
-  바뀌었을 때만(떠난 지 — 끊긴 사이 떠났으면 끊긴 지 — 15초 안) 그 주인이다. 같은 서버면 아이디를
-  이어 가진 남이라 잇지 않는다.
+  바뀌었을 때만 그 주인이다. 떠난 것을 안 때부터 15초 안이면 잇는다 — 서버가 얼마나 오래
+  내려가 있었는지는 세지 않는다. 같은 서버면 아이디를 이어 가진 남이라 잇지 않는다.
 - **구경하던 곳의 이름**: 서버가 다시 떠 주인이 나보다 늦게 돌아와도(사람 열쇠는 바뀜) 장소 판에 그
   사람 이름이 다시 선다 — 주인의 상태가 이어짐과 함께 오든 조금 늦게 오든 같다.
 - **판 알림**: 결과물 게임인데 바깥 틀이 이름표를 모르거나(다리에 `features` 없음 — 탭이 옛 판)
@@ -44,13 +44,16 @@ NOTICES: dict[str, list[Any]] = {
     "dev-document": [None, False, 0],
 }
 
-# 구경하던 집 주인(감자)이 떠난 뒤 온 사람 — [끊겼나, 서버가 다시 떴나, 지난 ms, 온 아이디, 잇나]
+# 구경하던 집 주인(감자)이 떠난 뒤 온 사람 — [끊겨 있던 ms(0 은 끊기지 않음), 서버가 다시 떴나,
+# 떠난 것을 안 뒤 지난 ms(0 은 같은 묶음), 온 아이디, 잇나]
 OWNERS: dict[str, list[Any]] = {
-    "restart": [True, True, 3_000, "감자", True],
-    "restart-late": [True, True, 15_100, "감자", False],
-    "restart-other-name": [True, True, 3_000, "무", False],
-    "same-hub-watching": [False, False, 3_000, "감자", False],
-    "same-hub-came-back": [True, False, 3_000, "감자", False],
+    "restart": [3_000, True, 0, "감자", True],
+    "long-restart": [25_000, True, 0, "감자", True],
+    "long-restart-owner-after-me": [25_000, True, 10_000, "감자", True],
+    "restart-owner-late": [3_000, True, 15_100, "감자", False],
+    "restart-other-name": [3_000, True, 0, "무", False],
+    "same-hub-watching": [0, False, 3_000, "감자", False],
+    "same-hub-came-back": [3_000, False, 0, "감자", False],
 }
 
 _RUNNER = r"""
@@ -111,13 +114,16 @@ async function main() {
   const still = { v: 1, lk: '00000', sc: 'v', x: 1, y: 1, d: 0, m: 0, fa: '', ho: '' };
   const guest = (by, name) => ({ peer: 'p-' + by, by, name, sid: 3, presence: still });
   out.owner = {};
-  for (const [why, [cut, restart, gap, name]] of Object.entries(input.owners)) {
+  for (const [why, [cut, restart, late, name]] of Object.entries(input.owners)) {
     me.by = 'by-me'; onConnection(true); const host = guest('host-1', '감자');
     onPeers({ joined: [host], updated: [], left: [] }); S.owner = 'host-1'; S.sceneKey = 'h:host-1';
     if (cut) onConnection(false); else onPeers({ joined: [], updated: [], left: [host] });
-    ahead += gap; if (restart) me.by = 'by-me-2';
+    ahead += cut; if (restart) me.by = 'by-me-2';
     const next = guest('host-2', name), left = cut ? [host] : [];
-    onPeers({ joined: [next], updated: [], left }); if (cut) onConnection(true);
+    if (late && cut) { onPeers({ joined: [], updated: [], left }); onConnection(true); }
+    ahead += late;
+    onPeers({ joined: [next], updated: [], left: late ? [] : left });
+    if (cut && !late) onConnection(true);
     out.owner[why] = [S.owner, S.sceneKey];
     onPeers({ joined: [], updated: [], left: [next] }); S.owner = null; S.sceneKey = 'v';
   }
