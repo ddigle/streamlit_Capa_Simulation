@@ -10,6 +10,9 @@
 - **구경하던 집 주인**: 주인이 떠난 뒤 같은 아이디로 온 사람은 서버가 다시 떠 사람 열쇠가 모두
   바뀌었을 때만 그 주인이다. 떠난 것을 안 때부터 15초 안이면 잇는다 — 서버가 얼마나 오래
   내려가 있었는지는 세지 않는다. 같은 서버면 아이디를 이어 가진 남이라 잇지 않는다.
+- **마을로 돌아오기**: 구경하던 곳의 주인이 5초 넘게 안 보이면 마을로 돌아온다. 서버가 다시 떠
+  주인이 나보다 늦게 붙는 중이면 위의 15초까지 그 자리에 머문다. 그사이 다른 이웃의 농장으로
+  옮겼으면 앞 주인이 붙어도 옮긴 그대로다.
 - **구경하던 곳의 이름**: 서버가 다시 떠 주인이 나보다 늦게 돌아와도(사람 열쇠는 바뀜) 장소 판에 그
   사람 이름이 다시 선다 — 주인의 상태가 이어짐과 함께 오든 조금 늦게 오든 같다.
 - **판 알림**: 결과물 게임인데 바깥 틀이 이름표(`features`)나 한 사람에게 보내기(`room.send`)를
@@ -58,6 +61,14 @@ OWNERS: dict[str, list[Any]] = {
     "same-hub-came-back": [3_000, False, 0, "감자", False],
 }
 
+# 구경하던 농장에서 주인이 안 보일 때 — [서버가 다시 떴나, 주인이 돌아온 때(떠난 것을 안 뒤 ms,
+# None 은 안 옴), 마을로 돌아오는 때(ms, None 은 머묾)]. 느린 돌림이 0.5초마다라 그만큼 늦을 수 있다
+STAYS: dict[str, list[Any]] = {
+    "restart-owner-back": [True, 10_000, None],
+    "restart-owner-gone": [True, None, 15_000],
+    "same-hub-owner-gone": [False, None, 5_000],
+}
+
 _RUNNER = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 let ahead = 0; const real = performance.now.bind(performance);
@@ -68,6 +79,8 @@ async function main() {
   const Net = await import(input.urls.net);
   const Sit = await import(input.urls.sit);
   const P = await import(input.urls.pose);
+  const Draw = await import(input.urls.draw);
+  const Base = await import(input.urls.base);
   const quiet = ['sit', 'net', 'people', 'where', 'log', 'deco', 'hud', 'hotbar'];
   for (const k of quiet) UI[k] = () => {};
   let told = [], toasts = [], sent = [], onPeers = null, onConnection = null;
@@ -151,6 +164,52 @@ async function main() {
   me.by = 'by-me'; UI.where = () => {};
   Object.assign(S, { scene: SC.v, owner: null, sceneKey: 'v' });
 
+  // 구경하는 동안의 느린 돌림(draw.js 의 slowTick)을 0.5초씩 — 주인이 늦게 오거나 안 온다. 화면
+  // 글 · 1:1 · 놀이는 이 시험 밖이라 자리 재기에 쓰는 빈 칸만 흉내 낸다
+  const blank = {
+    hidden: true, dataset: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} },
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, height: 0 }),
+  };
+  globalThis.document = { querySelector: () => blank };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.matchMedia = () => ({ matches: false });
+  let beat = null; const every = globalThis.setInterval;
+  holdStage(blank, null, null, null, bridge(input.same, true));
+  UI.peopleTick = () => {}; UI.playBusy = () => false;
+  S.save.farm = { day: Base.dayNow(), t: [] };
+  globalThis.setInterval = (f) => { beat = f; return 1; }; Draw.startLoops();
+  globalThis.setInterval = every;
+  out.stays = {};
+  for (const [why, [restart, at]] of Object.entries(input.stays)) {
+    const gone = owner(why + 'a', home), come = owner(why + 'b', home);
+    me.by = 'by-me'; onConnection(true); onPeers({ joined: [gone], updated: [], left: [] });
+    Object.assign(S, { scene: SC.f, owner: gone.by, sceneKey: 'f:' + gone.by, ownerGone: 0 });
+    toasts = []; beat(); onConnection(false); ahead += 41_000; beat();
+    onPeers({ joined: [], updated: [], left: [gone] }); if (restart) me.by = 'by-me-2';
+    onConnection(true); let left = null;
+    for (let t = 0; t <= 20_000; t += 500) {
+      if (t === at) onPeers({ joined: [come], updated: [], left: [] });
+      beat(); if (left === null && S.sceneKey === 'v') left = t;
+      ahead += 500;
+    }
+    out.stays[why] = [left, S.sceneKey === 'f:' + come.by, toasts];
+    onPeers({ joined: [], updated: [], left: [come] });
+    Object.assign(S, { scene: SC.v, owner: null, sceneKey: 'v' });
+  }
+  // 앞 주인을 기다리다 다른 이웃의 농장으로 옮긴 뒤에 앞 주인이 붙음
+  me.by = 'by-me'; onConnection(true);
+  const first = owner('-first', home), again = owner('-again', home);
+  const other = { ...owner('-other', home), name: '무' };
+  onPeers({ joined: [first], updated: [], left: [] });
+  Object.assign(S, { scene: SC.f, owner: first.by, sceneKey: 'f:' + first.by });
+  onConnection(false); onPeers({ joined: [other], updated: [], left: [first] });
+  me.by = 'by-me-2'; onConnection(true);
+  Object.assign(S, { owner: other.by, sceneKey: 'f:' + other.by });
+  onPeers({ joined: [again], updated: [], left: [] });
+  out.moved = [S.owner, S.sceneKey];
+  onPeers({ joined: [], updated: [], left: [again, other] });
+  Object.assign(S, { scene: SC.v, owner: null, sceneKey: 'v' }); me.by = 'by-me';
+
   // 판 알림 — 이어질 때마다 보되 한 번만
   out.notices = {};
   for (const [why, [build, features, sends]] of Object.entries(input.notices)) {
@@ -171,10 +230,11 @@ main().then(
 def ran() -> dict[str, Any]:
     """node 한 번으로 모든 경우를 돌린 값."""
     files = {"state": "state.js", "scenes": "scenes.js", "net": "net.js"}
-    files |= {"sit": "feats/sit.js", "pose": "rules/pose.js"}
+    files |= {"sit": "feats/sit.js", "pose": "rules/pose.js", "draw": "draw.js", "base": "base.js"}
     urls = {name: (GAME_DIR / path).as_uri() for name, path in files.items()}
     data = {"urls": urls, "bench": BENCH, "same": SAME, "notices": NOTICES}
     data["owners"] = {why: row[:4] for why, row in OWNERS.items()}
+    data["stays"] = {why: row[:2] for why, row in STAYS.items()}
     got = run_js_json(_RUNNER, what="village back on", stdin=json.dumps(data, ensure_ascii=False))
     assert isinstance(got, dict)
     return got
@@ -205,6 +265,24 @@ def test_only_a_restarted_hub_hands_the_visit_to_the_same_name(
     아이디로 잇는다."""
     key = "host-2" if OWNERS[why][4] else "host-1"
     assert ran["owner"][why] == [key, f"h:{key}"]
+
+
+@pytest.mark.parametrize("why", STAYS)
+def test_the_visit_waits_for_a_late_owner_after_a_restart(ran: dict[str, Any], why: str) -> None:
+    """서버가 다시 뜬 뒤 10초 만에 주인이 붙어도 그 농장에 머물고, 영영 안 오면 15초 뒤 마을이다.
+    같은 서버에서 떠난 주인은 5초만 기다린다."""
+    want = STAYS[why][2]
+    left, with_owner, told = ran["stays"][why]
+    if want is None:
+        assert (left, with_owner, told) == (None, True, [])
+        return
+    assert left is not None and want <= left <= want + 500
+    assert (with_owner, told) == (False, ["이웃이 나가서 마을로 돌아왔어요"])
+
+
+def test_another_visit_is_not_handed_to_the_first_owner(ran: dict[str, Any]) -> None:
+    """앞 주인을 기다리다 다른 이웃의 농장으로 옮겼으면, 앞 주인이 붙어도 그 이웃의 농장이다."""
+    assert ran["moved"] == ["by-owner-other", "f:by-owner-other"]
 
 
 def test_the_place_gets_its_owner_name_back(ran: dict[str, Any]) -> None:
