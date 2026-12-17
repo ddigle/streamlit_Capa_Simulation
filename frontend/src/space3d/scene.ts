@@ -298,9 +298,15 @@ function canvasFrame(data: Raw): Frame {
   }
 }
 
-/** 편집기 상자(칸 · 원점 왼쪽 아래) → 장면 상자(m · 원점 왼쪽 위). */
+/** 편집기 점(칸 · 원점 왼쪽 아래) → 장면 점(m · 원점 왼쪽 위). 상자(sceneRect)와 개선 카드 핀(pins.ts)이 함께 쓰는 한 식이다. */
+export function scenePoint(point: Vec2, frame: Frame): Vec2 {
+  return { x: point.x * CELL_M, y: (frame.h - point.y) * CELL_M }
+}
+
+/** 편집기 상자(칸 · 원점 왼쪽 아래) → 장면 상자(m · 원점 왼쪽 위) — 장면 왼쪽 위 모서리는 편집기 상자의 왼쪽 위(y + h) 점이다. */
 function sceneRect(box: Box, frame: Frame): Rect {
-  return { x: box.x * CELL_M, y: (frame.h - (box.y + box.h)) * CELL_M, w: box.w * CELL_M, h: box.h * CELL_M }
+  const corner = scenePoint({ x: box.x, y: box.y + box.h }, frame)
+  return { x: corner.x, y: corner.y, w: box.w * CELL_M, h: box.h * CELL_M }
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/

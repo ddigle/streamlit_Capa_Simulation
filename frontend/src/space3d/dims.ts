@@ -165,5 +165,8 @@ export const TOWER_LAMP_GAP_M = 0.015
 export const TOWER_LAMP_R_M = 0.1
 /** 신호등을 세우는 설비의 가장 작은 짧은 변. */
 export const TOWER_SHORT_M = 0.6
+
+/** 3D 개선 카드 핀 머리 높이 — 설비 상자(≤ 2.8) 위 · 신호등 꼭대기(4.085) 안 · 조명 띠(4.15) 아래. */
+export const PIN_M = 3.3
 /** 천장 조명 띠가 천장에서 내려온 깊이. */
 export const LIGHT_DROP_M = 0.05

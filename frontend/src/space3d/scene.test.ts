@@ -25,6 +25,7 @@ import {
   coveredUnitIds,
   floorLabelOf,
   sameFloor,
+  scenePoint,
   unitHeight,
   unitRing,
   unitState,
@@ -75,6 +76,23 @@ describe('buildScene — 좌표 · 층', () => {
     const first = scene.units.find((unit) => unit.id === 'DEMO-EQ-01')
     // 편집기 y 28 · 높이 3 → 장면 y = 40 − 31 = 9.
     expect(first?.rect).toEqual({ x: 6, y: 9, w: 6, h: 3 })
+  })
+
+  it('scenePoint 는 상자와 한 식이다 — 편집기 상자의 왼쪽 위 점(x, y + h)이 장면 상자의 왼쪽 위 모서리', () => {
+    const scene = buildScene(demoFloorInput())
+    const boxes: Record<string, [number, number, number, number]> = {
+      'DEMO-EQ-01': [6, 28, 6, 3],
+      'DEMO-EQ-05': [27, 18.5, 6, 3],
+      'DEMO-EQ-09': [48, 4, 4, 2],
+    }
+    for (const [id, [x, y, w, h]] of Object.entries(boxes)) {
+      const rect = scene.units.find((unit) => unit.id === id)?.rect
+      const corner = scenePoint({ x, y: y + h }, scene.size)
+      expect({ id, rect }).toEqual({ id, rect: { x: corner.x, y: corner.y, w, h } })
+    }
+    expect(scenePoint({ x: 0, y: 0 }, { w: 60, h: 40 })).toEqual({ x: 0, y: 40 })
+    expect(scenePoint({ x: 60, y: 40 }, { w: 60, h: 40 })).toEqual({ x: 60, y: 0 })
+    expect(scenePoint({ x: 12.5, y: 7.5 }, { w: 20, h: 10 })).toEqual({ x: 12.5, y: 2.5 })
   })
 
   it('층 이름 · 주소 낱말 · epoch 를 싣는다', () => {
