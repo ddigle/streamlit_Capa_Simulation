@@ -730,6 +730,19 @@ def test_the_seed_becomes_the_first_revision_once(
     assert puts(drive, "improve/categories/") == [S.category_key(1)]
 
 
+def test_the_seed_raises_the_index_categories_revision_at_once(
+    drive: MemoryDrive, make: Make, tmp_path: Path
+) -> None:
+    store = make(drive, seed_path=seed(tmp_path, [{"name": "분류 1", "letter": "1"}]))
+    first = store.read_index(fresh=True)
+    assert first.cats_rev == 0
+    assert store.read_categories().seeded
+    held = store.memory_index()
+    assert held is not None and held.cats_rev == 1 and held.ver > first.ver
+    assert json.loads(drive.objects[S.INDEX_KEY])["cats_rev"] == 1
+    assert store.read_index(fresh=True).ver == held.ver
+
+
 def test_seed_letters_default_and_duplicates_go_blank(
     drive: MemoryDrive, make: Make, tmp_path: Path
 ) -> None:

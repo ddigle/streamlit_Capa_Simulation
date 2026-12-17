@@ -1713,10 +1713,15 @@ class ImproveStore:
 
     # --- 분류 ------------------------------------------------------------------------------
     def read_categories(self) -> CategoryBook:
-        """최신 분류 판. 판이 하나도 없으면(`r000001` HEAD 404) 씨앗으로 첫 판을 한 번 쓴다."""
+        """최신 분류 판. 판이 하나도 없으면(`r000001` HEAD 404) 씨앗으로 첫 판을 한 번 쓰고, 올린
+        `cats_rev` 를 요약에 곧바로 쓴다(`write_categories` 와 같이) — 다음 읽기가 요약을 쓰며 `ver`
+        를 올려 바뀐 카드 없이 엑셀이 `stale` 이 되지 않게."""
         self._check_paused()
         with self._cats_lock:
-            return self._categories(seed=True)
+            book = self._categories(seed=True)
+        if book.seeded:
+            self._commit(lambda held: _raise_cats(held, book.rev))
+        return book
 
     def _categories(self, *, seed: bool = False) -> CategoryBook:
         """최신 분류 판(분류 잠금 안). 씨앗은 `read_categories` 만 쓴다(`seeded` 를 받게)."""

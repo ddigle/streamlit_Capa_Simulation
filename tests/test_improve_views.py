@@ -588,6 +588,26 @@ def test_the_two_workbooks_carry_the_shown_version(stocked: Lab) -> None:
         assert TEXT in xml and needle in xml
 
 
+def test_the_first_seed_does_not_make_the_shown_version_stale(
+    lab: Lab, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """분류를 처음 읽는 화면이 씨앗 첫 판을 쓰면 요약 `ver` 가 오른다 — 화면이 받은 `ver` 로 곧바로
+    받는 엑셀이 바뀐 카드 없이 `stale` 이 되지 않는다."""
+    path = tmp_path / "seed-items.json"
+    items = [{"name": "분류 1", "letter": "1"}, {"name": "분류 2", "letter": "2"}]
+    path.write_text(json.dumps({"format": 1, "items": items}, ensure_ascii=False), "utf-8")
+    store = S.ImproveStore(
+        lab.drive, conditional_put=True, clock=lambda: lab.drive.now, seed_path=path
+    )
+    _ready(monkeypatch, store)
+    shown = lab.data("/views/improve_cards")
+    assert [item["name"] for item in shown["categories"]] == ["분류 1", "분류 2"]
+    answer = lab.get(f"/improve/cards.xlsx?v={shown['ver']}")
+    assert answer.status == 200, answer.text
+    again = lab.data("/views/improve_cards")
+    assert again["ver"] == shown["ver"]
+
+
 # --------------------------------------------------------------------------- 3D 핀
 def test_pins_answer_from_the_memory_index_and_lock_for_an_assumption(stocked: Lab) -> None:
     before = len(stocked.drive.calls)

@@ -176,7 +176,12 @@ async def _shelf(*, fresh: bool = True) -> Shelf:
         index = store.read_index(fresh=fresh)
         if index.read_only:
             raise improve_store.ReadOnly()
-        return index, improve_gate.read_categories(store)
+        book = improve_gate.read_categories(store)
+        if book.seeded:
+            # 씨앗 첫 판이 요약의 `cats_rev` 를 올려 `ver` 가 바뀌었다 — 화면이 받는 `ver` 를 그
+            # 뒤의 요약으로 잡아야 이어 받는 엑셀이 `stale` 이 되지 않는다.
+            index = store.read_index(fresh=False)
+        return index, book
 
     try:
         index, book = await _held(work)
