@@ -488,6 +488,17 @@ SPECS: Final[tuple[AlertSpec, ...]] = (
     # 든다). 누구에게나 서고 내용은 그 DB 이름 목록이다 — 새 DB 가 더해지면 다시 뜬다. 새 서버만
     # 낸다(`api/ops_alerts.py`).
     AlertSpec("SY-09", "error", "state", "올리기가 멈춘 동안의 저장 — 다음 배포에 없을 수 있음"),
+    # 개선 카드 창구(`api/improve_gate`) · 화면의 사건 알림 — 글은 부를 때 준다.
+    AlertSpec("IM-01", "error", "event", "개선 사진 거절 — HEIC"),
+    AlertSpec("IM-02", "error", "event", "개선 사진 거절 — JPG · PNG 로 읽히지 않음(DRM · 깨짐)"),
+    AlertSpec("IM-03", "error", "event", "개선 사진 거절 — 크기 · 화소 상한 넘음"),
+    AlertSpec("IM-04", "error", "event", "개선 카드 날짜 거절"),
+    AlertSpec("IM-05", "info", "event", "개선 카드 저장 결과"),
+    AlertSpec("IM-06", "check", "event", "개선 사진 일부를 올리지 못함"),
+    AlertSpec("IM-07", "check", "event", "개선 카드 — 그 사이 다른 사람이 고침"),
+    AlertSpec("IM-08", "error", "event", "개선 카드 저장소를 읽지 못함"),
+    AlertSpec("IM-09", "check", "event", "개선 사진 받기 일시 실패 — 다시 시도"),
+    AlertSpec("IM-10", "check", "event", "개선 보고 — 읽지 못한 사진을 마크로 찍음"),
 )
 
 

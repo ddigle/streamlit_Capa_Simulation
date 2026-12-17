@@ -24,6 +24,10 @@ from capa_simulation.module_registry import ModuleScan
 # 달랐다. 본문이 이미 쓰고 있던 표기로 통일했다.
 IMPLEMENTING_SUFFIX = "(구현중)"
 
+# 개선 카드 「구현 중」 — 화면 선언과 창구(api/improve_gate)가 함께 읽는 한 곳. S4 에서 이 줄을
+# 지운다.
+IMPROVE_UNFINISHED: Final = True
+
 
 def _implementing(title: str) -> str:
     return f"{title} {IMPLEMENTING_SUFFIX}"

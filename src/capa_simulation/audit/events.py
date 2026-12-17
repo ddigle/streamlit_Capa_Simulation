@@ -195,6 +195,10 @@ SPECS: Final[tuple[EventSpec, ...]] = (
     _spec("data_voc_reply", "data", "VOC 답글"),
     _spec("data_voc_resolve", "data", "VOC 답변 표시", "resolved"),
     _spec("data_voc_delete", "data", "VOC 글 지우기", "deleted"),
+    _spec("data_improve_card", "data", "개선 카드 쓰기", "act", "result", "bytes"),
+    _spec("data_improve_photo", "data", "개선 사진", "act", "result", "bytes"),
+    _spec("data_improve_purge", "data", "개선 카드 영구 지우기", "result", "objects", lvl="warn"),
+    _spec("data_improve_categories", "data", "개선 분류 목록 바꾸기", "result", "bytes"),
     _spec(
         "data_equipment_save",
         "data",
@@ -254,6 +258,9 @@ SPECS: Final[tuple[EventSpec, ...]] = (
     _spec("sys_clock_skew", "system", "시계 차이", "seconds", lvl="warn"),
     _spec("sys_audit_dropped", "system", "기록 못 한 줄", "count", lvl="crit"),
     _spec("sys_audit_ship_fail", "system", "감사 기록 올리기 실패", "kind", "failures", lvl="warn"),
+    _spec(
+        "sys_improve_cleanup", "system", "개선 하루 정리", "cards", "photos", "objects", "skipped"
+    ),
     _spec("sys_audit_bad_event", "system", "목록 밖 감사 사건", "name", lvl="warn"),
     _spec(
         "audit_chain_link",
@@ -273,6 +280,7 @@ SPEC_BY_NAME: Final[Mapping[str, EventSpec]] = {spec.name: spec for spec in SPEC
 # (`trunc` 는 기록기가 1KB 를 넘겨 줄였을 때 붙인다). 시험이 허용 키 전부와 맞댄다.
 DET_LABELS: Final[Mapping[str, str]] = {
     "accounts": "계정",
+    "act": "한 일",
     "action": "동작",
     "admin_fp": "개발자 지문",
     "admins": "개발자 수",
@@ -283,6 +291,7 @@ DET_LABELS: Final[Mapping[str, str]] = {
     "cg_before": "cgroup 앞(MiB)",
     "cg_max": "cgroup 한도(MiB)",
     "claim": "클레임",
+    "cards": "카드 수",
     "count": "수",
     "counts": "건수",
     "datasets": "DB",
@@ -318,11 +327,13 @@ DET_LABELS: Final[Mapping[str, str]] = {
     "max_hours": "최대 유지(시간)",
     "name": "사건 이름",
     "need": "필요 등급",
+    "objects": "객체 수",
     "oom_after": "OOM 종료 뒤",
     "oom_before": "OOM 종료 앞",
     "oom_src": "OOM 종료 수 출처",
     "parent": "부모 리비전",
     "partial": "앞당겨 닫음",
+    "photos": "사진 수",
     "pids": "cgroup 프로세스 · 스레드 수",
     "pids_max": "cgroup 프로세스 · 스레드 한도",
     "place": "bigdataquery 자리",
@@ -353,6 +364,7 @@ DET_LABELS: Final[Mapping[str, str]] = {
     "seq_from": "세대 전",
     "seq_to": "세대",
     "signal": "시그널",
+    "skipped": "건너뜀",
     "source": "출처",
     "spool": "스풀",
     "sso": "통합인증",

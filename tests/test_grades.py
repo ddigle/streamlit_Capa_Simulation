@@ -28,6 +28,9 @@ GRADES_FILE = ROOT / "src" / "capa_simulation" / "auth" / "grades.py"
 CONTRACT_ACTIONS = {
     "voc.post": grades.VIEWER,
     "voc.manage": grades.DEVELOPER,
+    "improve.write": grades.VIEWER,
+    "improve.manage": grades.MANAGER,
+    "improve.categories": grades.MANAGER,
     "scenario.revision_save": grades.EDITOR,
     "scenario.create": grades.EDITOR,
     "scenario.db_register": grades.EDITOR,

@@ -44,7 +44,7 @@ import grade_support
 from capa_simulation.auth import grades
 
 ROOT: Final = Path(__file__).resolve().parents[1]
-LANES: Final = ("core", "calc", "equip", "modules")
+LANES: Final = ("core", "calc", "equip", "modules", "react")
 LANE_FILES: Final = tuple(ROOT / "tests" / f"test_grade_ui_{lane}.py" for lane in LANES)
 # 저장소 메서드가 아닌 장부 쓰기(감싸개) — 그 안에서 부르는 저장소 쓰기가 벽을 단다. 새 감싸개는
 # 안을 읽어 벽이 닿는지 본 뒤 여기 더한다(core 갈래 보고 — 사람이 확인할 둘).
