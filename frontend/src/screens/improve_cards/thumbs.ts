@@ -1,5 +1,5 @@
 // Purpose: 카드 목록 대표 미리보기 받기 — 표가 그린 줄의 사진만 카드 번호 · 주소마다 한 번 받아(동시 수 · 503 다시 받기는 사진 창구 몫) 객체 주소를 쥐고,
-// 못 받은 장은 빈 칸으로 두고 알리며, 새 표에서 빠진 줄은 받는 줄에서 빼고 놓고, 닫으면(화면을 떠남) 모두 걷고 쥔 객체 주소를 놓는다.
+// 못 받은 장은 빈 칸으로 두고 알리며(새 표를 받으면 다시 받음), 새 표에서 빠진 줄은 받는 줄에서 빼고 놓고, 닫으면(화면을 떠남) 모두 걷고 쥔 객체 주소를 놓는다.
 
 /** 사진 하나 받기 — 객체 주소(blob:) 또는 못 받음 null(improve/api loadPhoto 꼴). */
 export type PhotoLoader = (path: string, signal?: AbortSignal) => Promise<string | null>
@@ -40,11 +40,15 @@ export class ThumbShelf {
     this.onChange()
   }
 
-  /** 새 표의 줄만 남긴다 — 빠진 줄의 받기는 걷고 쥔 객체 주소는 놓는다(남은 줄은 다시 받지 않는다). */
+  /** 새 표를 받았을 때 — 빠진 줄의 받기는 걷고 쥔 객체 주소는 놓는다. 남은 줄 가운데 받은 장 · 받는 중인 장은 그대로, 못 받은 장은
+   *  잊어 다시 그릴 때 다시 받는다(조건을 바꾸거나 다시 읽으면 다시 받음). */
   keep(rows: Iterable<{ no: number; thumb: string | null }>): void {
     const kept = new Set<string>()
     for (const row of rows) if (row.thumb !== null) kept.add(keyOf(row.no, row.thumb))
-    for (const key of [...this.asked.keys()]) if (!kept.has(key)) this.forget(key)
+    for (const key of [...this.asked.keys()]) {
+      const missed = this.asked.get(key) === null && !this.urls.has(key)
+      if (!kept.has(key) || missed) this.forget(key)
+    }
   }
 
   /** 닫는다 — 받는 줄에서 빼고, 쥔 객체 주소를 놓고, 다음에 열면 처음부터 받는다. */

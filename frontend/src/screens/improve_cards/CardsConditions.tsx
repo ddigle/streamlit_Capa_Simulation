@@ -43,6 +43,7 @@ function FloorsWindow(props: { picked: readonly string[]; floors: ReadonlyMap<st
     <Dialog
       open
       size="sm"
+      kind="picker"
       title={FIELD.floors}
       icon="layers"
       onClose={props.onClose}

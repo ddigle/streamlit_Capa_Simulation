@@ -30,7 +30,7 @@ describe('대표 미리보기 받기', () => {
     expect(shelf.picture(3, '/improve/photos/3/1.t.jpg')).toBe('blob:/improve/photos/3/1.t.jpg')
   })
 
-  it('못 받은 장은 빈 칸으로 두고 알린다 — 같은 장을 다시 받지 않는다', async () => {
+  it('못 받은 장은 빈 칸으로 두고 알린다 — 같은 표에서는 다시 받지 않고, 새 표를 받으면 다시 받는다', async () => {
     const miss = vi.fn<() => void>()
     const load = vi.fn<PhotoLoader>(async () => null)
     const shelf = new ThumbShelf(load, vi.fn<() => void>(), miss)
@@ -41,6 +41,11 @@ describe('대표 미리보기 받기', () => {
     expect(shelf.picture(5, '/improve/photos/5/2.t.jpg')).toBeNull()
     await settle()
     expect(load).toHaveBeenCalledTimes(1)
+    // 새 표를 받으면(조건을 바꾸거나 다시 읽음) 못 받은 장을 다시 받는다.
+    shelf.keep([{ no: 5, thumb: '/improve/photos/5/2.t.jpg' }])
+    expect(shelf.picture(5, '/improve/photos/5/2.t.jpg')).toBeNull()
+    await settle()
+    expect(load).toHaveBeenCalledTimes(2)
   })
 
   it('닫으면 받는 줄에서 빼고(걷기 신호) 쥔 객체 주소를 놓는다 — 닫은 뒤 온 답도 놓는다', async () => {
