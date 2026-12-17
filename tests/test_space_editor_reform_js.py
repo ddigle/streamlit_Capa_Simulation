@@ -367,8 +367,10 @@ def test_flags_off_nothing_new_is_built_or_wired() -> None:
     assert "if (DISTANCE && !svg.querySelector('.sle-distance'))" in JS
     assert "if (EVEN_GAP || SELECT_PANE || DISTANCE || SAVE_ROW) adoptReformCss()" in JS
     assert "host.classList.toggle('is-host-save', SAVE_ROW && !VIEW)" in JS
-    assert "if (SAVE_ROW && VIEW && !q('slot[name=\"lead\"]')) {" in JS
-    assert "const leadSlot = SAVE_ROW && VIEW ? q('slot[name=\"lead\"]') : null" in JS
+    # 첫 줄 lead 칸은 개선 지도 섬(data `improve`)도 세운다 — 그 칸이 없으면 꺼진다
+    # (`test_space_improve_hooks_js`).
+    assert "if ((SAVE_ROW || IMPROVE) && VIEW && !q('slot[name=\"lead\"]')) {" in JS
+    assert "const leadSlot = (SAVE_ROW || IMPROVE) && VIEW ? q('slot[name=\"lead\"]') : null" in JS
     report = _between("  function reportEdits() {", "\n  }\n")
     assert "    if (!SAVE_ROW || VIEW || !S.hostEdits) return\n" in report
     keys = _between("  host.onkeydown = (event) => {\n", "    if (VIEW) {")

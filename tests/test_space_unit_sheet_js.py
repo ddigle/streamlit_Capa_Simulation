@@ -833,7 +833,10 @@ def test_a_list_row_zooms_to_three_hundred_percent_and_the_pick_view_stays_at_mo
     ]
     assert "zoomToBox(bbox(VIEW ? [item] : expanded([item])), LIST_ROW_ZOOM)" in go
     assert "zoomToBox(bbox(expanded([item])), LIST_ROW_ZOOM)" in JS
-    assert JS.count("zoomToBox(") == 4
+    # 개선 지도 맞춤(`applyImproveFocus`)도 300% 에서 시작하고, 그 핀이 숫자 원에 묶여 있을 때만
+    # 갈라질 때까지 더 올린다(`test_space_improve_hooks_js`).
+    assert "improveSplitZoom(IMP.pins, plan.no, H(), unitPx, LIST_ROW_ZOOM, IMP.settings)" in JS
+    assert JS.count("zoomToBox(") == 5
     assert "if (list.length) zoomToBox(bbox(list))\n" in JS
 
 

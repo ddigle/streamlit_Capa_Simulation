@@ -77,7 +77,9 @@ def test_resizing_stays_in_the_browser() -> None:
     창 칸 판정 요청(`sheetCheck`, 트리거)·레이아웃 인쇄가 빼고 찍은 설비명 · 실패(`printNote`,
     트리거 — 알릴 것이 있을 때만), 그리고 기준일 `asOf`(상태 — 페이더를 놓을 때·FAB 「오늘로」)
     뿐이다. 적용 전 상태 `edits` 와 층 보기에서 고른 호기 `chosen` 은 React 판 저장 줄 깃발을 켠
-    판만 보낸다(지금 앱 부품은 깃발이 없어 보내지 않는다 — `test_space_editor_reform_js`)."""
+    판만 보낸다(지금 앱 부품은 깃발이 없어 보내지 않는다 — `test_space_editor_reform_js`). 개선 지도
+    섬(data `improve`)의 넣는 자리 · 누른 핀 · 넣기 취소(`improvePoint` · `improvePin` ·
+    `improveCancel`, 트리거)는 그 칸이 있을 때만 보낸다(`test_space_improve_hooks_js`)."""
     assert sorted(re.findall(r"setStateValue\('([A-Za-z]+)'", JS)) == [
         "asOf",
         "asOf",
@@ -89,6 +91,9 @@ def test_resizing_stays_in_the_browser() -> None:
         "apply",
         "find",
         "focusHidden",
+        "improveCancel",
+        "improvePin",
+        "improvePoint",
         "navigate",
         "pick",
         "printNote",

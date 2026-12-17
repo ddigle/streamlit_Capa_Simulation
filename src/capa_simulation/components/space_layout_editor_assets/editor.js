@@ -29,6 +29,8 @@ export default function (component) {
     paint: null, formatClip: null, formatParts: null,
     // 「설비 찾기」 맞춤을 마친 토큰(`applyFocus` — 이 마운트에서 토큰마다 한 번).
     focusSeen: new Set(),
+    // 개선 지도 맞춤을 마친 토큰(`applyImproveFocus`)과 지금 그린 핀 그림 열쇠 · 묶음(`drawImprove`).
+    improveSeen: new Set(), improveKey: '', improveClusters: [],
   })
   // 보기 전용(Space 층 상세 뷰어). 같은 도면을 그리되 편집 도구를 숨기고, 끌기는 화면 이동,
   // 누르기는 그 호기의 정보 한 줄이다.
@@ -48,15 +50,22 @@ export default function (component) {
   // 고정 깃발(`hostLock`)은 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 스크롤 칸을 굴리고 막게 한다.
   // 낱말 깃발(`words`)은 한 걸음 거꾸로의 이름 「실행 취소」 를 「되돌리기」 로 쓴다(낱말 표 N-1 — 2026-12-13 보드 D0-WHEN W-WORDS 나).
   const REACT_FLAGS = data.reactFlags && typeof data.reactFlags === 'object' ? data.reactFlags : {}
+  // 개선 지도 섬 — 화면(React 개선 지도)이 보기 data 에 `improve` 칸을 얹은 때만 선다(지금 앱 · Space 현황은 이 칸이 없어 지금 꼴
+  // 그대로다). 핀 겹 · 넣기 누름 · 키 · 맞춤 · 범례 묶음과 첫 줄 lead 칸이 이 갈래이고, 순수 셈은 `improve_pins.js` 다.
+  const IMPROVE = VIEW && data.improve !== null && typeof data.improve === 'object'
+  const IMP = IMPROVE ? improveData(data.improve) : null
   const EVEN_GAP = REACT_FLAGS.evenGap === true && !VIEW
   const SELECT_PANE = REACT_FLAGS.selectPane === true && !VIEW && !FAB
-  const DISTANCE = REACT_FLAGS.distance === true && !FAB
+  const DISTANCE = REACT_FLAGS.distance === true && !FAB && !IMPROVE
   const SAVE_ROW = REACT_FLAGS.saveRow === true
   const HOST_LOCK = REACT_FLAGS.hostLock === true
   const WORDS = REACT_FLAGS.words === true
   // 한 걸음 거꾸로의 이름 — 도구 줄 단추 · 단축키 판 줄 · 보내기 칩 풍선(지금 앱 「실행 취소」).
   const UNDO_NAME = WORDS ? '되돌리기' : '실행 취소'
   host.classList.toggle('is-host-save', SAVE_ROW && !VIEW)
+  // 개선 섬은 「설비 찾기」 칸 · 목록을 숨기고(`is-imp`), 넣는 동안 도면 커서가 십자다(`is-imp-placing` — FAB 에는 넣기가 없다).
+  host.classList.toggle('is-imp', IMPROVE)
+  host.classList.toggle('is-imp-placing', IMPROVE && !FAB && IMP.placing)
   // 블록 글자(배치·미배치 대수, 점유율). epoch 밖이라 같은 epoch 회차에도 새 값으로 다시 쓴다.
   const LINK_STATS = data.linkStats || {}
   // 층을 열기 전 확인 창 글(`{target}` 자리 — 「C1 3F」). 버려질 층 사용 편집이 있을 때만 오고 epoch 밖이다.
@@ -331,6 +340,7 @@ export default function (component) {
   const compareLayer = svg.querySelector('.sle-compare')
   const badgesLayer = svg.querySelector('.sle-short-badges')
   const overlay = svg.querySelector('.sle-overlay')
+  const impLayer = svg.querySelector('.sle-imp')
   const guidesLayer = svg.querySelector('.sle-guides')
   // 개편 1차 켬 깃발 갈래의 자리(켠 판만 — 꺼지면 아무것도 세우지 않아 지금 꼴 그대로다). 층 편집 왼쪽 칸 맨 아래 접는 구획
   // 「선택 창」(views-36), 도구 줄 「고른 곳 보기」 곁 「↔ 거리」 단추와 도면 맨 위 거리 층(views-38)을 한 번만 세운다(같은 칸에
@@ -373,15 +383,16 @@ export default function (component) {
     svg.append(measure)
   }
   // 저장 줄 깃발(보기) — 첫 줄(층은 기준일 줄, FAB 은 도구 줄) 왼쪽 끝에 화면이 꽂는 칸 하나. 저장 줄이 서지 않은 동안 「배치 편집」
-  // 켜기가 여기 선다(본문 위에 켜기 혼자 한 줄을 세우지 않게 — UI-LAY-13). 꽂힌 것이 바뀌면 줄 폭이 바뀌어 다시 잰다.
-  if (SAVE_ROW && VIEW && !q('slot[name="lead"]')) {
+  // 켜기가 여기 선다(본문 위에 켜기 혼자 한 줄을 세우지 않게 — UI-LAY-13). 꽂힌 것이 바뀌면 줄 폭이 바뀌어 다시 잰다. 개선 섬도 같은
+  // 칸에 화면 것(「카드 넣기」)을 꽂는다.
+  if ((SAVE_ROW || IMPROVE) && VIEW && !q('slot[name="lead"]')) {
     const lead = document.createElement('slot')
     lead.name = 'lead'
     lead.className = 'sle-lead'
     const first = FAB ? q('.sle-toolbar') : q('.sle-daterow')
     first.prepend(lead)
   }
-  const leadSlot = SAVE_ROW && VIEW ? q('slot[name="lead"]') : null
+  const leadSlot = (SAVE_ROW || IMPROVE) && VIEW ? q('slot[name="lead"]') : null
   if (leadSlot) leadSlot.onslotchange = () => { if (S.onResize) S.onResize() }
   const selectPaneList = SELECT_PANE ? q('.sle-selpane-list') : null
   const distanceButton = DISTANCE ? q('.sle-distance-toggle') : null
@@ -4197,6 +4208,7 @@ export default function (component) {
 .sle-toolbar.has-floor-find.is-fit6 > .sle-find { flex: 1 1 120px; max-width: 200px; }
 `
   if (EVEN_GAP || SELECT_PANE || DISTANCE || SAVE_ROW) adoptReformCss()
+  if (IMPROVE) adoptReformCss()
   function adoptReformCss() {
     if (parentElement.__sleReformCss) return
     parentElement.__sleReformCss = true
@@ -4930,6 +4942,11 @@ export default function (component) {
     // (<title>)이다. 보기에서 기준일에 숨은 상자(visibility)는 초점도 받지 않는다.
     group.setAttribute('tabindex', '0')
     group.setAttribute('role', 'button')
+    // 개선 섬의 호기는 누름을 받지 않는다 — Tab 이 핀 · 숫자 원에 바로 닿게 초점 자리에서 뺀다(이름 풍선은 그대로).
+    if (IMPROVE && !FAB) {
+      group.removeAttribute('tabindex')
+      group.removeAttribute('role')
+    }
     // 상자는 회차를 넘어 남는다 — 지금 회차의 함수를 부른다(그 회차의 표지 · 기준일로 쓰게).
     if (VIEW) group.onfocus = () => S.freshenTip(group)
     appendHandles(group)
@@ -5543,6 +5560,7 @@ export default function (component) {
     // Main 설비명도 범위를 따라간다 — 자리·크기·배율이 바뀌는 길이 모두 여기를 지난다. 견주기 꼬리표도 같다.
     drawGroupNames()
     drawCompare()
+    drawImprove()
     overlay.replaceChildren()
     const chosen = selectedItems()
     const list = expanded(chosen)
@@ -7850,6 +7868,7 @@ export default function (component) {
   showSummary()
   // 견주기는 epoch 밖이다 — 토글을 켜고 끄거나 기준일·필터만 바뀐 회차에도 다시 마운트하지 않고 이 층만 다시 그린다.
   drawCompare()
+  drawImprove()
   S.lastPinned = ASOF_PINNED
   // 「반입 일정」 토글(epoch 밖)이 같은 epoch 회차에 바뀌면 묶음 날짜 자리를 다시 정하고(`drawGroupNames`) 모든 호기의 이름 · 날짜
   // 줄을 다시 맞춘다. 새 epoch 는 처음 그리기가 맞춘다.
@@ -7938,6 +7957,7 @@ export default function (component) {
         mode: 'view', pointerId: event.pointerId, startClientX: event.clientX, startClientY: event.clientY,
         view: { ...S.view }, upp: unitsPerPx(), id: target ? (badge ? badge.dataset.pick : target.dataset.id) : null,
         moved: false, additive: event.shiftKey || event.ctrlKey || event.metaKey,
+        imp: IMPROVE ? improveTargetOf(event.target) : null, at: p,
       }
       svg.setPointerCapture(event.pointerId)
       return
@@ -8172,7 +8192,11 @@ export default function (component) {
       // 블록 위인지는 종류로 정한다 — 비활성·연결 없는 블록도 블록이라 고르지 않는다(보기 FAB 에는 고르기가 없다).
       // 열지 말지는 `openFloor` 가 거른다.
       S.lastViewOnBlock = Boolean(FAB && item && item.kind === 'block')
+      // 개선 섬 — 넣는 중이거나 핀 · 숫자 원 위의 누름 뒤 더블클릭은 확대가 아니다.
+      S.lastViewOnImp = Boolean(IMPROVE && (IMP.placing || drag.imp))
       if (drag.moved) return
+      // 개선 섬의 누름(넣는 자리 · 핀 · 숫자 원)이 층 블록 열기보다 먼저다(`improvePress` — 할 일이 없으면 지금 누름으로 간다).
+      if (IMPROVE && !drag.travelled && improvePress(drag)) return
       // FAB 의 층 블록은 누르면 그 층을 연다(끌었으면 열지 않는다). 나머지는 고르기다.
       if (S.lastViewOnBlock) {
         if (!drag.travelled) openFloor(item)
@@ -8180,6 +8204,8 @@ export default function (component) {
       }
       // 문턱을 넘은 끌기는 누르기가 아니다(전체 보기에서 화면이 움직이지 않아도) — 고르지도 알리지도 않는다.
       if (drag.travelled) return
+      // 개선 섬의 호기는 고르지 않는다(정보 한 줄 · 필요 단축 기준도 없음 — 도면은 핀의 바탕이다).
+      if (IMPROVE) return
       // Ctrl · Shift+누르기는 고른 호기에 더하거나 뺀다(모듈 묶음은 묶음째 — `toggleSelected`). 빈 곳 · 도면 요소(기둥 · 영역 테
       // …)는 고른 것을 그대로 둔다 — 층 바닥은 대개 영역 안이라 호기를 살짝 빗겨 눌러도 요소가 끼어 고른 곳이 커지지 않게.
       // 필요 단축 칸에는 늘 기준 하나를 알린다(`notePick` — 마지막에 누른 것. 그것을 뺐으면 남은 것 가운데 가장 최근에 누른 것,
@@ -8299,6 +8325,7 @@ export default function (component) {
   }
   // 보기 전용 더블클릭: 확대 중이면 전체 보기, 전체 보기면 그 자리를 2.5배로.
   svg.ondblclick = (event) => {
+    if (IMPROVE && (IMP.placing || S.lastViewOnImp)) return
     // 블록 위에서는 확대하지 않는다 — 첫 누름이 이미 그 층을 열었다.
     if (VIEW && (S.lastViewDragMoved || S.lastViewOnBlock)) return
     // 호기를 두 번 누르면 「호기 정보」 창의 「고른 호기」 를 연다(층 보기·편집). 그 밖의 곳은 보기에서 확대/전체 보기다.
@@ -8328,6 +8355,8 @@ export default function (component) {
     // 떠 있는 풍선도 Esc 가 먼저 걷는다 — 초점을 옮기지 않고 가린 자리를 볼 수 있어야 한다.
     if (event.key === 'Escape' && S.tipFor && !tipBox.hidden) { event.preventDefault(); hideTip(); return }
     if (VIEW) {
+      // 개선 섬 — 넣는 중 Esc 는 취소, 핀 · 숫자 원의 Enter · Space 는 누름과 같다(`improveKey`). 그 밖은 아래 보기 키다.
+      if (IMPROVE && improveKey(event)) return
       // 보기 전용 단축키: 확대·축소·전체 보기, 방향키 화면 이동, Esc 선택 풀기. 고치는 키는 없다. 층 보기의 호기에 초점이 있으면
       // Ctrl(⌘)·Shift+Enter·Space 가 Ctrl · Shift+누르기와 같다 — 고른 것에 더하거나 뺀다(도면 요소에서는 고른 것을 그대로 둔다).
       const addNode = FAB || event.altKey ? null : canvasItemOf(event.target)
@@ -9127,12 +9156,14 @@ export default function (component) {
   // 값이면 다시 쓰지 않는다. 범례가 없으면(FAB) 묶음째 숨긴다.
   function drawLegend() {
     const legend = data.legend && Array.isArray(data.legend.entries) ? data.legend : null
-    legendSection.hidden = !legend
-    const key = legend ? JSON.stringify([legend, LIVE_MARK, LIVE_NOTES]) : ''
+    // 개선 섬은 Space 줄 뒤에 개선 묶음(핀 꼴 · 분류)을 붙인다(`improveLegendRows`).
+    const impRows = IMPROVE && !FAB ? improveLegendRows(IMP) : []
+    legendSection.hidden = !legend && !impRows.length
+    const key = legend || impRows.length ? JSON.stringify([legend, LIVE_MARK, LIVE_NOTES]) + JSON.stringify(impRows) : ''
     if (S.legendKey === key) return
     S.legendKey = key
-    if (!legend) { legendBox.replaceChildren(); return }
-    const nodes = legend.entries.map((entry) => {
+    if (!legend && !impRows.length) { legendBox.replaceChildren(); return }
+    const nodes = (legend ? legend.entries : []).map((entry) => {
       const row = document.createElement('div')
       row.className = 'sle-legend-item'
       const swatch = document.createElement('span')
@@ -9156,13 +9187,154 @@ export default function (component) {
       line.textContent = note
       nodes.push(line)
     }
-    if (legend.asOf) {
+    if (legend && legend.asOf) {
       const day = document.createElement('div')
       day.className = 'sle-legend-asof'
       day.textContent = String(legend.asOf)
       nodes.push(day)
     }
+    nodes.push(...impRows.map(improveLegendNode))
     legendBox.replaceChildren(...nodes)
+  }
+  // ---------------------------------------------------------------- 개선 지도 핀(개선 섬 — data `improve` 가 있을 때만)
+  // 핀 · 숫자 원 · 넣는 중 점선 핀을 `.sle-imp` 겹(견주기 위 · 덧그림 아래)에 그린다. 묶음은 지금 그림 배율(1칸 px)로 `improveCluster` 가
+  // 가르고, 핀은 화면 px 크기(`IMPROVE_PIN_LOOK` — 배율을 따르지 않음)라 배율 · 무대 크기가 바뀌면 다시 그린다. 같은 그림이면 건드리지
+  // 않는다(`S.improveKey`). 초점을 쥔 핀 · 숫자 원은 다시 그린 뒤 같은 번호를 품은 새 것으로 돌려준다(키보드로 고르던 자리를 잃지 않게).
+  // 누름 · 키 · 맞춤은 순수 셈(`improvePressPlan` · `improveKeyPlan` · `improveFocusPlan`)이 정하고 여기서는 사건과 화면 옮기기만 한다.
+  // 배율 · 묶음은 브라우저 안 보기 상태라 보내지 않는다(UI-PRF-04).
+  function drawImprove() {
+    if (!IMPROVE || !S.canvas) {
+      if (impLayer.firstChild) impLayer.replaceChildren()
+      S.improveKey = ''
+      return
+    }
+    const upp = unitsPerPx()
+    const key = JSON.stringify([S.epoch, H(), Math.round(100 / upp), IMP.pins, IMP.cats, IMP.draft, IMP.open, IMP.words, IMP.settings.clusterPx, markColors])
+    if (S.improveKey === key) return
+    S.improveKey = key
+    S.improveClusters = improveCluster(IMP.pins, H(), 1 / upp, IMP.settings.clusterPx)
+    const active = svg.getRootNode().activeElement
+    const held = active && active.__nos && impLayer.contains(active) ? active.__nos[0] : null
+    const nodes = S.improveClusters.map((group) => improveMark(group, upp))
+    if (IMP.draft) nodes.push(improveDraftMark(IMP.draft, upp))
+    impLayer.replaceChildren(...nodes)
+    const back = held === null ? null : nodes.find((node) => node.__nos && node.__nos.includes(held))
+    if (back) back.focus({ preventScroll: true })
+  }
+  // 묶음 하나 — 핀 하나면 핀(진행 중은 테만 · 완료는 찬 꼴, 분류 색 + 글자 — 분류 없음은 회색 · 글자 없음, 연 카드면 `is-open`), 둘
+  // 이상이면 숫자 원. 상태를 색만으로 나르지 않는다 — 빈 · 찬 꼴과 글자 · 수가 함께 간다(UI-ACC-03).
+  function improveMark(group, upp) {
+    const single = group.count === 1
+    const node = el('g', {
+      class: single ? 'sle-imp-pin' : 'sle-imp-cluster', tabindex: 0, role: 'button',
+      transform: `translate(${group.x} ${H() - group.y}) scale(${upp})`,
+    })
+    node.__nos = group.nos
+    const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
+    if (!single) {
+      node.dataset.key = group.key
+      node.setAttribute('aria-label', improveClusterLabel(group, IMP.words))
+      node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring + 3 }), el('circle', { class: 'sle-imp-disc', r: IMPROVE_PIN_LOOK.cluster }))
+      text.textContent = String(group.count)
+      node.append(text)
+      return node
+    }
+    const pin = IMP.pins.find((each) => each.no === group.nos[0])
+    const cat = IMP.cats.find((each) => each.id === pin.cat) || null
+    const color = cat ? improveColor(cat.color, markColors) : ''
+    node.dataset.no = String(pin.no)
+    node.classList.add(pin.state === 'done' ? 'is-done' : 'is-doing')
+    node.classList.toggle('is-none', !color)
+    node.classList.toggle('is-open', IMP.open === pin.no)
+    if (color) node.style.setProperty('--imp-c', color)
+    node.setAttribute('aria-label', improvePinLabel(pin, IMP.words))
+    node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }))
+    text.textContent = cat ? cat.letter : ''
+    if (text.textContent) node.append(text)
+    return node
+  }
+  // 넣는 중 점선 핀 — 저장 · 취소까지 남는다(화면이 `draft` 를 걷을 때까지). 묶음에 넣지 않고 누름도 받지 않는다.
+  function improveDraftMark(draft, upp) {
+    const node = el('g', { class: 'sle-imp-draft', 'aria-hidden': 'true', transform: `translate(${draft.x} ${H() - draft.y}) scale(${upp})` })
+    node.append(el('circle', { r: IMPROVE_PIN_LOOK.pin }))
+    return node
+  }
+  // 누른 것 — 핀 {pin: 번호} · 숫자 원 {cluster: 열쇠} · 그 밖 null. 포인터 캡처 뒤 대상이 캔버스로 바뀌므로 누를 때(`pointerdown`) 잰다.
+  function improveTargetOf(node) {
+    const mark = node && node.closest ? node.closest('.sle-imp-pin, .sle-imp-cluster') : null
+    if (!mark || !impLayer.contains(mark)) return null
+    return mark.dataset.key ? { cluster: mark.dataset.key } : { pin: Number(mark.dataset.no) }
+  }
+  // 보기에서 끌지 않은 누름 — 넣는 중이면 자리(`improvePoint` — 칸 점 소수 1자리), 핀은 카드(`improvePin`), 숫자 원은 섬 안 확대다. 할
+  // 일이 없으면 거짓(지금 보기 누름 — FAB 층 블록 열기). 넣기는 FAB 에서 오지 않는다(화면이 잠금).
+  function improvePress(drag) {
+    const point = drag.at ? improveCanvasPoint(drag.at.x, drag.at.top, H(), 1) : null
+    const plan = improvePressPlan(drag.imp, IMP.placing && !FAB, point, { w: W(), h: H() })
+    return improveAct(plan)
+  }
+  // 키 — 넣는 중 Esc 는 취소(`improveCancel`), 핀 · 숫자 원의 Enter · Space 는 누름과 같다.
+  function improveKey(event) {
+    const modified = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
+    const plan = improveKeyPlan(event.key, modified, improveTargetOf(event.target), IMP.placing && !FAB)
+    if (plan) event.preventDefault()
+    return improveAct(plan)
+  }
+  function improveAct(plan) {
+    if (!plan) return false
+    if (plan.act === 'point') setTriggerValue('improvePoint', { epoch: S.epoch, x: plan.x, y: plan.y })
+    else if (plan.act === 'pin') setTriggerValue('improvePin', { epoch: S.epoch, no: plan.no })
+    else if (plan.act === 'cancel') setTriggerValue('improveCancel', { epoch: S.epoch })
+    else if (plan.act === 'cluster') improveZoomInto(plan.key)
+    return true
+  }
+  // 숫자 원을 누르면 그 묶음 가운데로 한 걸음 확대한다(`improveZoomTo` — maxZoom 까지). 사건은 없다.
+  function improveZoomInto(key) {
+    const group = (S.improveClusters || []).find((one) => one.key === key)
+    if (!group) return
+    S.view.z = improveZoomTo(S.view.z, IMP.settings)
+    S.view.x = group.x - viewW() / 2
+    S.view.top = H() - group.y - viewH() / 2
+    applyView()
+  }
+  // 목록에서 넘어온 맞춤(`improve.focus` — 토큰마다 이 마운트에서 한 번, 그 핀이 이번 그림(`S.improveClusters`)에 있을 때만 쓴다).
+  // 찾아가기 배율(LIST_ROW_ZOOM — UI-NAV-03)에서 시작해 그 핀이 숫자 원에 묶여 있으면 갈라질 때까지(최대 maxZoom) 올려 핀 자리를
+  // 보이고 그 핀에 시선을 한 번 끈다(UI-NAV-02).
+  // 핀이 없으면 토큰을 남겨 다음 회차(층 · 범위가 바뀜)에 다시 본다. 무대 크기를 잰 뒤(`S.onResize` 다음)에 부른다.
+  function applyImproveFocus() {
+    if (!IMPROVE || FAB || !S.canvas) return
+    const plan = improveFocusPlan(IMP.focus, S.improveSeen, S.improveClusters)
+    if (!plan) return
+    S.improveSeen.add(plan.token)
+    const pin = IMP.pins.find((one) => one.no === plan.no)
+    const unitPx = 1 / unitsPerPx() / S.view.z
+    const zoom = improveSplitZoom(IMP.pins, plan.no, H(), unitPx, LIST_ROW_ZOOM, IMP.settings)
+    zoomToBox({ minX: pin.x, minY: pin.y, maxR: pin.x, maxT: pin.y }, Math.min(zoom, IMP.settings.maxZoom))
+    const mark = [...impLayer.children].find((node) => node.__nos && node.__nos.includes(plan.no))
+    if (mark) attractTo([mark.getBoundingClientRect()], 'pick')
+  }
+  // 범례 끝 개선 묶음 한 줄(`improveLegendRows`) — 견본은 핀과 같은 꼴(`.sle-imp-key`)이고 글은 `textContent` 로만 단다.
+  function improveLegendNode(row) {
+    if (row.kind === 'head') {
+      const head = document.createElement('div')
+      head.className = 'sle-imp-legend-head'
+      head.textContent = row.text
+      return head
+    }
+    const line = document.createElement('div')
+    line.className = 'sle-legend-item'
+    const swatch = document.createElement('span')
+    swatch.setAttribute('aria-hidden', 'true')
+    swatch.className = `sle-imp-key is-${row.kind}`
+    if (row.kind === 'cluster') swatch.textContent = '2'
+    if (row.kind === 'cat') {
+      const color = improveColor(row.color, markColors)
+      if (color) swatch.style.setProperty('--imp-c', color)
+      swatch.textContent = row.letter
+    }
+    const text = document.createElement('span')
+    text.textContent = row.text
+    line.append(swatch, text)
+    return line
   }
   // ---------------------------------------------------------------- 단축키 판(도구 줄 「단축키」)
   // 지금 화면의 줄(`shortcutRows`)을 「키조합 : 기능」 으로 그린다. 판 밖(사이드바 포함 앱 어디든)을 누르거나 Esc·단추·×로 닫는다
@@ -9490,7 +9662,7 @@ export default function (component) {
     const shown = new Set(printMaterial().units.map((unit) => unit.id))
     const drop = ['.sle-grid > *', '.sle-compare > *', '.sle-overlay > *', '.sle-guides > *', '.sle-short-badges > *',
       '.sle-group-names > *', '.sle-zone-tags > *', '.sle-watches', '.sle-handle', '.sle-focus-ring', '.sle-halo', '.sle-filter-ring', '.sle-corner',
-      '.sle-arrival', '.sle-zone-select', '.sle-zone-tag', '.sle-adjusts', 'text', 'title']
+      '.sle-arrival', '.sle-zone-select', '.sle-zone-tag', '.sle-adjusts', '.sle-imp', 'text', 'title']
     for (const selector of drop) for (const node of base.querySelectorAll(selector)) node.remove()
     for (const group of base.querySelectorAll('.sle-unit')) {
       if (!shown.has(group.dataset.id)) { group.remove(); continue }
@@ -11924,6 +12096,7 @@ export default function (component) {
   // 이번 실행에서 무대 크기가 달라졌으면(첫 실행·열 폭 변화) 바로 맞춘다. 고정 중이면 위 칸이 바뀌었을 수 있어 다시 맞춘다.
   S.onResize()
   applyFocus()
+  applyImproveFocus()
   updateStatus()
   showLockMark()
   // Streamlit 은 마지막 실행이 돌려준 정리 함수를 컴포넌트를 내릴 때 부른다.
