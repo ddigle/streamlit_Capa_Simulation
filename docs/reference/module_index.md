@@ -379,6 +379,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/io/container_start_report.py`
 - `src/capa_simulation/io/core_data_source.py`
 - `src/capa_simulation/io/excel_reader.py`
+- `src/capa_simulation/io/improve_jpeg.py`
 - `src/capa_simulation/io/memory_probe.py`
 - `src/capa_simulation/io/object_storage.py`
 - `src/capa_simulation/io/reference_cache.py`
