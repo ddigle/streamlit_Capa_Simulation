@@ -109,16 +109,41 @@
   시험이 함께 쓰는 가짜 웹소켓.
 - `frontend/village.html` · `frontend/village/` — 게임 문서(Vite 둘째 입구, 결과물 `/village.html` · `/assets/village-*` — 한 덩이로 묶임). 입구 `game.js` ·
   `palette.js` · `village.css` 와 나눈 모듈이고 파일마다의 책임은 첫 줄 `// Purpose:` 가 말한다. 맨 위에서 도는 코드와 부모 창 잡기는 입구에만 둔다. `rules/` 는
-  순수 규칙(DOM · 캔버스 · 다리 0), `art/` 는 그림, `feats/` 는 기능 이음이다.
+  순수 규칙(DOM · 캔버스 · 다리 0), `art/` 는 그림, `scenes/` 는 장면마다의 짓기와 그리기(`farm.js` 농장 · `house.js` 집 안 — 마을과 짓기 도우미는 `scenes.js`), `feats/` 는 기능 이음이다.
+  농장 · 집 장면은 보는 농장 · 집의 단계에 맞춰 짓는다(`scenes.js` `placeOf` · `restage`). 기능은 `state.js` `addPart` 한 번으로 장면마다 그리기 · 쓸 거리 · 누르기 · 덧땅 · 날 넘김을 걸고(부르는
+  자리와 차례는 그 파일 주석), 이웃에게 보내는 칸은 `net.js` `addPres`(없어지면 `null` 로 지움)로 더한다. 꾸미기는 공통 `feats/deco.js`(판 펴고 접기 · 창고에서 꺼내기 · 들기 취소)와
+  장소 몫(집 `feats/deco_house.js` `houseOps` · 농장 `feats/deco_farm.js` — `addDeco(장면, ops)` 로 건다)으로 나뉘고, 꾸미는 동안의 끌기는 `input.js` 가 맡는다 — 누름 하나는 누를 때 정한
+  갈래(집은 것 옮기기 · 화면 밀기나 놓기 · 칸 칠하기)로 뗄 때까지 간다. 게임 하루 · 시각 · 날씨는 `base.js` `nowMs`(서버 시각, 없으면 PC 시계 — 1분 안쪽으로 뒤로 가면 멈춰 기다림)가,
+  출석 · 보상 · 반려동물 밥과 자라기의 날은 `today` 가 읽는다.
   - 한 곳에서만 고치는 것 — 장면 크기 · 밭 · 방 · 문 · 출구 `rules/stages.js`, 앉는 자리 · 자세 거름 `rules/pose.js`, 사람 상자 · 앉은 치수 · 얹을 자리
     `rules/look.js`, 사람 누르기 판정 `rules/hit.js`, 가구의 몸 상자 · 누르기 판정 `rules/house.js` `bodyBox` · `pickItem`(그리기와 테도 이 상자를 쓴다 — 가구 표에 더하면 그대로 듣는다) · 든 가구가 놓일 칸 `holdTile`(비친 그림과 놓기가 함께 쓴다), 저장 꼴 `rules/save.js`, 물건 그림 크기 `art/objects.js` `SIZE`, 색과 색 사다리 `palette.js`, 물건 갈래의
     동작 `draw.js` `ACT_KINDS`, 화면 자리(창 · 곁 판 · 사람 카드 `#pmenu` · 알림) `ui.js`, 1:1 대화 · 막은 목록의 규칙 `rules/dm.js`, 동전 값 · 이긴 보상 · 전적 · 출석 `rules/econ.js`, 놀이의 게이지 · 궤적 · 남은 초
     `rules/play.js`(판정은 허브 — 두 쪽이 `village_play.json` 을 함께 읽는다), 「오늘」 `base.js` `today()`.
+  - ③ 의 규칙과 그림도 한 곳씩이다 — 농장 · 집 단계 0 · 1 · 2 의 크기 · 한도 `rules/stages.js`, 넓힌 밭 · 집을 앞 판이 아는 몫과 나머지로 나누고 붙이기 `rules/wide.js`(저장 `wide` 와 이웃 칸
+    `fz · fx · hz · hx` 가 같은 나누기), 농장 꾸밈의 표(칸 꾸밈 · 물건) · 놓기 판정(자리 · 한도 · 길막) · 이웃 칸 `fk · fo` 와 저장 `farm.deco` 의 부호 · 두 줄 담의 모서리 `nookMask` `rules/decor.js`,
+    차림의 표(자리 · 공짜와 산 것) · 탈이 덮는 것 `seenAs` `rules/look.js`, 가축(닭 · 양 · 젖소)의 표 · 마리 상한 · 자라기 · 먹이 · 거두기 · 우리 자리 · 시각과 씨앗으로 정하는 걸음 · 이웃 칸 `hd`
+    `rules/herd.js`, 강아지 · 고양이의 생김새 · 옷 표 · 이름 · 이웃 칸 `pt · pa` · 자라기(다섯 밤) · 하루 한 번 밥 · 따라가기와 쉬는 자리 `rules/pet.js`, 값 `rules/econ.js` `ECON`(씨앗 · 가구 ·
+    농장 물건 · 칸 꾸밈은 제 표), 사고 데려오는 자리를 여닫는 문 `rules/open.js` `OPEN` 한 줄(닫아도 저장 읽기와 이미 가진 것은 그대로). 번호가 곧 저장 · 이웃 글의 부호인 표는 끝에만 덧붙인다.
+    그림은 농장 칸 꾸밈 · 농장 물건 `art/farmdeco.js`, 작물 · 흙 · 집 바깥 세 단계 `art/objects.js`, 집 안 가구 서른여섯 · 벽지 여덟 · 바닥 여덟과 벽 옆면 `art/furniture.js`(칸 위로 솟는 높이는
+    `rules/house.js` `up`), 사람이 걸치는 것 `art/wear.js`, 동물 머리탈 · 전신탈 `art/suits.js`, 가축과 우리 `art/animals.js`, 강아지 · 고양이와 밥그릇 `art/pets.js` 이고, 색 사다리는 `palette.js`
+    끝의 `LOOK_X` · `FUR` · `ROOM` · `FARM` · `PET` · `HERD` 다.
   - 두 곳을 함께 고치는 것 — 낮은 창에서 놀이 판을 옆으로 펴는 조건은 `village.css` 와 `feats/play.js` `LOW` 에 같이 적혀 있고, 놀이 판과 꾸미기 판을 하나만 펴는 창(`feats/play.js` `tight`)의 950 은 `village.css` 의 두 판 폭(300 · 620)과 여백이다. 낮은 창의 꾸미기 판 자리는
     `village.css` 한 곳이고, `draw.js` `measureInsets` 는 판이 선 자리를 재어 장면을 아래 · 왼쪽 어느 쪽으로 비킬지 정한다.
   - 마을은 40×36 칸이고 위 26줄(`VILLAGE.yard`)이 광장, 아래가 놀이 마당이다. 광장은 난수 차례로 심어 `buildSquare` 를 고치면 다른 물건 자리까지 바뀐다 — 더할 물건은
     `buildVillage` 에서 광장을 다 지은 뒤 놓는다.
-  - 뒤에 선 사람의 얼굴을 가리는 키 큰 물건에는 `see` · `fade: 1`(가릴 때 비침)을, 바닥에 닿는 자리가 여럿인 물건에는 `sh` 대신 `feet` 를 단다.
+  - ③ 의 기능 이음 — 가게와 출하 상자 `feats/shop.js`: 갈래 다섯(씨앗 · 집 가구 · 농장 꾸밈 · 꾸밈 · 넓히기)을 제 손으로 세우고 다른 기능은 `addShelf` 로 더한다(목장이 「동물」). 사는 것은 모두
+    `buy` 를 지나 곧바로 적히고 값이 `TWICE_AT`(200원)부터는 두 번 눌러 산다. 넓히기는 농장 · 집을 한 단계씩 팔고, 칸에 넓힌 땅에 못 서게 될 꾸밈 수(`stageLoss`)가 서며 산 자리에서 커진다 —
+    창고로 간 꾸밈까지 한 번에 적고, 칸을 지은 뒤 단계가 바뀌었으면 사지 않는다. 출하 상자의 「모두 팔기」 는 창 아래 붙박이 띠다. 「내 모습」 `feats/wardrobe.js`: 갈래 여섯(모습 · 옷 · 모자 ·
+    소품 · 탈 · 반려 — `addTab` · `addPreview` 로 더함), 안 산 것은 입어 보기만 되고 「이대로 하기」 는 바꾼 글자만 적는다. 전신탈 · 머리탈 아래 자리를 입어 보면 무엇을 벗으면 보이는지
+    알리고, 이웃에게 가는 차림 칸은 `lx` 다. 농장 꾸미기 `feats/deco_farm.js`: 칸 꾸밈 붓 · 농장 물건 · 처음부터 있던 등 · 덤불 옮기기(치운 번호 `farm.deco.b`) · 이웃 칸 `fk · fo · fb` · 밟는 칸
+    덧판 한 장 · 내 저장 맞추기 `settleMine`. 가축 `feats/ranch.js`: 동물이 있는 우리만 덧땅에 세우고 걸음 자리에 그림 · 거두기 · 쓰다듬기 · 먹이통의 「목장」 창 · 가게 「동물」 갈래와 출하
+    줄(`addSale`) · 이웃 칸 `hd` · 처음 보는 농장의 그림은 뒤 프레임마다 두 장까지 나눠 굽는다. 강아지 · 고양이 `feats/pet.js`: 따라가기 · 동물 카드 · 쓰다듬기 · 하루 한 번 밥(`feedNow`) · 새끼가
+    자라는 순간 · 이웃 칸 `pt · pa` — 쓰다듬기 · 밥 뒤의 이름 · 하트는 이름표 벌리기(`draw.js` `spreadTags`)에 들어 사람 이름표를 다 놓은 뒤 비켜 선다(`petSpread`).
+    화면 자리 `ui.js` 에는 동물 카드(`UI.petCard` — 사람 카드 `#pmenu` 자리, 단추 줄은 사람 카드와 함께 `cardRow`)와 창 머리 띠(창 `#card` 의 제목은 굴려도 위에 붙박이고 닫기 단추가 그 띠
+    안 — `village.css` `.card>h2`)가 더해졌다. 카메라는 아래 띠 · 펼친 꾸미기 판 · 넓은 창에서 함께 편 놀이 판이 가리는 만큼을 빼고 남은 자리 가운데에 장면을 둔다(`draw.js` `measureInsets` ·
+    `camTarget`).
+  - 뒤에 선 사람 · 동물의 얼굴을 가리는 키 큰 물건에는 `see` · `fade: 1`(가릴 때 비침)을, 바닥에 닿는 자리가 여럿인 물건에는 `sh` 대신 `feet` 를 단다. 부품이 그리는 동물은 그리기 목록 항목에
+    `face: [발 x, 발 y, 얼굴까지 높이]` 를 달아 사람처럼 비침을 고르고(`draw.js` `hidesFace`), 집 안의 단단한 가구는 `scenes/house.js` 가 가구마다 그리기 물건 하나(`standOf`)를 기억해 같은 비침을 쓴다.
   - 새 사람의 첫 모습은 별명에서 정한다(`lookFrom`) — 모습은 이웃에게 나가므로 `saveKey` 처럼 사람에게서 나온 값으로 셈하지 않는다.
   - tsc 범위 밖이라 시험이 지킨다 — 파일 약속(팔레트 밖 색 0 · HTML 주입 0 · 직접 통신 0 · 인라인 0 · 모듈 문법 · 글 다듬기)은 `tests/test_village_game_files.py`,
     순수 규칙과 presence 최악 표본은 `test_village_rules.py` · `test_village_pose.py` · `test_village_hit.py`, 장면 · 물건 · 그리기는 `test_village_scene_table.py` ·
@@ -126,6 +151,17 @@
     `test_village_press_people.py` · `test_village_deco_pick.py`(가구 집기) · `test_village_back_on.py`, 저장은 `test_village_server_save.py`, 1:1 · 막기는 `test_village_dm.py`, 놀이는 `test_village_play.py`(셈) · `test_village_play_flow.py`(흐름) · `test_village_play_art.py`(그림), 동전 · 출석은
     `test_village_econ.py`, 공개 말과 1:1 이 글쇠 · 줄 누르기 때문에 서로에게 새지 않는 것과 받기를 꺼 둔 채 말할 때 묻는 것은 `test_village_say_keys.py`, 창은 `test_village_windows.py` 다. 벡터는 `tests/fixtures/community/` 이고, 칸을 일부러 바꾸면
     벡터도 함께 고친다.
+  - ③ 의 시험 — 규칙은 `test_village_decor.py`(벡터 `village_decor.json`) · `test_village_wear.py`(`village_wear.json`) · `test_village_wide.py`(넓힌 땅의 나누기 · 붙이기와 앞 판 왕복 —
+    `village_wide.json`, 얼린 앞 판 `village_rules_p1.json` · `village_rules_p2.json`) · `test_village_herd.py`(`village_herd.json`) · `test_village_pet.py`(`village_pet.json`) · `test_village_words.py`(낱말
+    그물과 부호 표의 앞부분 — 표에 줄을 더하면 그 줄도 시험 목록 끝에 더한다), 저장의 새 칸 · 표끼리의 맞물림 · 가장 큰 저장은 `test_village_rules.py`, 그림은 `test_village_farmdeco.py` ·
+    `test_village_furniture.py` · `test_village_wear_art.py`(지문 `village_person_art.json` — 아무것도 안 걸친 사람은 한 점도 달라지지 않는다) · `test_village_suits.py` · `test_village_animals.py`(지문
+    `village_herd_art.json` · `village_herd_own.json`) · `test_village_pets.py`(지문 `village_pets_art.json`) · `test_village_art_reads.py`, 장면 · 끌기 · 시계는 `test_village_places.py` · `test_village_drag.py` ·
+    `test_village_clock.py`, 기능은 `test_village_open.py`(문 · 갈래 더하기 · 두 번 누르기) · `test_village_shop.py` · `test_village_widen.py` · `test_village_wardrobe.py` · `test_village_deco_farm.py` ·
+    `test_village_house_deco.py` · `test_village_ranch.py` · `test_village_herd_shop.py` · `test_village_pet_walk.py` · `test_village_pet_adopt.py` · `test_village_pet_wear.py` · `test_village_pet_card.py` ·
+    `test_village_pet_grow.py` · `test_village_pet_feed.py` 다. 게임의 서로 다른 색은 600 을 넘지 않는다(`test_village_game_files.py`). 그림을 일부러 다시 그릴 때만 지문을 새로 짓는다.
+  - 이웃에게 보내는 한 덩이의 게임 몫은 3,450B 이고 칸 묶음마다의 몫(기본 160 · 말 1,600 · 농장 1,050 · 집 460 · 모습 60 · 반려 120)을 `test_village_rules.py` 의 `SHARES` 가 못박는다 — 새 칸은
+    제 몫 안에서만 더한다. 최악 표본은 `tests/fixtures/community/presence_budget.json`(`reach` 는 말을 덜지 않고 게임 몫 안, `cap` 은 오래된 말을 덜어 낸 뒤 허브 한도 4,096 안)이다. ③ 이 더한 칸은
+    넓힌 땅 `fz · fx · hz · hx` · 농장 꾸밈 `fk · fo · fb` · 가축 `hd` · 차림 `lx` · 반려동물 `pt · pa` 이고, 허브는 바뀌지 않아 이름표 없는 손님의 얼린 칸(`LEGACY_FIELDS`)에는 들지 않는다.
 
 계약:
 
@@ -208,7 +244,11 @@
   바깥 틀이 먼저 `crypto.randomUUID` 에서 멈춰 새 화면 전체가 빈다) — 허브 id 와 무관해 재시작 · 배포를 넘어 농장 · 아이디가 남는다. 아이디
   `tbm.name.v1:<saveKey>` · 게임 저장 `tbm.save.v2:<saveKey>`(브라우저 사람별 — 공용 PC 에서 앞사람 아이디가 뜨지 않게). 처음 열 때 v2 가 없거나
   못 읽으면 12-14 판의 `tbm.save.v1:<saveKey>` 를 읽어 한 번 옮기고, v1 은 쓰지도 지우지도 않는다. 판은 `{v:2, rev, gen, look, wear, own, coins, seeds, crops, inv, tiles,
-  house{z, w, f, items}, farm{z, day, t, deco}, blk, off, win, gs, att}` 이고(`blk` 막은 아이디 쉰 · `off` 받지 않기 · `win` 그날 받은 이긴 보상과 번호 서른 · `gs` 놀이마다 이김 · 짐 · 비김 · `att` 출석), 모르는 맨 위 칸과 모르는 가구는 버리지 않는다(뒤 판 탭이 쓴 것을 앞 판 탭이 지우지 않게 — 놓인 모르는 가구는
+  house{z, w, f, items}, farm{z, day, t, deco}, blk, off, win, gs, att, wide, herd, pet}` 이고(`blk` 막은 아이디 쉰 · `off` 받지 않기 · `win` 그날 받은 이긴 보상과 번호 서른 · `gs` 놀이마다 이김 · 짐 · 비김 · `att` 출석 ·
+  `wide` 넓힌 땅의 나머지 `{farm{day, t}, house{w, f, items}}` · `herd` 가축 `{day, feed, list, goods}` · `pet` 반려동물 `{k, out, hi, a}` — 하나는 `{n 이름, f 생김새, w 입은 것, b 데려온 날, g 다 자람, m 마지막 밥 날}`.
+  셋은 있을 때만 싣고 꼴이 깨지면 그 칸만 없다. 옛 자리 `farm.t` 는 늘 84칸이고 `house` 에는 앞 판이 아는 벽지 · 바닥 · 가구만 두어 앞 판이 그대로 읽는다 — 게임 안에서는 한 밭 · 한 집이고
+  쓸 때 나누고(`rules/wide.js` `splitSave`) 읽을 때 붙인다(`joinSave`). 나누지 않고 적힌 넓힌 밭과 단계 값이 깨진 밭은 칸 수가 말하는 단계로 나눠 읽고(`mendField`), 자리나 방향이 깨진 아는 가구는
+  창고로 보낸다. `wide` 바로 아래의 모르는 칸은 지키지만 그 안의 `farm` · `house` 에 더한 칸은 남지 않는다 — 뒤 판은 `wide` 의 새 칸으로 둔다), 모르는 맨 위 칸과 모르는 가구는 버리지 않는다(뒤 판 탭이 쓴 것을 앞 판 탭이 지우지 않게 — 놓인 모르는 가구는
   창고로 센다). 막은 사람의 열쇠 `blkBy` 도 그렇게 다닌다 — `rules/save.js` `KNOWN` 에 넣지 않고 `feats/dm.js` 가 읽으며, 서버가 다시 떴으면 버리고 아이디로 맞춘다. 하루에 한 번 · 하루 몇 원을 재는 곳은 모두 `today()`(한국 0시 — 다리 `now()`, 없으면 PC 시계)를 본다 —
   게임 하루 `dayNow()` 와 다르다. 64KB(UTF-16 글자 × 2)를 넘으면 쓰지 않고 한 번 알린다. 서버 저장이 선 곳에서는 이 열쇠들을 옮길 때 읽기만 하고, 닿기 전의 판은 사본 `tbm.box.v1:<loginid 지문>`
   하나에 둔다 — 사본이 있는 사람은 `{store:false}` 여도 브라우저 저장으로 돌아가지 않고 기다린다. 브라우저 저장에서 같은 사람의 창 둘은 한 열쇠를
@@ -228,7 +268,7 @@
   게임은 새 판을 알아본다 — 다리에 `features` 나 `room.send` 가 없거나(첫째 배포의 바깥 틀) `build` 가 제 파일 이름과 다르면 「판이 바뀌었어요 — 브라우저를 새로 고쳐 주세요」 를 한 번 알린다(저절로 새로 고치지 않는다).
 - **게임 문서 지킴** — 남이 보낸 글은 캔버스 `fillText` · `textContent` 로만 그린다(innerHTML 에 바깥 값 0). 색은 `frontend/village/palette.js` 한 곳에 이름으로
   (색 토큰 규칙 밖 — 결정 기록). 결과물 검사(`scripts/check_frontend_release.py`)는 맨 위의 모든 입구 문서(`index.html` 과 곁의 `*.html`)를 같은 그물로 본다.
-- **알고 둔 한계**(저장 · 판 섞임 · 1:1 · 놀이 · 꾸미기 — 그 밖은 `docs/TODO.md` 2장 커뮤니티 줄)
+- **알고 둔 한계**(저장 · 판 섞임 · 1:1 · 놀이 · 꾸미기 · 넓히기 · 동물 — 그 밖은 `docs/TODO.md` 2장 커뮤니티 줄)
   - 막기 — 서버가 다시 뜨거나 막은 목록을 쥔 세션 없는 사람이 500명을 넘어 걷히면 아이디로만 다시 맞춘다. 그사이 막힌 사람이 아이디를 바꿨으면 풀린다(다시 막으면 된다). 열어만 둔 화면이 본 바뀐 아이디는 다른 PC 의 저장이 먼저 올라가면 남지 않는다. 화면을 다시 연 직후 목록을 맞추는
     동안(쉰 개면 약 45초) 막은 사람의 1:1 은 내게 안 보이지만 그 사람에게는 닿은 것으로 보인다. 끄개 `village` 면 푸는 단추도 숨는다.
   - 1:1 — 웹소켓이 닫히는 순간에 보낸 것은 받음 확인이 오지 않는다. 폴링 답이 길에서 사라지면 그 답에 실린 1:1 과 청하기는 다시 오지 않는다(보낸 쪽은 받음 확인을 이미 받았다). 느린 연결에서 오래 잇달아 쓰면 늦게 닿고, 30초 넘게 밀린 줄은 「보내지 못했어요」 가 된다.
@@ -250,3 +290,10 @@
     되돌리기 앞부터 열려 있던 커뮤니티 탭은 「다시 붙는 중」 에 머문다 — 새로 고치면 앞 판 마을이 뜬다(앞 서버에 여는 창구가 없어 기다리는 것, 저장된 농장은 그대로).
   - 새로 고치지 않은 옛 탭 — 서버가 다시 뜬 직후에는 꺼져 있는 사람의 별명을 잡을 수 있다(주인에게는 아이디 폼이 서고, 농장은 섞이지 않는다). 놀이 마당에 있는 사람을 옛 장면 맨 아래 끝에 그리고, 받는 양은 바뀐 칸 전의 크기다. 옛 바깥 틀 안에 새 게임이 뜨면 앉은 이웃이 선 모습으로 보이고 그 자리에
     앉으면 다툰다.
+  - ③(수는 합성 · 같은 PC · 샘플 관측) — 장면에 처음 들어가는 프레임이 ② 보다 길다: 집 보통 판 5.2 ~ 5.7ms(② 2.5 ~ 3.0) · 꾸밈 가득한 2단계 집 10.7 ~ 11.7ms(② 3.1 ~ 3.3) · 꾸밈 · 가축 가득한
+    2단계 농장 26.8 ~ 28.9ms(② 는 0단계라 같은 조건이 아님 — 12.9 ~ 13.7). 이웃이 꾸밈을 가득 놓은 농장에 처음 들어가면 꾸밈 그림 · 덧판 굽기에 35ms 남짓이 더 든다. 문을 모두 닫아도 같고(가진 것은
+    그대로 그림), 다시 들어갈 때는 굽지 않는다. 0단계 농장 아래 두 줄에 놓은 꾸밈은 나무에 가린다. 나무 · 바위 · 집 · 출하 상자 · 울타리 · 연못은 옮기지 못한다(처음부터 있던 것 가운데 옮기는
+    것은 집 안 가구와 농장의 등 · 덤불이다). 반려동물 이름은 아이디와 같은 글자 규칙 · 사칭 낱말만 거른다 — 욕설 목록은 없다(아이디도 같다). 밥은 동물이 멈춰 선 때만 그린다 — 따라오는 중에
+    주거나 받으면 그릇 · 하트 없이 준 것으로만 남는다. 옷장 「반려」 에서 준 밥과 「다 자라게」 의 반짝임은 창 뒤에 선다. 첫 안내를 보고 아무것도 하지 않고 닫으면(저장이 한 번도 안 나감) 다음에
+    열 때 또 뜬다. 주인이 곧바로 아래로 걸으면 뒤따르는 동물의 얼굴 위에 주인 이름표가 선다. 폭 400 안팎 · 높이 388 안팎의 창에서는 알림(2.8초)이 창 머리 띠를 덮는다 — 「내 모습」 은 이름 오른쪽 끝, 가게에서 잇달아
+    사면 「가게」 · 가진 돈 · 「닫기」 까지.
