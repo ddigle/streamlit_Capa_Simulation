@@ -29,8 +29,8 @@ export default function (component) {
     paint: null, formatClip: null, formatParts: null,
     // 「설비 찾기」 맞춤을 마친 토큰(`applyFocus` — 이 마운트에서 토큰마다 한 번).
     focusSeen: new Set(),
-    // 개선 지도 맞춤을 마친 토큰(`applyImproveFocus`)과 지금 그린 핀 그림 열쇠 · 묶음(`drawImprove`).
-    improveSeen: new Set(), improveKey: '', improveClusters: [],
+    // 개선 지도 맞춤을 마친 토큰(`applyImproveFocus`)과 지금 그린 핀 그림 열쇠 · 묶음(`drawImprove`), 마지막 개선 누름 때(`improveAct`).
+    improveSeen: new Set(), improveKey: '', improveClusters: [], improveActAt: 0,
   })
   // 보기 전용(Space 층 상세 뷰어). 같은 도면을 그리되 편집 도구를 숨기고, 끌기는 화면 이동,
   // 누르기는 그 호기의 정보 한 줄이다.
@@ -8192,11 +8192,13 @@ export default function (component) {
       // 블록 위인지는 종류로 정한다 — 비활성·연결 없는 블록도 블록이라 고르지 않는다(보기 FAB 에는 고르기가 없다).
       // 열지 말지는 `openFloor` 가 거른다.
       S.lastViewOnBlock = Boolean(FAB && item && item.kind === 'block')
-      // 개선 섬 — 넣는 중이거나 핀 · 숫자 원 위의 누름 뒤 더블클릭은 확대가 아니다.
-      S.lastViewOnImp = Boolean(IMPROVE && (IMP.placing || drag.imp))
+      // 개선 섬 — 넣는 중 · 핀 · 숫자 원 위의 누름과 개선 누름 바로 뒤 누름(두 번 누름의 둘째 — 숫자 원이 확대돼 그 자리가 빈 곳 ·
+      // 핀으로 바뀌었거나 넣기가 끝났다)은 확대 더블클릭이 아니고, 둘째 누름은 다시 넣거나 카드를 열지 않는다.
+      const impAgain = IMPROVE && Date.now() - S.improveActAt <= DOUBLE_PRESS_MS
+      S.lastViewOnImp = Boolean(IMPROVE && (IMP.placing || drag.imp || impAgain))
       if (drag.moved) return
       // 개선 섬의 누름(넣는 자리 · 핀 · 숫자 원)이 층 블록 열기보다 먼저다(`improvePress` — 할 일이 없으면 지금 누름으로 간다).
-      if (IMPROVE && !drag.travelled && improvePress(drag)) return
+      if (IMPROVE && !drag.travelled && !impAgain && improvePress(drag)) return
       // FAB 의 층 블록은 누르면 그 층을 연다(끌었으면 열지 않는다). 나머지는 고르기다.
       if (S.lastViewOnBlock) {
         if (!drag.travelled) openFloor(item)
@@ -9285,6 +9287,7 @@ export default function (component) {
     else if (plan.act === 'pin') setTriggerValue('improvePin', { epoch: S.epoch, no: plan.no })
     else if (plan.act === 'cancel') setTriggerValue('improveCancel', { epoch: S.epoch })
     else if (plan.act === 'cluster') improveZoomInto(plan.key)
+    S.improveActAt = Date.now()
     return true
   }
   // 숫자 원을 누르면 그 묶음 가운데로 한 걸음 확대한다(`improveZoomTo` — maxZoom 까지). 사건은 없다.

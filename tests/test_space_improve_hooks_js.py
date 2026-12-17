@@ -766,18 +766,25 @@ def test_the_hooks_stand_only_when_the_screen_puts_improve_on_the_island() -> No
 def test_the_view_press_key_and_double_click_go_to_the_island_first() -> None:
     """보기 누름 — 누를 때 대상(핀 · 숫자 원)과 자리를 잡고(포인터 캡처 뒤 대상이 캔버스로 바뀐다),
     끌지 않고 떼면 개선 누름이 FAB 층 블록 열기보다 먼저다. 개선 섬에서 그 밖 누름은 호기 고르기 ·
-    정보 한 줄(`select` · `notePick`)을 건너뛴다. 넣는 중 · 핀 · 숫자 원 위의 더블클릭은 확대하지
-    않는다. 키는 보기 갈래 맨 앞에서 개선 키를 먼저 본다."""
+    정보 한 줄(`select` · `notePick`)을 건너뛴다. 넣는 중 · 핀 · 숫자 원 위와 개선 누름 바로 뒤(두
+    번 누름의 둘째 — `DOUBLE_PRESS_MS` 안)의 더블클릭은 확대하지 않고, 그 둘째 누름은 다시 넣거나
+    카드를 열지 않는다. 키는 보기 갈래 맨 앞에서 개선 키를 먼저 본다."""
     down = between("  svg.onpointerdown = (event) => {", "    const start = {")
     assert "imp: IMPROVE ? improveTargetOf(event.target) : null, at: p," in down
     up = between("    if (drag.mode === 'view') {", "    if (drag.mode === 'marquee') {")
-    assert "      S.lastViewOnImp = Boolean(IMPROVE && (IMP.placing || drag.imp))\n" in up
-    press = "      if (IMPROVE && !drag.travelled && improvePress(drag)) return\n"
+    again = "      const impAgain = IMPROVE && Date.now() - S.improveActAt <= DOUBLE_PRESS_MS\n"
+    assert again in up
+    assert (
+        "      S.lastViewOnImp = Boolean(IMPROVE && (IMP.placing || drag.imp || impAgain))\n" in up
+    )
+    assert up.index(again) < up.index("      if (drag.moved) return\n")
+    press = "      if (IMPROVE && !drag.travelled && !impAgain && improvePress(drag)) return\n"
     assert up.index("      if (drag.moved) return\n") < up.index(press)
     assert up.index(press) < up.index("      if (S.lastViewOnBlock) {")
     skip = "      if (IMPROVE) return\n"
     assert up.index("      if (drag.travelled) return\n") < up.index(skip)
     assert up.index(skip) < up.index("      select(drag.id)\n")
+    assert "    S.improveActAt = Date.now()\n    return true\n" in _js_decl("function improveAct(")
     dbl = between("  svg.ondblclick = (event) => {", "  host.onkeyup = ")
     assert "    if (IMPROVE && (IMP.placing || S.lastViewOnImp)) return\n" in dbl
     keys = between("  host.onkeydown = (event) => {", "    if (event.key === 'Escape' && S.drag)")
@@ -862,12 +869,12 @@ def assumed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[A
     from capa_simulation.io.bucket_place import PlaceInfo
     from capa_simulation.persistence.equipment_cache import clear_equipment_repository
 
-    _repository, scenario = _overlay(tmp_path)
     database = tmp_path / "equipment.duckdb"
     monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", database)
     monkeypatch.setattr(
         settings, "DUCKDB_PATH", database.with_name(f"{database.stem}_simulation.duckdb")
     )
+    _repository, scenario = _overlay(tmp_path)
     monkeypatch.setitem(app_module._SERVED, "data_dir", str(tmp_path))
     monkeypatch.delenv(improve_store.SWITCH_ENV, raising=False)
     monkeypatch.setattr(grades, "_SOURCE", None)
@@ -923,3 +930,5 @@ def test_the_improve_map_drawing_ignores_an_assumed_pair_on_the_request(
     with_pair = _editor(app, f"/views/improve_map/floors/{floor}", pair)
     assert json.dumps(with_pair, sort_keys=True) == json.dumps(official, sort_keys=True)
     assert _x(with_pair, "EQ-01") == _x(plain, "EQ-01")
+    # 맞춤 시선 끌기(UI-NAV-02)의 시간 · 곡선이 개선 섬에도 실린다.
+    assert official["attention"]
