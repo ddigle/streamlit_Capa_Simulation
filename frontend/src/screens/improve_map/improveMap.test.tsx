@@ -149,6 +149,16 @@ beforeEach(() => {
         return Promise.resolve(envelope(floorAnswer(url, floor)))
       }
       if (path === '/improve/around') return Promise.resolve(envelope({ around: { zones: [], bays: [], units: [], columns: [] }, place: 'DEMO-EQP-01 곁', around_day: TODAY, off_plan: null }))
+      if (method === 'POST' && path === '/improve/cards') {
+        const body = JSON.parse(String(init?.body)) as { title: string }
+        cards[13] = cardOf(13, { title: body.title, state: 'doing', after: null, mine: true })
+        return Promise.resolve(envelope({ card: cards[13], ver: 8, notices: [note('IM-05', '개선 카드를 저장했습니다')], beside: null }))
+      }
+      if (path === '/improve/cards/9/purge_preview') return Promise.resolve(envelope({ no: 9, rev: 2, objects: 1, photos: 0, line: '카드 9를 영구히 지웁니다 — 객체 1개 · 사진 0장' }))
+      if (method === 'DELETE' && path === '/improve/cards/9') {
+        delete cards[9]
+        return Promise.resolve(envelope({ no: 9, objects: 1, ver: 9, notices: [note('IM-05', '카드 9를 영구히 지웠습니다')], beside: null }))
+      }
       const no = /^\/improve\/cards\/(\d+)$/.exec(path)?.[1]
       const found = no ? cards[Number(no)] : undefined
       if (method === 'GET' && found) return Promise.resolve(envelope({ card: found, ver: 7 }))
@@ -278,6 +288,52 @@ describe('개선 지도 — 저장소 상태', () => {
     await waitFor(() => expect(calls.length).toBeGreaterThan(0))
     const mark = view.container.querySelector('.capa-data-error-mark') as HTMLElement
     expect([mark.dataset.code, mark.textContent?.includes('데이터 Error'), add().getAttribute('aria-disabled'), tipOf(add())]).toEqual([code, true, 'true', '데이터 Error'])
+  })
+})
+
+describe('개선 지도 — 카드 창과 지도', () => {
+  const openDialogs = () => [...document.querySelectorAll('dialog[open]')]
+
+  it('쓰던 초안에서 × 닫기는 한 번만 묻고(카드 창 물음 하나), 버리면 점선 핀 · 떠나기 확인 칸이 걷힌다', async () => {
+    const { view, calls, latest, improve } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(add())
+    act(() => latest().setTriggerValue('improvePoint', { epoch: 'e-1', x: 21.3, y: 7.0 }))
+    fireEvent.change(await view.findByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    await waitFor(() => expect(Object.keys(localEditsStore.getState().edits)).toEqual(['improve_map']))
+    fireEvent.click(view.getByRole('button', { name: '닫기' }))
+    expect(openDialogs().map((dialog) => dialog.querySelector('[data-key$="_confirm"]')?.getAttribute('data-key'))).toEqual(['improve_card_leave_confirm'])
+    fireEvent.click(document.querySelector('[data-key="improve_card_leave_confirm"]') as Element)
+    await waitFor(() => expect(improve()['draft']).toBeNull())
+    expect([openDialogs().length, Object.keys(localEditsStore.getState().edits), view.getByTestId('improve-map-no-card').textContent]).toEqual([0, [], '고른 카드 없음'])
+  })
+
+  it('넣기 저장이면 점선 핀이 걷히고 창은 저장한 카드(R1)로 서며 지도 답을 다시 읽는다', async () => {
+    const { view, calls, latest, improve } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(add())
+    act(() => latest().setTriggerValue('improvePoint', { epoch: 'e-1', x: 21.3, y: 7.0 }))
+    fireEvent.change(await view.findByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    const reads = floorReads().length
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(view.getByRole('heading', { name: '합성 카드 새' })).toBeTruthy())
+    await waitFor(() => expect(floorReads().length).toBeGreaterThan(reads))
+    expect([improve()['draft'], improve()['open'], view.getByTestId('improve-card-window').dataset.mode, Object.keys(localEditsStore.getState().edits)]).toEqual([null, 13, 'view', []])
+    expect(requested).toContain('GET /improve/cards/13')
+  })
+
+  it('영구 지우기면 창을 닫고 지도 답을 다시 읽는다', async () => {
+    cards[9] = cardOf(9, { hidden: { at: '2026-12-10T00:00:00Z' }, state: null, can: { edit: false, hide: false, restore: true, purge: true, photo: false, restore_photo: false } })
+    const { view, calls, latest, improve } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    act(() => latest().setTriggerValue('improvePin', { epoch: 'e-1', no: 9 }))
+    fireEvent.click(await view.findByRole('button', { name: '영구 지우기' }))
+    await waitFor(() => expect(document.querySelector('[data-testid="improve-purge-line"]')).not.toBeNull())
+    const reads = floorReads().length
+    fireEvent.click(document.querySelector('[data-key="improve_card_purge_confirm"]') as Element)
+    await waitFor(() => expect(view.getByTestId('improve-map-no-card')).toBeTruthy())
+    await waitFor(() => expect(floorReads().length).toBeGreaterThan(reads))
+    expect(improve()['open']).toBeNull()
   })
 })
 

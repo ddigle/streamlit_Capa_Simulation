@@ -353,6 +353,7 @@ export function CardWindow(props: CardWindowProps) {
       }
       notify(answer.data.notices)
       let latest = answer.data.card ?? null
+      let ver = answer.data.ver
       const made = latest?.no ?? answer.data.no ?? null
       if (made === null) return
       let failures = 0
@@ -360,22 +361,27 @@ export function CardWindow(props: CardWindowProps) {
         for (const photo of staged[side]) {
           try {
             const up = await uploadPhoto(made, side, photo.view, photo.thumb, newIdempotencyKey())
-            if (up.ok) latest = up.data.card ?? latest
-            else failures += 1
+            if (up.ok) {
+              latest = up.data.card ?? latest
+              ver = up.data.ver ?? ver
+            } else failures += 1
           } catch {
             failures += 1
           }
         }
       }
       if (failures && notices) notify([partialNote(notices.partial, failures)])
-      if (form.after && latest && latest.photos.after.length) {
+      // 후 날짜는 후 사진이 붙은 뒤의 판(마지막 R8 답의 rev)에 싣는다 — 서버가 첫 후 사진에 채운 날과 같으면 보내지 않는다.
+      if (form.after && latest && latest.photos.after.length && latest.after !== form.after) {
         const up = await editCard(made, { rev: latest.rev, after: form.after }, newIdempotencyKey())
-        if (up.ok) latest = up.data.card ?? latest
-        else notify(up.data?.notices?.length ? up.data.notices : [fallbackNote(up.status, up.code, up.message)])
+        if (up.ok) {
+          latest = up.data.card ?? latest
+          ver = up.data.ver ?? ver
+        } else notify(up.data?.notices?.length ? up.data.notices : [fallbackNote(up.status, up.code, up.message)])
       }
       setStaged({ before: [], after: [] })
       setBase(form)
-      saved({ no: made, card: latest, ver: answer.data.ver })
+      saved({ no: made, card: latest, ver })
     } catch (error) {
       holder.settle(lostAnswer(error))
       lost()

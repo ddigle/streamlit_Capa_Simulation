@@ -187,8 +187,42 @@ describe('개선 카드 창 — 넣기', () => {
       true,
       true,
     ])
-    expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ no: 12, ver: 8 })
+    // 마지막 쓰기 답(R8)의 판 번호를 넘긴다.
+    expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ no: 12, ver: 9 })
     expect(rows()).toEqual([['IM-05', '개선 카드를 저장했습니다']])
+  })
+
+  it('후 날짜는 후 사진을 올린 뒤 마지막 R8 답의 판(rev)으로 R3 에 싣는다', async () => {
+    const afterPhoto = { pid: 2, view: '/improve/photos/12/2.v.jpg', thumb: '/improve/photos/12/2.t.jpg' }
+    route = (call) => {
+      if (call.method === 'POST' && call.url.endsWith('/improve/cards')) return envelope({ card: cardOf(12, { before: '2026-12-10' }), ver: 8, notices: [], beside: null })
+      if (call.method === 'POST' && call.url.includes('/improve/cards/12/photos?side=after')) {
+        return envelope({ card: cardOf(12, { rev: 3, before: '2026-12-10', after: '2026-12-18', state: 'done', photos: { before: [], after: [afterPhoto] } }), ver: 9, notices: [] })
+      }
+      if (call.method === 'PATCH') return envelope({ card: cardOf(12, { rev: 4, before: '2026-12-10', after: '2026-12-15', state: 'done', photos: { before: [], after: [afterPhoto] } }), ver: 10, notices: [], beside: null })
+      return null
+    }
+    const { view, onSaved } = mount({ draft: DRAFT })
+    fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    const choose = (testId: string, day: string) => {
+      const field = view.getByTestId(testId)
+      fireEvent.click(field.querySelector('.capa-date-field') as Element)
+      fireEvent.click(field.querySelector(`[data-day="${day}"]`) as Element)
+      fireEvent.click(field.querySelector('.capa-date-apply') as Element)
+    }
+    choose('improve-card-before', '2026-12-10')
+    pick(view, 'after', [jpeg()])
+    await waitFor(() => expect((view.getByTestId('improve-card-after').querySelector('.capa-date-field') as HTMLButtonElement).disabled).toBe(false))
+    choose('improve-card-after', '2026-12-15')
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    const writes = sent.filter((call) => call.method !== 'GET').map((call) => `${call.method} ${call.url.replace(/^\/api\/v1/, '').split('?')[0]}`)
+    expect(writes).toEqual(['POST /improve/cards', 'POST /improve/cards/12/photos', 'PATCH /improve/cards/12'])
+    expect([sent.find((call) => call.method === 'POST' && call.url.endsWith('/improve/cards'))?.body, sent.find((call) => call.method === 'PATCH')?.body]).toEqual([
+      { floor: 'C1-2F', x: 21.3, y: 7.0, asof: '2026-12-18', title: '합성 카드 새', text: '', cat: null, before: '2026-12-10' },
+      { rev: 3, after: '2026-12-15' },
+    ])
+    expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ no: 12, ver: 10, card: { rev: 4, after: '2026-12-15' } })
   })
 
   it('HEIC 머리는 올리기 전에 거절 알림(IM-01) 하나, 여럿 가운데 일부 실패는 장 수를 채운 한 줄(IM-06)이다', async () => {
