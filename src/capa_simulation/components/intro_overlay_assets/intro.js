@@ -3925,8 +3925,10 @@ function createOverlay(api, data, initial, syncToolbar) {
   // 전환(Home 의 구멍 · Summary 조립)은 이것이 끝난 뒤 잇는다.
   let handedOff = false;
   // 펠트 커버 판에서는 영상 머리 줄이 앱 이름 · 심볼을 그린다(커버 머리 심볼은 감춘다). 타이틀은 그 영상 속 앱 이름 자리로
-  // 들어가고, 커버 라벨은 그 자리에 겹쳐 튀어나오지 않는다 — Summary 가 조립될 때 심볼과 함께 떠오른다(`brandLate`).
+  // 들어가고, 커버 라벨은 그 자리에 겹쳐 튀어나오지 않는다 — Summary 가 조립될 때 심볼과 함께 떠오른다(`brandLate` · `logoLate`).
+  // 타이틀을 영상이 그린 꼴(윤곽 · 망점)은 라벨만 늦게 띄운다 — 커버 머리 심볼은 내내 보이고 있어 다시 띄우면 꺼졌다 켜진다.
   let brandLate = false;
+  let logoLate = false;
   // 펠트 커버 판은 통째로 보이게 가운데 맞춘다(CSS `object-fit: contain`) — 영상 머리 줄은 어느 창에서나 보인다.
   function feltMarkRect() {
     const w = window.innerWidth;
@@ -3948,6 +3950,7 @@ function createOverlay(api, data, initial, syncToolbar) {
     // 라벨은 Summary 가 조립될 때 떠오른다(`brandLate`).
     const inFilm = FILM_TITLE_LOOKS.includes(stage.dataset.look);
     brandLate = !!filmMark || inFilm;
+    logoLate = !!filmMark;
     if (inFilm) return;
     if (reduce) {
       // 떠오르기 애니메이션(채움 both)이 투명도를 쥐고 있어 먼저 걷는다.
@@ -4003,6 +4006,9 @@ function createOverlay(api, data, initial, syncToolbar) {
     mode = "summary";
     window.clearInterval(poller);
     stage.classList.add("summary");
+    // 펠트 커버는 머리 심볼을 감춰 두었다(CSS) — Summary 가 되며 드러나는 순간부터 라벨과 함께 떠오를 때까지 투명하게 쥔다.
+    // 들어올 때의 떠오르기(채움 both)가 투명도를 쥐고 있어 인라인 서식은 듣지 않는다 — 그 위에 애니메이션 하나를 얹는다.
+    const logoHold = logoLate ? $(".head > .logo").animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: "forwards" }) : null;
     // 토글은 이 순간부터 보이는 자리(투명)라 Tab 이 닿는다 — 다 떠오를 때까지 묶는다(`revealToggles`).
     if (!reduce) toggleBox.inert = true;
     refreshAsked = false;
@@ -4047,10 +4053,14 @@ function createOverlay(api, data, initial, syncToolbar) {
     }
     revealToggles(true);
     if (brandLate) {
+      const late = logoLate ? [$(".head > .brand"), $(".head > .logo")] : [$(".head > .brand")];
       brandLate = false;
-      [$(".head > .brand"), $(".head > .logo")].forEach((el) =>
+      logoLate = false;
+      late.forEach((el) =>
         anim(el, [{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : 560, delay: reduce ? 0 : T.asofDelay, easing: OUT }),
       );
+      // 떠오르기가 그 위에 얹혔으니 잠시 쥔 투명을 걷는다.
+      if (logoHold) logoHold.cancel();
     }
     anim(asof, [{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }], { duration: reduce ? 1 : 700, delay: reduce ? 0 : T.asofDelay, easing: OUT });
     if (!reduce) {

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import math
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -19,8 +21,25 @@ from capa_simulation.design import tokens
 from capa_simulation.settings import APP_LABEL, APP_NAME, APP_SUBTITLE
 
 ASSETS = intro_overlay._ASSETS
+# 시험 자리에 두는 영상 파일의 바이트(`_demo_videos`).
+_DEMO_MP4 = b"\x00\x00\x00\x18ftypmp42"
+
+
+def _url(path: Path) -> str:
+    """정적 서빙 주소 — 파일이 있으면 내용 지문(sha256 앞 8자)이 붙는다."""
+    url = f"app/static/intro/{path.name}"
+    if not path.is_file():
+        return url
+    return f"{url}?v={hashlib.sha256(path.read_bytes()).hexdigest()[:8]}"
+
+
+def _demo_url(name: str) -> str:
+    """시험 자리에 둔 영상 한 판의 주소."""
+    return f"app/static/intro/{name}.mp4?v={hashlib.sha256(_DEMO_MP4).hexdigest()[:8]}"
+
+
 # 커버 바탕 영상 목록 — 파일이 다 있을 때 입장 화면이 처음 뜰 때의 값에 싣는 것
-# (`intro_overlay.intro_videos`).
+# (`intro_overlay.intro_videos`). 첫 장면 그림은 저장소 그림 그대로다.
 _VIDEO_NAMES = (
     "capa-launch",
     "capa-fable-dusk",
@@ -33,8 +52,8 @@ _VIDEO_NAMES = (
 )
 _VIDEO_LIST = [
     {
-        "video": f"app/static/intro/{name}.mp4",
-        "poster": f"app/static/intro/{name}-poster.jpg",
+        "video": _demo_url(name),
+        "poster": _url(intro_overlay.INTRO_VIDEO_DIR / f"{name}-poster.jpg"),
         "until": until,
         "look": look,
         "start": start,
@@ -1309,7 +1328,7 @@ def test_the_summary_back_arrow_returns_to_the_entry_cover() -> None:
 def _demo_videos(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, names: Any = None) -> None:
     """시험 자리에 소개 영상 파일을 둔다 — `names` 가 없으면 목록 전부."""
     for name in intro_overlay.INTRO_VIDEO_NAMES if names is None else names:
-        (tmp_path / f"{name}.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
+        (tmp_path / f"{name}.mp4").write_bytes(_DEMO_MP4)
     monkeypatch.setattr(st, "session_state", {})
     monkeypatch.setattr(intro_overlay, "intro_video_path", lambda name: tmp_path / f"{name}.mp4")
     monkeypatch.setattr(
@@ -1914,10 +1933,12 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
     }
     assert set(intro_overlay.INTRO_COVER_CUTS) <= set(intro_overlay.INTRO_VIDEO_NAMES)
     _demo_videos(tmp_path, monkeypatch, names=(*_VIDEO_NAMES, "capa-launch-cover"))
-    entries = {e["video"].rsplit("/", 1)[1]: e for e in intro_overlay.intro_videos()}
-    assert entries["capa-launch.mp4"]["cover"] == "app/static/intro/capa-launch-cover.mp4"
+    entries = {
+        e["video"].rsplit("/", 1)[1].split("?", 1)[0]: e for e in intro_overlay.intro_videos()
+    }
+    assert entries["capa-launch.mp4"]["cover"] == _demo_url("capa-launch-cover")
     assert entries["capa-launch.mp4"]["cover_poster"] == (
-        "app/static/intro/capa-launch-cover-poster.jpg"
+        _url(intro_overlay.INTRO_VIDEO_DIR / "capa-launch-cover-poster.jpg")
     )
     assert "cover" not in entries["capa-pixel.mp4"]
     assert "cover" not in entries["capa-fable-dusk.mp4"]
@@ -2045,6 +2066,9 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
         "max-width: max(calc(640 * var(--u)), min(440px, calc(1080 * var(--u))));"
         in load_w.split("}", 1)[0]
     )
+    # 여덟 편 점 줄이 단추 줄을 왼쪽으로 늘려 영상 머리 줄 캐릭터 위에 얹혀 — 펠트는 점을 걷는다.
+    felt_dots = _between(wide_css, '\n  .stage.film-on[data-look="felt"] .film-dots {', "}")
+    assert "display: none;" in felt_dots
     # 편집기가 1400px 아래로 그려지면 영상 단추 줄이 머리 줄 캐릭터를 덮어 그림만 남긴다.
     small_bar = css[
         css.index(
@@ -2109,6 +2133,21 @@ def test_the_four_looping_films_place_or_draw_the_title() -> None:
     assert "backdrop.loop = !!film && !film.until && (canEnter() || films.length < 2);" in update
     hand = _between(js, "async function handOffTitle() {", "// Home 이 심볼")
     assert "brandLate = !!filmMark || inFilm;" in hand
+    # 윤곽 · 망점은 커버 머리 심볼이 내내 보인다 — Summary 조립 때 라벨만 늦게 띄우고 심볼은 다시
+    # 띄우지 않는다(다시 띄우면 지연 동안 투명도 0 에 붙잡혀 꺼졌다 켜진다). 펠트만 심볼도 늦다.
+    assert "logoLate = !!filmMark;" in hand and "logoLate = !!filmMark || inFilm" not in hand
+    late = _between(js, "if (brandLate) {", "anim(asof,")
+    assert (
+        'const late = logoLate ? [$(".head > .brand"), $(".head > .logo")] : [$(".head > .brand")];'
+    ) in late
+    assert "late.forEach((el) =>" in late and late.count('".head > .logo"') == 1
+    # 펠트는 커버 심볼을 CSS 로 감춰 두어 Summary 가 되는 순간 드러난다 — 떠오를 때까지 투명하게
+    # 쥐었다가 떠오르기가 시작되면 걷는다(쥐지 않으면 잠깐 보였다 꺼졌다 떠오른다).
+    entry = _between(js, "async function summaryFromEntry() {", "if (brandLate) {")
+    assert entry.index('stage.classList.add("summary");') < entry.index(
+        'const logoHold = logoLate ? $(".head > .logo").animate([{ opacity: 0 }, { opacity: 0 }]'
+    )
+    assert late.index("late.forEach((el) =>") < late.index("if (logoHold) logoHold.cancel();")
     assert hand.index("if (inFilm) return;") < hand.index("title.getBoundingClientRect()")
     veil = _between(js, "function drawFilmVeil() {", "function narrowVeil() {")
     assert 'filmLook === "contour") contourVeil();' in veil
@@ -2132,6 +2171,18 @@ def test_the_four_looping_films_place_or_draw_the_title() -> None:
     low = _between(css, "@media (min-width: 761px) and (max-height: 600px) {", "\n}\n")
     assert ".film-dots {" in low and "display: none;" in low
     assert '[data-look="chip"] .film-btn .txt {' in low
+    # 단계 이름(글자 크기 고정)이 말줄임으로 잘리지 않게 펠트처럼 바닥 440px 까지 편다 — 칩은 오른쪽
+    # 그림에 닿는 좁은 창에서 긴 이름 칸만 넓힌다.
+    centre = _between(
+        css,
+        '.stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .load {',
+        "}",
+    )
+    assert "width: max(calc(600 * var(--u)), min(440px, calc(1080 * var(--u))));" in centre
+    chip_load = _between(css, '.stage.film-on[data-look="chip"] .load {', "}")
+    assert "max-width: max(calc(600 * var(--u)), min(440px, calc(1080 * var(--u))));" in chip_load
+    chip_steps = _between(css, '.stage.film-on[data-look="chip"] .steps {', "}")
+    assert "grid-template-columns: repeat(6, minmax(max-content, 1fr));" in chip_steps
     hidden = _between(
         css,
         '.stage.film-on:is([data-look="contour"], [data-look="dots"]) .title {',
@@ -2254,8 +2305,9 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
         poster = intro_overlay.intro_poster_path(name)
         assert video == root / "static" / "intro" / f"{name}.mp4"
         entry = intro_overlay.intro_video_entry(name)
-        assert entry["video"] == "app/" + video.relative_to(root).as_posix()
-        assert entry["poster"] == "app/" + poster.relative_to(root).as_posix()
+        assert entry["video"].split("?")[0] == "app/" + video.relative_to(root).as_posix()
+        assert entry["poster"].split("?")[0] == "app/" + poster.relative_to(root).as_posix()
+        assert (entry["video"], entry["poster"]) == (_url(video), _url(poster)), name
         data = video.read_bytes()
         assert data[4:8] == b"ftyp", name
         assert 0 <= data.index(b"moov") < data.index(b"mdat"), f"{name} 가 +faststart 가 아닙니다."
@@ -2270,8 +2322,8 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
         if plain:
             plain_data = intro_overlay.intro_video_path(plain).read_bytes()
             assert abs(_mp4_seconds(plain_data) - _mp4_seconds(data)) < 0.05, plain
-            assert entry["plain"] == f"app/static/intro/{plain}.mp4"
-            assert entry["plain_poster"] == f"app/static/intro/{plain}-poster.jpg"
+            assert entry["plain"] == _url(intro_overlay.intro_video_path(plain))
+            assert entry["plain_poster"] == _url(intro_overlay.intro_poster_path(plain))
         else:
             assert "plain" not in entry, name
         assert poster.read_bytes()[:3] == b"\xff\xd8\xff", name
@@ -2279,8 +2331,8 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
         if cover_cut:
             cut_data = intro_overlay.intro_video_path(cover_cut).read_bytes()
             assert entry["until"] < _mp4_seconds(cut_data), cover_cut
-            assert entry["cover"] == f"app/static/intro/{cover_cut}.mp4"
-            assert entry["cover_poster"] == f"app/static/intro/{cover_cut}-poster.jpg"
+            assert entry["cover"] == _url(intro_overlay.intro_video_path(cover_cut))
+            assert entry["cover_poster"] == _url(intro_overlay.intro_poster_path(cover_cut))
         else:
             assert "cover" not in entry, name
         total += len(data)
@@ -2289,8 +2341,8 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
     for name in stills:
         assert intro_overlay.intro_still_path(name).read_bytes()[:3] == b"\xff\xd8\xff", name
     pixel = intro_overlay.intro_video_entry("capa-pixel")
-    assert pixel["still"] == "app/static/intro/capa-pixel-still.jpg"
-    assert pixel["cover_still"] == "app/static/intro/capa-pixel-cover-still.jpg"
+    assert pixel["still"] == _url(intro_overlay.intro_still_path("capa-pixel"))
+    assert pixel["cover_still"] == _url(intro_overlay.intro_still_path("capa-pixel-cover"))
     for name in intro_overlay.INTRO_VIDEO_NAMES:
         if name != "capa-pixel":
             entry = intro_overlay.intro_video_entry(name)
@@ -2307,6 +2359,27 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
     )
     assert not (ASSETS / "capa-teaser.html").exists()
     assert not hasattr(intro_overlay, "INTRODUCE_TEASER_PATH")
+
+
+def test_intro_urls_carry_a_content_fingerprint(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """정적 서빙 주소 끝에 내용 지문(`?v=` — sha256 앞 8자)이 붙는다 — 두 서버 모두 정적 파일에
+    캐시 기한 없이 ETag 만 주어, 이름은 같고 내용만 바뀐 영상 · 그림을 전에 본 브라우저가 묻지 않고
+    옛 캐시에서 꺼냈다(배포 검토에서 드러남 — 새 서식에 옛 인코딩이 섞였다). 내용이 바뀌면 지문도
+    바뀌고, 같은 파일은 한 번만 센다. 파일이 없으면 지문 없이 낸다."""
+    _demo_videos(tmp_path, monkeypatch, names=("capa-pixel",))
+    intro_overlay._content_digest.cache_clear()
+    first = intro_overlay.intro_video_entry("capa-pixel")["video"]
+    assert first == _demo_url("capa-pixel")
+    assert re.fullmatch(r"app/static/intro/capa-pixel\.mp4\?v=[0-9a-f]{8}", first)
+    misses = intro_overlay._content_digest.cache_info().misses
+    assert intro_overlay.intro_video_entry("capa-pixel")["video"] == first
+    assert intro_overlay._content_digest.cache_info().misses == misses
+    (tmp_path / "capa-pixel.mp4").write_bytes(_DEMO_MP4 + b"\x00")
+    changed = intro_overlay.intro_video_entry("capa-pixel")["video"]
+    assert changed != first and changed == _url(tmp_path / "capa-pixel.mp4")
+    assert intro_overlay.intro_static_url(tmp_path / "none.jpg") == "app/static/intro/none.jpg"
 
 
 def test_films_start_on_their_poster_and_reduced_motion_waits_on_a_still(
@@ -2328,11 +2401,11 @@ def test_films_start_on_their_poster_and_reduced_motion_waits_on_a_still(
     _demo_videos(tmp_path, monkeypatch, names=("capa-pixel", "capa-pixel-cover"))
     (tmp_path / "capa-pixel-cover-still.jpg").write_bytes(b"\xff\xd8\xff")
     entry = intro_overlay.intro_video_entry("capa-pixel")
-    assert entry["cover_still"] == "app/static/intro/capa-pixel-cover-still.jpg"
+    assert entry["cover_still"] == _url(tmp_path / "capa-pixel-cover-still.jpg")
     assert "still" not in entry and entry["start"] == 0.0
     (tmp_path / "capa-pixel-still.jpg").write_bytes(b"\xff\xd8\xff")
     assert intro_overlay.intro_video_entry("capa-pixel")["still"] == (
-        "app/static/intro/capa-pixel-still.jpg"
+        _url(tmp_path / "capa-pixel-still.jpg")
     )
 
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
@@ -2342,6 +2415,10 @@ def test_films_start_on_their_poster_and_reduced_motion_waits_on_a_still(
     assert "coverStill: item.cover_still ? String(item.cover_still) : null," in films
     load = _between(js, "function loadFilm(next) {", "function playFilm()")
     assert "if (film.start) {" in load and "backdrop.currentTime = mine.start;" in load
+    # 옮기는 때는 영상 정보가 온 때(길이를 알아야 옮길 수 있고, 첫 장이 그려지기 전이다).
+    seek = _between(load, "if (film.start) {", "rememberClip();")
+    assert '"loadedmetadata",' in seek and "{ once: true }," in seek
+    assert "canplay" not in seek and "loadeddata" not in seek
     assert (
         'if (film !== mine || backdrop.getAttribute("src") !== cut.src '
         "|| backdrop.currentTime >= mine.start) return;"

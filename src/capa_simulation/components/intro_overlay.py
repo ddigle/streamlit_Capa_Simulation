@@ -38,9 +38,11 @@ HOME 첫 로딩은 몇 초가 걸린다. 그동안 빈 화면이 반쯤 그려�
   멈춘 채 무채색으로 가라앉고, 커버로 돌아오면 소리 없이 이어 돈다. 동작 줄이기를 켠 브라우저는 그림
   한 장(첫 장면 그림 — 첫 장면이 어두운 픽셀은 따로 둔 정지 그림)에서 기다리고, 영상을 하나도 받지
   못하면 바탕은 웨이퍼 맵으로 돌아간다. 목록은 처음 뜰 때의 값(`videos` — 있는 파일의 정적 서빙
-  주소와 끝으로 보는 초)에 실려 로딩 내내 바탕에 선다. 운영 서버에서도 누구에게나 선다(2026-12-02
-  사용자 결정 — 2026-11-24 의 「개발자에게만」 을 거뒀다. 펠트 영상 속 앱 화면은 합성 표본 수치이고
-  영상 안에 그 표지가 늘 떠 있다).
+  주소와 끝으로 보는 초)에 실려 로딩 내내 바탕에 선다. 주소 끝에는 내용 지문(`?v=` — sha256 앞
+  8자)이 붙는다 — 두 서버 모두 정적 파일에 캐시 기한 없이 ETag 만 주어, 이름은 같고 내용만
+  바뀐 파일을 전에 본 브라우저가 묻지 않고 옛 캐시에서 꺼냈다. 운영 서버에서도 누구에게나
+  선다(2026-12-02 사용자 결정 — 2026-11-24 의 「개발자에게만」 을 거뒀다. 펠트 영상 속 앱 화면은
+  합성 표본 수치이고 영상 안에 그 표지가 늘 떠 있다).
 
 원래 화면으로 들어간 뒤에는 사이드바 머리칸의 앱 이름 라벨(`S.PKG CAPA` / `AX Management` 두 줄 —
 `intro_summary.summary_label_script`)이 같은 요약을 다시 연다 — 화면이 그 라벨 속으로 접히며
@@ -92,6 +94,8 @@ AppTest 인스턴스마다 살아 있지 않아 `app.py` 를 여는 테스트는
 from __future__ import annotations
 
 import base64
+import functools
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -214,29 +218,51 @@ def intro_still_path(name: str) -> Path:
     return INTRO_VIDEO_DIR / f"{name}-still.jpg"
 
 
+@functools.lru_cache(maxsize=128)
+def _content_digest(path: Path, mtime_ns: int, size: int) -> str:
+    """파일 내용의 sha256 앞 8자. 고친 때 · 크기가 열쇠라 한 파일은 바뀌기 전까지 한 번만 센다."""
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()[:8]
+
+
+def intro_static_url(path: Path) -> str:
+    """정적 서빙 주소에 내용 지문(`?v=`)을 붙인다 — 이름은 같고 내용만 바뀐 파일을 브라우저가 옛
+    캐시에서 꺼내지 않게. 두 서버(Streamlit `app/static` · 새 화면 `/app/static`) 모두 질의는 보지
+    않고 파일을 내준다(범위 요청도 그대로). 파일이 없으면 지문 없이 낸다."""
+    url = f"{INTRO_VIDEO_URL_PREFIX}{path.name}"
+    if not path.is_file():
+        return url
+    stat = path.stat()
+    return f"{url}?v={_content_digest(path, stat.st_mtime_ns, stat.st_size)}"
+
+
 def intro_video_entry(name: str) -> dict[str, Any]:
-    """입장 화면 JS 가 받는 한 편 — 정적 서빙 주소(영상 · 첫 장면 그림), 끝으로 보는 초, 커버 꼴,
-    처음 도는 초, 있으면 정지 그림과 커버 판 · 글자 없는 판(영상 · 첫 장면 그림 · 정지 그림)."""
+    """입장 화면 JS 가 받는 한 편 — 정적 서빙 주소(영상 · 첫 장면 그림 — 내용 지문 붙음), 끝으로
+    보는 초, 커버 꼴, 처음 도는 초, 있으면 정지 그림과 커버 판 · 글자 없는 판(영상 · 첫 장면 그림 ·
+    정지 그림)."""
     until, look = next((u, k) for n, u, k in INTRO_VIDEOS if n == name)
     entry: dict[str, Any] = {
-        "video": f"{INTRO_VIDEO_URL_PREFIX}{name}.mp4",
-        "poster": f"{INTRO_VIDEO_URL_PREFIX}{name}-poster.jpg",
+        "video": intro_static_url(intro_video_path(name)),
+        "poster": intro_static_url(intro_poster_path(name)),
         "until": until,
         "look": look,
         "start": INTRO_START_AT.get(name, 0.0),
     }
     if intro_still_path(name).is_file():
-        entry["still"] = f"{INTRO_VIDEO_URL_PREFIX}{name}-still.jpg"
+        entry["still"] = intro_static_url(intro_still_path(name))
     cut = INTRO_COVER_CUTS.get(name)
     if cut and intro_video_path(cut).is_file():
-        entry["cover"] = f"{INTRO_VIDEO_URL_PREFIX}{cut}.mp4"
-        entry["cover_poster"] = f"{INTRO_VIDEO_URL_PREFIX}{cut}-poster.jpg"
+        entry["cover"] = intro_static_url(intro_video_path(cut))
+        entry["cover_poster"] = intro_static_url(intro_poster_path(cut))
         if intro_still_path(cut).is_file():
-            entry["cover_still"] = f"{INTRO_VIDEO_URL_PREFIX}{cut}-still.jpg"
+            entry["cover_still"] = intro_static_url(intro_still_path(cut))
     plain = INTRO_PLAIN_CUTS.get(name)
     if plain and intro_video_path(plain).is_file():
-        entry["plain"] = f"{INTRO_VIDEO_URL_PREFIX}{plain}.mp4"
-        entry["plain_poster"] = f"{INTRO_VIDEO_URL_PREFIX}{plain}-poster.jpg"
+        entry["plain"] = intro_static_url(intro_video_path(plain))
+        entry["plain_poster"] = intro_static_url(intro_poster_path(plain))
     return entry
 
 

@@ -1142,12 +1142,9 @@
     box-shadow: 0 0 0 1px #b9b2a4;
   }
 
-  .stage.film-on[data-look="felt"] .film-dots i {
-    background: rgb(18 19 19 / 22%);
-  }
-
-  .stage.film-on[data-look="felt"] .film-dots i[data-on] {
-    background: #121313;
+  /* 몇째 편인지 보이는 점은 걷는다 — 여덟 편 점 줄이 단추 줄을 왼쪽으로 늘려 영상 머리 줄 캐릭터(몽실) 위에 얹힌다. */
+  .stage.film-on[data-look="felt"] .film-dots {
+    display: none;
   }
 
   /* dusk — 저녁 바다 지평선 영상. 화면을 가득 채운 영상 가운데에 선다: 타이틀은 지평선 위, 단계와 단추는 지평선 아래.
@@ -1480,8 +1477,14 @@
     font-size: max(38px, calc(88 * var(--u) + 0.06 * var(--fx)));
   }
 
+  /* 단계 이름(글자 크기 고정)이 줄지 않게 — 펠트처럼 바닥 440px 까지 편다. 글자 자리가 그보다 좁은 창(오른쪽 그림에 닿는다)에서는
+     칸이 이름보다 좁아지지 않게 긴 이름 칸만 넓힌다. */
   .stage.film-on[data-look="chip"] .load {
-    max-width: calc(600 * var(--u));
+    max-width: max(calc(600 * var(--u)), min(440px, calc(1080 * var(--u))));
+  }
+
+  .stage.film-on[data-look="chip"] .steps {
+    grid-template-columns: repeat(6, minmax(max-content, 1fr));
   }
 
   /* topo — 골짜기 위 안개(영상 x 440–1480 · y 120–660) 가운데. */
@@ -1506,10 +1509,11 @@
     display: none;
   }
 
+  /* 단계 이름이 줄지 않게 펠트처럼 바닥 440px 까지 편다 — 가운데 맞춤이라 좁은 글자 자리(윤곽 · 망점) 밖으로 고르게 넘친다. */
   .stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .load {
     align-items: center;
-    width: max(330px, calc(600 * var(--u)));
-    max-width: 100%;
+    width: max(calc(600 * var(--u)), min(440px, calc(1080 * var(--u))));
+    max-width: calc(100vw - 32px);
   }
 
   .stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .steps {
