@@ -1,5 +1,6 @@
 // Purpose: 개선 카드 창 한 부품 — 보기(머리 · 자리 · 쓴 사람 · 전 · 후 사진 · 날짜 · 글) · 쓰기(넣기 · 고치기 칸과 칸 곁 거부 글) · 단추(서버 card.can 만 — 등급 밖은 숨김) · 사진 두 벌 준비와 올리기 · 영구 지우기 확인. 그릇(옆 판 · 팝업)은 부르는 쪽이 준다.
 // 쓰기 답의 알림(notices)은 그대로 알림창에 싣고, 알림이 없는 4xx 는 서버 글로 경고 · 실패 한 줄을 낸다. 판이 달라 409 면 카드를 다시 읽는다(쓰던 칸은 둔다).
+// 고치는 동안 카드가 바뀌면(사진 쓰기 답 · 409 다시 읽기) 손대지 않은 칸은 새 카드 값으로 옮기고, 저장은 손댄 칸만 싣는다.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AlertNote } from '../api/types.ts'
 import { lostAnswer, newIdempotencyKey, ResendKey, type WriteAnswer } from '../api/write.ts'
@@ -30,12 +31,14 @@ import {
   catOptions,
   changedFields,
   checkDates,
+  clashNote,
   editBody,
   emptyForm,
   fallbackNote,
   formOf,
   freshNote,
   partialNote,
+  rebaseForm,
   REFUSED_TEXTS,
   sameForm,
   STATE_WORDS,
@@ -170,6 +173,11 @@ export function CardWindow(props: CardWindowProps) {
   const [closeAsk, setCloseAsk] = useState(false)
   const keys = useRef(new Map<string, ResendKey>())
   const pickers = useRef<Record<ImproveSide, HTMLInputElement | null>>({ before: null, after: null })
+  // 비동기 쓰기 답이 올 때의 폼 · 기준 — 누른 때의 값이 아니라 그 사이 사용자가 더 고친 값을 본다.
+  const latest = useRef({ form, base, editing })
+  useEffect(() => {
+    latest.current = { form, base, editing }
+  })
 
   const keyOf = (act: string): ResendKey => {
     const held = keys.current.get(act)
@@ -183,14 +191,30 @@ export function CardWindow(props: CardWindowProps) {
   }
   const lost = () => notify([fallbackNote(0, null, SHELL_TEXT.failed)])
 
+  /** 새 카드를 받는다 — 고치는 중이면 폼을 새 카드에 맞추고(손대지 않은 칸 옮김), 판이 달라 다시 읽은 것이면 겹친 칸을 알린다. */
+  const takeCard = (next: ImproveCard, conflict = false) => {
+    setCard(next)
+    const held = latest.current
+    if (isNew || !held.editing) return
+    const moved = rebaseForm(held.form, held.base, next)
+    latest.current = { ...held, form: moved.form, base: moved.base }
+    setFormState(moved.form)
+    setBase(moved.base)
+    if (conflict && moved.clashed.length) alertsStore.getState().ingest([clashNote(moved.clashed)], page)
+  }
+  const takeRef = useRef(takeCard)
+  useEffect(() => {
+    takeRef.current = takeCard
+  })
+
   // 카드 받기(R1) — 숨긴 카드 · 도면 밖 카드도 번호로 선다. 없으면(404) 알림을 내고 창을 닫는다. 판이 달라(409) 다시 읽을 때도 이 길이다.
   const fetchCard = useCallback(
-    (target: number, alive: () => boolean) => {
+    (target: number, alive: () => boolean, conflict = false) => {
       readCard(target).then(
         (answer) => {
           if (!alive()) return
           if (answer.ok) {
-            setCard(answer.data.card)
+            takeRef.current(answer.data.card, conflict)
             setFailed(false)
             return
           }
@@ -253,7 +277,7 @@ export function CardWindow(props: CardWindowProps) {
     const got = answer.data?.beside ?? null
     if (got?.field === 'photo') return got
     if (got) setBeside(got)
-    if (answer.status === 409 && answer.code === 'conflict' && no !== null) fetchCard(no, () => true)
+    if (answer.status === 409 && answer.code === 'conflict' && no !== null) fetchCard(no, () => true, true)
     if (answer.status === 404 && answer.code === 'gone') closeRef.current()
     return got
   }
@@ -291,7 +315,7 @@ export function CardWindow(props: CardWindowProps) {
     let why: PrepFailure | null = null
     let serverNotes: readonly AlertNote[] = []
     let doneNote: AlertNote | null = null
-    let latest: ImproveCard | null = null
+    let latestCard: ImproveCard | null = null
     let ver: number | null | undefined = null
     const made: StagedPhoto[] = []
     setBusy('photo')
@@ -311,7 +335,7 @@ export function CardWindow(props: CardWindowProps) {
         }
         const answer = await uploadPhoto(card.no, side, prepared.view, prepared.thumb, newIdempotencyKey())
         if (answer.ok) {
-          latest = answer.data.card ?? latest
+          latestCard = answer.data.card ?? latestCard
           ver = answer.data.ver
           doneNote = answer.data.notices?.[0] ?? doneNote
           continue
@@ -329,12 +353,12 @@ export function CardWindow(props: CardWindowProps) {
       setBusy(null)
     }
     if (made.length) setStaged((held) => ({ ...held, [side]: [...held[side], ...made] }))
-    if (latest) setCard(latest)
+    if (latestCard) takeCard(latestCard)
     if (failures && files.length > 1) notify([partialNote(notices.partial, failures)])
     else if (failures && why) notify([freshNote(notices[why])])
     else if (failures) notify(serverNotes.length ? serverNotes : [fallbackNote(409, null, REFUSED_TEXTS.photos_full)])
     else if (doneNote) notify([doneNote])
-    if (latest) saved({ no: latest.no, card: latest, ver })
+    if (latestCard) saved({ no: latestCard.no, card: latestCard, ver })
   }
 
   const saveNew = async () => {
@@ -344,55 +368,66 @@ export function CardWindow(props: CardWindowProps) {
     const key = holder.take(JSON.stringify(body))
     setBusy('save')
     setBeside(null)
+    let answer: WriteAnswer<ImproveWriteResult>
     try {
-      const answer = await createCard(body, key)
+      answer = await createCard(body, key)
       holder.settle(false)
-      if (!answer.ok) {
-        refused(answer)
-        return
-      }
-      notify(answer.data.notices)
-      let latest = answer.data.card ?? null
-      let ver = answer.data.ver
-      const made = latest?.no ?? answer.data.no ?? null
-      if (made === null) return
-      let failures = 0
-      for (const side of SIDES) {
-        for (const photo of staged[side]) {
-          try {
-            const up = await uploadPhoto(made, side, photo.view, photo.thumb, newIdempotencyKey())
-            if (up.ok) {
-              latest = up.data.card ?? latest
-              ver = up.data.ver ?? ver
-            } else failures += 1
-          } catch {
-            failures += 1
-          }
-        }
-      }
-      if (failures && notices) notify([partialNote(notices.partial, failures)])
-      // 후 날짜는 후 사진이 붙은 뒤의 판(마지막 R8 답의 rev)에 싣는다 — 서버가 첫 후 사진에 채운 날과 같으면 보내지 않는다.
-      if (form.after && latest && latest.photos.after.length && latest.after !== form.after) {
-        const up = await editCard(made, { rev: latest.rev, after: form.after }, newIdempotencyKey())
-        if (up.ok) {
-          latest = up.data.card ?? latest
-          ver = up.data.ver ?? ver
-        } else notify(up.data?.notices?.length ? up.data.notices : [fallbackNote(up.status, up.code, up.message)])
-      }
-      setStaged({ before: [], after: [] })
-      setBase(form)
-      saved({ no: made, card: latest, ver })
     } catch (error) {
       holder.settle(lostAnswer(error))
       lost()
-    } finally {
       setBusy(null)
+      return
     }
+    if (!answer.ok) {
+      refused(answer)
+      setBusy(null)
+      return
+    }
+    notify(answer.data.notices)
+    let made: ImproveCard | null = answer.data.card ?? null
+    let ver = answer.data.ver
+    const madeNo = made?.no ?? answer.data.no ?? null
+    if (madeNo === null) {
+      setBusy(null)
+      return
+    }
+    // 만든 뒤의 일(사진 올리기 · 후 날짜)은 실패해도 만든 카드로 넘어간다 — 넣기 꼴이 남아 다시 누르면 카드가 둘 생기지 않게.
+    let failures = 0
+    for (const side of SIDES) {
+      for (const photo of staged[side]) {
+        try {
+          const up = await uploadPhoto(madeNo, side, photo.view, photo.thumb, newIdempotencyKey())
+          if (up.ok) {
+            made = up.data.card ?? made
+            ver = up.data.ver ?? ver
+          } else failures += 1
+        } catch {
+          failures += 1
+        }
+      }
+    }
+    if (failures && notices) notify([partialNote(notices.partial, failures)])
+    // 후 날짜는 후 사진이 붙은 뒤의 판(마지막 R8 답의 rev)에 싣는다 — 서버가 첫 후 사진에 채운 날과 같으면 보내지 않는다.
+    if (form.after && made && made.photos.after.length && made.after !== form.after) {
+      try {
+        const up = await editCard(madeNo, { rev: made.rev, after: form.after }, newIdempotencyKey())
+        if (up.ok) {
+          made = up.data.card ?? made
+          ver = up.data.ver ?? ver
+        } else notify(up.data?.notices?.length ? up.data.notices : [fallbackNote(up.status, up.code, up.message)])
+      } catch {
+        lost()
+      }
+    }
+    setStaged({ before: [], after: [] })
+    setBase(form)
+    setBusy(null)
+    saved({ no: madeNo, card: made, ver })
   }
 
   const saveEdit = async () => {
     if (!card) return
-    const body = editBody(card, form)
+    const body = editBody(card, form, base)
     if (!changedFields(body)) {
       setEditing(false)
       return
@@ -436,7 +471,7 @@ export function CardWindow(props: CardWindowProps) {
       }
       notify(answer.data.notices)
       const next = answer.data.card ?? null
-      if (next) setCard(next)
+      if (next) takeCard(next)
       saved({ no: card.no, card: next, ver: answer.data.ver })
     } catch (error) {
       holder.settle(lostAnswer(error))

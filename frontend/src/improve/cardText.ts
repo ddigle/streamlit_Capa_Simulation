@@ -39,6 +39,8 @@ export const CARD_TEXT = {
   leaveLost: '쓰던 카드 글과 고른 사진이 사라집니다',
   leaveMove: '버리고 이동',
   leaveClose: '버리고 닫기',
+  /** 판이 달라 다시 읽은 카드에서 쓰던 칸을 남도 고침 — {fields} 는 칸 이름. */
+  clashed: '다른 사람도 고친 칸: {fields} — 지금 값을 보고 다시 저장하세요',
 } as const
 
 export const STATE_WORDS: Record<ImproveState, string> = { doing: '진행 중', done: '완료' }
@@ -84,15 +86,60 @@ export function sameForm(a: CardForm, b: CardForm): boolean {
   return a.title === b.title && a.text === b.text && a.cat === b.cat && a.before === b.before && a.after === b.after
 }
 
-/** 고치기 본문 — 바뀐 칸만 싣고 판(rev)은 지금 카드의 것. */
-export function editBody(card: ImproveCard, form: CardForm): EditBody {
+/** 고치기 칸 이름 — 겹친 칸 알림이 부르는 이름. */
+export const FORM_FIELDS = ['title', 'text', 'cat', 'before', 'after'] as const
+export type FormField = (typeof FORM_FIELDS)[number]
+const FIELD_NAMES: Record<FormField, string> = {
+  title: CARD_TEXT.title,
+  text: CARD_TEXT.text,
+  cat: CARD_TEXT.cat,
+  before: CARD_TEXT.before,
+  after: CARD_TEXT.after,
+}
+
+/** 고치기 본문 — 사용자가 손댄 칸(`base` 는 「고치기」 를 누를 때의 폼)만, 그 가운데 지금 카드와 다른 것만 싣고 판(rev)은 지금 카드의 것.
+ *  손대지 않은 칸은 고치는 동안 카드가 바뀌어도(사진 쓰기 답 · 판이 달라 다시 읽음) 싣지 않는다 — 남의 고침 · 서버가 채운 후 날짜를 덮지 않게. */
+export function editBody(card: ImproveCard, form: CardForm, base: CardForm): EditBody {
   const body: EditBody = { rev: card.rev }
-  if (form.title.trim() !== card.title) body.title = form.title.trim()
-  if (form.text !== card.text) body.text = form.text
-  if (form.cat !== card.cat) body.cat = form.cat
-  if (form.before !== card.before && form.before) body.before = form.before
-  if (form.after !== card.after) body.after = form.after
+  const touched = (field: FormField) => form[field] !== base[field]
+  if (touched('title') && form.title.trim() !== card.title) body.title = form.title.trim()
+  if (touched('text') && form.text !== card.text) body.text = form.text
+  if (touched('cat') && form.cat !== card.cat) body.cat = form.cat
+  if (touched('before') && form.before && form.before !== card.before) body.before = form.before
+  if (touched('after') && form.after !== card.after) body.after = form.after
   return body
+}
+
+/** 고치는 동안 카드가 바뀌었을 때(사진 쓰기 답 · 판이 달라 다시 읽음) 폼을 새 카드에 맞춘다 — 손대지 않은 칸은 새 값으로 옮기고,
+ *  손댄 칸은 쓰던 값을 둔 채 기준만 새 값으로 옮긴다. 손댄 칸을 남도 다른 값으로 고쳤으면 `clashed` 에 싣는다(부르는 쪽이 알린다).
+ *  후 사진이 0장이 되면 서버가 후 날짜를 비우므로 폼도 비운다 — 그 칸은 후 사진이 없으면 잠겨 사용자가 비울 길이 없다. */
+export function rebaseForm(form: CardForm, base: CardForm, next: ImproveCard): { form: CardForm; base: CardForm; clashed: FormField[] } {
+  const fresh = formOf(next)
+  const outForm: CardForm = { ...form }
+  const outBase: CardForm = { ...base }
+  const clashed: FormField[] = []
+  const take = <K extends FormField>(field: K) => {
+    if (form[field] === base[field]) {
+      outForm[field] = fresh[field]
+      outBase[field] = fresh[field]
+      return
+    }
+    if (fresh[field] === base[field]) return
+    if (fresh[field] !== form[field]) clashed.push(field)
+    outBase[field] = fresh[field]
+  }
+  for (const field of FORM_FIELDS) take(field)
+  if (!next.photos.after.length) {
+    outForm.after = null
+    outBase.after = null
+  }
+  return { form: outForm, base: outBase, clashed }
+}
+
+/** 판이 달라 다시 읽은 카드에서 사용자가 손댄 칸을 남도 고쳤을 때 — 어느 칸인지 한 줄(다시 저장하면 쓰던 값이 그 칸을 덮는다). */
+export function clashNote(fields: readonly FormField[]): AlertNote {
+  const text = CARD_TEXT.clashed.replace('{fields}', fields.map((field) => FIELD_NAMES[field]).join(' · '))
+  return { code: 'IM-07', kind: 'event', level: 'check', short: text, full: text }
 }
 
 export function changedFields(body: EditBody): number {

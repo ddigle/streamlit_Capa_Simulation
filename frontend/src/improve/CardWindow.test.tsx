@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AlertNote } from '../api/types.ts'
 import { alertsStore } from '../state/alerts.ts'
+import { SHELL_TEXT } from '../text/shell.ts'
 import { CardWindow, type CardWindowProps } from './CardWindow.tsx'
 import type { MapLink } from './link.ts'
 import type { PrepDeps } from './photoPrep.ts'
@@ -225,6 +226,36 @@ describe('개선 카드 창 — 넣기', () => {
     expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ no: 12, ver: 10, card: { rev: 4, after: '2026-12-15' } })
   })
 
+  it('만든 뒤 후 날짜 R3 가 던져도 만든 카드로 넘어간다 — 다시 저장해 카드가 둘 생기지 않는다', async () => {
+    const afterPhoto = { pid: 2, view: '/improve/photos/12/2.v.jpg', thumb: '/improve/photos/12/2.t.jpg' }
+    route = (call) => {
+      if (call.method === 'POST' && call.url.endsWith('/improve/cards')) return envelope({ card: cardOf(12), ver: 8, notices: [], beside: null })
+      if (call.method === 'POST' && call.url.includes('/improve/cards/12/photos?side=after')) {
+        return envelope({ card: cardOf(12, { rev: 3, after: '2026-12-18', state: 'done', photos: { before: [], after: [afterPhoto] } }), ver: 9, notices: [] })
+      }
+      if (call.method === 'PATCH') throw new TypeError('network')
+      return null
+    }
+    const { view, onSaved } = mount({ draft: DRAFT })
+    fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    const choose = (testId: string, day: string) => {
+      const field = view.getByTestId(testId)
+      fireEvent.click(field.querySelector('.capa-date-field') as Element)
+      fireEvent.click(field.querySelector(`[data-day="${day}"]`) as Element)
+      fireEvent.click(field.querySelector('.capa-date-apply') as Element)
+    }
+    choose('improve-card-before', '2026-12-10')
+    pick(view, 'after', [jpeg()])
+    await waitFor(() => expect((view.getByTestId('improve-card-after').querySelector('.capa-date-field') as HTMLButtonElement).disabled).toBe(false))
+    choose('improve-card-after', '2026-12-15')
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(onSaved.mock.calls[0]?.[0]).toMatchObject({ no: 12, ver: 9, card: { rev: 3 } })
+    expect(sent.filter((call) => call.method === 'PATCH')).toHaveLength(1)
+    expect(sent.filter((call) => call.method === 'POST' && call.url.endsWith('/improve/cards'))).toHaveLength(1)
+    expect(rows()).toContainEqual(['FL-04', SHELL_TEXT.failed])
+  })
+
   it('HEIC 머리는 올리기 전에 거절 알림(IM-01) 하나, 여럿 가운데 일부 실패는 장 수를 채운 한 줄(IM-06)이다', async () => {
     const { view } = mount({ draft: DRAFT })
     pick(view, 'before', [heic()])
@@ -310,9 +341,87 @@ describe('개선 카드 창 — 보기 · 고치기', () => {
     card = cardOf(9, { rev: 3, title: '남이 고친 제목' })
     fireEvent.click(view.getByRole('button', { name: /저장/ }))
     await waitFor(() => expect(sent.filter((call) => call.method === 'GET' && call.url.endsWith('/improve/cards/9'))).toHaveLength(2))
-    expect(rows()).toEqual([['IM-07', '그 사이 다른 사람이 고쳤습니다']])
+    // 쓰던 제목을 남도 고쳤으면 어느 칸인지 한 줄 더 — 다시 저장하면 쓰던 값이 덮는 것을 안다.
+    await waitFor(() =>
+      expect(rows()).toEqual([
+        ['IM-07', '그 사이 다른 사람이 고쳤습니다'],
+        ['IM-07', '다른 사람도 고친 칸: 제목 — 지금 값을 보고 다시 저장하세요'],
+      ]),
+    )
     expect([(view.getByLabelText('제목') as HTMLInputElement).value, onSaved.mock.calls.length]).toEqual(['고친 제목', 0])
     expect(sent.find((call) => call.method === 'PATCH')?.body).toEqual({ rev: 2, title: '고친 제목' })
+  })
+
+  it('409 뒤 다시 저장은 손댄 칸만 싣는다 — 다시 읽은 카드의 남의 고침(손대지 않은 칸)을 덮지 않고 칸도 새 값을 보인다', async () => {
+    let patches = 0
+    route = (call) => {
+      if (call.method !== 'PATCH') return null
+      patches += 1
+      if (patches === 1) {
+        card = cardOf(9, { rev: 3, title: '남이 고친 제목' })
+        return envelope({ notices: [note('IM-07', 'check', '그 사이 다른 사람이 고쳤습니다')] }, 409, { error: 'conflict', message: '그 사이 다른 사람이 고쳤습니다' })
+      }
+      return envelope({ card: cardOf(9, { rev: 4, title: '남이 고친 제목', text: '내가 고친 글' }), ver: 10, notices: [], beside: null })
+    }
+    const { view } = mount({ no: 9 })
+    fireEvent.click(await view.findByRole('button', { name: '고치기' }))
+    fireEvent.change(view.getByLabelText('글'), { target: { value: '내가 고친 글' } })
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect((view.getByLabelText('제목') as HTMLInputElement).value).toBe('남이 고친 제목'))
+    expect((view.getByLabelText('글') as HTMLTextAreaElement).value).toBe('내가 고친 글')
+    // 겹친 칸이 없으면 서버 IM-07 한 줄뿐이다.
+    expect(rows()).toEqual([['IM-07', '그 사이 다른 사람이 고쳤습니다']])
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(patches).toBe(2))
+    expect(sent.filter((call) => call.method === 'PATCH').map((call) => call.body)).toEqual([
+      { rev: 2, text: '내가 고친 글' },
+      { rev: 3, text: '내가 고친 글' },
+    ])
+  })
+
+  it('고치기에서 후 사진을 붙이면 후 날짜 칸이 서버가 채운 날을 보이고, 아무것도 고치지 않은 저장은 PATCH 를 보내지 않는다', async () => {
+    const afterPhoto = { pid: 2, view: '/improve/photos/9/2.v.jpg', thumb: '/improve/photos/9/2.t.jpg' }
+    route = (call) =>
+      call.method === 'POST' && call.url.includes('/improve/cards/9/photos?side=after')
+        ? envelope({ card: cardOf(9, { rev: 3, after: '2026-12-18', state: 'done', photos: { before: [], after: [afterPhoto] } }), ver: 9, notices: [] })
+        : null
+    const { view } = mount({ no: 9 })
+    fireEvent.click(await view.findByRole('button', { name: '고치기' }))
+    pick(view, 'after', [jpeg()])
+    const field = () => view.getByTestId('improve-card-after').querySelector('.capa-date-field') as HTMLButtonElement
+    await waitFor(() => expect(field().disabled).toBe(false))
+    expect(field().textContent).toContain('26.12.18')
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(view.getByRole('button', { name: '고치기' })).toBeTruthy())
+    expect(sent.filter((call) => call.method === 'PATCH')).toHaveLength(0)
+  })
+
+  it('고치기에서 마지막 후 사진을 빼면 후 날짜 칸이 비고, 고친 제목은 그대로 저장된다', async () => {
+    const afterPhoto = { pid: 2, view: '/improve/photos/9/2.v.jpg', thumb: '/improve/photos/9/2.t.jpg' }
+    card = cardOf(9, { rev: 3, after: '2026-12-18', state: 'done', photos: { before: [], after: [afterPhoto] } })
+    route = (call) => {
+      if (call.method === 'DELETE' && call.url.includes('/improve/cards/9/photos/2')) {
+        return envelope({ card: cardOf(9, { rev: 4, after: null, state: 'doing', photos: { before: [], after: [] } }), ver: 9, notices: [] })
+      }
+      if (call.method === 'PATCH') return envelope({ card: cardOf(9, { rev: 5, title: '합성 카드 고침' }), ver: 10, notices: [], beside: null })
+      return null
+    }
+    const { view } = mount({ no: 9 })
+    fireEvent.click(await view.findByRole('button', { name: '고치기' }))
+    // 후 날짜를 먼저 손대고 사진을 빼도 칸이 비어 저장이 잠기지 않는다.
+    const after = view.getByTestId('improve-card-after')
+    fireEvent.click(after.querySelector('.capa-date-field') as Element)
+    fireEvent.click(after.querySelector('[data-day="2026-12-17"]') as Element)
+    fireEvent.click(after.querySelector('.capa-date-apply') as Element)
+    fireEvent.click(within(view.getByTestId('improve-photos-after')).getByRole('button', { name: '사진 빼기' }))
+    await waitFor(() => expect(view.queryByTestId('improve-photos-after')).toBeNull())
+    fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 고침' } })
+    const save = view.getByRole('button', { name: /저장/ })
+    expect([save.getAttribute('aria-disabled'), tipOf(save)]).toEqual([null, null])
+    expect(view.getByTestId('improve-card-after').querySelector('.capa-date-field')?.textContent).not.toContain('26.12.1')
+    fireEvent.click(save)
+    await waitFor(() => expect(sent.filter((call) => call.method === 'PATCH')).toHaveLength(1))
+    expect(sent.find((call) => call.method === 'PATCH')?.body).toEqual({ rev: 4, title: '합성 카드 고침' })
   })
 
   it('고치기 꼴의 사진 거부는 그 사진(index) 곁 한 줄이다', async () => {

@@ -1,6 +1,6 @@
 // Purpose: 시험 — 개선 지도 순수 셈(섬 data 개선 칸이 계약 표본 리터럴과 글자 그대로 같다 · 섬 사건은 지금 epoch 것만 · 기간 따라감 판정 · 날짜 판정 차례).
 import { describe, expect, it } from 'vitest'
-import { checkDates, DATE_TEXTS, editBody, partialNote } from '../../improve/cardText.ts'
+import { checkDates, clashNote, DATE_TEXTS, editBody, partialNote, rebaseForm } from '../../improve/cardText.ts'
 import { followRange } from '../../improve/query.ts'
 import type { ImproveCard, ImproveMapFloor } from '../../improve/types.ts'
 import { islandImprove, rangeAfterApply, readNavigate, readPin, readPoint, readCancel, readAsOf } from './mapState.ts'
@@ -94,9 +94,35 @@ describe('카드 창 순수 셈', () => {
     expect(checkDates('2026-12-01', '2026-12-05', '2026-12-18', true)).toBeNull()
   })
 
-  it('고치기 본문은 바뀐 칸만 · 지금 판을 싣고, 일부 실패 알림은 장 수를 채우고 id 를 걷는다', () => {
+  it('고치기 본문은 손댄 칸 가운데 지금 카드와 다른 것만 · 지금 판을 싣는다', () => {
     const card = { rev: 4, title: '합성 카드 9', text: '글', cat: 2, before: '2026-12-01', after: null } as unknown as ImproveCard
-    expect(editBody(card, { title: ' 합성 카드 9 ', text: '글', cat: null, before: '2026-12-01', after: null })).toEqual({ rev: 4, cat: null })
+    const base = { title: '합성 카드 9', text: '글', cat: 2, before: '2026-12-01', after: null }
+    expect(editBody(card, { title: ' 합성 카드 9 ', text: '글', cat: null, before: '2026-12-01', after: null }, base)).toEqual({ rev: 4, cat: null })
+    // 손대지 않은 칸은 카드가 그 사이 바뀌어도 싣지 않는다(서버가 채운 후 날짜 · 남이 고친 제목).
+    const moved = { ...card, rev: 5, title: '남이 고친 제목', after: '2026-12-18' } as unknown as ImproveCard
+    expect(editBody(moved, { ...base, text: '내가 고친 글' }, base)).toEqual({ rev: 5, text: '내가 고친 글' })
+  })
+
+  it('고치는 동안 카드가 바뀌면 손대지 않은 칸은 새 값으로 옮기고, 손댄 칸은 두되 남도 고친 칸을 가린다 · 후 사진 0장이면 후 날짜를 비운다', () => {
+    const photo = { pid: 2, view: '/v', thumb: '/t' }
+    const cardWith = (over: Record<string, unknown>) =>
+      ({ rev: 3, title: '합성 카드 9', text: '글', cat: 2, before: '2026-12-01', after: null, photos: { before: [], after: [] }, ...over }) as unknown as ImproveCard
+    const base = { title: '합성 카드 9', text: '글', cat: 2, before: '2026-12-01', after: null }
+    // 서버가 첫 후 사진에 후 날짜를 채움 — 손대지 않은 후 날짜 칸이 그 날을 보인다.
+    const filled = rebaseForm(base, base, cardWith({ after: '2026-12-18', photos: { before: [], after: [photo] } }))
+    expect([filled.form.after, filled.base.after, filled.clashed]).toEqual(['2026-12-18', '2026-12-18', []])
+    // 남이 제목 · 글을 고침 — 제목(손대지 않음)은 새 값, 글(손댐 · 남도 고침)은 쓰던 값을 두고 겹침으로 가린다.
+    const typed = { ...base, text: '내가 고친 글' }
+    const moved = rebaseForm(typed, base, cardWith({ rev: 4, title: '남이 고친 제목', text: '남이 고친 글' }))
+    expect([moved.form.title, moved.form.text, moved.base.text, moved.clashed]).toEqual(['남이 고친 제목', '내가 고친 글', '남이 고친 글', ['text']])
+    expect(clashNote(moved.clashed).short).toBe('다른 사람도 고친 칸: 글 — 지금 값을 보고 다시 저장하세요')
+    // 손댄 후 날짜라도 후 사진이 0장이면 비운다(그 칸은 잠겨 비울 길이 없다).
+    const dated = { ...base, after: '2026-12-10' }
+    const emptied = rebaseForm(dated, { ...base, after: '2026-12-05' }, cardWith({ after: null }))
+    expect([emptied.form.after, emptied.base.after]).toEqual([null, null])
+  })
+
+  it('일부 실패 알림은 장 수를 채우고 id 를 걷는다', () => {
     const note = partialNote({ id: 'w-1', code: 'IM-06', kind: 'event', level: 'check', short: '사진 {n}장을 올리지 못했습니다', full: '사진 {n}장을 올리지 못했습니다' }, 2)
     expect([note.id, note.short, note.full]).toEqual([undefined, '사진 2장을 올리지 못했습니다', '사진 2장을 올리지 못했습니다'])
   })
