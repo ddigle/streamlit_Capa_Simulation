@@ -197,7 +197,13 @@ def test_trying_then_closing_changes_nothing(wear: dict[str, Any]) -> None:
 def test_buying_takes_two_presses_and_is_written_at_once(wear: dict[str, Any]) -> None:
     got = wear["buy"]
     assert got["once"] == ["한 번 더 누르기", [], 1000]
-    assert got["twice"] == [["pet_n_bell"], 850, ["pet_n_bell"], 850, "방울 목걸이 샀어요 — 「내 모습」 의 「반려」 에서 입어요"]
+    assert got["twice"] == [
+        ["pet_n_bell"],
+        850,
+        ["pet_n_bell"],
+        850,
+        "방울 목걸이 샀어요 — 「내 모습」 의 「반려」 에서 입어요",
+    ]
     # 산 것은 다시 못 산다
     assert got["row"] == ["방울 목걸이", "가진 것", "입어 보기"]
     # 입어 보던 스웨터 · 미리보기 그대로, 미리보기는 하나
