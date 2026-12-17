@@ -194,6 +194,14 @@ UI.petCard = (k) => {
   fillPet(d); onStage();
 };
 UI.petCardShut = () => { if (CARD.pet) UI.cardClose(); };
+// 띄운 동물 카드가 그 동물이면 글 · 단추를 새로 채운다(자라서 「아기」 가 빠진 때) — 닫지 않고 크기만 다시 재 그 동물 곁에 다시 놓으며, 카드 안 단추에 있던 초점은 같은 단추로
+UI.petCardFresh = (k) => {
+  if (!CARD.pet || CARD.k !== k) return;
+  const d = petCard(k); if (!d) { UI.cardClose(); return; }
+  const c = CARD.el, f = document.activeElement, act = c.contains(f) && f.dataset ? f.dataset.act : null;
+  fillPet(d); measureCard(); CARD.left = NaN; placeCard();
+  if (act) (c.querySelector('[data-act="' + act + '"]') || cv).focus({ preventScroll: true });
+};
 // back(Esc)이면 초점을 연 자리로 — 사람들 판 줄의 「고르기」, 캔버스에서 띄운 것은 캔버스. 그 밖에 카드 안에 있던 초점은 캔버스로
 UI.cardClose = (back) => {
   if (CARD.k === null) return;

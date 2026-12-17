@@ -1,15 +1,15 @@
-// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 동물 누르기(동물 카드) · 쓰다듬기(하트 · 이름 — 막은 사람 것은 거름)와 밥 주기 · 다 자라게 하기 동작을 내보낸다.
+// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 동물 누르기(동물 카드) · 쓰다듬기(하트 · 이름 — 막은 사람 것은 거름) · 새끼가 자라는 순간(내 것은 때가 되고 사람이 보고 있을 때, 이웃 것은 받은 글이 새끼에서 다 자람으로 바뀐 때 종류마다 한 번)과 밥 주기 · 다 자라게 하기 동작을 내보낸다.
 import { today } from '../base.js';
-import { PAL } from '../palette.js';
+import { PAL, RAMP } from '../palette.js';
 import { OPEN } from '../rules/open.js';
 import { ctx, NET, S, UI, V, addPart } from '../state.js';
 import { blockedIn, DIRV, everyoneHere, meTile, onExit } from '../scenes.js';
 import { addPres, nameOf } from '../net.js';
-import { markDirty } from '../draw.js';
+import { burst, markDirty, markQuiet, movedAway } from '../draw.js';
 import { around, faceTo, walkTo } from '../input.js';
 import { isBlocked } from './dm.js';
 import { spotsOf, standUp } from './sit.js';
-import { decPa, decPet, encPa, encPet, fedToday, feedPet, growPet, isBaby, newPet, PET_GROW, petDays, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
+import { canGrow, decPa, decPet, encPa, encPet, fedToday, feedPet, growPet, isBaby, newPet, PET_GROW, petDays, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
 import { buildPets, heartSprite, petBox, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
 
 // 내가 보내고 그리는 동물 글 — 저장을 읽은 뒤 · 다른 판을 받은 뒤 · 바뀐 때만 짓는다(빈 글이면 동물 없음 · 숨김). 그리는 모습도 이 글을 푼 것이라 이웃 화면과 같다
@@ -42,8 +42,9 @@ function stepOne(k, code, o, t, dt, now) {
   let q = PETS.get(k);
   if (!q || q.code !== code) {
     const look = decPet(code); if (!look) { PETS.delete(k); return; }
-    if (!q) PETS.set(k, (q = { st: null, dir: t.d, pose: 'stand', fr: 0 }));
+    const was = !!q; if (!q) PETS.set(k, (q = { st: null, dir: t.d, pose: 'stand', fr: 0 }));
     q.code = code; q.look = look;
+    if (was && UI.petCardFresh) UI.petCardFresh(k); // 띄운 그 동물의 카드는 새 모습의 글로(자라서 「아기」 가 빠짐)
   }
   q.live = true;
   const was = q.st, bx = was ? was.x : 0, by = was ? was.y : 0;
@@ -193,6 +194,42 @@ export function petCard(k) {
   return { head: calledOf(q) + ' · ' + owner + '네 ' + kind, line: '', acts: [['pet', '쓰다듬기', () => petTouch(k)], card] };
 }
 
+// ---- 자라는 순간 ------------------------------------------------------------------
+// 때가 돼도 곧바로 바꾸지 않는다 — 사람이 보고 있을 때 내 눈앞에서 자란다. 보고 있다: 마지막 손놀림이 이만큼(ms) 안(S.actT 는 5초에 한 번만 적히니 실제로는 5 ~ 10초)
+const LOOK_MS = 10000;
+// 반짝임 — 동물 둘레 여덟 자리에서 둘씩 튄다(화단 · 출석 도장과 같은 불꽃, 색은 있는 것)
+const SPARK = [PAL.gold, RAMP.blossom[2], RAMP.coin[3]];
+function sparkle(q) {
+  const [x, y] = footOf(q);
+  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; burst(x + Math.cos(a) * 11, y - 9 + Math.sin(a) * 8, SPARK[i % 3], 2, true); }
+}
+// 그 동물 둘레에 반짝임과 하트(이름) — 이 장면에 없으면 아무것도 안 그린다
+function moment(k) { const q = PETS.get(k); if (!q || !q.st) return; sparkle(q); shown.set(k, performance.now()); }
+// 내 동물이 다 자랐다 — 보낼 글을 다시 짓고, 반짝임 · 하트와 알림 한 번 · 대화창 한 줄(이름 뒤에 조사를 붙이지 않는다 — 받침이 저마다다).
+// 알림 칸이 화면 읽기 자리라 대화창 줄은 조용히
+function grown(one) {
+  petChanged(); moment('me');
+  const m = one.n + ' · 다 자랐어요'; UI.toast(m); UI.sys(m, true);
+}
+// 0.5초마다 — 자라기 문이 열렸고 데리고 나와 이 장면에 서 있는 새끼가 때가 됐으면, 사람이 보고 있고 열린 창 · 놀이 판 · 청하기 카드가 없고 밀린 창이
+// 아닐 때 걸쇠를 세운다. 사람이 손댄 것이 아니라 날 넘김 표시(markQuiet — 열어만 둔 PC 가 다른 PC 의 판을 덮지 않게)
+function slow(now) {
+  const pet = S.save && S.save.pet, one = petOf(pet), q = PETS.get('me'), d = today();
+  if (!OPEN.grow || !one || !pet.out || !q || !q.st || !canGrow(one, d)) return;
+  if (now - S.actT >= LOOK_MS || UI.modalOpen() || (UI.playBusy && UI.playBusy()) || movedAway()) return;
+  growPet(one, d); markQuiet(); grown(one);
+}
+// 이웃 동물이 자란 순간 — 받은 글이 같은 종류의 새끼에서 다 자람으로 바뀐 때 그 동물 둘레에 반짝임 · 하트. 따로 오는 칸은 없다. 처음 본 글(앞 글 없음)은 다 자란
+// 모습만, 막은 사람 것은 모습만 바뀐다. 한 사람의 이 순간은 그 사람이 내 화면에 있는 동안 종류마다 한 번(첫 글자를 되풀이 바꿔 보내도 쏟아지지 않게) —
+// 사람(NET.peers 의 물건)이 떠나면 함께 잊는다
+const grewOf = new WeakMap();
+function seenPt(e, v, was) {
+  if (!v || !was || isBlocked(e)) return;
+  const a = decPet(was), b = decPet(v); if (!a || !b || !a.baby || b.baby || a.kind !== b.kind) return;
+  const done = grewOf.get(e) || 0, bit = 1 << b.kind; if (done & bit) return;
+  grewOf.set(e, done | bit); moment(e.peer);
+}
+
 // ---- 동작 — 바퀴 5 의 옷장 · 동물 카드가 부른다 --------------------------------------
 // 동물 모습이 바뀐 뒤(데려옴 · 바꿈 · 숨김 · 옷 · 자람) — 보내고 그릴 글을 다시 짓는다
 export function petChanged() { mine = myCode(); }
@@ -203,22 +240,22 @@ export function feedNow() {
   const one = myOne(); if (!OPEN.feed || !one || !feedPet(one, today())) return false;
   markDirty(); act = { i: ++actN, k: 1 }; return true;
 }
-// 기다리지 않고 다 자라게 — 새끼의 걸쇠를 세운다(되돌릴 수 없고 공짜). 사람이 누른 것이라 markDirty. 자랐으면 참
+// 기다리지 않고 다 자라게 — 새끼의 걸쇠를 세운다(되돌릴 수 없고 공짜). 사람이 누른 것이라 markDirty. 저절로 자랄 때와 같은 순간이 보인다. 자랐으면 참
 export function growNow() {
   const one = myOne(); if (!OPEN.grow || !one || !isBaby(one)) return false;
-  growPet(one, one.b + PET_GROW); markDirty(); petChanged(); return true;
+  growPet(one, one.b + PET_GROW); markDirty(); grown(one); return true;
 }
 
 // 입구가 저장을 읽고 창을 세운 뒤, 첫 장면에 들고 첫 보냄이 나가기 앞에 한 번 부른다 — 기본 모습을 미리 굽고 보냄 칸과 장면 부품을 건다
 export function petInit() {
   calm = matchMedia('(prefers-reduced-motion: reduce)');
   buildPets(); mine = myCode(); hint = true;
-  // 받는 쪽은 꼴만 본다 — 풀리지 않는 글(첫 글자 · ':' · 길이)은 동물 없음. 새끼인지는 주인이 정해 싣은 그대로다
-  addPres('pt', { put: () => mine, take: (raw) => (decPet(raw) ? raw : null) });
+  // 받는 쪽은 꼴만 본다 — 풀리지 않는 글(첫 글자 · ':' · 길이)은 동물 없음. 새끼인지는 주인이 정해 싣은 그대로다(받는 쪽이 제 시계로 세지 않는다)
+  addPres('pt', { put: () => mine, take: (raw) => (decPet(raw) ? raw : null), seen: seenPt });
   // 돌본 동작 — 한 번도 안 했으면 칸이 없다. 받는 쪽은 모르는 칸 · 모르는 동작이 있으면 통째로 버린다
   addPres('pa', { put: () => act, take: decPa, seen: seenPa });
   addPart({
-    at: '*', frame, list, press, space,
+    at: '*', frame, list, press, space, slow,
     hit: (wx, wy) => pick(wx, wy) !== null,
     // 장면을 옮긴 때 — 앞 장면의 동물과 하트를 비운다. 내 새 자리를 알아야 놓으므로 다음 프레임에 곁에 새로 선다
     came: () => { PETS.clear(); shown.clear(); },
