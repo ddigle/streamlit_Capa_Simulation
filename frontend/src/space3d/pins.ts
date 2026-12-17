@@ -25,8 +25,8 @@ export type ViewMode = 'walk' | 'orbit' | 'map'
 const EPS = 1e-9
 
 /**
- * 답 핀 → 장면 핀. 자리가 유한한 수가 아니거나 도면(0 ~ frame.w · 0 ~ frame.h, 끝 포함) 밖인 핀은 싣지 않는다 — 3D 는 도면 밖 카드를
- * 그리지 않는다(벽 밖에 뜬 핀이 되지 않게). 차례는 받은 그대로다.
+ * 답 핀 → 장면 핀. frame 은 도면 크기(칸 — 편집기 캔버스, FloorScene.size(m) 가 아니다). 자리가 유한한 수가 아니거나 도면(0 ~ frame.w ·
+ * 0 ~ frame.h, 끝 포함) 밖인 핀은 싣지 않는다 — 3D 는 도면 밖 카드를 그리지 않는다(벽 밖에 뜬 핀이 되지 않게). 차례는 받은 그대로다.
  */
 export function scenePins(pins: readonly PinSpot[], frame: { w: number; h: number }): ScenePin[] {
   const out: ScenePin[] = []

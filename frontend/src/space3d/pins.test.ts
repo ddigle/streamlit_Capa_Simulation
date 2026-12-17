@@ -1,6 +1,6 @@
 // Purpose: 시험 — 3D 개선 카드 핀 순수 셈(장면 자리가 설비 상자와 한 식 · 머리 높이 · 도면 밖 뺌 · 가림 · 화면 고르기 반경 · 걷기 조준 걸쇠 · 깊이 시험).
 import { describe, expect, it } from 'vitest'
-import { PIN_M, TOWER_LAMP_GAP_M, TOWER_LAMP_M, TOWER_POLE_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, CEILING_M, LIGHT_DROP_M } from './dims.ts'
+import { CEILING_M, CELL_M, LIGHT_DROP_M, PIN_M, TOWER_LAMP_GAP_M, TOWER_LAMP_M, TOWER_POLE_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M } from './dims.ts'
 import { demoFloorInput } from './fixtures.ts'
 import {
   PIN_AIM_ENTER_PX,
@@ -40,7 +40,8 @@ describe('scenePins', () => {
     const scene = buildScene(demoFloorInput())
     // DEMO-EQ-01 편집기 상자 x 6 · y 28 · 높이 3 → 왼쪽 위 점 (6, 31).
     const rect = scene.units.find((unit) => unit.id === 'DEMO-EQ-01')?.rect
-    const [pin] = scenePins([{ no: 7, x: 6, y: 31 }], scene.size)
+    // 도면 크기(칸) — scene.size 는 m 라 CELL_M 으로 나눈다.
+    const [pin] = scenePins([{ no: 7, x: 6, y: 31 }], { w: scene.size.w / CELL_M, h: scene.size.h / CELL_M })
     expect(pin).toEqual({ no: 7, base: { x: rect?.x, y: rect?.y }, top: PIN_M })
   })
 

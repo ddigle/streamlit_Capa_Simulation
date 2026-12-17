@@ -1,6 +1,6 @@
 // Purpose: 시험 — 3D 보기 장면 짓기(좌표 뒤집기 · 벽 끊기 · 구멍 변 · 통로 · 잠김 · 기준일 판정 · 테(반입 전 · 반출/이설 예정) · 겹친 반입 예정 숨기기 · 데이터 창 줄 · 범례 · 높이 · 처음 자리 · 도착 자리 · 틀린 data).
 import { describe, expect, it } from 'vitest'
-import { ARRIVE_OFFSET_M, BODY_RADIUS_M, CEILING_M, DOOR_HEIGHT_M, PORTAL_DEPTH_M, SHUTTER_HEIGHT_M, STORAGE_HEIGHT_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, WALL_THICK_M } from './dims.ts'
+import { ARRIVE_OFFSET_M, BODY_RADIUS_M, CEILING_M, CELL_M, DOOR_HEIGHT_M, PORTAL_DEPTH_M, SHUTTER_HEIGHT_M, STORAGE_HEIGHT_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, WALL_THICK_M } from './dims.ts'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import {
   DEMO_FILLS,
@@ -87,8 +87,8 @@ describe('buildScene — 좌표 · 층', () => {
     }
     for (const [id, [x, y, w, h]] of Object.entries(boxes)) {
       const rect = scene.units.find((unit) => unit.id === id)?.rect
-      const corner = scenePoint({ x, y: y + h }, scene.size)
-      expect({ id, rect }).toEqual({ id, rect: { x: corner.x, y: corner.y, w, h } })
+      const corner = scenePoint({ x, y: y + h }, { w: scene.size.w / CELL_M, h: scene.size.h / CELL_M })
+      expect({ id, rect }).toEqual({ id, rect: { x: corner.x, y: corner.y, w: w * CELL_M, h: h * CELL_M } })
     }
     expect(scenePoint({ x: 0, y: 0 }, { w: 60, h: 40 })).toEqual({ x: 0, y: 40 })
     expect(scenePoint({ x: 60, y: 40 }, { w: 60, h: 40 })).toEqual({ x: 60, y: 0 })
