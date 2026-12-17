@@ -54,8 +54,17 @@ export function herdDays(h, today) {
   return true;
 }
 
+// 그 동물의 다음 일까지 남은 날 — 새끼는 다 자랄 때까지, 다 자란 것은 다음 하나를 지닐 때까지(쉬는 중이면 먹이를 먹고 처음부터). 다 지녔거나
+// 먹이가 모자라 쉬면 0 — 기다리는 것이 날이 아니다. 모르는 종류도 0
+export function daysLeft(h, a) {
+  const k = KINDS[a[0]]; if (!k) return 0;
+  if (!grown(a)) return k.grow - a[1];
+  if (a[3] >= k.hold) return 0;
+  return a[2] || (h.feed >= k.eat ? k.every : 0);
+}
+
 // ---- 사기 · 먹이 · 거두기 · 팔기 — 돈은 만지지 않는다(낼 값 · 받을 값만 낸다) -----------------
-const maxOf = (z, kind) => (HERD_MAX[z] || HERD_MAX[0])[kind] || 0; // 틀린 단계는 0단계로
+export const maxOf = (z, kind) => (HERD_MAX[z] || HERD_MAX[0])[kind] || 0; // 틀린 단계는 0단계로
 export const room = (h, kind, z) => h.list.length < SLOTS && countOf(h, kind) < maxOf(z, kind);
 // 새끼 하나를 들인다. 첫 동물이면 먹이가 함께 온다
 export function buy(h, kind, z) {
@@ -140,11 +149,14 @@ export function inPens(w, open, x, y) {
 
 // ---- 걸음 — 시각 · 주인 열쇠 · 몇 번째 동물인가로만 정한다(모든 화면이 같은 자리 · 통신 0). 씨앗 섞기는 정수 셈뿐이다 ----------
 // 하루 길이와 기원은 base.js 의 게임 하루와 같은 값이다. 밤(21시 ~ 02시 — 하루의 뒤 4분의 1)에는 걸음 시계가 멈춰 그 자리에서 잔다
-const DAY_MS = 5 * 60 * 1000, EPOCH = Date.UTC(2026, 0, 1), AWAKE = DAY_MS * 0.75;
+export const DAY_MS = 5 * 60 * 1000;
+const EPOCH = Date.UTC(2026, 0, 1), AWAKE = DAY_MS * 0.75;
 export function awakeClock(ms) {
   const day = Math.floor((ms - EPOCH) / DAY_MS), f = ms - EPOCH - day * DAY_MS;
   return { day, t: day * AWAKE + Math.min(f, AWAKE), night: f >= AWAKE };
 }
+// 시각 ms 에서 n 날이 더 바뀌기까지의 실제 시간(ms) — 첫 날은 지금 날이 끝날 때까지만 남았다
+export const msLeft = (n, ms) => (n - 1) * DAY_MS + DAY_MS - (ms - EPOCH - Math.floor((ms - EPOCH) / DAY_MS) * DAY_MS);
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function mix(a, b) {
   let h = (a ^ Math.imul(b | 0, 0x9e3779b1)) >>> 0;

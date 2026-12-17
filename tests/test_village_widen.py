@@ -261,7 +261,8 @@ def shelf() -> Any:
 
 
 def test_the_shop_sells_widening_last(shelf: Any) -> None:
-    assert shelf["tabs"] == ["씨앗", "집 가구", "농장 꾸밈", "꾸밈", "넓히기"]
+    """넓히기는 가게가 제 손으로 세우는 갈래의 끝이다 — 「동물」 은 목장(`ranchInit`)이 그 뒤에 건다."""
+    assert shelf["tabs"] == ["씨앗", "집 가구", "농장 꾸밈", "꾸밈", "넓히기", "동물"]
 
 
 def test_each_place_shows_its_next_stage(shelf: Any) -> None:
@@ -432,7 +433,7 @@ def gates(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
 
 def test_a_shut_gate_sells_no_widening_but_reads_wide_saves(gates: dict[str, Any]) -> None:
     got = gates["0"]
-    assert got["tabs"] == ["씨앗", "집 가구", "농장 꾸밈", "꾸밈"]
+    assert got["tabs"] == ["씨앗", "집 가구", "농장 꾸밈", "꾸밈", "동물"]
     assert got["big"] == [2, 144, 2, 60]
 
 

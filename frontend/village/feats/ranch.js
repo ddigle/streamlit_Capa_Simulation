@@ -1,17 +1,20 @@
-// Purpose: 텃밭마을 목장 — 보이는 농장의 우리 · 닭장 · 외양간 · 먹이통과 가축을 덧땅 · 그림으로 잇고, 가축 누르기(거두기 · 쓰다듬기) · 먹이 채우기 · 이웃에게 가는 hd 를 맡는다(첫 그림은 나눠 굽는다).
+// Purpose: 텃밭마을 목장 — 보이는 농장의 우리 · 닭장 · 외양간 · 먹이통과 가축을 덧땅 · 그림으로 잇고, 가축 누르기(거두기 · 쓰다듬기) · 「목장」 창(모두 거두기 · 먹이 채우기 · 종류마다 다음 일) · 가게 「동물」 갈래(새끼 들이기) · 출하 상자의 생산품 줄 · 이웃에게 가는 hd 를 맡는다(첫 그림은 나눠 굽는다).
 import { addPart, S, SC, UI, V } from '../state.js';
 import { dayNow, nowMs } from '../base.js';
 import { ACT_KINDS, float, markDirty, markQuiet } from '../draw.js';
 import { around, faceTo, walkTo } from '../input.js';
 import { addPres } from '../net.js';
 import { btn, el } from '../ui.js';
-import { meTile, placeOf, refarm, sceneStage, viewedHerd } from '../scenes.js';
+import { meTile, placeOf, refarm, restage, sceneStage, viewedHerd } from '../scenes.js';
 import { standUp } from './sit.js';
-import { buy } from './shop.js';
+import { addSale, addShelf, buy, card, twice } from './shop.js';
+import { penLoss, settleMine } from './deco_farm.js';
+import { mk } from '../art/kit.js';
 import { goodSprite, herdBox, herdSpot, herdSprite, penHouseSpot, penHouseSprite, troughSprite, troughSpot } from '../art/animals.js';
 import { heartSprite } from '../art/pets.js';
 import { ECON } from '../rules/econ.js';
-import { decHerd, encHerd, feed, FEED_MAX, herdDays, inPens, KINDS, openOf, pens, penCells, SLOTS, take, TROUGH, walk } from '../rules/herd.js';
+import { OPEN } from '../rules/open.js';
+import { buy as addBaby, costOf, countOf, DAY_MS, daysLeft, decHerd, encHerd, feed, FEED_MAX, grown, herdDays, inPens, KINDS, maxOf, msLeft, newHerd, openOf, pens, penCells, room as roomFor, SLOTS, take, TROUGH, walk } from '../rules/herd.js';
 
 // scenes.js · draw.js · input.js · ui.js 와 서로 들인다 — 그 이름은 이 파일의 맨 위가 아니라 함수 안에서만 쓴다
 
@@ -156,17 +159,109 @@ export function fillTrough() {
   const n = Math.min(room, Math.floor(S.save.coins / ECON.feed)); if (n <= 0) { UI.toast('돈이 모자라요'); return false; }
   return buy(n * ECON.feed, () => feed(S.save.herd, n));
 }
-// 「목장」 창 — 먹이 막대 글 · 먹이 채우기
+// 지닌 것을 모두 거둔다 — 거둔 수를 낸다(밀린 날을 먼저 센다)
+export function takeAll() {
+  if (!hasHerd()) return 0;
+  const h = S.save.herd, got = KINDS.map(() => 0); if (herdDays(h, dayNow())) markQuiet();
+  h.list.slice(0, SLOTS).forEach((a, i) => { if (KINDS[a[0]]) got[a[0]] += take(h, i); });
+  const n = got.reduce((a, b) => a + b, 0); if (!n) return 0;
+  markDirty(); herdChanged();
+  UI.toast(got.flatMap((c, i) => (c ? [KINDS[i].good + ' ' + c + '개'] : [])).join(' · ') + ' 거뒀어요');
+  return n;
+}
+
+// ---- 글 — 실제 시간 · 값 ----------------------------------------------------------
+const won = (n) => n.toLocaleString('ko-KR') + '원';
+const HOURS = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟'];
+const hours = (h) => (HOURS[h] || h) + ' 시간';
+// 남은 실제 시간 — 「곧」 · 「n분쯤 뒤」(5분 단위) · 「한 시간 반쯤 뒤」(30분 단위)
+function soon(ms) {
+  const m = ms / 60000; if (m < 2) return '곧';
+  if (m < 55) return Math.max(5, Math.round(m / 5) * 5) + '분쯤 뒤';
+  const h = Math.round(m / 30) / 2, w = Math.floor(h);
+  return hours(w) + (h > w ? ' 반' : '') + '쯤 뒤';
+}
+// 한 번 만드는 데 드는 시간 — 「두 시간에」 · 「90분에」
+const perTime = (days) => { const m = (days * DAY_MS) / 60000; return (m % 60 ? m + '분' : hours(m / 60)) + '에'; };
+// 받침이 있으면 이 · 없으면 가
+const ga = (w) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '이' : '가'; };
+const houseName = (k) => (k.pen === 'hen' ? '닭장' : '외양간');
+const houseCost = (k) => ECON.herd[k.pen === 'hen' ? 'coop' : 'barn'];
+
+// ---- 창의 그림 — 새끼(오른쪽을 봄)와 다 자란 것(왼쪽을 봄)을 발 줄을 맞춰 한 장에. 셋 모두 같은 칸이라 같은 배로 커진다 --------------------
+const PAIR_W = 64, PAIR_H = 30, pairs = new Map();
+function pairPic(kind) {
+  let c = pairs.get(kind); if (c) return c;
+  const baby = herdSprite(kind, 0, 3, 0, 'stand'), big = herdSprite(kind, 2, 2, 0, 'stand'), x0 = Math.floor((PAIR_W - baby.width - 2 - big.width) / 2);
+  const [cv, x] = mk(PAIR_W, PAIR_H); x.drawImage(baby, x0, PAIR_H - baby.height); x.drawImage(big, x0 + baby.width + 2, PAIR_H - big.height);
+  pairs.set(kind, (c = cv)); return c;
+}
+const PIC = 128; // 그림 상자 — 두 배
+// 「목장」 창의 그림 — 다 자란 것 하나를 젖소 크기 칸에 발을 맞춰(셋 모두 같은 배)
+const ONE_W = 36, ONE_H = 30, ones = new Map();
+function onePic(kind) {
+  let c = ones.get(kind); if (c) return c;
+  const big = herdSprite(kind, 2, 2, 0, 'stand'), [cv, x] = mk(ONE_W, ONE_H); x.drawImage(big, Math.floor((ONE_W - big.width) / 2), ONE_H - big.height);
+  ones.set(kind, (c = cv)); return c;
+}
+
+// ---- 들이기 — 가게 「동물」 갈래 · 「목장」 창의 「동물 더 들이기」 ----------------------------------------------
+const zNow = () => S.save.farm.z || 0;
+// 새끼 한 마리를 산다. 밀린 날을 먼저 세고(새 새끼가 밀린 날만큼 자라지 않게), 사면 그 우리의 첫 마리일 때 우리가 서며 그 자리 꾸밈은 창고로 간다 — 이 모두를 buy 가 한 번에 적는다
+export function buyAnimal(kind) {
+  const k = KINDS[kind]; if (!k || !(OPEN.herd > 0)) return false;
+  if (S.save.herd && herdDays(S.save.herd, dayNow())) markQuiet();
+  const h = S.save.herd || newHerd(dayNow()), z = zNow(), first = !openOf(h.list)[k.pen];
+  if (!roomFor(h, kind, z)) { UI.toast('더 들일 자리가 없어요'); return false; }
+  const ok = buy(costOf(h, kind, ECON.herd), () => {
+    addBaby(S.save.herd || (S.save.herd = newHerd(dayNow())), kind, z);
+    settleMine(); herdChanged(); restage();
+  });
+  if (ok) UI.toast(first ? '농장 북쪽에 ' + houseName(k) + ga(houseName(k)) + ' 섰어요' : k.baby + ga(k.baby) + ' 왔어요');
+  return ok;
+}
+// 상한일 때 단추 글 — 살 수 있는 더 큰 단계에서 더 키울 수 있으면 넓히기를 알린다
+function fullText(kind, z) { for (let s = z + 1; s <= OPEN.stage; s++) if (maxOf(s, kind) > maxOf(z, kind)) return '농장을 넓히면 더 키워요'; return '다 찼어요'; }
+// 가게 「동물」 갈래 — 종류마다 한 칸. 산 뒤에는 값(첫 마리 집값) · 마리 수 · 단추가 새 판으로 다시 선다
+function fillHerd(box, { upd, again }) {
+  const g = el('div', 'goods rn-goods'), h = S.save.herd || newHerd(dayNow()), z = zNow(), open = openOf(h.list); box.append(g);
+  KINDS.forEach((k, kind) => {
+    const fresh = !open[k.pen], cost = costOf(h, kind, ECON.herd), lost = fresh ? penLoss(kind) : 0, full = !roomFor(h, kind, z);
+    const lines = [won(cost) + (fresh ? ' · ' + houseName(k) + ' ' + won(houseCost(k)) + ' 함께' : ''), perTime(k.every) + ' ' + k.good + ' 하나 · 하나 ' + won(ECON.goods[kind]),
+      countOf(h, kind) + ' / ' + maxOf(z, kind) + '마리', ...(lost ? ['그 자리 꾸밈 ' + lost + '개는 창고로 가요'] : [])];
+    const b = full ? btn(fullText(kind, z)) : twice(['사기', '한 번 더 누르기'], '', () => { if (buyAnimal(kind)) { upd(); again(); } });
+    b.disabled = full || S.save.coins < cost;
+    g.append(card(pairPic(kind), PIC, k.n, lines, [b]));
+  });
+}
+
+// ---- 「목장」 창 — 가진 돈 · 먹이 막대 · 모두 거두기 · 먹이 채우기 · 종류마다 마리 수와 다음 일 · 동물 더 들이기 ----------------
+// 그 종류의 줄 — 거둘 것이 있으면 그 수, 없으면 다음 하나가 언제쯤인지(먹이가 모자라 쉬면 그 말), 새끼가 있으면 다 자라는 때
+function kindLines(h, kind, z) {
+  const k = KINDS[kind], rows = h.list.slice(0, SLOTS).filter((a) => a[0] === kind), now = nowMs(), when = (list) => soon(msLeft(Math.min(...list), now));
+  const big = rows.filter(grown), babies = rows.filter((a) => !grown(a)), has = big.reduce((n, a) => n + a[3], 0), next = big.map((a) => daysLeft(h, a)).filter((n) => n > 0);
+  return [rows.length + ' / ' + maxOf(z, kind) + '마리',
+    ...(has ? [k.good + ' ' + has + '개 있어요'] : big.length ? [next.length ? '다음 ' + k.good + ' · ' + when(next) : '먹이가 없어요'] : []),
+    ...(babies.length ? [k.baby + ' · ' + when(babies.map((a) => daysLeft(h, a))) + ' 다 자라요'] : [])];
+}
 function openRanch() {
+  if (hasHerd() && herdDays(S.save.herd, dayNow())) markQuiet();
   UI.open('목장', (win) => {
-    const line = el('p', 'mark'), go = btn('', '', () => { fillTrough(); upd(); });
+    const coins = el('p', 'mark'), line = el('p', 'mark'), bar = el('div', 'rn-bar'), fill = el('i'), row = el('div', 'rn-acts'), list = el('div', 'goods rn-goods');
+    const reap = btn('', '', () => { takeAll(); upd(); }), go = btn('', '', () => { fillTrough(); upd(); });
     const upd = () => {
-      const has = hasHerd(), fed = has ? S.save.herd.feed : 0, room = FEED_MAX - fed, n = Math.min(room, Math.floor(S.save.coins / ECON.feed));
-      line.textContent = '먹이 ' + fed + ' / ' + FEED_MAX + '끼';
-      go.textContent = !has || room <= 0 ? '먹이통이 가득 찼어요' : n <= 0 ? '돈이 모자라요' : '먹이 채우기 · ' + n + '끼 ' + n * ECON.feed + '원';
-      go.disabled = !has || room <= 0 || n <= 0;
+      const has = hasHerd(), h = has ? S.save.herd : newHerd(dayNow()), fed = h.feed, space = FEED_MAX - fed, n = Math.min(space, Math.floor(S.save.coins / ECON.feed));
+      const ready = h.list.slice(0, SLOTS).reduce((c, a) => c + (KINDS[a[0]] && grown(a) ? a[3] : 0), 0), z = zNow();
+      coins.textContent = '가진 돈 ' + won(S.save.coins); line.textContent = '먹이 ' + fed + ' / ' + FEED_MAX + '끼'; fill.style.width = Math.round((fed / FEED_MAX) * 100) + '%';
+      reap.textContent = ready ? '모두 거두기 · ' + ready + '개' : '거둘 것이 없어요'; reap.disabled = !ready;
+      go.textContent = !has || space <= 0 ? '먹이통이 가득 찼어요' : n <= 0 ? '돈이 모자라요' : '먹이 채우기 · ' + n + '끼 ' + n * ECON.feed + '원';
+      go.disabled = !has || space <= 0 || n <= 0;
+      list.textContent = '';
+      KINDS.forEach((k, kind) => { if (countOf(h, kind)) list.append(card(onePic(kind), ONE_W * 2, k.n, kindLines(h, kind, z))); });
     };
-    upd(); win.append(line, go);
+    bar.setAttribute('aria-hidden', 'true'); bar.append(fill); row.append(reap, go); upd();
+    win.append(coins, line, bar, row, list);
+    if (OPEN.herd > 0) win.append(btn('동물 더 들이기', 'ghost rn-more', () => UI.shop('herd')));
   });
 }
 function acts(out) {
@@ -188,6 +283,9 @@ function warm() {
 // 입구가 저장을 읽고 창을 세운 뒤, 첫 장면에 들고 첫 보냄이 나가기 앞에 한 번 부른다. 농장 꾸미기보다 먼저 걸어 우리가 선 칸을 덧땅에 먼저 넣는다
 export function ranchInit() {
   ACT_KINDS.trough = { open: openRanch };
+  // 가게 「동물」 갈래(가게 갈래 넷 뒤)와 출하 상자의 생산품 줄 — 가축을 들인 적 없으면 줄이 없다. 문(OPEN.herd)은 사는 자리만 닫는다
+  addShelf({ id: 'herd', n: '동물', open: () => OPEN.herd > 0, fill: fillHerd });
+  addSale(() => (hasHerd() ? KINDS.map((k, i) => ({ spr: goodSprite(i), n: k.good, count: S.save.herd.goods[i], price: ECON.goods[i], clear: () => { S.save.herd.goods[i] = 0; } })) : []));
   herdChanged();
   // 이웃에게 — 가축이 없으면 빈 글이라 칸째 안 나간다. 받은 글은 꼴만 자르고 구경할 때 그 농장 단계로 푼다
   addPres('hd', { put: () => myHd, take: (s) => (typeof s === 'string' ? s.slice(0, SLOTS) : null), land: 1 });
