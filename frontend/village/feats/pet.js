@@ -191,7 +191,8 @@ export function petCard(k) {
   if (k === 'me') {
     const one = myOne(), d = today(), n = one ? petDays(one, d) : 0, acts = [['pet', '쓰다듬기', () => petTouch(k)]];
     if (OPEN.feed && one) acts.push(['feed', '밥 주기', feedNow, fedToday(one, d) ? weekOf(d) + ' 밥은 먹었어요' : '']);
-    if (OPEN.pet) acts.push(['dress', '꾸미기', () => UI.avatar('pet')]);
+    // 꾸미기는 옷장 「반려」 갈래와 같은 조건 — 데려온 동물이 있으면 pet 문이 닫혀도 선다(문은 데려오는 자리만 닫는다)
+    if (OPEN.pet || one) acts.push(['dress', '꾸미기', () => UI.avatar('pet')]);
     return { head: calledOf(q) + ' · 내 ' + kind, line: n ? '함께한 지 ' + n + '일째' : '', acts };
   }
   if (!e) return null;

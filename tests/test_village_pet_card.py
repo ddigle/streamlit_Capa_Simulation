@@ -14,16 +14,22 @@
   주인 카드만 선다. 쓰다듬을 수 없다.
 - **카드 글**: 새끼 · 어른 · 내 것 · 남의 것에서 다르다.
 - **첫 안내**: 데려온 적 없는 사람에게 대화창에 한 번(화면 읽기 자리는 안 덮음), 저장 표시는 없다.
+- **문**(`rules/open.js` 의 `pet` · `herd`): 닫아도 이미 데려온 동물의 카드에는 「꾸미기」 가
+  남고(옷장 「반려」 갈래와 같은 조건), 도움말은 가진 사람에게 동물 카드 · 곁의 동물 쓰다듬기 ·
+  먹이통 줄을 그대로 말한다. 가진 것이 없으면 그 줄이 없다.
 """
 
 from __future__ import annotations
 
 import json
+import re
+import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
 from js_runner import run_js_json
+from test_village_open import DOM_JS
 from test_village_pet_walk import _PETS, PET_FILES
 from test_village_places import _STAGE, GAME_DIR
 
@@ -326,3 +332,62 @@ def test_the_help_names_the_pet_keys() -> None:
     assert "동물을 누르면 동물 카드" in ui
     assert "앞에 쓸 것이 없으면 곁의 동물 쓰다듬기" in ui
     assert "먹이통 · " in ui
+
+
+# ---- 문 — pet · herd 를 닫은 사본 ----------------------------------------------------
+
+
+def _shut(tmp_path: Path, *gates: str) -> Path:
+    root = tmp_path / "game"
+    shutil.copytree(GAME_DIR, root)
+    source = (root / "rules" / "open.js").read_text(encoding="utf-8")
+    for gate in gates:
+        source, count = re.subn(rf"(\b{gate}): [1-9]", r"\1: 0", source)
+        assert count == 1, gate
+    (root / "rules" / "open.js").write_text(source, encoding="utf-8")
+    return root
+
+
+def test_a_shut_pet_gate_keeps_dress_on_a_held_pets_card(tmp_path: Path) -> None:
+    """pet 문을 닫아도 이미 데려온 내 동물의 카드에는 「꾸미기」 가 선다 — 옷장 「반려」 갈래가
+    열려 있는 것과 같다."""
+    got = _play(
+        r"""
+  start(); plant({ k: 0, out: 1, hi: 1, a: [one({ g: 1 }), null] }); g.stand(20, 17); run(240);
+  const d = P.petCard('me'); return d && d.acts.map((a) => a[1]);
+""",
+        "village pet card shut",
+        root=_shut(tmp_path, "pet"),
+    )
+    assert got == ["쓰다듬기", "밥 주기", "꾸미기"]
+
+
+_HELP = (
+    DOM_JS
+    + r"""
+run(async () => {
+  const g = await game(input.root), { UI } = g, out = {};
+  const rows = () => { UI.help(); return texts('.keys span'); };
+  g.fresh(); out.none = rows();
+  const dog = { n: '콩이', f: 'BCDBBBA', w: 'AAA', b: 1, g: 1, m: 0 };
+  g.fresh({ pet: { k: 0, out: 1, hi: 1, a: [dog, null] },
+    herd: { day: 1, feed: 20, list: [[0, 12, 0, 0]], goods: [0, 0, 0] } });
+  out.held = rows();
+  return out;
+});
+"""
+)
+
+
+@pytest.mark.parametrize("shut", [False, True])
+def test_the_help_names_pet_and_trough_keys_for_who_holds_them(tmp_path: Path, shut: bool) -> None:
+    """문이 열린 판은 누구에게나, pet · herd 문을 닫은 판은 이미 데려온 동물 · 들인 가축이
+    있는 사람에게만 도움말이 동물 카드 · 곁의 동물 쓰다듬기 · 먹이통을 말한다."""
+    root = _shut(tmp_path, "pet", "herd") if shut else GAME_DIR
+    stdin = json.dumps({"root": root.as_uri() + "/"})
+    got = run_js_json(_HELP, what="village pet help", stdin=stdin, timeout=120)
+    for who, has in (("none", not shut), ("held", True)):
+        text = " ".join(got[who])
+        assert ("동물을 누르면 동물 카드" in text) is has, who
+        assert ("앞에 쓸 것이 없으면 곁의 동물 쓰다듬기" in text) is has, who
+        assert ("먹이통 · " in text) is has, who
