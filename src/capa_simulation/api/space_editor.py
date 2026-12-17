@@ -368,6 +368,14 @@ def open_session(database: str, *, advance: bool = True) -> EquipmentSession:
     )
 
 
+def _official_session(database: str) -> EquipmentSession:
+    """요청 쌍을 보지 않은 설비 세션 — 새 세션 기본값(최신 공식 발행 → 공식으로 볼 시나리오
+    최신)."""
+    from capa_simulation.api import equipment_scenarios
+
+    return equipment_scenarios.open_session(database, None)
+
+
 # --------------------------------------------------------------------------- 화면 문맥
 @dataclass
 class SpaceContext:
@@ -452,13 +460,17 @@ def open_context(
     off_groups: frozenset[str] = frozenset(),
     shared: tuple[str, ...] = (),
     editing: bool = False,
+    official: bool = False,
 ) -> SpaceContext:
     """요청 하나의 재료 — 세션 · 저장본 · 기준일 · 색 기준 · 층 행 가르기(`_space_rows` 와 같은
     규칙). `shared` 는 공용 공정 값(질의 `process`) — 이 화면 선택지에 있는 것만 건다(지금
     `shared_process.applied` — 하나도 없으면 전체). 색 기준 「필요 단축」 · 「설비 상태」 · 「효율
     차이」 를 그리는 요청(배치 편집 중이 아님)은 기준일이 오늘로 고정이다(결정 D2 — 계획이 오늘
     기준이고, 상태 · 효율은 지난 날 · 앞날의 값이 없다). 호기가 없으면 빈 fleet 이고
-    색 기준 · 끈 그룹 · 공용 공정을 받지 않는다(지금 `no_fleet` — 조건 위젯을 세우지 않음)."""
+    색 기준 · 끈 그룹 · 공용 공정을 받지 않는다(지금 `no_fleet` — 조건 위젯을 세우지 않음).
+
+    `official` 이면 요청이 실은 설비 시나리오 쌍(머리 `X-Capa-Eq`)을 보지 않고 새 세션 기본값(최신
+    공식 발행)으로 연다 — 개선 카드의 공식 도면(`api/improve_plan`)."""
     from capa_simulation.api.space_no_fleet import fleet_of
     from capa_simulation.persistence.equipment_cache import (
         load_floor_layout_canvases,
@@ -472,7 +484,7 @@ def open_context(
     )
     from capa_simulation.services.space_unit_state import as_of_range, clamp_as_of
 
-    session = open_session(database)
+    session = _official_session(database) if official else open_session(database)
     snapshot, equipment, downtime, empty = fleet_of(session)
     if empty:
         basis, off_groups, shared = None, frozenset(), ()

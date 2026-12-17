@@ -94,6 +94,9 @@ def _actions(*rows: tuple[str, str, str]) -> Mapping[str, Action]:
 ACTIONS: Final[Mapping[str, Action]] = _actions(
     ("voc.post", VIEWER, "VOC 글을 쓸"),
     ("voc.manage", DEVELOPER, "VOC 답변 표시 · 글 지우기를 할"),
+    ("improve.write", VIEWER, "개선 카드를 쓸"),
+    ("improve.manage", MANAGER, "남의 개선 카드를 고치거나 되살리고 지울"),
+    ("improve.categories", MANAGER, "개선 분류 목록을 바꿀"),
     ("scenario.revision_save", EDITOR, "새 리비전을 저장할"),
     ("scenario.create", EDITOR, "새 시나리오를 저장할"),
     ("scenario.db_register", EDITOR, "DB 등록을 할"),
