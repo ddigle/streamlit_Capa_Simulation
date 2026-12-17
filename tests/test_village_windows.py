@@ -1,4 +1,4 @@
-# Purpose: 텃밭마을 창 — 맨 위부터 열림 · 세 창 요소 · 단추 글자색 · 비치지 않는 닫기 띠를 본다.
+# Purpose: 텃밭마을 창 — 맨 위 열림 · 세 창 요소 · 단추 글자색 · 비치지 않는 닫기 띠 · 아래 줄.
 
 """창(`frontend/village/ui.js` 의 `UI.open`)은 카드 하나를 다시 채워 쓴다. 브라우저는 감췄다 다시
 띄운 상자의 굴림 자리를 되살리고, 감춘 동안에는 굴림 자리를 고쳐 적어도 듣지 않는다 — 그대로면 앞
@@ -11,7 +11,8 @@
 읽히지 않으므로, 글 크기를 적은 단추 꼴은 글자색도 적어야 한다.
 
 창을 굴려도 닫기 단추는 위에 남는다. 그 밑으로 글 · 단추가 비쳐 지나가지 않도록 창 제목은 머리 띠로
-붙박이고, 띠와 닫기 단추의 맨 아래 칠은 비치지 않는 빛깔이다.
+붙박이고, 띠와 닫기 단추의 맨 아래 칠은 비치지 않는 빛깔이다. 창 아래에 붙박인 단추
+줄(옷장 · 출하 상자)도 비치지 않는 띠라, 흐린 단추여도 그 뒤로 굴러 온 글이 보이지 않는다.
 
 실제 브라우저에서 보는 것은 저장소 밖 하네스가 한다.
 """
@@ -148,7 +149,7 @@ div [출하 상자]
    div.good
     canvas 18x34 {width:18px;height:34px;imageRendering:pixelated}
     div(b "해바라기 2개", span "하나에 110원")
-  button.btn.sh-sell {marginTop:10px} ! "모두 팔기 · 360원"
+  div.sh-act(button.btn.sh-sell ! "모두 팔기 · 360원")
 """,
     "avatar": """
 div [내 모습]
@@ -286,3 +287,17 @@ def test_the_close_button_stands_on_a_solid_title_band() -> None:
     assert _solid(rules.get(".panel .btn.ghost.x", ""))
     z = [int(m.group(1)) if (m := re.search(r"z-index:(-?\d+)", b)) else 0 for b in (head, close)]
     assert z[1] > z[0]
+
+
+def test_the_bottom_button_rows_stand_on_a_solid_band() -> None:
+    """창 아래에 붙박인 단추 줄 — 옷장 「돌려 보기 · 아무렇게나 · 이대로 하기」 와 출하 상자
+    「모두 팔기」 — 은 붙박인 띠가 단추를 감싸고, 띠의 칠이 비치지 않는 빛깔이다. 흐린
+    단추(.btn:disabled 의 opacity)는 단추째 옅어지므로 단추에 칠을 두면 뒤가 비친다."""
+    rules = _rules()
+    for row in (".wd-act", ".sh-act"):
+        body = rules.get(row, "")
+        assert "position:sticky" in body, row
+        assert _solid(body), row
+    assert "position:sticky" not in rules.get(".sh-sell", "")
+    shop = (GAME_DIR / "feats" / "shop.js").read_text(encoding="utf-8")
+    assert re.search(r"el\('div', 'sh-act'\)[^\n]*\.append\(sell\)", shop)

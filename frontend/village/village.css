@@ -232,7 +232,7 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .panel .tabs .btn.on{background:var(--acc);box-shadow:inset 0 0 0 2px var(--c-goldEdge)}
 @media (max-width:700px){.sh-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sh-box .goods{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
-.sh-sell{position:sticky;bottom:0;z-index:1;width:100%}
+.sh-sell{width:100%}
 /* 옷장(.wd-) — 미리보기는 붙박이다. 넓으면 왼쪽 칸, 좁으면 창 위에 서고 오른쪽 64px 은 닫기 단추 자리로 비운다 — 굴러 올라온 것이 그 둘레로 비치지 않게 같은 빛깔
    그림자로 덮는다(닫기 단추는 그 위다) */
 .wd-view{position:sticky;top:37px;z-index:0;width:120px;height:180px;object-fit:contain;image-rendering:pixelated;background:var(--c-leaf);border-radius:12px;box-shadow:inset 0 0 0 3px var(--woodd)}
@@ -254,8 +254,10 @@ h1{font:700 26px/1.05 var(--font);margin:0;color:var(--acc);text-shadow:0 2px 0 
 .wd-kinds .btn{min-width:0;padding:4px 10px}
 .wd-box .btn.ghost.on{background:var(--acc);box-shadow:inset 0 0 0 2px var(--c-goldEdge)}
 .wd-line{align-items:center}
-/* 「돌려 보기 · 아무렇게나 · 이대로 하기」 줄은 창 아래에 붙박인다 — 긴 갈래를 굴려도 늘 보인다. 창 아래 테두리를 그 줄이 다시 그린다 */
-.wd-act{position:sticky;bottom:-18px;z-index:1;margin:14px -18px -18px;padding:8px 18px 18px;background:var(--c-panelBottom);border-radius:0 0 12px 12px;box-shadow:inset 3px 0 0 var(--woodd),inset -3px 0 0 var(--woodd),inset 0 -3px 0 var(--woodd),inset 0 -5px 0 var(--c-panelEdge)}
+/* 「돌려 보기 · 아무렇게나 · 이대로 하기」 줄 · 출하 상자의 「모두 팔기」 줄은 창 아래에 붙박인다 — 긴 갈래를 굴려도 늘 보이고, 창 빛깔 띠라 흐린 단추 뒤로 글이 비치지 않는다.
+   창 아래 테두리를 그 줄이 다시 그린다 */
+.wd-act,.sh-act{position:sticky;bottom:-18px;z-index:1;margin:14px -18px -18px;padding:8px 18px 18px;background:var(--c-panelBottom);border-radius:0 0 12px 12px;box-shadow:inset 3px 0 0 var(--woodd),inset -3px 0 0 var(--woodd),inset 0 -3px 0 var(--woodd),inset 0 -5px 0 var(--c-panelEdge)}
+.sh-act{margin-top:2px}
 /* 꾸미기 판(.dk-) — 판의 자리 · 폭 · 목록 격자는 아래 낮은 창 · 좁은 창의 줄이 정한다. 갈래 줄은 셋씩(갈래가 둘 · 넷이면 한 줄) 서고, 낮은 창에서는 일곱 · 여덟을
    넷씩 두 줄로(긴 이름은 두 줄로 접힘), 좁은 창(판이 아래 36%)과 폭 700 아래의 낮은 창(판이 좁고 짧아 두 줄이면 목록이 판 밖으로 밀림)에서는 한 줄로 옆으로 민다 — 갈래 수는 data-n(feats/deco.js). 갈래 줄이 서면 벽지 · 바닥의 제목은
    그 갈래 단추가 대신한다. 무늬 단추는 테 안에 무늬를 둔다 */

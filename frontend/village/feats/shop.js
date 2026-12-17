@@ -165,7 +165,7 @@ UI.shop = (tab) => UI.open('가게', (win) => {
 // ---- 출하 상자 -----------------------------------------------------------------
 const saleRows = () => [...CROPS.map((c, ci) => ({ spr: ART.crop[ci][c.days], n: c.n, count: S.save.crops[ci], price: c.sell, clear: () => (S.save.crops[ci] = 0) })), ...SALES.flatMap((rows) => rows())];
 const sumOf = (rows) => rows.reduce((n, r) => n + r.count * r.price, 0);
-// 「모두 팔기」 는 줄이 늘어도 굴리지 않고 보이게 창 아래에 붙박는다
+// 「모두 팔기」 는 줄이 늘어도 굴리지 않고 보이게 창 아래에 붙박는다 — 창 빛깔 띠(.sh-act) 위라 흐린 단추여도 뒤의 줄이 비치지 않는다
 UI.bin = () => UI.open('출하 상자', (win) => {
   const upd = coinLine(win), box = el('div', 'sh-box'); win.append(box);
   const redraw = () => {
@@ -177,7 +177,7 @@ UI.bin = () => UI.open('출하 상자', (win) => {
       const now = saleRows(), had = S.save.coins; S.save.coins = gain(had, sumOf(now)); now.forEach((r) => r.clear()); markDirty(); const got = S.save.coins - had;
       float(S.me.x, S.me.y - 30, '+' + got + '원'); burst(S.me.x, S.me.y - 20, PAL.gold, 14, true); UI.toast(got.toLocaleString('ko-KR') + '원 벌었어요'); upd(); redraw(); UI.hud();
     });
-    sell.disabled = !total || full; sell.style.marginTop = '10px'; box.append(g, sell);
+    const act = el('div', 'sh-act'); sell.disabled = !total || full; act.append(sell); box.append(g, act);
   };
   redraw();
 });
