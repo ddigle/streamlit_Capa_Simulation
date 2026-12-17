@@ -107,6 +107,7 @@ CELL_KEYS: Final = (
     "자동로그인",
     "탐침",
     "공지",
+    "개선",
 )
 _SAFE_WORD: Final = re.compile(r"[0-9A-Za-z._-]{1,40}")
 _GIB: Final = 1024**3
@@ -348,6 +349,16 @@ def notice_cell(standing: bool) -> str:
     return f"공지 {'있음' if standing else '없음'}"
 
 
+def improve_cell(word: str, cards: int | None) -> str:
+    """`개선 <ready|읽기만|off|unset|꺼짐>[, 카드 <n|모름>]` — 개선 카드 저장 낱말
+    (`improve_store.status_word`)과, 쓰는 낱말(`ready` · `읽기만`)이면 이 서버 메모리 요약의 카드 수
+    (아직 요약을 읽지 않았으면 `모름`). 탐침 낱말은 「서버 시작 점검」 개선 줄 몫이다."""
+    if word in ("ready", "읽기만"):
+        count = UNKNOWN if cards is None else str(cards)
+        return f"개선 {word}{VALUE_SEPARATOR}카드 {count}"
+    return f"개선 {word}"
+
+
 # ------------------------------------------------------------- 재료 모으기(지금 프로세스)
 def _report_payload() -> dict[str, Any] | None:
     from capa_simulation.io.container_start_report import report_path
@@ -540,6 +551,13 @@ def collect_notice() -> str:
     return notice_cell(notice_board.current(notice_board.now_kst()) is not None)
 
 
+def collect_improve() -> str:
+    """메모리 값만(S3 0) — 끄개 · 자리 낱말과 이미 지은 저장소 한 벌의 메모리 요약 카드 수."""
+    from capa_simulation.io import improve_store
+
+    return improve_cell(improve_store.status_word(), improve_store.memory_card_count())
+
+
 def _guarded(key: str, build: Callable[[], str]) -> str:
     """칸 하나 — 짓다 무엇이 나면 `<키> 모름`(진단 칸 하나가 줄을 막지 않는다)."""
     try:
@@ -580,5 +598,6 @@ def deploy_check_line(
         "자동로그인": collect_login,
         "탐침": lambda: collect_probe(probe_routed),
         "공지": collect_notice,
+        "개선": collect_improve,
     }
     return join_cells([_guarded(key, builders[key]) for key in CELL_KEYS])

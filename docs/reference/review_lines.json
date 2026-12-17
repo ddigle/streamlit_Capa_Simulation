@@ -5275,6 +5275,26 @@
    "answers": []
   },
   {
+   "id": "admin-improve",
+   "plain": "운영 서버의 개선 카드 저장 상태",
+   "area": "상시",
+   "source": "Admin 배포 확인(src/capa_simulation/deploy_check.py) · 런북 7-0",
+   "keys": [
+    "admin:개선"
+   ],
+   "kind": "guard",
+   "self": true,
+   "catches": "개선 카드 저장이 운영에서 서는지 — 값이 이상할 때만 옮김",
+   "hand": 0,
+   "closes": "그 꼴일 때만 — 바꿀 것 없음",
+   "fold": "same",
+   "audit": {
+    "verdict": "새 항목",
+    "state": "확정"
+   },
+   "answers": []
+  },
+  {
    "id": "dependency-install",
    "plain": "의존성(새 패키지 · 판) 설치 줄을 했는지",
    "area": "상시",

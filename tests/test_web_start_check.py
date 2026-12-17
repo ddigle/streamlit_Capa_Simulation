@@ -427,7 +427,7 @@ def test_the_heavy_gate_and_home_memory_counts_sit_between_memory_and_load_lines
     labels = [line.split(" · ")[0] for line in facts]
     at = labels.index("HOME 응답 기억")
     assert labels[at + 1] == "무거운 계산 문"
-    assert labels[at + 2 :] == ["화면 응답", "CPU", "동시 세션"]
+    assert labels[at + 2 :] == ["개선", "개선 정리", "화면 응답", "CPU", "동시 세션"]
     assert labels[at - 1].startswith("DuckDB")
     gate = facts[at + 1]
     assert gate.startswith(f"무거운 계산 문 · 동시 0/{heavy_gate.DEFAULT_LIMIT} · 줄 0(최고 0)")
@@ -448,3 +448,80 @@ def test_a_server_without_the_gate_says_the_gate_is_open() -> None:
         heavy_gate._GATES.update(saved)
     assert memory.startswith("**HOME 응답 기억** · ")
     assert gate == "**무거운 계산 문** · 열림(상한 없음 · 응답 기억 안 씀)"
+
+
+def test_the_improve_lines_sit_after_the_gate_lines_with_memory_values_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """개선 줄 둘이 문 줄 뒤 · 부하 줄 앞에 서고 「복사」 에도 든다. 저장소를 짓지 않는다(S3 0) —
+    탐침 · 정리를 한 번도 돌리지 않은 서버는 `탐침 안잼` · `안 돎` 이다."""
+    from capa_simulation.io import improve_cleanup, improve_store
+
+    def never() -> None:
+        raise AssertionError("서버 시작 점검이 개선 저장소를 지었다")
+
+    monkeypatch.setattr(improve_store, "store", never)
+    monkeypatch.setattr(improve_store, "current", lambda: None)
+    monkeypatch.setattr(improve_cleanup, "last_tally", lambda: None)
+    _write_report(tmp_path, monkeypatch, json.dumps(REPORT, ensure_ascii=False))
+
+    shown = _section(_app())
+
+    facts = [_text(line) for line in shown["facts"]]
+    labels = [line.split(" · ")[0] for line in facts]
+    at = labels.index("개선")
+    assert labels[at - 1] == "무거운 계산 문"
+    assert labels[at + 1] == "개선 정리"
+    assert facts[at] == f"개선 · {improve_store.status_word()} · 탐침 안잼"
+    assert facts[at + 1] == "개선 정리 · 안 돎"
+    assert shown["facts"][at][0] == {"kind": "strong", "text": "개선"}
+    assert facts[at] in shown["copy"] and facts[at + 1] in shown["copy"]
+
+
+def test_the_improve_lines_carry_the_card_count_probe_and_cleanup_tally(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import datetime, timezone
+
+    from capa_simulation.io import improve_cleanup, improve_store
+
+    probe = improve_store.ProbeResult(
+        at=datetime(2026, 12, 17, 18, 0, tzinfo=timezone.utc),
+        conditional="지킴",
+        missing="404",
+        delete="됨",
+    )
+    tally = improve_cleanup.CleanupTally(
+        at=datetime(2026, 12, 17, 18, 10, tzinfo=timezone.utc),
+        deleted=False,
+        cards=0,
+        photos=0,
+        objects=0,
+        skipped=0,
+        error=None,
+    )
+    monkeypatch.setattr(improve_store, "status_word", lambda: "ready")
+    monkeypatch.setattr(improve_store, "memory_card_count", lambda: 3)
+    monkeypatch.setattr(improve_store, "probe_result", lambda: probe)
+    monkeypatch.setattr(improve_cleanup, "last_tally", lambda: tally)
+
+    assert start_check_view.improve_lines() == [
+        "**개선** · ready · 카드 3 · 조건쓰기 지킴 · 없는키 404 · 지우기 됨",
+        "**개선 정리** · 셈만 · 지울 카드 0 · 지울 사진 0 · 건너뜀 0 · 마지막 12-18 03:10",
+    ]
+
+    monkeypatch.setattr(improve_store, "status_word", lambda: "꺼짐")
+    monkeypatch.setattr(improve_store, "memory_card_count", lambda: None)
+    monkeypatch.setattr(improve_store, "probe_result", lambda: None)
+    assert start_check_view.improve_lines()[0] == "**개선** · 꺼짐 · 탐침 안잼"
+
+
+def test_improve_lines_that_fall_over_leave_no_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    from capa_simulation.io import improve_store
+
+    def broken() -> str:
+        raise RuntimeError("demo")
+
+    monkeypatch.setattr(improve_store, "status_word", broken)
+
+    assert start_check_view.improve_lines() == []

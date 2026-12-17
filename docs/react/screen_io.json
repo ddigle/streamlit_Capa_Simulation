@@ -26676,6 +26676,30 @@
     },
     {
      "layer": "입출력",
+     "module": "io.improve_cleanup",
+     "function": "run_scheduled",
+     "sites": 1
+    },
+    {
+     "layer": "입출력",
+     "module": "io.improve_store",
+     "function": "deadline_for",
+     "sites": 1
+    },
+    {
+     "layer": "입출력",
+     "module": "io.improve_store",
+     "function": "memory_card_count",
+     "sites": 1
+    },
+    {
+     "layer": "입출력",
+     "module": "io.improve_store",
+     "function": "status_word",
+     "sites": 1
+    },
+    {
+     "layer": "입출력",
      "module": "io.memory_probe",
      "function": "cgroup_memory",
      "sites": 1
@@ -27046,7 +27070,7 @@
      "module": "audit.recorder",
      "function": "record",
      "guard": "이름으로 짐작",
-     "sites": 5
+     "sites": 6
     },
     {
      "module": "io.s3_small",
