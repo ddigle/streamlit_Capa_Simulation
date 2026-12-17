@@ -33,9 +33,9 @@ from web_sso_support import api_headers, plugged, session_cookie, start_operatio
 
 from capa_simulation import navigation, settings
 from capa_simulation.api import app as api_app
-from capa_simulation.api import host, improve_gate, improve_plan, write_gate
+from capa_simulation.api import audit_hooks, host, improve_gate, improve_plan, write_gate
 from capa_simulation.audit import recorder
-from capa_simulation.auth import grades, names
+from capa_simulation.auth import grades, names, runtime
 from capa_simulation.io import improve_store, object_storage, s3_small
 from capa_simulation.services.fab_layout import FLOOR_KEYS, floor_param
 
@@ -444,6 +444,8 @@ def test_the_sso_off_server_refuses_writes_without_s3(
     mock: MockStore,
     drawn: tuple[Path, tuple[str, str]],  # noqa: F811
 ) -> None:
+    """통합인증을 켜지 않은 서버(앞 시험의 기동 상태를 걷음) — 신원이 없어 401, S3 0."""
+    runtime.reset()
     app = host.create_host(write_www(tmp_path / "www"))
     api_app.remember_data_dir(tmp_path)
     answer = http(
@@ -515,12 +517,13 @@ def test_a_full_gate_answers_503_without_reading_the_body(
 
 
 def test_a_slow_store_holds_at_most_five_slots(world: Server) -> None:
+    """읽기 2 · 사진 2 · 쓰기 1 칸 — 칸을 넓히면 같은 장면이 5 를 넘는다(잰 값 9)."""
     card = world.create()
     assert world.upload(card["no"]).status == 200
-    world.meter.delay = 0.03
+    world.meter.delay = 0.05
     world.meter.peak = 0
-    reads = [("GET", "/improve/cards/1", b"")] * 6
-    photos = [("GET", "/improve/photos/1/1.t.jpg", b"")] * 6
+    reads = [("GET", "/improve/cards/1", b"")] * 8
+    photos = [("GET", "/improve/photos/1/1.t.jpg", b"")] * 8
     edits = [("PATCH", "/improve/cards/1", b'{"rev": 2, "text": "DEMO"}')] * 4
 
     async def scene() -> list[AsgiResponse]:
@@ -554,7 +557,8 @@ def test_photos_upload_and_serve_with_their_headers(world: Server) -> None:
     view = world.call("GET", "/improve/photos/1/1.v.jpg", EDITOR)
     assert view.status == 200 and view.body == VIEW
     assert header(view, "content-type") == "image/jpeg"
-    assert header(view, "cache-control") == "private, max-age=86400"
+    caches = [value for key, value in view.headers if key == "cache-control"]
+    assert caches == ["private, max-age=86400"]
     assert header(view, "x-content-type-options") == "nosniff"
     assert header(view, "content-security-policy") == "sandbox; default-src 'none'"
     assert world.call("GET", "/improve/photos/1/1.t.jpg", EDITOR).body == THUMB
@@ -707,3 +711,54 @@ def test_around_previews_names_from_the_official_plan_without_s3(world: Server) 
             "bad_query",
         )
     assert world.improve_requests() == []
+
+
+def test_managers_still_see_removed_photos_when_writes_are_read_only(
+    world: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    card = world.create()
+    assert world.upload(card["no"]).status == 200
+    assert world.call("DELETE", "/improve/cards/1/photos/1", VIEWER).status == 200
+    monkeypatch.setenv(improve_store.SWITCH_ENV, "read")
+    shown = data(world.call("GET", "/improve/cards/1", MANAGER))["card"]
+    assert [item["pid"] for item in shown["removed"]] == [1]
+    assert shown["can"]["restore_photo"] is False and shown["can"]["edit"] is False
+    assert data(world.call("GET", "/improve/cards/1", VIEWER))["card"]["removed"] == []
+    assert world.call("GET", "/improve/photos/1/1.v.jpg", MANAGER).status == 200
+    assert refused(world.call("GET", "/improve/photos/1/1.v.jpg", VIEWER)) == (404, "gone")
+
+
+def test_each_write_leaves_one_audit_line_with_its_actor_and_result(world: Server) -> None:
+    """쓰기 창구마다 성공 · 실패 한 줄 — 행위자는 요청의 신원(스레드 풀 안에서도), 같은 열쇠로 다시
+    낸 답은 줄을 더하지 않는다."""
+    recorder.start(env="cdep", version="202612180000", inst="demo-inst")
+    recorder.set_resolver(audit_hooks.api_resolver)
+    key = f"demo-{uuid.uuid4().hex}"
+    for _ in range(2):
+        made = world.call(
+            "POST", "/improve/cards", VIEWER, card_body(world.floor), idempotency_key=key
+        )
+        assert made.status == 200, made.text
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    future = world.call("POST", "/improve/cards", VIEWER, card_body(world.floor, before=tomorrow))
+    assert refusal(future)[0] == "before_future"
+    assert world.call("PATCH", "/improve/cards/1", VIEWER, {"rev": 9, "text": "x"}).status == 409
+    assert world.upload(1).status == 200
+    assert world.call("POST", "/improve/cards/1/hide", VIEWER, {}).status == 200
+    assert world.call("DELETE", "/improve/cards/1?rev=3", MANAGER).status == 200
+    lines = [line for line in recorder.take_pending() if line["ev"].startswith("data_improve_")]
+    seen = [
+        (line["ev"], line["actor"], line["out"], line["det"].get("act"), line["det"]["result"])
+        for line in lines
+    ]
+    assert seen == [
+        ("data_improve_card", VIEWER, "success", "create", "ok"),
+        ("data_improve_card", VIEWER, "fail", "create", "refused"),
+        ("data_improve_card", VIEWER, "fail", "edit", "conflict"),
+        ("data_improve_photo", VIEWER, "success", "add", "ok"),
+        ("data_improve_card", VIEWER, "success", "hide", "ok"),
+        ("data_improve_purge", MANAGER, "success", None, "ok"),
+    ]
+    assert lines[0]["tgt"] == {"type": "improve_card", "id": "1"}
+    assert lines[1]["tgt"] == {"type": "improve_card", "id": "new"}
+    assert lines[-1]["det"]["objects"] >= 3

@@ -81,11 +81,20 @@ class Viewer:
     today: date
     key: str | None
     can: improve_gate.Can
+    # 뺀 사진 · 숨긴 카드를 보는 등급(끄개 · 자리와 무관 — 단추 판정 `can` 과 따로).
+    manager: bool
 
 
 def viewer() -> Viewer:
+    from capa_simulation.auth import request_context
+
     who = improve_gate.writer()
-    return Viewer(improve_gate.today(), None if who is None else who.key, improve_gate.can())
+    return Viewer(
+        improve_gate.today(),
+        None if who is None else who.key,
+        improve_gate.can(),
+        request_context.screen_allowed("improve.manage"),
+    )
 
 
 def card_json(card: improve_store.Card, seen: Viewer) -> dict[str, Any]:
@@ -125,7 +134,7 @@ def card_json(card: improve_store.Card, seen: Viewer) -> dict[str, Any]:
                 {**_refs(card.no, (item.pid,))[0], "side": item.side, "rev": item.rev}
                 for item in card.removed
             ]
-            if can["manage"]
+            if seen.manager
             else []
         ),
         "author": card.author,
