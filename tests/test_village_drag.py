@@ -30,7 +30,9 @@ import pytest
 from test_village_places import _SPIES, _play
 
 PEOPLE = json.loads(
-    (Path(__file__).parent / "fixtures" / "community" / "village_decor.json").read_text()
+    (Path(__file__).parent / "fixtures" / "community" / "village_decor.json").read_text(
+        encoding="utf-8"
+    )
 )["people"]
 
 # 캔버스가 듣는 사건 · 손가락 하나 · 비친 자리. 배율 2 — 화면 2점이 세상 1점이다
