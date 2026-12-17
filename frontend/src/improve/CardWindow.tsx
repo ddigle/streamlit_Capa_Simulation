@@ -60,6 +60,7 @@ import type {
   ImproveSide,
   ImproveWriteResult,
 } from './types.ts'
+import './catColors.css'
 import './cardWindow.css'
 
 export type CardWindowProps = {
@@ -118,7 +119,7 @@ function CatMark(props: { cat: number | null; categories: readonly ImproveCatego
   const item = props.cat === null ? null : (props.categories.find((one) => one.id === props.cat) ?? null)
   return (
     <span className="imp-cat" data-cat={props.cat ?? 'none'}>
-      <span className="imp-cat-dot" style={item ? { background: item.color } : undefined} aria-hidden="true" />
+      <span className="imp-cat-dot" data-cat-color={item?.color} aria-hidden="true" />
       {item ? (
         <>
           <span className="imp-cat-letter">{item.letter}</span>

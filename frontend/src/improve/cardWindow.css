@@ -1,4 +1,4 @@
-/* 개선 카드 창 — 머리(제목 · 닫기) · 표지 줄(상태 모양 + 글 · 분류 색 점 + 글자 + 이름) · 값 줄 · 사진 줄 · 작업 줄. 그릇(옆 판 · 팝업)의 테는 부르는 쪽 몫. */
+/* 개선 카드 창 — 머리(제목 · 닫기) · 표지 줄(상태 모양 + 글 · 분류 색 점(catColors.css) + 글자 + 이름) · 값 줄 · 사진 줄 · 작업 줄. 그릇(옆 판 · 팝업)의 테는 부르는 쪽 몫. */
 .imp-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -52,12 +52,6 @@
 }
 .imp-state[data-state='hidden'] {
   color: var(--capa-text-muted);
-}
-.imp-cat-dot {
-  width: 0.625rem;
-  height: 0.625rem;
-  border-radius: 50%;
-  border: 1px solid var(--st-border-color);
 }
 .imp-cat-letter {
   font-weight: 600;

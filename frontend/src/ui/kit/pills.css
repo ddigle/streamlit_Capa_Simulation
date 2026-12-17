@@ -36,6 +36,12 @@
 .kit-pill[data-dashed] {
   border-style: dashed;
 }
+/* 이름 앞 그림 표지(mark — 색 점 등). */
+.kit-pill-mark {
+  display: inline-flex;
+  align-items: center;
+  margin-right: var(--t-sp-2);
+}
 .kit-pill:focus-visible {
   outline: var(--t-focus-w) solid var(--t-focus);
   outline-offset: var(--t-focus-offset);

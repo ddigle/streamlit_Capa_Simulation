@@ -1,4 +1,4 @@
-// Purpose: 시험 — 개선 화면 사이드바 「분류」 · 「상태」 칸의 값 글, 고르기 판의 초안 → 「적용」 과 곧 적용, 잠긴 칸의 까닭 풍선을 본다.
+// Purpose: 시험 — 개선 화면 사이드바 「분류」 · 「상태」 칸의 값 글, 고르기 판의 초안 → 「적용」 과 곧 적용(분류 칩 색 점), 잠긴 칸의 까닭 풍선을 본다.
 import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { catsText, ImproveCatsField, ImproveStateField, stateText } from './Conditions.tsx'
@@ -41,6 +41,8 @@ describe('분류 칸', () => {
     expect(chips.map((chip) => chip.textContent)).toEqual(['A DEMO 품질', 'B DEMO 안전', 'C DEMO 옛 분류', '분류 없음'])
     expect(chips.map((chip) => chip.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false'])
     expect(chips[2]!.dataset.dashed).toBe('true')
+    // 분류 칩은 색 점 + 글자 + 이름(UI-ACC-03) — 점은 서버 색 열쇠를 표지로 단다, 「분류 없음」 은 점이 없다.
+    expect(chips.map((chip) => chip.querySelector('.imp-cat-dot')?.getAttribute('data-cat-color') ?? null)).toEqual(['rose', 'blue', 'gray', null])
     fireEvent.click(chips[3]!)
     fireEvent.click(chips[0]!)
     expect(onApply).not.toHaveBeenCalled()

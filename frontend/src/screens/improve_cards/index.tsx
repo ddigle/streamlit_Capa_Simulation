@@ -25,6 +25,7 @@ import { notifyRefusal, notifyText, notify } from './notify.ts'
 import { cardsTable, cellMarks, rowMarks, ROW_PX, seenFloors, THUMB_COLUMN } from './table.ts'
 import { ACTION, EMPTY, HOME_TEXT, PAGE, SCREEN, THUMB_FAILED } from './texts.ts'
 import { ThumbShelf } from './thumbs.ts'
+import '../../improve/catColors.css'
 import './improve_cards.css'
 
 const CARDS_KEY = [...IMPROVE_KEY, 'cards'] as const

@@ -12,15 +12,11 @@ import ImproveMap from './index.tsx'
 import { FIRST_VIEW, type MapView } from './mapState.ts'
 
 const TODAY = '2026-12-18'
-// 색 값은 계약 표본 그대로다 — 손으로 쓴 소스에 색 글자를 두지 않는 그물(test_frontend_build_files) 때문에 '#' 과 나눠 적는다.
-const hex = (digits: string) => `#${digits}`
-const GREEN = hex('2E7D32')
-const BLUE = hex('1565C0')
-const PURPLE = hex('6A1B9A')
+// 분류 색은 서버 꼴 그대로 색 열쇠(improve_gate MARK_COLOR_KEYS)다 — 화면이 토큰으로 푼다.
 const CATS = [
-  { id: 1, name: '분류 1', letter: '1', order: 1, retired: false, color: GREEN },
-  { id: 2, name: '분류 2', letter: '2', order: 2, retired: true, color: BLUE },
-  { id: 3, name: '분류 3', letter: '3', order: 3, retired: false, color: PURPLE },
+  { id: 1, name: '분류 1', letter: '1', order: 1, retired: false, color: 'blue' },
+  { id: 2, name: '분류 2', letter: '2', order: 2, retired: true, color: 'rose' },
+  { id: 3, name: '분류 3', letter: '3', order: 3, retired: false, color: 'green' },
 ]
 const LIMITS = { title: 120, text: 4000, photos_per_side: 3, original_bytes: 15728640, original_pixels: 50000000, view_edge: 1600, thumb_edge: 400, view_bytes: 1500000, thumb_bytes: 200000 }
 const note = (code: string, text: string) => ({ id: `n-${code}`, code, kind: 'event', level: 'error', short: text, full: text })

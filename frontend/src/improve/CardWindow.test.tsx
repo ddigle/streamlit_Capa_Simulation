@@ -9,15 +9,11 @@ import type { MapLink } from './link.ts'
 import type { PrepDeps } from './photoPrep.ts'
 import type { ImproveCard, ImproveCardCan, ImprovePhotoNotices } from './types.ts'
 
-// 색 값은 계약 표본 그대로다 — 손으로 쓴 소스에 색 글자를 두지 않는 그물(test_frontend_build_files) 때문에 '#' 과 나눠 적는다.
-const hex = (digits: string) => `#${digits}`
-const GREEN = hex('2E7D32')
-const BLUE = hex('1565C0')
-const PURPLE = hex('6A1B9A')
+// 분류 색은 서버 꼴 그대로 색 열쇠(improve_gate MARK_COLOR_KEYS)다 — 화면이 토큰으로 푼다.
 const CATS = [
-  { id: 1, name: '분류 1', letter: '1', order: 1, retired: false, color: GREEN },
-  { id: 2, name: '분류 2', letter: '2', order: 2, retired: true, color: BLUE },
-  { id: 3, name: '분류 3', letter: '3', order: 3, retired: false, color: PURPLE },
+  { id: 1, name: '분류 1', letter: '1', order: 1, retired: false, color: 'blue' },
+  { id: 2, name: '분류 2', letter: '2', order: 2, retired: true, color: 'rose' },
+  { id: 3, name: '분류 3', letter: '3', order: 3, retired: false, color: 'green' },
 ]
 const LIMITS = {
   title: 120,
@@ -299,6 +295,9 @@ describe('개선 카드 창 — 보기 · 고치기', () => {
     card = cardOf(9, { can: { edit: false, hide: false, restore: false, purge: false, photo: false, restore_photo: false } })
     const first = mount({ no: 9 })
     await waitFor(() => expect(first.view.getByRole('heading', { name: '합성 카드 9' })).toBeTruthy())
+    // 분류 색 점은 서버 색 열쇠를 표지로 달고(토큰은 catColors.css), 칠을 손으로 꽂지 않는다.
+    const dot = first.view.container.querySelector('.imp-cat-dot') as HTMLElement
+    expect([dot.dataset.catColor, dot.getAttribute('style')]).toEqual(['blue', null])
     for (const name of ['고치기', '숨기기', '되살리기', '영구 지우기']) expect(first.view.queryByRole('button', { name })).toBeNull()
     expect(first.view.getByText('DEMO 사용자 A')).toBeTruthy()
     cleanup()

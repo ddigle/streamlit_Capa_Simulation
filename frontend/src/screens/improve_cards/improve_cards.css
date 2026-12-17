@@ -1,4 +1,4 @@
-/* 카드 목록 화면 — 작업 줄 · 표 사이는 덩이 간격, 숨긴 카드 줄은 흐림, 분류 칸 · 분류 목록 창 줄의 색 점(서버 색 열쇠 → Space 표지 글 색 토큰). */
+/* 카드 목록 화면 — 작업 줄 · 표 사이는 덩이 간격, 숨긴 카드 줄은 흐림, 분류 칸 앞 색 점(분류 목록 창 줄의 점은 공용 imp-cat-dot). */
 .imc {
   display: flex;
   flex-direction: column;
@@ -15,39 +15,17 @@
   opacity: 0.5;
 }
 
-/* 분류 색 — 칸 · 창 줄이 같은 낱말(blue · rose · green · violet · sky · gray)을 단다. */
-[data-cat-color='blue'] {
-  --imc-cat: var(--capa-space-mark-text-colors-blue);
-}
-[data-cat-color='rose'] {
-  --imc-cat: var(--capa-space-mark-text-colors-rose);
-}
-[data-cat-color='green'] {
-  --imc-cat: var(--capa-space-mark-text-colors-green);
-}
-[data-cat-color='violet'] {
-  --imc-cat: var(--capa-space-mark-text-colors-violet);
-}
-[data-cat-color='sky'] {
-  --imc-cat: var(--capa-space-mark-text-colors-sky);
-}
-[data-cat-color='gray'] {
-  --imc-cat: var(--capa-space-mark-text-colors-gray);
-}
-.imc .capa-table td[data-cat-color]::before,
-.imc-cat-dot {
+/* 분류 칸 앞 색 점 — 열쇠 → 토큰 표와 점 겉은 improve/catColors.css 한 곳(카드 창 · 사이드바 칩과 함께). */
+.imc .capa-table td[data-cat-color]::before {
   display: inline-block;
-  flex: none;
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 50%;
-  background: var(--imc-cat, transparent);
-  box-shadow: inset 0 0 0 1px var(--imc-cat, var(--capa-text-muted));
-  content: '';
-}
-.imc .capa-table td[data-cat-color]::before {
   margin-right: 0.35rem;
+  border-radius: 50%;
+  background: var(--imp-cat, transparent);
+  box-shadow: inset 0 0 0 1px var(--imp-cat, var(--capa-text-muted));
   vertical-align: 0.05rem;
+  content: '';
 }
 
 /* 분류 목록 창 — 줄마다 색 점 · 이름 · 글자 · 위아래 · 숨김 한 줄. */

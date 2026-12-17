@@ -1,5 +1,6 @@
 // Purpose: 공용 칩 고르기 부품(규격 K6) — 떨어진 칩을 눌러 켜고 끈다. 여럿을 켜거나, 하나만 켜고 다시 눌러 비우거나, 낱말 하나를 값으로 적는 자리 — 무엇이 켜졌는지(selected)와 누른 뒤 일은 부르는 쪽이 쥔다.
 // 늘 하나가 골라져 있는 보기 · 종류는 고르기 묶음(Segmented)이다. look 은 옮기는 동안만 쓰는 옛 겉 이름이다(단추 선례 — Button.tsx).
+import type { ReactNode } from 'react'
 import { TipBubble, useTip } from '../Tip.tsx'
 import './pills.css'
 
@@ -13,6 +14,8 @@ export type PillOption = {
   help?: string | null | undefined
   /** 옛 값 표지(점선 테). */
   dashed?: boolean | undefined
+  /** 이름 앞 그림 표지(분류 색 점 등 — 그림만, 이름은 label 이 말한다). */
+  mark?: ReactNode
   name?: string | undefined
 }
 export type PillsProps = {
@@ -72,6 +75,11 @@ function Pill(props: { skin: Skin; option: PillOption; on: boolean; locked: bool
         onClick={props.onPress}
         {...(option.help ? tip.handlers : {})}
       >
+        {option.mark ? (
+          <span className="kit-pill-mark" aria-hidden="true">
+            {option.mark}
+          </span>
+        ) : null}
         {option.label}
       </button>
       {option.help ? <TipBubble tip={tip} text={option.help} /> : null}

@@ -105,7 +105,7 @@ export function CategoriesWindow(props: { onClose: () => void; onSaved: () => vo
       <ol className="imc-cat-list" data-key="improve_categories_rows">
         {rows.map((row, index) => (
           <li key={row.key} className="imc-cat-row" data-retired={row.retired || undefined} aria-label={WINDOW.row(index)}>
-            <span className="imc-cat-dot" data-cat-color={row.color ?? undefined} aria-hidden="true" />
+            <span className="imp-cat-dot" data-cat-color={row.color ?? undefined} aria-hidden="true" />
             <input
               ref={keep(row, 'name')}
               className="st-input imc-cat-name"

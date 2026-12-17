@@ -1,0 +1,29 @@
+/* 개선 분류 색 — 서버가 싣는 색 열쇠(blue · rose · green · violet · sky · gray)를 Space 표지 글 색 토큰으로 푼다. 카드 창 · 카드 목록 · 사이드바 「분류」 칩이
+   함께 쓰고(data-cat-color), 도면 핀(improve_pins.js improveColor → markColors)과 같은 색이다. 점 하나의 겉도 여기 한 곳이다. */
+[data-cat-color='blue'] {
+  --imp-cat: var(--capa-space-mark-text-colors-blue);
+}
+[data-cat-color='rose'] {
+  --imp-cat: var(--capa-space-mark-text-colors-rose);
+}
+[data-cat-color='green'] {
+  --imp-cat: var(--capa-space-mark-text-colors-green);
+}
+[data-cat-color='violet'] {
+  --imp-cat: var(--capa-space-mark-text-colors-violet);
+}
+[data-cat-color='sky'] {
+  --imp-cat: var(--capa-space-mark-text-colors-sky);
+}
+[data-cat-color='gray'] {
+  --imp-cat: var(--capa-space-mark-text-colors-gray);
+}
+.imp-cat-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--imp-cat, transparent);
+  box-shadow: inset 0 0 0 1px var(--imp-cat, var(--capa-text-muted));
+}

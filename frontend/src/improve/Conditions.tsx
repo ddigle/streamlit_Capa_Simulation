@@ -8,6 +8,7 @@ import { Pills, type PillOption } from '../ui/kit/Pills.tsx'
 import { Segmented } from '../ui/kit/Segmented.tsx'
 import { NO_CATEGORY } from './query.ts'
 import type { ImproveCategory, ImproveFloorRef, ImproveState } from './types.ts'
+import './catColors.css'
 
 /** 칸 글 — 화면 글 한 곳(두 화면이 같은 칸을 쓴다). */
 export const CONDITION_TEXT = {
@@ -71,6 +72,7 @@ export function ImproveCatsField(props: {
     ...sorted.map((item) => ({
         value: String(item.id),
         label: `${item.letter} ${item.name}`,
+        mark: <span className="imp-cat-dot" data-cat-color={item.color} />,
         dashed: item.retired || undefined,
         help: item.retired ? CONDITION_TEXT.retired : undefined,
         name: `improve_cat_${item.id}`,

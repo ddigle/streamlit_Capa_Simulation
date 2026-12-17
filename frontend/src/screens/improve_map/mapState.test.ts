@@ -1,12 +1,12 @@
-// Purpose: 시험 — 개선 지도 순수 셈(섬 data 개선 칸이 계약 표본 리터럴과 글자 그대로 같다 · 섬 사건은 지금 epoch 것만 · 기간 따라감 판정 · 날짜 판정 차례).
+// Purpose: 시험 — 개선 지도 순수 셈(섬 data 개선 칸이 섬 갈고리 node 시험 표본 리터럴과 글자 그대로 같다 · 섬 사건은 지금 epoch 것만 · 기간 따라감 판정 · 날짜 판정 차례).
 import { describe, expect, it } from 'vitest'
 import { checkDates, clashNote, DATE_TEXTS, editBody, partialNote, rebaseForm } from '../../improve/cardText.ts'
 import { followRange } from '../../improve/query.ts'
 import type { ImproveCard, ImproveMapFloor } from '../../improve/types.ts'
 import { islandImprove, rangeAfterApply, readNavigate, readPin, readPoint, readCancel, readAsOf } from './mapState.ts'
 
-/** 계약 4-3 표본 — F2a node 시험과 같은 글자. */
-// 색 값은 계약 표본 그대로다 — 손으로 쓴 소스에 색 글자를 두지 않는 그물(test_frontend_build_files) 때문에 '#' 과 나눠 적는다.
+/** 섬 data 개선 칸 표본 — tests/test_space_improve_hooks_js.py SAMPLE 과 글자 그대로 같다. */
+// 색 값은 node 시험 표본 그대로다 — 손으로 쓴 소스에 색 글자를 두지 않는 그물(test_frontend_build_files) 때문에 '#' 과 나눠 적는다.
 const hex = (digits: string) => `#${digits}`
 const GREEN = hex('2E7D32')
 const BLUE = hex('1565C0')
