@@ -378,7 +378,11 @@ def test_bad_queries_are_422(lab: Lab, path: str) -> None:
 
 # --------------------------------------------------------------------------- 개선 지도
 def test_the_fab_map_counts_floors_over_the_default_range(stocked: Lab) -> None:
-    improve = stocked.data("/views/improve_map/fab")["improve"]
+    fab = stocked.data("/views/improve_map/fab")
+    improve = fab["improve"]
+    # 도면에 없는 층의 카드를 FAB 위에서 열어도 사진 준비 상한 · 알림 꼴이 있다(층 답과 같은 칸).
+    assert set(fab["notices"]) == set(improve_gate.photo_notices())
+    assert fab["limits"] == improve_gate.limits_json()
     start, end = improve_range.default_range(TODAY)
     assert (improve["asof"], improve["from"], improve["to"]) == (
         TODAY.isoformat(),

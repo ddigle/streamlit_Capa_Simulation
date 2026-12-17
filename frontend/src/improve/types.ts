@@ -124,6 +124,8 @@ export type ImproveMapFab = {
   categories: ImproveCategory[]
   store: ImproveStore
   can: ImproveCan
+  notices: ImprovePhotoNotices
+  limits: ImproveLimits
   ver: number | null
   meta: Meta
 }
