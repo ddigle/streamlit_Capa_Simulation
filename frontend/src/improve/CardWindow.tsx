@@ -191,6 +191,9 @@ export function CardWindow(props: CardWindowProps) {
     if (notes?.length) alertsStore.getState().ingest(notes, page)
   }
   const lost = () => notify([fallbackNote(0, null, SHELL_TEXT.failed)])
+  // 사진 받기 실패 — 칸은 빈 채 두고 같은 화면에서 한 번 알린다(카드 목록 미리보기 알림과 같은 코드).
+  const photoFailed = () =>
+    notify([{ id: `${page.href}-photo`, code: 'IM-09', kind: 'event', level: 'check', short: CARD_TEXT.photoFailed, full: CARD_TEXT.photoFailed }])
 
   /** 새 카드를 받는다 — 고치는 중이면 폼을 새 카드에 맞추고(손대지 않은 칸 옮김), 판이 달라 다시 읽은 것이면 겹친 칸을 알린다. */
   const takeCard = (next: ImproveCard, conflict = false) => {
@@ -624,6 +627,7 @@ export function CardWindow(props: CardWindowProps) {
         busy={busy !== null}
         refuse={photoRefuse?.side === side ? photoRefuse : null}
         testId={`improve-photos-${side}`}
+        onFail={photoFailed}
       />
     ))
 
@@ -769,6 +773,7 @@ export function CardWindow(props: CardWindowProps) {
           items={card.removed}
           busy={busy !== null}
           onRestore={(pid) => void act('restorePhoto', `${card.no}|${pid}`, (key) => restorePhoto(card.no, pid, key))}
+          onFail={photoFailed}
         />
       ) : null}
       <div className="imp-card-actions">

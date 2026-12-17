@@ -1,4 +1,4 @@
-// Purpose: 카드 창 사진 칸 — 전 · 후 사진 줄(첫 장이 대표 · 누르면 화면용 판을 크게), 올리기 전 고른 사진, 뺀 사진과 「되살리기」. 서버 사진은 loadPhoto(동시 상한)로 받고 내려가면 객체 주소를 놓는다.
+// Purpose: 카드 창 사진 칸 — 전 · 후 사진 줄(첫 장이 대표 · 누르면 화면용 판을 크게), 올리기 전 고른 사진, 뺀 사진과 「되살리기」. 서버 사진은 loadPhoto(동시 상한)로 받고 내려가면 객체 주소를 놓으며, 못 받으면(중단 밖) 부르는 쪽에 알린다.
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../ui/kit/Button.tsx'
 import { Dialog } from '../ui/kit/Dialog.tsx'
@@ -9,9 +9,16 @@ import type { ImprovePhotoRef, ImproveRemovedPhoto } from './types.ts'
 /** 올리기 전에 고른 사진(넣기 꼴 — 저장한 뒤 차례로 올린다). */
 export type StagedPhoto = { id: string; view: Blob; thumb: Blob }
 
-/** 서버 사진 주소(API_PREFIX 를 뺀 꼴)를 받아 객체 주소로 — 주소가 바뀌거나 내려가면 놓는다. */
-function usePhoto(path: string | null): string | null {
+/** 사진을 못 받았을 때(두 번째 503 · 끊김 — 중단 밖) 부르는 쪽 일 — 칸은 빈 채 두고 알림은 부르는 쪽이 낸다. */
+export type PhotoFail = (() => void) | undefined
+
+/** 서버 사진 주소(API_PREFIX 를 뺀 꼴)를 받아 객체 주소로 — 주소가 바뀌거나 내려가면 놓는다. 못 받으면 `onFail`. */
+function usePhoto(path: string | null, onFail?: PhotoFail): string | null {
   const [url, setUrl] = useState<string | null>(null)
+  const failRef = useRef(onFail)
+  useEffect(() => {
+    failRef.current = onFail
+  })
   useEffect(() => {
     if (!path) return
     const control = new AbortController()
@@ -23,6 +30,7 @@ function usePhoto(path: string | null): string | null {
       }
       made = got
       setUrl(got)
+      if (!got) failRef.current?.()
     })
     return () => {
       control.abort()
@@ -48,8 +56,8 @@ function Picture(props: { url: string | null; alt?: string }) {
   return props.url ? <img className="imp-photo-img" src={props.url} alt={props.alt ?? ''} draggable={false} /> : <span className="imp-photo-img" aria-hidden="true" />
 }
 
-function ServerTile(props: { photo: ImprovePhotoRef; name: string; lead: boolean; onOpen: () => void }) {
-  const url = usePhoto(props.photo.thumb)
+function ServerTile(props: { photo: ImprovePhotoRef; name: string; lead: boolean; onOpen: () => void; onFail?: PhotoFail }) {
+  const url = usePhoto(props.photo.thumb, props.onFail)
   return (
     <button type="button" className="imp-photo" data-lead={props.lead || undefined} aria-label={props.name} onClick={props.onOpen}>
       <Picture url={url} />
@@ -65,8 +73,8 @@ function StagedTile(props: { photo: StagedPhoto; name: string; lead: boolean }) 
   )
 }
 
-function Big(props: { path: string }) {
-  const url = usePhoto(props.path)
+function Big(props: { path: string; onFail?: PhotoFail }) {
+  const url = usePhoto(props.path, props.onFail)
   return (
     <div className="imp-photo-big">
       <Picture url={url} />
@@ -85,6 +93,8 @@ export function PhotoRow(props: {
   /** 칸 곁 거부 글 — index 가 있으면 그 사진 곁, 없으면 줄 곁. */
   refuse?: { index: number | null; text: string } | null | undefined
   testId?: string | undefined
+  /** 서버 사진을 못 받았을 때 — 부르는 쪽이 알림(IM-09)을 낸다. */
+  onFail?: PhotoFail
 }) {
   const [shown, setShown] = useState<number | null>(null)
   const staged = props.staged ?? []
@@ -103,7 +113,7 @@ export function PhotoRow(props: {
       <div className="imp-photo-list">
         {props.photos.map((photo, index) => (
           <span key={photo.pid} className="imp-photo-cell" data-pid={photo.pid}>
-            <ServerTile photo={photo} name={name(index)} lead={index === 0} onOpen={() => setShown(index)} />
+            <ServerTile photo={photo} name={name(index)} lead={index === 0} onOpen={() => setShown(index)} onFail={props.onFail} />
             {props.onRemove ? (
               <Button
                 label={CARD_TEXT.removePhoto}
@@ -145,14 +155,14 @@ export function PhotoRow(props: {
         </span>
       ) : null}
       <Dialog open={viewing !== null} title={shown === null ? '' : name(shown)} size="lg" kind="viewer" onClose={() => setShown(null)} name="improve_photo_view">
-        {viewing ? <Big path={viewing.view} /> : null}
+        {viewing ? <Big path={viewing.view} onFail={props.onFail} /> : null}
       </Dialog>
     </div>
   )
 }
 
 /** 뺀 사진 — 관리자에게만 실리는 줄(30일 안 · 정리 전). 미리보기와 「되살리기」. */
-export function RemovedPhotos(props: { items: readonly ImproveRemovedPhoto[]; busy: boolean; onRestore: (pid: number) => void }) {
+export function RemovedPhotos(props: { items: readonly ImproveRemovedPhoto[]; busy: boolean; onRestore: (pid: number) => void; onFail?: PhotoFail }) {
   if (!props.items.length) return null
   return (
     <div className="imp-photo-row" data-removed="" data-testid="improve-removed-photos">
@@ -160,7 +170,7 @@ export function RemovedPhotos(props: { items: readonly ImproveRemovedPhoto[]; bu
       <div className="imp-photo-list">
         {props.items.map((photo) => (
           <span key={photo.pid} className="imp-photo-cell" data-pid={photo.pid}>
-            <RemovedTile photo={photo} />
+            <RemovedTile photo={photo} onFail={props.onFail} />
             <Button
               label={CARD_TEXT.restorePhoto}
               kind="secondary"
@@ -176,8 +186,8 @@ export function RemovedPhotos(props: { items: readonly ImproveRemovedPhoto[]; bu
   )
 }
 
-function RemovedTile(props: { photo: ImproveRemovedPhoto }) {
-  const url = usePhoto(props.photo.thumb)
+function RemovedTile(props: { photo: ImproveRemovedPhoto; onFail?: PhotoFail }) {
+  const url = usePhoto(props.photo.thumb, props.onFail)
   return (
     <span className="imp-photo" data-side={props.photo.side}>
       <Picture url={url} alt={`${CARD_TEXT.removed} ${props.photo.side === 'before' ? CARD_TEXT.beforePhotos : CARD_TEXT.afterPhotos}`} />

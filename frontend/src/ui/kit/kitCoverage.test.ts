@@ -565,6 +565,15 @@ const ELEMENTS: Record<string, { pattern: RegExp; sites: string[] }> = {
     sites: ['screens/admin_area/AdminList.tsx', 'shell/PageTabs.tsx'],
   },
   '펼침(<details>)': { pattern: /<details[\s>]/, sites: [] },
+  '글 칸(공용 글 칸 겉 st-input)': {
+    pattern: /className="st-input[\s"]/,
+    sites: [
+      // 공용 글 칸(TextInput · TextArea) 자리.
+      'ui/controls.tsx',
+      // 개선 분류 목록 창 줄 안 이름 · 글자 칸 — 공용 글 칸에 숨긴 이름표 · 초점 옮김 ref 가 없어 손으로 지었다(그 둘이 서면 옮긴다).
+      'screens/improve_cards/CategoriesWindow.tsx',
+    ],
+  },
   '라디오(type=radio · role=radio · radiogroup)': {
     pattern: /type="radio"|role="radio(?:group)?"/,
     sites: [],

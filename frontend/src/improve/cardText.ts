@@ -39,6 +39,8 @@ export const CARD_TEXT = {
   leaveLost: '쓰던 카드 글과 고른 사진이 사라집니다',
   leaveMove: '버리고 이동',
   leaveClose: '버리고 닫기',
+  /** 사진을 못 받았을 때 알림(IM-09 — 카드 목록 미리보기 알림의 짝, 같은 화면 한 번). */
+  photoFailed: '사진을 받지 못했습니다 — 잠시 뒤 카드를 다시 여세요',
   /** 판이 달라 다시 읽은 카드에서 쓰던 칸을 남도 고침 — {fields} 는 칸 이름. */
   clashed: '다른 사람도 고친 칸: {fields} — 지금 값을 보고 다시 저장하세요',
 } as const

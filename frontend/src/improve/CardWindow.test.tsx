@@ -89,7 +89,7 @@ let card: ImproveCard = cardOf(9)
 function base(call: Sent): Response {
   const path = call.url.replace(/^\/api\/v1/, '').split('?')[0] ?? ''
   if (path === '/improve/around') return envelope({ around: card.around, place: 'DEMO-EQP-01 곁', around_day: '2026-12-18', off_plan: null })
-  if (path.startsWith('/improve/photos/')) return new Response(new Blob([new Uint8Array(4)]), { status: 200 })
+  if (path.startsWith('/improve/photos/')) return new Response(new Blob([new Uint8Array(4)]), { status: 200, headers: { 'X-Capa-Api': '1' } })
   if (call.method === 'GET' && /^\/improve\/cards\/\d+$/.test(path)) return envelope({ card, ver: 7 })
   return envelope(null, 404, { error: 'gone', message: '없는 카드입니다' })
 }
