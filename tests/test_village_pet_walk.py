@@ -7,6 +7,9 @@
   새끼 · 어른 그대로), 숨기거나 다른 판을 받아 없어지면 null 로 지운다.
 - **따라가기**: 걷는 동안 발자국 뒤를 따르고, 멈추면 규칙(`restSpot`)이 낸 곁에 서서 앉고
   엎드린다. 멈춘 뒤 쉬는 자리로 맞추는 짧은 걸음에서 깜빡 뒤를 보지 않는다.
+- **보는 쪽**: 두 글쇠 대각선으로 걸으면(내 동물 · 정수 자리로 받은 이웃의 동물) 처음 한 번만
+  돌아서고 주인처럼 위 · 아래를 본다. 글쇠를 톡톡 눌러 걸어도 주인을 따라 깜빡이지 않는다.
+  꺾어 걸으면 동물이 꺾인 뒤 곧 돌아서고, 멀리 튀어 새로 놓인 동물은 주인이 보는 쪽부터 본다.
 - **자리**: 장면을 옮기면(같은 칸 [5, 7] 을 지나는 농장 ↔ 집 포함) 새 장면의 곁에 곧바로
   서고, 주인이 자리에 앉으면 일어설 칸에 앉는다.
 - **이웃**: 받은 `pt` 의 동물을 그 사람 곁에 그린다. 글이 없거나 틀리면 동물 없음이다.
@@ -128,7 +131,7 @@ _WALK = r"""
     let far = 0;
     for (let i = 0; i < 40; i++) far = Math.max(far, gap(run(1)[0], S.me.x, S.me.y));
     hops.push({ key: S.sceneKey.replace(S.sid, 'me'), first: [p.x, p.y], rest: r,
-      far: Math.round(far) });
+      far: Math.round(far), face: [which(p.spr, code).slice(-1), String(S.me.dir)] });
   }
   out.hops = hops;
   return out;
@@ -260,6 +263,121 @@ _VEIL = r"""
       at: [p.x, p.y], me: [S.me.x, S.me.y] };
   }
   return out;
+"""
+
+
+# 보는 쪽 — 실제 글쇠로 주인을 걸리고(moveMe 가 x 다음 y 로 옮긴다) 프레임 때는 고르지 않게
+# 돌려 쓴다. 마을의 탁 트인 줄(16 ~ 24줄)은 아홉 칸이라 대각선 하나는 약 2.2초(132장)다
+_FACE = r"""
+  start();
+  const K = g.input.keys, DTS = [16.6, 16.7, 17.1, 15.9], out = { diag: {} };
+  const code = R.encPet({ k: 0, out: 1, a: [one({ g: 1 }), null] });
+  let tick = 0;
+  // n 장 — 글쇠 keys 를 누른 채. 그린 동물이 보는 쪽 · 발 점 · 그 장의 때(ms) · 주인이 두 축으로
+  // 다 움직였나 · 주인이 보는 쪽
+  const go = (n, keys = []) => {
+    K.clear(); for (const k of keys) K.add(k);
+    const rows = [];
+    for (let i = 0; i < n; i++) {
+      const x0 = S.me.x, y0 = S.me.y, ms = DTS[tick++ % 4];
+      step(ms);
+      const p = seen[0];
+      rows.push({ f: which(p.spr, code).slice(-1), x: p.x, y: p.y, ms,
+        both: S.me.x !== x0 && S.me.y !== y0, o: String(S.me.dir) });
+    }
+    K.clear(); return rows;
+  };
+  const face = (rows) => rows.map((r) => r.f).join('');
+  // 그 칸(+ 소수 자리)에 d 쪽을 보고 서서 동물을 새로 데려와 쉬게 한다(그동안 카메라가 따라와
+  // 동물이 화면에 든다) — 쉬는 쪽을 낸다
+  const settle = (x, y, d, dx = 0, dy = 0) => {
+    g.stand(x, y); S.me.x += dx; S.me.y += dy; S.me.dir = d;
+    plant({ k: 0, out: 1, hi: 1, a: [one({ g: 1 }), null] });
+    for (let i = 0; i < 240; i++) step(DTS[tick++ % 4]);
+    return which(seen[0].spr, code).slice(-1);
+  };
+  // 대각선 넷 × (칸 가운데 · 소수 자리) 출발 — 옆을 보고 섰다가 두 글쇠로 걷고 멈춘다
+  const WAYS = { dr: ['KeyD', 'KeyS', 10, 16], dl: ['KeyA', 'KeyS', 37, 16],
+    ur: ['KeyD', 'KeyW', 14, 24], ul: ['KeyA', 'KeyW', 37, 24] };
+  for (const [name, [kx, ky, x, y]] of Object.entries(WAYS)) {
+    for (const [at, dx, dy] of [['mid', 0, 0], ['frac', 0.37, 0.81]]) {
+      const rest = settle(x, y, kx === 'KeyD' ? 3 : 2, dx, dy);
+      const walk = go(132, [kx, ky]), want = String(S.me.dir), stop = go(90);
+      out.diag[name + '_' + at] = { rest, walk: face(walk), both: walk.every((r) => r.both), want,
+        stop: face(stop), end: String(S.me.dir) };
+    }
+  }
+  // 꺾어 걷기 — 옆 → 위(아래) → 옆, 한 토막 1초. 꺾인 뒤 동물 발 점이 새 쪽으로 처음 움직인
+  // 장부터 새 쪽을 볼 때까지 [장, ms]
+  const zig = (x, y, d, side, turn, want) => {
+    settle(x, y, d);
+    const rows = [...go(60, [side]), ...go(60, [turn]), ...go(60, [side])];
+    const lag = [[60, 'y', want[1]], [120, 'x', want[2]]].map(([b, ax, f]) => {
+      let c = b; while (c < rows.length && rows[c][ax] === rows[c - 1][ax]) c++;
+      let t = c; while (t < rows.length && rows[t].f !== f) t++;
+      return [t - c, Math.round(rows.slice(c + 1, t + 1).reduce((s, r) => s + r.ms, 0))];
+    });
+    return { face: face(rows), lag };
+  };
+  out.zig = { ru: zig(10, 22, 3, 'KeyD', 'KeyW', '313'),
+    ld: zig(30, 17, 2, 'KeyA', 'KeyS', '202') };
+  // 오른쪽으로 걷다 멀리 튐 — 새로 놓인 동물은 주인이 보는 쪽(아래)부터
+  go(30, ['KeyD']); g.stand(30, 21); S.me.dir = 0;
+  out.snap = face(go(40));
+  // 글쇠를 톡톡 — 오른쪽(D)을 누른 채 아래(S)를 n 장마다 눌렀다 떼며 약 2초(120장). 주인은
+  // 누를 때마다 아래 · 오른쪽을 번갈아 본다. S 를 누른 장에 주인이 두 축으로 다 움직였나
+  out.tap = {};
+  for (const n of [3, 4, 6]) {
+    const rest = settle(12, 17, 3), rows = [];
+    for (let i = 0; i < 120 / n; i++) rows.push(...go(n, i % 2 ? ['KeyD'] : ['KeyD', 'KeyS']));
+    out.tap['n' + n] = { rest, walk: face(rows), owner: rows.map((r) => r.o).join(''),
+      both: rows.every((r, i) => Math.floor(i / n) % 2 === 1 || r.both) };
+  }
+  return out;
+"""
+
+# 이웃 넷이 저마다 다른 동물을 데리고 저마다 다른 대각선으로 함께 걷는다 — 보낸 자리는 실제
+# 보냄처럼 정수로 반올림하고 SEND_GAP 넘게 띄워(넷의 때를 어긋나게) 넣는다. 그린 동물은
+# 생김새로 누구 것인지 가른다
+_FACE_PEERS = r"""
+  start();
+  const DTS = [16.6, 16.7, 17.1, 15.9], GAP = g.base.SEND_GAP, C = (Math.SQRT1_2 * 80) / 1000;
+  g.stand(19, 20); S.me.dir = 0;
+  // 출발은 두 축의 소수 자리가 서로 달라(실제 보내는 쪽처럼) 반올림한 x · y 가 같은 때
+  // 오르지 않는다
+  const ways = [['dr', 1, 1, 10, 16, 'A', 0.37, 0.81], ['ur', 1, -1, 10, 24, 'B', 0.62, 0.14],
+    ['dl', -1, 1, 27, 16, 'C', 0.21, 0.55], ['ul', -1, -1, 27, 24, 'D', 0.9, 0.43]];
+  const walkers = ways.map(([name, sx, sy, tx, ty, fur, fx, fy], i) => {
+    const a = one({ g: 1, f: fur + 'BBBBBB' });
+    const pt = R.encPet({ k: i >> 1, out: 1, a: i < 2 ? [a, null] : [null, a] });
+    which(null, pt);
+    return { name, sx, sy, x: tx * 16 + 8 + fx, y: ty * 16 + 11 + fy, pt, last: -1e9, rows: [] };
+  });
+  const send = (w, d, m) => {
+    g.peer(w.name, g.presOf(g.save(), { x: Math.round(w.x), y: Math.round(w.y), d, m, pt: w.pt }));
+    w.last = now;
+  };
+  const look = () => {
+    for (const w of walkers) {
+      const p = seen.find((q) => which(q.spr, w.pt) !== '?');
+      w.rows.push(p ? which(p.spr, w.pt).slice(-1) : '-');
+    }
+  };
+  let tick = 0;
+  walkers.forEach((w) => send(w, w.sx > 0 ? 3 : 2, 0));
+  for (let i = 0; i < 240; i++) step(DTS[tick++ % 4]);
+  look();
+  walkers.forEach((w, i) => { w.last = now - 25 * i; });
+  for (let i = 0; i < 132; i++) {
+    const ms = DTS[tick++ % 4];
+    step(ms);
+    for (const w of walkers) {
+      w.x += w.sx * C * ms; w.y += w.sy * C * ms;
+      if (now - w.last >= GAP) send(w, w.sy > 0 ? 0 : 1, 1);
+    }
+    look();
+  }
+  return Object.fromEntries(walkers.map((w) => [w.name, w.rows.join('')]));
 """
 
 
@@ -448,3 +566,72 @@ def test_growing_now_sets_the_latch_and_the_look(acts: Any) -> None:
     assert grow["hand"] is True and grow["again"] is False
     assert grow["shot"] != "?"
     assert acts["changed"] is True
+
+
+@pytest.fixture(scope="module")
+def face() -> Any:
+    return _play(_FACE, "village pet face")
+
+
+def _turns(faces: str) -> int:
+    """보는 쪽 글자 줄에서 쪽이 바뀐 횟수."""
+    return sum(1 for a, b in zip(faces, faces[1:], strict=False) if a != b)
+
+
+def test_a_pet_walking_diagonally_keeps_one_face(face: Any) -> None:
+    """두 글쇠 대각선 넷 × 칸 가운데 · 소수 자리 출발 — 옆을 본 주인 곁에서 쉬던 동물은 걷는
+    약 2.2초 동안 처음 한 번만 돌아서고, 주인(두 글쇠면 위 · 아래)처럼 위 · 아래를 본다.
+    벽에 비껴 한 축만 움직인 장은 없다(그런 장은 옆을 보는 것이 맞다)."""
+    for name, run in face["diag"].items():
+        assert run["both"] is True, (name, run)
+        faces = run["rest"] + run["walk"]
+        assert _turns(faces) <= 1, (name, _turns(faces), faces)
+        assert faces[-1] == run["want"], (name, faces)
+
+
+def test_a_pet_keeps_its_face_when_keys_are_tapped(face: Any) -> None:
+    """글쇠를 톡톡 눌러도 동물 얼굴이 주인을 따라 깜빡이지 않는다(바뀜 2번 이하)."""
+    for name, run in face["tap"].items():
+        assert run["both"] is True, (name, run)
+        assert _turns(run["owner"]) >= 120 // int(name[1:]) - 1, (name, run["owner"])
+        faces = run["rest"] + run["walk"]
+        assert _turns(faces) <= 2, (name, _turns(faces), faces)
+
+
+def test_a_pet_settles_after_a_diagonal_walk(face: Any) -> None:
+    """대각선으로 걷다 멈추면 쉬는 자리로 가서 주인이 보는 쪽을 본다 — 가는 길에 되돌지 않는다."""
+    for name, run in face["diag"].items():
+        assert run["stop"][-1] == run["end"], (name, run["stop"])
+        assert _turns(run["stop"]) <= 2, (name, run["stop"])
+
+
+def test_a_pet_turns_soon_at_a_real_corner(face: Any) -> None:
+    """옆 → 위 → 옆 · 옆 → 아래 → 옆으로 꺾어 걸으면 꺾을 때마다 한 번씩만 돌아서고, 동물이
+    꺾인 뒤 곧(6장 · 100ms 안) 새 쪽을 본다. 곧게 걷는 토막은 처음부터 끝까지 그 쪽이다."""
+    for name, want in (("ru", "313"), ("ld", "202")):
+        run = face["zig"][name]
+        faces = run["face"]
+        assert faces[0] == want[0] and faces[-1] == want[2], (name, faces)
+        assert _turns(faces) == 2, (name, faces)
+        for frames, ms in run["lag"]:
+            assert frames <= 6 and ms <= 100, (name, run["lag"])
+
+
+def test_a_snapped_pet_starts_facing_its_owner_way(face: Any) -> None:
+    """걷다 멀리 튀면 새로 놓인 동물은 첫 장부터 주인이 보는 쪽(아래)을 보고 그대로다."""
+    assert face["snap"] == "0" * 40
+
+
+def test_a_pet_faces_its_owner_way_in_each_new_place(walk: Any) -> None:
+    for hop in walk["hops"]:
+        assert hop["face"][0] == hop["face"][1], hop
+
+
+def test_neighbours_pets_walking_diagonally_keep_one_face() -> None:
+    """이웃 넷이 저마다 다른 대각선으로 함께 걷는다(정수로 받은 자리 · 보내는 간격) — 넷의
+    동물이 다 그려지고, 저마다 처음 한 번만 돌아서고 주인처럼 위 · 아래를 본다."""
+    got = _play(_FACE_PEERS, "village pet face peers")
+    for name, faces in got.items():
+        assert "-" not in faces, (name, faces)
+        assert _turns(faces) <= 1, (name, _turns(faces), faces)
+        assert faces[-1] == ("0" if name[0] == "d" else "1"), (name, faces)
