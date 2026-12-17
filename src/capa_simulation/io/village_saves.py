@@ -22,7 +22,7 @@
 
 **켜지는 곳**(`place`). 통합인증이 켜져 있고 동기화 모드가 `managed` 인 서버뿐이다. 켜짐인데 설정이
 어긋나면 `unset` 이다 — 꺼짐과 가르는 까닭은 부르는 쪽이 옛 브라우저 저장으로 떨어지지 않고
-기다리게 하려는 것이다.
+기다리게 하려는 것이다. 판정은 공용 `io/bucket_place` 가 하고 여기는 그 값을 옛 꼴로 내보낸다.
 
 S3 부르기는 `io/s3_small` 그대로다(블로킹 — 이벤트 루프에서 부르지 않는다). 무거운 설정 모듈은 함수
 안에서 불러온다.
@@ -35,10 +35,10 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Final, Literal, TypeGuard
+from typing import Any, Final, TypeGuard
 
 from capa_simulation.auth.access import normalize_loginid
-from capa_simulation.io import s3_small
+from capa_simulation.io import bucket_place, s3_small
 from capa_simulation.io.s3_small import S3Failure, S3Target
 from capa_simulation.korea_time import KST
 
@@ -53,7 +53,7 @@ SAVE_VERSION: Final = 2
 MAX_REV: Final = 2**53 - 1
 TICKET_CHARS: Final = 64
 
-Place = Literal["off", "unset", "ready"]
+Place = bucket_place.Place
 
 
 class BrokenSave(ValueError):
@@ -226,21 +226,8 @@ class S3Drive:
 
 def place() -> tuple[Place, S3Target | None]:
     """저장이 서는 곳인가(모듈 설명 켜지는 곳). 설정 파일을 읽으므로 부르는 쪽이 한 번만 묻는다."""
-    from capa_simulation.auth import runtime
-    from capa_simulation.auth.config import SsoMode
-    from capa_simulation.io import object_storage
-
-    cfg = runtime.config()
-    if cfg.mode is not SsoMode.ON:
-        return "off", None
-    try:
-        mode = object_storage.load_settings().mode
-    except object_storage.StorageSettingsError:
-        return "unset", None
-    if mode != object_storage.MODE_MANAGED:
-        return "off", None
-    target = cfg.access_s3
-    return ("unset", None) if target is None else ("ready", target)
+    info = bucket_place.place()
+    return info.state, info.target
 
 
 def store_down(failure: S3Failure) -> bool:

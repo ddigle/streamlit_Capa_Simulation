@@ -374,6 +374,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/io/bdq_login_store.py`
 - `src/capa_simulation/io/bdq_token.py`
 - `src/capa_simulation/io/bigdataquery_catalog.py`
+- `src/capa_simulation/io/bucket_place.py`
 - `src/capa_simulation/io/company_bigdataquery_adapter.py`
 - `src/capa_simulation/io/container_start_report.py`
 - `src/capa_simulation/io/core_data_source.py`
