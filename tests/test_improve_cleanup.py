@@ -1,0 +1,394 @@
+# Purpose: 개선 하루 정리의 저장소 시계 나이 · 31일 경계 · 겹침 물러남 · 셈만 · 회차 예산을 본다.
+
+"""`io/improve_cleanup` — 메모리 저장소(시각을 손으로 정함)와 가짜 S3(놓인 시각을 앞당김) 위에서.
+값은 모두 합성이다."""
+
+from __future__ import annotations
+
+import json
+import sys
+import threading
+from collections.abc import Iterator
+from dataclasses import replace
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import pytest
+from improve_fakes import MemoryDrive, draft, jpeg_bytes, writer
+
+from capa_simulation.io import bucket_place, s3_small
+from capa_simulation.io import improve_cleanup as C
+from capa_simulation.io import improve_store as S
+from capa_simulation.io.bucket_place import PlaceInfo
+from capa_simulation.io.s3_small import S3Target
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+from s3_mock_store import MockStore, start_mock  # noqa: E402
+
+NOW = datetime(2026, 12, 18, 3, 0, tzinfo=timezone.utc)
+TODAY = date(2026, 12, 18)
+VIEW = jpeg_bytes(1600, 900)
+THUMB = jpeg_bytes(400, 225)
+A = writer("A")
+TARGET = S3Target("http://127.0.0.1:9", "demo-bucket", "us-east-1", "demo-key", "demo-secret")
+
+
+@pytest.fixture(autouse=True)
+def _fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.delenv(S.SWITCH_ENV, raising=False)
+    S.reset()
+    C.forget()
+    yield
+    S.reset()
+    C.forget()
+
+
+@pytest.fixture
+def drive() -> MemoryDrive:
+    return MemoryDrive()
+
+
+def make(drive: MemoryDrive) -> S.ImproveStore:
+    return S.ImproveStore(drive, conditional_put=True, clock=lambda: NOW)
+
+
+def since(drive: MemoryDrive, start: int, method: str, prefix: str = "") -> list[str]:
+    return [
+        call.key
+        for call in drive.calls[start:]
+        if call.method == method and call.key.startswith(prefix)
+    ]
+
+
+def hidden_card(store: S.ImproveStore, **changes: object) -> S.Card:
+    card = store.create_card(draft(**changes), who=A)
+    return store.hide_card(card.no, who=A)
+
+
+# --- 셈 · 나이 --------------------------------------------------------------------------------
+def test_count_only_counts_and_writes_nothing(drive: MemoryDrive) -> None:
+    store = make(drive)
+    hidden_card(store)
+    store.create_card(draft(title="뺀 사진"), who=A)
+    store.add_photo(2, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.remove_photo(2, 1, who=A)
+    store.create_card(draft(title="그대로"), who=A)
+    drive.tick(days=C.AGE_DAYS)
+    start = len(drive.calls)
+    tally = C.run_round(store)
+    assert (tally.deleted, tally.cards, tally.photos, tally.objects, tally.skipped) == (
+        False,
+        1,
+        1,
+        0,
+        0,
+    )
+    assert tally.error is None and tally.at == NOW
+    assert since(drive, start, "DELETE") == [] and since(drive, start, "PUT") == []
+    assert C.DELETE_ENABLED is False
+
+
+@pytest.mark.parametrize(
+    ("delta", "due"),
+    [
+        (timedelta(days=30), False),
+        (timedelta(days=C.AGE_DAYS) - timedelta(seconds=1), False),
+        (timedelta(days=C.AGE_DAYS), True),
+        (timedelta(days=C.AGE_DAYS + 5), True),
+    ],
+)
+def test_the_age_edge(drive: MemoryDrive, delta: timedelta, due: bool) -> None:
+    store = make(drive)
+    hidden_card(store)
+    drive.now += delta
+    assert C.run_round(store).cards == int(due)
+
+
+def test_a_forged_body_date_does_not_delete(drive: MemoryDrive) -> None:
+    store = make(drive)
+    card = hidden_card(store)
+    forged = json.loads(S.card_bytes(replace(card, rev=3, hidden_at="2025-01-01T00:00:00Z")))
+    drive.objects[S.card_key(1, 3)] = json.dumps(forged).encode()
+    drive.modified[S.card_key(1, 3)] = drive.now
+    del drive.objects[S.INDEX_KEY]
+    fresh = make(drive)
+    assert fresh.read_card(1).hidden_at == "2025-01-01T00:00:00Z"
+    start = len(drive.calls)
+    tally = C.run_round(fresh, delete=True)
+    assert (tally.cards, tally.objects) == (0, 0)
+    assert since(drive, start, "DELETE", "improve/cards/") == []
+
+
+def test_no_time_headers_means_no_delete(drive: MemoryDrive) -> None:
+    store = make(drive)
+    hidden_card(store)
+    drive.tick(days=40)
+    del drive.modified[S.card_key(1, 2)]
+    tally = C.run_round(store, delete=True)
+    assert (tally.cards, tally.skipped, tally.objects) == (0, 1, 0)
+
+
+def test_a_removed_photo_is_aged_by_the_revision_that_removed_it(drive: MemoryDrive) -> None:
+    store = make(drive)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.remove_photo(1, 1, who=A)
+    drive.tick(days=20)
+    store.edit_card(1, base_rev=4, change=S.CardChange(text="나중 고침"), who=A)
+    store.remove_photo(1, 2, who=A)
+    drive.tick(days=C.AGE_DAYS - 20)
+    assert C.run_round(store).photos == 1
+    start = len(drive.calls)
+    tally = C.run_round(store, delete=True)
+    assert (tally.deleted, tally.photos, tally.objects) == (True, 1, 2)
+    assert sorted(since(drive, start, "DELETE")) == [S.photo_key(1, 1, "t"), S.photo_key(1, 1, "v")]
+    card = store.read_card(1)
+    assert card.rev == 7 and card.by == "system" and [item.pid for item in card.removed] == [2]
+    assert S.photo_key(1, 2, "v") in drive.objects
+
+
+def test_a_hidden_card_keeps_its_removed_photos_until_the_card_goes(drive: MemoryDrive) -> None:
+    store = make(drive)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.remove_photo(1, 1, who=A)
+    drive.tick(days=C.AGE_DAYS)
+    store.hide_card(1, who=A)
+    tally = C.run_round(store, delete=True)
+    assert (tally.cards, tally.photos, tally.objects) == (0, 0, 0)
+    assert store.read_card(1).rev == 4
+
+
+# --- 겹침 · 못 읽음 ---------------------------------------------------------------------------
+def test_a_restore_that_landed_first_makes_it_back_off(drive: MemoryDrive) -> None:
+    store = make(drive)
+    card = hidden_card(store)
+    drive.tick(days=40)
+    restored = replace(card, rev=3, hidden_at=None, hidden_by=None)
+    drive.objects[S.card_key(1, 3)] = S.card_bytes(restored)
+    start = len(drive.calls)
+    tally = C.run_round(store, delete=True)
+    assert (tally.cards, tally.skipped, tally.objects) == (0, 1, 0)
+    assert since(drive, start, "DELETE") == []
+    assert S.card_key(1, 1) in drive.objects
+    row = store.read_index(fresh=False).row(1)
+    assert row is not None and row.rev == 3 and not row.hidden
+
+
+def test_a_restore_waits_for_the_round_on_the_card_lock(drive: MemoryDrive) -> None:
+    store = make(drive)
+    hidden_card(store)
+    drive.tick(days=40)
+    outcome: list[str] = []
+    waited: list[bool] = []
+
+    def restore() -> None:
+        try:
+            store.restore_card(1, who=A)
+        except S.Gone:
+            outcome.append("gone")
+        else:
+            outcome.append("restored")
+
+    worker = threading.Thread(target=restore)
+    real_head = drive.head
+
+    def head(key: str) -> s3_small.S3Head | None:
+        if key == S.card_key(1, 2) and not waited:
+            worker.start()
+            worker.join(0.3)
+            waited.append(worker.is_alive())
+        return real_head(key)
+
+    drive.head = head  # type: ignore[method-assign]
+    assert C.run_round(store, delete=True).cards == 1
+    worker.join(10)
+    assert waited == [True] and outcome == ["gone"]
+
+
+def test_unreadable_or_403_deletes_nothing(drive: MemoryDrive) -> None:
+    store = make(drive)
+    card = hidden_card(store)
+    hidden_card(store)
+    drive.tick(days=40)
+    forged = json.loads(S.card_bytes(card))
+    forged["floor"] = "Z9-9F"
+    drive.objects[S.card_key(1, 2)] = json.dumps(forged).encode()
+    drive.fail("HEAD", "improve/cards/2/", kind=s3_small.KIND_AUTH, status=403, times=10)
+    start = len(drive.calls)
+    tally = C.run_round(make(drive), delete=True)
+    assert (tally.cards, tally.skipped, tally.objects, tally.error) == (0, 2, 0, None)
+    assert since(drive, start, "DELETE") == []
+
+
+def test_an_unreadable_index_stops_the_round(drive: MemoryDrive) -> None:
+    drive.objects[S.INDEX_KEY] = b"{"
+    tally = C.run_round(make(drive), delete=True)
+    assert tally.error == "unreadable" and tally.line().startswith("못 돎 unreadable · ")
+    assert since(drive, 0, "DELETE") == [] and since(drive, 0, "PUT") == []
+
+
+def test_a_store_down_stops_the_round(drive: MemoryDrive) -> None:
+    store = make(drive)
+    hidden_card(store)
+    drive.tick(days=40)
+    drive.fail("HEAD", S.card_key(1, 3))
+    tally = C.run_round(store, delete=True)
+    assert tally.error == "store_down" and tally.objects == 0
+
+
+# --- 지움 · 예산 -------------------------------------------------------------------------------
+def test_delete_mode_purges_only_under_that_number(drive: MemoryDrive) -> None:
+    store = make(drive)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "after", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.hide_card(1, who=A)
+    store.create_card(draft(title="남는 카드"), who=A)
+    drive.tick(days=40)
+    kept = {key: body for key, body in drive.objects.items() if "/2/" in key}
+    start = len(drive.calls)
+    tally = C.run_round(store, delete=True)
+    keys = S.purge_keys(1, last_rev=3, photo_next=2)
+    assert (tally.cards, tally.objects) == (1, len(keys))
+    deleted = since(drive, start, "DELETE")
+    assert tuple(deleted) == keys
+    assert {key: body for key, body in drive.objects.items() if "/2/" in key} == kept
+    assert 1 in store.read_index().purged
+
+
+def test_the_round_budget_carries_over_to_the_next_round(drive: MemoryDrive) -> None:
+    store = make(drive)
+    for _ in range(5):
+        hidden_card(store)
+    drive.tick(days=40)
+    assert [C.run_round(store, budget=4).cards for _ in range(3)] == [2, 2, 2]
+    C.forget()
+    assert C.run_round(store, budget=5).cards == 2
+    assert C.run_round(store).cards == 5
+    assert C.ROUND_HEAD_BUDGET == C.ROUND_DELETE_LIMIT == 200
+
+
+def test_the_delete_limit_carries_over_to_the_next_round(drive: MemoryDrive) -> None:
+    store = make(drive)
+    for _ in range(5):
+        hidden_card(store)
+    drive.tick(days=40)
+    per_card = len(S.purge_keys(1, last_rev=2, photo_next=1))
+    assert [C.run_round(store, limit=per_card * 3).cards for _ in range(2)] == [3, 3]
+    C.forget()
+    assert C.run_round(store, limit=per_card * 3 - 1).cards == 2
+    C.forget()
+    tally = C.run_round(store, delete=True, limit=per_card * 2)
+    assert (tally.cards, tally.objects) == (2, per_card * 2)
+    tally = C.run_round(store, delete=True, limit=per_card * 2)
+    assert (tally.cards, tally.objects) == (2, per_card * 2)
+    assert store.read_index().purged == frozenset({1, 2, 3, 4})
+    assert C.run_round(store).cards == 1
+
+
+def test_a_card_bigger_than_the_limit_still_goes_first(drive: MemoryDrive) -> None:
+    store = make(drive)
+    hidden_card(store)
+    hidden_card(store)
+    drive.tick(days=40)
+    assert C.run_round(store, limit=1).cards == 1
+    assert C.run_round(store, limit=1).cards == 1
+
+
+# --- 한 줄 · 일꾼 길 ---------------------------------------------------------------------------
+def test_tally_lines() -> None:
+    count = C.CleanupTally(NOW, False, 1, 2, 0, 3, None)
+    assert count.line() == "셈만 · 지울 카드 1 · 지울 사진 2 · 건너뜀 3 · 마지막 12-18 12:00"
+    done = replace(count, deleted=True, objects=40)
+    assert done.line() == "지움 · 지운 카드 1 · 지운 사진 2 · 건너뜀 3 · 마지막 12-18 12:00"
+    stopped = replace(count, error="store_down")
+    assert stopped.line() == "못 돎 store_down · 마지막 12-18 12:00"
+
+
+def _no_s3(monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("S3 를 불렀다")
+
+    for name in ("get_object", "head_meta", "put_object", "delete_object", "head_object"):
+        monkeypatch.setattr(s3_small, name, refuse)
+
+
+@pytest.mark.parametrize(("switch", "place"), [("off", "ready"), ("read", "ready"), ("on", "off")])
+def test_scheduled_round_rests_without_s3(
+    monkeypatch: pytest.MonkeyPatch, switch: str, place: bucket_place.Place
+) -> None:
+    _no_s3(monkeypatch)
+    monkeypatch.setenv(S.SWITCH_ENV, switch)
+    target = TARGET if place == "ready" else None
+    monkeypatch.setattr(bucket_place, "place", lambda: PlaceInfo(place, target, True))
+    assert C.run_scheduled() is None and C.last_tally() is None and S.current() is None
+
+
+def test_scheduled_round_rests_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    _no_s3(monkeypatch)
+    monkeypatch.setattr(bucket_place, "place", lambda: PlaceInfo("unset", None, False))
+    assert C.run_scheduled() is None and C.last_tally() is None
+
+
+def test_scheduled_round_keeps_the_last_tally(
+    monkeypatch: pytest.MonkeyPatch, drive: MemoryDrive
+) -> None:
+    store = make(drive)
+    hidden_card(store)
+    drive.tick(days=40)
+    monkeypatch.setattr(bucket_place, "place", lambda: PlaceInfo("ready", TARGET, True))
+    monkeypatch.setattr(S, "store", lambda: store)
+    tally = C.run_scheduled()
+    assert tally is not None and tally.cards == 1 and not tally.deleted
+    assert C.last_tally() == tally and C.FIRST_SECONDS == 900.0 and C.EVERY_SECONDS == 86_400.0
+
+
+# --- 가짜 S3 -----------------------------------------------------------------------------------
+@pytest.fixture
+def mock_s3() -> Iterator[tuple[MockStore, S3Target]]:
+    mock = MockStore()
+    server, endpoint = start_mock(mock)
+    try:
+        yield mock, S3Target(endpoint, mock.bucket, mock.region, mock.access_key, mock.secret_key)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def _sent(mock: MockStore, start: int, method: str) -> list[str]:
+    with mock.lock:
+        requests = list(mock.requests[start:])
+    return [
+        unquote(urlsplit(path).path).lstrip("/").partition("/")[2]
+        for got, path in requests
+        if got == method
+    ]
+
+
+def test_on_s3_age_comes_from_the_store_and_deletes_stay_under_the_number(
+    mock_s3: tuple[MockStore, S3Target],
+) -> None:
+    mock, target = mock_s3
+    store = S.ImproveStore(S.S3Drive(target), conditional_put=True)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.hide_card(1, who=A)
+    store.create_card(draft(title="남는 카드"), who=A)
+    store.hide_card(2, who=A)
+    start = len(mock.requests)
+    assert C.run_round(store).cards == 0
+    with mock.lock:
+        for key in list(mock.modified):
+            if key.startswith(("improve/cards/1/", "improve/photos/1/")):
+                mock.modified[key] -= timedelta(days=40)
+    tally = C.run_round(store)
+    assert (tally.cards, tally.objects) == (1, 0) and _sent(mock, start, "DELETE") == []
+    tally = C.run_round(store, delete=True)
+    deleted = _sent(mock, start, "DELETE")
+    assert tally.objects == len(deleted) == len(S.purge_keys(1, last_rev=3, photo_next=2))
+    assert all(key.startswith(("improve/cards/1/", "improve/photos/1/")) for key in deleted)
+    with mock.lock:
+        assert S.card_key(2, 2) in mock.objects

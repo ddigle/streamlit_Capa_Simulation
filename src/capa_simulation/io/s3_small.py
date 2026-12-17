@@ -11,7 +11,8 @@ BigDataQuery 자동 로그인 계정 객체(`io/bdq_login_store`)도 이 경계�
 (`delete_object`). 부대공정 S3 Drive 원천(`capa_simulation/extra_process_drive.py`)은 낱장
 여섯을 받고 머리를 보며, 놓인 시각(`Last-Modified`)과 저장소 시각(`Date`)을 함께 읽는다
 (`get_object` 의 `S3Object` · `head_meta` 의 `S3Head`). 텃밭마을 저장(`io/village_saves`)도 이
-경계로 받고 쓴다.
+경계로 받고 쓴다. 개선 카드 저장(`io/improve_store`)은 객체마다 상한 · 마감을 넘기고, 새 객체를
+조건부로 쓰며(`put_object` 의 `if_none_match`) 지우기에도 마감을 넘긴다.
 
 - **표준 라이브러리만** 쓴다 — `auth` 가 import 해도 Streamlit · 무거운 모듈이 딸려 오지 않는다.
 - **경로 스타일 주소**(`/<버킷>/<키>`) — 버킷 이름에 대문자 · 밑줄이 있어 가상 호스트로 적지 못한다.
@@ -22,8 +23,12 @@ BigDataQuery 자동 로그인 계정 객체(`io/bdq_login_store`)도 이 경계�
   (부르는 쪽 몫).
 - **프록시 · 리다이렉트를 따르지 않는다** — 환경변수 프록시를 지나면 명단이 그 프록시에 보이고
   그쪽 403 이 저장소의 인증 거절로 읽힌다. 3xx 는 그 밖 응답으로 올린다.
-- **조건부 쓰기(`If-Match`)를 보내지 않는다** — 확인하지 못한 능력은 없는 것으로 본다
-  (`docs/objectstore_setup.md` 2단계). 덮어쓰기 막기는 부르는 쪽이 `head_object` 로 한다.
+- **`If-None-Match: *` 는 능력 파일과 탐침이 지킴을 보인 곳에서만 싣는다** — 부르는 쪽이
+  `put_object(..., if_none_match=True)` 로 고른다(기본은 싣지 않음). 탐침 전이거나 탐침이
+  「무시」 를 보였으면 부르는 쪽이 `head_object` 로 없음을 먼저 본다(`io/improve_store`). 이미
+  있으면 412(또는 409 `ConditionalRequestConflict`)이고 `KIND_PRECONDITION` 으로 올린다.
+  `If-Match` 는 보내지 않는다 — 확인하지 못한 능력은 없는 것으로 본다(`docs/objectstore_setup.md`
+  2단계). 조건을 싣지 않는 쪽의 덮어쓰기 막기도 부르는 쪽이 `head_object` 로 한다.
 - 실패는 `S3Failure` 하나이고 까닭 분류 · HTTP 상태 · 저장소 오류 코드만 담는다. 키 · 서명 · 주소 ·
   본문은 담지 않고 예외 사슬에도 남기지 않는다 — 처리 블록 밖에서 올린다(`from None` 은
   `__context__` 를 그대로 둔다). 머리를 인코딩하지 못한 `UnicodeEncodeError` 의 글에는 서명 머리가
@@ -69,10 +74,13 @@ KIND_AUTH: Final = "auth_rejected"
 KIND_NO_BUCKET: Final = "no_bucket"
 KIND_TOO_LARGE: Final = "too_large"
 KIND_OTHER: Final = "http_other"
+# 조건부 쓰기가 막힘 — 412, 또는 409 + `ConditionalRequestConflict`(PUT 만).
+KIND_PRECONDITION: Final = "precondition"
 
 _ERROR_CODE = re.compile(r"<Code>([A-Za-z0-9._-]{1,64})</Code>")
 _NO_SUCH_KEY: Final = "NoSuchKey"
 _NO_SUCH_BUCKET: Final = "NoSuchBucket"
+_CONDITIONAL_CONFLICT: Final = "ConditionalRequestConflict"
 _UNRESERVED: Final = "-_.~"
 
 
@@ -470,36 +478,52 @@ def put_object(
     moment: float | None = None,
     max_bytes: int | None = None,
     deadline_seconds: float | None = None,
+    if_none_match: bool = False,
 ) -> str:
     """객체를 올린다 — 저장소가 준 ETag(주지 않으면 빈 글).
 
     `Content-MD5` 를 싣는다 — 전송 중 깨진 본문을 저장소가 거절하고, 이 머리를 요구하는 S3 호환
-    저장소(`docs/objectstore_setup.md` 「Content-MD5」)에서도 그대로 들어간다.
+    저장소(`docs/objectstore_setup.md` 「Content-MD5」)에서도 그대로 들어간다. `if_none_match` 가
+    참이면 `If-None-Match: *` 를 싣고(서명에 든다) 이미 있는 키면 `KIND_PRECONDITION` 이다.
     """
     if len(body) > (MAX_OBJECT_BYTES if max_bytes is None else max_bytes):
         raise S3Failure(KIND_TOO_LARGE)
     digest = hashlib.md5(body, usedforsecurity=False).digest()
+    extra = {
+        "Content-Type": content_type,
+        "Content-MD5": base64.b64encode(digest).decode("ascii"),
+    }
+    if if_none_match:
+        extra["If-None-Match"] = "*"
     status, etag, data = _exchange(
         target,
         "PUT",
         key,
         body=body,
-        extra={
-            "Content-Type": content_type,
-            "Content-MD5": base64.b64encode(digest).decode("ascii"),
-        },
+        extra=extra,
         moment=moment,
         deadline_seconds=deadline_seconds,
     )
     if not 200 <= status < 300:
+        code = _error_code(data)
+        if status == 412 or (status == 409 and code == _CONDITIONAL_CONFLICT):
+            raise S3Failure(KIND_PRECONDITION, status, code)
         raise _rejected(status, data, bucket_missing=True)
     return etag
 
 
-def delete_object(target: S3Target, key: str, *, moment: float | None = None) -> None:
+def delete_object(
+    target: S3Target,
+    key: str,
+    *,
+    moment: float | None = None,
+    deadline_seconds: float | None = None,
+) -> None:
     """객체를 지운다. 없는 키도 성공이다(S3 는 없는 키의 DELETE 에 204 로 답한다 — 코드 있는 404
-    `NoSuchKey` 도 같이 받는다). 그 밖의 응답은 `S3Failure` 다."""
-    status, _etag, data = _exchange(target, "DELETE", key, moment=moment)
+    `NoSuchKey` 도 같이 받는다). 그 밖의 응답은 `S3Failure` 다. 마감은 기본이 이 경계의 값이다."""
+    status, _etag, data = _exchange(
+        target, "DELETE", key, moment=moment, deadline_seconds=deadline_seconds
+    )
     if 200 <= status < 300 or (status == 404 and _error_code(data) == _NO_SUCH_KEY):
         return
     raise _rejected(status, data)
