@@ -6,6 +6,9 @@ import type { ImproveCan, ImproveStore } from './types.ts'
 /** 칠한 표지 글 — 서버 components/data_error_mark.MARK_LABEL 과 같다(tests/test_improve_front_constants.py 맞댐). */
 export const MARK_TEXT = '데이터 Error'
 
+/** 끈 서버(보기 404 improve_off) 멈춤의 HOME 링크 글 — 서버 api/pending_view.HOME_LINK_LABEL 과 같다(tests/test_improve_front_constants.py 맞댐). 숨긴 구현 중 멈춤은 서버가 글을 싣는다. */
+export const HOME_TEXT = 'HOME 으로'
+
 /** 저장 읽기 실패 낱말 → 알림 코드(서버 api/improve_gate.error_parts 의 거절 코드와 같은 짝). */
 const ERROR_CODES: Record<NonNullable<ImproveStore['error']>['code'], string> = {
   unreadable: 'IM-08',

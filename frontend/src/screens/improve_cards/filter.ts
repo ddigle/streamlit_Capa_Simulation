@@ -7,7 +7,7 @@ import type { DayRange } from '../../ui/stlike/dateRange.ts'
 /** 찾기 글 상한 — 서버 improve_views.QUERY_MAX(= 제목 상한 80)와 같다. */
 export const QUERY_MAX = 80
 
-/** 처음 조건 — 범위는 서버 기본(오늘까지 30일), 층 · 분류 · 상태 · 찾기는 모두, 숨긴 카드 끔. */
+/** 처음 조건 — 범위는 서버 기본(오늘까지 DEFAULT_DAYS 일), 층 · 분류 · 상태 · 찾기는 모두, 숨긴 카드 끔. */
 export const FIRST_FILTER: CardsFilter = { range: null, all: false, floors: [], cats: [], state: null, q: '', hidden: false }
 
 export function sameRange(a: DayRange, b: DayRange): boolean {

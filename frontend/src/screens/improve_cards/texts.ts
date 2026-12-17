@@ -1,4 +1,5 @@
 // Purpose: 카드 목록 화면 낱말 한 곳 — 칸 머리 · 상태 · 빈 표 · 단추 · 사이드바 칸 · 분류 목록 창 · 알림 글.
+import { DEFAULT_DAYS } from '../../improve/query.ts'
 import type { ImproveState } from '../../improve/types.ts'
 
 export const SCREEN = 'improve_cards'
@@ -39,9 +40,9 @@ export const FIELD = {
   q: '찾기',
   hidden: '숨긴 카드',
   /** 기간 칩 — 오늘까지 기본 범위(서버 기본과 같은 셈) · 범위 없이. */
-  chipRecent: '30일',
+  chipRecent: `${DEFAULT_DAYS}일`,
   chipRecentGroup: '오늘까지',
-  chipRecentAria: '오늘까지 30일',
+  chipRecentAria: `오늘까지 ${DEFAULT_DAYS}일`,
   chipAll: '전체',
   /** 범위를 싣지 않은 칸 글. */
   all: '전체',
@@ -67,9 +68,6 @@ export const WINDOW = {
   /** 「적용」 잠긴 까닭 — 고친 것이 없음. */
   same: '바뀐 것이 없습니다',
 } as const
-
-/** 끈 서버(404 improve_off) 멈춤의 HOME 링크 글 — 서버 pending_view.HOME_LINK_LABEL 과 같다(숨긴 구현 중 멈춤은 서버가 싣는다). */
-export const HOME_TEXT = 'HOME 으로'
 
 /** 미리보기 사진을 못 받았을 때 알림(IM-09 — 같은 화면 한 번). */
 export const THUMB_FAILED = '미리보기 사진을 받지 못했습니다 — 잠시 뒤 다시 불러오세요'

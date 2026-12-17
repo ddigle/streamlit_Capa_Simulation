@@ -50,7 +50,7 @@ const FLOOR = {
 } as unknown as ImproveMapFloor
 
 describe('섬 data 개선 칸', () => {
-  it('층 답 · 연 카드 · 맞춤 토큰으로 지은 칸이 계약 표본과 글자 그대로 같다', () => {
+  it('층 답 · 연 카드 · 맞춤 토큰으로 지은 칸이 node 시험 표본과 글자 그대로 같다', () => {
     const got = islandImprove({ view: FLOOR, placing: false, draft: null, open: { no: 9 }, focus: { no: 4, token: 't-1' } })
     expect(JSON.parse(JSON.stringify({ improve: got }))).toEqual(SAMPLE)
   })

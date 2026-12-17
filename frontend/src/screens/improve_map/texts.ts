@@ -16,10 +16,9 @@ export const MAP_TEXT = {
   followLabel: `${DEFAULT_DAYS}일`,
   followGroup: '보는 날까지',
   followAria: `보는 날까지 ${DEFAULT_DAYS}일`,
-  home: 'HOME 으로',
   editsName: '개선 카드',
   editsTop: '개선 카드 저장 전',
 } as const
 
-/** 섬 data 의 낱말(계약 4-3 words). */
+/** 섬 data 개선 칸의 낱말(words — 범례 · 상태 · 묶음 · 분류 없음). */
 export const ISLAND_WORDS = { doing: '진행 중', done: '완료', cluster: '카드', none: '분류 없음', legend: '개선 카드' } as const

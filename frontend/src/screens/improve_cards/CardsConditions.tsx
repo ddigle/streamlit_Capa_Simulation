@@ -1,4 +1,4 @@
-// Purpose: 카드 목록 사이드바 조회 조건(UI-LAY-02 — 조회 조건 패널 화면 칸) — 기간(오늘까지 30일 · 전체 칩) · 층 · 분류 · 상태 · 찾기, 관리자에게만 「숨긴 카드」.
+// Purpose: 카드 목록 사이드바 조회 조건(UI-LAY-02 — 조회 조건 패널 화면 칸) — 기간(오늘까지 기본 날 수 · 전체 칩) · 층 · 분류 · 상태 · 찾기, 관리자에게만 「숨긴 카드」.
 // 칸마다 셸 한 줄 부품(PageConditionRow)을 쓴다 — 층은 값 칸을 누르면 공용 팝업(여럿 고르기 초안 → 「적용」), 찾기는 줄 안 글 칸(Enter 로 적용). 값은 화면 값(메모리)이다.
 import { useState } from 'react'
 import type { CardsFilter } from '../../improve/query.ts'

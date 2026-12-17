@@ -2,9 +2,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { WriteAnswer } from '../../api/write.ts'
 import { IMPROVE_KEY, readMapFab, readMapFloor } from '../../improve/api.ts'
+import { HOME_TEXT } from '../../improve/storeState.ts'
 import type { UnfinishedStopped } from '../pending/index.tsx'
 import type { MapAnswerData } from './mapState.ts'
-import { MAP_TEXT } from './texts.ts'
 
 export type MapAnswer = WriteAnswer<MapAnswerData>
 
@@ -36,7 +36,7 @@ export function sceneOf(answer: MapAnswer | undefined, floor: string | null): Ma
     const stop = (answer.data as unknown as UnfinishedStopped | null)?.stop
     if (stop) return { kind: 'stop', stop }
   }
-  if (answer.status === 404 && answer.code === 'improve_off') return { kind: 'stop', stop: { text: answer.message ?? '', home: MAP_TEXT.home } }
+  if (answer.status === 404 && answer.code === 'improve_off') return { kind: 'stop', stop: { text: answer.message ?? '', home: HOME_TEXT } }
   if (floor !== null && (answer.status === 422 || (answer.status === 404 && answer.code === 'no_floor'))) return { kind: 'no_floor' }
   return { kind: 'failed', status: answer.status, code: answer.code, message: answer.message }
 }

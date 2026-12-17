@@ -19,7 +19,7 @@ export type CardOpen = { no: number } | { draft: true } | null
 export type MapDraft = { x: number; y: number }
 export type MapFocus = { no: number; token: string }
 
-/** 섬 data 의 개선 칸(계약 4-3) — 화면이 SpaceIsland `extra` 로 덧얹는다. */
+/** 섬 data 의 개선 칸 — 화면이 SpaceIsland `extra` 로 덧얹고 섬은 improve_pins.js improveData 로 읽는다(꼴 표본은 tests/test_space_improve_hooks_js.py SAMPLE). */
 export type IslandImprove = {
   pins: { no: number; x: number; y: number; state: ImproveState; cat: number | null; title: string }[]
   cats: { id: number; letter: string; name: string; color: string; retired: boolean }[]
@@ -72,7 +72,7 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
-/** 지금 그린 epoch 의 사건 값만 — 옛 epoch 값은 버린다(계약 4-5). */
+/** 지금 그린 epoch 의 사건 값만 — 옛 epoch 값은 버린다(섬 editor.js 가 사건마다 그 epoch 를 싣는다). */
 function current(value: unknown, epoch: string | null): Record<string, unknown> | null {
   const got = record(value)
   return got && epoch !== null && got['epoch'] === epoch ? got : null

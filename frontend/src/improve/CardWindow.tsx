@@ -67,7 +67,7 @@ export type CardWindowProps = {
   /** 새 카드 자리(넣기) — 주면 넣기 꼴, 아니면 no 의 카드(R1). */
   draft?: { floor: string; x: number; y: number; asof: string } | null
   no?: number | null
-  /** 보기 전용(3D — S5): 쓰기 칸 · 단추 없음, 「개선 지도에서 열기」 만. */
+  /** 보기 전용(3D 카드 핀): 쓰기 칸 · 단추 없음, 「개선 지도에서 열기」 만. */
   readOnly?: boolean
   categories: ImproveCategory[]
   can: ImproveCan
