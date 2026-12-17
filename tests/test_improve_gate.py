@@ -190,24 +190,34 @@ def test_the_writer_is_the_verified_person(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_the_store_state_words(monkeypatch: pytest.MonkeyPatch) -> None:
     _place(monkeypatch, "ready")
-    assert improve_gate.store_json() == {"state": "ready", "error": None}
+    assert improve_gate.store_json() == {"state": "ready", "error": None, "next": None, "why": None}
     assert improve_gate.store_json(improve_store.Unreadable()) == {
         "state": "ready",
         "error": {"code": "unreadable", "mark": "데이터 Error"},
+        "next": "Alarm 확인 필요",
+        "why": improve_gate.UNREADABLE_TEXT,
     }
-    assert improve_gate.store_json(improve_store.StoreDown(3.0))["error"] == {
-        "code": "store_down",
-        "mark": "데이터 Error",
-    }
+    down = improve_gate.store_json(improve_store.StoreDown(3.0))
+    assert down["error"] == {"code": "store_down", "mark": "데이터 Error"}
+    assert (down["next"], down["why"]) == ("Alarm 확인 필요", improve_gate.STORE_DOWN_TEXT)
     monkeypatch.setenv(improve_store.SWITCH_ENV, "read")
     assert improve_gate.store_json(improve_store.ReadOnly()) == {
         "state": "read",
         "error": {"code": "too_new", "mark": "데이터 Error"},
+        "next": "Alarm 확인 필요",
+        "why": improve_gate.TOO_NEW_TEXT,
     }
     _place(monkeypatch, "unset")
-    assert improve_gate.store_json()["state"] == "unset"
+    unset = improve_gate.store_json()
+    # 표지만 서고 까닭이 없던 자리 — 짝 알림 글은 쓰기 잠김 까닭과 같은 글이다.
+    assert (unset["state"], unset["next"], unset["why"]) == (
+        "unset",
+        "Alarm 확인 필요",
+        improve_gate.PLACE_UNSET_TEXT,
+    )
     _place(monkeypatch, "off")
-    assert improve_gate.store_json()["state"] == "off"
+    off = improve_gate.store_json()
+    assert (off["state"], off["next"], off["why"]) == ("off", None, None)
 
 
 # --------------------------------------------------------------------------- 본문

@@ -9,6 +9,9 @@ export type ImproveStoreState = 'ready' | 'read' | 'off' | 'unset'
 export type ImproveStore = {
   state: ImproveStoreState
   error: { code: 'unreadable' | 'store_down' | 'too_new'; mark: string } | null
+  /** 「데이터 Error」 표지가 설 때(읽기 실패 · unset)만 — 표지 둘째 칸 글(서버 MARK_NEXT)과 짝 알림 글(까닭). */
+  next: string | null
+  why: string | null
 }
 export type ImproveCan = { write: boolean; manage: boolean; categories: boolean; why: string | null }
 export type ImproveCategory = { id: number; name: string; letter: string; order: number; retired: boolean; color: string }

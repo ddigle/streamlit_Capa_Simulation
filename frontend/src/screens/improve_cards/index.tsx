@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { IMPROVE_KEY, downloadCardsXlsx, loadPhoto, readCards } from '../../improve/api.ts'
 import { mapHref } from '../../improve/link.ts'
 import { cardsQuery, localDay, type CardsFilter } from '../../improve/query.ts'
-import { MARK_TEXT, storeMark } from '../../improve/storeState.ts'
+import { MARK_TEXT, storeMark, useStoreAlarm } from '../../improve/storeState.ts'
 import type { ImproveCardsView } from '../../improve/types.ts'
 import { openAddress } from '../../shell/navigate.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
@@ -62,6 +62,8 @@ export default function ImproveCards() {
   const stopped = answer && !answer.ok && answer.status === 403 && answer.code === 'unfinished_hidden' ? (answer.data as unknown as UnfinishedStopped).stop : null
   const off = answer && !answer.ok && answer.status === 404 && answer.code === 'improve_off' ? { text: answer.message ?? '', home: HOME_TEXT } : null
 
+  // 「데이터 Error」 표지의 짝 — 까닭은 Alarm 상태 한 줄(UI-NTF-08).
+  useStoreAlarm(view?.store ?? null, PAGE)
   // 거절 · 실패는 알림창에 한 번(멈춤 둘은 화면이 그린다).
   useEffect(() => {
     if (answer && !answer.ok && !(answer.status === 403 && answer.code === 'unfinished_hidden') && !(answer.status === 404 && answer.code === 'improve_off')) notifyRefusal(answer)
@@ -126,9 +128,9 @@ export default function ImproveCards() {
   const rows = view?.rows ?? []
   const categories = view?.categories ?? []
   const mark = view ? storeMark(view.store) : null
-  // 「엑셀」 잠김 — 「데이터 Error」 표지 · 저장소 없음 · 판을 아직 못 읽음(7장 표). 보기만 · 신원 없음은 잠그지 않는다(표 · 엑셀은 누구나).
+  // 「엑셀」 잠김 — 「데이터 Error」 표지(풍선은 서버 까닭) · 저장소 없음 · 판을 아직 못 읽음. 보기만 · 신원 없음은 잠그지 않는다(표 · 엑셀은 누구나).
   let xlsxWhy: string | null = null
-  if (view && mark) xlsxWhy = mark.text
+  if (view && mark) xlsxWhy = view.store.why ?? mark.text
   else if (view && view.store.state === 'off') xlsxWhy = view.can.why ?? EMPTY.off
   else if (view && view.ver === null) xlsxWhy = view.can.why ?? MARK_TEXT
   const table = cardsTable(rows, categories)

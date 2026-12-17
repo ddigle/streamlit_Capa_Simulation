@@ -43,7 +43,7 @@ function view(extra: Partial<ImproveCardsView> = {}): ImproveCardsView {
     filter: { from: '2026-11-18', to: '2026-12-18', floors: [], cats: [], state: null, q: '', hidden: false },
     rows: [row(3), row(7)],
     categories: CATEGORIES,
-    store: { state: 'ready', error: null },
+    store: { state: 'ready', error: null, next: null, why: null },
     can: USER,
     ver: 12,
     meta: { today: '2026-12-18', period: null, revision: null, source: null },
@@ -193,23 +193,27 @@ describe('빈 표 셋', () => {
   })
 
   it('저장소가 없는 서버는 「개선 카드 저장소 없음」 · 엑셀 잠김(까닭 풍선)', async () => {
-    serve(cardsView(() => view({ rows: [], store: { state: 'off', error: null }, can: { ...USER, write: false, why: '개선 카드 저장소가 없는 서버입니다' } })))
+    serve(cardsView(() => view({ rows: [], store: { state: 'off', error: null, next: null, why: null }, can: { ...USER, write: false, why: '개선 카드 저장소가 없는 서버입니다' } })))
     mount()
     await waitFor(() => expect(document.querySelector('[data-testid="improve-cards-empty"]')?.textContent).toBe(EMPTY.off))
     expect(locked(xlsxButton())).toBe(true)
   })
 
   it('저장 자리가 정해지지 않은 서버는 표 자리에 「데이터 Error」 표지 · 엑셀 잠김', async () => {
-    serve(cardsView(() => view({ rows: [], store: { state: 'unset', error: null } })))
+    serve(cardsView(() => view({ rows: [], store: { state: 'unset', error: null, next: 'Alarm 확인 필요', why: '개선 카드 저장소 설정이 맞지 않습니다' } })))
     mount()
     await waitFor(() => expect(document.querySelector('[data-testid="improve-cards-mark"]')).not.toBeNull())
     expect(document.querySelector('[data-testid="improve-cards-mark"]')?.textContent).toContain('데이터 Error')
+    expect(document.querySelector('[data-testid="improve-cards-mark"]')?.textContent).toContain('Alarm 확인 필요')
     expect(document.querySelector('[data-testid="improve-cards"] table')).toBeNull()
     expect(locked(xlsxButton())).toBe(true)
+    // 까닭은 Alarm 상태 한 줄(UI-NTF-08).
+    const alarm = alertsStore.getState().rows.find((item) => item.kind === 'state' && item.code === 'FL-04')
+    expect([alarm?.short, alarm?.resolvedAt]).toEqual(['개선 카드 저장소 설정이 맞지 않습니다', null])
   })
 
   it('저장소를 읽지 못하면(판은 메모리에 남아도) 「데이터 Error」 표지 · 엑셀 잠김', async () => {
-    serve(cardsView(() => view({ store: { state: 'ready', error: { code: 'store_down', mark: '데이터 Error' } } })))
+    serve(cardsView(() => view({ store: { state: 'ready', error: { code: 'store_down', mark: '데이터 Error' }, next: 'Alarm 확인 필요', why: '개선 카드 저장소가 지금 되지 않습니다 — 잠시 뒤 다시 시도하세요' } })))
     mount()
     await waitFor(() => expect(document.querySelector('[data-testid="improve-cards-mark"]')).not.toBeNull())
     expect(document.querySelector('[data-testid="improve-cards"] table')).toBeNull()

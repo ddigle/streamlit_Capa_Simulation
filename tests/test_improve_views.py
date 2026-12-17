@@ -286,7 +286,7 @@ def test_place_off_or_unset_draws_locked_views_without_the_store(
     monkeypatch.setattr(improve_views, "_assumed", lambda: False)
     lab = Lab(MemoryDrive(), S.ImproveStore(MemoryDrive(), conditional_put=True), _app(), {})
     fab = lab.data("/views/improve_map/fab")
-    assert fab["store"] == {"state": state, "error": None}
+    assert fab["store"]["state"] == state and fab["store"]["error"] is None
     assert fab["improve"]["floors"] == [] and fab["ver"] is None and fab["categories"] == []
     assert fab["can"]["write"] is False
     cards = lab.data("/views/improve_cards")

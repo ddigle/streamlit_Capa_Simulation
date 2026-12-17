@@ -53,7 +53,7 @@ function echoOf(url: string) {
   return { asof, from: query.get('from') ?? shift(asof, -30), to: query.get('to') ?? asof }
 }
 
-let store: ImproveStore = { state: 'ready', error: null }
+let store: ImproveStore = { state: 'ready', error: null, next: null, why: null }
 let can: ImproveCan = { write: true, manage: false, categories: false, why: null }
 let viewStatus: { status: number; error: string; message: string; data: unknown } | null = null
 
@@ -126,7 +126,7 @@ let cards: Record<number, ImproveCard> = {}
 
 beforeEach(() => {
   requested = []
-  store = { state: 'ready', error: null }
+  store = { state: 'ready', error: null, next: null, why: null }
   can = { write: true, manage: false, categories: false, why: null }
   viewStatus = null
   cards = { 9: cardOf(9), 12: cardOf(12, { floor: 'C9-9F', floor_label: 'C9 9F', hidden: { at: '2026-12-10T00:00:00Z' }, state: null }) }
@@ -245,9 +245,9 @@ describe('개선 지도 — 카드 넣기', () => {
   })
 
   it.each([
-    ['저장소 없음(off)', { state: 'off', error: null } as ImproveStore, { write: false, manage: false, categories: false, why: OFF_TEXT }, OFF_TEXT],
-    ['읽기만(read)', { state: 'read', error: null } as ImproveStore, { write: false, manage: false, categories: false, why: '읽기만 여는 서버입니다' }, '읽기만 여는 서버입니다'],
-    ['신원 없음', { state: 'ready', error: null } as ImproveStore, { write: false, manage: false, categories: false, why: '로그인한 사람만 씁니다' }, '로그인한 사람만 씁니다'],
+    ['저장소 없음(off)', { state: 'off', error: null, next: null, why: null } as ImproveStore, { write: false, manage: false, categories: false, why: OFF_TEXT }, OFF_TEXT],
+    ['읽기만(read)', { state: 'read', error: null, next: null, why: null } as ImproveStore, { write: false, manage: false, categories: false, why: '읽기만 여는 서버입니다' }, '읽기만 여는 서버입니다'],
+    ['신원 없음', { state: 'ready', error: null, next: null, why: null } as ImproveStore, { write: false, manage: false, categories: false, why: '로그인한 사람만 씁니다' }, '로그인한 사람만 씁니다'],
   ])('%s — 「카드 넣기」 는 잠기고 풍선이 서버 까닭이다', async (_name, held, given, why) => {
     store = held
     can = given
@@ -270,27 +270,35 @@ describe('개선 지도 — 카드 넣기', () => {
 
 describe('개선 지도 — 저장소 상태', () => {
   it('저장소 없음(off)은 Alarm 상태 한 줄(IM-11)이고 화면 자리에는 아무것도 없다 — off 가 아니면 같은 열쇠로 해소한다', async () => {
-    store = { state: 'off', error: null }
+    store = { state: 'off', error: null, next: null, why: null }
     can = { write: false, manage: false, categories: false, why: OFF_TEXT }
     const { view, calls } = setup({ floor: 'C1-2F' })
     await waitFor(() => expect([im11()?.short, calls.length > 0]).toEqual([OFF_TEXT, true]))
     // 섬은 선다(핀 없음은 서버 답) — 화면 자리에 표지 · 글이 없다.
     expect([im11()?.kind, im11()?.resolvedAt, view.container.querySelector('.capa-data-error-mark')]).toEqual(['state', null, null])
-    store = { state: 'ready', error: null }
+    store = { state: 'ready', error: null, next: null, why: null }
     can = { write: true, manage: false, categories: false, why: null }
     act(() => writeScreenValue('improve_map', 'view', { ...FIRST_VIEW, floor: 'C1-2F', state: 'done' }))
     await waitFor(() => expect(im11()?.resolvedAt).not.toBeNull())
   })
 
   it.each([
-    ['unset', { state: 'unset', error: null } as ImproveStore, 'FL-04'],
-    ['읽지 못함', { state: 'ready', error: { code: 'unreadable', mark: '데이터 Error' } } as ImproveStore, 'IM-08'],
-  ])('%s — 섬 위 「데이터 Error」 표지 · 「카드 넣기」 잠김', async (_name, held, code) => {
+    ['unset', { state: 'unset', error: null, next: 'Alarm 확인 필요', why: '개선 카드 저장소 설정이 맞지 않습니다' } as ImproveStore, 'FL-04'],
+    ['읽지 못함', { state: 'ready', error: { code: 'unreadable', mark: '데이터 Error' }, next: 'Alarm 확인 필요', why: '개선 카드 저장소를 읽지 못했습니다' } as ImproveStore, 'IM-08'],
+  ])('%s — 섬 위 「데이터 Error」 표지(둘째 칸 「Alarm 확인 필요」) · 까닭 Alarm 상태 한 줄 · 「카드 넣기」 잠김(풍선은 까닭)', async (_name, held, code) => {
     store = held
     const { view, calls } = setup({ floor: 'C1-2F' })
     await waitFor(() => expect(calls.length).toBeGreaterThan(0))
     const mark = view.container.querySelector('.capa-data-error-mark') as HTMLElement
-    expect([mark.dataset.code, mark.textContent?.includes('데이터 Error'), add().getAttribute('aria-disabled'), tipOf(add())]).toEqual([code, true, 'true', '데이터 Error'])
+    expect([mark.dataset.code, mark.textContent?.includes('데이터 Error'), mark.textContent?.includes('Alarm 확인 필요'), add().getAttribute('aria-disabled'), tipOf(add())]).toEqual([
+      code,
+      true,
+      true,
+      'true',
+      held.why,
+    ])
+    const alarm = alertsStore.getState().rows.find((row) => row.kind === 'state' && row.code === code)
+    expect([alarm?.short, alarm?.level, alarm?.resolvedAt]).toEqual([held.why, 'error', null])
   })
 })
 
