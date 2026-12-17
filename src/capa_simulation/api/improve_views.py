@@ -11,14 +11,14 @@
   `store.state` 를 싣는다 — 저장소를 부르지 않아(S3 0) 운영이 아닌 서버에서 잠긴 빈 지도로 선다.
   엑셀 둘은 실을 칸이 없어 읽기 거절(`read_refusal` — 자리 off 404 · unset 503)이다.
 - **저장소는 읽기 칸 안에서만**(`improve_gate.call(gates().read, …)`). 요약 · 분류를 못 읽으면
-  보기는 200 + `store.error` · 빈 목록 · `ver: null` · 쓰기 잠금이고, 엑셀은 거절 봉투다. 더 새
-  꼴 요약은 읽히는 줄을 싣되 `too_new` 표지 · 쓰기 잠금이다. 글이 드는 몫(엑셀 · 보고의 완료
-  카드)은 카드 판을 읽기 칸으로 하나씩 차례로 모은다 — 못 읽은 카드는 글이 비고 보고는
-  `unreadable` 에 싣는다.
+  (못 읽음 · 저장소 안 됨 · 더 새 꼴) 보기는 200 + `store.error` · 빈 목록 · `ver: null` · 쓰기
+  잠금이고, 엑셀은 거절 봉투다. 글이 드는 몫(엑셀 · 보고의 완료 카드)은 카드 판을 읽기 칸으로
+  하나씩 차례로 모은다 — 못 읽은 카드는 글이 비고 보고는 `unreadable` 에 싣는다.
 - **도면은 공식 문맥**(`improve_plan.official_context` — 요청의 설비 시나리오 쌍을 보지 않는다). 섬
   data 는 Space 보기 그대로이되 레이아웃 인쇄(`print`) · 호기 정보 창(`sheet`) 칸을 걷는다. 핀
   덩이는 따로 `improve` 칸이다. 3D 핀(`/improve/pins`)만 요청 쌍을 보아 가정 배치면 빈 핀 + 잠금
-  까닭이고, 층을 바꿀 때마다 부르므로 메모리 요약으로 답한다.
+  까닭이고, 층을 바꿀 때마다 부르므로 요약은 메모리 것을 쓴다(분류 판 확인 HEAD 하나는 남는다 —
+  저장 바닥에 메모리만 읽는 분류 길이 없다).
 - **판 번호.** 엑셀 둘은 질의 `v` 가 지금 요약 `ver` 와 다르면 409 `stale` 이다(본 목록과 받는
   파일이 같은 판).
 """
@@ -174,14 +174,15 @@ async def _shelf(*, fresh: bool = True) -> Shelf:
 
     def work() -> tuple[Index, CategoryBook]:
         index = store.read_index(fresh=fresh)
+        if index.read_only:
+            raise improve_store.ReadOnly()
         return index, improve_gate.read_categories(store)
 
     try:
         index, book = await _held(work)
     except ImproveError as error:
         return Shelf(store, error=error)
-    newer: ImproveError | None = improve_store.ReadOnly() if index.read_only else None
-    return Shelf(store, index.rows, index.ver, book.items, newer)
+    return Shelf(store, index.rows, index.ver, book.items)
 
 
 async def _texts(store: ImproveStore, rows: Iterable[IndexRow]) -> tuple[dict[int, str], list[int]]:
@@ -251,7 +252,7 @@ def _thumb(no: int, pid: int | None) -> str | None:
 
 
 def _can(shelf: Shelf) -> improve_gate.Can:
-    """화면 단추 판정(`improve_gate.can`) — 요약 · 분류를 못 읽었거나 더 새 꼴이면 쓰기를 잠근다
+    """화면 단추 판정(`improve_gate.can`) — 요약 · 분류를 못 읽었으면 쓰기 셋을 모두 잠근다
     (풍선 글은 그 거절 글)."""
     can = improve_gate.can()
     if shelf.error is None:
@@ -453,6 +454,8 @@ async def _current(request: Request) -> tuple[ImproveStore, Index, CategoryBook]
     wanted = _version(request)
     store = improve_gate.the_store()
     index = await _held(partial(store.read_index, fresh=True))
+    if index.read_only:
+        raise improve_store.ReadOnly()
     if index.ver != wanted:
         raise _Answered(_stale())
     book = await _held(partial(improve_gate.read_categories, store))

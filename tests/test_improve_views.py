@@ -432,6 +432,26 @@ def test_a_full_read_gate_answers_503_busy(stocked: Lab, monkeypatch: pytest.Mon
         assert answer.header("retry-after") == str(improve_gate.BUSY_RETRY_SECONDS), path
 
 
+def test_a_newer_index_format_is_read_as_unreadable(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """더 새 꼴 요약(`format` 2)은 보기에 「못 읽음」 과 같다 — `too_new` 표지 · 빈 목록 ·
+    `ver: null`, 엑셀은 409 `too_new`."""
+    document = json.loads(stocked.drive.objects[S.INDEX_KEY])
+    document["format"] = S.FORMAT + 1
+    stocked.drive.objects[S.INDEX_KEY] = json.dumps(document).encode("utf-8")
+    newer = S.ImproveStore(stocked.drive, conditional_put=True)
+    _ready(monkeypatch, newer)
+    assert newer.read_index().read_only and newer.read_index().rows
+    for path in VIEW_PATHS:
+        data = stocked.data(path)
+        assert data["store"]["error"]["code"] == "too_new", path
+        assert data["ver"] is None, path
+    assert stocked.data("/views/improve_cards?range=all")["rows"] == []
+    for path in XLSX_PATHS:
+        assert stocked.refusal(path) == (409, "too_new"), path
+
+
 @pytest.mark.parametrize(
     "path",
     [
@@ -570,12 +590,11 @@ def test_the_two_workbooks_carry_the_shown_version(stocked: Lab) -> None:
 
 # --------------------------------------------------------------------------- 3D 핀
 def test_pins_answer_from_the_memory_index_and_lock_for_an_assumption(stocked: Lab) -> None:
-    def index_calls() -> int:
-        return stocked.drive.count("GET", S.INDEX_KEY) + stocked.drive.count("HEAD", S.INDEX_KEY)
-
-    before = index_calls()
+    before = len(stocked.drive.calls)
     pins = stocked.data(f"/improve/pins?floor={FLOOR}&asof=2026-12-18")
-    assert index_calls() == before
+    added = stocked.drive.calls[before:]
+    assert [call.method for call in added] == ["HEAD"], "요약은 메모리 · 분류 판 확인 HEAD 하나"
+    assert added[0].key.startswith(S.CATEGORIES_PREFIX)
     assert _nos(pins["pins"]) == [1, 2] and pins["locked"] is None
     assert (pins["floor"], pins["asof"]) == (FLOOR, "2026-12-18")
     assert pins["ver"] == stocked.store.memory_index().ver  # type: ignore[union-attr]
@@ -670,3 +689,5 @@ def test_the_real_islands_use_the_official_context(
         assert editor["data"]["scope"] == scope
         assert not set(editor["data"]) & improve_views.ISLAND_DROPS
     assert seen and all(seen)
+    pins = json.loads(http(app, "GET", f"/api/v1/improve/pins?floor={floor}").body)["data"]
+    assert pins["locked"] is None and pins["store"]["state"] == "off"
