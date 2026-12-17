@@ -2,8 +2,8 @@
 # ruff: noqa: E501
 
 """가게(`feats/shop.js`)와 옷장(`feats/wardrobe.js`)은 갈래 · 출하 줄 · 미리보기를 밖에서 받는다.
-가게는 제 갈래 넷(씨앗 · 집 가구 · 농장 꾸밈 · 꾸밈)을 늘 세우고 옷장은 제 갈래 다섯(모습 · 옷 · 모자 · 소품 · 탈)을
-스스로 건다(그때의 세 창은 `test_village_windows.py`, 가게 갈래 넷의 속은 `test_village_shop.py`, 옷장 갈래 다섯의
+가게는 제 갈래 다섯(씨앗 · 집 가구 · 농장 꾸밈 · 꾸밈 · 넓히기)을 세우고 옷장은 제 갈래 다섯(모습 · 옷 · 모자 · 소품 · 탈)을
+스스로 건다(그때의 세 창은 `test_village_windows.py`, 가게 갈래 넷의 속은 `test_village_shop.py`, 넓히기는 `test_village_widen.py`, 옷장 갈래 다섯의
 속은 `test_village_wardrobe.py` 가 본다). 여기서는 **가짜 갈래를 더 등록했을 때**를 작은 가짜 DOM 위에서 실제로 돌려 본다.
 
 - **갈래**: 둘부터 줄이 서고, 누르면 그 갈래만 서며, 다시 채워도 초점이 제 칸에 남는다.
@@ -33,7 +33,7 @@ from test_village_scene_table import CANVAS_JS
 GAME_DIR = Path(__file__).resolve().parents[1] / "frontend" / "village"
 GATES = ("stage", "suit", "herd", "pet", "grow", "feed", "pwear")
 # 가게가 제 손으로 세우는 갈래 — 등록한 차례
-OWN = ["씨앗", "집 가구", "농장 꾸밈", "꾸밈"]
+OWN = ["씨앗", "집 가구", "농장 꾸밈", "꾸밈", "넓히기"]
 
 # 작은 가짜 DOM — 요소 나무 · 초점 · 누르기 · 고르기(#id · .낱말 · 태그, 빈칸은 아래 어디든)만
 # 진짜처럼 움직인다. 캔버스는 점까지 그린다. 타이머는 시험이 손으로 돌린다
@@ -150,7 +150,7 @@ run(async () => {
   const rows = () => [texts('.tabs button'), win.querySelectorAll('.tabs button').map((b) => b.attrs['aria-pressed'])];
   const el = Ui.el, spr = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
-  // 가게는 제 갈래 넷이 줄로 서고 첫 갈래 「씨앗」 에는 묶음 머리가 없다. 옷장은 제 갈래 다섯
+  // 가게는 제 갈래 다섯이 줄로 서고 첫 갈래 「씨앗」 에는 묶음 머리가 없다. 옷장은 제 갈래 다섯
   UI.shop(); out.alone = [rows()[0], texts('h3')]; UI.avatar(); out.alone.push(rows()[0]);
 
   // 가게 — 가짜 갈래 하나와 닫힌 갈래 하나
