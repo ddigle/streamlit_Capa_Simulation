@@ -904,6 +904,7 @@ const WAITING_LEFT: Record<string, number> = {
 }
 // 처음 받는 동안의 뼈대(LoadingLine)가 서는 파일과 수 — 높이를 미리 모르는 팝업 · 옆 칸 · 펼침 · 처음 여는 탭(UI-PRF-05). 높이를 아는 표 · 그림은 같은 높이 빈 자리(StateBox)다.
 const SKELETONS: Record<string, number> = {
+  'improve/CardWindow.tsx': 1,
   'screens/admin_area/SettingHistory.tsx': 1,
   'screens/available_equipment_status/Baseline.tsx': 1,
   'screens/available_equipment_status/CutoffDialog.tsx': 1,
@@ -962,12 +963,17 @@ describe('갈라 쓰기 금지 그물 — 상태', () => {
 
 // ---------------------------------------------------------------- 옆 판(K8)
 describe('갈라 쓰기 금지 그물 — 옆 판', () => {
-  it('칸막이 손잡이는 공용 하나다 — 끌기를 손으로 짓는 화면이 없고, 옆 판 그릇 · 손잡이를 쓰는 곳은 셋뿐이다', () => {
+  it('칸막이 손잡이는 공용 하나다 — 끌기를 손으로 짓는 화면이 없고, 옆 판 그릇 · 손잡이를 쓰는 곳은 넷뿐이다', () => {
     const hand = files(/\.tsx$/).filter((name) => name !== 'ui/SidePane.tsx' && /aria-label="칸막이/.test(code(name)))
     expect(hand).toEqual([])
     const using = files(/\.tsx$/)
       .filter((name) => !name.startsWith('dev/') && /<(?:SidePane|SideGrip)[\s>]/.test(code(name)))
       .filter((name) => name !== 'ui/SidePane.tsx')
-    expect(using).toEqual(['screens/available_equipment_status/MasterSide.tsx', 'screens/process_capa_detail/index.tsx', 'screens/scenario_management/ListManagement.tsx'])
+    expect(using).toEqual([
+      'screens/available_equipment_status/MasterSide.tsx',
+      'screens/improve_map/index.tsx',
+      'screens/process_capa_detail/index.tsx',
+      'screens/scenario_management/ListManagement.tsx',
+    ])
   })
 })

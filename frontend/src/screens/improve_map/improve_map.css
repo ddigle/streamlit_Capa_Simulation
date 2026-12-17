@@ -1,0 +1,12 @@
+/* 개선 지도 — 탭 줄 바로 아래 옆 판 하나(왼쪽 도면 섬 · 오른쪽 카드 창). 본문 위에 다른 줄을 두지 않는다(UI-LAY-13). */
+.imp-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.imp-map-left {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-width: 0;
+}
