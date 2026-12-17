@@ -1340,7 +1340,10 @@ class ImproveStore:
             return Conflict()
         return Unreadable()
 
-    def _get(self, key: str, max_bytes: int) -> S3Object | None:
+    def _get(self, key: str, max_bytes: int, *, codeless_missing: bool = False) -> S3Object | None:
+        """객체 하나. `codeless_missing` 이면 오류 코드 없는 404(`NoSuchKey` 를 싣지 않는 저장소)도
+        없음으로 본다 — 없을 수 있는 키(사진)만 그렇게 읽는다. 요약 · 첫 판은 HEAD 로 없음을
+        본다."""
         try:
             found = self.drive.get(key, max_bytes=max_bytes)
         except S3Failure as caught:
@@ -1348,6 +1351,9 @@ class ImproveStore:
         else:
             self._fine()
             return found
+        if codeless_missing and failure.kind == s3_small.KIND_OTHER and failure.status == 404:
+            self._fine()
+            return None
         raise self._error_of(failure)
 
     def _head(self, key: str) -> S3Head | None:
@@ -1676,7 +1682,8 @@ class ImproveStore:
         return self._read_rev(no, row.rev)
 
     def read_photo(self, no: int, pid: int, size: Size) -> bytes:
-        """사진 바이트(미리보기는 LRU). 없거나 머리가 `FF D8 FF` 가 아니면 `Gone`."""
+        """사진 바이트(미리보기는 LRU). 없거나(코드 없는 404 포함) 머리가 `FF D8 FF` 가 아니면
+        `Gone`."""
         self._check_paused()
         if not _is_number(no) or not _is_number(pid) or size not in _SIZES:
             raise Gone()
@@ -1687,7 +1694,7 @@ class ImproveStore:
                     self._thumbs.move_to_end((no, pid))
                     return cached
         limit = VIEW_MAX_BYTES if size == "v" else THUMB_MAX_BYTES
-        found = self._get(photo_key(no, pid, size), limit)
+        found = self._get(photo_key(no, pid, size), limit, codeless_missing=True)
         if found is None or not found.body.startswith(_JPEG_HEAD):
             raise Gone()
         if size == "t":

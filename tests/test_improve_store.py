@@ -531,6 +531,26 @@ def test_read_photo_refuses_what_is_not_a_jpeg(drive: MemoryDrive, make: Make) -
         store.read_photo(1, 2, "v")
 
 
+def test_a_missing_photo_is_gone_even_when_the_store_404s_without_a_code(
+    drive: MemoryDrive, make: Make
+) -> None:
+    store = make(drive)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    del drive.objects[S.photo_key(1, 1, "v")]
+    drive.codeless_404 = True
+    with pytest.raises(S.Gone):
+        store.read_photo(1, 1, "v")
+    assert store.paused_for() == 0.0
+    assert store.read_photo(1, 1, "t") == THUMB
+    drive.fail("GET", S.photo_key(1, 1, "v"), kind=s3_small.KIND_AUTH, status=403)
+    with pytest.raises(S.Unreadable):
+        store.read_photo(1, 1, "v")
+    drive.fail("GET", S.photo_key(1, 1, "v"), kind=s3_small.KIND_NO_BUCKET, status=404)
+    with pytest.raises(S.Unreadable):
+        store.read_photo(1, 1, "v")
+
+
 def test_remove_keeps_objects_and_restore_puts_the_slot_back(
     drive: MemoryDrive, make: Make
 ) -> None:

@@ -415,6 +415,22 @@ def test_a_codeless_404_store_still_creates_the_first_card(mock_s3: Mock) -> Non
     assert fault.times == 10_000 - 1
 
 
+def test_a_codeless_404_store_answers_a_missing_photo_as_gone(mock_s3: Mock) -> None:
+    mock, target = mock_s3
+    store = server(target)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    with mock.lock:
+        del mock.objects[S.photo_key(1, 1, "v")]
+    mock.force_on("GET", S.photo_key(1, 1, "v"), status=404, code="")
+    with pytest.raises(S.Gone):
+        store.read_photo(1, 1, "v")
+    assert store.paused_for() == 0.0
+    mock.force_on("GET", S.photo_key(1, 1, "v"), status=403, code="AccessDenied")
+    with pytest.raises(S.Unreadable):
+        store.read_photo(1, 1, "v")
+
+
 def test_a_crash_between_card_and_index_is_rebuilt_the_same(mock_s3: Mock) -> None:
     mock, target = mock_s3
     store = server(target)
