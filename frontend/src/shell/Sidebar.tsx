@@ -1,10 +1,11 @@
 // Purpose: 사이드바 — 앱 이름 · HOME · 그룹 상자(지금 화면이 든 그룹만 펴고 같은 화면 안에서는 사용자가 여닫은 대로) · 「조회 조건」 구역(조건 패널 + 화면 카드 칸) · Support 상자 · 앱 정보 카드.
 // 차례 · 라벨은 서버
-// 껍데기 목록(navigation · app.py 선언에서 뽑음)을 그대로 그린다.
+// 껍데기 목록(navigation · app.py 선언에서 뽑음)을 그대로 그린다. 새 화면 전용 상자(react_groups — 머리 없는 상자)는 선언한
+// 상자 바로 뒤에 같은 꼴로 서고, 화면 칸 조건 한 줄(PageConditionRow)은 화면이 SidebarPageCondition 안에 꽂는다.
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CreditLine } from '../api/queries.ts'
-import type { ConditionRow, Conditions, Manifest, ScreenDecl } from '../api/types.ts'
+import type { ConditionRow, Conditions, Manifest, ReactGroup, ScreenDecl } from '../api/types.ts'
 import { endPreview } from '../state/gradePreview.ts'
 import { StButton } from '../ui/stlike/stlike.tsx'
 import { SHELL_TEXT } from '../text/shell.ts'
@@ -95,14 +96,80 @@ function ConditionField(props: { row: ConditionRow; onOpen?: ((slug: ConditionRo
   )
 }
 
+export type PageConditionRowProps = {
+  /** 칸 열쇠 낱말 — DOM `data-slug="page_<slug>"`, 값 단추 `data-key="sidebar_page_<slug>_field"`. */
+  slug: string
+  name: string
+  /** 값 칸 — 주면 값 단추 대신 이것(DateRangeField 처럼 제 값 칸이 있는 부품은 `field` 로 넘기고 name 줄은 그리지 않는다). */
+  field?: ReactNode
+  /** 값 단추 글(field 를 주지 않을 때). */
+  value?: string
+  icon?: string | null
+  /** 이름 줄 끝 상태 표지(공통 줄 status 꼴). */
+  status?: { text: string; color?: string; icon?: string } | null
+  /** 값 단추 풍선(잠긴 동안은 why 가 먼저). */
+  help?: string | null
+  disabled?: boolean
+  /** 잠긴 까닭(잠긴 동안만 풍선 — UI-INP-07). */
+  why?: string | null
+  stale?: boolean
+  onOpen?: () => void
+}
+
+/** 화면 칸 조건 한 줄 — 공통 줄과 같은 짜임(이름 줄 + 값 단추). 화면은 SidebarPageCondition 안에 둔다. 잠긴 단추는 감싼 칸이 초점을
+ *  받아 까닭 풍선을 키보드로도 연다. */
+export function PageConditionRow(props: PageConditionRowProps) {
+  const locked = props.disabled ?? false
+  const value = props.value ?? ''
+  const tip = (locked ? props.why : null) ?? props.help ?? null
+  const field = props.field ?? (
+    <button
+      type="button"
+      className="capa-condition-field"
+      data-key={`sidebar_page_${props.slug}_field`}
+      disabled={locked}
+      onPointerEnter={tip ? undefined : (event) => overflowTitle(event.currentTarget, value)}
+      onClick={props.onOpen}
+    >
+      <Icon name={props.icon} />
+      <span className="capa-condition-value">{value}</span>
+      <Icon name="unfold_more" className="capa-condition-chevron" />
+    </button>
+  )
+  return (
+    <div className="capa-condition" data-slug={`page_${props.slug}`} data-stale={props.stale ? 'true' : undefined}>
+      {props.field ? null : (
+        <div className="capa-condition-name">
+          <span>{props.name}</span>
+          {props.status ? (
+            <span className="capa-condition-status" data-color={props.status.color} data-icon={props.status.icon}>
+              <Icon name={props.status.icon} />
+              {props.status.text}
+            </span>
+          ) : null}
+        </div>
+      )}
+      {tip && !props.field ? (
+        <Tipped text={tip} className="capa-condition-tip" stretch markdown={false} focusable={locked}>
+          {field}
+        </Tipped>
+      ) : (
+        field
+      )}
+    </div>
+  )
+}
+
 export function ConditionPanel(props: {
   conditions: Conditions | undefined
   setPageConditionSlot?: ((element: HTMLElement | null) => void) | undefined
   onOpen?: ((slug: ConditionRow['slug']) => void) | undefined
+  /** 공통 줄이 없어도 화면 칸 자리를 세우는 화면(navigation `has_page_conditions`). */
+  pageOnly?: boolean | undefined
 }) {
   const { setPageConditionSlot } = props
   const rows = props.conditions?.rows ?? []
-  if (!rows.length) return null
+  if (!rows.length && !props.pageOnly) return null
   return (
     <div className="capa-conditions" data-key="sidebar_conditions_box">
       {rows.map((row) => (
@@ -178,9 +245,12 @@ export function Sidebar(props: {
   setPageConditionSlot?: (element: HTMLElement | null) => void
   onCollapse: () => void
   onOpenCondition?: (slug: ConditionRow['slug']) => void
+  /** 지금 화면이 공통 줄 없이도 화면 칸 조건을 세우나(navigation `has_page_conditions` — 멈춘 화면은 거짓). */
+  pageConditions?: boolean
 }) {
   const { manifest, active, onGo, credits, setCardSlot, setPageBoxSlot, conditions, showConditions, onCollapse } = props
   const byId = new Map(manifest.screens.map((screen) => [screen.id, screen]))
+  const reactGroups = manifest.react_groups ?? []
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const lastActive = useRef<string | null>(null)
 
@@ -194,6 +264,7 @@ export function Sidebar(props: {
       for (const group of manifest.groups) {
         if (group.subpages.length) next[group.slug] = group.main === active || group.subpages.includes(active)
       }
+      for (const group of manifest.react_groups ?? []) next[group.slug] = group.pages.includes(active)
       if (manifest.support.pages.includes(active)) next.support = true
       return next
     })
@@ -201,6 +272,25 @@ export function Sidebar(props: {
 
   const toggle = (slug: string) => setOpen((before) => ({ ...before, [slug]: !before[slug] }))
   const home = byId.get(manifest.home)
+  // 새 화면 상자 — 「현황 요약」 줄 없이 페이지 링크만. 자리(after)가 그리는 상자에 없으면 상자들 끝에 선다.
+  const groupSlugs = new Set(manifest.groups.filter((group) => byId.has(group.main)).map((group) => group.slug))
+  const reactBox = (group: ReactGroup) => (
+    <Box
+      key={group.slug}
+      slug={group.slug}
+      title={group.title}
+      icon={group.icon}
+      open={open[group.slug] ?? false}
+      onToggle={() => toggle(group.slug)}
+    >
+      {group.pages.map((name) => {
+        const screen = byId.get(name)
+        return screen ? <NavLink key={name} screen={screen} active={active === name} onGo={onGo} /> : null
+      })}
+    </Box>
+  )
+  const reactAfter = (slug: string | null) => reactGroups.filter((group) => group.after === slug).map(reactBox)
+  const reactLoose = reactGroups.filter((group) => group.after !== null && !groupSlugs.has(group.after)).map(reactBox)
 
   // 화면 조작 상자가 바닥 앱 정보 카드에 걸린 채 서면 사이드바가 그만큼 굴린다(지금 page_box_reveal — pageBoxReveal.ts).
   const side = useRef<HTMLElement>(null)
@@ -228,33 +318,40 @@ export function Sidebar(props: {
       {home ? (
         <NavLink screen={home} active={active === home.id} onGo={onGo} className="capa-nav-home" />
       ) : null}
+      {reactAfter(null)}
       {manifest.groups.map((group) => {
         const main = byId.get(group.main)
         if (!main) return null
         if (!group.subpages.length) {
           return (
-            <section key={group.slug} className="capa-nav-box capa-nav-single" data-key={`${group.slug}_box`}>
-              <NavLink screen={main} active={active === main.id} onGo={onGo} className="capa-nav-box-head" />
-            </section>
+            <Fragment key={group.slug}>
+              <section className="capa-nav-box capa-nav-single" data-key={`${group.slug}_box`}>
+                <NavLink screen={main} active={active === main.id} onGo={onGo} className="capa-nav-box-head" />
+              </section>
+              {reactAfter(group.slug)}
+            </Fragment>
           )
         }
         return (
-          <Box
-            key={group.slug}
-            slug={group.slug}
-            title={main.title}
-            icon={main.icon}
-            open={open[group.slug] ?? false}
-            onToggle={() => toggle(group.slug)}
-          >
-            <NavLink screen={main} label={manifest.group_main_label} active={active === main.id} onGo={onGo} />
-            {group.subpages.map((name) => {
-              const screen = byId.get(name)
-              return screen ? <NavLink key={name} screen={screen} active={active === name} onGo={onGo} /> : null
-            })}
-          </Box>
+          <Fragment key={group.slug}>
+            <Box
+              slug={group.slug}
+              title={main.title}
+              icon={main.icon}
+              open={open[group.slug] ?? false}
+              onToggle={() => toggle(group.slug)}
+            >
+              <NavLink screen={main} label={manifest.group_main_label} active={active === main.id} onGo={onGo} />
+              {group.subpages.map((name) => {
+                const screen = byId.get(name)
+                return screen ? <NavLink key={name} screen={screen} active={active === name} onGo={onGo} /> : null
+              })}
+            </Box>
+            {reactAfter(group.slug)}
+          </Fragment>
         )
       })}
+      {reactLoose}
       {/* 모듈 상자 — 켜진 모듈이 있을 때만 그룹 상자 끝에 선다(지금 navigation 의 모듈 그룹). */}
       <ModuleBox active={active} onGo={onGo} />
       {/* 커뮤니티 상자 — 상태 창구가 켜짐일 때만 모듈 상자 뒤에 선다(껍데기 목록 밖). */}
@@ -267,7 +364,12 @@ export function Sidebar(props: {
           </div>
         ) : null}
         {showConditions ? (
-          <ConditionPanel conditions={conditions} setPageConditionSlot={props.setPageConditionSlot} onOpen={props.onOpenCondition} />
+          <ConditionPanel
+            conditions={conditions}
+            setPageConditionSlot={props.setPageConditionSlot}
+            onOpen={props.onOpenCondition}
+            pageOnly={props.pageConditions ?? false}
+          />
         ) : null}
         {/* 화면 조작 상자(Space 「Space 도면」) — 조건 패널 바로 밑 · 카드 위(지금 page_box_key 차례). */}
         <div className="capa-sidebar-page-box" ref={setPageBoxSlot} />

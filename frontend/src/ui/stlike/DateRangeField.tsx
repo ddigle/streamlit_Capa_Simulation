@@ -4,6 +4,7 @@
 // 하루), 한 날은 한 번 누름이다. 초안이 지금 값과 같거나 끝 날을 아직 고르지 않았으면 「적용」 은 잠긴다. 닫으면(✕ · Esc · 판
 // 밖 누름) 초안은 버린다. 키보드: 격자는 한 칸만 Tab 자리 · ←→ 하루 · ↑↓ 한 주 · PageUp/PageDown 한 달 · Shift+PageUp/PageDown
 // 한 해 · Home/End 그 달 첫날/끝날, 고른 자리에서 Enter 를 한 번 더 누르면 「적용」. 판정은 dateRange.ts(지금 판 핵심 구획).
+// 범위 칸은 화면이 범위를 든 칩(chips)을 줄 수 있다 — 주면 오늘 기준 주 · 달 칩 자리에 그 칩들이 선다(「전체」 · 「비움」 은 그대로).
 import { Fragment, useEffect, useId, useRef, useState } from 'react'
 import { Help } from '../controls.tsx'
 import {
@@ -32,7 +33,22 @@ import {
 } from './dateRange.ts'
 import './dateRange.css'
 
-type Chip = { quick: string; label: string; length?: number; aria?: string; group?: string }
+type Chip = {
+  quick: string
+  label: string
+  length?: number
+  aria?: string | undefined
+  group?: string | undefined
+  /** 화면이 준 칩의 범위(DateChip.range) · 열쇠. */
+  given?: DayRange
+  key?: string
+}
+
+/** 화면이 주는 빠른 선택 칩 — 범위를 들고 온다(날짜 셈은 화면 몫). range 가 {null, null} 이면 비움(「전체」 같은 뜻). */
+export type DateChip = { label: string; range: DayRange; aria?: string; group?: string; name?: string }
+
+/** 화면 칩을 주면 서지 않는 오늘 기준 칩(주 · 달). */
+const DATED_QUICKS: ReadonlySet<string> = new Set(['ahead', 'back', 'month'])
 
 // 지금 date_panel.html 의 빠른 선택 칩 — 범위 · 한 날 두 벌.
 const RANGE_CHIPS: readonly Chip[] = [
@@ -62,6 +78,15 @@ const STEPS: readonly { step: number; label: string; path: string }[] = [
 /** 비운 칸의 값 칸 글자(지금 date_panel.EMPTY_TEXT). */
 export const EMPTY_DATE_TEXT = '비어 있음'
 
+/** 화면이 준 칩의 범위 — 비움({null, null})은 늘 서고, 그 밖은 양 끝이 min · max 안이고 시작 ≤ 끝일 때만(아니면 잠금). */
+function givenRange(range: DayRange, min: string, max: string): DayRange | null {
+  if (range.start === null && range.end === null) return { start: null, end: null }
+  const low = dayIndex(range.start)
+  const high = dayIndex(range.end)
+  if (low === null || high === null || low > high || !within(range.start, min, max) || !within(range.end, min, max)) return null
+  return { start: range.start, end: range.end }
+}
+
 function CalendarMark(props: { className: string }) {
   return (
     <svg className={props.className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -90,15 +115,30 @@ export function DateRangeField(props: {
   emptyText?: string
   name?: string
   testId?: string
+  /** 주면 오늘 기준 주 · 달 칩(「오늘부터 4 · 12 · 26주」 · 「오늘까지 4 · 12주」 · 「이번 달」)을 이 칩들로 갈음한다.
+   *  「전체」(bounded) · 「비움」(clearable) 칩은 지금처럼 그 인자가 정한다. 넘기지 않으면 지금 그대로. 범위 칸에서만 선다. */
+  chips?: readonly DateChip[]
 }) {
   const { label, min, max, today } = props
   const mode: DateMode = props.mode === 'single' ? 'single' : 'range'
   const applied: DayRange = { start: props.start, end: props.end }
   const emptyText = props.emptyText ?? EMPTY_DATE_TEXT
   const bounded = props.bounded ?? true
-  const chips = (mode === 'single' ? SINGLE_CHIPS : RANGE_CHIPS).filter(
-    (chip) => !(chip.quick === 'all' && !bounded) && !(chip.quick === 'clear' && !props.clearable),
-  )
+  const given = mode === 'range' ? props.chips : undefined
+  const chips: Chip[] = [
+    ...(given ?? []).map((chip) => ({
+      quick: 'given',
+      label: chip.label,
+      aria: chip.aria,
+      group: chip.group,
+      given: chip.range,
+      key: `given:${chip.name ?? chip.label}`,
+    })),
+    ...(mode === 'single' ? SINGLE_CHIPS : RANGE_CHIPS).filter(
+      (chip) =>
+        !(chip.quick === 'all' && !bounded) && !(chip.quick === 'clear' && !props.clearable) && !(given && DATED_QUICKS.has(chip.quick)),
+    ),
+  ]
   const dialog = useRef<HTMLDialogElement>(null)
   const grid = useRef<HTMLFieldSetElement>(null)
   const titleId = useId()
@@ -124,8 +164,10 @@ export function DateRangeField(props: {
 
   const shownField = sent ?? applied
   const fieldText = valueText(mode, shownField.start, shownField.end)
-  const chipRange = (chip: Chip): DayRange | null =>
-    mode === 'single' ? quickDay(chip.quick, today, min, max) : quickRange(chip.quick, chip.length, today, min, max)
+  const chipRange = (chip: Chip): DayRange | null => {
+    if (chip.given) return givenRange(chip.given, min, max)
+    return mode === 'single' ? quickDay(chip.quick, today, min, max) : quickRange(chip.quick, chip.length, today, min, max)
+  }
   const status = applyState(draft, applied, min, max)
 
   const focusCell = (day: string) => {
@@ -344,7 +386,7 @@ export function DateRangeField(props: {
               const range = chipRange(chip)
               const pressed = !waiting && !!range && range.start === draft.start && range.end === draft.end
               return (
-                <Fragment key={`${chip.quick}${chip.length ?? ''}`}>
+                <Fragment key={chip.key ?? `${chip.quick}${chip.length ?? ''}`}>
                   {chip.group ? (
                     <span className="capa-date-quick-name" aria-hidden="true">
                       {chip.group}
