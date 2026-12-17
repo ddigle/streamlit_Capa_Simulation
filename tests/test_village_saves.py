@@ -22,7 +22,7 @@ from capa_simulation import object_sync_engine as engine
 from capa_simulation.api import community_store
 from capa_simulation.audit import layout as audit_layout
 from capa_simulation.auth import runtime
-from capa_simulation.io import bdq_login_store, s3_small, village_saves
+from capa_simulation.io import bdq_login_store, improve_store, s3_small, village_saves
 from capa_simulation.io.s3_small import S3Failure
 from capa_simulation.services import object_storage_manifest as manifest
 
@@ -115,6 +115,7 @@ def test_the_objects_sit_outside_every_other_prefix() -> None:
         bdq_login_store.SECRETS_PREFIX,
         "access/",
         "extra_process/",
+        improve_store.PREFIX,
     )
     for key in _keys():
         assert key.startswith(V.PREFIX)

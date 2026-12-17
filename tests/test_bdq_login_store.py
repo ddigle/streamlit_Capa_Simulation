@@ -33,7 +33,7 @@ from s3_mock_store import MockStore
 from capa_simulation import module_helpers
 from capa_simulation import object_sync_engine as engine
 from capa_simulation.audit import layout as audit_layout
-from capa_simulation.io import bdq_login, s3_small
+from capa_simulation.io import bdq_login, improve_store, s3_small
 from capa_simulation.io import bdq_login_store as store
 from capa_simulation.io.bdq_login_store import LoginSecret
 from capa_simulation.io.container_start_report import BDQ_USER_NAME_ENV
@@ -514,6 +514,7 @@ def test_the_object_sits_outside_every_sync_audit_and_module_prefix() -> None:
         audit_layout.PREFIX,
         module_helpers.S3_KEY_PREFIX,
         "access/",
+        improve_store.PREFIX,
     )
     for prefix in others:
         assert prefix, "빈 접두는 버킷 전체를 덮는다"
