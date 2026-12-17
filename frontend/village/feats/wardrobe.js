@@ -1,15 +1,18 @@
-// Purpose: 텃밭마을 옷장 — 「내 모습」 창(모습 · 옷 · 모자 · 소품 · 탈 갈래와 더 받는 갈래), 걷는 미리보기(wearView — 가게와 함께 씀), 사서 입는 것의 목록(fillWear), 내 차림 글(S.wearEnc)과 이웃에게 가는 차림 칸(lx)을 맡는다.
-import { PAL, LOOK_X } from '../palette.js';
-import { ri } from '../base.js';
+// Purpose: 텃밭마을 옷장 — 「내 모습」 창(모습 · 옷 · 모자 · 소품 · 탈 · 반려 갈래와 더 받는 갈래), 걷는 미리보기(wearView — 가게와 함께 씀), 사서 입는 것의 목록(fillWear), 내 차림 글(S.wearEnc)과 이웃에게 가는 차림 칸(lx), 강아지 · 고양이 데려오기 · 이름 · 생김새 · 숨기기와 밥 · 다 자라게 단추를 맡는다.
+import { PAL, LOOK_X, PET } from '../palette.js';
+import { B64, ri, today } from '../base.js';
 import { S, UI, addPart } from '../state.js';
-import { markDirty } from '../draw.js';
+import { markDirty, markQuiet } from '../draw.js';
 import { addPres, netTick, myName } from '../net.js';
 import { el, btn, tabbed, thumb } from '../ui.js';
 import { charSprite } from '../art/people.js';
+import { PET_CELL, petArt, petShade } from '../art/pets.js';
 import { ECON } from '../rules/econ.js';
 import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, LX, WEAR, addOwn, fixWear, hasWear, readLx, setWear, writeLx } from '../rules/look.js';
 import { OPEN } from '../rules/open.js';
+import { PET_GROW, PET_NAME_MAX, PLOOK, RESERVED, bringPet, growPet, isBaby, newPet, petName, petOf, weekOf } from '../rules/pet.js';
 import { buy, card, twice } from './shop.js';
+import { canFeed, feedNow, growNow, petChanged } from './pet.js';
 
 // 등록은 시작 함수에서 한 번씩 — 줄의 차례는 등록한 차례다
 const TABS = [], EXTRA = [];
@@ -19,15 +22,19 @@ export function addTab(tab) { TABS.push(tab); }
 export function addPreview(draw) { EXTRA.push(draw); }
 
 // ---- 미리보기 -------------------------------------------------------------------
-// box 에 걷는 내 모습을 달고 { look 다섯 번호 열, wear 차림 글, dir 보는 쪽, paint() } 를 돌려준다. 고르는 쪽은 이 물건의 값을 바로 고치고 paint() 를 부른다 — 펼쳐서 베낀
-// 사본({ ...view })을 고치면 그림이 안 바뀐다. 움직이는 타이머는 창이 몇이든 하나이고, 제 캔버스가 문서에서 빠지거나 창이 닫히면 스스로 멎는다
+// box 에 걷는 내 모습을 달고 { look 다섯 번호 열, wear 차림 글, dir 보는 쪽, pet 그릴 동물, paint() } 를 돌려준다. 고르는 쪽은 이 물건의 값을 바로 고치고 paint() 를 부른다 — 펼쳐서 베낀
+// 사본({ ...view })을 고치면 그림이 안 바뀐다. pet 에 동물({ kind, baby, f, w } — rules/pet.js 의 decPet 꼴)을 두면 사람 대신 그 동물이 제자리걸음한다(반려 갈래).
+// 움직이는 타이머는 창이 몇이든 하나이고, 제 캔버스가 문서에서 빠지거나 창이 닫히면 스스로 멎는다
 let beat = 0;
 export function wearView(box) {
   const pv = document.createElement('canvas'); pv.width = 30; pv.height = 45; const px = pv.getContext('2d'); px.imageSmoothingEnabled = false; let fr = 0, n = 0;
   if (!box.classList.contains('av')) pv.className = 'wd-view';
-  const view = { look: S.save.look.split('').map(Number), wear: fixWear(S.save.wear, S.save.own), dir: 0, paint() {
-    px.clearRect(0, 0, 30, 45); px.fillStyle = PAL.blackA13; px.beginPath(); px.ellipse(15, 37, 6, 2, 0, 0, Math.PI * 2); px.fill();
-    px.drawImage(charSprite(view.look.join(''), view.dir, fr, 0, view.wear), 15 - PERSON.ox, 36 - PERSON.oy); for (const draw of EXTRA) draw(px, view, n);
+  const view = { look: S.save.look.split('').map(Number), wear: fixWear(S.save.wear, S.save.own), dir: 0, pet: null, paint() {
+    const pet = view.pet, rx = pet ? petShade(pet, 'stand')[0] : 6;
+    px.clearRect(0, 0, 30, 45); px.fillStyle = PAL.blackA13; px.beginPath(); px.ellipse(15, 37, rx, 2, 0, 0, Math.PI * 2); px.fill();
+    if (pet) px.drawImage(petArt(pet, view.dir, fr, 'stand'), 15 - PET_CELL.ox, 38 - PET_CELL.oy);
+    else px.drawImage(charSprite(view.look.join(''), view.dir, fr, 0, view.wear), 15 - PERSON.ox, 36 - PERSON.oy);
+    for (const draw of EXTRA) draw(px, view, n);
   } };
   box.append(pv); view.paint(); clearInterval(beat);
   beat = setInterval(() => { if (!UI.modalOpen() || !pv.isConnected) { clearInterval(beat); return; } fr = [1, 0, 2, 0][n++ % 4]; view.paint(); }, 180);
@@ -129,6 +136,146 @@ function fillRows(box, ctx, keys) {
   marks.forEach((m) => m());
 }
 
+// ---- 반려 갈래 -------------------------------------------------------------------
+// 데려오기 · 개 ↔ 고양이 · 데리고 다니기 · 숨기기와 밥 · 다 자라게는 누른 자리에서 바로 적는다 — 밥과 다 자라게가 저장에서 지금 데리고 있는 동물에 하므로,
+// 보이는 종류가 저장과 어긋나지 않게. 이름과 생김새는 창 안에서 고르고 「이대로 하기」 가 바꾼 글자만 적는다(뒤 판이 덧붙인 글자는 그대로)
+const KIND_N = ['강아지', '고양이'], PET_NAMES = ['콩이', '보리', '호두', '감자', '두부', '구름'];
+const LOOKS = Object.keys(PLOOK);
+const letter = (f, i) => Math.max(0, B64.indexOf(f[i] || 'A'));
+const putLetter = (f, i, v) => f.padEnd(i, 'A').slice(0, i) + B64[v] + f.slice(i + 1);
+// 고르는 줄 — [자리, 줄 이름, 단추 이름, 작은 그림]. 털 · 무늬 색은 색 칸이고, 나머지는 그 칸만 바꾼 모습(입은 것 없이)을 [보는 쪽, 다 자란 몸에서 자를 자리, 새끼에서 자를 자리, 배율]
+// 로 잘라 키운다(동물 칸 26×25 의 [x, y, w, h] — 바뀌는 점이 다 들고 44 칸 안에 42 까지). 무늬는 온몸 · 귀는 머리 · 꼬리는 옆모습 뒤쪽 · 눈은 얼굴.
+// 얼굴은 그림이 아직 하나라 줄을 두지 않고(저장의 글자는 그대로), 무늬 색은 무늬가 있을 때만 선다. 눈 모양은 하나뿐이라 고르는 줄은 눈 색이다
+const PET_ROWS = [
+  ['fur', '털 색', (n) => '털 ' + n, null],
+  ['pat', '무늬', (n) => n, [0, [5, 3, 20, 21], [5, 5, 16, 19], 2]],
+  ['patc', '무늬 색', (n) => '무늬 ' + n, null],
+  ['ear', '귀', (n) => n, [0, [3, 1, 20, 17], [4, 4, 18, 15], 2]],
+  ['tail', '꼬리', (n) => n, [2, [6, 2, 20, 21], [5, 5, 17, 19], 2]],
+  ['eye', '눈', (n) => n, [0, [6, 6, 14, 10], [6, 9, 14, 10], 3]],
+];
+// 창 하나의 초안 — sel 보이는 종류, a 종류마다 { n 이름, f 생김새 글자, n0 · f0 연 때 값 }(저장에 있는 종류만), name 아직 없는 종류에 적어 둔 이름
+const PETD = new WeakMap();
+function petDraft(ctx) {
+  const pet = S.save.pet; let d = PETD.get(ctx);
+  if (!d) PETD.set(ctx, (d = { sel: petOf(pet) ? pet.k : 0, a: [null, null], name: [0, 1].map(() => PET_NAMES[ri(PET_NAMES.length)]) }));
+  for (const k of [0, 1]) { const one = pet && pet.a[k]; if (one && !d.a[k]) d.a[k] = { n: one.n, f: one.f, n0: one.n, f0: one.f }; }
+  return d;
+}
+// 종류 k 의 그릴 모습 — 아직 안 데려온 종류는 처음 오는 새끼. 자라기 문이 닫히면 새끼도 다 자란 모습(feats/pet.js 가 보내는 글과 같다)
+function petLookOf(d, k, f) {
+  const one = S.save.pet && S.save.pet.a[k], q = d.a[k];
+  return { kind: k, baby: OPEN.grow && (!one || isBaby(one)) ? 1 : 0, f: f ?? (q ? q.f : ''), w: one ? one.w : '' };
+}
+// 이름이 안 되는 까닭(되면 빈 글) — 규칙은 rules/pet.js 의 petName 그대로
+function nameWhy(s) {
+  const n = String(s ?? '').normalize('NFC').trim();
+  if (!n) return '이름을 적어 주세요';
+  if (RESERVED.some((w) => n.toLowerCase().includes(w))) return '쓸 수 없는 낱말이 들어 있어요';
+  if (n.length > PET_NAME_MAX) return '이름은 ' + PET_NAME_MAX + '자까지예요';
+  return petName(n) ? '' : '한글 · 영문 · 숫자 · _ · - 만 써요';
+}
+// 바로 적는 것 — 저장의 동물을 고치고(사람이 한 일) 보내는 글을 다시 지어 바로 보낸다
+function petPut(change) { change(S.save.pet); markDirty(); petChanged(); netTick(); }
+function petBring(ctx, k, name) {
+  const why = nameWhy(name); if (why) { UI.toast(why); return; }
+  if (!OPEN.pet) return;
+  const pet = S.save.pet || (S.save.pet = newPet()); if (!bringPet(pet, k, name, today())) return;
+  if (!OPEN.grow) pet.a[k].g = 1;
+  petDraft(ctx).sel = k; markDirty(); petChanged(); netTick(); UI.toast(pet.a[k].n + ' · 데려왔어요'); ctx.again();
+}
+// 이름 칸 — 이름 글과 입력(적을 때마다 put)
+function nameField(value, put) {
+  const f = el('label', 'field'), inp = el('input'); inp.type = 'text'; inp.value = value; inp.maxLength = PET_NAME_MAX; inp.autocomplete = 'off'; inp.spellcheck = false;
+  inp.oninput = () => put(inp.value); f.append(el('span', null, '이름'), inp); return [f, inp];
+}
+function petSee(d, key, i, [dir, grown, young, k]) {
+  const look = petLookOf(d, d.sel), at = look.baby ? young : grown; look.w = ''; look.f = putLetter(look.f, LOOKS.indexOf(key), i);
+  const t = thumb(cut(petArt(look, dir, 0, 'stand'), at), Math.max(at[2], at[3]) * k); t.className = 'wd-see'; return t;
+}
+// 생김새 줄 — 하나를 고르면 미리보기와 모든 줄의 눌림 · 작은 그림이 함께 바뀐다. 무늬를 민무늬로 · 민무늬에서 바꾸면 무늬 색 줄이 서거나 걷혀 갈래를 다시 채운다
+function fillPetRows(box, ctx, d) {
+  const q = d.a[d.sel], marks = [], get = (key) => letter(q.f, LOOKS.indexOf(key));
+  for (const [key, name, title, see] of PET_ROWS) {
+    if (key === 'patc' && !get('pat')) continue;
+    const pick = el('div', 'pick'); box.append(el('h3', null, name), pick);
+    const bs = PLOOK[key].map((n, i) => {
+      const b = el('button'); b.type = 'button'; b.title = title(n); b.setAttribute('aria-label', title(n)); b.style.background = see ? PAL.slot : PET.fur[i][2];
+      b.onclick = () => {
+        const plain = !get('pat'); q.f = putLetter(q.f, LOOKS.indexOf(key), i); ctx.pet = petLookOf(d, d.sel); ctx.paint();
+        if (key === 'pat' && plain !== !i) ctx.again(); else marks.forEach((m) => m());
+      };
+      pick.append(b); return b;
+    });
+    marks.push(() => bs.forEach((b, i) => {
+      const on = get(key) === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+      if (see) { b.textContent = ''; b.append(petSee(d, key, i, see)); }
+    }));
+  }
+  marks.forEach((m) => m());
+}
+function fillPet(box, ctx) {
+  const pet = S.save.pet, d = petDraft(ctx), now = today();
+  // 숨겨 둔 동안 때가 지난 새끼는 갈래를 여는 자리에서 자란다 — 사람이 손댄 것이 아니라 조용히 적는다
+  const cur = petOf(pet); if (cur && OPEN.grow && growPet(cur, now)) { markQuiet(); petChanged(); }
+  const has = (k) => !!(pet && pet.a[k]), kinds = [0, 1].filter((k) => has(k) || OPEN.pet);
+  if (!kinds.includes(d.sel)) d.sel = kinds[0];
+  // 종류 — 데려온 종류를 누르면 바로 바꾸고, 아직 없는 종류는 이름을 지어 데려온다(문이 닫히면 없는 종류는 안 선다)
+  if (kinds.length > 1) {
+    const row = el('div', 'wd-kinds');
+    for (const k of kinds) {
+      const b = btn('', 'ghost wd-kind', () => { if (has(k) && S.save.pet.k !== k) petPut((p) => bringPet(p, k)); d.sel = k; ctx.again(); });
+      b.append(thumb(petArt(petLookOf(d, k), 0, 0, 'stand'), 52), el('span', null, KIND_N[k]));
+      b.classList.toggle('on', d.sel === k); b.setAttribute('aria-pressed', String(d.sel === k)); row.append(b);
+    }
+    box.append(row);
+  }
+  ctx.pet = petLookOf(d, d.sel);
+  const one = has(d.sel) ? pet.a[d.sel] : null;
+  if (!one) {
+    const k = d.sel, [f, inp] = nameField(d.name[k], (v) => { d.name[k] = v; }), go = btn('데려오기', 'on', () => petBring(ctx, k, inp.value));
+    inp.onkeydown = (ev) => { if (ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); go.click(); } };
+    box.append(f, go); return;
+  }
+  const q = d.a[d.sel]; box.append(nameField(q.n, (v) => { q.n = v; })[0]);
+  // 데리고 다니기 · 숨기기 — 숨기면 어디에도 안 보이고 저장에는 그대로
+  const outs = el('div', 'row wd-line'), sides = [[1, '데리고 다니기'], [0, '숨기기']].map(([v, n]) => [v, btn(n, 'ghost', () => { petPut((p) => { p.out = v; }); mark(); })]);
+  const mark = () => sides.forEach(([v, b]) => { const on = S.save.pet.out === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  outs.append(...sides.map(([, b]) => b)); mark(); box.append(outs);
+  // 밥 — 하루에 한 번(실제 날). 먹은 날은 요일로 적는다
+  if (OPEN.feed) {
+    const row = el('div', 'row wd-line'), b = btn('밥 주기', '', () => { if (feedNow()) { netTick(); ctx.again(); } });
+    b.disabled = !canFeed(); row.append(b); if (b.disabled) row.append(el('span', 'mark', weekOf(now) + ' 밥은 먹었어요')); box.append(row);
+  }
+  // 새끼일 때 — 자라는 날을 요일로, 기다리지 않으려면 두 번 눌러 다 자라게
+  if (OPEN.grow && isBaby(one)) {
+    const row = el('div', 'row wd-line');
+    row.append(el('span', 'mark', weekOf(one.b + PET_GROW) + '에 다 자라요'), twice(['기다리지 않고 다 자라게', '한 번 더 누르기'], 'ghost', () => { if (growNow()) { netTick(); ctx.again(); } }));
+    box.append(row);
+  }
+  fillPetRows(box, ctx, d);
+}
+// 「아무렇게나」 — 데려온 동물이면 생김새 여섯 줄을, 아직이면 이름(동물이 하나도 없으면 종류도)을 고른다
+function rollPet(ctx) {
+  const d = petDraft(ctx), q = d.a[d.sel], pet = S.save.pet;
+  if (q) { for (const [key] of PET_ROWS) q.f = putLetter(q.f, LOOKS.indexOf(key), ri(PLOOK[key].length)); return; }
+  if (OPEN.pet && !(pet && (pet.a[0] || pet.a[1]))) d.sel = ri(2);
+  d.name[d.sel] = PET_NAMES[ri(PET_NAMES.length)];
+}
+// 「이대로 하기」 앞 — 바꾼 이름이 안 되면 그 까닭(되면 빈 글)
+function petWhy(ctx) { const d = PETD.get(ctx); for (const q of d ? d.a : []) if (q && q.n !== q.n0) { const why = nameWhy(q.n); if (why) return why; } return ''; }
+// 「이대로 하기」 — 바꾼 이름과 바꾼 생김새 글자만 저장의 동물에 적는다
+function petKeep(ctx) {
+  const d = PETD.get(ctx), pet = S.save.pet; if (!d || !pet) return;
+  let moved = false;
+  d.a.forEach((q, k) => {
+    const one = pet.a[k]; if (!q || !one) return;
+    if (q.n !== q.n0) { one.n = petName(q.n); moved = true; }
+    LOOKS.forEach((_, i) => { if (q.f[i] !== q.f0[i]) { one.f = putLetter(one.f, i, letter(q.f, i)); moved = true; } });
+  });
+  if (moved) petChanged();
+}
+
 // ---- 「내 모습」 창 -----------------------------------------------------------------
 function fillLook(box, ctx) {
   const id = el('p', 'field'); id.append(el('span', null, '아이디 '), el('b', null, myName())); box.append(id);
@@ -142,17 +289,20 @@ UI.avatar = (tab) => UI.open('내 모습', (win) => {
   const ctx = Object.assign(wearView(wrap), { done() {
     // 안 산 것을 입어 보는 중이면 저장하지 않는다. 바꾼 자리만 저장의 차림에 적는다 — 열째 뒤 글자와 이 판이 모르는 번호는 손대지 않은 자리에 남는다
     if (!ownsAll(ctx.wear)) { UI.toast('안 산 것은 입어 보기만 돼요 — 가게에서 살 수 있어요'); return; }
+    const why = petWhy(ctx); if (why) { UI.toast(why); return; }
     const was = readLx(start), now = readLx(ctx.wear); let wear = typeof S.save.wear === 'string' ? S.save.wear : '';
     LX.forEach((slot, i) => { if (now[i] !== was[i]) wear = setWear(wear, slot, now[i]); });
-    S.save.look = ctx.look.join(''); S.save.wear = wear; wearNow(); markDirty(); netTick(); UI.close(); UI.toast('모습을 바꿨어요');
+    S.save.look = ctx.look.join(''); S.save.wear = wear; wearNow(); petKeep(ctx); markDirty(); netTick(); UI.close(); UI.toast('모습을 바꿨어요');
   }, again: () => again() });
   const start = ctx.wear, draw = ctx.paint, save = btn('이대로 하기', 'on', () => ctx.done());
   // 그릴 때마다 「이대로 하기」 가 막혔는지도 적는다(눌러도 까닭만 알린다)
   ctx.paint = () => { draw(); const off = !ownsAll(ctx.wear); save.classList.toggle('wd-off', off); save.setAttribute('aria-disabled', String(off)); };
-  wrap.append(right); win.append(wrap); const again = tabbed(right, 'wd', list, tab, (t, box) => t.fill(box, ctx));
+  // 갈래를 채울 때마다 미리보기를 사람으로 되돌린다 — 반려 갈래는 채우며 동물을 다시 둔다. 「아무렇게나」 는 지금 갈래에 제 고르기(roll)가 있으면 그것을 쓴다
+  let cur = null;
+  wrap.append(right); win.append(wrap); const again = tabbed(right, 'wd', list, tab, (t, box) => { cur = t; ctx.pet = null; t.fill(box, ctx); ctx.paint(); });
   const row = el('div', 'row wd-act');
   row.append(btn('돌려 보기', 'ghost', () => { ctx.dir = DIRS[(DIRS.indexOf(ctx.dir) + 1) % 4]; ctx.paint(); }),
-    btn('아무렇게나', 'ghost', () => { for (const key of FREE) ROWS[key].put(ctx, ri(ROWS[key].opts.length)); again(); ctx.paint(); }), save);
+    btn('아무렇게나', 'ghost', () => { if (cur && cur.roll) cur.roll(ctx); else for (const key of FREE) ROWS[key].put(ctx, ri(ROWS[key].opts.length)); again(); ctx.paint(); }), save);
   win.append(row); ctx.paint();
 });
 
@@ -162,6 +312,8 @@ export function wardrobeInit() {
   addTab({ id: 'hat', n: '모자', open: () => true, fill: rack(['hat']) });
   addTab({ id: 'item', n: '소품', open: () => true, fill: rack(['item']) });
   addTab({ id: 'mask', n: '탈', open: () => true, fill: rack(['head', 'suit']) });
+  // 반려 — 데려오는 자리는 문(pet)이 닫히면 없어지고, 이미 데려온 사람에게는 숨기기 · 이름 · 생김새가 남는다
+  addTab({ id: 'pet', n: '반려', open: () => !!OPEN.pet || !!(S.save.pet && (S.save.pet.a[0] || S.save.pet.a[1])), fill: fillPet, roll: rollPet });
   // 차림 칸 — 받는 쪽은 꼴만 본다(16자 넘는 글 · 표 밖 번호는 그 자리만 0, 모두 0 이면 없는 칸). 산 것인지는 볼 길이 없다
   addPres('lx', { put: () => S.wearEnc, take: (v) => (typeof v === 'string' ? writeLx(readLx(v)) || null : null) });
   addPart({ at: '*', taken: wearNow });

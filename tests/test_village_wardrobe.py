@@ -4,7 +4,7 @@
 """「내 모습」 창(`frontend/village/feats/wardrobe.js`)을 `test_village_open.py` 의 작은 가짜 DOM 위에서
 실제로 눌러 보고, 차림 칸(lx)은 `test_village_places.py` 의 판(진짜 net.js · 흉내 낸 방)으로 주고받는다.
 
-- **갈래**: 모습 · 옷 · 모자 · 소품 · 탈 다섯이고 갈래마다 제 줄만 선다. 옷장 갈래에는 사기 단추가 없다.
+- **갈래**: 모습 · 옷 · 모자 · 소품 · 탈 · 반려 여섯이고 갈래마다 제 줄만 선다. 옷장 갈래에는 사기 단추가 없다.
 - **입어 보기**: 안 산 것을 입고 있는 동안 「이대로 하기」 는 흐리고, 눌러도 저장하지 않고 까닭만 알린다.
 - **가까운 옛 줄**: 새 머리 모양 · 색을 고르면 차림 글자의 그 자리와 함께 다섯 자리 모습에는 차림을 모르는
   앞 판 이웃이 볼 가까운 옛 줄이 적힌다. 옛 줄을 다시 고르면 차림 글자의 그 자리가 빈다.
@@ -85,8 +85,8 @@ def window() -> dict[str, Any]:
     return got
 
 
-def test_five_tabs_each_with_its_own_rows(window: dict[str, Any]) -> None:
-    assert window["tabs"] == ["모습", "옷", "모자", "소품", "탈"]
+def test_six_tabs_each_with_their_own_rows(window: dict[str, Any]) -> None:
+    assert window["tabs"] == ["모습", "옷", "모자", "소품", "탈", "반려"]
     assert window["heads"] == {
         # 눈 넷 · 머리 모양 일곱은 작은 그림, 피부 · 머리 색은 색 칸
         "모습": [["피부", "눈", "머리 모양", "머리 색"], 0, 11],
@@ -95,6 +95,8 @@ def test_five_tabs_each_with_its_own_rows(window: dict[str, Any]) -> None:
         "모자": [["모자"], 0, 0],
         "소품": [["소품"], 0, 0],
         "탈": [["머리탈", "전신탈"], 0, 0],
+        # 동물이 없으면 종류 · 이름 · 데려오기만(줄 이름 없음) — 속은 test_village_pet_adopt.py
+        "반려": [[], 0, 0],
     }
 
 
