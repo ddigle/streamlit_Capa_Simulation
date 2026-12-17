@@ -98,7 +98,7 @@
   `tests/test_community_store_routes.py`(새 서버 + 가짜 S3).
 - `src/capa_simulation/io/village_saves.py` — 저장 객체의 열쇠 · 꼴 · S3 부르기 한 곳(버킷 `community/` — 사람마다 `saves/<열쇠>.json`, 요일마다 앞 판
   `days/<열쇠>/<0~6>.json`, 별명 표 `names.json` — `io/s3_small` 로 받고 쓴다). 열쇠는 정규화한 loginid 에서 셈하고 파일에 loginid 는 없다. 객체 없음만
-  「없음」 이고 꼴이 어긋나면 `BrokenSave` 다. 켜지는 곳은 `place()`. 시험 `tests/test_village_saves.py`.
+  「없음」 이고 꼴이 어긋나면 `BrokenSave` 다. 켜지는 곳은 `place()`(판정은 공용 `io/bucket_place` — 아래 「개선 카드」). 시험 `tests/test_village_saves.py`.
 - `scripts/village_save_name.py` — loginid 로 저장 파일의 이름 한 줄을 찍는다(개발자가 그 사람의 파일을 되살리거나 지울 때 — `docs/objectstore_setup.md`). S3 를
   부르지 않는다. 가짜 S3 는 `scripts/s3_mock_store.py` 다.
 - `frontend/src/screens/community/` — 화면. `index.tsx` 아이디 → 게임 창 · 저장 · 통로 · 다리를 쥐는 화면, `transport.ts` 손님 통로, `store.ts` 서버 저장의
@@ -297,3 +297,135 @@
     주거나 받으면 그릇 · 하트 없이 준 것으로만 남는다. 옷장 「반려」 에서 준 밥과 「다 자라게」 의 반짝임은 창 뒤에 선다. 첫 안내를 보고 아무것도 하지 않고 닫으면(저장이 한 번도 안 나감) 다음에
     열 때 또 뜬다. 주인이 곧바로 아래로 걸으면 뒤따르는 동물의 얼굴 위에 주인 이름표가 선다. 폭 400 안팎 · 높이 388 안팎의 창에서는 알림(2.8초)이 창 머리 띠를 덮는다 — 「내 모습」 은 이름 오른쪽 끝, 가게에서 잇달아
     사면 「가게」 · 가진 돈 · 「닫기」 까지.
+
+## 개선 카드
+
+새 화면에만 있는 화면이다(지금 앱 짝 없음 — 지금 앱은 0줄). 사이드바 「생산 지원」 상자(머리 화면 없음) 안에 「개선 지도」 · 「카드 목록」 이 선다. 저장 꼴 · 판 · 겹침 ·
+탐침의 정본은 `io/improve_store.py` 머리 글, 판정 차례 · 칸 · 거절 글은 `api/improve_gate.py`, 쓰기 창구는 `api/improve_view.py`, 보기 · 엑셀은 `api/improve_views.py`,
+범위 · 그날 상태는 `services/improve_range.py` 머리 글이고, 이 절은 파일 책임과 저장 · 창구 · 화면이 함께 지키는 계약을 적는다 — 바꾸면 세 쪽과 그 시험을 같은 변경에서 고친다.
+답 JSON 꼴은 `frontend/src/improve/types.ts` 한 곳이고 `tests/improve_shapes.py` 가 서버 답의 열쇠 집합과 맞댄다.
+
+- `src/capa_simulation/io/bucket_place.py` — 운영 버킷 작은 저장 자리 판정 공용(텃밭마을 · 개선 카드): `ready`(통합인증 켜짐 + `managed` + 키) · `unset`(켜짐인데 설정이
+  어긋남) · `off` 와 능력 파일의 `conditional_put_if_none_match_star` 를 함께 준다. 능력 파일을 읽는 곳이 `io/object_storage.load_settings` 하나라, 개선 모듈은
+  `io.object_storage` 를 들이지 않고 이것만 부른다. S3 를 부르지 않는다. 시험 `tests/test_bucket_place.py`.
+- `src/capa_simulation/io/improve_store.py` — 저장 바닥 한 곳: 키 함수(정수 · 무작위 16진만 — JSON 안의 글은 키가 되지 못하고 LIST 는 부르지 않는다) · 꼴 검사(쓸 때와
+  읽을 때 같음) · 카드 판 넣기만 쓰기 · 요약 · 카드 잠금 · 번호 잡기 · 사진 칸 · 숨김 · 되살림 · 영구 지우기(미리 보기와 같은 키 함수 `purge_keys`) · 분류 판과 씨앗 첫 판 ·
+  다시 짓기 · 탐침 · 물러남. 끄개 `switch` · 「배포 확인」 낱말 `status_word` · 메모리 값(`memory_card_count` · `probe_result` — S3 0)도 여기다. 주인 · 등급 · 날짜
+  견줌 · 감사 · 알림은 하지 않고 값과 예외만 돌려준다. 시험 `tests/test_improve_store.py`(메모리 저장소) · `tests/test_improve_store_s3.py`(가짜 S3 — 412 · 조건 머리를 무시하는
+  저장소 · 답 끊김 · 코드 없는 404 · 영구 지우기의 DELETE 가 모두 그 번호 아래 · 객체마다 상한 · 마감).
+- `src/capa_simulation/io/improve_jpeg.py` — 사진 서버 검사(표준 라이브러리만): JPEG 머리 · 구획 구조 · 바이트 · 긴 변을 보고 HEIC · DRM 꼴 · 깨진 것을 거절하며, 메타 마커
+  APP1 ~ APP15 · COM 을 걷는다(위치 정보가 저장소에 남지 않는다). 시험 `tests/test_improve_jpeg.py`.
+- `src/capa_simulation/io/improve_cleanup.py` — 하루 정리: 숨긴 카드 · 뺀 사진의 나이를 저장소 시계(판 HEAD 의 `Last-Modified` · `Date`)로 재어 `AGE_DAYS`(31) 이상이면
+  센다 · 지운다. 판단은 카드 판에서만 하고 회차 예산(`ROUND_HEAD_BUDGET` · `ROUND_DELETE_LIMIT`) 안에서 멈춘 번호부터 잇는다. `DELETE_ENABLED` 가 거짓인 동안은 셈만이다
+  (DELETE 0 · 카드 판 쓰기 0 — 낡은 요약 줄 고침만 쓴다). 마지막 셈 `last_tally` 는 Admin 「개선 정리」 줄이다. 시험 `tests/test_improve_cleanup.py` ·
+  `tests/test_improve_worker.py`(일꾼 갈래).
+- `src/capa_simulation/services/improve_range.py` — 범위 · 그날 상태 · 날짜 검사의 한 곳(`default_range` · `state_on` · `period` · `in_range` · `check_dates` …). 전 · 후 날짜를
+  견주는 곳은 이 모듈 밖에 두지 않는다(`tests/test_improve_dates_net.py` 가 AST 로 붙든다). 시험 `tests/test_improve_range.py`.
+- `src/capa_simulation/services/improve_around.py` — 그때 이름(점을 품은 영역 · 베이 · 가까운 Main 설비 · 가장 가까운 기둥)과 「도면 밖」 판정(캔버스 줄임 · 층 꺼짐). 시험
+  `tests/test_improve_around.py`.
+- `src/capa_simulation/services/improve_tally.py` — 범위에 든 카드의 수(개선 · 층별 · 분류별 · 칸 · 구역). 시험 `tests/test_improve_tally.py`.
+- `src/capa_simulation/services/improve_xlsx.py` — 카드 목록 · 개선 보고 엑셀(사진 없이 글만 — `io/xlsx_small` 위). 수식 꼴 글은 글자 칸으로만, 칸 글은 32,767자 안. 시험
+  `tests/test_improve_xlsx.py`.
+- `src/capa_simulation/services/improve_report.py` — 개선 보고 덩이(수 · 카드 줄 · 층 작은 그림 재료 · 메일 글)의 순수 셈. 보고 화면은 아직 없다. 시험 `tests/test_improve_report.py`.
+- `src/capa_simulation/api/improve_gate.py` — 두 창구 모듈이 함께 쓰는 판정 차례(`write_refusal` · `read_refusal` · `closed` · `hidden`) · 단추 판정 `can` · S3 칸 · 본문 흘려
+  읽기 · 봉투 · 거절 글과 알림 글(화면은 글을 짓지 않는다). 시험 `tests/test_improve_gate.py`.
+- `src/capa_simulation/api/improve_plan.py` — 개선 카드가 읽는 공식 도면(층 캔버스 · 켬/끔 · 그날 영역 · 베이 · Main 설비 · 기둥). 요청의 설비 시나리오 쌍을 보지 않는다
+  (`api/space_editor.open_context(official=True)`). 시험 `tests/test_improve_plan.py`.
+- `src/capa_simulation/api/improve_view.py` — 쓰기 · 읽기 창구 `ROUTES`(카드 · 고치기 · 숨김 · 되살림 · 영구 지우기와 그 미리 보기 · 사진 올리기 · 빼기 · 되살림 · 사진 받기 ·
+  분류 목록 · 그때 이름 미리 보기). 시험 `tests/test_improve_routes.py`(새 서버 + 가짜 S3) · 등급 그물 다섯째 갈래 `tests/test_grade_ui_react.py`.
+- `src/capa_simulation/api/improve_views.py` — 보기 `ROUTES`(개선 지도 FAB · 층, 카드 목록, 3D 핀, 개선 보고, 엑셀 둘). 3D 핀 · 보고 창구는 아직 화면이 부르지 않는다. 시험
+  `tests/test_improve_views.py`.
+- `config/improve_categories_seed.json` — 분류 처음 목록 씨앗(`{format, items:[{name, letter?}]}`). 분류 판이 하나도 없을 때 첫 분류 읽기에서 한 번 조건부로 첫 판이 되고,
+  판이 있으면 읽지도 덮지도 않는다. 사외 저장소에 커밋되므로 사내 식별값(설비 · 공정 · 제품 이름)은 넣지 않는다.
+- `src/capa_simulation/components/space_layout_editor_assets/improve_pins.js` — 도면 섬의 개선 순수 셈(배율에 따른 핀 뭉치기 · 묶음을 누르면 갈 배율 · 받은 수로 진하기 단계 ·
+  가장자리 자리 · 맞춤). 수는 세지 않는다(서버 몫). `_EDITOR_JS` 에서 `print_fit.js` 뒤 · `editor.js` 앞에 잇는다. 시험 `tests/test_improve_pins_js.py` ·
+  `tests/test_space_improve_hooks_js.py`(섬 갈고리).
+
+함께 쓰는 모듈에 생긴 몫:
+
+- `io/s3_small.py` — `put_object(..., if_none_match=True)` 가 `If-None-Match: *` 를 싣고(서명에 듦) 412 · 409 `ConditionalRequestConflict` 를 `KIND_PRECONDITION` 으로 가른다.
+  기본은 싣지 않아 다른 쓰는 곳은 그대로다. 개선은 객체마다 상한 · 마감(`improve_store.deadline_for` — 요청 마감 + 크기 ÷ 0.3 MiB/s)을 넘기고 `delete_object` 에도 마감을
+  넘긴다. 시험 `tests/test_s3_small_conditional.py`.
+- `io/village_saves.py` — `place()` 는 `io/bucket_place` 의 판정을 옛 꼴(낱말 · 닿을 곳)로 내보낸다(동작 그대로).
+- `object_sync_worker.py` — 고리 맨 끝 갈래 `_run_improve`(시작 15분 뒤 · 하루마다). 자리가 ready 이고 끄개가 켬일 때만 저장소를 부르고, 카드 사이마다 올리기에 자리를
+  내준다(`_should_yield`). 실패는 로그 한 줄과 Admin 「개선 정리」 줄뿐이고 DB 실패 수 · `SY-02` 를 건드리지 않는다. 감사 `sys_improve_cleanup`. 새 스레드는 없다.
+- `navigation.py` — 새 화면 전용 상자 `ReactGroupSpec` · `REACT_GROUPS`(「생산 지원」 — `after="production_progress"`) · `REACT_SPECS`(`ALL_SPECS` 밖이라 `st.navigation` 에
+  들지 않고, path 는 `frontend/src/screens/<id>`). `PageSpec.has_page_conditions`(공통 줄 없이 화면 칸 조건 구역을 세움), 「구현 중」 한 곳 `IMPROVE_UNFINISHED`(화면 선언
+  `in_progress` 와 창구 판정이 함께 읽는다 — 모두에게 열 때 이 줄을 지운다), 목록 → 지도 주소 인자 상수 다섯(`IMPROVE_FLOOR_PARAM` · `IMPROVE_CARD_PARAM` ·
+  `IMPROVE_FROM_PARAM` · `IMPROVE_TO_PARAM` · `IMPROVE_CATS_PARAM` — `screen_links.LINK_PARAMS` 가 가리킨다).
+- `scripts/export_shell_manifest.py` · `api/shell_manifest.py` — 생성물 `screens` 에 `REACT_SPECS` 를, 새 칸 `react_groups`(판정 이름 `gate` `improve`)에 상자를 싣는다. 서버가
+  요청마다 판정(`gate_open` — 끄개 off, 또는 운영 서버에서 자리 off 면 닫음) · 구현 중 화면 빼기 · 자리(`after` — 이 요청에 보이는 상자로 풂)를 하고, 그 화면 Guide 는 요청 때
+  `guides/<화면 id>.md` 가 있는지 본다. `groups` · `menu_items` 와 지금 앱 메뉴 대등 시험은 그대로다.
+- `api/app.py`(경로 표에 두 `ROUTES`) · `api/space_editor.py`(`open_context` 의 `official` — 기본값이면 지금 그대로) · `auth/grades.py`(`ACTIONS` 세 줄) ·
+  `audit/events.py`(사건 다섯) · `alerts.py`(`IM-01` ~ `IM-11` — `IM-11` 만 상태 알림 「개선 카드 저장소 없음」) · `deploy_check.py`(칸 `개선` — `CELL_KEYS` 맨 끝) ·
+  `api/start_check_view.py`(`improve_lines` — 「서버 시작 점검」 개선 줄 둘).
+- `components/space_layout_editor_assets/editor.js` · `editor.html` · `editor.css` — 갈고리는 모두 섬 data 에 `improve` 칸이 있을 때만 선다(`IMPROVE`, 클래스 머리 `sle-imp` — `sle-pin`
+  은 기준일 고정 뜻). 지금 앱 · Space 현황은 그 칸이 없어 그대로다(`tests/test_web_space_editor.py` 손대지 않고 통과).
+
+프런트:
+
+- `frontend/src/improve/` — 두 화면이 함께 쓰는 바닥. `types.ts` 답 꼴, `api.ts` 창구 부르기(사진 받기는 동시 `PHOTO_PARALLEL` · 503 한 번 다시 · 올리기는
+  octet-stream + `X-Capa-Split`), `query.ts` 질의 낱말 · 기본 범위 · 날짜 칸 끝, `link.ts` 목록 → 지도 주소(지도가 읽은 뒤 주소에서 걷는다), `Conditions.tsx` 사이드바 「분류」 ·
+  「상태」 칸, `storeState.ts` 저장 상태 → 「데이터 Error」 표지 · 쓰기 잠김 까닭(두 화면이 같은 셈), `CardWindow.tsx` 카드 창 한 부품(보기 · 넣기 · 고치기 · 단추는 서버
+  `card.can` 만 — 그릇은 부르는 쪽) · `photos.tsx` 사진 칸 · `cardText.ts` 글 · 날짜 판정 · `cardWindow.css`, `photoPrep.ts` 사진 준비(머리로 꼴을 가려 HEIC 거절 → 화면용 ·
+  미리보기 두 벌 JPEG 을 한 본문으로 — 원본과 위치 정보는 서버에 오지 않는다). 서버 값을 글로 옮긴 상수 셋은 `tests/test_improve_front_constants.py` 가 맞댄다.
+- `frontend/src/screens/improve_map/` — 개선 지도. `index.tsx` 화면 몸, `mapState.ts` 화면 값 · 섬 data 개선 칸 · 섬 사건 · 기간 따라감 판정(순수), `api.ts` 보기 묶기(층 ·
+  FAB → 장면), `texts.ts` 글.
+- `frontend/src/screens/improve_cards/` — 카드 목록. `index.tsx` 화면 몸, `table.ts` 표 짓기 · `filter.ts` 조건 값 · `categories.ts` 분류 목록 창 초안(순수), `thumbs.ts` 대표
+  미리보기 받기, `CardsConditions.tsx` 사이드바 조건, `CategoriesWindow.tsx` 관리자 「분류 목록」 창, `notify.ts` 알림 길, `texts.ts` 글.
+- 화면이 아직 없는 순수 몫 — `screens/improve_report/paginate.ts`(보고 쪽 나눔 — 쪽 아래 1cm 는 `print_fit.js` A4 `stamp` 와 같은 값을 시험이 맞댐) · `space3d/pins.ts`(3D 핀
+  자리 · 높이 `dims.ts` `PIN_M` · 가림 · 고르기 · 걷기 조준 — 장면 자리는 `scene.ts` `scenePoint`).
+- 셸 · 공통 부품에 생긴 몫 — `shell/Sidebar.tsx`(새 화면 상자 — 「현황 요약」 줄 없이 선언 자리 뒤, 공통 줄이 0 인 화면의 화면 칸 조건 구역, 이름 줄 + 값 칸 한 줄 부품
+  `PageConditionRow`) · `shell/AppShell.tsx`(`showConditions` 가 `has_page_conditions` 를 봄) · `api/types.ts`(`ReactGroup` · `react_groups` · `has_page_conditions`) ·
+  `ui/stlike/DateRangeField.tsx`(덧칩 `chips` — 범위를 든 칩, 주지 않으면 그대로) · `ui/DataTable.tsx`(그림 칸 `cellPicture` — 주지 않으면 그대로) ·
+  `screens/pending/index.tsx`(멈춤 그림 `UnfinishedStop` 내보냄) · `ui/clipboard.ts`(클립보드 쓰기 한 곳 — Alarm 기록 상자 · 멈춤 판 · Admin 이 옮겨 씀) ·
+  `grid/core/keys.ts`(Esc 가 「카드 넣기」 를 풂). 시험 `shell/reactGroups.test.tsx` · `ui/stlike/dateChips.test.tsx` · `ui/tablePicture.test.tsx` · `ui/clipboard.test.ts`.
+- Guide — `guides/improve_map.md` · `guides/improve_cards.md`(선 기능의 절만).
+
+계약:
+
+- **이름** — 상자 「생산 지원」(slug `production_support`), 화면 id `improve_map` 「개선 지도」 · `improve_cards` 「카드 목록」. 창구는 앞머리 `/api/v1` 아래 `/improve/…` ·
+  `/views/improve_map/…` · `/views/improve_cards` 이고 경로에 하이픈이 없다.
+- **저장 자리** — 운영 버킷 `improve/` 아래 요약 `index.json` · 분류 판 `categories/r<6자리>.json` · 카드 판 `cards/<번호>/r<6자리>.json`(정본) · 영구 지움 표지
+  `cards/<번호>/purged.json` · 사진 `photos/<번호>/p<6자리>.v.jpg`(화면용) · `.t.jpg`(미리보기) · 탐침 `_probe/<무작위>`(쓰고 곧바로 지움). 지울 키는 키 함수가 정수로만
+  짓고 `cards/<번호>/` · `photos/<번호>/` 밖이면 거절한다. 세대 · 하루 한 번 세대 정리 · 되돌리기 · 사본은 이 접두를 나열 · 복사 · 지우지 않는다(정리 접두를 고치지 않음 —
+  `tests/test_improve_prefix.py`). 앱 키에 이 접두의 읽기 · 쓰기 · 목록 보기 · 지우기가 든다 — 목록 보기는 없는 키에 404 를 받기 위해서다(`docs/objectstore_setup.md`).
+- **판 · 겹침** — 한 쓰기가 카드 판 하나(넣기만 — 덮어쓰지 않음)다. 새 객체는 능력 참 + 탐침 「지킴」 이면 `If-None-Match: *` 만, 탐침 전이거나 「무시」 면 HEAD 로 없음을 본 뒤
+  그 머리를, 능력 거짓이면 HEAD 뒤 그냥 PUT 한다. 412 는 409 `conflict` 다. 프로세스 안은 카드 잠금이다. 요약은 파생물이고 쓸 때마다 `ver` 를 하나 올린다(엑셀 질의 `v`).
+  요약 · 첫 판은 HEAD 로 있음을 본다(코드 없는 404 를 주는 저장소에서도 첫 판이 섬). 못 읽음 · 403 은 없음이 아니다 — 빈 요약을 쓰지 않고 「데이터 Error」 + 쓰기 잠금이다.
+  모르는 칸은 다시 쓸 때 그대로 나르고, 새 format 카드는 보기만이다.
+- **탐침** — 자리가 ready 일 때 첫 개선 쓰기 직전에 한 번(프로세스마다, 결과는 메모리 — 기동 길과 진단 펼침은 S3 0). 낱말 `조건쓰기 지킴|무시 · 없는키 404|403 · 지우기
+  됨|거절`(못 잰 칸 `모름`), 아직이면 `탐침 안잼`.
+- **끄개** — `CAPA_IMPROVE`(부를 때마다 읽음 · 대소문자 · 앞뒤 공백 무시). 칸이 없거나 아래 둘 밖이면 켬, `read` 는 보기만(쓰기 403 `improve_read_only` · 정리 멈춤),
+  `off` 는 상자 · 창구(404 `improve_off`) · 정리를 통째로 끈다. 저장소는 손대지 않는다.
+- **자리** — 쓰기는 자리 `ready` + 검증된 신원일 때만이다. 운영 서버에서 `off` 면 상자를 세우지 않고, 운영이 아닌 서버(개발 · 사본)는 잠긴 빈 지도로 선다. `unset` 은 쓰기 503
+  `improve_unset`, 화면은 「데이터 Error」 + 쓰기 잠김이다. 보기(`/views/…` · 핀)는 `off` · `unset` 이어도 200 에 `store.state` 를 싣고 S3 를 부르지 않는다.
+- **「구현 중」** — `navigation.IMPROVE_UNFINISHED` 하나. 참인 동안 운영 서버에서 개발자 밖에는 상자가 없고 창구는 403 `unfinished_hidden` 이다.
+- **판정 차례(쓰기)** — 끄개 off → 끄개 read → 신원(401) → 등급(403 `grade`) → 「구현 중」 → 자리 → (번호 경로) 메모리 요약으로 이른 주인 대조(S3 0) → 본문 → 칸 →
+  `write_gate.BOOK.run`(같은 `Idempotency-Key` 는 첫 답 — 카드 · 판이 하나만 선다). 등급을 「구현 중」 · 자리 앞에 두어 S3 없는 등급 그물이 관리자 몫 벽을 잰다. JSON 본문
+  (16 KiB)은 쓰기 칸을 쥐기 전에 다 읽고, 사진 본문(화면용 2 MiB + 미리보기 256 KiB)은 올리기 칸 안에서 `Content-Length` 부터 본다. 정본 대조(없음 · 숨김 · 주인)는 칸 안에서
+  카드를 다시 읽어 한다.
+- **칸** — 이벤트 루프 위 세마포어: 읽기 2 · 쓰기 1 · 사진 받기 2(스레드 풀 가운데 5칸까지) + 사진 올리기 처리 2(본문 받기 · JPEG 검사 — S3 밖). 마감(읽기 · 사진 받기 9초 ·
+  쓰기 · 올리기 4초) 안에서 기다리고 지나면 503 `busy`(`Retry-After: 2`)다. 저장소가 안 되면 5 · 10 · 20 · 40 · 60초 물러나고 그동안 503 `store_down` 이다.
+- **등급 · 사람** — 열람 `improve.write`(제 카드 쓰기 · 고치기 · 숨김 · 사진), 관리자 `improve.manage`(남의 카드 · 되살림 · 뺀 사진 되살림 · 영구 지우기 · 숨긴 카드 보기) ·
+  `improve.categories`(분류 목록). 「본인」 은 등급이 아니라 주인 열쇠 대조다(정규화한 loginid 에서 셈한 32자 — 파일에 loginid 는 없다). 쓴 사람 이름은 IdP 이름(없으면
+  loginid)이고 카드 판 · 요약에 든다. 숨긴 카드는 관리자 밖에는 404 `gone` 이고, 관리자도 되살린 뒤 고친다(`card_hidden`).
+- **사진** — 브라우저가 줄인 두 벌(화면용 긴 변 1600 · 2 MiB, 미리보기 400 · 256 KiB)을 한 본문으로 잇고 `X-Capa-Split` 에 화면용 바이트 수를 싣는다. 원본 상한(15MB ·
+  5천만 화소)은 브라우저만 본다(답 `limits`). JPG · PNG 만 받고 HEIC 는 `IM-01` 거절이다. 쪽마다 3장이고 첫 장이 대표다. 사진 칸 키는 한 번 쓰면 덮지 않는다. 빼기는 새 판에서
+  빠지고 객체는 남는다(`removed` — 관리자 되살림, 31일 뒤 정리 몫). 받기는 `Cache-Control: private, max-age=86400` · `nosniff` · `Content-Security-Policy: sandbox; default-src 'none'` 이고 고아
+  칸 · 뺀 사진 · 숨긴 카드의 사진은 관리자 밖에 404 다.
+- **분류** — 판마다 새 객체 · 40줄 · 이름 20자 · 핀 글자 1자, 지우기 대신 숨김이다. 색은 저장하지 않고 id 로 짓는다(`MARK_COLOR_KEYS` 차례). 숨기지 않은 줄끼리 글자가
+  겹치면 거부한다. 분류가 없으면 카드는 「분류 없음」 이다.
+- **범위** — 카드가 범위에 드는 것은 진행 기간(전 날짜 ~ 완료면 후 날짜, 아니면 보는 날)이 범위와 하루라도 겹칠 때다. 완료 = 후 사진 1장 이상 그리고 후 날짜 ≤ 보는 날. 기본
+  범위는 (보는 날 − 30일, 보는 날) 양 끝 포함이다. 전 날짜 ≤ 서버 업무 오늘 · 후 날짜 ≥ 전 날짜이고 후 날짜는 후 사진이 있을 때만 선다(첫 후 사진에 비어 있으면 그날로
+  채움). 판정은 `services/improve_range` 만 하고 화면은 답의 `state` · 수만 그린다.
+- **감사** — 쓰기 창구마다 성공 · 실패 한 줄(`data_improve_card` · `data_improve_photo` · `data_improve_purge` · `data_improve_categories` — 한 일 · 결과 · 바이트 · 객체 수)이고
+  하루 정리는 `sys_improve_cleanup` 이다. 제목 · 글 · 분류 이름 · 쓴 사람 이름은 싣지 않고 보기는 남기지 않는다. 등급 거절은 `grades.require` 가 따로 남긴다.
+- **진단 값(모두 메모리 — S3 0)** — 「배포 확인」 칸 `개선 <ready|읽기만|off|unset|꺼짐>` 이고 `ready` · `읽기만` 이면 `, 카드 <n|모름>`(이 서버가 요약을 아직 읽지 않았으면
+  `모름`)이 붙는다. Admin 「서버 시작 점검」 은 `개선 · <낱말>[ · 카드 n] · <탐침 낱말|탐침 안잼>` 과 `개선 정리 · <셈만|지움> · 지울(지운) 카드 n · 지울(지운) 사진 n · 건너뜀
+  n · 마지막 MM-DD HH:MM`(돌기 전 `안 돎`, 멈춤 `못 돎 <까닭>`) 두 줄이다.
+- **화면** — 개선 지도는 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 — Space 와 같은 섬, 오른쪽 카드 창)이다. 섬 data 는 Space 보기 그대로이되 레이아웃 인쇄(`print`) · 호기 정보 창
+  (`sheet`)을 걷고 핀 덩이는 따로 `improve` 칸이다. 섬 첫 줄 「카드 넣기」 → 한 번 누름이 자리(점선 핀이 저장 · 취소까지 남음)이고 Esc · 단추를 다시 누르면 풀린다. 조건은 사이드바
+  (기간 · 분류 · 상태 — 기간은 기준일을 따라가다 사람이 고르면 멈춘다). 목록에서 넘어온 주소 인자(층 · 카드 · 범위 · 분류)를 읽고 걷는다. 카드 목록은 작업 줄(「엑셀」 · 관리자
+  「분류 목록」) → 읽기 표이고 표 막대 CSV 는 없다. 줄을 누르면 개선 지도의 그 층 · 그 카드로 간다(숨긴 · 도면 밖 카드도). 숨긴 카드는 관리자 「숨긴 카드」 조건에서만 보인다.
+- **아직 없는 것** — 칸 · 구역 수(답의 `cells` · `zones` 는 null) · FAB 층마다 수 · 도면 밖 가장자리 표지 · 3D 핀 · 개선 보고 화면 · 레이아웃 인쇄 핀 겹. 하루 정리는 셈만이다.
