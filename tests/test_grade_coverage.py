@@ -3,13 +3,15 @@
 """접속 등급의 가로지르는 그물(2026-11-17 두 차례 답 — 정한 것 「등급 넷마다 단추가 있나 없나」 ·
 규칙집 UI-INP-07 예외).
 
-갈래(core · calc · equip · modules)마다 `tests/test_grade_ui_<갈래>.py` 가 자기 화면을 등급 넷으로
-그려 단추 유무를 보고, 모듈 수준 `COVERED_ACTIONS` 와 받는 자리 그물
-(`grade_support.assert_refusals_caught`)에 넘기는 뿌리 파일을 둔다. 이 파일은 그 넷을 **글로
-읽어**(import 하지 않음 — 무거운 화면 시험을 끌어오지 않게) 셋을 본다.
+갈래(core · calc · equip · modules · react)마다 `tests/test_grade_ui_<갈래>.py` 가 자기 화면을 등급
+넷으로 그려 단추 유무를 보고, 모듈 수준 `COVERED_ACTIONS` 와 받는 자리 그물
+(`grade_support.assert_refusals_caught`)에 넘기는 뿌리 파일을 둔다. React 갈래(개선 카드 — 새 서버
+창구만 있음)는 Streamlit 뿌리 파일이 없어 그물에 빈 목록을 넘기고, 벽은 등급 넷으로 부르는 실제
+경로 시험이 잰다. 이 파일은 그 다섯을 **글로 읽어**(import 하지 않음 — 무거운 화면 시험을 끌어오지
+않게) 셋을 본다.
 
-- 네 파일이 모두 있다 — 빠지면 건너뛰지 않고 실패다(한 갈래가 빠지면 그 갈래 화면이 그물 밖).
-- `grades.ACTIONS` 의 동작이 모두(`admin.area` 포함) 네 파일의 `COVERED_ACTIONS` 합집합에 있다.
+- 다섯 파일이 모두 있다 — 빠지면 건너뛰지 않고 실패다(한 갈래가 빠지면 그 갈래 화면이 그물 밖).
+- `grades.ACTIONS` 의 동작이 모두(`admin.area` 포함) 다섯 파일의 `COVERED_ACTIONS` 합집합에 있다.
 - 쓰기 장부(`tests/test_write_entry_points.py` LEDGER)의 바깥 함수마다 뿌리(위젯 콜백 ·
   `st.dialog` · `st.fragment` — 이름 부름 길로 파일을 넘어 찾음, 없으면 「본문」 — `run_core_page`
   가 받음)가 하나 이상이고, 본문이 아닌 뿌리의 파일은 모두 어느 갈래 파일의
@@ -18,7 +20,7 @@
 
 갈래를 합치기 전(한 갈래 가지 홀로)에는 다른 갈래 파일 · 벽이 없어 실패한다 — 합친 머리의 그물이다.
 
-**네 갈래 시험이 보지 못하는 것**(새 줄을 더할 때 짝을 단다):
+**갈래 시험이 보지 못하는 것**(새 줄을 더할 때 짝을 단다):
 
 - 운영 진입(`capa_server.py`)을 돌리지 않는다 — AppTest 는 `app.py` 쪽 화면만 그린다.
   진입의 런타임 전 길은 `tests/test_server_pre_runtime_imports.py` 가 진입 파일을 그대로
