@@ -2,9 +2,10 @@
 
 """개선 카드 창구(R1 ~ R14 — 앞머리 `/api/v1`).
 
-**차례.** 쓰기는 `improve_gate.write_refusal` → (번호 경로) 메모리 요약으로 이른 주인 대조 → 칸 →
-본문 흘려 읽기 → `write_gate.BOOK.run`(스레드 풀) 이다. `work` 가 카드를 다시 읽어 없음 · 숨김 ·
-주인을 정본으로 대 본다. 읽기는 `improve_gate.read_refusal` → 칸이다. S3 는 칸 안에서만 부른다.
+**차례.** 쓰기는 `improve_gate.write_refusal` → (번호 경로) 메모리 요약으로 이른 주인 대조 → 본문
+흘려 읽기 → 칸 → `write_gate.BOOK.run`(스레드 풀) 이다. 사진은 올리기 칸 안에서 본문을 읽고 검사한
+뒤 쓰기 칸을 쥔다. `work` 가 카드를 다시 읽어 없음 · 숨김 · 주인을 정본으로 대 본다. 읽기는
+`improve_gate.read_refusal` → 칸이다. S3 는 칸 안에서만 부른다.
 
 **숨긴 카드.** 관리자가 아니면 카드 · 고치기 · 숨김 · 사진 경로가 모두 404 `gone` 이다(주인에게도).
 관리자는 고치기 · 사진에서 200 `card_hidden` 을 받고, 되살린 뒤 고친다.
@@ -390,7 +391,9 @@ def _unknown_writer() -> JSONResponse | None:
 async def _gated(
     request: Request, make: Callable[[], Build], *, no: int | None = None, body: bool = True
 ) -> JSONResponse:
-    """판정 뒤 — 이른 주인 대조 → 쓰기 칸 → 본문 흘려 읽기 → 열쇠 장부(스레드 풀)."""
+    """판정 뒤 — 이른 주인 대조 → 본문 흘려 읽기 → 쓰기 칸 → 열쇠 장부(스레드 풀). 본문은 칸
+    밖에서 다 읽는다 — 느리게 흘리는 손님이 쓰기 칸(S3 몫)을 쥐고 다른 쓰기를 `busy` 로 막지
+    않게."""
     unknown = _unknown_writer()
     if unknown is not None:
         return unknown
@@ -400,9 +403,10 @@ async def _gated(
             return early
     build = make()
     try:
+        payload = await improve_gate.read_json(request) if body else {}
+        work = build(payload)
         async with improve_gate.held(improve_gate.gates().write, improve_gate.WRITE_WAIT):
-            payload = await improve_gate.read_json(request) if body else {}
-            return await _booked(request, build(payload))
+            return await _booked(request, work)
     except (improve_gate.Busy, improve_gate.BodyRefused) as error:
         return improve_gate.refusal_for(error)
 

@@ -525,9 +525,7 @@ def test_a_body_over_the_cap_is_413(world: Server) -> None:
     assert world.improve_requests() == []
 
 
-def test_a_full_gate_answers_503_without_reading_the_body(
-    world: Server, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_full_gate_answers_503(world: Server, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(improve_gate, "WRITE_WAIT", 0.05)
     entered = threading.Event()
     release = threading.Event()
@@ -540,8 +538,6 @@ def test_a_full_gate_answers_503_without_reading_the_body(
 
     monkeypatch.setattr(improve_plan, "floor_plan", slow_plan)
     body = json.dumps(card_body(world.floor)).encode()
-    # 둘째는 상한을 넘는 본문 — 읽었다면 413 이다.
-    big = b" " * (improve_gate.BODY_MAX_BYTES + 10)
 
     async def scene() -> tuple[AsgiResponse, AsgiResponse]:
         first = asyncio.ensure_future(
@@ -550,7 +546,7 @@ def test_a_full_gate_answers_503_without_reading_the_body(
         while not entered.is_set():
             await asyncio.sleep(0.01)
         second = await _http(
-            world.app, "POST", f"{API}/improve/cards", world.headers(EDITOR), [big]
+            world.app, "POST", f"{API}/improve/cards", world.headers(EDITOR), [body]
         )
         release.set()
         return await first, second
@@ -559,6 +555,83 @@ def test_a_full_gate_answers_503_without_reading_the_body(
     assert first.status == 200, first.text
     assert refused(second) == (503, improve_gate.BUSY)
     assert header(second, "retry-after") == str(improve_gate.BUSY_RETRY_SECONDS)
+
+
+async def _held_body(
+    app: Any, target: str, headers: dict[str, str], parts: tuple[bytes, bytes], go: asyncio.Event
+) -> AsgiResponse:
+    """본문 앞 조각을 보낸 뒤 `go` 까지 뒤 조각을 늦추는 요청 하나(느리게 흘리는 손님)."""
+    from asgi_driver import _scope_headers, _split_target
+
+    raw_path, query = _split_target(target)
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": raw_path,
+        "raw_path": raw_path.encode("ascii"),
+        "query_string": query.encode("ascii"),
+        "root_path": "",
+        "headers": _scope_headers(headers),
+        "client": ("127.0.0.1", 50001),
+        "server": ("127.0.0.1", 8581),
+    }
+    pending = [
+        {"type": "http.request", "body": parts[0], "more_body": True},
+        {"type": "http.request", "body": parts[1], "more_body": False},
+    ]
+
+    async def receive() -> dict[str, Any]:
+        if len(pending) == 1:
+            await go.wait()
+        return pending.pop(0) if pending else {"type": "http.disconnect"}
+
+    sent: list[dict[str, Any]] = []
+
+    async def send(message: dict[str, Any]) -> None:
+        sent.append(message)
+
+    await asyncio.wait_for(app(scope, receive, send), timeout=30)
+    start = next(message for message in sent if message["type"] == "http.response.start")
+    answer = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    pairs = tuple(
+        (bytes(key).decode("latin-1").lower(), bytes(value).decode("latin-1"))
+        for key, value in start.get("headers", [])
+    )
+    return AsgiResponse(status=int(start["status"]), headers=pairs, body=answer)
+
+
+def test_a_slowly_streamed_body_does_not_hold_the_write_gate(
+    world: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """본문을 느리게 흘리는 요청이 있어도 다른 쓰기는 칸을 얻는다 — 본문은 칸 밖에서 다 읽는다."""
+    monkeypatch.setattr(improve_gate, "WRITE_WAIT", 0.05)
+    body = json.dumps(card_body(world.floor)).encode()
+
+    async def scene() -> tuple[AsgiResponse, AsgiResponse]:
+        go = asyncio.Event()
+        slow = asyncio.ensure_future(
+            _held_body(
+                world.app,
+                f"{API}/improve/cards",
+                world.headers(VIEWER),
+                (body[:10], body[10:]),
+                go,
+            )
+        )
+        await asyncio.sleep(0.05)
+        other = await _http(
+            world.app, "POST", f"{API}/improve/cards", world.headers(EDITOR), [body]
+        )
+        go.set()
+        return await slow, other
+
+    slow, other = asyncio.run(scene())
+    assert other.status == 200, other.text
+    assert slow.status == 200, slow.text
+    assert {data(slow)["card"]["no"], data(other)["card"]["no"]} == {1, 2}
 
 
 def test_a_slow_store_holds_at_most_five_slots(world: Server) -> None:
