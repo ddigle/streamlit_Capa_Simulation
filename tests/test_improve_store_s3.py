@@ -387,7 +387,9 @@ def _put(drive: S.S3Drive, key: str, body: bytes, limit: int) -> str:
 def test_the_first_write_before_a_probe_heads_first(mock_s3: Mock, tmp_path: Path) -> None:
     _, target = mock_s3
     seed = tmp_path / "seed.json"
-    seed.write_text(json.dumps({"format": 1, "items": [{"name": "분류 1", "letter": "1"}]}))
+    seed.write_text(
+        json.dumps({"format": 1, "items": [{"name": "분류 1", "letter": "1"}]}), encoding="utf-8"
+    )
     spy = Spy(S.S3Drive(target))
     store = S.ImproveStore(spy, conditional_put=True, seed_path=seed)
     book = store.read_categories()

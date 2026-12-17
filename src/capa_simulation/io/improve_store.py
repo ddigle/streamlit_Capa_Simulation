@@ -247,7 +247,7 @@ def _is_number(value: object) -> TypeGuard[int]:
 
 def _number(value: object, what: str) -> int:
     if not _is_number(value):
-        raise ValueError(f"{what} 는 1 ~ {NUMBER_MAX} 정수다")
+        raise ValueError(f"{what}: 1 ~ {NUMBER_MAX} 정수여야 한다")
     return value
 
 
