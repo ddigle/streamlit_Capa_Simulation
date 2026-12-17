@@ -8,7 +8,8 @@
   그릇이 놓인다 — 그릇 안쪽은 동물 뒤(sy − 0.2), 앞면은 동물 앞(sy + 0.2). 2.5초 동안 먹는 장
   둘을 번갈아 밥이 가득 → 반 → 빔, 그 뒤 그릇이 사라지고 하트 · 이름. 새 타이머는 없다.
   그릇은 주인 다리 · 신(발 점에서 양옆 6점)에 걸리지 않는다 — 주인 반대쪽이 막히고 주인 쪽이
-  주인 발치면 그릇 없이 곧바로 하트 · 이름이다.
+  주인 발치면 그릇 없이 곧바로 하트 · 이름이다. 곧바로 아래 · 위에 쉰 새끼(그릇 13점 옆)는
+  다리와 겹치지 않아 그릇이 그대로 선다.
 - **걸으면**: 주인이 걷기 시작하면 그 자리에서 끝나고 따라온다. 밥은 준 것으로 남는다.
 - **이웃 화면**: `pa` 의 `k: 1` 이면 그 사람의 동물이 같은 모습으로 먹는다. 처음 본 사람의
   지난 밥 · 막은 사람의 밥 · 남의 주인 열쇠가 붙은 밥(`k: 1` + `o`) · 모르는 동작은 없고,
@@ -133,6 +134,22 @@ _MINE = r"""
     g.stand(...wall); S.me.dir = 3; Dr.snapCamera(); run(240);
     P.feedNow(); out.blocked = { me: meAt(), eat: watch('me', R.encPet(S.save.pet), 300, '콩이'),
       m: S.save.pet.a[0].m === today };
+  }
+  // 곧바로 아래 · 위에 쉰 새끼(그릇 13점 옆) — 오른쪽이 막혀 왼쪽을 본 주인의 동물은 발 아래 9 ·
+  // 위 10 에 쉰다. 그릇 위 끝이 주인 발 줄이거나 주인이 그릇 앞이라 다리에 안 걸려 그대로 선다
+  for (const [name, dy] of [['under', 9], ['over', -10]]) {
+    let spot = null;
+    for (let ty = 2; ty < 34 && !spot; ty++) for (let tx = 2; tx < 38 && !spot; tx++) {
+      const me = at(tx, ty); if (!free(me.x, me.y)) continue;
+      const [x, y] = R.restSpot({ ...me, d: 2, stand: null }, free);
+      if (x === me.x && y === me.y + dy && free(x + 13, y + 1)) spot = [tx, ty];
+    }
+    out[name] = null;
+    if (spot) {
+      plant({ k: 0, out: 1, hi: 1, a: [one(), null] });
+      g.stand(...spot); S.me.dir = 2; Dr.snapCamera(); run(240);
+      P.feedNow(); out[name] = { me: meAt(), eat: watch('me', R.encPet(S.save.pet), 300, '콩이') };
+    }
   }
   return out;
 """
@@ -354,6 +371,18 @@ def test_a_bowl_never_stands_on_its_owners_legs(mine: Any) -> None:
     ):
         for bowl in got["bowls"]:
             assert abs(bowl["foot"][0] - me[0]) >= 9 + 6
+
+
+@pytest.mark.parametrize("name", ["under", "over"])
+def test_a_baby_resting_right_below_or_above_still_gets_its_bowl(mine: Any, name: str) -> None:
+    """곧바로 아래(발 점 + 9) · 위(− 10)에 쉰 새끼는 그릇이 주인 발 점에서 13점 옆이어도 그대로
+    놓인다 — 아래면 그릇 위 끝이 주인 발 줄(다리와 안 겹침), 위면 주인이 그릇 앞에 그려진다."""
+    got = mine[name]
+    assert got is not None
+    me, first = got["me"], got["eat"]["first"]
+    assert first["foot"][0] == me[0] and first["shot"].startswith("eat")
+    assert len(first["bowls"]) == 2
+    assert all(b["foot"] == [me[0] + 13, first["foot"][1] + 1] for b in first["bowls"])
 
 
 def test_walking_off_ends_the_meal_and_the_pet_follows() -> None:

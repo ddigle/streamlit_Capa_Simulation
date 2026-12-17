@@ -205,15 +205,17 @@ export function petCard(k) {
 // 밥을 주면 그 동물이 옆을 보고 코앞에 놓인 그릇에서 고개를 까딱이며 먹다가, 그릇이 사라지고 하트 · 이름(쓰다듬기와 같은 그림)이 뜬다. 새 타이머 없이
 // 시작한 때(q.eat.t)를 그리기 돌림이 본다. 먹는 때(ms) · 까딱이는 한 장의 때(ms)
 const EAT_MS = 2500, BITE_MS = 250;
-// 그릇이 설 수 있는 자리 — 빈 칸이고, 주인 다리 · 신(발 점에서 양옆 LEGS 점)에 안 걸린다. 쉬는 거리 21 · 14 의 동물이 주인 쪽을 보면 그릇이 주인
-// 발치(6 · −1점)에 서서 다리가 그릇 안에 선 것처럼 보이므로 그 쪽은 못 쓴다
+// 그릇이 설 수 있는 자리 — 빈 칸이고, 주인 다리 · 신(발 점에서 양옆 LEGS 점)에 안 걸린다. 걸리는 것은 동물이 주인 옆 줄에 쉬어 그릇 위 끝이 주인 발 줄
+// 위로 오고 그릇 앞면이 주인 앞에 그려질 때뿐이다 — 쉬는 거리 21 · 14 의 동물이 주인 쪽을 보면 그릇이 주인 발치(6 · −1점)에 서서 다리가 그릇 안에 선
+// 것처럼 보이므로 그 쪽은 못 쓴다. 곧바로 아래(그릇 위 끝이 주인 발 줄) · 위(주인이 그릇 앞)에 쉰 동물의 그릇은 쓴다
 const LEGS = 6;
 // 먹기 시작 — 그 동물이 이 장면에 서 있고 먹는 중이 아니면. 주인 반대쪽을 보고(곧바로 위 · 아래면 오른쪽), 그 그릇 자리를 못 쓰면 다른 쪽을 본다. 두 쪽 다
 // 못 쓰면(벽 · 가구 곁에서 주인 반대쪽이 막힘) 그릇 없이 다 먹은 때의 하트 · 이름만 뜬다 — 따라가는 중이면 먹다 끊긴 때처럼 아무것도 없다(따라가기 셈은 그대로).
 // 쪽은 받은 · 보낸 자리로 셈한 쉬는 자리(st.spot)와 주인 자리(st.at)로만 정해 어느 화면이나 같다. 한 마리의 밥은 먹는 동안 또 안 받는다
 function eatStart(k) {
   const q = PETS.get(k), st = q && q.st; if (!st || q.eat || shut(k)) return;
-  const [x, y] = st.spot, fits = (w) => { const cx = x + dishAt(q.look, w)[0]; return freeHere(cx, y + 1) && Math.abs(cx - st.at.x) >= DISH.ox + LEGS; };
+  const [x, y] = st.spot, side = y >= st.at.y && y + 1 - DISH.oy < st.at.y;
+  const fits = (w) => { const cx = x + dishAt(q.look, w)[0]; return freeHere(cx, y + 1) && !(side && Math.abs(cx - st.at.x) < DISH.ox + LEGS); };
   let way = x >= st.at.x ? 1 : -1; if (!fits(way)) way = -way;
   if (fits(way)) q.eat = { t: performance.now(), way };
   else if (st.v <= 6 && st.still >= STILL) shown.set(k, performance.now());
