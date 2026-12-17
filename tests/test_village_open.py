@@ -450,6 +450,20 @@ def test_a_shut_gate_only_drops_its_row(gates: dict[str, Any], gate: str) -> Non
 
 
 def test_an_owned_suit_stays_when_the_suits_shut(gates: dict[str, Any]) -> None:
-    every = ["모자", "소품", "머리탈", "전신탈"]
+    # 저장에 새끼 강아지가 있어 사람 줄 뒤에 반려 옷 묶음 셋이 선다(속은 test_village_pet_wear.py)
+    every = [
+        "모자",
+        "소품",
+        "머리탈",
+        "전신탈",
+        "반려 · 모자",
+        "반려 · 목",
+        "반려 · 옷 · 다 자라면 입어요",
+    ]
     assert (gates[""]["none"], gates[""]["bear"]) == ([every, 6], [every, 6])
-    assert (gates["suit"]["none"], gates["suit"]["bear"]) == ([every[:3], 0], [every, 1])
+    assert (gates["suit"]["none"], gates["suit"]["bear"]) == (
+        [[*every[:3], *every[4:]], 0],
+        [every, 1],
+    )
+    # 반려 옷 문이 닫히면 가진 것이 없는 사람에게 반려 묶음이 없다
+    assert (gates["pwear"]["none"], gates["pwear"]["bear"]) == ([every[:4], 6], [every[:4], 6])
