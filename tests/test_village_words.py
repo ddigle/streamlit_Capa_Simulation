@@ -1,6 +1,6 @@
-# Purpose: 텃밭마을 낱말 그물(도박을 떠올리는 낱말 0)과 번호가 곧 부호인 표의 앞부분을 지킨다.
+# Purpose: 텃밭마을 낱말 그물(도박 · 반려 다그침 · 사칭 낱말)과 부호가 되는 표의 앞부분을 지킨다.
 
-"""게임 글의 낱말과 표 차례를 지킨다(③ G9).
+"""게임 글의 낱말과 표 차례를 지킨다(③ G9 · G10).
 
 - **낱말**: 게임 문서(`frontend/village/` 아래 모든 모듈 · `village.html` · `village.css`),
   커뮤니티 바깥 화면(`frontend/src/screens/community/` 의 시험 밖 파일), 허브
@@ -13,6 +13,11 @@
   머리 모양은 줄 번호가 저장 · 이웃 글의 부호다. 앞 줄을 바꾸거나 지우거나 사이에 끼우면
   이미 저장된 판이 다른 물건이 되므로, 지금 표가 아래 목록으로 **시작하는지만** 본다 —
   끝에 덧붙인 줄은 걸리지 않는다. 값 · 크기는 제 시험(`test_village_decor.py` 등)이 본다.
+- **가축 · 반려(G10)**: 가축 · 강아지 고양이의 종류 · 생김새 · 옷 표도 같은 꼴로 못박는다.
+  반려동물은 안 돌봐도 잃는 것이 없으니 게임 글(모듈 · `village.html`)에 배고픔 · 굶김 · 아픔 ·
+  이어 하기 · 놓침을 떠올리는 낱말이 없다 — 반려 글은 옷장 · 사람 카드 · 도움말처럼 여럿이
+  쓰는 파일에도 서므로 게임 글 전체를 본다. 반려동물 이름에서 거르는 사칭 낱말은 허브의
+  아이디 규칙(`community_rules.RESERVED_WORDS`)과 같다. 도박 낱말 그물은 가축 · 반려 파일도 훑는다.
 
 이름 붙은 게임 · 서비스 이름을 막는 그물은 이 파일에 두지 않는다(③ 계획의 시험 표 밖).
 """
@@ -29,6 +34,8 @@ from typing import Any
 
 import pytest
 from js_runner import run_js_json
+
+from capa_simulation.api.community_rules import RESERVED_WORDS
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = PROJECT_ROOT / "frontend"
@@ -49,6 +56,8 @@ GAMBLE_WORDS = tuple(
 GAMBLE_STEMS = ("내기", "걸기")
 # 앞이 띄어진 흔한 말 — 화면에 실제로 쓰는 것만 적는다
 ALLOWED = ("말 걸기",)
+# 반려동물을 안 돌본 것처럼 다그치는 낱말 — 게임 글 어디에도 안 둔다
+PET_NAG = ("배고", "굶", "아프", "연속", "놓쳤")
 GAMBLE_EN = re.compile(
     r"\b(?:gambl\w*|casinos?|jackpots?|lotter(?:y|ies)|lotto|roulette|gacha|loot ?box(?:es)?"
     r"|slot ?machines?|bets?|betting|wager\w*|odds)\b",
@@ -406,3 +415,87 @@ def test_a_moved_row_is_caught() -> None:
     swapped = {"farm_tiles": ["stone", "dirt"], "wear": {"hat": ["", "x", "hat_ribbon"]}}
     assert shifted(grown, pinned) == []
     assert shifted(swapped, pinned) == ["farm_tiles", "wear.hat"]
+
+
+# ---- G10 — 가축 · 반려 ------------------------------------------------------------
+G10_PREFIX: dict[str, Any] = {
+    "herd": _ids("hen sheep cow"),
+    "pet_kinds": _ids("개 고양이"),
+    "pet_look": {
+        "fur": _ids("크림 황토 갈색 밤색 회색 까망 하양 주황"),
+        "pat": _ids("민무늬/양말/등 안장/얼룩/줄무늬/밝은 배/귀 · 발 · 꼬리/얼굴 반쪽"),
+        "patc": _ids("크림 황토 갈색 밤색 회색 까망 하양 주황"),
+        "ear": _ids("선 귀/처진 귀/접힌 귀/큰 귀"),
+        "tail": _ids("말린 꼬리/긴 꼬리/짧은 꼬리/복슬 꼬리"),
+        "eye": _ids("까만 눈/노란 눈/초록 눈/파란 눈/밤색 눈/웃는 눈"),
+        "face": _ids("보통 얼굴/도톰한 볼/발그레한 볼/다른 색 주둥이"),
+    },
+    "pet_wear": [
+        [wear, slot]
+        for slot, row in enumerate(
+            [
+                "pet_h_ribbon pet_h_straw pet_h_wool pet_h_crown",
+                "pet_n_bell pet_n_bandana pet_n_bow pet_n_scarf",
+                "pet_c_stripe pet_c_knit pet_c_rain pet_c_cape",
+            ]
+        )
+        for wear in _ids(row)
+    ],
+}
+
+_ANIMALS = r"""
+const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+(async () => {
+  const K = await import(input.urls.herd), P = await import(input.urls.pet);
+  return {
+    herd: K.KINDS.map((k) => k.id), pet_kinds: [...P.PKINDS],
+    pet_look: Object.fromEntries(Object.entries(P.PLOOK).map(([k, v]) => [k, [...v]])),
+    pet_wear: P.PWEAR.map((w) => [w.id, w.slot]), reserved: [...P.RESERVED],
+  };
+})().then(
+  (out) => process.stdout.write(JSON.stringify(out)),
+  (e) => { process.stderr.write(String((e && e.stack) || e)); process.exit(1); },
+);
+"""
+
+
+@pytest.fixture(scope="module")
+def animals() -> dict[str, Any]:
+    urls = {name: (GAME_DIR / "rules" / f"{name}.js").as_uri() for name in ("herd", "pet")}
+    got: dict[str, Any] = run_js_json(
+        _ANIMALS, what="village animal tables", stdin=json.dumps({"urls": urls})
+    )
+    return got
+
+
+def test_g10_tables_only_grow_at_the_end(animals: dict[str, Any]) -> None:
+    assert shifted(animals, G10_PREFIX) == []
+    # 생김새 자리의 차례가 곧 글자 자리다 — 자리도 끝에만 는다
+    look = list(animals["pet_look"])
+    assert look[: len(G10_PREFIX["pet_look"])] == list(G10_PREFIX["pet_look"])
+    for name in ("herd", "pet_kinds"):
+        assert len(set(animals[name])) == len(animals[name]), name
+    worn = [wear for wear, _slot in animals["pet_wear"]]
+    assert len(set(worn)) == len(worn)
+
+
+def test_pet_names_refuse_the_hub_words(animals: dict[str, Any]) -> None:
+    """반려동물 이름이 거르는 사칭 낱말이 허브 아이디 규칙과 같다(test_village_pet 과 같은 줄)."""
+    assert tuple(animals["reserved"]) == RESERVED_WORDS
+
+
+def game_texts(texts: dict[str, str]) -> dict[str, str]:
+    """게임 글 — 게임 문서의 모듈과 문서."""
+    names = {p.relative_to(PROJECT_ROOT).as_posix() for p in [*game_files(), PAGE]}
+    return {name: text for name, text in texts.items() if name in names}
+
+
+def test_no_pet_nagging_words(texts: dict[str, str]) -> None:
+    game = game_texts(texts)
+    assert "frontend/village/feats/pet.js" in game and "frontend/village.html" in game
+    assert list(word_hits(game, PET_NAG)) == []
+
+
+def test_the_gamble_net_reads_the_animal_files(texts: dict[str, str]) -> None:
+    for name in ("rules/herd.js", "rules/pet.js", "feats/ranch.js", "feats/pet.js", "art/pets.js"):
+        assert f"frontend/village/{name}" in texts, name
