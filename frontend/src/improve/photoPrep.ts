@@ -211,12 +211,18 @@ export function canvasEncoder(makeCanvas: () => PaintCanvas = () => document.cre
     })
 }
 
-/** 브라우저 풀기 — 사진 방향(EXIF Orientation)을 따른 크기 · 그림. */
-function decodeInBrowser(file: Blob): Promise<Bitmap> {
-  return createImageBitmap(file, { imageOrientation: 'from-image' })
+/** 브라우저 풀기 — 사진 방향(EXIF Orientation)을 따른 크기 · 그림. `from-image` 낱말을 모르는 옛 브라우저(TypeError)는 선택 없이 한 번
+ *  더 푼다(그때는 그 브라우저의 기본 방향). 풀지 못한 사진(DOMException 등)은 그대로 실패다. */
+export async function browserDecode(file: Blob): Promise<Bitmap> {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch (error) {
+    if (!(error instanceof TypeError) || typeof createImageBitmap !== 'function') throw error
+    return createImageBitmap(file)
+  }
 }
 
-const BROWSER_DEPS: PrepDeps = { decode: decodeInBrowser, encode: canvasEncoder() }
+const BROWSER_DEPS: PrepDeps = { decode: browserDecode, encode: canvasEncoder() }
 
 /** 한 벌 굽기 — 상한을 넘으면 물러난 품질로 한 번 더, 그래도 넘으면 null. */
 async function encodeWithin(

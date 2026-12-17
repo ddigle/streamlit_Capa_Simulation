@@ -1,8 +1,9 @@
 // Purpose: 시험 — 개선 카드 사진 준비(꼴 가림 · HEIC · 크기 · 화소 · 풀기 실패 · 흰 바탕 칠 차례 · 두 벌 긴 변 · 물러난 품질 한 번 · 본문 잇기). 캔버스 · 풀기는 흉내다.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   PHOTO_LIMITS,
   SPLIT_HEADER,
+  browserDecode,
   canvasEncoder,
   fitEdge,
   headDims,
@@ -380,5 +381,32 @@ describe('uploadBody', () => {
     expect(body.size).toBe(7)
     expect(body.type).toBe('application/octet-stream')
     expect([...new Uint8Array(await body.arrayBuffer())]).toEqual([1, 2, 3, 4, 5, 9, 8])
+  })
+})
+
+describe('browserDecode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('사진 방향을 따르는 선택(from-image)으로 푼다', async () => {
+    const seen: unknown[] = []
+    vi.stubGlobal('createImageBitmap', (_file: Blob, options?: unknown) => (seen.push(options), Promise.resolve({ width: 3, height: 4 })))
+    expect(await browserDecode(file(JPEG))).toEqual({ width: 3, height: 4 })
+    expect(seen).toEqual([{ imageOrientation: 'from-image' }])
+  })
+
+  it('낱말을 모르는 옛 브라우저(TypeError)는 선택 없이 한 번 더, 풀지 못한 사진은 그대로 실패', async () => {
+    const seen: unknown[] = []
+    vi.stubGlobal('createImageBitmap', (_file: Blob, options?: unknown) => {
+      seen.push(options)
+      return options ? Promise.reject(new TypeError('enum')) : Promise.resolve({ width: 1, height: 1 })
+    })
+    expect(await browserDecode(file(JPEG))).toEqual({ width: 1, height: 1 })
+    expect(seen).toEqual([{ imageOrientation: 'from-image' }, undefined])
+    const broken: unknown[] = []
+    vi.stubGlobal('createImageBitmap', (_file: Blob, options?: unknown) => (broken.push(options), Promise.reject(new Error('깨짐'))))
+    await expect(browserDecode(file(JPEG))).rejects.toThrow('깨짐')
+    expect(broken).toEqual([{ imageOrientation: 'from-image' }])
   })
 })
