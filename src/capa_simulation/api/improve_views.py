@@ -321,6 +321,14 @@ def _floor_count(word: str, count: int) -> dict[str, Any]:
     return {"floor": word, "label": improve_gate.floor_label(word), "count": count}
 
 
+def _floor_list() -> list[dict[str, str]]:
+    """개선 지도가 열 수 있는 층(R16 이 받는 낱말 전부 · FAB 차례) — 사이드바 「층」 고르기 판."""
+    return [
+        {"floor": word, "label": improve_gate.floor_label(word)}
+        for word in improve_plan.floor_words()
+    ]
+
+
 # --------------------------------------------------------------------------- 도면(스레드 풀)
 def _island(payload: dict[str, Any]) -> dict[str, Any]:
     """Space 보기 섬 data 에서 인쇄 · 호기 정보 창 칸을 걷는다."""
@@ -487,6 +495,7 @@ async def fab_route(request: Request) -> JSONResponse:
                 "floors": [_floor_count(word, count) for word, count in floors.items()],
                 "tally": _tally_short(rows, start, end, day),
             },
+            "floor_list": _floor_list(),
             **_shared(shelf),
             "notices": improve_gate.photo_notices(),
             "limits": improve_gate.limits_json(),
@@ -532,6 +541,7 @@ async def floor_route(request: Request) -> JSONResponse:
                 "zones": None,
                 "tally": _tally_short(rows, start, end, day),
             },
+            "floor_list": _floor_list(),
             **_shared(shelf),
             "notices": improve_gate.photo_notices(),
             "limits": improve_gate.limits_json(),

@@ -1,5 +1,5 @@
-// Purpose: 개선 화면 사이드바 조건 칸 둘 — 「분류」(여럿 고르기 판 → 「적용」)와 「상태」(셋 가운데 하나 — 고르면 곧 적용).
-// 두 칸 모두 껍데기 화면 칸 한 줄(PageConditionRow)이고, 판은 공용 팝업 · 칩 고르기 · 고르기 묶음이다. 화면은 SidebarPageCondition 안에 둔다.
+// Purpose: 개선 화면 사이드바 조건 칸 셋 — 「분류」(여럿 고르기 판 → 「적용」), 「상태」(셋 가운데 하나 — 고르면 곧 적용), 개선 지도 「층」(FAB · 층 하나 — 고르면 곧 옮김).
+// 세 칸 모두 껍데기 화면 칸 한 줄(PageConditionRow)이고, 판은 공용 팝업 · 칩 고르기 · 고르기 묶음이다. 화면은 SidebarPageCondition 안에 둔다.
 import { useState } from 'react'
 import { PageConditionRow } from '../shell/Sidebar.tsx'
 import { Button } from '../ui/kit/Button.tsx'
@@ -7,7 +7,7 @@ import { Dialog } from '../ui/kit/Dialog.tsx'
 import { Pills, type PillOption } from '../ui/kit/Pills.tsx'
 import { Segmented } from '../ui/kit/Segmented.tsx'
 import { NO_CATEGORY } from './query.ts'
-import type { ImproveCategory, ImproveState } from './types.ts'
+import type { ImproveCategory, ImproveFloorRef, ImproveState } from './types.ts'
 
 /** 칸 글 — 화면 글 한 곳(두 화면이 같은 칸을 쓴다). */
 export const CONDITION_TEXT = {
@@ -20,7 +20,12 @@ export const CONDITION_TEXT = {
   apply: '적용',
   doing: '진행 중',
   done: '완료',
+  floor: '층',
+  fab: 'FAB',
 } as const
+
+/** 「층」 고르기 판의 FAB 칩 값(층 낱말과 겹치지 않는 낱말). */
+const FAB_PICK = 'fab'
 
 type StateWord = 'all' | ImproveState
 
@@ -162,6 +167,48 @@ export function ImproveStateField(props: {
             setOpen(false)
             const next = picked === 'all' ? null : picked
             if (next !== props.value) props.onApply(next)
+          }}
+        />
+      </Dialog>
+    </>
+  )
+}
+
+/** 개선 지도 「층」 — 값 칸은 지금 보는 곳(FAB · 층 이름), 판은 FAB 와 서버가 준 층 칩(R16 이 받는 낱말 전부). 칩을 누르면 판을 닫고 곧 옮긴다. */
+export function ImproveFloorField(props: {
+  floors: readonly ImproveFloorRef[]
+  /** null = FAB. */
+  value: string | null
+  onPick: (floor: string | null) => void
+  disabled?: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const { value } = props
+  const text = value === null ? CONDITION_TEXT.fab : (props.floors.find((item) => item.floor === value)?.label ?? value.replace('-', ' '))
+  const options: PillOption[] = [
+    { value: FAB_PICK, label: CONDITION_TEXT.fab, name: 'improve_floor_fab' },
+    ...props.floors.map((item) => ({ value: item.floor, label: item.label, name: `improve_floor_${item.floor}` })),
+  ]
+  return (
+    <>
+      <PageConditionRow
+        slug="improve_floor"
+        name={CONDITION_TEXT.floor}
+        value={text}
+        icon="layers"
+        disabled={props.disabled ?? false}
+        onOpen={() => setOpen(true)}
+      />
+      <Dialog open={open} size="sm" kind="picker" icon="layers" title={CONDITION_TEXT.floor} name="improve_floor_picker" onClose={() => setOpen(false)}>
+        <Pills
+          label={CONDITION_TEXT.floor}
+          name="improve_floor_pills"
+          options={options}
+          selected={[value ?? FAB_PICK]}
+          onPress={(picked) => {
+            setOpen(false)
+            const next = picked === FAB_PICK ? null : picked
+            if (next !== value) props.onPick(next)
           }}
         />
       </Dialog>

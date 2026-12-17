@@ -68,6 +68,8 @@ describe('공용 옆 판 그릇', () => {
     // 떠 있는 펴기 단추(높이 27px)는 왼쪽 본문을 덮지 않게 그 위 자리(35px)에 선다.
     expect(rule('.capa-side-frame[data-folded]')['padding-top']).toBe('35px')
     expect(rule('.capa-side-frame[data-folded] .capa-side-rail').top).toBe('0')
+    // 바깥 자리가 틀 안(왼쪽 본문 첫 줄 칸)이면 떠 있지 않고 그 줄에 선다.
+    expect(rule('.capa-side-frame[data-folded][data-rail-out] .capa-side-rail').position).toBe('static')
   })
 
   it('기억이 없을 때의 접힘은 부르는 화면이 고른다(처음 접힘 — 공정 Capa 상세 산출 근거) · 한 번 펴거나 접으면 그 값', () => {

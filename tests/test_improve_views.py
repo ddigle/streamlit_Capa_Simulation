@@ -401,6 +401,11 @@ def test_the_fab_map_counts_floors_over_the_default_range(stocked: Lab) -> None:
     }
     october = stocked.data("/views/improve_map/fab?from=2026-10-01&to=2026-10-31")["improve"]
     assert october["floors"] == [{"floor": FLOOR, "label": "C1 2F", "count": 1}]
+    # 사이드바 「층」 고르기 판 — R16 이 받는 층 낱말 전부(카드가 없는 층도), 층 답에도 같은 목록.
+    listed = [item["floor"] for item in fab["floor_list"]]
+    assert listed == list(improve_plan.floor_words())
+    assert {"floor": FLOOR, "label": "C1 2F"} in fab["floor_list"]
+    assert stocked.data(f"/views/improve_map/floors/{_other()}")["floor_list"] == fab["floor_list"]
 
 
 def test_the_floor_map_splits_pins_from_cards_off_the_plan(

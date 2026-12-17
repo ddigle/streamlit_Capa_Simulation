@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { IMPROVE_KEY, downloadCardsXlsx, loadPhoto, readCards } from '../../improve/api.ts'
 import { mapHref } from '../../improve/link.ts'
-import { cardsQuery, type CardsFilter } from '../../improve/query.ts'
+import { cardsQuery, localDay, type CardsFilter } from '../../improve/query.ts'
 import { MARK_TEXT, storeMark } from '../../improve/storeState.ts'
 import type { ImproveCardsView } from '../../improve/types.ts'
 import { openAddress } from '../../shell/navigate.ts'
@@ -41,12 +41,6 @@ function saveBlob(blob: Blob, name: string): void {
   link.click()
   link.remove()
   window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
-/** 브라우저 날짜(서버 오늘을 받기 전 기간 칸 끝 · 칩만 — 첫 답이 오면 서버 meta.today 로 바뀐다). */
-function localDay(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
 
 export default function ImproveCards() {

@@ -1,14 +1,15 @@
-// Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」, 사이드바 조회 조건(기간 · 분류 · 상태). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
+// Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」 와 접힌 카드 창 펴기 단추, 사이드바 조회 조건(기간 · 층 · 분류 · 상태). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
 // 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 다. 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
+// 다시 읽기가 거절 · 실패면 마지막으로 받은 보기를 둔 채(섬 · 카드 창 · 쓰던 초안) 알림과 낡음 표지만 낸다 — 「데이터 Error」 는 한 번도 받지 못했을 때만이다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { IMPROVE_KEY } from '../../improve/api.ts'
 import { CardWindow } from '../../improve/CardWindow.tsx'
 import { CARD_TEXT } from '../../improve/cardText.ts'
-import { ImproveCatsField, ImproveStateField } from '../../improve/Conditions.tsx'
+import { ImproveCatsField, ImproveFloorField, ImproveStateField } from '../../improve/Conditions.tsx'
 import { dropMapLink, readMapLink, type MapLink } from '../../improve/link.ts'
 import type { PrepDeps } from '../../improve/photoPrep.ts'
-import { dayBounds, followRange, mapQuery } from '../../improve/query.ts'
+import { dayBounds, followRange, localDay, mapQuery } from '../../improve/query.ts'
 import { MARK_TEXT, storeMark, writeLocked } from '../../improve/storeState.ts'
 import type { ImproveCard } from '../../improve/types.ts'
 import { PageConditionRow } from '../../shell/Sidebar.tsx'
@@ -42,6 +43,7 @@ import {
   readPin,
   readPoint,
   type CardOpen,
+  type MapAnswerData,
   type MapDraft,
   type MapFocus,
   type MapView,
@@ -82,6 +84,10 @@ export default function ImproveMap(props: ImproveMapProps) {
   const [dirty, setDirty] = useState(false)
   const [asking, setAsking] = useState<{ run: () => void } | null>(null)
   const [folded, setFolded] = useState(() => readSideHeld(SIDE_STORE, true).folded)
+  // 접힌 카드 창 펴기 단추를 세울 섬 첫 줄 칸 — 틀 위에 혼자 한 줄을 두지 않는다(UI-LAY-13).
+  const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
+  // 마지막으로 받은 보기 — 뒤 읽기가 거절 · 실패여도 섬 · 카드 창을 둔다.
+  const [lastView, setLastView] = useState<MapAnswerData | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const dirtyRef = useRef(false)
   const queryClient = useQueryClient()
@@ -91,7 +97,11 @@ export default function ImproveMap(props: ImproveMapProps) {
   const query = mapQuery({ asof: view.asof, range: view.range, cats: view.cats, state: view.state }, theme)
   const result = useMapView(view.floor, query)
   const scene = result.isError ? null : sceneOf(result.data, view.floor)
-  const shown = scene?.kind === 'view' ? scene.view : null
+  const fresh = scene?.kind === 'view' ? scene.view : null
+  if (fresh && fresh !== lastView) setLastView(fresh)
+  const readFailed = result.isError || scene?.kind === 'failed'
+  const shown = fresh ?? (readFailed ? lastView : null)
+  const kept = !fresh && shown !== null
   const floorView = shown && isFloorView(shown) ? shown : null
   const call = shown ? editorCall(shown.editor) : null
   const epoch = call && typeof call.data['epoch'] === 'string' ? call.data['epoch'] : null
@@ -205,6 +215,19 @@ export default function ImproveMap(props: ImproveMapProps) {
   // 잠기면 넣기 손짓도 풀린 셈이다(누름은 보이는 값에서 뒤집는다).
   const placingOn = placing && !addWhy && islandReady
 
+  // 층 옮김(섬 FAB 블록 · 사이드바 「층」) — 넣던 자리 · 넣기 꼴 창은 걷고, 열린 카드는 둔다.
+  const goFloor = useCallback(
+    (floor: string | null) => {
+      guard(() => {
+        patchView({ floor })
+        setPlacing(false)
+        setDraft(null)
+        setOpen((held) => (held && 'draft' in held ? null : held))
+      })
+    },
+    [guard],
+  )
+
   const onEvent = useCallback(
     (event: IslandEvent) => {
       if (event.kind === 'state') {
@@ -222,16 +245,10 @@ export default function ImproveMap(props: ImproveMapProps) {
         if (readCancel(event.value, epoch)) setPlacing(false)
       } else if (event.name === 'navigate') {
         const floor = readNavigate(event.value, epoch)
-        if (!floor) return
-        guard(() => {
-          patchView({ floor })
-          setPlacing(false)
-          setDraft(null)
-          setOpen((held) => (held && 'draft' in held ? null : held))
-        })
+        if (floor) goFloor(floor)
       }
     },
-    [epoch, echoAsof, guard, openCard, openDraft],
+    [epoch, echoAsof, guard, goFloor, openCard, openDraft],
   )
 
   const onSaved = useCallback(
@@ -261,28 +278,31 @@ export default function ImproveMap(props: ImproveMapProps) {
 
   const mark = shown ? storeMark(shown.store) : null
   const lead = (
-    <Button
-      label={MAP_TEXT.add}
-      icon="add_location_alt"
-      kind="secondary"
-      size="sm"
-      pressed={placingOn}
-      disabled={!islandReady || Boolean(addWhy)}
-      why={addWhy}
-      name="improve_map_add"
-      testId="improve-map-add"
-      onClick={() => setPlacing(!placingOn)}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !placingOn) return
-        event.preventDefault()
-        setPlacing(false)
-      }}
-    />
+    <>
+      <Button
+        label={MAP_TEXT.add}
+        icon="add_location_alt"
+        kind="secondary"
+        size="sm"
+        pressed={placingOn}
+        disabled={!islandReady || Boolean(addWhy)}
+        why={addWhy}
+        name="improve_map_add"
+        testId="improve-map-add"
+        onClick={() => setPlacing(!placingOn)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !placingOn) return
+          event.preventDefault()
+          setPlacing(false)
+        }}
+      />
+      <span ref={setRailSlot} className="imp-map-rail-slot" data-testid="improve-map-rail-slot" />
+    </>
   )
   const left = (
-    <div className="imp-map-left">
+    <div className="imp-map-left" data-stale={kept ? 'true' : undefined}>
       {mark ? <DataErrorMark code={mark.code} text={mark.text} next={mark.next} /> : null}
-      {failedText || (shown && !call) ? <DataErrorMark code="FL-04" text={MARK_TEXT} next={null} /> : null}
+      {(failedText && !shown) || (shown && !call) ? <DataErrorMark code="FL-04" text={MARK_TEXT} next={null} /> : null}
       {assets.data && call ? (
         <SpaceIsland
           key={call.key}
@@ -322,7 +342,10 @@ export default function ImproveMap(props: ImproveMapProps) {
     )
 
   const echo = shown?.improve ?? null
-  const bounds = echoAsof ? dayBounds(echoAsof) : null
+  // 기간 줄은 답을 받기 전에도 같은 자리에 선다 — 보는 날을 모르면 화면 값 · 브라우저 날로 셈하고 칸은 잠근다.
+  const rangeDay = echoAsof ?? view.asof ?? localDay()
+  const bounds = dayBounds(rangeDay)
+  const rangeShown = echo ? { start: echo.from, end: echo.to } : (view.range ?? followRange(rangeDay))
   return (
     <div className="imp-map" ref={rootRef} data-testid="improve-map">
       <h1 className="capa-sr-only">{TITLE}</h1>
@@ -335,34 +358,35 @@ export default function ImproveMap(props: ImproveMapProps) {
         store={SIDE_STORE}
         stackMedia={SIDE_STACK_MEDIA}
         keys={SIDE_KEYS}
+        railSlot={railSlot}
       >
         {side}
       </SidePane>
       <SidebarPageCondition>
-        {echo && echoAsof && bounds ? (
-          <PageConditionRow
-            slug="improve_range"
-            name={MAP_TEXT.range}
-            field={
-              <DateRangeField
-                label={MAP_TEXT.range}
-                start={echo.from}
-                end={echo.to}
-                min={bounds.min}
-                max={bounds.max}
-                today={echoAsof}
-                chips={[{ label: MAP_TEXT.followLabel, group: MAP_TEXT.followGroup, aria: MAP_TEXT.followAria, range: followRange(echoAsof), name: 'follow' }]}
-                bounded={false}
-                clearable={false}
-                name="improve_map_range"
-                testId="improve-map-range"
-                onApply={(range) => {
-                  if (range.start && range.end) patchView({ range: rangeAfterApply(range, echoAsof) })
-                }}
-              />
-            }
-          />
-        ) : null}
+        <PageConditionRow
+          slug="improve_range"
+          name={MAP_TEXT.range}
+          field={
+            <DateRangeField
+              label={MAP_TEXT.range}
+              start={rangeShown.start}
+              end={rangeShown.end}
+              min={bounds.min}
+              max={bounds.max}
+              today={rangeDay}
+              chips={[{ label: MAP_TEXT.followLabel, group: MAP_TEXT.followGroup, aria: MAP_TEXT.followAria, range: followRange(rangeDay), name: 'follow' }]}
+              bounded={false}
+              clearable={false}
+              disabled={!echo}
+              name="improve_map_range"
+              testId="improve-map-range"
+              onApply={(range) => {
+                if (range.start && range.end && echoAsof) patchView({ range: rangeAfterApply(range, echoAsof) })
+              }}
+            />
+          }
+        />
+        <ImproveFloorField floors={shown?.floor_list ?? []} value={view.floor} disabled={!shown} onPick={goFloor} />
         <ImproveCatsField categories={shown?.categories ?? []} value={view.cats} onApply={(cats) => patchView({ cats })} />
         <ImproveStateField value={view.state} onApply={(state) => patchView({ state })} />
       </SidebarPageCondition>

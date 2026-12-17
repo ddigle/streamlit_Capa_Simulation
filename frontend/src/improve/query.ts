@@ -39,6 +39,11 @@ export function followRange(asof: string): DayRange {
   return { start: dayText(day - DEFAULT_DAYS), end: dayText(day) }
 }
 
+/** 브라우저 날짜 — 서버 오늘(meta.today)을 받기 전 날짜 칸 끝 · 칩만(첫 답이 오면 서버 날로 바뀐다). */
+export function localDay(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
 /** 날짜 칸 끝 — min = (해 − RANGE_YEARS)-01-01, max = anchor. */
 export function dayBounds(anchor: string): { min: string; max: string } {
   const year = Number(anchor.slice(0, 4)) - RANGE_YEARS

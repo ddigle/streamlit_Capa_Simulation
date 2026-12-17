@@ -98,6 +98,8 @@ export type ImproveCell = { col: number; row: number; count: number }
 export type ImproveZones = { zones: { name: string; count: number }[]; outside: number }
 export type ImproveTallyShort = { total: number; done: number; doing: number }
 export type ImproveRangeEcho = { asof: string; from: string; to: string }
+/** 개선 지도가 열 수 있는 층(R16 이 받는 낱말 전부 · FAB 차례). */
+export type ImproveFloorRef = { floor: string; label: string }
 
 export type ImproveMapFloor = {
   editor: unknown
@@ -110,6 +112,7 @@ export type ImproveMapFloor = {
     zones: ImproveZones | null
     tally: ImproveTallyShort
   }
+  floor_list: ImproveFloorRef[]
   categories: ImproveCategory[]
   store: ImproveStore
   can: ImproveCan
@@ -121,6 +124,7 @@ export type ImproveMapFloor = {
 export type ImproveMapFab = {
   editor: unknown
   improve: ImproveRangeEcho & { floors: { floor: string; label: string; count: number }[]; tally: ImproveTallyShort }
+  floor_list: ImproveFloorRef[]
   categories: ImproveCategory[]
   store: ImproveStore
   can: ImproveCan

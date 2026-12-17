@@ -10,3 +10,15 @@
   gap: 0.5rem;
   min-width: 0;
 }
+/* 섬 첫 줄 왼쪽 칸 — 「카드 넣기」 곁에 접힌 카드 창 펴기 단추가 선다(틀 위 혼자 한 줄 없음 — UI-LAY-13). */
+.imp-map .capa-space-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.imp-map-rail-slot {
+  display: inline-flex;
+}
+.imp-map-rail-slot:empty {
+  display: none;
+}

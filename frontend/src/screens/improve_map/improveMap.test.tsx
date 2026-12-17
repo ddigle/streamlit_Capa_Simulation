@@ -34,6 +34,11 @@ const NOTICES = {
   partial: note('IM-06', '사진 {n}장을 올리지 못했습니다'),
 }
 const OFF_TEXT = '개선 카드 저장소가 없는 서버입니다'
+const FLOOR_LIST = [
+  { floor: 'C1-1F', label: 'C1 1F' },
+  { floor: 'C1-2F', label: 'C1 2F' },
+  { floor: 'C1-3F', label: 'C1 3F' },
+]
 
 function pin(no: number, x: number, y: number, state: 'doing' | 'done', cat: number | null) {
   return { no, x, y, state, cat, title: `합성 카드 ${no}`, place: 'DEMO-EQP-01 곁', before: '2026-12-01', after: state === 'done' ? '2026-12-05' : null, cover: { before: null, after: null }, mine: false }
@@ -60,6 +65,7 @@ function floorAnswer(url: string, floor: string) {
   return {
     editor: { key: `improve|${floor}|1`, data: { epoch: 'e-1', mode: 'view' }, events: ['improvePoint', 'improvePin', 'improveCancel', 'navigate'] },
     improve: { ...echoOf(url), floor, label: floor.replace('-', ' '), pins: [pin(3, 12.5, 4.0, 'doing', 1), pin(4, 12.7, 4.1, 'done', null), pin(9, 40.0, 20.0, 'done', 2)], off_plan: [], cells: null, zones: null, tally: { total: 3, done: 2, doing: 1 } },
+    floor_list: FLOOR_LIST,
     categories: CATS,
     store,
     can,
@@ -73,6 +79,7 @@ function fabAnswer(url: string) {
   return {
     editor: { key: 'improve|fab|1', data: { epoch: 'e-fab', mode: 'view' }, events: ['navigate'] },
     improve: { ...echoOf(url), floors: [{ floor: 'C1-2F', label: 'C1 2F', count: 3 }], tally: { total: 3, done: 2, doing: 1 } },
+    floor_list: FLOOR_LIST,
     categories: CATS,
     store,
     can,
@@ -356,10 +363,94 @@ describe('개선 지도 — 넘어옴 · 조건', () => {
     expect(readScreenValue<MapView>('improve_map', 'view', FIRST_VIEW).floor).toBeNull()
   })
 
-  it('화면 칸 조건(기간 · 분류 · 상태)이 공통 줄 없이 선다', async () => {
+  it('화면 칸 조건(기간 · 층 · 분류 · 상태)이 공통 줄 없이 서고, 첫 답 앞에도 같은 차례다(기간 칸은 잠김)', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const fetched = globalThis.fetch
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input).includes('/views/improve_map/')) await gate
+        return fetched(input, init)
+      }),
+    )
     const { slot, calls } = setup({ floor: 'C1-2F' })
+    const slugs = () => [...slot.querySelectorAll('[data-slug]')].map((row) => row.getAttribute('data-slug'))
+    const rangeLocked = () => (slot.querySelector('[data-testid="improve-map-range"] .capa-date-field') as HTMLButtonElement).disabled
+    expect([slugs(), rangeLocked()]).toEqual([['page_improve_range', 'page_improve_floor', 'page_improve_cats', 'page_improve_state'], true])
+    release()
     await waitFor(() => expect(calls.length).toBeGreaterThan(0))
-    expect([...slot.querySelectorAll('[data-slug]')].map((row) => row.getAttribute('data-slug'))).toEqual(['page_improve_range', 'page_improve_cats', 'page_improve_state'])
+    expect([slugs(), rangeLocked()]).toEqual([['page_improve_range', 'page_improve_floor', 'page_improve_cats', 'page_improve_state'], false])
+  })
+
+  it('사이드바 「층」 — 값은 지금 보는 곳이고, 판에서 FAB · 다른 층을 고르면 옮긴다(쓰던 초안이 있으면 먼저 묻는다)', async () => {
+    const { view, slot, calls, latest } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    const field = () => slot.querySelector('[data-key="sidebar_page_improve_floor_field"]') as HTMLButtonElement
+    expect(field().textContent).toContain('C1 2F')
+    fireEvent.click(field())
+    fireEvent.click(document.querySelector('[data-key="improve_floor_C1-3F"]') as Element)
+    await waitFor(() => expect(floorReads().at(-1)).toBe('GET /views/improve_map/floors/C1-3F'))
+    await waitFor(() => expect(field().textContent).toContain('C1 3F'))
+    // 쓰던 카드 초안이 있으면 FAB 로 가기 앞에서 묻는다.
+    fireEvent.click(add())
+    act(() => latest().setTriggerValue('improvePoint', { epoch: 'e-1', x: 21.3, y: 7.0 }))
+    fireEvent.change(await view.findByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    fireEvent.click(field())
+    fireEvent.click(document.querySelector('[data-key="improve_floor_fab"]') as Element)
+    const ask = () => document.querySelector('[data-key="improve_map_leave_confirm"]') as HTMLButtonElement | null
+    await waitFor(() => expect(ask()).not.toBeNull())
+    expect(readScreenValue<MapView>('improve_map', 'view', FIRST_VIEW).floor).toBe('C1-3F')
+    fireEvent.click(ask() as Element)
+    await waitFor(() => expect(requested.at(-1)).toMatch(/^GET \/views\/improve_map\/fab/))
+    expect([readScreenValue<MapView>('improve_map', 'view', FIRST_VIEW).floor, field().textContent?.includes('FAB')]).toEqual([null, true])
+  })
+
+  it('다시 읽기가 거절(503)이면 마지막 보기로 섬 · 쓰던 카드 창을 둔 채 알림과 낡음 표지만 낸다', async () => {
+    const { view, calls, latest, client } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(add())
+    act(() => latest().setTriggerValue('improvePoint', { epoch: 'e-1', x: 21.3, y: 7.0 }))
+    fireEvent.change(await view.findByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    await waitFor(() => expect(Object.keys(localEditsStore.getState().edits)).toEqual(['improve_map']))
+    viewStatus = { status: 503, error: 'busy', message: '개선 카드 창구가 붐빕니다', data: null }
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['improve'] })
+    })
+    await waitFor(() => expect(alertsStore.getState().rows.map((row) => row.code)).toContain('FL-04'))
+    expect([
+      view.getByTestId('improve-card-window').dataset.mode,
+      (view.getByLabelText('제목') as HTMLInputElement).value,
+      Boolean(document.querySelector('[data-testid="capa-space-island"]')),
+      Object.keys(localEditsStore.getState().edits),
+      view.container.querySelector('.imp-map-left')?.getAttribute('data-stale'),
+      view.container.querySelector('.capa-data-error-mark'),
+    ]).toEqual(['new', '합성 카드 새', true, ['improve_map'], 'true', null])
+    viewStatus = null
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['improve'] })
+    })
+    await waitFor(() => expect(view.container.querySelector('.imp-map-left')?.getAttribute('data-stale')).toBeNull())
+    expect((view.getByLabelText('제목') as HTMLInputElement).value).toBe('합성 카드 새')
+  })
+
+  it('한 번도 받지 못한 채 실패면 「데이터 Error」 표지다', async () => {
+    viewStatus = { status: 503, error: 'busy', message: '개선 카드 창구가 붐빕니다', data: null }
+    const { view } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(view.container.querySelector('.capa-data-error-mark')).not.toBeNull())
+  })
+
+  it('접힌 카드 창 펴기 단추는 섬 첫 줄 「카드 넣기」 곁에 서고 틀 위 자리를 비우지 않는다(UI-LAY-13)', async () => {
+    const { view, calls } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    const frame = view.container.querySelector('[data-key="improve_map_frame"]') as HTMLElement
+    const rail = await view.findByRole('button', { name: '오른쪽 칸 펼치기 — 카드 창' })
+    expect([frame.hasAttribute('data-folded'), frame.hasAttribute('data-rail-out'), rail.closest('[data-testid="improve-map-rail-slot"]') !== null]).toEqual([true, true, true])
+    fireEvent.click(rail)
+    await waitFor(() => expect(frame.hasAttribute('data-folded')).toBe(false))
+    expect(view.getByRole('button', { name: '오른쪽 칸 접기' }).closest('[data-testid="improve-map-rail-slot"]')).toBeNull()
   })
 
   it('기간 칩 — 「보는 날까지 30일」 이면 따라가고(질의에 범위 없음), 고른 범위면 멈춘다 · 따라가는 동안 기준일을 따라간다', async () => {

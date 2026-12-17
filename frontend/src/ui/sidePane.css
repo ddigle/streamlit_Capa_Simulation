@@ -122,6 +122,12 @@
   font: 600 13px/1 var(--capa-font-family);
   white-space: nowrap;
 }
+/* 바깥 자리가 틀 안(왼쪽 본문 첫 줄 칸 — 개선 지도 섬의 「카드 넣기」 곁)이면 떠 있지 않고 그 줄에 선다 — 바깥 자리 단추와 같은 높이. */
+.capa-side-frame[data-folded][data-rail-out] .capa-side-rail {
+  position: static;
+  z-index: auto;
+  height: var(--capa-control-h-sm);
+}
 .capa-side-body {
   position: sticky;
   top: 0;
