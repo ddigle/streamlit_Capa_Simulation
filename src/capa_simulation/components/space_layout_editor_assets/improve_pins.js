@@ -69,9 +69,9 @@ function improveCluster(pins, frameH, scale, clusterPx = IMPROVE_PIN_SETTINGS.cl
 }
 
 // 묶음을 누르면 갈 편집기 배율 — 지금 배율 scale(1 = 전체 보기)의 splitZoom 배, maxZoom 까지. 이미 maxZoom 이면 그대로라 한 자리에 겹친
-// 핀은 확대로는 갈라지지 않는다.
-function improveZoomTo(scale) {
-  return Math.min(scale * IMPROVE_PIN_SETTINGS.splitZoom, IMPROVE_PIN_SETTINGS.maxZoom)
+// 핀은 확대로는 갈라지지 않는다. settings 는 섬 data 가 덮은 묶음 설정(`improveData` — 주지 않으면 기본값)이다.
+function improveZoomTo(scale, settings = IMPROVE_PIN_SETTINGS) {
+  return Math.min(scale * settings.splitZoom, settings.maxZoom)
 }
 
 // 서버가 센 수 [{key, count}] → [{key, count, level}](받은 차례 그대로). 가장 큰 수가 steps 단계, 0 은 0 단계(칠하지 않음)이고, 그 사이는
@@ -104,4 +104,162 @@ function improveEdgeSpots(offPins, frame, scale) {
     const spot = { left: [0, at.py], right: [width, at.py], top: [at.px, 0], bottom: [at.px, height] }[side]
     return { no: pin.no, px: hold(spot[0], width), py: hold(spot[1], height), side }
   })
+}
+
+// ---------------------------------------------------------------- 섬 갈고리 몫(개선 지도 섬 — `editor.js` 의 `IMPROVE` 갈래가 부른다)
+// 섬 data `improve` 는 화면(React 개선 지도)이 Space 보기 data 위에 얹는 칸이다. 섬은 이 파일의 `improveData` 가 다듬은 값만 읽고,
+// 누름 · 키 · 맞춤 · 범례 줄을 아래 순수 함수로 정한 뒤 DOM 과 사건(`setTriggerValue`)만 `editor.js` 가 맡는다.
+
+// 핀 · 숫자 원의 화면 크기(px — 도면 배율을 따르지 않는다). 값을 바꾸면 이 표 한 곳을 고친다.
+// - pin: 핀 반지름 · cluster: 숫자 원 반지름 · ring: 연 핀 · 초점 테 반지름 · font: 핀 글자 · 숫자 크기.
+const IMPROVE_PIN_LOOK = Object.freeze({ pin: 8, cluster: 11, ring: 12, font: 10 })
+
+// 핀 상태 — 진행 중(빈 핀) · 완료(찬 핀).
+const IMPROVE_STATES = Object.freeze(['doing', 'done'])
+// 섬이 그리는 낱말 칸(범례 · 핀 읽기 이름) — 화면이 넘긴다.
+const IMPROVE_WORDS = Object.freeze(['doing', 'done', 'cluster', 'none', 'legend'])
+// 묶음 설정 가운데 data 로 덮을 수 있는 칸.
+const IMPROVE_TUNABLE = Object.freeze(['clusterPx', 'splitZoom', 'maxZoom'])
+// 분류 색 — #RRGGBB 이거나 색 키(도면 요소 색 키 `blue` · `rose` … — 섬이 `markColors` 로 푼다).
+const IMPROVE_HEX = /^#[0-9A-Fa-f]{6}$/
+const IMPROVE_COLOR_KEY = /^[a-z][a-z-]{0,31}$/
+
+// 그림 px(원점 왼쪽 위) → 칸 점(원점 왼쪽 아래, 소수 1자리) — improveProject 의 거꾸로. 섬은 누른 자리의 SVG 좌표(칸, 위가 0)를
+// scale 1 로 넘긴다.
+function improveCanvasPoint(px, py, frameH, scale) {
+  const tenth = (value) => Math.round(value * 10) / 10 + 0
+  return { x: tenth(px / scale), y: tenth(frameH - py / scale) }
+}
+
+// 칸 점이 캔버스 { w, h } 안인가(경계 포함). 수가 아닌 자리는 밖이다.
+function improveInside(point, canvas) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return false
+  return point.x >= 0 && point.x <= canvas.w && point.y >= 0 && point.y <= canvas.h
+}
+
+// 맞춤 계획 — focus {no, token} · 이미 쓴 토큰(Set 또는 배열) · 이번 묶음 → { token, no, key: 묶음 열쇠 | null }(그 핀이 숫자 원
+// 안이면 그 묶음 열쇠, 혼자면 null) 또는 null(맞춤 없음 · 이미 쓴 토큰 · 이번 그림에 그 핀이 없음 — 핀이 없으면 토큰을 쓰지 않고 다음
+// 그림에서 다시 본다).
+function improveFocusPlan(focus, seen, clusters) {
+  if (!focus || !Number.isInteger(focus.no) || typeof focus.token !== 'string' || !focus.token) return null
+  const used = seen && typeof seen.has === 'function' ? seen.has(focus.token) : Array.isArray(seen) && seen.includes(focus.token)
+  if (used) return null
+  const group = (Array.isArray(clusters) ? clusters : []).find((one) => Array.isArray(one.nos) && one.nos.includes(focus.no))
+  if (!group) return null
+  return { token: focus.token, no: focus.no, key: group.count > 1 ? group.key : null }
+}
+
+// 섬 data `improve` → 믿을 꼴. 틀린 칸은 빈 값으로 읽는다 — 핀 · 분류는 꼴이 맞는 줄만(번호 · id 가 거듭되면 앞 줄이 이긴다), 넣는 중
+// 점선 · 연 카드 · 맞춤은 꼴이 틀리면 null, 낱말은 글이 아니면 빈 글, 묶음 설정은 쓸 수 있는 양수만 기본값(`IMPROVE_PIN_SETTINGS`)에
+// 덮는다. 번호 · 분류 id 는 1 이상 정수다. 분류 색은 #RRGGBB 또는 색 키이고 아니면 빈 글(분류 없음 꼴로 그린다).
+function improveData(raw) {
+  const record = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  const list = (value) => (Array.isArray(value) ? value : [])
+  const text = (value) => (typeof value === 'string' ? value : '')
+  const whole = (value) => (Number.isInteger(value) && value > 0 ? value : null)
+  const real = (value) => typeof value === 'number' && Number.isFinite(value)
+  const box = record(raw) ? raw : {}
+  const pins = []
+  const nos = new Set()
+  for (const pin of list(box.pins)) {
+    if (!record(pin)) continue
+    const no = whole(pin.no)
+    if (no === null || nos.has(no) || !real(pin.x) || !real(pin.y) || !IMPROVE_STATES.includes(pin.state)) continue
+    nos.add(no)
+    pins.push({ no, x: pin.x, y: pin.y, state: pin.state, cat: whole(pin.cat), title: text(pin.title) })
+  }
+  const cats = []
+  const ids = new Set()
+  for (const cat of list(box.cats)) {
+    if (!record(cat)) continue
+    const id = whole(cat.id)
+    if (id === null || ids.has(id)) continue
+    ids.add(id)
+    const color = text(cat.color)
+    const usable = IMPROVE_HEX.test(color) || IMPROVE_COLOR_KEY.test(color)
+    cats.push({ id, letter: text(cat.letter), name: text(cat.name), color: usable ? color : '', retired: cat.retired === true })
+  }
+  const draft = record(box.draft) && real(box.draft.x) && real(box.draft.y) ? { x: box.draft.x, y: box.draft.y } : null
+  const focus = record(box.focus) && whole(box.focus.no) !== null && text(box.focus.token)
+    ? { no: box.focus.no, token: box.focus.token }
+    : null
+  const given = record(box.words) ? box.words : {}
+  const words = Object.fromEntries(IMPROVE_WORDS.map((name) => [name, text(given[name])]))
+  const tune = record(box.settings) ? box.settings : {}
+  const settings = { ...IMPROVE_PIN_SETTINGS }
+  const floor = { clusterPx: 0, splitZoom: 1, maxZoom: 1 }
+  for (const name of IMPROVE_TUNABLE) {
+    const value = tune[name]
+    if (real(value) && (name === 'maxZoom' ? value >= floor[name] : value > floor[name])) settings[name] = value
+  }
+  return { pins, cats, placing: box.placing === true, draft, open: whole(box.open), focus, words, settings }
+}
+
+// 맞춤 배율 — 핀 no 가 숫자 원에서 혼자 설 때까지 start 배율에서 `improveZoomTo` 를 거듭한다(maxZoom 에서 멈춘다 — 한 자리에 겹친 핀은
+// 확대로 갈라지지 않는다). unitPx 는 편집기 배율 1(전체 보기)의 1칸 px 다. 그 핀이 없으면 start 그대로.
+function improveSplitZoom(pins, no, frameH, unitPx, start, settings = IMPROVE_PIN_SETTINGS) {
+  let zoom = start
+  for (let step = 0; step < 64; step += 1) {
+    const group = improveCluster(pins, frameH, unitPx * zoom, settings.clusterPx).find((one) => one.nos.includes(no))
+    if (!group || group.count === 1 || zoom >= settings.maxZoom) return zoom
+    zoom = improveZoomTo(zoom, settings)
+  }
+  return zoom
+}
+
+// 보기에서 끌지 않은 누름 하나 → 할 일. target 은 누른 핀({pin: 번호}) · 숫자 원({cluster: 열쇠}) · 그 밖(null), point 는 누른 칸 점,
+// canvas 는 캔버스 {w, h} 다. 넣는 중(placing)이면 핀 위를 눌러도 자리다 — 캔버스 안이면 { act: 'point', x, y }, 밖이면
+// { act: 'none' }(누름을 먹고 아무것도 하지 않음). 아니면 핀 { act: 'pin', no } · 숫자 원 { act: 'cluster', key } · 그 밖 null(지금
+// 보기 누름 — 섬이 가른다).
+function improvePressPlan(target, placing, point, canvas) {
+  if (placing) return improveInside(point, canvas) ? { act: 'point', x: point.x, y: point.y } : { act: 'none' }
+  if (target && Number.isInteger(target.pin)) return { act: 'pin', no: target.pin }
+  if (target && typeof target.cluster === 'string' && target.cluster) return { act: 'cluster', key: target.cluster }
+  return null
+}
+
+// 키 하나 → 할 일. 넣는 중 Esc 는 { act: 'cancel' }, 핀 · 숫자 원에 초점이 있을 때 꾸밈 키 없는 Enter · Space 는 누름과 같다
+// (`improvePressPlan` 의 핀 · 숫자 원). 그 밖 null(지금 보기 키).
+function improveKeyPlan(key, modified, target, placing) {
+  if (key === 'Escape') return placing && !modified ? { act: 'cancel' } : null
+  if ((key !== 'Enter' && key !== ' ') || modified || !target) return null
+  return improvePressPlan(target, false, null, null)
+}
+
+// 분류 색 → 칠할 색. #RRGGBB 는 그대로, 색 키는 named(섬 `markColors` — 키 → 지금 테마 색)에서 푼다. 없으면 빈 글(분류 없음 꼴).
+function improveColor(color, named) {
+  if (typeof color !== 'string' || !color) return ''
+  if (IMPROVE_HEX.test(color)) return color
+  const found = named && typeof named === 'object' ? named[color] : ''
+  return typeof found === 'string' ? found : ''
+}
+
+// 핀 읽기 이름 — 「<번호> <제목> · <상태>」(제목이 비면 번호 · 상태만).
+function improvePinLabel(pin, words) {
+  const head = [String(pin.no), pin.title].filter(Boolean).join(' ')
+  return `${head} · ${pin.state === 'done' ? words.done : words.doing}`
+}
+
+// 숫자 원 읽기 이름 — 「<묶음 낱말> <수>」.
+function improveClusterLabel(group, words) {
+  return [words.cluster, String(group.count)].filter(Boolean).join(' ')
+}
+
+// 범례 끝에 붙일 개선 묶음 줄 — 머리(legend) · 빈 핀(doing) · 찬 핀(done) · 숫자 원(cluster) · 분류마다 { kind: 'cat', letter, text,
+// color }(받은 차례 — 숨김 분류는 이 층 핀이 쓸 때만) · 분류 없음(none — 이 층에 분류 없는 핀이나 모르는 분류 핀이 있을 때만).
+function improveLegendRows(data) {
+  const known = new Set(data.cats.map((cat) => cat.id))
+  const used = new Set(data.pins.map((pin) => pin.cat))
+  const rows = [
+    { kind: 'head', text: data.words.legend },
+    { kind: 'doing', text: data.words.doing },
+    { kind: 'done', text: data.words.done },
+    { kind: 'cluster', text: data.words.cluster },
+  ]
+  for (const cat of data.cats) {
+    if (cat.retired && !used.has(cat.id)) continue
+    rows.push({ kind: 'cat', letter: cat.letter, text: cat.name, color: cat.color })
+  }
+  if (data.pins.some((pin) => pin.cat === null || !known.has(pin.cat))) rows.push({ kind: 'none', text: data.words.none })
+  return rows
 }
