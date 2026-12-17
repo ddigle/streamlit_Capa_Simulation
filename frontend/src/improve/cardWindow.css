@@ -1,0 +1,161 @@
+/* 개선 카드 창 — 머리(제목 · 닫기) · 표지 줄(상태 모양 + 글 · 분류 색 점 + 글자 + 이름) · 값 줄 · 사진 줄 · 작업 줄. 그릇(옆 판 · 팝업)의 테는 부르는 쪽 몫. */
+.imp-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  min-width: 0;
+}
+.imp-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.imp-card-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.imp-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.imp-card-place,
+.imp-card-value {
+  overflow-wrap: anywhere;
+}
+.imp-card-place {
+  color: var(--capa-text-muted);
+}
+.imp-card-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.imp-state,
+.imp-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+/* 진행 중 빈 동그라미 · 완료 찬 동그라미 — 색이 아니라 모양으로 가른다(UI-ACC-03). */
+.imp-state-shape {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+.imp-state[data-state='done'] .imp-state-shape {
+  background: currentcolor;
+}
+.imp-state[data-state='hidden'] {
+  color: var(--capa-text-muted);
+}
+.imp-cat-dot {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  border: 1px solid var(--st-border-color);
+}
+.imp-cat-letter {
+  font-weight: 600;
+}
+.imp-card-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+}
+.imp-card-facts dt {
+  color: var(--capa-text-muted);
+}
+.imp-card-facts dd {
+  margin: 0;
+}
+.imp-card-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.imp-card-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.imp-card-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+}
+.imp-card-refuse {
+  display: block;
+  margin: 0;
+  color: var(--st-red-text-color);
+  font-size: 0.875rem;
+}
+.imp-card-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.imp-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.imp-card-actions:empty {
+  display: none;
+}
+.imp-card-label {
+  color: var(--capa-text-muted);
+  font-size: 0.875rem;
+}
+.imp-photo-row {
+  display: grid;
+  gap: 0.25rem;
+}
+.imp-photo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.imp-photo-cell {
+  display: inline-grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+.imp-photo {
+  display: inline-flex;
+  width: 6rem;
+  height: 4.5rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--capa-surface-subtle);
+  cursor: pointer;
+}
+.imp-photo[data-lead] {
+  border-width: 2px;
+}
+span.imp-photo {
+  cursor: default;
+}
+.imp-photo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.imp-photo-big {
+  display: flex;
+  justify-content: center;
+}
+.imp-photo-big .imp-photo-img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+}

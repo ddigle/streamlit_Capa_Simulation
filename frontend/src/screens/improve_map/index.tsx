@@ -1,4 +1,389 @@
-// Purpose: 개선 지도 화면 자리 — 화면 몸은 2단 갈래(F2b)가 이 파일을 이어받아 짓는다.
-export default function ImproveMap() {
-  return null
+// Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」, 사이드바 조회 조건(기간 · 분류 · 상태). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
+// 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 다. 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
+import { useQueryClient } from '@tanstack/react-query'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { IMPROVE_KEY } from '../../improve/api.ts'
+import { CardWindow } from '../../improve/CardWindow.tsx'
+import { CARD_TEXT } from '../../improve/cardText.ts'
+import { ImproveCatsField, ImproveStateField } from '../../improve/Conditions.tsx'
+import { dropMapLink, readMapLink, type MapLink } from '../../improve/link.ts'
+import type { PrepDeps } from '../../improve/photoPrep.ts'
+import { dayBounds, followRange, mapQuery } from '../../improve/query.ts'
+import { MARK_TEXT, storeMark, writeLocked } from '../../improve/storeState.ts'
+import type { ImproveCard } from '../../improve/types.ts'
+import { PageConditionRow } from '../../shell/Sidebar.tsx'
+import { SidebarPageCondition } from '../../shell/slots.tsx'
+import { useEditorAssets } from '../../space/api.ts'
+import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
+import { SpaceIsland } from '../../space/SpaceIsland.tsx'
+import { alertsStore } from '../../state/alerts.ts'
+import { useApp } from '../../state/app.ts'
+import { localEditsStore, useDropLocalEditsOnUnmount } from '../../state/localEdits.ts'
+import { readScreenValue, useScreenValue, writeScreenValue } from '../../state/screenValues.ts'
+import { SHELL_TEXT } from '../../text/shell.ts'
+import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
+import { Button } from '../../ui/kit/Button.tsx'
+import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
+import { EmptyLine } from '../../ui/kit/StateLine.tsx'
+import { readSideHeld, SidePane, writeSideHeld } from '../../ui/SidePane.tsx'
+import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
+import { UnfinishedStop } from '../pending/index.tsx'
+import { sceneOf, useMapView } from './api.ts'
+import {
+  editorCall,
+  FIRST_VIEW,
+  isFloorView,
+  islandImprove,
+  nextFocusToken,
+  rangeAfterApply,
+  readAsOf,
+  readCancel,
+  readNavigate,
+  readPin,
+  readPoint,
+  type CardOpen,
+  type MapDraft,
+  type MapFocus,
+  type MapView,
+} from './mapState.ts'
+import { MAP_PATH, MAP_TEXT, PAGE, SCREEN, TITLE } from './texts.ts'
+import './improve_map.css'
+
+const SIDE_STORE = 'capa.improve.side.v1'
+const SIDE_STACK_MEDIA = '(max-width: 640px)'
+const SIDE_KEYS = {
+  frame: 'improve_map_frame',
+  left: 'improve_map_left',
+  right: 'improve_map_right',
+  splitter: 'improve_map_splitter',
+  body: 'improve_map_side_body',
+}
+
+export type ImproveMapProps = {
+  /** 시험 · 다른 실행 환경이 섬 모듈 부르기를 바꾼다. */
+  loadModule?: ModuleLoader
+  /** 사진 굽기 길(시험 — 기본은 브라우저 캔버스). */
+  prep?: PrepDeps
+}
+
+function patchView(patch: Partial<MapView>): void {
+  writeScreenValue(SCREEN, 'view', { ...readScreenValue<MapView>(SCREEN, 'view', FIRST_VIEW), ...patch })
+}
+
+export default function ImproveMap(props: ImproveMapProps) {
+  const [view] = useScreenValue<MapView>(SCREEN, 'view', FIRST_VIEW)
+  const [placing, setPlacing] = useState(false)
+  const [draft, setDraft] = useState<MapDraft | null>(null)
+  const [open, setOpen] = useState<CardOpen>(null)
+  const [focus, setFocus] = useState<MapFocus | null>(null)
+  const [draftSeq, setDraftSeq] = useState(0)
+  // 묻고 버린 뒤 같은 카드 창이 남으면 쓰던 칸을 걷도록 창을 새로 세운다.
+  const [windowSeq, setWindowSeq] = useState(0)
+  const [dirty, setDirty] = useState(false)
+  const [asking, setAsking] = useState<{ run: () => void } | null>(null)
+  const [folded, setFolded] = useState(() => readSideHeld(SIDE_STORE, true).folded)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const dirtyRef = useRef(false)
+  const queryClient = useQueryClient()
+  const theme = useApp((state) => state.theme)
+  const assets = useEditorAssets()
+
+  const query = mapQuery({ asof: view.asof, range: view.range, cats: view.cats, state: view.state }, theme)
+  const result = useMapView(view.floor, query)
+  const scene = result.isError ? null : sceneOf(result.data, view.floor)
+  const shown = scene?.kind === 'view' ? scene.view : null
+  const floorView = shown && isFloorView(shown) ? shown : null
+  const call = shown ? editorCall(shown.editor) : null
+  const epoch = call && typeof call.data['epoch'] === 'string' ? call.data['epoch'] : null
+  const echoAsof = shown?.improve.asof ?? null
+  const today = shown?.meta.today ?? echoAsof ?? ''
+
+  // 저장하지 않은 카드 초안 — 껍데기의 떠나기 확인 · 탭 점(localEditsStore)과 화면 안 물음(guard)이 같은 값을 본다.
+  useDropLocalEditsOnUnmount(SCREEN, rootRef)
+  useEffect(() => {
+    dirtyRef.current = dirty
+    localEditsStore.getState().set(SCREEN, dirty ? { page: TITLE, names: [MAP_TEXT.editsName], top: MAP_TEXT.editsTop } : null)
+  }, [dirty])
+  const guard = useCallback((run: () => void) => {
+    if (dirtyRef.current) setAsking({ run })
+    else run()
+  }, [])
+
+  const unfold = useCallback(() => {
+    setFolded(false)
+    writeSideHeld(SIDE_STORE, { ...readSideHeld(SIDE_STORE, true), folded: false })
+  }, [])
+  const openCard = useCallback(
+    (no: number) => {
+      setPlacing(false)
+      setDraft(null)
+      setOpen((held) => (held && 'no' in held && held.no === no ? held : { no }))
+      unfold()
+    },
+    [unfold],
+  )
+  const openDraft = useCallback(
+    (point: MapDraft) => {
+      setPlacing(false)
+      setDraft(point)
+      setDraftSeq((value) => value + 1)
+      setOpen({ draft: true })
+      unfold()
+    },
+    [unfold],
+  )
+  const closeCard = useCallback(() => {
+    setOpen(null)
+    setDraft(null)
+    setFocus(null)
+    setDirty(false)
+  }, [])
+
+  // 목록에서 넘어옴 — 처음 그릴 때 · 주소가 바뀔 때(popstate) · 숨었다 다시 보일 때 이 화면 주소면 읽고 걷는다.
+  const applyLink = useCallback(
+    (link: MapLink) => {
+      patchView({ floor: link.floor, range: link.range, cats: link.cats })
+      setPlacing(false)
+      setDraft(null)
+      if (link.card === null) {
+        setOpen((held) => (held && 'draft' in held ? null : held))
+        return
+      }
+      setOpen({ no: link.card })
+      setFocus({ no: link.card, token: nextFocusToken() })
+      unfold()
+    },
+    [unfold],
+  )
+  useEffect(() => {
+    const take = () => {
+      if (!window.location.pathname.replace(/\/+$/, '').endsWith(MAP_PATH)) return
+      const link = readMapLink(window.location.search)
+      if (!link) return
+      dropMapLink()
+      guard(() => applyLink(link))
+    }
+    take()
+    window.addEventListener('popstate', take)
+    return () => window.removeEventListener('popstate', take)
+  }, [guard, applyLink])
+
+  // 도면에 없는 층(R16 422) — FAB 로 서고 카드 창은 그대로 둔다.
+  const noFloor = scene?.kind === 'no_floor' && !result.isPlaceholderData
+  useEffect(() => {
+    if (noFloor) patchView({ floor: null })
+  }, [noFloor])
+
+  // 저장소 없음(off) — Alarm 상태 한 줄. off 가 아니게 되면 같은 열쇠로 해소한다.
+  const offRaised = useRef(false)
+  const storeState = shown?.store.state ?? null
+  const offWhy = shown?.can.why ?? null
+  useEffect(() => {
+    if (storeState === null) return
+    const off = storeState === 'off'
+    if (!off && !offRaised.current) return
+    offRaised.current = off
+    const text = offWhy ?? ''
+    alertsStore.getState().ingest([{ code: 'IM-11', kind: 'state', level: 'check', short: text, full: text, scope: 'improve', fp: 'off', active: off }], PAGE)
+  }, [storeState, offWhy])
+
+  // 보기를 못 받음 — 까닭은 알림창, 화면 자리는 「데이터 Error」.
+  const failedText = result.isError ? SHELL_TEXT.failed : scene?.kind === 'failed' ? (scene.message ?? SHELL_TEXT.failed) : null
+  useEffect(() => {
+    if (failedText) alertsStore.getState().ingest([{ code: 'FL-04', kind: 'event', level: 'error', short: failedText, full: failedText }], PAGE)
+  }, [failedText])
+
+  // 「카드 넣기」 — 층 보기 · 저장소 ready · 쓰기 됨 · 섬이 섰을 때만. FAB 는 늘 잠근다.
+  const addWhy: string | null = !shown
+    ? null
+    : !floorView
+      ? shown.can.write
+        ? MAP_TEXT.fabWhy
+        : (shown.can.why ?? MAP_TEXT.fabWhy)
+      : (writeLocked(shown.store, shown.can) ?? (shown.store.state === 'ready' ? null : (shown.can.why ?? MARK_TEXT)))
+  const islandReady = Boolean(assets.data && call)
+  // 잠기면 넣기 손짓도 풀린 셈이다(누름은 보이는 값에서 뒤집는다).
+  const placingOn = placing && !addWhy && islandReady
+
+  const onEvent = useCallback(
+    (event: IslandEvent) => {
+      if (event.kind === 'state') {
+        const day = event.name === 'asOf' ? readAsOf(event.value) : null
+        if (day && day !== (readScreenValue<MapView>(SCREEN, 'view', FIRST_VIEW).asof ?? echoAsof)) patchView({ asof: day })
+        return
+      }
+      if (event.name === 'improvePoint') {
+        const point = readPoint(event.value, epoch)
+        if (point) guard(() => openDraft(point))
+      } else if (event.name === 'improvePin') {
+        const no = readPin(event.value, epoch)
+        if (no !== null) guard(() => openCard(no))
+      } else if (event.name === 'improveCancel') {
+        if (readCancel(event.value, epoch)) setPlacing(false)
+      } else if (event.name === 'navigate') {
+        const floor = readNavigate(event.value, epoch)
+        if (!floor) return
+        guard(() => {
+          patchView({ floor })
+          setPlacing(false)
+          setDraft(null)
+          setOpen((held) => (held && 'draft' in held ? null : held))
+        })
+      }
+    },
+    [epoch, echoAsof, guard, openCard, openDraft],
+  )
+
+  const onSaved = useCallback(
+    (saved: { no: number; card: ImproveCard | null; purged?: boolean }) => {
+      void queryClient.invalidateQueries({ queryKey: IMPROVE_KEY })
+      if (saved.purged) {
+        closeCard()
+        return
+      }
+      setDraft(null)
+      setOpen((held) => (held && 'no' in held && held.no === saved.no ? held : { no: saved.no }))
+    },
+    [queryClient, closeCard],
+  )
+
+  const improve = useMemo(() => (shown ? islandImprove({ view: shown, placing: placingOn, draft, open, focus }) : null), [shown, placingOn, draft, open, focus])
+  const extra = useMemo(() => (improve ? { improve } : null), [improve])
+
+  if (scene?.kind === 'stop') {
+    return (
+      <div className="imp-map" ref={rootRef} data-testid="improve-map">
+        <h1 className="capa-sr-only">{TITLE}</h1>
+        <UnfinishedStop stop={scene.stop} />
+      </div>
+    )
+  }
+
+  const mark = shown ? storeMark(shown.store) : null
+  const lead = (
+    <Button
+      label={MAP_TEXT.add}
+      icon="add_location_alt"
+      kind="secondary"
+      size="sm"
+      pressed={placingOn}
+      disabled={!islandReady || Boolean(addWhy)}
+      why={addWhy}
+      name="improve_map_add"
+      testId="improve-map-add"
+      onClick={() => setPlacing(!placingOn)}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !placingOn) return
+        event.preventDefault()
+        setPlacing(false)
+      }}
+    />
+  )
+  const left = (
+    <div className="imp-map-left">
+      {mark ? <DataErrorMark code={mark.code} text={mark.text} next={mark.next} /> : null}
+      {failedText || (shown && !call) ? <DataErrorMark code="FL-04" text={MARK_TEXT} next={null} /> : null}
+      {assets.data && call ? (
+        <SpaceIsland
+          key={call.key}
+          islandKey={call.key}
+          assets={assets.data}
+          data={call.data}
+          onEvent={onEvent}
+          lead={lead}
+          extra={extra}
+          {...(props.loadModule ? { loadModule: props.loadModule } : {})}
+        />
+      ) : null}
+    </div>
+  )
+
+  const cardDraft =
+    open && 'draft' in open && draft && floorView ? { floor: floorView.improve.floor, x: draft.x, y: draft.y, asof: floorView.improve.asof } : null
+  const side =
+    shown && open && ('no' in open || cardDraft) ? (
+      <CardWindow
+        key={'no' in open ? `card-${open.no}-${windowSeq}` : `draft-${draftSeq}`}
+        draft={cardDraft}
+        no={'no' in open ? open.no : null}
+        categories={shown.categories}
+        can={shown.can}
+        limits={shown.limits}
+        notices={shown.notices}
+        today={today}
+        page={PAGE}
+        onClose={closeCard}
+        onSaved={onSaved}
+        onDirty={setDirty}
+        {...(props.prep ? { prep: props.prep } : {})}
+      />
+    ) : (
+      <EmptyLine testId="improve-map-no-card">{MAP_TEXT.noCard}</EmptyLine>
+    )
+
+  const echo = shown?.improve ?? null
+  const bounds = echoAsof ? dayBounds(echoAsof) : null
+  return (
+    <div className="imp-map" ref={rootRef} data-testid="improve-map">
+      <h1 className="capa-sr-only">{TITLE}</h1>
+      <SidePane
+        left={left}
+        head={null}
+        railLabel={MAP_TEXT.rail}
+        folded={folded}
+        onFold={setFolded}
+        store={SIDE_STORE}
+        stackMedia={SIDE_STACK_MEDIA}
+        keys={SIDE_KEYS}
+      >
+        {side}
+      </SidePane>
+      <SidebarPageCondition>
+        {echo && echoAsof && bounds ? (
+          <PageConditionRow
+            slug="improve_range"
+            name={MAP_TEXT.range}
+            field={
+              <DateRangeField
+                label={MAP_TEXT.range}
+                start={echo.from}
+                end={echo.to}
+                min={bounds.min}
+                max={bounds.max}
+                today={echoAsof}
+                chips={[{ label: MAP_TEXT.followLabel, group: MAP_TEXT.followGroup, aria: MAP_TEXT.followAria, range: followRange(echoAsof), name: 'follow' }]}
+                bounded={false}
+                clearable={false}
+                name="improve_map_range"
+                testId="improve-map-range"
+                onApply={(range) => {
+                  if (range.start && range.end) patchView({ range: rangeAfterApply(range, echoAsof) })
+                }}
+              />
+            }
+          />
+        ) : null}
+        <ImproveCatsField categories={shown?.categories ?? []} value={view.cats} onApply={(cats) => patchView({ cats })} />
+        <ImproveStateField value={view.state} onApply={(state) => patchView({ state })} />
+      </SidebarPageCondition>
+      <ConfirmDialog
+        open={asking !== null}
+        title={CARD_TEXT.leaveTitle}
+        confirmLabel={CARD_TEXT.leaveMove}
+        danger
+        onConfirm={() => {
+          const run = asking?.run
+          setAsking(null)
+          dirtyRef.current = false
+          setDirty(false)
+          setWindowSeq((value) => value + 1)
+          run?.()
+        }}
+        onClose={() => setAsking(null)}
+        name="improve_map_leave"
+      >
+        <p>{CARD_TEXT.leaveLost}</p>
+      </ConfirmDialog>
+    </div>
+  )
 }

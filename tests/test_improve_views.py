@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -378,7 +379,11 @@ def test_bad_queries_are_422(lab: Lab, path: str) -> None:
 
 # --------------------------------------------------------------------------- 개선 지도
 def test_the_fab_map_counts_floors_over_the_default_range(stocked: Lab) -> None:
-    improve = stocked.data("/views/improve_map/fab")["improve"]
+    fab = stocked.data("/views/improve_map/fab")
+    improve = fab["improve"]
+    # 도면에 없는 층의 카드를 FAB 위에서 열어도 사진 준비 상한 · 알림 꼴이 있다(층 답과 같은 칸).
+    assert set(fab["notices"]) == set(improve_gate.photo_notices())
+    assert fab["limits"] == improve_gate.limits_json()
     start, end = improve_range.default_range(TODAY)
     assert (improve["asof"], improve["from"], improve["to"]) == (
         TODAY.isoformat(),
@@ -614,3 +619,32 @@ def test_the_real_islands_use_the_official_context(
     assert seen and all(seen)
     pins = json.loads(http(app, "GET", f"/api/v1/improve/pins?floor={floor}").body)["data"]
     assert pins["locked"] is None and pins["store"]["state"] == "off"
+
+
+def _ts_texts(source: str, name: str) -> dict[str, str]:
+    """TS `export const <name> = { 열쇠: '글', … }` 의 글 칸."""
+    block = source.split(f"export const {name} = {{", 1)[1].split("}", 1)[0]
+    return dict(re.findall(r"(\w+): '([^']*)'", block))
+
+
+def test_card_window_refusal_texts_are_the_server_texts() -> None:
+    """카드 창이 미리 막는 날짜 · 사진 수 · 도면 밖 거부 글은 서버 글과 같다."""
+    source = (Path(__file__).resolve().parents[1] / "frontend/src/improve/cardText.ts").read_text(
+        encoding="utf-8"
+    )
+    today = date(2026, 12, 18)
+    cases = {
+        "before_missing": improve_range.check_dates(None, None, today, has_after_photo=False),
+        "before_future": improve_range.check_dates(
+            today + timedelta(days=1), None, today, has_after_photo=False
+        ),
+        "after_no_photo": improve_range.check_dates(today, today, today, has_after_photo=False),
+        "after_early": improve_range.check_dates(
+            today, today - timedelta(days=1), today, has_after_photo=True
+        ),
+    }
+    server = {code: problem.text for code, problem in cases.items() if problem is not None}
+    assert _ts_texts(source, "DATE_TEXTS") == server
+    shown = _ts_texts(source, "REFUSED_TEXTS")
+    assert shown == {code: improve_gate.REFUSED_TEXTS[code] for code in shown}
+    assert set(shown) == {"photos_full", "off_plan"}

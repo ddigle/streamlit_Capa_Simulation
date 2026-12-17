@@ -488,6 +488,8 @@ async def fab_route(request: Request) -> JSONResponse:
                 "tally": _tally_short(rows, start, end, day),
             },
             **_shared(shelf),
+            "notices": improve_gate.photo_notices(),
+            "limits": improve_gate.limits_json(),
             "meta": _meta(),
         }
 
