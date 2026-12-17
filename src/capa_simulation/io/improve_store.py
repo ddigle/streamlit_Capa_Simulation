@@ -1985,7 +1985,8 @@ class ImproveStore:
     ) -> Card:
         """사진 한 장 — 사진 칸 `photo_next` 부터 두 벌을 조건부로 쓰고(있으면 다음 칸,
         `ORPHAN_SPAN` 칸까지) 판을 쓴다. 판 쓰기가 분명히 실패하면 이 요청이 만든 사진 키만 지운다
-        — 저장소 안 됨이면 판이 들어갔는지 모르므로 두고(고아는 영구 지우기 · 다음 칸이 걷는다)."""
+        — 저장소 안 됨이면 판이 들어갔는지 모르므로 두고(고아는 영구 지우기 · 다음 칸이 걷는다).
+        첫 후 사진의 후 날짜는 `today` 이되 전 날짜보다 앞이면 전 날짜다."""
         if side not in _SIDES:
             raise BadValue("side")
         for body, limit in ((view, VIEW_MAX_BYTES), (thumb, THUMB_MAX_BYTES)):
@@ -2005,7 +2006,7 @@ class ImproveStore:
             else:
                 changes["photos_after"] = (*old.photos_after, pid)
                 if old.after is None:
-                    changes["after"] = today
+                    changes["after"] = max(today, old.before)
             made_keys.extend(made)
             return self._next(old, who, **changes)
 
@@ -2068,7 +2069,7 @@ class ImproveStore:
     def restore_photo(self, no: int, pid: int, *, who: Writer, today: date | None = None) -> Card:
         """뺀 사진 되살림 — 그쪽 맨 끝에 붙는다. 그쪽이 3장이면 `photos_full`, 객체가 없으면
         `Gone`. 후 사진이 0장이던 카드는 후 날짜를 `today`(없으면 저장소 시계의 한국 날)로
-        채운다."""
+        채우되 전 날짜보다 앞이면 전 날짜로 채운다(판 읽기 검사가 받는 판만 쓴다)."""
 
         def build(old: Card) -> Card:
             entry = next((item for item in old.removed if item.pid == pid), None)
@@ -2087,7 +2088,8 @@ class ImproveStore:
             else:
                 changes["photos_after"] = (*old.photos_after, pid)
                 if old.after is None:
-                    changes["after"] = today or self.clock().astimezone(KST).date()
+                    day = today or self.clock().astimezone(KST).date()
+                    changes["after"] = max(day, old.before)
             return self._next(old, who, **changes)
 
         return self._change(no, who, build)

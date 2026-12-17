@@ -6,7 +6,7 @@ import hashlib
 import json
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import improve_fakes
@@ -1034,6 +1034,22 @@ def test_dates_on_the_edge_of_the_read_check_still_read(drive: MemoryDrive, make
     done = {"photos": {"before": [], "after": [1]}, "photo_next": 2}
     plant(drive, first(make), **done, before="2026-12-10", after="2026-12-10")
     assert make(drive).read_card(1, rev=1).after == date(2026, 12, 10)
+
+
+def test_an_after_day_filled_from_a_lagging_clock_is_not_before_the_before_day(
+    drive: MemoryDrive, make: Make
+) -> None:
+    """다른 서버의 업무 오늘이 하루 늦어도 첫 후 사진 · 되살림이 채우는 후 날짜는 전 날짜보다
+    앞서지 않는다 — 그 판을 판 읽기 검사가 받는다."""
+    store = make(drive)
+    store.create_card(draft(before=TODAY), who=A)
+    late = TODAY - timedelta(days=1)
+    added = store.add_photo(1, "after", view=VIEW, thumb=THUMB, who=A, today=late)
+    assert added.after == TODAY
+    assert make(drive).read_card(1).after == TODAY
+    store.remove_photo(1, 1, who=A)
+    back = store.restore_photo(1, 1, who=A, today=late)
+    assert back.after == TODAY and make(drive).read_card(1).rev == back.rev
 
 
 def test_a_forged_later_revision_is_not_taken_into_the_index(
