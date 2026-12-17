@@ -30,6 +30,7 @@ PAGE = FRONTEND / "village.html"
 GAME_DIR = FRONTEND / "village"
 GAME = GAME_DIR / "game.js"
 PALETTE = GAME_DIR / "palette.js"
+COLORS_MAX = 600
 STYLE = GAME_DIR / "village.css"
 TEXT_RULES = GAME_DIR / "rules" / "text.js"
 _COLOR_LITERAL = re.compile(r"#[0-9A-Fa-f]{3,8}\b|\brgba?\(|\bhsla?\(")
@@ -129,6 +130,12 @@ def test_the_game_files_start_with_their_purpose() -> None:
     for path in _game_modules():
         assert path.read_text(encoding="utf-8").startswith("// Purpose: "), _label(path)
     assert STYLE.read_text(encoding="utf-8").startswith("/* Purpose: ")
+
+
+def test_the_palette_stays_small() -> None:
+    """서로 다른 색이 600 을 넘지 않는다 — 새 그림은 있는 사다리를 먼저 쓴다."""
+    found = re.findall(r"#[0-9a-f]{6}(?![0-9a-f])", PALETTE.read_text(encoding="utf-8").lower())
+    assert 200 < len(set(found)) <= COLORS_MAX
 
 
 def test_colors_live_only_in_the_palette() -> None:

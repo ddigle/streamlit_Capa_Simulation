@@ -3,14 +3,15 @@ import { CSS_VARS } from './palette.js';
 import { $, bridgeCall, holdClock } from './base.js';
 import { holdStage, NET, S, SC, UI, store } from './state.js';
 import { buildVillage, buildFarm, buildHouse, enter, refreshMail } from './scenes.js';
-import { resize, loadSave, watchSave, checkDay, startLoops } from './draw.js';
+import { resize, loadSave, encSave, watchSave, checkDay, startLoops } from './draw.js';
 import { syncMe, netInit } from './net.js';
 import { el } from './ui.js';
 import { bindInput } from './input.js';
 import { buildArt } from './art/objects.js';
 import { buildPeople } from './art/people.js';
-import { encFarm } from './rules/farm.js';
-import { encHouse } from './rules/house.js';
+import { decoFarmInit } from './feats/deco_farm.js';
+import { petInit } from './feats/pet.js';
+import { ranchInit } from './feats/ranch.js';
 import { stampWait } from './feats/stamp.js';
 import { SAVE_PREFIX, SAVE_KEY_RE } from './rules/save.js';
 import { VILLAGE } from './rules/stages.js';
@@ -42,8 +43,11 @@ function boot() {
   // 판을 다시 맞출 때부터 서버의 오늘로 — PC 시계가 늦은 사람의 오늘 도장이 어제로 잘리지 않게
   holdClock(() => (typeof BRIDGE.now === 'function' ? BRIDGE.now() : null));
   const fresh = loadSave();
-  S.farmEnc = encFarm(S.save.farm.t); S.houseEnc = encHouse(S.save.house);
-  UI.init(); bindInput(); refreshMail();
+  encSave();
+  UI.init();
+  // 우리가 선 칸에는 꾸밈이 못 서므로 목장이 농장 꾸미기보다 먼저다
+  ranchInit(); decoFarmInit(); petInit();
+  bindInput(); refreshMail();
   S.scene = SC.v; resize();
   enter('v', ...VILLAGE.start, true);
   checkDay();

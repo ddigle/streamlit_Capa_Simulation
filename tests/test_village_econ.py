@@ -53,9 +53,13 @@ _RULES = (
 run(async () => {
   const E = await import(input.urls.econ), B = await import(input.urls.base);
   const Save = await import(input.urls.save);
+  const Look = await import(input.urls.look), Pet = await import(input.urls.pet);
   const V = input.v, DAY = 1000, realNow = Date.now;
   const out = {
-    table: E.ECON, edge: input.edges.map(([a, b]) => [B.realDay(a), B.realDay(b)]),
+    table: E.ECON,
+    wear: Object.values(Look.WEAR).flat().filter((w) => !w.free).map((w) => w.id),
+    pet_wear: Pet.PWEAR.map((w) => w.id),
+    edge: input.edges.map(([a, b]) => [B.realDay(a), B.realDay(b)]),
     stamp_pay: V.stamp_pay.map((_, i) => E.stampPay(i + 1)),
     gain: V.gain.map((c) => E.gain(c.coins, c.n)),
     fix_att: V.fix_att.map((c) => E.fixAtt(c.raw, DAY)),
@@ -109,11 +113,11 @@ run(async () => {
   out.late = [late(false), late(true)]; B.holdClock(null); Date.now = () => input.noon;
 
   // 저장을 거쳐도 남는다 · v1 에서 옮긴 판은 첫 도장부터 · 뒤 판의 맨 위 칸도 그대로
-  const later = { v: 2, coins: 900, att: { n: 7, d: day, s: day }, herd: { day: 1 },
-    win: { d: day, sum: 60, ids: ['a'] }, own: ['bow'], farm: { day: 1, t: [], herd: [1] } };
+  const later = { v: 2, coins: 900, att: { n: 7, d: day, s: day }, zz: { day: 1 },
+    win: { d: day, sum: 60, ids: ['a'] }, own: ['bow'], farm: { day: 1, t: [], zz: [1] } };
   const back = Save.parseSave(Save.saveText(Save.fixSave(later), 6), 2);
-  out.through = { att: back.att, herd: back.herd, win: back.win, own: back.own,
-    inner: 'herd' in back.farm, v1: Save.fixSave({ v: 1, coins: 10, att: { n: 3 } }).att };
+  out.through = { att: back.att, zz: back.zz, win: back.win, own: back.own,
+    inner: 'zz' in back.farm, v1: Save.fixSave({ v: 1, coins: 10, att: { n: 3 } }).att };
 
   // 창 둘이 같은 날 저마다 찍음 — 실제 여는 길 · 쓰는 판정으로
   { const disk = new Map(), KEY = 'person_0001', at = Save.SAVE_PREFIX + KEY;
@@ -152,7 +156,13 @@ def _ms(text: str) -> int:
 @pytest.fixture(scope="module")
 def rules() -> dict[str, Any]:
     data = {
-        "urls": _urls(econ="rules/econ.js", base="base.js", save="rules/save.js"),
+        "urls": _urls(
+            econ="rules/econ.js",
+            base="base.js",
+            save="rules/save.js",
+            look="rules/look.js",
+            pet="rules/pet.js",
+        ),
         "v": VECTORS,
         "edges": [[_ms(case["a"]), _ms(case["b"])] for case in VECTORS["day_edge"]],
         "noon": NOON,
@@ -181,6 +191,20 @@ def test_the_value_table_is_one_place(rules: dict[str, Any]) -> None:
     assert sum(VECTORS["stamp_pay"][:10]) == 1300
 
 
+def test_every_thing_for_sale_has_a_price(rules: dict[str, Any]) -> None:
+    """값의 열쇠는 입는 것 표의 id 와 하나도 빠짐 · 남음 없이 같고, 값은 모두 0 보다 크다."""
+    table = rules["table"]
+    assert list(table["wear"]) == rules["wear"]
+    assert list(table["petWear"]) == rules["pet_wear"]
+    assert len({*table["wear"], *table["petWear"]}) == 24 + 12
+    assert sum(table["wear"].values()) == 70400
+    assert sum(table["petWear"].values()) == 5700
+    assert sum(table["stage"]["farm"] + table["stage"]["house"]) == 26500
+    assert len(table["goods"]) == 3
+    paid = [*table["wear"].values(), *table["petWear"].values(), *table["herd"].values()]
+    assert min(paid + table["goods"] + [table["feed"]]) > 0
+
+
 def test_the_real_day_turns_at_korean_midnight(rules: dict[str, Any]) -> None:
     start = date(1970, 1, 1)
     for case, (a, b) in zip(VECTORS["day_edge"], rules["edge"], strict=True):
@@ -201,7 +225,7 @@ def test_today_asks_the_server_then_the_pc_clock(rules: dict[str, Any]) -> None:
         "pcAhead": 0,
         "unplugged": 1,
     }
-    # 게임 하루(5분)는 이 시각을 보지 않는다
+    # 서버 시각을 뽑은 뒤라 게임 하루(5분)도 PC 시계다
     assert got["frame"] == (NOON - 1767225600000) // 300000
 
 
@@ -244,7 +268,7 @@ def test_stamps_survive_the_save(rules: dict[str, Any]) -> None:
     got, day = rules["through"], rules["today"]["day"]
     assert got["att"] == {"n": 7, "d": day, "s": day}
     assert got["win"] == {"d": day, "sum": 60, "ids": ["a"]}
-    assert (got["herd"], got["own"], got["inner"]) == ({"day": 1}, ["bow"], False)
+    assert (got["zz"], got["own"], got["inner"]) == ({"day": 1}, ["bow"], False)
     assert got["v1"] == {"n": 0, "d": 0, "s": 0}
 
 

@@ -387,3 +387,93 @@ export function withAlpha(hex, a) {
   const k = Math.round(Math.min(1, Math.max(0, a)) * 1000) / 1000;
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + k + ')';
 }
+
+// 차림(lx)의 색 — 더 고르는 머리 색 · 신발(밑색 · 빛)은 표(rules/look.js 의 WEAR)와 같은 줄 차례이고 줄 0 은 다섯 자리 모습 그대로라 비워 둔다. 그 밖은 모자 · 소품의 재료로 RAMP 처럼 0 이 가장 어둡다.
+export const LOOK_X = Object.freeze({
+  hair: Object.freeze([null, PAL.blue17, PAL.pink05, PAL.blue15, PAL.blue16]),
+  shoes: Object.freeze([null, [PAL.red05, PAL.red12], [PAL.cream01, PAL.white], [RAMP.iron[0], PAL.blue17], [PAL.yellow02, PAL.yellow08]].map(Object.freeze)),
+  bow: Object.freeze([PAL.red01, PAL.pink01, PAL.pink02, PAL.pink07, PAL.pink09]),
+  straw: Object.freeze([PAL.brown32, PAL.tan08, PAL.tan11, PAL.yellow09, PAL.cream10]),
+});
+
+// 동물 털 — 탈과 동물이 함께 쓰는 재료로 RAMP 처럼 다섯 단, 0 이 가장 어둡다.
+export const FUR = Object.freeze({
+  cream: ['#a3835a', '#cfb487', '#ecd9b4', '#f9edd3', '#fffaf0'],
+  ochre: ['#85501f', '#b67838', '#d9a05b', '#edc287', '#fbe2b8'],
+  brown: ['#572e16', '#824c27', '#a9693a', '#c98c58', '#e8b88c'],
+  ash: ['#555a66', '#787e8a', '#9aa0a9', '#bdc3ca', '#e2e6ea'],
+  coal: ['#1a181f', '#29272f', '#3a3841', '#565460', '#7d7b88'],
+  snow: ['#a59d92', '#d2cbbf', '#ebe5da', '#f8f4ec', PAL.white],
+  orange: ['#8a4513', '#bd6724', '#e28b3d', '#f5b16a', '#ffd9a8'],
+  chick: ['#b07a12', '#dfa621', '#f9cd45', PAL.yellow08, '#fff4bb'],
+  beak: ['#8f5210', '#c97a18', '#f2a32c', '#ffc95a', PAL.nameTag],
+  rosy: ['#a8566a', '#d07f90', '#eda6b0', '#f9c8cd', '#ffe6e6'],
+  wool: ['#a8997f', '#d6c8ac', '#eee3cd', '#faf4e6', PAL.white],
+  skin: ['#8a5a44', '#c08a6c', '#e3b094', '#f4ccb2', '#ffe6d6'],
+});
+for (const steps of Object.values(FUR)) Object.freeze(steps);
+
+// 집 안 물건의 재료 사다리 — RAMP 와 같은 꼴(다섯 단, 0 이 가장 어둡다)이고 art/furniture.js 만 쓴다. 되도록 위의 색으로 채우고, 없는 단만 새 색이다.
+// quilt 이불 · sage 소파 천 · rose 분홍 천 · walnut 짙은 나무 · clay 질그릇 · 벽돌 · honey 겨자 천 · mint 부엌 칠 · steel 쇠 · brass 놋쇠 · fur 인형 털 · paper 한지
+export const ROOM = Object.freeze({
+  quilt: [PAL.blue05, PAL.blue08, PAL.blue12, PAL.blue18, PAL.blue27],
+  sage: ['#35604a', PAL.green03, PAL.green14, PAL.green19, PAL.green23],
+  rose: [PAL.pink01, '#d17a8d', PAL.pink03, PAL.pink09, PAL.cream18],
+  walnut: [PAL.brown02, PAL.brown08, PAL.brown22, PAL.brown36, PAL.tan12],
+  clay: [PAL.brown27, PAL.orange01, PAL.orange03, PAL.orange05, PAL.cream03],
+  honey: [PAL.woodShade, PAL.goldEdge, PAL.yellow06, PAL.yellow09, PAL.cream10],
+  mint: [PAL.teal03, '#74b3a5', PAL.green22, PAL.green23, PAL.green24],
+  steel: ['#5d6975', PAL.gray07, PAL.blue17, PAL.blue28, PAL.white],
+  brass: [PAL.brown21, PAL.brown42, PAL.tan11, PAL.yellow09, PAL.cream10],
+  fur: [PAL.brown16, PAL.brown33, PAL.tan05, PAL.tan21, PAL.tan29],
+  paper: [PAL.tan22, PAL.cream02, PAL.cream10, PAL.cream17, PAL.white],
+});
+for (const steps of Object.values(ROOM)) Object.freeze(steps);
+
+// 농장(작물 · 흙 · 칸 꾸밈 · 농장 물건) 색 사다리 — RAMP 와 같은 다섯 단. 재료가 RAMP 에 없는 것만 있는 색을 엮어 둔다(새 색 0).
+export const FARM = Object.freeze({
+  soil: [PAL.brown14, PAL.brown22, PAL.brown26, PAL.brown38, PAL.tan06],
+  mud: [PAL.brown03, PAL.brown05, PAL.brown08, PAL.brown18, PAL.brown34],
+  hay: [PAL.brown35, PAL.tan11, PAL.yellow06, PAL.yellow09, PAL.yellow11],
+  clay: [PAL.brown27, PAL.brown31, PAL.orange02, PAL.orange03, PAL.orange05],
+  mint: [PAL.teal01, PAL.teal03, PAL.teal04, PAL.teal05, PAL.green23],
+});
+for (const steps of Object.values(FARM)) Object.freeze(steps);
+
+// 강아지 · 고양이 — art/pets.js 가 쓴다. fur 는 rules/pet.js 의 털 차례(무늬 색도 이 표)이고 iris 는 눈 차례(까만 눈 · 웃는 눈은 빈칸), teal ~ straw 는 입는 것의 재료 사다리로
+// RAMP 처럼 다섯 단, 0 이 가장 어둡다. dish 는 밥그릇의 네 단이고, 나머지는 얼굴의 점 — 눈 흰자 · 짙은 털의 먹 · 코의 빛 · 고양이 코 · 짙은 털의 볼.
+// rose · dish · ink 는 가축 그림(art/animals.js)의 양털 끈 · 우유병 띠의 빛 · 젖소 눈알도 함께 쓴다
+export const PET = Object.freeze({
+  fur: [FUR.cream, FUR.ochre, FUR.brown, Object.freeze(['#2d1a12', '#462b1f', '#614231', '#815d48', '#a6836c']), FUR.ash, FUR.coal, FUR.snow, FUR.orange],
+  iris: [null, '#f0c437', '#7cc463', '#5ea2e0', '#b5743f', null],
+  teal: ['#0f4f4a', '#1b7a70', PAL.teal02, '#5fc4b6', '#b5ece2'],
+  cream: ['#b9a888', '#dccfb0', '#f3ead4', '#fdf8ea', PAL.white],
+  rose: ['#7a2438', '#a83a50', '#cf5a6c', '#e98b95', '#ffcdd0'],
+  rain: ['#9a6a08', '#d09a14', '#f5c62e', '#ffe06a', '#fff6bf'],
+  violet: ['#3b2270', '#5a3a9c', '#7c58c4', '#a488e0', '#d8c8f8'],
+  sky: ['#1f4f7d', '#3474ad', '#559bd2', '#8cc2ea', '#d2eafb'],
+  moss: ['#2c5a2a', '#447f3c', '#64a353', '#93c77c', '#d0ecbe'],
+  straw: ['#8a6420', '#b98c35', '#dfb75a', '#f3d88c', '#fff1c4'],
+  dish: [PAL.blue08, PAL.blue12, PAL.blue18, '#d2e5fb'],
+  white: '#f1eef6', ink: '#0d0b10', shine: '#6d5f62', nose: '#d9788a', blush: '#c9808a',
+});
+for (const steps of Object.values(PET)) Object.freeze(steps);
+
+// 가축 · 우리 집 · 먹이통 · 생산품 — 위의 털(FUR) · 재료 · PET 에 없는 것만. 앞의 여덟은 RAMP 와 같은 꼴(다섯 단, 0 이 가장 어둡다)이고 뒤는 낱색이다. art/animals.js 만 쓴다.
+// spot 젖소 얼룩 · horn 뿔 · shorn 털 깎은 몸 · moss 닭장 지붕 · clay 외양간 지붕 · hay 건초 · egg 달걀 · milk 우유 / glint 닭 눈에 비친 빛 · hoof 먼 발굽 · 가까운 발굽 ·
+// hole 닭장 문 · 외양간 다락 · 닭장 창의 속 · pane 창유리
+export const HERD = Object.freeze({
+  spot: [RAMP.iron[0], '#26242c', '#37343f', '#524f5c', '#767383'],
+  horn: ['#8f7b58', '#bda67c', '#dfcda6', '#f3e8cc', FUR.cream[4]],
+  shorn: ['#a08069', '#d3b59b', '#efd8c3', '#fbebdd', '#fffaf3'],
+  moss: ['#2f4a2c', '#47703c', '#5f9150', '#83b46c', '#b5d99a'],
+  clay: ['#6a2c1c', '#97452c', '#c0623f', '#dc8a5f', '#f5b98f'],
+  hay: ['#9a7420', '#c79a34', '#e8c25a', '#f7dc8a', '#fff2c0'],
+  egg: ['#b98a68', '#dcb491', '#f2d6ba', '#fcebda', PAL.white],
+  milk: ['#93a9ba', '#c3d4df', '#e8f0f4', '#f8fcfd', PAL.white],
+  glint: ['#c3bccf'],
+  hoof: ['#4a2f26', '#5e3b2f'],
+  hole: ['#241510', '#3a2418', '#3a2a20'],
+  pane: ['#b4cbd8'],
+});
+for (const steps of Object.values(HERD)) Object.freeze(steps);

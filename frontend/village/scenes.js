@@ -1,23 +1,30 @@
-// Purpose: 텃밭마을 장면 — 마을(광장과 남쪽 놀이 마당) · 농장 · 집 안을 짓고(앉는 자리 표 포함) 땅을 굽고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
+// Purpose: 텃밭마을 장면 — 마을(광장과 남쪽 놀이 마당)을 짓고(앉는 자리 표 포함 — 농장 · 집 안은 scenes/) 장면 짓기 도우미를 내고 땅을 굽고, 보이는 농장 · 집의 단계에 장면을 맞추고, 길 찾기 · 장면 옮기기 · 장면 안 쓸 거리(가게 · 게시판 · 우편함 · 출하 상자)를 맡는다.
 import { PAL, RAMP } from './palette.js';
 import { $, clamp, mulberry32 } from './base.js';
-import { ART, NET, S, SC, UI } from './state.js';
+import { ART, bareOver, NET, S, SC, tellParts, UI } from './state.js';
 import { snapCamera, ACT_KINDS } from './draw.js';
 import { netTick, nameOf } from './net.js';
 import { toggleSide } from './ui.js';
 import { safeSpot, unstick, faceTo } from './input.js';
 import { chk, kit, mk, R } from './art/kit.js';
 import { SIZE } from './art/objects.js';
-import { pFloor, pWall } from './art/furniture.js';
+import { pFloor, pSide, pWall } from './art/furniture.js';
 import { cancelHold } from './feats/deco.js';
+import { checkSeat } from './feats/sit.js';
 import { benchSeats, rimSeats, stoolSeats, swingSeats } from './rules/pose.js';
 import { lookShirt } from './rules/look.js';
-import { FIELD } from './rules/farm.js';
-import { houseSolid, DOOR_FRONT } from './rules/house.js';
-import { VILLAGE, FARM_STAGES, FARM_WAYS, HOUSE_STAGES } from './rules/stages.js';
+import { fieldOf } from './rules/farm.js';
+import { doorFront, houseSolid } from './rules/house.js';
+import { decHerd } from './rules/herd.js';
+import { VILLAGE, FARM_WAYS } from './rules/stages.js';
+
+import { buildFarm } from './scenes/farm.js';
+import { buildHouse } from './scenes/house.js';
+
+export { buildFarm, buildHouse };
 
 // ---- 땅 칸 ----------------------------------------------------------------
-const G = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, FIELD: 4, FLOOR: 5, WALL: 6, SIDE: 7, VOID: 8, MAT: 9 };
+export const G = { GRASS: 0, PATH: 1, STONE: 2, WATER: 3, FIELD: 4, FLOOR: 5, WALL: 6, SIDE: 7, VOID: 8, MAT: 9 };
 const TURF = RAMP.grass, DIRT = RAMP.dirt, PAVE = RAMP.pave, POND = RAMP.water;
 const r16 = (r) => (r() * 16) | 0;
 // 한 칸(16×16)을 점마다 정한 색으로 — 같은 색이 이어지면 한 번에 칠한다. at(가로, 세로) 가 빈 값이면 그대로 둔다
@@ -183,30 +190,32 @@ function pWater(x, px, py, r, nb, f) {
   });
 }
 
-// ---- 장면: 마을 · 농장 · 집 안 ---------------------------------------------------
+// ---- 장면 꼴과 짓기 도우미(농장 · 집 안은 scenes/ 의 파일이 이 도우미로 짓는다) · 마을 ----------------------------
 // deco 는 풀밭에 핀 꽃(1 한두 송이 · 2 꽃밭)이다
 // seats 는 앉는 자리 표(rules/pose.js 의 자리 꼴) — 물건을 놓는 줄이 물건과 함께 넣는다. 집 안 자리는 가구에서 따로 낸다(houseSeats)
-function Scene(id, w, h, name) {
+export function Scene(id, w, h, name) {
   return { id, w, h, name, g: new Uint8Array(w * h).fill(G.GRASS), deco: new Uint8Array(w * h), solid: new Uint8Array(w * h), objs: [], exits: [], acts: [], lights: [], seats: [], fence: new Uint8Array(w * h), grounds: new Map() };
 }
 export const inb = (sc, x, y) => x >= 0 && y >= 0 && x < sc.w && y < sc.h;
 const gAt = (sc, x, y) => (inb(sc, x, y) ? sc.g[y * sc.w + x] : G.VOID);
-function rectG(sc, x, y, w, h, t) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.g[j * sc.w + i] = t; }
-function rectSolid(sc, x, y, w, h, v = 1) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.solid[j * sc.w + i] = v; }
-function ellG(sc, cx, cy, rx, ry, t) { for (let j = 0; j < sc.h; j++) for (let i = 0; i < sc.w; i++) if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1) sc.g[j * sc.w + i] = t; }
-function obj(sc, o) { sc.objs.push(o); return o; }
+export function rectG(sc, x, y, w, h, t) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.g[j * sc.w + i] = t; }
+export function rectSolid(sc, x, y, w, h, v = 1) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (inb(sc, i, j)) sc.solid[j * sc.w + i] = v; }
+export function ellG(sc, cx, cy, rx, ry, t) { for (let j = 0; j < sc.h; j++) for (let i = 0; i < sc.w; i++) if (((i - cx) / rx) ** 2 + ((j - cy) / ry) ** 2 <= 1) sc.g[j * sc.w + i] = t; }
+// 한 칸에 선 것은 그 칸 번호 at 을, 빛을 내는 것은 sc.lights 의 그 줄(같은 배열) lights 를 단다 — 농장에서 그 칸이 걷히면(S.farmOver.free) 그림 · 막힘 · 빛이 함께 빠진다
+export function obj(sc, o) { sc.objs.push(o); return o; }
 // 뒤에 사람이 들면 비쳐 보이는 물건(draw.js hidesFace)의 진하기 see — 나무는 줄지어 서서 둘 · 셋이 겹치므로 더 옅다. fade 는 지금 진하기, pad 는 그림 양 끝에서
 // 얼굴을 가리지 않는 폭(가게는 차양보다 높은 간판만 가린다)
-const SEE = 0.4, SEE_LEAF = 0.2;
+export const SEE = 0.4;
+const SEE_LEAF = 0.2;
 // low 면 잎을 낮춘 나무
 function tree(sc, tx, ty, v, low = false) {
-  obj(sc, { spr: ART.tree[low ? v + 3 : v], x: tx * 16 + 8 - 17, y: ty * 16 + 19 - SIZE.tree[1], sy: ty * 16 + 14, sh: [tx * 16 + 8, ty * 16 + 14, 11, 3], kind: 'tree', see: SEE_LEAF, fade: 1 });
+  obj(sc, { spr: ART.tree[low ? v + 3 : v], x: tx * 16 + 8 - 17, y: ty * 16 + 19 - SIZE.tree[1], sy: ty * 16 + 14, sh: [tx * 16 + 8, ty * 16 + 14, 11, 3], kind: 'tree', see: SEE_LEAF, fade: 1, at: ty * sc.w + tx });
   rectSolid(sc, tx, ty, 1, 1);
 }
 function freeAround(sc, x, y, r, ok) { for (let j = y - r; j <= y + r; j++) for (let i = x - r; i <= x + r; i++) { const t = gAt(sc, i, j); if (!ok(t) || (inb(sc, i, j) && sc.solid[j * sc.w + i])) return false; } return true; }
-const bush = (sc, x, y) => { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 17 - SIZE.bush[1], sy: y * 16 + 13, sh: [x * 16 + 8, y * 16 + 14, 9, 2] }); rectSolid(sc, x, y, 1, 1); };
-const rock = (sc, x, y) => { obj(sc, { spr: ART.rock, x: x * 16 - 1, y: y * 16 + 17 - SIZE.rock[1], sy: y * 16 + 12, sh: [x * 16 + 8, y * 16 + 14, 8, 2] }); rectSolid(sc, x, y, 1, 1); };
-const lamp = (sc, x, y, r = 46) => { obj(sc, { spr: ART.lamp, x: x * 16 + 2, y: y * 16 + 17 - SIZE.lamp[1], sy: y * 16 + 14, sh: [x * 16 + 8, y * 16 + 14, 5, 2], see: SEE, fade: 1 }); rectSolid(sc, x, y, 1, 1); sc.lights.push([x * 16 + 8, y * 16 - 9, r]); };
+export const bush = (sc, x, y) => { obj(sc, { spr: ART.bush, x: x * 16 - 3, y: y * 16 + 17 - SIZE.bush[1], sy: y * 16 + 13, sh: [x * 16 + 8, y * 16 + 14, 9, 2], at: y * sc.w + x }); rectSolid(sc, x, y, 1, 1); };
+const rock = (sc, x, y) => { obj(sc, { spr: ART.rock, x: x * 16 - 1, y: y * 16 + 17 - SIZE.rock[1], sy: y * 16 + 12, sh: [x * 16 + 8, y * 16 + 14, 8, 2], at: y * sc.w + x }); rectSolid(sc, x, y, 1, 1); };
+export const lamp = (sc, x, y, r = 46) => { const light = [x * 16 + 8, y * 16 - 9, r]; obj(sc, { spr: ART.lamp, x: x * 16 + 2, y: y * 16 + 17 - SIZE.lamp[1], sy: y * 16 + 14, sh: [x * 16 + 8, y * 16 + 14, 5, 2], see: SEE, fade: 1, at: y * sc.w + x, lights: [light] }); rectSolid(sc, x, y, 1, 1); sc.lights.push(light); };
 const bench = (sc, x, y) => { obj(sc, { spr: ART.bench, x: x * 16 - 1, y: y * 16 + 17 - SIZE.bench[1], sy: y * 16 + 14, sh: [x * 16 + 16, y * 16 + 14, 15, 2] }); rectSolid(sc, x, y, 2, 1); sc.seats.push(...benchSeats(x, y)); };
 // 화단(가로 두 칸) — 쓸 거리
 const bed = (sc, x, y) => { obj(sc, { spr: ART.bed, x: x * 16 - 1, y: y * 16 + 17 - SIZE.bed[1], sy: y * 16 + 14, sh: [x * 16 + 16, y * 16 + 14, 15, 2] }); rectSolid(sc, x, y, 2, 1); sc.acts.push({ kind: 'bed', x, y, w: 2, h: 1, label: '화단' }); };
@@ -224,7 +233,7 @@ function swings(sc, x, y) {
   obj(sc, { spr: ART.swing, x: gx - 1, y: gy + 17 - SIZE.swing[1], sy: gy + 14, kind: 'swing', seats, feet });
   rectSolid(sc, x, y, 5, 1); sc.seats.push(...seats);
 }
-function scatter(sc, seed, n, reserve) {
+export function scatter(sc, seed, n, reserve) {
   const r = mulberry32(seed);
   for (let k = 0; k < n * 6 && n > 0; k++) {
     const x = 1 + Math.floor(r() * (sc.w - 2)), y = 1 + Math.floor(r() * (sc.h - 2));
@@ -237,13 +246,13 @@ function scatter(sc, seed, n, reserve) {
   }
 }
 // 테두리 나무 — 출구 ex 의 칸과 그 위아래 한 칸은 틈으로 두고, 틈 바로 아래 나무는 잎을 낮춰 길 어귀를 덮지 않게 한다
-function borderTrees(sc, seed, ex) {
+export function borderTrees(sc, seed, ex) {
   const r = mulberry32(seed), gap = (x, y) => x === ex.x && y >= ex.y - 1 && y <= ex.y + ex.h;
   for (let x = 0; x < sc.w; x++) for (const y of [0, sc.h - 1]) if (!gap(x, y) && gAt(sc, x, y) === G.GRASS) tree(sc, x, y, r() < 0.15 ? 1 : 0);
   for (let y = 1; y < sc.h - 1; y++) for (const x of [0, sc.w - 1]) if (!gap(x, y) && gAt(sc, x, y) === G.GRASS) tree(sc, x, y, r() < 0.15 ? 2 : 0, x === ex.x && y === ex.y + ex.h + 1);
 }
-function sprinkleFlowers(sc, seed, p, y0 = 0) { const r = mulberry32(seed); for (let i = y0 * sc.w; i < sc.w * sc.h; i++) if (sc.g[i] === G.GRASS && !sc.solid[i] && r() < p) sc.deco[i] = sc.deco[i] || 1; }
-function fence(sc, x, y) { sc.fence[y * sc.w + x] = 1; rectSolid(sc, x, y, 1, 1); }
+export function sprinkleFlowers(sc, seed, p, y0 = 0) { const r = mulberry32(seed); for (let i = y0 * sc.w; i < sc.w * sc.h; i++) if (sc.g[i] === G.GRASS && !sc.solid[i] && r() < p) sc.deco[i] = sc.deco[i] || 1; }
+export function fence(sc, x, y) { sc.fence[y * sc.w + x] = 1; rectSolid(sc, x, y, 1, 1); }
 
 // 마을은 광장(위 VILLAGE.yard 줄)을 제 크기로 먼저 다 지은 뒤 그 아래에 놀이 마당 줄을 잇는다 — 테두리 나무 · 흩뿌림 · 꽃은 난수 차례가 칸 수에 묶여
 // 있어, 한꺼번에 지으면 광장의 물건이 모두 다른 자리로 밀린다
@@ -294,7 +303,7 @@ function buildSquare() {
   rectSolid(sc, 18, 11, 4, 2); rectSolid(sc, 19, 10, 2, 1); sc.seats.push(...rimSeats(18, 11, 4, 2));
   obj(sc, { spr: ART.shop, x: 15 * 16 - 1, y: 6 * 16 + 1 - SIZE.shop[1], sy: 6 * 16 - 1, sh: [17 * 16, 6 * 16 - 2, 32, 3], see: SEE, fade: 1, pad: 14 });
   rectSolid(sc, 15, 3, 4, 3);
-  sc.acts.push({ kind: 'shop', x: 15, y: 3, w: 4, h: 4, label: '씨앗 · 가구 가게' });
+  sc.acts.push({ kind: 'shop', x: 15, y: 3, w: 4, h: 4, label: '가게' });
   obj(sc, { spr: ART.board, x: 23 * 16 - 1, y: 7 * 16 - SIZE.board[1], sy: 7 * 16 - 2, sh: [24 * 16, 7 * 16 - 2, 14, 2], see: SEE, fade: 1 });
   rectSolid(sc, 23, 6, 2, 1);
   sc.acts.push({ kind: 'board', x: 23, y: 5, w: 2, h: 3, label: '마을 게시판' });
@@ -309,46 +318,13 @@ function buildSquare() {
   sprinkleFlowers(sc, 5, 0.07);
   return sc;
 }
-export function buildFarm() {
-  // 밭 F 는 울타리 한 줄이 둘러싸고, 마을 쪽 출구 줄(gate)에서 밭 울타리 틈까지 길이 난다
-  const st = FARM_STAGES[0], F = st.field, gate = FARM_WAYS.toVillage, door = FARM_WAYS.toHouse;
-  const sc = Scene('f', st.w, st.h, '농장');
-  rectG(sc, F.x, F.y, F.w, F.h, G.FIELD);
-  rectG(sc, 0, gate.y, F.x - 1, gate.h, G.PATH); rectG(sc, 5, 7, 2, 3, G.PATH);
-  ellG(sc, 4.5, 15.6, 3.4, 2.4, G.WATER);
-  obj(sc, { spr: ART.house, x: 3 * 16 - 1, y: 7 * 16 + 9 - SIZE.house[1], sy: 7 * 16 - 1, kind: 'house', sh: [6 * 16, 7 * 16, 46, 3] });
-  rectSolid(sc, 3, 2, 6, 5); sc.solid[door.y * sc.w + door.x] = 0;
-  sc.lights.push([3 * 16 + 19, 2 * 16 + 58, 30], [3 * 16 + 71, 2 * 16 + 58, 30]);
-  obj(sc, { spr: ART.bin, x: 9 * 16 - 5, y: 7 * 16 - 21, sy: 7 * 16 - 2, sh: [9 * 16 + 8, 7 * 16 - 2, 11, 2] });
-  rectSolid(sc, 9, 6, 1, 1);
-  sc.acts.push({ kind: 'bin', x: 9, y: 6, w: 1, h: 1, label: '출하 상자' });
-  for (let x = F.x - 1; x <= F.x + F.w; x++) { fence(sc, x, F.y - 1); fence(sc, x, F.y + F.h); }
-  for (let y = F.y; y < F.y + F.h; y++) { fence(sc, F.x + F.w, y); if (y < gate.y || y >= gate.y + gate.h) fence(sc, F.x - 1, y); }
-  sc.exits.push({ ...gate, to: 'village', label: '마을로' });
-  sc.exits.push({ ...door, to: 'house', label: '집 안으로' });
-  lamp(sc, 7, 8, 40);
-  for (const [x, y] of [[2, 7], [9, 3], [10, 4]]) bush(sc, x, y);
-  borderTrees(sc, 3, gate);
-  scatter(sc, 9, 10, (x, y) => (x >= 1 && x <= 11 && y >= 1 && y <= 12) || (x >= F.x - 2 && x <= F.x + F.w + 1 && y >= F.y - 2 && y <= F.y + F.h + 1));
-  sprinkleFlowers(sc, 13, 0.05);
-  return sc;
-}
-export function buildHouse() {
-  // 방 rm 위는 벽, 양옆 한 줄과 맨 아래 줄은 벽 옆면, 맨 아래 줄 가운데 문 dr 에 발판
-  const st = HOUSE_STAGES[0], rm = st.room, dr = st.door, W = st.w, H = st.h;
-  const sc = Scene('h', W, H, '집 안');
-  sc.g.fill(G.FLOOR); rectG(sc, rm.x, 0, rm.w, rm.y, G.WALL);
-  rectG(sc, 0, 0, 1, H, G.SIDE); rectG(sc, W - 1, 0, 1, H, G.SIDE); rectG(sc, rm.x, dr.y, rm.w, 1, G.SIDE); rectG(sc, dr.x, dr.y, dr.w, 1, G.MAT);
-  rectSolid(sc, 0, 0, W, rm.y); rectSolid(sc, 0, 0, 1, H); rectSolid(sc, W - 1, 0, 1, H); rectSolid(sc, rm.x, dr.y, dr.x - rm.x, 1); rectSolid(sc, dr.x + dr.w, dr.y, rm.x + rm.w - dr.x - dr.w, 1);
-  sc.exits.push({ x: dr.x, y: dr.y, w: dr.w, h: 1, to: 'farmDoor', label: '밖으로' });
-  sc.indoor = true;
-  return sc;
-}
 
-// 땅 그림은 장면마다 미리 한 장으로 굽고(물결 세 장) 그릴 때는 통째로 붙인다. 물결 둘째 · 셋째 장은 첫 장을 옮겨 물 칸만 다시 칠한다
+// 땅 그림은 장면마다 미리 한 장으로 굽고(물결 세 장) 그릴 때는 통째로 붙인다. 물결 둘째 · 셋째 장은 첫 장을 옮겨 물 칸만 다시 칠한다.
+// 집 안은 벽지 · 바닥마다 한 장이라 장면마다 여섯 장까지만 쥐고, 오래 안 쓴 것부터 버린다
+const ROOM_GROUNDS = 6;
 export function bakeGround(sc, f, style) {
-  const key = f + ':' + (style ? style.join('') : '');
-  let cv = sc.grounds.get(key); if (cv) return cv;
+  const key = f + ':' + (style ? style.join('') : ''), cv = sc.grounds.get(key);
+  if (cv) { if (style) { sc.grounds.delete(key); sc.grounds.set(key, cv); } return cv; }
   const [c, x] = mk(sc.w * 16, sc.h * 16);
   if (f) x.drawImage(bakeGround(sc, 0, style), 0, 0); else if (!sc.indoor) pMeadow(x, sc);
   for (let ty = 0; ty < sc.h; ty++) for (let tx = 0; tx < sc.w; tx++) {
@@ -363,10 +339,11 @@ export function bakeGround(sc, f, style) {
     else if (t === G.WATER) pWater(x, px, py, r, nb, f);
     else if (t === G.FLOOR) pFloor(x, px, py, tx, ty, style[1]);
     else if (t === G.WALL) pWall(x, px, py, tx, ty, style[0]);
-    else if (t === G.SIDE) { R(x, px, py, 16, 16, PAL.brown05); R(x, px, py, 16, 2, PAL.brown17); if (tx === 0) R(x, px + 14, py, 2, 16, PAL.brown17); if (tx === sc.w - 1) R(x, px, py, 2, 16, PAL.brown17); }
+    else if (t === G.SIDE) pSide(x, px, py, tx === 0 ? 1 : tx === sc.w - 1 ? -1 : 0, ty === sc.h - 1);
     else if (t === G.MAT) { R(x, px, py, 16, 16, PAL.brown05); R(x, px + 1, py + 2, 14, 12, PAL.brown27); for (let k = 4; k < 14; k += 3) R(x, px + 1, py + k, 14, 1, PAL.brown39); }
   }
-  sc.grounds.set(key, c); return c;
+  sc.grounds.set(key, c); if (style && sc.grounds.size > ROOM_GROUNDS) sc.grounds.delete(sc.grounds.keys().next().value);
+  return c;
 }
 
 // 길 찾기(4방향 A*) — 장면이 작아 열린 목록은 그냥 훑는다.
@@ -402,12 +379,53 @@ export function ownerEntry(owner) {
   for (const e of NET.peers.values()) if (e.p && e.key === owner) return e;
   return null;
 }
-// 주인이 잠깐 안 보여도(다시 붙는 중) 마지막으로 받은 모습을 보여 준다
-export function viewedFarm() { if (S.owner === S.sid) return S.save.farm.t; const e = ownerEntry(S.owner); if (e && e.farm) S.lastFarm = e.farm; return (e && e.farm) || S.lastFarm || null; }
+// 주인이 잠깐 안 보여도(다시 붙는 중) 마지막으로 받은 모습을 보여 준다. 농장은 { z, t }, 집은 { z, w, f, items } — z 는 넓힌 단계(없으면 0)
+export function viewedFarm() { if (S.owner === S.sid) return S.save.farm; const e = ownerEntry(S.owner); if (e && e.farm) S.lastFarm = e.farm; return (e && e.farm) || S.lastFarm || null; }
 export function viewedHouse() { if (S.owner === S.sid) return S.save.house; const e = ownerEntry(S.owner); if (e && e.house) S.lastHouse = e.house; return (e && e.house) || S.lastHouse || null; }
+// 보이는 농장의 동물 목록 — 내 것은 저장의 줄, 남의 것은 받은 글을 푼 것(rules/herd.js openOf 가 둘 다 읽는다)
+export function viewedHerd() {
+  if (S.owner === S.sid) return (S.save.herd && S.save.herd.list) || [];
+  const e = ownerEntry(S.owner); if (e) S.lastHerd = decHerd(e.p.hd, stageSeen('f')); return S.lastHerd || [];
+}
+
+// ---- 단계마다의 장면 ------------------------------------------------------------
+// SC.f · SC.h 는 지금 보이는 단계의 장면이다 — 장면에 들 때(enter)와 선 채로 단계가 바뀐 때(restage)만 갈아 낀다. 단계는 적어 두지 않고 볼 때마다 보이는
+// 농장 · 집에서 읽는다
+export const sceneStage = (sc) => (sc && sc.z) || 0;
+const PLACES = { f: [], h: [] };
+const stageSeen = (k) => { const v = k === 'f' ? viewedFarm() : k === 'h' ? viewedHouse() : null; return (v && v.z) || 0; };
+const kindHere = () => (!S.scene ? '' : S.scene === SC.f ? 'f' : S.scene === SC.h ? 'h' : 'v');
+// 지금 보이는 장소의 단계 — 마을은 0
+export const viewedStage = () => stageSeen(kindHere());
+// 그 단계의 농장(k = 'f') · 집 안('h') 장면 — 지금 것이 그 단계면 지금 것, 아니면 처음 찾을 때 지어 쥐고 있는 것
+export function placeOf(k, z) {
+  if (SC[k] && sceneStage(SC[k]) === z) return SC[k];
+  return PLACES[k][z] || (PLACES[k][z] = k === 'f' ? buildFarm(z) : buildHouse(z));
+}
+// 보이는 장면을 단계 z 의 것으로 — 물러난 장면은 쥐고 있되 땅 그림은 버린다(다시 들면 굽는다)
+function swapPlace(k, z) {
+  const was = SC[k], sc = placeOf(k, z);
+  if (was && was !== sc) { PLACES[k][sceneStage(was)] = was; if (was.grounds) was.grounds.clear(); }
+  return (SC[k] = sc);
+}
+// 보이는 집의 가구가 막는 칸을 지금 집 장면의 칸 번호로 다시 센다
+export function solidHouse() { S.houseSolid = houseSolid(viewedHouse() || { items: [] }, sceneStage(S.scene)); }
+// 선 채로 보이는 것이 바뀐 때 — 단계가 달라졌으면 장면을 갈아 끼우고, 막힌 칸을 다시 지어 비켜 선다. 카메라는 튀지 않고 따라간다. 마을이면 아무 일도 없다
+export function restage() {
+  const k = kindHere(); if (k !== 'f' && k !== 'h') return;
+  const z = stageSeen(k); if (sceneStage(S.scene) !== z) S.scene = swapPlace(k, z);
+  if (k === 'f') refarm(); else { solidHouse(); unstick(); }
+}
+// 농장에 선 채로 땅이 바뀐 때 — 덧땅을 다시 짓고, 막힌 칸에서 비켜 서고, 앉은 자리를 다시 본다
+export function refarm() { if (kindHere() !== 'f') return; overlay(); unstick(); checkSeat(); }
+// 덧땅(S.farmOver)을 비우고 보이는 농장의 것으로 다시 짓는다 — 다른 장면이면 비우기만
+function overlay() { S.farmOver = bareOver(); if (S.scene === SC.f) tellParts('land', S.farmOver, sceneStage(SC.f)); }
+// 농장의 그 칸이 막혔나 — 물은 늘, 장면 물건은 걷힌 칸이 아니면, 덧땅이 막는 칸은 늘
+export const landShut = (sc, i, o) => sc.g[i] === G.WATER || o.solid.has(i) || (!!sc.solid[i] && !o.free.has(i));
 export function blockedIn(sc, x, y) {
   if (!inb(sc, x, y)) return true;
-  const i = y * sc.w + x; if (sc.solid[i] || sc.g[i] === G.WATER) return true;
+  const i = y * sc.w + x; if (sc === SC.f) return landShut(sc, i, S.farmOver);
+  if (sc.solid[i] || sc.g[i] === G.WATER) return true;
   if (sc === SC.v && S.mailSolid.has(i)) return true;
   if (sc === SC.h && S.houseSolid.has(i) && !onExit(sc, x, y)) return true;
   return false;
@@ -422,7 +440,7 @@ export function everyoneHere() {
 // ---- 장면 옮기기 -------------------------------------------------------------
 export const DIRV = [[0, 1], [0, -1], [-1, 0], [1, 0]];
 export const meTile = () => [Math.floor(S.me.x / 16), Math.floor((S.me.y - 4) / 16)];
-export const inField = (tx, ty) => tx >= FIELD.x && ty >= FIELD.y && tx < FIELD.x + FIELD.w && ty < FIELD.y + FIELD.h;
+export const inField = (tx, ty) => { const F = fieldOf(sceneStage(SC.f)); return tx >= F.x && ty >= F.y && tx < F.x + F.w && ty < F.y + F.h; };
 export const reachTile = (tx, ty) => { const [mx, my] = meTile(); return Math.max(Math.abs(tx - mx), Math.abs(ty - my)) <= 1; };
 export const onExit = (sc, x, y) => sc.exits.find((e) => x >= e.x && y >= e.y && x < e.x + e.w && y < e.y + e.h);
 export function freeNear(sc, tx, ty) {
@@ -438,7 +456,7 @@ function veil() {
   const f = $('#veil'); f.style.transition = 'none'; f.classList.add('on'); void f.offsetWidth; f.style.transition = '';
   requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on')));
 }
-// ent: 고른 이웃(사람 목록 · 우편함). 없으면 그 열쇠의 주인을 찾는다.
+// ent: 고른 이웃(사람 목록 · 우편함). 없으면 그 열쇠의 주인을 찾는다. tx 가 없으면 그 집의 문 앞 첫 칸에 선다(문 자리는 집 단계마다 다르다).
 export function enter(key, tx, ty, dir, quiet, ent) {
   const kind = key[0], owner = kind === 'v' ? null : key.slice(2);
   if (owner && owner !== S.sid) {
@@ -446,8 +464,12 @@ export function enter(key, tx, ty, dir, quiet, ent) {
     if (!e || (kind === 'f' ? !e.farm : !e.house)) { UI.toast('그 이웃의 ' + (kind === 'f' ? '농장' : '집') + ' 모습을 아직 못 받았어요'); return false; }
   }
   if (S.deco.hold) cancelHold(); S.deco.on = false;
-  S.scene = kind === 'v' ? SC.v : kind === 'f' ? SC.f : SC.h; S.owner = owner; S.sceneKey = key; S.lastFarm = S.lastHouse = null; S.ownerGone = 0;
-  S.houseSolid = kind === 'h' ? houseSolid(viewedHouse()) : new Set();
+  S.owner = owner; S.sceneKey = key; S.lastFarm = S.lastHouse = S.lastHerd = null; S.ownerGone = 0; S.deco.pan = [0, 0];
+  S.scene = kind === 'v' ? SC.v : swapPlace(kind, stageSeen(kind));
+  // 여기서 refarm 을 부르지 않는다 — 나는 아직 앞 장면의 자리 · 자세라, 비켜 서며 그 자리를 새 장면의 것으로 보내게 된다
+  if (kind === 'h') solidHouse(); else S.houseSolid = new Set();
+  tellParts('came'); overlay();
+  if (tx == null) [tx, ty] = doorFront(sceneStage(S.scene))[0];
   const [fx, fy] = safeSpot(S.scene, tx, ty);
   // 장면을 옮기면 일어선다
   Object.assign(S.me, { x: fx * 16 + 8, y: fy * 16 + 11, dir, path: null, pending: null, moving: false, po: 0, seat: null });
@@ -461,14 +483,14 @@ export function takeExit(ex) {
   const own = S.owner || S.sid; let ok = true;
   if (ex.to === 'farm') ok = enter('f:' + S.sid, ...FARM_WAYS.fromVillage);
   else if (ex.to === 'village') ok = enter('v', ...VILLAGE.fromFarm);
-  else if (ex.to === 'house') ok = enter('h:' + own, ...DOOR_FRONT[0], 1);
+  else if (ex.to === 'house') ok = enter('h:' + own, null, null, 1);
   else if (ex.to === 'farmDoor') ok = enter('f:' + own, ...FARM_WAYS.fromHouse) || (own !== S.sid && enter('v', ...VILLAGE.fromFarm, true));
   if (!ok) S.exitFail = ex;
 }
 function closeSideNarrow() { if (matchMedia('(max-width:700px)').matches && !$('#side').hidden) toggleSide(); }
 // 구경 — 장면 열쇠가 사람 열쇠(by)라 우편함이 없는 사람(번호 −1)에게도 간다
 export function visitFarm(owner, ent) { if (UI.modalOpen()) UI.close(); if (enter('f:' + owner, ...FARM_WAYS.fromVillage, false, ent)) closeSideNarrow(); }
-export function visitHouse(owner, ent) { if (enter('h:' + owner, ...DOOR_FRONT[0], 1, false, ent)) closeSideNarrow(); }
+export function visitHouse(owner, ent) { if (enter('h:' + owner, null, null, 1, false, ent)) closeSideNarrow(); }
 export function goToPeer(e) {
   if (!e.p) return; const tx = Math.floor(e.p.x / 16), ty = Math.floor((e.p.y - 4) / 16);
   // 그 이웃이 자기 농장 · 집에 있으면 그 사람으로 묶고, 남의 곳에 가 있으면 그곳 주인을 찾는다
@@ -492,6 +514,7 @@ export function refreshMail() {
 function actsHere() {
   const out = S.scene.acts.slice();
   if (S.scene === SC.v) for (const mb of S.mail) out.push({ kind: 'mail', x: mb.x, y: mb.y, w: 1, h: 1, label: mb.sid === S.sid ? '내 농장 가기' : mb.label + '네 농장 구경', mb });
+  tellParts('acts', out);
   return out;
 }
 export function actDist(a, mx, my) {

@@ -1,0 +1,128 @@
+{
+  "about": "농장 꾸밈 규칙(frontend/village/rules/decor.js) 벡터. 손으로 적은 기대값이다. 지도 글자 — # 장면이 막은 칸 · . 빈칸 · f 밭 · k 걸을 수 있으나 막는 것은 못 놓는 칸 · S 마을 출구(k 이기도 함) · G 걸어서 닿아야 하는 목표 칸 · , 흙길 · + 나무 울타리 · = 돌담. 칸 꾸밈 한 줄은 [번호, x, y], 물건 한 줄은 [id, x, y, r], 놓기 put 은 [tile, 번호, x, y] 또는 [item, id, x, y].",
+  "tables": {
+    "PACK": 10,
+    "FTILE": [["dirt",30,0,0],["stone",50,0,0],["deck",80,0,0],["bloom_pink",60,0,0],["bloom_yellow",60,0,0],["bloom_violet",60,0,0],["fence",60,1,1],["wall",100,1,1],["hedge",120,1,1]],
+    "FDECO": [["scarecrow",1,1,0,[]],["birdhouse",1,1,0,[]],["lantern",1,1,1,[]],["haybale",1,1,0,[]],["planter",1,1,0,[]],["woodpile",1,1,0,[]],["garden_chair",1,1,0,[[0,0,0]]],["parasol",1,1,0,[]],["well",2,2,0,[]],["swing",2,1,0,[[0,0,0],[1,0,0]]],["windmill",2,2,0,[]],["signpost",1,1,0,[]],["farm_lamp",1,1,1,[]],["farm_bush",1,1,0,[]]],
+    "DECO_MAX": [{"tiles":80,"items":20},{"tiles":120,"items":30},{"tiles":160,"items":40}]
+  },
+  "traps": [
+    {"why":"출구 앞 울타리 — 대각선 틈만 남으면 못 지나간다(네 방향으로만 걷는다)","rows":["##########","#...+....#","S...+..G.#","#........#","#..+.....#","#.+..,...#","#+.......#","##########"],"items":[],"put":["tile",6,4,3],"open":["tile",6,5,3]},
+    {"why":"집 문 앞 — 위는 집 · 옆은 등이 이미 막아, 울타리 둘이면 갇힌다","rows":["##########","#..####..#","#..####..#","S...#G...#","#....+...#","#..,.....#","##########"],"items":[],"put":["tile",7,6,3],"open":["tile",7,7,3]},
+    {"why":"밭 들머리 — 두 줄 틈을 2×2 물건 하나가 막는다","rows":["############","#....#fffff#","S....#fffff#","#....Gfffff#","#.....fffff#","#.,..#fffff#","############"],"items":[],"put":["item","windmill",3,3],"open":["item","windmill",2,3]},
+    {"why":"먹이통 앞 — 목표 칸 자리에 바로 얹는다","rows":["##########","#..####..#","S....G...#","#...,....#","##########"],"items":[["planter",8,3,0]],"put":["item","scarecrow",5,2],"open":["item","scarecrow",6,2]}
+  ],
+  "goals": {"why":"목표가 목록이라, 먹이통 앞을 넣으면 그 칸을 가두는 울타리를 거절하고 안 넣으면 받는다","rows":["##########","#..####..#","S...+....#","#........#","#........#","##########"],"put":["tile",6,5,3],"also":[["tile",6,6,2]],"feeder":[5,2]},
+  "fits": {
+    "rows": ["########","Skf.,+.#","#......#","#......#","#......#","########"],
+    "items": [["well",1,3,0]],
+    "cases": [
+      {"why":"빈칸에 밟는 칸","put":["tile",0,3,1],"want":""},
+      {"why":"빈칸에 막는 칸","put":["tile",6,3,1],"want":""},
+      {"why":"지키는 칸(문 앞 · 우리 안)에도 밟는 칸은 깐다","put":["tile",1,1,1],"want":""},
+      {"why":"지키는 칸에 막는 칸","put":["tile",8,1,1],"want":"spot"},
+      {"why":"지키는 칸에 물건","put":["item","planter",1,1],"want":"spot"},
+      {"why":"출구에 물건","put":["item","planter",0,1],"want":"spot"},
+      {"why":"밭에는 밟는 칸도 못 깐다","put":["tile",0,2,1],"want":"spot"},
+      {"why":"밭에 막는 칸","put":["tile",7,2,1],"want":"spot"},
+      {"why":"밭에 물건","put":["item","scarecrow",2,1],"want":"spot"},
+      {"why":"장면이 막은 칸에 밟는 칸","put":["tile",0,3,0],"want":"spot"},
+      {"why":"장면이 막은 칸에 물건","put":["item","planter",3,0],"want":"spot"},
+      {"why":"장면 밖 오른쪽","put":["tile",0,8,1],"want":"spot"},
+      {"why":"장면 밖 왼쪽","put":["tile",0,-1,2],"want":"spot"},
+      {"why":"장면 밖 아래","put":["item","planter",3,6],"want":"spot"},
+      {"why":"정수가 아닌 칸","put":["tile",0,3.5,1],"want":"spot"},
+      {"why":"깔린 칸에 다른 밟는 칸 — 걷은 뒤에 깐다","put":["tile",1,4,1],"want":"spot"},
+      {"why":"깔린 칸에 막는 칸","put":["tile",6,4,1],"want":"spot"},
+      {"why":"울타리 칸에 밟는 칸","put":["tile",0,5,1],"want":"spot"},
+      {"why":"흙길 위에 물건은 선다","put":["item","lantern",4,1],"want":""},
+      {"why":"울타리 위에 물건","put":["item","lantern",5,1],"want":"spot"},
+      {"why":"물건 밑에 밟는 칸은 깐다","put":["tile",2,2,4],"want":""},
+      {"why":"물건 자리에 막는 칸","put":["tile",6,2,4],"want":"spot"},
+      {"why":"물건의 오른쪽 아래 칸에 물건","put":["item","planter",2,4],"want":"spot"},
+      {"why":"물건 바로 곁","put":["item","planter",3,4],"want":""},
+      {"why":"2×2 가 꼭 맞는 자리","put":["item","windmill",5,3],"want":""},
+      {"why":"2×2 의 오른쪽이 벽","put":["item","windmill",6,3],"want":"spot"},
+      {"why":"2×2 의 아래쪽이 벽","put":["item","windmill",5,4],"want":"spot"},
+      {"why":"2×2 의 왼쪽 아래가 우물","put":["item","windmill",2,2],"want":"spot"},
+      {"why":"2×2 의 오른쪽 위가 울타리","put":["item","windmill",4,1],"want":"spot"},
+      {"why":"2×1 은 옆 칸만 본다","put":["item","swing",5,2],"want":""},
+      {"why":"2×1 의 옆 칸이 벽","put":["item","swing",6,2],"want":"spot"},
+      {"why":"모르는 번호","put":["tile",9,3,1],"want":"spot"},
+      {"why":"모르는 물건","put":["item","piano",3,1],"want":"spot"},
+      {"why":"물건 뿌리의 이름","put":["item","constructor",3,1],"want":"spot"},
+      {"why":"집은 우물을 한 칸 옆으로 — 제 자리와 겹쳐도 된다","put":["item","well",2,3],"skip":0,"want":""},
+      {"why":"안 집고 겹쳐 놓기","put":["item","well",2,3],"want":"spot"}
+    ]
+  },
+  "encode": [
+    {"why":"빈 지도","tiles":[],"items":[],"fk":"","fo":""},
+    {"why":"칸마다 3자 · 물건마다 4자(번호 · x · y · r)","tiles":[[6,3,2]],"items":[["lantern",4,9,0]],"fk":"GDC","fo":"CEJA"},
+    {"why":"2단계 맨 끝 칸 · 뒤집은 물건","tiles":[[8,35,23]],"items":[["swing",34,22,1]],"fk":"IjX","fo":"JiWB"},
+    {"why":"놓은 차례와 상관없이 위에서 아래 · 왼쪽에서 오른쪽","tiles":[[0,5,4],[7,9,1],[3,2,4]],"items":[["well",6,6,0],["planter",8,2,0],["signpost",1,6,1]],"fk":"HJBDCEAFE","fo":"EICALBGBIGGA"},
+    {"why":"모르는 번호 · 모르는 물건은 뺀다","tiles":[[9,1,1],[0,2,1]],"items":[["piano",1,1,0],["constructor",1,1,0],["planter",2,2,0]],"fk":"ACB","fo":"ECCA"}
+  ],
+  "read": [
+    {"why":"없음","deco":null,"tiles":[],"items":[],"more":{"k":"","o":""},"write":{}},
+    {"why":"꼴이 틀림(목록)","deco":["GDC"],"tiles":[],"items":[],"more":{"k":"","o":""},"write":{}},
+    {"why":"글이 아닌 칸은 그 칸만 빈 것으로","deco":{"k":["G","D","C"],"o":"CEJA"},"tiles":[],"items":[["lantern",4,9,0]],"more":{"k":"","o":""},"write":{"o":"CEJA"}},
+    {"why":"처음 모습({})","deco":{},"tiles":[],"items":[],"more":{"k":"","o":""},"write":{}},
+    {"why":"방향이 0 · 1 밖이면 방향만 0","deco":{"k":"AAB","o":"CDEF"},"tiles":[[0,0,1]],"items":[["lantern",3,4,0]],"more":{"k":"","o":""},"write":{"k":"AAB","o":"CDEA"}},
+    {"why":"B64 밖 글자가 든 토막은 그 하나만","deco":{"k":"GDCG?CACB","o":"C!JAECCA"},"tiles":[[6,3,2],[0,2,1]],"items":[["planter",2,2,0]],"more":{"k":"","o":""},"write":{"k":"ACBGDC","o":"ECCA"}},
+    {"why":"끝의 자투리는 자투리만","deco":{"k":"GDCAC","o":"CEJAE"},"tiles":[[6,3,2]],"items":[["lantern",4,9,0]],"more":{"k":"","o":""},"write":{"k":"GDC","o":"CEJA"}},
+    {"why":"모르는 번호는 글 그대로 남아 끝에 붙는다","deco":{"k":"JBBGDCkcc","o":"ZAAFCEJA"},"tiles":[[6,3,2]],"items":[["lantern",4,9,0]],"more":{"k":"JBBkcc","o":"ZAAF"},"write":{"k":"GDCJBBkcc","o":"CEJAZAAF"}},
+    {"why":"모르는 칸도 남는다","deco":{"k":"GDC","tint":{"a":1}},"tiles":[[6,3,2]],"items":[],"more":{"k":"","o":"","tint":{"a":1}},"write":{"k":"GDC","tint":{"a":1}}}
+  ],
+  "seen": {
+    "rows": ["########","S.....G#","#......#","#.f....#","########"],
+    "cases": [
+      {"why":"그대로","fk":"ACBGDC","fo":"CECA","tiles":[[0,2,1],[6,3,2]],"items":[["lantern",4,2,0]]},
+      {"why":"칸이 없음(앞 판 이웃)","fk":null,"fo":null,"tiles":[],"items":[]},
+      {"why":"fk 길이가 3으로 안 끊기면 fk 째 — fo 는 그대로","fk":"ACBGD","fo":"CECA","tiles":[],"items":[["lantern",4,2,0]]},
+      {"why":"fo 길이가 4로 안 끊기면 fo 째 — fk 는 그대로","fk":"ACB","fo":"CEC","tiles":[[0,2,1]],"items":[]},
+      {"why":"글이 아님","fk":["A","C","B"],"fo":12,"tiles":[],"items":[]},
+      {"why":"모르는 번호 · 틀린 글자는 그 하나만","fk":"JBBACB?AA","fo":"ZAAACECA","tiles":[[0,2,1]],"items":[["lantern",4,2,0]]},
+      {"why":"못 서는 것(밭 · 벽 · 장면 밖 · 겹침)은 그 하나만","fk":"ACDAAAA9BACBBCB","fo":"CGCACGCA","tiles":[[0,2,1]],"items":[["lantern",6,2,0]]},
+      {"why":"길을 막는 담 — 담과 물건을 모두 빼고 밟는 칸만","fk":"ACBHDBHDCHDD","fo":"CFDA","tiles":[[0,2,1]],"items":[]}
+    ]
+  },
+  "farm": {
+    "why": "0단계 농장의 목표 칸 — 도착 칸 · 집 문 앞 · 출하 상자 앞 · 밭 들머리, 우리가 서면 먹이통 앞 · 닭장 문 앞 · 외양간 문 앞",
+    "from": [0,10],
+    "goals": [[1,10],[5,7],[9,7],[11,10]],
+    "pen_goals": [[17,6],[14,6],[22,6]],
+    "pens_at": [11,1],
+    "pens": ["+##ooo+####ooooo+","+##ooo+####ooooo+","+ooooo+ooooooooo+","+ooooo+ooooooooo+","+++o++#++++o+++++"],
+    "traps": [
+      {"why":"출구 둘레를 넷으로 두른다","tiles":[[6,1,9],[6,2,10],[6,2,11]],"items":[],"put":["tile",6,1,12]},
+      {"why":"집 문 앞을 셋으로 두른다","tiles":[[7,4,7],[7,6,7]],"items":[],"put":["tile",7,5,8]},
+      {"why":"밭 들머리 두 줄을 풍차 하나로","tiles":[],"items":[],"put":["item","windmill",9,10]},
+      {"why":"출하 상자 앞에 바로 얹는다","tiles":[],"items":[],"put":["item","haybale",9,7]}
+    ],
+    "pen_trap": {"why":"먹이통 앞 — 밭 울타리와 우리 사이 한 줄 길을 양옆에서 막는다","tiles":[[6,16,6]],"items":[],"put":["tile",6,18,6]}
+  },
+  "people": {
+    "why": "0단계 농장에서 사람이 선 칸 둘레를 여덟 칸으로 두른다 — 닫는 하나만 거절한다(대각선으로는 못 걸으니 네 곁 가운데 마지막)",
+    "at": [[11,2],[9,13]],
+    "ring": [[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]],
+    "rows": ["##########","#........#","S........#","#........#","#.......G#","##########"],
+    "cases": [
+      {"why":"사람이 선 칸에는 막는 칸을 못 놓음","tiles":[],"items":[],"put":["tile",6,4,3],"pbox":[[4,3]],"want":"spot"},
+      {"why":"밟는 칸은 사람 발밑에도 깔림","tiles":[],"items":[],"put":["tile",0,4,3],"pbox":[[4,3]],"want":""},
+      {"why":"두 칸 물건의 오른쪽 칸에 사람","tiles":[],"items":[],"put":["item","swing",3,3],"pbox":[[4,3]],"want":"spot"},
+      {"why":"두 칸에 걸쳐 서면 둘 다","tiles":[],"items":[],"put":["item","planter",5,3],"pbox":[[4,3],[5,3]],"want":"spot"},
+      {"why":"마지막 곁을 물건으로 막음","tiles":[[6,3,3],[6,4,2],[6,4,4]],"items":[],"put":["item","planter",5,3],"pbox":[[4,3]],"want":"road"},
+      {"why":"마지막 곁이라도 밟는 칸이면 됨","tiles":[[6,3,3],[6,4,2],[6,4,4]],"items":[],"put":["tile",2,5,3],"pbox":[[4,3]],"want":""},
+      {"why":"사람을 안 주면 모름","tiles":[[6,3,3],[6,4,2],[6,4,4]],"items":[],"put":["item","planter",5,3],"pbox":null,"want":""},
+      {"why":"집은 물건을 옮겨 닫음 — 없는 셈 친 자리는 다시 열리지 않음","tiles":[[6,3,3],[6,4,2],[6,4,4]],"items":[["planter",8,1,0]],"put":["item","planter",5,3],"skip":0,"pbox":[[4,3]],"want":"road"},
+      {"why":"집은 물건이 막던 쪽이 트이면 다른 쪽을 닫아도 됨","tiles":[[6,4,2],[6,4,4]],"items":[["planter",3,3,0]],"put":["item","planter",5,3],"skip":0,"pbox":[[4,3]],"want":""},
+      {"why":"이미 갇힌 사람 때문에 다른 자리를 못 놓지는 않음","tiles":[[6,3,3],[6,4,2],[6,4,4],[6,5,3]],"items":[],"put":["tile",6,7,1],"pbox":[[4,3]],"want":""},
+      {"why":"갇힌 사람이 있어도 목표를 막는 것은 거절","tiles":[[6,3,3],[6,4,2],[6,4,4],[6,5,3],[6,7,4]],"items":[],"put":["tile",6,8,3],"pbox":[[4,3]],"want":"road"}
+    ]
+  },
+  "seats": {
+    "why": "앉는 물건의 자리 [x, y, 보는 쪽] — 정원 의자 하나, 그네 둘. 뒤집으면 칸 차례만 바뀐다",
+    "items": [["garden_chair",3,13,0],["lantern",4,13,0],["swing",6,14,0],["swing",9,14,1]],
+    "want": [[3,13,0],[6,14,0],[7,14,0],[10,14,0],[9,14,0]]
+  }
+}

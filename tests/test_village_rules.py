@@ -9,9 +9,9 @@ ES 모듈로 들여 벡터와 견준다.
 84칸 × 2 = 168자, 가구 60개 집 부호는 2 + 60 × 4 = 242자 — 은 따로 본다.
 
 - **밭**(`village_farm.json`): 칸 비트 · 밭 부호 · 받은 부호 거름 · 하루 자라기.
-- **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 규칙에 안 맞는 가구만
-  뺌) · 놓기 판정 · 다시 맞추기 · 칸의 가구 · 누른 점의 가구(보이는 몸 먼저) · 든 가구가
-  놓일 칸(집은 점 그대로) · 부딪힘 칸.
+- **집**(`village_house.json`): 집 부호 · 받은 부호 거름(꼴이 틀리면 통째로, 모르는 벽지 · 바닥 ·
+  가구 번호와 규칙에 안 맞는 가구는 그것만) · 놓기 판정 · 다시 맞추기 · 칸의 가구 · 누른 점의
+  가구(보이는 몸 먼저) · 든 가구가 놓일 칸(집은 점 그대로) · 부딪힘 칸.
 - **저장**(`village_save.json`): 저장 v2 한 열쇠 — 처음 열 때 고를 판(`openSave` — v2 가
   읽히면 v2 만, 없거나 못 읽으면 v1 을 읽어 옮김) · v1 합성 표본 열 개 옮김 · 옛 판 탭이 v1 에
   써도 v2 그대로 · `fixSave` 가 싣는 칸(3-6 칸 목록 — 뒤 단계 칸은 꼴이 맞으면 그대로 · 틀리면
@@ -21,12 +21,19 @@ ES 모듈로 들여 벡터와 견준다.
   판을 읽은 뒤 같은 열쇠 창 둘의 차례. 게임이 v1 열쇠를 읽기만 하는지는 글로 본다(열쇠 글 ·
   이름이 `rules/save.js` 의 `openSave` 밖에 없음). 창 둘 · storage 사건 · 다리 status 를
   실제로 도는 몫은 저장소 밖 하네스(`save_race.py` · `save_migrate.py`)다.
+- **저장의 새 칸 셋**(`PARTS` — 넓힌 몫 `wide` · 가축 `herd` · 반려동물 `pet`): 있을 때만 싣고 제
+  규칙(`rules/wide · herd · pet.js`)으로 다시 맞춘다. 꼴이 깨졌으면 그 칸만 없고, v1 에서는 읽지
+  않으며, 두 번 맞춰도 같다. 새 가구는 창고에 남고, 나눈 판은 `fixSave` 를 몇 번 지나도 같은 밭 ·
+  집으로 붙는다. 칸마다의 규칙 벡터는 제 시험(`test_village_wide · herd · pet.py`)에 있다.
 - **장면 단계 표**(`village_stages.json`): 마을 크기 · 놀이 마당 첫 줄과 농장 · 집 단계마다
-  장면 크기 · 밭 · 방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 지금은 단계 0 하나).
-  표를 못박고,
+  장면 크기 · 밭 · 방 · 문 · 가구 한도 · 출구 · 도착 칸(`rules/stages.js` — 농장 · 집은 단계 0 ·
+  1 · 2). 표를 못박고,
   밭 · 집 규칙이 표에서 읽은 값(밭 자리 · 가구 한도 · 문 앞 칸)과 표 안 자리가 장면 안에
   맞물리는지(울타리 · 벽 · 문 · 출구 옆 도착 칸)를 본다. 표의 장면 크기는 `dims` 와 같아야
   한다 — 저장소 밖 하네스의 장면 크기 파일이 같은 꼴이고, 하네스가 그 파일과 이 표를 견준다.
+- **표끼리 맞물림**: 가축 우리와 먹이통이 농장 단계마다 장면 안 · 밭 울타리 밖에 서고 농장 꾸밈
+  시험이 손으로 그린 우리 지도와 같은지, 창고(`inv`)를 함께 쓰는 가구 · 농장 물건과 산 것
+  목록(`own`)을 함께 쓰는 차림 · 반려 옷의 id 가 안 겹치는지.
 - **사람 상자**(`village_person.json`): 사람 그림 칸(24×36 · 발 점 12, 34)이 옛 칸(18×29 · 발 점
   9, 27)을 왼 3 · 위 7 여백으로 품는지와 `personBox` — 머리 모양 · 자세(서기 · 바닥 앉음 · 자리
   앉음)마다 그림의 불투명 상자 · 틀린 모습은 기본 모습 상자. 그림과 상자가 실제로 맞는지는 저장소
@@ -34,20 +41,25 @@ ES 모듈로 들여 벡터와 견준다.
   방향)가 본다. 얹을 자리(`FIT` — 머리 · 목 · 몸 상자)는 자세 · 방향마다의 칸 좌표와, 턱 줄 · 옷깃
   줄이 목으로 이어지고 오른쪽이 왼쪽을 뒤집은 자리인지를 본다.
 - **presence 예산**(`presence_budget.json`): 게임 셈(`net.js` 의 `presBytes` — ASCII 밖 UTF-16
-  단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. `reach` 는 화면으로
-  닿는 가장 큰 꼴이라 허브 한도 4096 에서 허브가 찍을 몫 · 여유를 뺀 게임 몫(`budget.game`) 안이어야
-  하고, `cap` 은 게임 자체 상한(장면 열쇠 66자 · 글 다듬기 80 코드 포인트 · 안전 정수)만 남긴 꼴이라
-  허브 한도 안이면 된다 — 넘으면 게임이 말을 덜어 내거나 보내지 않는다. 이름은 presence 에 없다
-  (허브가 확인한 아이디를 따로 찍는다).
+  단위를 6바이트로 침)이 허브 셈(UTF-8 바이트)보다 작지 않은지와 최악 표본 둘. 둘 다 가장 넓은
+  단계의 가득 찬 판(`FULL` — 밭 · 꾸밈 · 가축 · 집 · 차림 · 반려동물)을 게임의 부호 함수로 실은
+  것이다. `reach` 는 화면으로 닿는 가장 큰 꼴이라 말을 하나도 덜지 않고 게임 몫(`budget.game` =
+  칸 묶음마다의 몫 `SHARES` 의 합) 안이어야 한다. 게임 몫은 허브 한도 4096 에서 허브가 찍을 몫과
+  여유를 뺀 것이다. `cap` 은 게임 자체 상한(장면 열쇠 66자 · 글 다듬기 80 코드 포인트 · 안전
+  정수)만 남긴 꼴이라 한도를 넘고, 게임이 오래된 말부터 덜어 낸 뒤 허브 한도 안이어야 한다(꾸밈 ·
+  동물은 덜지 않는다). 이름은 presence 에 없다(허브가 확인한 아이디를 따로 찍는다).
+- **가장 큰 저장**: 같은 판에 창고 · 막은 사람까지 가득 채워도 게임 상한과 서버가 받는 본문 상한
+  안이다.
 
-`presBytes` 는 통로(`net.js`)가 다리 · 그리기를 들여 node 에서 모듈째 들일 수 없으므로 함수 한 줄만
-떼어 돌린다.
+`presBytes` 와 말을 덜어 내는 줄은 통로(`net.js`)가 다리 · 그리기를 들여 node 에서 모듈째 들일 수
+없으므로 그 줄만 떼어 돌린다.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import string
 from pathlib import Path
 from typing import Any
 
@@ -55,13 +67,16 @@ import pytest
 from js_runner import run_js_json
 
 from capa_simulation.api.community_rules import MAX_PRESENCE_BYTES, presence_bytes
+from capa_simulation.api.community_store import MAX_SAVE_BODY
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 GAME_DIR = PROJECT_ROOT / "frontend" / "village"
 RULES = GAME_DIR / "rules"
 NET = GAME_DIR / "net.js"
 VECTORS = Path(__file__).resolve().parent / "fixtures" / "community"
+# 통로에서 떼어 쓰는 두 줄 — 바이트 셈 · 한도를 넘으면 오래된 말부터 덜어 내기
 _PRES_BYTES = re.compile(r"^function presBytes\(p\) \{.*\}$", re.MULTILINE)
+_LESS_SAID = re.compile(r"^ *(while \(p\.sy && presBytes\(p\) > PRES_MAX\) \{.*\})$", re.MULTILINE)
 # 순수 규칙이 들여도 되는 곳 — 바탕 · 팔레트 · 다른 규칙(잎끼리)뿐
 _LEAF_SOURCE = re.compile(r"^(?:\.\./base\.js|\.\./palette\.js|\./[a-z]+\.js)$")
 # 모듈을 들이는 자리 — `… from '<곳>'`(import · 다시 내보내기 export, 여러 줄이어도) ·
@@ -76,6 +91,7 @@ _RUNNER = r"""
 const input = JSON.parse(require('fs').readFileSync(0, 'utf8'));
 let PRES_MAX;
 __PRES_BYTES__
+function lessSaid(p) { __LESS_SAID__ return p; }
 async function main() {
   for (const url of input.every) await import(url);
   const farm = await import(input.urls.farm);
@@ -84,6 +100,10 @@ async function main() {
   const text = await import(input.urls.text);
   const save = await import(input.urls.save);
   const stages = await import(input.urls.stages);
+  const wide = await import(input.urls.wide);
+  const decor = await import(input.urls.decor);
+  const herd = await import(input.urls.herd);
+  const pet = await import(input.urls.pet);
   ({ PRES_MAX } = await import(input.urls.base));
   const F = input.farm, H = input.house, P = input.budget, SV = input.save, PE = input.person;
   // 저장 벡터는 시계를 못박고 돈다 — fixSave · 기본 밭이 오늘(dayNow)을 읽는다
@@ -143,10 +163,31 @@ async function main() {
         gen: again.gen, reads: again.reads,
       };
     })(),
+    // 새 칸 셋 — 받은 판을 고치지 않고, 두 번 맞춰도 같다
+    parts: input.parts.map((raw) => {
+      const before = JSON.stringify(raw), got = save.fixSave(raw);
+      const again = save.fixSave(JSON.parse(JSON.stringify(got)));
+      return {
+        got, kept: JSON.stringify(raw) === before,
+        again: JSON.stringify(again) === JSON.stringify(got),
+      };
+    }),
+    // 한 밭 · 한 집으로 쥔 판 → 나눠 쓴 판 → fixSave 한 번 · 두 번 → 다시 붙인 판
+    joined: input.joined.map((game) => {
+      const turn = (s) => save.fixSave(JSON.parse(JSON.stringify(s)));
+      const split = wide.splitSave(game), one = turn(split), two = turn(one);
+      return { split, one, two, back: wide.joinSave(two, input.today) };
+    }),
     save_text: SV.save_text.map((c) => {
       const t = save.saveText({ v: 2, zz: c.ch.repeat(c.n) }, 1);
       return t === null ? null : t.length;
     }),
+  };
+  const FULL = input.full, filled = wide.splitSave(FULL);
+  const fullText = save.saveText(filled, SV.clock);
+  saved.full = {
+    split: filled, fixed: save.fixSave(filled),
+    bytes: save.saveBytes(fullText), utf8: Buffer.byteLength(fullText),
   };
   Date.now = realNow;
   const tiles = (cells) => {
@@ -172,6 +213,19 @@ async function main() {
       },
       derived: { FIELD: farm.FIELD, HOUSE_MAX: house.HOUSE_MAX, DOOR_FRONT: house.DOOR_FRONT },
     },
+    pens: stages.FARM_STAGES.map(({ w }) => {
+      const P = herd.pens(w), { fence, solid } = herd.penCells(w, { hen: true, big: true });
+      return {
+        fence, solid: [...solid].map((i) => [i % w, Math.floor(i / w)]), trough: herd.TROUGH,
+        doors: [herd.TROUGH, P.hen.gate, P.big.gate], inside: [P.hen.in, P.big.in],
+      };
+    }),
+    caps: [stages.FARM_STAGES, stages.HOUSE_STAGES, herd.HERD_MAX, decor.DECO_MAX]
+      .map((list) => list.length),
+    ids: [
+      [...house.FURN_ALL, ...decor.FDECO].map((f) => f.id), decor.FTILE.map((f) => f.id),
+      [...Object.values(look.WEAR).flat(), ...pet.PWEAR].map((r) => r.id).filter((id) => id),
+    ],
     limits: {
       FW: farm.FW, FH: farm.FH, FN: farm.FN, days: farm.CROPS.map((c) => c.days), PRES_MAX,
       HOUSE_MAX: house.HOUSE_MAX, walls: house.WALLS.length, floors: house.FLOORS.length,
@@ -223,18 +277,39 @@ async function main() {
     person_box: PE.box.map((c) => look.personBox(c.lk, c.lx, c.pose)),
     measure: P.measure.map((c) => presBytes(c.value)),
     unmeasurable: presBytes(cyclic),
-    samples: P.samples.map((c) => {
-      const p = c.presence, total = presBytes(p);
-      const less = (key) => total - presBytes(omit(p, [key]));
-      const say = less('sy'), farmB = less('fa'), houseB = less('ho');
-      const settled = house.decHouse(p.ho);
+    // 가득 찬 판에서 게임이 짓는 칸
+    codes: (() => {
+      const d = decor.readDeco(FULL.farm.deco);
       return {
-        bytes: { total, say, farm: farmB, house: houseB, base: total - say - farmB - houseB },
-        farm_code: farm.encFarm(new Array(farm.FN).fill(P.farm_fill)),
-        farm_ok: farm.decFarm(p.fa) !== null,
-        house_code: house.encHouse(home(P.full_house)),
-        house_kept: settled === null ? -1 : settled.items.length,
-        look_ok: look.validLook(p.lk),
+        lk: FULL.look, ...wide.sendFarm(FULL), ...wide.sendHouse(FULL),
+        fk: decor.encTiles(d.tiles), fo: decor.encItems(d.items), hd: herd.encHerd(FULL.herd),
+        lx: look.fixWear(FULL.wear, FULL.own), pt: pet.encPet(FULL.pet),
+      };
+    })(),
+    most: {
+      farm: farm.fieldOf(2), house: house.houseMax(2), deco: decor.DECO_MAX[2],
+      herd: herd.HERD_MAX[2],
+    },
+    samples: P.samples.map((c) => {
+      const p = c.presence, sent = lessSaid({ ...p }), total = presBytes(sent);
+      const bytes = { whole: presBytes(p), says: sent.sy ? sent.sy.length : 0, total, base: total };
+      for (const [part, keys] of Object.entries(input.parts_of)) {
+        bytes[part] = total - presBytes(omit(sent, keys));
+        bytes.base -= bytes[part];
+      }
+      const deco = decor.seenDeco(p.fk, p.fo, p.fz, {
+        ...input.land, solid: (x, y) => !x && y !== 10, field: () => false, keep: () => false,
+      });
+      return {
+        bytes, sent,
+        read: {
+          look: look.validLook(p.lk), farm: wide.readFarm(p),
+          house: wide.readHouse(p), old_farm: farm.decFarm(p.fa) !== null,
+          old_house: house.decHouse(p.ho).items.length,
+          deco: [decor.encTiles(deco.tiles), decor.encItems(deco.items)],
+          herd: herd.decHerd(p.hd, p.fz), lx: look.writeLx(look.readLx(p.lx)),
+          pet: pet.decPet(p.pt), pa: pet.decPa(p.pa),
+        },
         says: p.sy.map((s) => ({
           kept: text.cleanText(s.m, 80).trim() === s.m, units: s.m.length,
         })),
@@ -263,16 +338,233 @@ STAGES = _read("village_stages.json")
 PERSON = _read("village_person.json")
 
 
-def _pres_bytes_source() -> str:
-    match = _PRES_BYTES.search(NET.read_text(encoding="utf-8"))
-    assert match, "net.js 에 한 줄짜리 presBytes 가 없음 — 옮겼으면 이 시험이 그곳을 들이게 고친다"
-    return match.group(0)
+# ---- 저장의 새 칸 셋 ----------------------------------------------------------------
+DAY_MS, EPOCH_MS = 5 * 60 * 1000, 1767225600000
+TODAY = (SAVE["clock"] - EPOCH_MS) // DAY_MS
+# 실제 날(한국 0시에 바뀜) — 보상 · 출석의 날
+REAL_DAY = (SAVE["clock"] + 9 * 3_600_000) // 86_400_000
+Parts = dict[str, Any]
+# 저장에 없어야 할 칸
+GONE = object()
+
+
+def _save(**cells: Any) -> Parts:
+    """단계 0 의 맞는 판에 칸 몇 개를 바꿔 얹은 것 — 보상 · 전적 · 출석은 이미 맞춰진 빈 판이다."""
+    base, fixed = json.loads(json.dumps([SAVE["fix_save"][0][key] for key in ("raw", "want")]))
+    empty = {key: fixed[key] for key in ("win", "gs", "att")}
+    return {**base, **empty, "inv": {"chair": 1}, **cells}
+
+
+def _land(z: int, day: int = TODAY - 3) -> Parts:
+    """앞 판이 아는 84칸만 든 단계 z 의 밭."""
+    return {"z": z, "day": day, "t": [1] * 84, "deco": {"k": "GAB"}}
+
+
+_ARMCHAIR = {"t": "armchair", "x": 9, "y": 3, "r": 1}
+_WIDE = {
+    "farm": {"day": TODAY - 9, "t": [1] * 60},
+    "house": {"w": 5, "f": 4, "items": [_ARMCHAIR]},
+}
+_HERD = {"day": TODAY - 1, "feed": 12, "list": [[0, 12, 3, 1], [7, 1, 2, 3]], "goods": [4, 0, 2]}
+_CAT = {"n": "나비", "f": "BCABCED", "w": "BAA", "b": 20800, "g": 0, "m": 20803}
+_PET = {"k": 1, "out": 1, "hi": 1, "a": [None, _CAT]}
+# 새 칸을 실은 판 → 다시 맞춘 뒤의 칸(GONE 은 칸이 없음)
+PARTS: list[tuple[str, Parts, Parts]] = [
+    (
+        "맞는 셋은 그대로",
+        _save(farm=_land(2), wide=_WIDE, herd=_HERD, pet=_PET, own=["pet_h_ribbon"]),
+        {"wide": _WIDE, "herd": _HERD, "pet": _PET, "own": ["pet_h_ribbon"]},
+    ),
+    ("없으면 칸도 없음", _save(), {"wide": GONE, "herd": GONE, "pet": GONE}),
+    *(
+        (f"꼴이 깨지면 그 칸만 없음 — {bad!r}", _save(wide=bad, herd=bad, pet=bad, zz=bad), want)
+        for bad in (5, "x", None, [1], True)
+        for want in [{"wide": GONE, "herd": GONE, "pet": GONE, "zz": bad, "coins": 4321}]
+    ),
+    ("빈 넓힌 몫은 칸째 없음", _save(wide={}), {"wide": GONE}),
+    ("넓힌 몫 안의 모르는 칸은 그대로", _save(wide={"zz": [1]}), {"wide": {"zz": [1]}}),
+    (
+        "나머지 밭의 칸 수가 단계와 다르면 밭 몫만 없음",
+        _save(farm=_land(1), wide=_WIDE),
+        {"wide": {"house": _WIDE["house"]}},
+    ),
+    (
+        "넓히지 않은 밭에는 나머지 밭이 없음",
+        _save(farm=_land(0), wide={"farm": _WIDE["farm"]}),
+        {"wide": GONE},
+    ),
+    (
+        "앞날의 나머지 밭 · 가축은 오늘로",
+        _save(
+            farm=_land(2),
+            wide={"farm": {"day": TODAY + 5, "t": [1] * 60}},
+            herd={**_HERD, "day": TODAY + 5},
+        ),
+        {"wide": {"farm": {"day": TODAY, "t": [1] * 60}}, "herd": {**_HERD, "day": TODAY}},
+    ),
+    (
+        "나머지 가구 가운데 모르는 것은 창고로(창고에 있던 것에 더함)",
+        _save(
+            inv={"piano": 1, "chair": 2},
+            wide={
+                "house": {
+                    "w": 0,
+                    "f": 0,
+                    "items": [
+                        {"t": "piano", "x": 1, "y": 1, "r": 0},
+                        _ARMCHAIR,
+                        {"t": "constructor", "x": 1, "y": 1, "r": 0},
+                        {"t": "harp", "x": 3, "y": 3, "r": 0},
+                    ],
+                }
+            },
+        ),
+        {
+            "wide": {"house": {"w": 0, "f": 0, "items": [_ARMCHAIR]}},
+            "inv": {"chair": 2, "piano": 2, "harp": 1},
+        },
+    ),
+    (
+        "새 가구는 창고에 남음(0개와 수가 아닌 것은 뺌)",
+        _save(inv={"moon_lamp": 2, "chair": 1, "fridge": 0, "bunk": "3", "piano": 1}),
+        {"inv": {"chair": 1, "moon_lamp": 2, "piano": 1}},
+    ),
+    (
+        "안 가진 반려 옷은 그 자리만 벗고 가진 것은 입음",
+        _save(pet={**_PET, "a": [None, {**_CAT, "w": "BBB"}]}, own=["pet_n_bell", "hat_x"]),
+        {"pet": {**_PET, "a": [None, {**_CAT, "w": "ABA"}]}},
+    ),
+    (
+        "산 것 목록이 깨졌으면 반려 옷은 모두 벗음",
+        _save(pet=_PET, own="pet_h_ribbon"),
+        {"pet": {**_PET, "a": [None, {**_CAT, "w": "AAA"}]}, "own": []},
+    ),
+    (
+        "옛 판(v1)에서는 셋 다 읽지 않음",
+        _save(v=1, farm=_land(2), wide=_WIDE, herd=_HERD, pet=_PET, own=["pet_h_ribbon"]),
+        {"v": 2, "wide": GONE, "herd": GONE, "pet": GONE, "own": []},
+    ),
+]
+
+
+def _row(kind: str, x: int, y: int, r: int) -> Parts:
+    return {"t": kind, "x": x, "y": y, "r": r}
+
+
+# 게임이 쥐는 한 밭 · 한 집 — 밭만, 집만, 둘 다 넓힌 판과 넓히지 않은 판
+JOINED: list[Parts] = [
+    _save(
+        farm={"z": z, "day": TODAY, "t": [1, 53, 0, 3] * (cells // 4), "deco": {"k": "GAB"}},
+        house={"z": room, "w": wall, "f": 2, "items": items},
+        herd=_HERD,
+        pet=_PET,
+        own=["pet_h_ribbon"],
+    )
+    for z, cells, room, wall, items in [
+        (0, 84, 0, 1, [_row("chair", 2, 4, 0)]),
+        (2, 144, 0, 1, [_row("chair", 2, 4, 0)]),
+        (0, 84, 2, 6, [_row("bed", 3, 4, 0), _row("sofa", 15, 8, 1), _row("cabinet", 9, 5, 0)]),
+        (1, 112, 1, 4, [_row("rug", 2, 3, 1), _row("wall_lamp", 12, 1, 0)]),
+    ]
+]
+
+
+# ---- 가득 찬 판 · presence 몫 --------------------------------------------------------
+# 게임 몫(`budget.game`)을 나눈 칸 묶음마다의 상한 — 새 칸은 제 몫 안에서만 더한다
+SHARES = {"base": 160, "say": 1600, "farm": 1050, "house": 460, "look": 60, "pet": 120}
+PARTS_OF = {
+    "say": ["sy"],
+    "farm": ["fa", "fz", "fx", "fk", "fo", "fb", "hd"],
+    "house": ["ho", "hz", "hx"],
+    "look": ["lx", "po", "se", "aw"],
+    "pet": ["pt", "pa"],
+}
+# 처음부터 농장에 있던 물건 줄(scenes/farm.js START) — 치운 번호 칸 fb 는 줄 번호를 모두 적을 때
+# 가장 길다
+_START = re.search(
+    r"^export const START = \[(.*)\];$",
+    (GAME_DIR / "scenes" / "farm.js").read_text(encoding="utf-8"),
+    re.MULTILINE,
+)
+_B64 = string.ascii_uppercase + string.ascii_lowercase + string.digits + "-_"
+_WEAR = _read("village_wear.json")
+_PET_WEAR = _read("village_pet.json")["table"]["wear"]
+_DECOR = _read("village_decor.json")["tables"]
+_THINGS = [*_read("village_wide.json")["tables"]["furniture"], *_DECOR["FDECO"]]
+
+
+def _code(*numbers: int) -> str:
+    return "".join(_B64[n] for n in numbers)
+
+
+def _full_game() -> Parts:
+    """가장 넓은 단계의 밭 · 집 · 꾸밈 · 가축 · 차림 · 동물 둘 · 창고 · 막은 사람 · 받은 보상 번호 ·
+    전적 · 출석을 한도까지 채운 판. 꾸밈은 밭 아래 빈 다섯 줄과 북쪽 두 줄에 두고, 글자마다 그
+    자리의 끝 번호를 고른다."""
+    farm, house = STAGES["table"]["FARM_STAGES"][2], BUDGET["full_house"]
+    yard = [(x, y) for y in range(18, 23) for x in range(1, farm["w"] - 1)]
+    north = [(x, y) for y in (1, 2) for x in range(2, 22)]
+    bought = [slot for slot in _WEAR["slots"] if slot not in _WEAR["free"]]
+    names = [f"가나다라마바사아자차{n:02d}" for n in range(50)]
+    pets = [
+        {"n": "가나다라마바사아", "f": "HHHDDFD", "w": "EEE", "b": 20800, "g": grown, "m": 20806}
+        for grown in (1, 0)
+    ]
+    return _save(
+        look="33574",
+        wear=_code(*(len(_WEAR["table"][slot]) for slot in _WEAR["slots"])),
+        own=[i for slot in bought for i in _WEAR["table"][slot]] + [row[0] for row in _PET_WEAR],
+        coins=999_999,
+        seeds=[9_999] * 3,
+        crops=[9_999] * 3,
+        inv={row[0]: 999 for row in _THINGS},
+        tiles={row[0]: 9_999 for row in _DECOR["FTILE"]},
+        house={**house, "items": [_row(*row) for row in house["items"]]},
+        farm={
+            "z": 2,
+            "day": TODAY,
+            "t": [BUDGET["farm_fill"]] * (farm["field"]["w"] * farm["field"]["h"]),
+            "deco": {
+                "k": "".join(_code(k % 6, x, y) for k, (x, y) in enumerate(yard[:160])),
+                "o": "".join(_code(4, x, y, 1) for x, y in north),
+            },
+        },
+        herd={
+            "day": TODAY,
+            "feed": 60,
+            "list": [[0, 12, 24, 2]] * 6 + [[1, 24, 48, 1]] * 3 + [[2, 36, 24, 2]] * 2,
+            "goods": [999_999] * 3,
+        },
+        pet={"k": 1, "out": 1, "hi": 1, "a": pets},
+        blk=names,
+        blkBy={"me": "f" * 16, "of": [[f"{n:016x}", names[n % 50]] for n in range(100)]},
+        off={"dm": 1},
+        win={"d": REAL_DAY, "sum": 200, "ids": [f"{n:040d}" for n in range(30)]},
+        gs={game: [99_999] * 3 for game in ("om", "rp", "ho", "sh")},
+        att={"n": 99_999, "d": REAL_DAY, "s": REAL_DAY},
+    )
+
+
+FULL = _full_game()
+# 꾸밈을 받는 쪽의 땅 — 가장 넓은 농장에서 왼쪽 가장자리(마을 출구 한 칸만 트임)만 막힌 것
+LAND = {
+    "w": STAGES["table"]["FARM_STAGES"][2]["w"],
+    "h": STAGES["table"]["FARM_STAGES"][2]["h"],
+    "from": [0, 10],
+    "goals": [[1, 10], [5, 7], [9, 7], [11, 10]],
+}
+
+
+def _net_line(pattern: re.Pattern[str], what: str) -> str:
+    match = pattern.search(NET.read_text(encoding="utf-8"))
+    assert match, f"net.js 에 한 줄짜리 {what} 없음 — 옮겼으면 이 시험이 그곳을 들이게 고친다"
+    return match.group(match.lastindex or 0)
 
 
 @pytest.fixture(scope="module")
 def ran() -> dict[str, Any]:
     """node 한 번으로 모든 벡터를 지금 규칙에 돌린 값."""
-    names = ("farm", "house", "look", "text", "save", "stages")
+    names = ("farm", "house", "look", "text", "save", "stages", "wide", "decor", "herd", "pet")
     urls = {name: (RULES / f"{name}.js").as_uri() for name in names}
     urls["base"] = (GAME_DIR / "base.js").as_uri()
     stdin = {
@@ -283,8 +575,15 @@ def ran() -> dict[str, Any]:
         "budget": BUDGET,
         "save": SAVE,
         "person": PERSON,
+        "parts": [raw for _, raw, _ in PARTS],
+        "joined": JOINED,
+        "full": FULL,
+        "land": LAND,
+        "parts_of": PARTS_OF,
+        "today": TODAY,
     }
-    script = _RUNNER.replace("__PRES_BYTES__", _pres_bytes_source())
+    script = _RUNNER.replace("__PRES_BYTES__", _net_line(_PRES_BYTES, "presBytes 가"))
+    script = script.replace("__LESS_SAID__", _net_line(_LESS_SAID, "말 덜어 내기가"))
     got = run_js_json(script, what="village rules", stdin=json.dumps(stdin, ensure_ascii=False))
     assert isinstance(got, dict)
     return got
@@ -385,7 +684,8 @@ def test_house_code(ran: dict[str, Any]) -> None:
 
 
 def test_house_code_from_others_is_checked(ran: dict[str, Any]) -> None:
-    """받은 집 부호 — 꼴이 틀리면 통째로 버리고, 꼴이 맞으면 규칙에 안 맞는 가구만 뺀다."""
+    """받은 집 부호 — 꼴이 틀리면 통째로 버리고, 꼴이 맞으면 모르는 번호(그 하나만)와 규칙에 안 맞는
+    가구만 뺀다."""
     assert not _differ(HOUSE["decode"], ran["house_decode"])
 
 
@@ -416,7 +716,7 @@ def test_house_item_at_and_solid_cells(ran: dict[str, Any]) -> None:
 
 
 def test_the_stage_table_is_pinned(ran: dict[str, Any]) -> None:
-    """장면 단계 표 — 마을과 농장 · 집 단계 0 의 장면 크기 · 밭 · 방 · 문 · 가구 한도 ·
+    """장면 단계 표 — 마을과 농장 · 집 단계마다 장면 크기 · 밭 · 방 · 문 · 가구 한도 ·
     출구 · 도착 칸."""
     assert ran["stages"]["table"] == STAGES["table"]
 
@@ -475,6 +775,42 @@ def test_the_stage_places_fit_their_scene(ran: dict[str, Any]) -> None:
         assert house["max"] > 0
 
 
+def test_the_pens_stand_inside_every_farm(ran: dict[str, Any]) -> None:
+    """가축 우리 · 먹이통은 농장 단계마다 테두리 나무 안, 밭 울타리와 한 줄 떨어진 북쪽에 선다 —
+    출구 · 도착 칸을 막지 않고, 문 · 먹이통 앞은 빈칸이다. 단계 0 의 자리는 농장 꾸밈 시험이 쓰는
+    우리 지도 · 목표 칸과 같다."""
+    table, ways = ran["stages"]["table"], ran["stages"]["table"]["FARM_WAYS"]
+    assert ran["caps"] == [len(table["FARM_STAGES"])] * 4
+    for farm, pens in zip(table["FARM_STAGES"], ran["pens"], strict=True):
+        field, solid = farm["field"], {(x, y) for x, y in pens["solid"]}
+        assert all(1 <= x <= farm["w"] - 2 and 1 <= y < field["y"] - 2 for x, y in solid)
+        assert all(q["x"] + q["w"] <= farm["w"] - 1 for q in pens["inside"])
+        taken = {(e["x"], e["y"]) for e in (ways["toVillage"], ways["toHouse"])}
+        taken |= {(e[0], e[1]) for e in (ways["fromVillage"], ways["fromHouse"])}
+        taken |= {(door["x"], door["y"] + 1) for door in pens["doors"]}
+        assert not taken & solid
+    pens, drawn = ran["pens"][0], _read("village_decor.json")["farm"]
+    left, top = drawn["pens_at"]
+    shut = [
+        [x, y]
+        for y, row in enumerate(drawn["pens"], start=top)
+        for x, char in enumerate(row, start=left)
+        if char != "o"
+    ]
+    # 지도의 맨 오른쪽 울타리 줄은 장면 테두리 나무다 — 우리 셈에는 없다
+    edge = table["FARM_STAGES"][0]["w"] - 1
+    assert sorted(pens["solid"]) == sorted(cell for cell in shut if cell[0] != edge)
+    assert [[door["x"], door["y"] + 1] for door in pens["doors"]] == drawn["pen_goals"]
+
+
+def test_things_kept_together_never_share_a_name(ran: dict[str, Any]) -> None:
+    """가구와 농장 물건은 창고 한 곳(`inv`)에, 차림과 반려 옷은 산 것 목록 한 곳(`own`)에 id 로
+    든다 — 표마다 겹치는 id 가 없고, 앞 판이 모르는 채로 지켜 주는 꼴이다."""
+    for ids in ran["ids"]:
+        assert len(ids) == len(set(ids)) > 0
+        assert not [i for i in ids if not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", i)]
+
+
 def _keys_and_fields(case: dict[str, Any], got: dict[str, Any]) -> list[str]:
     """맨 위 칸 목록이 꼭 같고(기본 3-6 칸, 모르는 칸을 싣는 경우는 `keys`) `want` 의 칸
     값이 같은지 — 다른 것만."""
@@ -530,6 +866,46 @@ def test_fix_save_keeps_the_v2_fields_and_unknown_ones(ran: dict[str, Any]) -> N
         for line in _keys_and_fields(case, got)
     ]
     assert not bad, "\n".join(bad)
+
+
+def _cells_off(got: Parts, want: Parts) -> list[str]:
+    """기대와 다른 칸 — GONE 은 칸이 아예 없어야 한다."""
+    off = [key for key, value in want.items() if value is GONE and key in got]
+    off += [key for key, value in want.items() if value is not GONE and got.get(key, GONE) != value]
+    return [f"{key}: {got.get(key, '없음')!r}" for key in off]
+
+
+@pytest.mark.parametrize("at", range(len(PARTS)), ids=[why for why, _, _ in PARTS])
+def test_the_wide_farm_the_herd_and_the_pet_are_put_right(ran: dict[str, Any], at: int) -> None:
+    """넓힌 몫 · 가축 · 반려동물은 있을 때만 싣고 저마다의 규칙으로 다시 맞춘다 — 꼴이 깨지면 그
+    칸만 없고 다른 칸은 그대로다. 받은 판은 고치지 않고, 두 번 맞춰도 같다."""
+    _, raw, want = PARTS[at]
+    got = ran["parts"][at]
+    assert not _cells_off(got["got"], want)
+    assert got["kept"], "받은 판을 고침"
+    assert got["again"], "두 번 맞추면 달라짐"
+    extra = set(got["got"]) - set(SAVE["keys"])
+    assert extra == {k for k in ("wide", "herd", "pet", "zz") if want.get(k, GONE) is not GONE}
+    assert raw["farm"]["t"] == got["got"]["farm"]["t"]
+
+
+@pytest.mark.parametrize("at", range(len(JOINED)), ids=["그대로", "밭만", "집만", "둘 다"])
+def test_a_split_save_opens_as_the_same_game(ran: dict[str, Any], at: int) -> None:
+    """나눠 쓴 판은 fixSave 를 몇 번 지나도 같고, 다시 붙이면 쥐고 있던 밭 · 집 · 창고 그대로다.
+    앞 판이 아는 자리에는 84칸 밭과 옛 벽지 · 바닥 번호(0 ~ 3)만 있다."""
+    game, got = JOINED[at], ran["joined"][at]
+    one = got["one"]
+    assert one == got["two"] == {**got["split"], "rev": SAVE["limits"]["SAVE_REV"]}
+    assert len(one["farm"]["t"]) == 84 and 0 <= one["house"]["w"] < 4 and 0 <= one["house"]["f"] < 4
+    assert ("wide" in one) == (at > 0)
+    back = got["back"]
+    assert "wide" not in back
+    house = {**game["house"], "items": [it["t"] for it in game["house"]["items"]]}
+    seen = {**back["house"], "items": [it["t"] for it in back["house"]["items"]]}
+    assert {**seen, "items": sorted(seen["items"])} == {**house, "items": sorted(house["items"])}
+    assert {key: back[key] for key in ("farm", "inv", "herd", "pet", "own")} == {
+        key: game[key] for key in ("farm", "inv", "herd", "pet", "own")
+    }
 
 
 def test_ten_v1_samples_move_to_v2(ran: dict[str, Any]) -> None:
@@ -662,22 +1038,57 @@ def test_the_game_never_counts_fewer_bytes_than_the_hub(ran: dict[str, Any]) -> 
     assert ran["unmeasurable"] == MAX_PRESENCE_BYTES + 1
 
 
+def test_the_budget_is_the_sum_of_its_shares() -> None:
+    """게임 몫은 칸 묶음마다의 몫을 더한 수이고, 허브가 찍을 몫을 남긴다."""
+    budget = BUDGET["budget"]
+    assert sum(SHARES.values()) == budget["game"] <= budget["limit"] - budget["hub"]
+
+
 @pytest.mark.parametrize("sample", BUDGET["samples"], ids=lambda sample: str(sample["name"]))
 def test_the_worst_presence_fits_the_budget(ran: dict[str, Any], sample: dict[str, Any]) -> None:
+    """가득 찬 판을 실은 presence — 화면으로 닿는 꼴은 말을 덜지 않고 게임 몫 안이고, 게임 자체
+    상한만 남긴 꼴은 오래된 말부터 덜어 낸 뒤 허브 한도 안이다."""
     got = ran["samples"][BUDGET["samples"].index(sample)]
-    presence = sample["presence"]
+    presence, read, most = sample["presence"], got["read"], ran["most"]
     budget = BUDGET["budget"]
 
-    # 표본이 지어낸 글이 아니라 게임이 실제로 내는 꼴인지 — 밭 · 집 부호 · 모습 · 말
-    assert presence["fa"] == got["farm_code"] and got["farm_ok"]
-    assert presence["ho"] == got["house_code"]
-    assert got["house_kept"] == HOUSE["limits"]["HOUSE_MAX"]
-    assert got["look_ok"]
-    assert all(say["kept"] for say in got["says"])
+    # 표본이 지어낸 글이 아니라 게임이 실제로 내는 꼴인지 — 칸은 가득 찬 판을 게임의 부호로 적은
+    # 것이고, 받는 쪽이 하나도 빠짐없이 읽는다
+    assert {key: presence[key] for key in ran["codes"]} == ran["codes"]
+    assert read["look"] and all(say["kept"] for say in got["says"])
+    assert read["farm"] == {"z": 2, "t": FULL["farm"]["t"]}
+    assert len(FULL["farm"]["t"]) == most["farm"]["w"] * most["farm"]["h"]
+    assert {key: read["house"][key] for key in "zwf"} == {"z": 2, "w": 7, "f": 7}
+    assert len(read["house"]["items"]) == len(FULL["house"]["items"]) == most["house"]
+    assert read["old_farm"] and read["old_house"] == HOUSE["limits"]["HOUSE_MAX"]
+    assert read["deco"] == [presence["fk"], presence["fo"]]
+    assert _START and presence["fb"] == "".join(map(str, range(_START.group(1).count("["))))
+    assert [len(presence["fk"]), len(presence["fo"])] == [
+        3 * most["deco"]["tiles"],
+        4 * most["deco"]["items"],
+    ]
+    assert None not in read["herd"] and len(read["herd"]) == sum(most["herd"])
+    assert read["lx"] == presence["lx"] and "A" not in presence["lx"]
+    assert read["pet"]["baby"] and read["pet"]["name"] == FULL["pet"]["a"][1]["n"]
+    assert read["pa"] == presence["pa"]
+
+    bytes_, sent = got["bytes"], got["sent"]
+    assert bytes_ == sample["want"]
+    assert presence_bytes(sent) <= bytes_["total"] <= budget["limit"]
+    assert sent == {**presence, "sy": presence["sy"][-bytes_["says"] :]}
     if sample["name"] == "reach":
         assert all(say["units"] <= 80 for say in got["says"]), "말 칸 maxlength 80 을 넘는 말"
+        assert bytes_["says"] == 3 and bytes_["whole"] == bytes_["total"] <= budget["game"]
+        over = {part: bytes_[part] for part, share in SHARES.items() if bytes_[part] > share}
+        assert not over, "제 몫을 넘은 칸 묶음"
+    else:
+        assert bytes_["whole"] > budget["limit"] and 1 <= bytes_["says"] < 3
 
-    assert got["bytes"] == sample["want"]
-    assert presence_bytes(presence) <= got["bytes"]["total"] <= budget["limit"]
-    if sample["name"] == "reach":
-        assert got["bytes"]["total"] <= budget["game"] <= budget["limit"] - budget["hub"]
+
+def test_the_fullest_save_fits_both_stores(ran: dict[str, Any]) -> None:
+    """가장 넓은 밭 · 집에 꾸밈 · 가축 · 산 것 · 창고 · 막은 사람까지 가득 채운 판도 다시 맞출 때
+    하나도 안 잘리고, 게임 상한(UTF-16 글자 × 2)과 서버가 받는 본문 상한의 절반 아래다."""
+    full = ran["full"]
+    assert full["fixed"] == {**full["split"], "rev": SAVE["limits"]["SAVE_REV"]}
+    assert full["bytes"] * 2 < SAVE["limits"]["SAVE_MAX"]
+    assert full["utf8"] * 2 < MAX_SAVE_BODY

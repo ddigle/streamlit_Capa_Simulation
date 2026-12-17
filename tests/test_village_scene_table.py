@@ -310,12 +310,16 @@ def test_the_square_keeps_every_cell(now: dict[str, Any], want: dict[str, Any]) 
 
 def test_the_square_keeps_its_places(now: dict[str, Any], want: dict[str, Any]) -> None:
     """출구 · 우편함 자리는 그대로, 쓸 거리 · 빛 · 앉는 자리는 옛것이 앞에 그대로 있고 더한 것이
-    뒤에 붙는다 — 광장에 더한 쓸 거리는 화단 넷, 자리는 긴 의자 둘의 넷뿐이다."""
+    뒤에 붙는다 — 광장에 더한 쓸 거리는 화단 넷, 자리는 긴 의자 둘의 넷뿐이다. 쓸 거리의 이름은
+    가게만 창 이름(「가게」 — 씨앗 · 가구 말고도 꾸밈 · 넓히기 · 동물을 판다)을 따른다."""
     mine, old = now["v"], want["v"]
     assert mine["exits"] == old["exits"] and mine["mail"] == old["mail"]
-    for part in ("acts", "lights", "seats"):
+    renamed = {"씨앗 · 가구 가게": "가게"}
+    acts = [{**a, "label": renamed.get(a["label"], a["label"])} for a in old["acts"]]
+    assert mine["acts"][: len(acts)] == acts
+    for part in ("lights", "seats"):
         assert mine[part][: len(old[part])] == old[part], part
-    assert mine["acts"][len(old["acts"]) :] == [
+    assert mine["acts"][len(acts) :] == [
         {"kind": "bed", "x": x, "y": y, "w": 2, "h": 1, "label": "화단"} for x, y in BEDS
     ]
     assert all(light[1] >= YARD * 16 for light in mine["lights"][len(old["lights"]) :])

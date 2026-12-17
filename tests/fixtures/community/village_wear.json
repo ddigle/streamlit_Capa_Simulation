@@ -1,0 +1,109 @@
+{
+  "about": "차림 글자 lx(frontend/village/rules/look.js 의 LX · WEAR · readLx · writeLx · fixWear · setWear · addOwn · hairUnder) 벡터. 글은 자리 열(눈 · 머리 모양 더 · 머리 색 더 · 윗옷 꼴 · 아랫도리 꼴 · 신발 색 · 모자 · 소품 · 머리탈 · 전신탈)에 B64 한 글자씩이고 글자는 그 자리 표의 줄 번호다(A 0 · B 1 · …). 줄 0 은 다섯 자리 모습 그대로 · 안 씀. table 은 자리마다 줄 1 부터의 id — 번호가 곧 부호라 끝에만 덧붙인다(차례를 바꾸거나 사이에 끼우면 남이 입은 것이 다른 것으로 보인다). 앞 여섯 자리는 공짜, 뒤 네 자리는 산 것 목록(own)에 id 가 있어야 입는다. box 는 차림을 걸친 사람의 상자(personBox — 발 점 기준, 자세 0 섬 · 1 바닥 · 2 자리)이고 up 은 머리 위 글을 올릴 만큼이다.",
+  "lk": {"skin": 4, "hairs": ["짧은 머리", "긴 머리", "올림 머리", "챙 모자"], "hairc": 6, "shirt": 8, "pants": 5,
+    "valid": [["00000", true], ["33574", true], ["40000", false], ["04000", false], ["00600", false], ["00080", false], ["00005", false], ["0000", false], ["000000", false], ["0000A", false], [0, false]]},
+  "slots": ["eye", "hair", "hairc", "top", "bottom", "shoes", "hat", "item", "head", "suit"],
+  "free": ["eye", "hair", "hairc", "top", "bottom", "shoes"],
+  "table": {
+    "eye": ["eye_round", "eye_shine", "eye_smile"],
+    "hair": ["hair_bob", "hair_twin", "hair_curl"],
+    "hairc": ["hairc_silver", "hairc_rose", "hairc_sky", "hairc_violet"],
+    "top": ["top_stripe", "top_hood", "top_apron"],
+    "bottom": ["bottom_short", "bottom_skirt"],
+    "shoes": ["shoes_red", "shoes_white", "shoes_black", "shoes_yellow"],
+    "hat": ["hat_ribbon", "hat_flower", "hat_straw", "hat_wool", "hat_chef", "hat_crown"],
+    "item": ["item_blush", "item_glasses", "item_scarf", "item_shades"],
+    "head": ["head_bear", "head_cat", "head_dog", "head_rabbit", "head_chick", "head_frog", "head_panda", "head_fox"],
+    "suit": ["suit_bear", "suit_rabbit", "suit_cat", "suit_penguin", "suit_sheep", "suit_dino"]
+  },
+  "bun": {"hat_ribbon": "keep", "hat_flower": "keep", "hat_straw": "hide", "hat_wool": "hide", "hat_chef": "hide", "hat_crown": "keep"},
+  "read": [
+    {"why": "자리마다 마지막 줄", "raw": "DDEDCEGEIG", "want": [3, 3, 4, 3, 2, 4, 6, 4, 8, 6]},
+    {"why": "자리마다 표 밖 첫 번호 — 저마다 0", "raw": "EEFEDFHFJH", "want": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"why": "B64 밖 글자는 그 자리만 0", "raw": "B!가B BBBBB", "want": [1, 0, 0, 1, 0, 1, 1, 1, 1, 1]},
+    {"why": "표 밖 번호 하나(뒤 판의 모자)는 그 자리만 0", "raw": "BBBBBBzBBB", "want": [1, 1, 1, 1, 1, 1, 0, 1, 1, 1]},
+    {"why": "짧은 글 — 모자란 자리는 0", "raw": "BC", "want": [1, 2, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"why": "자리를 늘린 뒤 판의 글(16자) — 앞 열만 읽음", "raw": "BBBBBBBBBBzzzzzz", "want": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]},
+    {"why": "17자는 받지 않음", "raw": "BBBBBBBBBBBBBBBBB", "want": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"why": "빈 글", "raw": "", "want": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"why": "글이 아님(없음)", "raw": null, "want": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"why": "글이 아님(수)", "raw": 1111111111, "want": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"why": "글이 아님(목록)", "raw": ["B", "B"], "want": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]}
+  ],
+  "write": [
+    {"why": "자리마다 마지막 줄", "list": [3, 3, 4, 3, 2, 4, 6, 4, 8, 6], "want": "DDEDCEGEIG"},
+    {"why": "하나만 입어도 열 글자", "list": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "want": "AAAAAAAAAB"},
+    {"why": "모두 0 이면 빈 글", "list": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "want": ""},
+    {"why": "표 밖 번호는 0", "list": [1, 0, 0, 0, 3, 0, 7, -1, 0.5, 7], "want": "BAAAAAAAAA"}
+  ],
+  "fix": [
+    {"why": "공짜 자리는 산 것이 없어도 입음", "wear": "DDEDCEAAAA", "own": [], "want": "DDEDCEAAAA"},
+    {"why": "안 가진 것은 벗고 가진 것만 남음", "wear": "BAAAAABBBB", "own": ["hat_ribbon", "suit_bear"], "want": "BAAAAABAAB"},
+    {"why": "같은 자리의 다른 것을 가진 것은 소용없음", "wear": "AAAAAACAAA", "own": ["hat_ribbon"], "want": ""},
+    {"why": "모르는 번호는 그 자리만 벗음", "wear": "AAAAAAzCAA", "own": ["item_glasses"], "want": "AAAAAAACAA"},
+    {"why": "앞 저장 벡터의 글(ABCDEFGHIJ) — 산 것이 없으면 공짜 자리의 아는 번호만", "wear": "ABCDEFGHIJ", "own": [], "want": "ABCDAAAAAA"},
+    {"why": "열째 뒤가 길어도(17자) 앞 열은 입음", "wear": "BAAAAAAAAAzzzzzzz", "own": [], "want": "BAAAAAAAAA"},
+    {"why": "산 것 목록이 목록이 아님", "wear": "BAAAAABAAA", "own": null, "want": "BAAAAAAAAA"},
+    {"why": "입은 것 없음", "wear": "", "own": ["hat_ribbon"], "want": ""},
+    {"why": "글이 아님", "wear": 7, "own": ["hat_ribbon"], "want": ""}
+  ],
+  "set": [
+    {"why": "처음 입기 — 열 글자로", "wear": "", "slot": "hat", "n": 6, "want": "AAAAAAGAAA"},
+    {"why": "다른 자리의 모르는 글자와 열째 뒤 글자를 지킴", "wear": "Bz!AAABAAAxy", "slot": "hat", "n": 2, "want": "Bz!AAACAAAxy"},
+    {"why": "그 자리의 모르는 번호는 갈아 끼움", "wear": "AAAAAAzAAA", "slot": "hat", "n": 1, "want": "AAAAAABAAA"},
+    {"why": "마지막 하나를 벗으면 빈 글", "wear": "AAAAAAGAAA", "slot": "hat", "n": 0, "want": ""},
+    {"why": "열째 뒤에 남은 것이 있으면 안 지움", "wear": "AAAAAAGAAAB", "slot": "hat", "n": 0, "want": "AAAAAAAAAAB"},
+    {"why": "짧은 글", "wear": "B", "slot": "suit", "n": 6, "want": "BAAAAAAAAG"},
+    {"why": "표에 없는 줄이면 그대로", "wear": "BAAAAAAAAA", "slot": "hat", "n": 7, "want": "BAAAAAAAAA"},
+    {"why": "표에 없는 자리면 그대로", "wear": "BAAAAAAAAA", "slot": "wing", "n": 1, "want": "BAAAAAAAAA"},
+    {"why": "글이 아니면 새로", "wear": null, "slot": "eye", "n": 1, "want": "BAAAAAAAAA"}
+  ],
+  "has": [
+    {"own": [], "slot": "eye", "n": 3, "want": true},
+    {"own": [], "slot": "hat", "n": 0, "want": true},
+    {"own": [], "slot": "hat", "n": 1, "want": false},
+    {"own": ["hat_ribbon"], "slot": "hat", "n": 1, "want": true},
+    {"own": ["hat_ribbon"], "slot": "hat", "n": 7, "want": false},
+    {"own": ["hat_ribbon"], "slot": "wing", "n": 0, "want": false},
+    {"own": null, "slot": "suit", "n": 1, "want": false}
+  ],
+  "own": [
+    {"why": "새로 산 것은 끝에", "own": ["hat_ribbon"], "id": "suit_dino", "want": ["hat_ribbon", "suit_dino"]},
+    {"why": "이미 있으면 늘지 않음", "own": ["hat_ribbon", "suit_dino"], "id": "hat_ribbon", "want": ["hat_ribbon", "suit_dino"]},
+    {"why": "반려동물 옷과 모르는 id 가 차례 그대로 남음", "own": ["pet_h_ribbon", "wing_gold", 7, null], "id": "pet_c_cape", "want": ["pet_h_ribbon", "wing_gold", 7, null, "pet_c_cape"]},
+    {"why": "빈 id · 글이 아닌 id 는 더하지 않음", "own": ["wing_gold"], "id": "", "want": ["wing_gold"]},
+    {"why": "목록이 아니면 새 목록", "own": "hat_ribbon", "id": "hat_crown", "want": ["hat_crown"]}
+  ],
+  "hair": [
+    {"why": "꾸미지 않음 — 다섯 자리 모습 그대로", "lk": "02000", "lx": "", "want": 2},
+    {"why": "옛 머리 모양 「모자」 도 그대로", "lk": "03000", "lx": null, "want": 3},
+    {"why": "모자를 쓰면 옛 「모자」 는 짧은 머리 — 뭉치를 두는 모자여도", "lk": "03000", "lx": "AAAAAABAAA", "want": 0},
+    {"why": "뭉치를 숨기는 모자(밀짚모자) 밑 올림 머리", "lk": "02000", "lx": "AAAAAADAAA", "want": 0},
+    {"why": "뭉치를 두는 모자(작은 왕관) 밑 올림 머리", "lk": "02000", "lx": "AAAAAAGAAA", "want": 2},
+    {"why": "긴 머리는 모자 밑에서도 긴 머리", "lk": "01000", "lx": "AAAAAADAAA", "want": 1},
+    {"why": "더 고른 머리가 다섯 자리 모습을 덮음 — 4 부터", "lk": "03000", "lx": "ABAAAAAAAA", "want": 4},
+    {"why": "더 고른 머리는 모자 밑에서도 그대로", "lk": "02000", "lx": "ADAAAAEAAA", "want": 6},
+    {"why": "모르는 모자 번호는 안 쓴 것", "lk": "03000", "lx": "AAAAAAzAAA", "want": 3},
+    {"why": "틀린 모습 글자는 짧은 머리", "lk": "93000", "lx": "", "want": 0}
+  ],
+  "box": [
+    {"why": "아무것도 더 안 고름 — 올림 머리의 다섯 자리 상자 그대로", "lk": "02000", "lx": "", "pose": 0, "want": {"x": -7, "y": -27, "w": 14, "h": 28, "up": 0}},
+    {"why": "신발만 바꿈 — 상자는 다섯 자리 모습 그대로", "lk": "02000", "lx": "AAAAABAAAA", "pose": 0, "want": {"x": -7, "y": -27, "w": 14, "h": 28, "up": 0}},
+    {"why": "모르는 모자 번호는 안 쓴 것 — 옛 모자의 챙 폭 그대로", "lk": "03000", "lx": "AAAAAAzAAA", "pose": 0, "want": {"x": -8, "y": -26, "w": 16, "h": 27, "up": 0}},
+    {"why": "양 갈래는 양옆으로 넓고 높이는 그대로", "lk": "00000", "lx": "ACAAAAAAAA", "pose": 0, "want": {"x": -10, "y": -26, "w": 20, "h": 27, "up": 0}},
+    {"why": "바닥에 앉은 양 갈래 — 머리가 내려간 만큼 낮음", "lk": "00000", "lx": "ACAAAAAAAA", "pose": 1, "want": {"x": -10, "y": -18, "w": 20, "h": 19, "up": -8}},
+    {"why": "곱슬은 한 줄 위 — 머리 위 글도 한 점 올림", "lk": "00000", "lx": "ADAAAAAAAA", "pose": 0, "want": {"x": -8, "y": -27, "w": 16, "h": 28, "up": 1}},
+    {"why": "요리사 모자만큼 머리 위 글을 올림", "lk": "00000", "lx": "AAAAAAFAAA", "pose": 0, "want": {"x": -8, "y": -32, "w": 16, "h": 33, "up": 6}},
+    {"why": "의자에 앉아 요리사 모자 — 내린 만큼 빼고 올림", "lk": "00000", "lx": "AAAAAAFAAA", "pose": 2, "want": {"x": -8, "y": -27, "w": 16, "h": 28, "up": 1}},
+    {"why": "옛 머리 모양 「모자」 위 밀짚모자 — 옛 챙은 없고 새 챙 폭", "lk": "03000", "lx": "AAAAAADAAA", "pose": 0, "want": {"x": -9, "y": -30, "w": 18, "h": 31, "up": 4}},
+    {"why": "올림 머리에 작은 왕관 — 뭉치 밑으로 내려 써 위 끝은 뭉치", "lk": "02000", "lx": "AAAAAAGAAA", "pose": 0, "want": {"x": -7, "y": -28, "w": 14, "h": 29, "up": 0}},
+    {"why": "뭉치를 숨기는 요리사 모자 밑 올림 머리는 짧은 머리와 같은 상자", "lk": "02000", "lx": "AAAAAAFAAA", "pose": 0, "want": {"x": -8, "y": -32, "w": 16, "h": 33, "up": 6}},
+    {"why": "양 갈래에 리본 — 넓은 쪽 · 높은 쪽을 합침", "lk": "00000", "lx": "ACAAAABAAA", "pose": 0, "want": {"x": -10, "y": -28, "w": 20, "h": 29, "up": 2}},
+    {"why": "모르는 자세는 선 상자", "lk": "00000", "lx": "AAAAAAGAAA", "pose": 9, "want": {"x": -7, "y": -29, "w": 14, "h": 30, "up": 3}},
+    {"why": "토끼 머리탈 — 밑에 쓴 요리사 모자와 올림 머리는 안 보여 세지 않고 귀만큼 올림", "lk": "02000", "lx": "AAAAAAFAEA", "pose": 0, "want": {"x": -9, "y": -34, "w": 18, "h": 35, "up": 8}},
+    {"why": "바닥에 앉은 강아지 머리탈 — 늘어진 귀만큼 넓고 내려간 만큼 낮음", "lk": "00000", "lx": "AAAAAAAADA", "pose": 1, "want": {"x": -11, "y": -20, "w": 22, "h": 21, "up": -6}},
+    {"why": "공룡 전신탈 — 함께 입은 토끼 머리탈은 덮여 안 세고 꼬리만큼 넓음", "lk": "03000", "lx": "AAAAAAAAEG", "pose": 0, "want": {"x": -12, "y": -30, "w": 24, "h": 31, "up": 4}},
+    {"why": "의자에 앉은 고양이 전신탈", "lk": "00000", "lx": "AAAAAAAAAD", "pose": 2, "want": {"x": -11, "y": -27, "w": 22, "h": 28, "up": 1}},
+    {"why": "모르는 탈 번호는 안 쓴 것 — 모자가 보임", "lk": "00000", "lx": "AAAAAAFAzz", "pose": 0, "want": {"x": -8, "y": -32, "w": 16, "h": 33, "up": 6}}
+  ]
+}

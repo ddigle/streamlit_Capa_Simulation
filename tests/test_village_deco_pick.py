@@ -15,14 +15,15 @@
   아직 움직이지 않은 마우스) 있던 자리에 비쳐 보여 들린 줄을 알고, 마우스가 움직이면 따라간다.
 - **집은 점 그대로**: 비친 그림은 집은 점이 마우스에 붙은 채 따라온다 — 한 점 움직여도 튀지 않고,
   아홉 가구 모두 몸의 어디를 집었든 같은 점을 다시 누르면 제자리에 놓인다.
+- **집 단계마다**: 든 가구는 그 단계의 방 끝까지 가고, 비친 자리와 놓이는 칸이 같다.
 - **끌어다 놓기**(손가락): 누른 채 한 칸 넘게 끌었다 떼면 그 자리에 놓인다. 못 놓는 자리면 든 채로
   그 자리에 비쳐 보이고, 판 위에서 떼면 있던 자리에 비쳐 보인다. 톡 치기(한 칸 안)는 집기만 한다.
   마우스는 떼어도 들고 있다.
 - **누르기**: 처음 집의 아홉을 몸의 위 · 가운데 · 아래에서 `clickWorld` 로 누르면 그것이 들리고,
   글쇠 길(칸만 줌)은 앞 칸의 가구를 그대로 집는다.
 - **꾸미는 동안의 카메라**: 벽 줄 ~ 문 앞 줄이 가장자리 칸의 반까지라도 들어오면 어디에 서 있든
-  방 가운데를 보고, 그만큼도 안 되는 낮은 창 · 좁은 창에서는 나를 따라가 벽 앞에 서면 벽 줄이 다
-  보인다.
+  방 가운데(벽 줄 위로 솟은 그림의 위 끝이 잘리면 그만큼 위)를 보고, 그만큼도 안 되는 낮은 창 ·
+  좁은 창에서는 나를 따라가 벽 앞에 서면 벽 줄이 다 보인다.
 
 겹침 · 빈 점의 손 셈 벡터는 `village_house.json` 의 `pick` 이고, 실제 화면에서 마우스 · 손가락으로
 누르는 것은 저장소 밖 하네스(`deco_pick.py`)가 본다.
@@ -71,6 +72,7 @@ async function main() {
   const Input = await import(input.game + 'input.js');
   const Deco = await import(input.game + 'feats/deco.js');
   const H = await import(input.game + 'rules/house.js');
+  const { HOUSE_STAGES } = await import(input.game + 'rules/stages.js');
   const Art = await import(input.game + 'art/furniture.js');
   const { PAL } = await import(input.game + 'palette.js');
   for (const k of Object.keys(UI)) UI[k] = () => false;
@@ -208,7 +210,7 @@ async function main() {
   Input.clickWorld(...top); show.lifted = frame('shelf');
   S.hover = null; show.away = frame('shelf');
   S.hover = { x: top[0] + 1, y: top[1] }; show.nudged = frame('shelf');
-  S.hover = { x: 4 * 16 + 8, y: 3 * 16 + 8 }; show.carried = frame('shelf');
+  S.hover = { x: top[0] + 3 * 16, y: top[1] + 2 * 16 }; show.carried = frame('shelf');
   Deco.cancelHold(); S.hover = null; show.back = frame('shelf');
   S.deco.hold = { t: 'teddy', r: 0, from: 'inv' }; show.taken = frame('teddy');
 
@@ -245,6 +247,16 @@ async function main() {
   drag('touch', onShelf, onShelf); drags.hover = S.hover;
   Deco.cancelHold(); S.hover = null;
 
+  // 집 단계마다 — 왼쪽 위 칸을 쥔 침대로 방의 오른쪽 아래 끝 칸을 누름: 비친 자리 · 테 · 놓인 칸
+  const ends = HOUSE_STAGES.map(({ room }, z) => {
+    S.save.house = { z, w: 0, f: 0, items: [] };
+    S.deco.hold = { t: 'bed', r: 0, from: 'inv', grip: [8, 8] };
+    const at = [(room.x + room.w) * 16 - 8, (room.y + room.h) * 16 - 8];
+    S.hover = { x: at[0], y: at[1] }; const seen = frame('bed'); Input.clickWorld(...at);
+    return { ...seen, placed: S.save.house.items.map((it) => [it.x, it.y]), up: H.FURN_BY.bed.up };
+  });
+  S.save.house = H.defaultHouse(); S.hover = null;
+
   // 꾸미는 동안 선 칸마다 보이는 자리 [왼쪽, 위, 오른쪽, 아래](세상 점) — 창은 배율 2, 판이 가린
   // 왼쪽 · 아래는 뺀다
   const eye = (cw, ch, insL, insB, spots) => spots.map(([x, y]) => {
@@ -254,11 +266,12 @@ async function main() {
   });
   const corners = [[5, 7], [1, 2], [10, 2]];
   const eyes = {
-    snug: eye(568, 262, 124, 31, corners), low: eye(752, 220, 160, 31, corners),
+    snug: eye(568, 262, 124, 31, corners), whole: eye(568, 310, 124, 31, corners),
+    roomy: eye(568, 342, 124, 31, corners), low: eye(752, 220, 160, 31, corners),
     thin: eye(280, 600, 0, 130, corners),
   };
   return {
-    boxes: fit, alone, presses, keys, strayed, again, drags, chair, show, eyes,
+    boxes: fit, alone, presses, keys, strayed, again, drags, chair, show, eyes, ends,
     count: S.save.house.items.length,
     rooms: { first: sweep(H.defaultHouse().items), crowded: sweep(place(input.crowded)) },
     legal: H.settleItems(place(input.crowded)).length,
@@ -342,15 +355,32 @@ def test_a_lifted_piece_stays_in_sight(ran: dict[str, Any]) -> None:
     x, y, _, _ = show["body"]
     home = {"at": [[x - 1, y - 1, 0.75]], "boxes": [["placeOk", 16.5, 32.5, 31, 15]]}
     assert show["lifted"] == show["away"] == show["nudged"] == home
-    assert show["carried"]["at"] == [[4 * 16 - 1, y + 32 - 1, 0.75]]
+    assert show["carried"]["at"] == [[x + 3 * 16 - 1, y + 2 * 16 - 1, 0.75]]
     assert show["back"] == {"at": [[x - 1, y - 1, 1]], "boxes": []}
     assert show["taken"] == {"at": [], "boxes": []}
 
 
+def test_a_held_piece_reaches_the_end_of_each_room(ran: dict[str, Any]) -> None:
+    """집 단계마다 — 든 침대는 그 단계의 방 오른쪽 아래 끝까지 간다. 비친 자리와 놓인 칸이 같고 테는
+    놓을 수 있다는 색이다."""
+    assert [got["placed"] for got in ran["ends"]] == [[[9, 6]], [[13, 7]], [[17, 8]]]
+    for got in ran["ends"]:
+        ((x, y),) = got["placed"]
+        assert got["at"] == [[x * 16 - 1, y * 16 - got["up"] - 1, 0.75]]
+        assert got["boxes"] == [["placeOk", x * 16 + 0.5, y * 16 + 0.5, 31, 31]]
+
+
 def test_the_room_stays_put_while_it_fits(ran: dict[str, Any]) -> None:
-    """벽 줄(16) ~ 문 앞 줄(128)이 100점만 보여도 카메라는 방 가운데(96, 72)에 서서, 선 자리와
-    상관없이 가장자리 칸이 반 넘게 보인다."""
-    assert ran["eyes"]["snug"] == [[16, 22, 176, 122]] * 3
+    """벽에 건 그림의 위 끝(8) ~ 문 앞 줄(128)이 100점만 보여도 카메라는 그 가운데(96, 68)에 서서,
+    선 자리와 상관없이 위아래가 똑같이 잘린다."""
+    assert ran["eyes"]["snug"] == [[16, 18, 176, 118]] * 3
+
+
+def test_the_top_of_a_wall_picture_is_not_cut_for_nothing(ran: dict[str, Any]) -> None:
+    """벽에 건 그림까지 들어올 만한 창에서는 그 위 끝(8)이 보이게 올려 보고, 넉넉한 창에서는 방
+    가운데(96, 72) 그대로다 — 접은 놀이 단추가 덮는 아래쪽 가구를 더 가리지 않는다."""
+    assert ran["eyes"]["whole"] == [[16, 8, 176, 132]] * 3
+    assert ran["eyes"]["roomy"] == [[16, 2, 176, 142]] * 3
 
 
 def test_the_eye_follows_me_when_the_room_does_not_fit(ran: dict[str, Any]) -> None:
@@ -366,28 +396,29 @@ def test_the_eye_follows_me_when_the_room_does_not_fit(ran: dict[str, Any]) -> N
 def test_a_finger_drags_and_drops(ran: dict[str, Any]) -> None:
     """책장을 (1,2) 에서 손가락으로 세 칸 오른쪽 · 두 칸 아래로 끌었다 떼면 (4,4) 에 놓인다.
     한 칸 안에서 뗀 톡 치기는 집기만 하고 있던 자리에 비쳐 보인다."""
-    drags = ran["drags"]
+    drags, (x, y, _, _) = ran["drags"], ran["show"]["body"]
     assert (drags["moved"]["tile"], drags["moved"]["held"]) == ([4, 4], False)
     assert (drags["jittered"]["tile"], drags["jittered"]["held"]) == (None, True)
-    assert drags["jittered"]["at"] == [[15, 13, 0.75]]
+    assert drags["jittered"]["at"] == [[x - 1, y - 1, 0.75]]
 
 
 def test_a_refused_drop_stays_in_hand_where_it_was_let_go(ran: dict[str, Any]) -> None:
     """못 놓는 자리(벽)에서 떼면 글이 뜨고, 든 채로 그 자리에 빨간 테로 비쳐 보인다. 판 위에서 떼면
     놓지 않고 있던 자리에 비쳐 보인다."""
     refused, off = ran["drags"]["refused"], ran["drags"]["off"]
+    home = [v - 1 for v in ran["show"]["body"][:2]]
     assert (refused["tile"], refused["held"]) == (None, True)
     assert refused["said"] == ["여기엔 놓을 수 없어요"]
-    assert refused["at"][0][2] == 0.75 and refused["at"][0][:2] != [15, 13]
+    assert refused["at"][0][2] == 0.75 and refused["at"][0][:2] != home
     assert refused["boxes"][0][0] == "placeBad"
     assert (off["tile"], off["held"], off["said"]) == (None, True, [])
-    assert off["at"] == [[15, 13, 0.75]]
+    assert off["at"] == [[*home, 0.75]]
 
 
 def test_a_mouse_keeps_holding_after_the_button(ran: dict[str, Any]) -> None:
     """마우스는 끌었다 단추를 떼어도 놓지 않고 커서에 붙어 있다. 손가락을 떼면 올린 자리는 비운다 —
     든 가구의 마지막 자리는 그 가구가 지닌다."""
-    mouse = ran["drags"]["mouse"]
+    mouse, (x, y, _, _) = ran["drags"]["mouse"], ran["show"]["body"]
     assert (mouse["tile"], mouse["held"]) == (None, True)
-    assert mouse["at"] == [[63, 45, 0.75]]
+    assert mouse["at"] == [[x + 3 * 16 - 1, y + 2 * 16 - 1, 0.75]]
     assert ran["drags"]["hover"] is None

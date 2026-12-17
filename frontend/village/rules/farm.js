@@ -1,8 +1,10 @@
-// Purpose: 밭 규칙 — 밭 자리 · 작물 표 · 칸 비트 · 밭 부호 · 하루 자라기 · 기본 밭(순수 — DOM · 캔버스 · 다리 0).
+// Purpose: 밭 규칙 — 단계마다 밭 자리 · 작물 표 · 칸 비트 · 밭 부호 · 하루 자라기 · 기본 밭(순수 — DOM · 캔버스 · 다리 0).
 import { B64, dayNow } from '../base.js';
 import { FARM_STAGES } from './stages.js';
 
-export const FIELD = FARM_STAGES[0].field;
+// 단계 z 의 밭 자리(장면 안 칸 사각형). FIELD · FW · FH · FN 은 단계 0 — 넓히기를 모르는 판이 아는 밭이다
+export const fieldOf = (z) => FARM_STAGES[z].field;
+export const FIELD = fieldOf(0);
 export const CROPS = [
   { n: '무', days: 3, seed: 10, sell: 35 },
   { n: '딸기', days: 4, seed: 20, sell: 60, regrow: 3 },
@@ -14,10 +16,11 @@ export const tTill = (v) => v & 1, tWet = (v) => (v >> 1) & 1, tCrop = (v) => ((
 export const mkTile = (till, wet, crop, stage) => (till ? 1 : 0) | (wet ? 2 : 0) | ((crop + 1) << 2) | (stage << 4);
 export const ripe = (v) => tCrop(v) >= 0 && tStage(v) >= CROPS[tCrop(v)].days;
 export function encFarm(t) { let s = ''; for (const v of t) s += B64[v >> 6] + B64[v & 63]; return s; }
-export function decFarm(s) {
-  if (typeof s !== 'string' || s.length !== FN * 2) return null;
-  const out = new Array(FN);
-  for (let i = 0; i < FN; i++) {
+// 받은 밭 부호 n 칸 — 길이 · 글자 · 값이 하나라도 틀리면 통째로 버린다
+export function decFarm(s, n = FN) {
+  if (typeof s !== 'string' || s.length !== n * 2) return null;
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
     const a = B64.indexOf(s[i * 2]), b = B64.indexOf(s[i * 2 + 1]); if (a < 0 || b < 0) return null;
     const v = a * 64 + b; if (v > 127) return null;
     const c = tCrop(v); if (c >= 0 && tStage(v) > CROPS[c].days) return null;

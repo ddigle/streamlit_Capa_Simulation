@@ -1,17 +1,17 @@
-// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태(자세 po · se 포함)를 거르고, 내 presence 를 지어 바뀐 칸만 보내고, 말 · 감정을 내고(막은 사람의 말은 거름), 1:1 · 놀이로 온 말을 넘기며, 이어질 때마다 앉아 있던 자리를 다시 보고 기능 이름표를 읽어 바깥 틀 · 허브와 판이 다르면 한 번 알린다.
+// Purpose: 텃밭마을 통로 — 부모 다리로 받은 이웃 상태(자세 po · se 포함)를 거르고, 내 presence 를 지어(기능마다 거는 덧칸 포함) 바뀐 칸만 보내고, 말 · 감정을 내고(막은 사람의 말은 거름), 1:1 · 놀이로 온 말을 넘기며, 이어질 때마다 앉아 있던 자리를 다시 보고 기능 이름표를 읽어 바깥 틀 · 허브와 판이 다르면 한 번 알린다.
 import { clamp, bridgeCall, SAY_TOKENS, SAY_REFILL, MAIL_SLOTS, PRES_MAX, NAME_MAX, SAY_MAX, SEND_GAP } from './base.js';
 import { BRIDGE, NET, S, SC, UI, store } from './state.js';
-import { sceneLabelOf } from './scenes.js';
+import { refarm, restage, sceneLabelOf, sceneStage, viewedStage } from './scenes.js';
 import { onHidden } from './draw.js';
-import { unstick } from './input.js';
 import { EMOTES } from './art/objects.js';
 import { checkSeat } from './feats/sit.js';
 import { dmCut, dmPeople, dmLinked, fitHub, isBlocked, knowPeople, onMail } from './feats/dm.js';
 import { awayField, onPlayMail, playCut, playLinked } from './feats/play.js';
 import { cleanText } from './rules/text.js';
 import { validLook } from './rules/look.js';
-import { FN, decFarm } from './rules/farm.js';
-import { HOUSE_MAX, decHouse, houseSolid } from './rules/house.js';
+import { FN } from './rules/farm.js';
+import { HOUSE_MAX } from './rules/house.js';
+import { readFarm, readHouse } from './rules/wide.js';
 import { VILLAGE, FARM_STAGES, HOUSE_STAGES } from './rules/stages.js';
 import { poseFields, poseIn } from './rules/pose.js';
 
@@ -25,10 +25,28 @@ const SC_MAX = 2 + 64;
 const PRES_REFRESH = 5000;
 function numOr(v, d) { return Number.isFinite(v) ? v : d; }
 const validSc = (sc) => typeof sc === 'string' && (sc === 'v' || (sc.length > 2 && sc.length <= SC_MAX && (sc[0] === 'f' || sc[0] === 'h') && sc[1] === ':'));
+// 자리 · 자세의 칸을 거를 크기 — 보낸 사람이 선 곳은 남의 농장 · 집일 수 있어 그 단계를 모른다. 가장 넓은 단계로 본다
+const BIG = { v: VILLAGE, f: FARM_STAGES[FARM_STAGES.length - 1], h: HOUSE_STAGES[HOUSE_STAGES.length - 1] };
+
+// ---- 덧칸: 기능마다 presence 에 거는 칸 ------------------------------------------------
+// addPres(칸 이름, { put, take, seen, land }) — 모듈이 읽히는 때나 입구가 부르는 시작 함수에서 한 번 건다
+// put() 은 보낼 때마다 불린다 — 이미 지어 둔 값만 낸다. null 이나 빈 글이면 없는 칸: 이 문서가 보낸 적 있으면(NET.sent) null 을 실어 방에서 지우고, 없으면 칸째 안 싣는다
+//   (아무도 새것을 안 가진 판의 바이트가 그대로다). 폴링은 잠깐 끊겼다 같은 세션으로 이어져 방에 옛 칸이 남아 있으므로 다시 이어져도 보낸 적을 잊지 않는다
+// take(받은 값, 받은 presence) → 값 · null — 꼴(길이 · 글자)만 본다. 장면을 알아야 푸는 것은 글 그대로 두고 구경할 때 푼다
+// seen(e, 값, 앞 값, 처음 봄) — 값이 바뀐 때(걷힌 때 포함 — null)와 그 사람을 처음 본 때만
+// land: 1 은 그 농장의 땅을 바꾸는 칸 — 구경 중이면 한 묶음에 여러 칸이 바뀌어도 땅을 한 번만 다시 짓는다(seen 안에서 따로 부르지 않는다)
+const PRES = [];
+export function addPres(key, spec) { PRES.push({ key, ...spec }); }
+// 넓힌 밭 · 집의 나머지 — 단계(fz · hz)와 나머지 칸 · 가구(fx · hx). 가장 넓은 단계를 가득 채운 글까지만 받는다
+const stageIn = (list) => (z) => (Number.isInteger(z) && z > 0 && z < list.length ? z : null), textIn = (max) => (s) => (typeof s === 'string' ? s.slice(0, max) : null);
+for (const [key, take] of [
+  ['fz', stageIn(FARM_STAGES)], ['fx', textIn((BIG.f.field.w * BIG.f.field.h - FN) * 2)],
+  ['hz', stageIn(HOUSE_STAGES)], ['hx', textIn(2 + 4 * BIG.h.max)],
+]) addPres(key, { put: () => S.wideEnc[key] ?? null, take });
 function sanitizePres(r) {
   if (!r || typeof r !== 'object' || r.v !== 1) return null;
   const sc = validSc(r.sc) ? r.sc : 'v';
-  const dims = sc === 'v' ? VILLAGE : sc[0] === 'f' ? FARM_STAGES[0] : HOUSE_STAGES[0];
+  const dims = BIG[sc[0]];
   const o = {
     lk: validLook(r.lk) ? r.lk : '00000', sc,
     x: clamp(numOr(r.x, 0), 0, dims.w * 16), y: clamp(numOr(r.y, 0), 0, dims.h * 16),
@@ -41,6 +59,7 @@ function sanitizePres(r) {
   if (r.ac && typeof r.ac === 'object' && Number.isFinite(r.ac.i) && Number.isInteger(r.ac.k) && r.ac.k >= 0 && r.ac.k < 6) o.ac = { i: r.ac.i, k: r.ac.k };
   // 자세 — po · se 를 모르는 옛 판 presence 는 서 있음. se 가 그 장면 자리 표의 칸인지는 그릴 때 본다
   const pz = poseIn(r, dims.w, dims.h); if (pz.po) o.po = pz.po; if (pz.se) o.se = pz.se;
+  for (const { key, take } of PRES) if (r[key] != null) { const v = take(r[key], r); if (v != null) o[key] = v; }
   return o;
 }
 // 허브가 재는 바이트보다 작게 잡지 않는다 — ASCII 밖 글자는 모두 \uXXXX(6바이트)로 친다
@@ -52,6 +71,7 @@ function myPresence() {
   p.sy = says.length ? says : null; if (S.emo) p.em = S.emo; if (S.ac) p.ac = S.ac;
   // 자세 — 서 있으면 po · se 가 null 이라 방에서 지운다(서 있으면 칸 없음)
   Object.assign(p, poseFields(S.me.po, S.me.seat), awayField());
+  for (const { key, put } of PRES) { const v = put(); if (v != null && v !== '') p[key] = v; else if (NET.sent.has(key)) p[key] = null; }
   // 한도를 넘으면 오래된 말부터 덜어 낸다(허브는 넘는 고침을 말없이 버린다)
   while (p.sy && presBytes(p) > PRES_MAX) { p.sy = p.sy.length > 1 ? p.sy.slice(1) : null; }
   return p;
@@ -65,7 +85,7 @@ export function netTick() {
   const patch = {}; let n = 0;
   for (const k in p) { const v = JSON.stringify(p[k]); if (NET.last[k] !== v) { patch[k] = p[k]; NET.last[k] = v; n++; } }
   if (!n) return;
-  NET.lastSendT = t;
+  NET.lastSendT = t; for (const { key } of PRES) if (patch[key] != null) NET.sent.add(key);
   bridgeCall(() => BRIDGE.room.presence(patch));
 }
 // 들은 말 열쇠 — 보낸 게임이 지은 번호 · 시각 · 글(허브는 고치지 않는다). 사람 열쇠(by)는 서버가 다시 뜨면 바뀌므로 쓰지 않는다
@@ -121,12 +141,16 @@ function onPeers(ch) {
     }
     if (pr.em && prev && (!prev.em || prev.em.i !== pr.em.i)) e.emo = { k: pr.em.k, until: performance.now() + 2600 };
     if (pr.ac && prev && (!prev.ac || prev.ac.i !== pr.ac.i)) e.act = { k: pr.ac.k, until: performance.now() + 260 };
-    if (!prev || pr.fa !== prev.fa) e.farm = decFarm(pr.fa);
-    if (!prev || pr.ho !== prev.ho) {
-      e.house = decHouse(pr.ho);
-      // 구경 중인 집이 바뀌면 부딪힘도 다시 — 가구가 내 위에 놓이면 비켜 선다
-      if (S.scene === SC.h && S.owner === e.key) { S.houseSolid = houseSolid(e.house || { items: [] }); unstick(); }
+    const moved = (...keys) => !prev || keys.some((k) => pr[k] !== prev[k]), homeNew = moved('ho', 'hz', 'hx');
+    if (moved('fa', 'fz', 'fx')) e.farm = readFarm(pr);
+    if (homeNew) e.house = readHouse(pr);
+    let landNew = false;
+    for (const { key, seen: tell, land } of PRES) {
+      const now = pr[key] ?? null, was = prev ? prev[key] ?? null : null; if (prev && JSON.stringify(now) === JSON.stringify(was)) continue;
+      if (land) landNew = true; if (tell) tell(e, now, was, !prev);
     }
+    // 구경 중인 곳이 바뀌면 부딪힘도 다시 — 가구가 내 위에 놓이거나 땅이 달라지면 비켜 선다. 넓혔으면 그 단계의 장면으로 갈아 낀다
+    if (S.owner === e.key) { if ((S.scene === SC.h && homeNew) || viewedStage() !== sceneStage(S.scene)) restage(); else if (landNew) refarm(); }
   }
   checkSeat(); dmPeople();
   UI.people();

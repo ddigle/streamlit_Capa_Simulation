@@ -1,23 +1,21 @@
-// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판(놀이 판과 한 번에 하나) · 사람 카드 · 도구 띠 · 창(가게 · 출하 상자 · 게시판 · 내 모습 · 도움말)을 맡는다.
-import { PAL } from './palette.js';
+// Purpose: 텃밭마을 화면 둘레 — 머리 띠 · 알림 · 대화창(1:1 줄 포함) · 사람들 판(놀이 판과 한 번에 하나) · 사람 카드(동물 카드도 같은 자리) · 도구 띠 · 창의 틀(열기 · 닫기 · 초점 · 갈래 줄)과 게시판 · 도움말 창을 맡는다.
 import { $, clamp, dayNow, clockText, weatherOf, WEATHER_KO, dayLabel, bridgeCall, SAY_MAX } from './base.js';
 import { ART, BRIDGE, NET, S, TOOLS, cv, V, UI, store } from './state.js';
 import { sceneLabelOf, everyoneHere, goToPeer, visitFarm, visitHouse, refreshMail } from './scenes.js';
-import { burst, float, markDirty } from './draw.js';
-import { netTick, nameOf, myName, say, emote } from './net.js';
+import { nameOf, myName, say, emote } from './net.js';
 import { keys, setTool } from './input.js';
-import { charSprite } from './art/people.js';
 import { EMOTES } from './art/objects.js';
-import { furnSprite } from './art/furniture.js';
 import { setDeco, stow } from './feats/deco.js';
 import { dmInit, dmOn, dmAway, hearsDm, isBlocked, openUnread, talkTo, toPane, block, unblock, sayFrom, whomFirst, paint as dmPaint } from './feats/dm.js';
 import { askPlay, hearsPlay, playFold, playInit, playOn, toNear, unseenPay } from './feats/play.js';
 import { sitButton, spotsOf } from './feats/sit.js';
 import { cleanText } from './rules/text.js';
-import { SKIN, HAIRS, HAIRC, SHIRT, PANTS, PERSON, randomLook, lookShirt } from './rules/look.js';
-import { CROPS } from './rules/farm.js';
-import { FURN } from './rules/house.js';
+import { lookShirt } from './rules/look.js';
+import { OPEN } from './rules/open.js';
 import { stampInit, stampBoard } from './feats/stamp.js';
+import { shopInit } from './feats/shop.js';
+import { wardrobeInit } from './feats/wardrobe.js';
+import { petCard, petSpot } from './feats/pet.js';
 
 // ---- 화면 둘레: 머리 띠 · 알림 · 대화 · 도구 · 창 ------------------------------------
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -48,7 +46,8 @@ UI.log = (name, m, where, announce, by) => {
 UI.dmLog = (name, m, by, go) => { const p = sayLine(name, m, by); p.classList.add('dm'); p.prepend(el('span', 'tag', '1:1')); p.onclick = go; addLog(p); };
 // 막은 사람의 줄을 걷는다 — his(사람 열쇠, 아이디) 가 참인 줄
 UI.hush = (his) => { for (const p of document.querySelectorAll('#log p[data-by]')) if (his(p.dataset.by, p.dataset.name)) p.remove(); };
-UI.sys = (m) => { addLog(el('p', 'sys', m)); $('#sayLive').textContent = m; };
+// quiet 이면 대화창에만 — 화면 읽기 자리는 한 칸이라 같은 때 뜨는 알림(출석 도장)을 덮지 않게
+UI.sys = (m, quiet) => { addLog(el('p', 'sys', m)); if (!quiet) $('#sayLive').textContent = m; };
 // 연결 표지는 부모 화면의 표지 값(status)을 작게 옮긴다
 // 낱말은 부모 화면 가운데 판과 같다(한 상태 한 글). 서버 저장이면 닫힘 낱말이 다르고, 아직 안 닿은 판이 남아 있는 동안 「저장 대기」 를 붙인다
 const NET_WORDS = { live: '실시간', slow: '느린 연결', retry: '다시 붙는 중', moved: '다른 창에서 들어왔어요', full: '마을이 꽉 찼어요', off: '꺼짐' };
@@ -131,8 +130,9 @@ export function toggleSide() { showSide($('#side').hidden); }
 // ---- 사람 카드(#pmenu) ---------------------------------------------------------------
 // 사람을 누르거나 「사람들」 판 줄에서 고르면 뜨는 카드 하나 — 창(모달)이 아니라 걷기 · 그리기는 그대로 돈다. 자리는 둘이다:
 // stage(캔버스에서 누름 — 그 사람 곁에 띄우고 무대 안으로 당김, 사람을 따라 옮김) · side(사람들 판 줄의 「고르기」 — 그 줄 바로 아래에 펼침).
-// 열쇠 k 는 이웃의 peer 또는 'me'. 닫힘 — Esc · 다른 곳 누르기 · 걷기 · 창 열기 · 상대가 장면을 떠남(stage) · 상대가 마을을 떠남(side) · 사람들 판 닫기
-const CARD = { el: null, k: null, at: null, sc: '', t: 0, w: 0, h: 0, room: '', left: NaN, top: NaN };
+// 열쇠 k 는 이웃의 peer 또는 'me'. 닫힘 — Esc · 다른 곳 누르기 · 걷기 · 창 열기 · 상대가 장면을 떠남(stage) · 상대가 마을을 떠남(side) · 사람들 판 닫기.
+// 동물을 누르면 같은 자리에 동물 카드(pet 참 — k 는 그 주인, stage 만)가 뜬다. 닫힘은 같고, 동물이 이 장면에서 사라지면 · 다른 판을 받으면 닫힌다
+const CARD = { el: null, k: null, at: null, pet: false, sc: '', t: 0, w: 0, h: 0, room: '', left: NaN, top: NaN };
 const cardPeer = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
 const pickBtn = (k) => [...document.querySelectorAll('#whoList [data-card-for]')].find((b) => b.dataset.cardFor === k) || null;
 function markPicked() { for (const b of document.querySelectorAll('#whoList [data-card-for]')) { const on = CARD.at === 'side' && b.dataset.cardFor === CARD.k; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(on)); } }
@@ -148,16 +148,26 @@ function cardActs(k) {
   if (dmOn()) acts.push(isBlocked(e) ? ['free', '풀기', () => unblock(e.name)] : ['block', '막기', () => block(e.by, e.name)]);
   return acts;
 }
+// 카드 단추 줄 — 누르면 카드를 닫고 그 일을 한다. 끈 까닭이 있으면 흐린 단추와 그 곁글(단추 바로 뒤 · 화면 읽기는 단추의 설명으로)
+function cardRow(acts, list) {
+  for (const [a, label, run, why] of list) {
+    const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b);
+    if (why) { const w = el('span', 'why', why); w.id = 'cardWhy'; b.disabled = true; b.setAttribute('aria-describedby', w.id); acts.append(w); }
+  }
+}
 function fillCard(k) {
   const c = CARD.el, e = cardPeer(k), name = k === 'me' ? myName() : nameOf(e);
   c.textContent = '';
   const head = el('p', 'pn', k === 'me' ? name + ' · 나' : name); head.append(el('span', 'at', sceneLabelOf(k === 'me' ? S.sceneKey : e.p.sc)));
-  const acts = el('div', 'acts');
-  for (const [a, label, run, why] of cardActs(k)) {
-    const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b);
-    if (why) { const w = el('span', 'why', why); w.id = 'cardWhy'; b.disabled = true; b.setAttribute('aria-describedby', w.id); acts.append(w); }
-  }
+  const acts = el('div', 'acts'); cardRow(acts, cardActs(k));
   c.append(head, acts); c.setAttribute('aria-label', name + ' 사람 카드');
+}
+// 동물 카드 — 글과 단추는 feats/pet.js petCard 가 짓는다(머리 · 함께한 날 · [표지, 글, 하는 일, 끈 까닭] — 오늘 밥을 먹었으면 흐린 「밥 주기」 와 곁글)
+function fillPet(d) {
+  const c = CARD.el; c.textContent = '';
+  const acts = el('div', 'acts'); cardRow(acts, d.acts);
+  const head = el('p', 'pn', d.head); if (d.line) head.append(el('span', 'at', d.line)); // 함께한 날은 사람 카드의 장면 이름 자리
+  c.append(head, acts); c.setAttribute('aria-label', d.head + ' 동물 카드');
 }
 UI.cardOpen = () => CARD.k !== null;
 // 내 카드를 띄운 채 자세가 바뀌면(X · Space · 다툼에 져 일어섬 · 앉은 가구가 옮겨짐) 단추 글도 따라간다 — 「앉기」 를 눌렀는데 일어서지 않게
@@ -171,28 +181,44 @@ function showInSide(c) {
 // at 'stage' 는 누른 사람 곁에, 'side' 는 from(그 줄의 「고르기」) 바로 뒤에 — 고르면 첫 단추로 초점을 옮긴다
 UI.card = (k, at, from) => {
   const e = cardPeer(k); if (k !== 'me' && !(e && e.p)) return;
-  const c = CARD.el;
-  Object.assign(CARD, { k, at, sc: S.sceneKey, left: NaN, top: NaN });
-  // 터치 · 펜으로 누른 사람이 카드를 띄웠을 때는 손가락을 뗄 때 오는 click 이 카드 단추 위에 떨어질 수 있다 — 연 직후 잠깐은 버린다(창과 같은 길)
-  CARD.t = at === 'stage' && S.ptrType && S.ptrType !== 'mouse' && performance.now() - (S.ptrT || 0) < 150 ? performance.now() : 0;
-  fillCard(k); c.hidden = false;
+  Object.assign(CARD, { k, at, pet: false, sc: S.sceneKey, left: NaN, top: NaN }); tapHold(at);
+  const c = CARD.el; fillCard(k); c.hidden = false;
   if (at === 'side') { from.after(c); markPicked(); const first = c.querySelector('button'); if (first) first.focus({ preventScroll: true }); showInSide(c); return; }
-  $('#stage').append(c); markPicked(); S.me.path = null; S.me.pending = null;
-  measureCard(); placeCard();
+  onStage();
+};
+// 터치 · 펜으로 누른 사람이 카드를 띄웠을 때는 손가락을 뗄 때 오는 click 이 카드 단추 위에 떨어질 수 있다 — 연 직후 잠깐은 버린다(창과 같은 길)
+function tapHold(at) { CARD.t = at === 'stage' && S.ptrType && S.ptrType !== 'mouse' && performance.now() - (S.ptrT || 0) < 150 ? performance.now() : 0; }
+function onStage() { CARD.el.hidden = false; $('#stage').append(CARD.el); markPicked(); S.me.path = null; S.me.pending = null; measureCard(); placeCard(); }
+// 동물(열쇠 — 'me' 나 주인의 peer)을 눌렀을 때 그 곁에
+UI.petCard = (k) => {
+  const d = petCard(k); if (!d) return;
+  Object.assign(CARD, { k, at: 'stage', pet: true, sc: S.sceneKey, left: NaN, top: NaN }); tapHold('stage');
+  fillPet(d); onStage();
+};
+UI.petCardShut = () => { if (CARD.pet) UI.cardClose(); };
+// 띄운 동물 카드가 그 동물이면 글 · 단추를 새로 채운다(자라서 「아기」 가 빠진 때) — 닫지 않고 크기만 다시 재 그 동물 곁에 다시 놓으며, 카드 안 단추에 있던 초점은 같은 단추로
+UI.petCardFresh = (k) => {
+  if (!CARD.pet || CARD.k !== k) return;
+  const d = petCard(k); if (!d) { UI.cardClose(); return; }
+  const c = CARD.el, f = document.activeElement, act = c.contains(f) && f.dataset ? f.dataset.act : null;
+  fillPet(d); measureCard(); CARD.left = NaN; placeCard();
+  if (act) (c.querySelector('[data-act="' + act + '"]') || cv).focus({ preventScroll: true });
 };
 // back(Esc)이면 초점을 연 자리로 — 사람들 판 줄의 「고르기」, 캔버스에서 띄운 것은 캔버스. 그 밖에 카드 안에 있던 초점은 캔버스로
 UI.cardClose = (back) => {
   if (CARD.k === null) return;
   const c = CARD.el, had = c.contains(document.activeElement), at = CARD.at, k = CARD.k;
-  CARD.k = null; CARD.at = null; c.hidden = true; markPicked();
+  CARD.k = null; CARD.at = null; CARD.pet = false; c.hidden = true; markPicked();
   if (had) ((back && at === 'side' && pickBtn(k)) || cv).focus({ preventScroll: true });
 };
 const cardRoom = () => V.cw + 'x' + V.ch; // 단추 줄 수는 창의 폭 · 높이로 바뀐다(village.css)
 function measureCard() { const c = CARD.el; CARD.w = c.offsetWidth; CARD.h = c.offsetHeight; CARD.room = cardRoom(); }
-// 그 사람(그린 발 점 — 자리에 앉았으면 그 자리) 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다
+// 그 사람(그린 발 점 — 자리에 앉았으면 그 자리) 오른쪽(모자라면 왼쪽)에 머리 높이로 놓고, 무대(아래 띠가 가린 만큼은 뺌) 안으로 당긴다. 바뀐 때만 자리를 쓴다.
+// 동물 카드는 그 동물의 발 점에서 — 머리가 낮은 만큼 내린다
 function placeCard() {
   if (CARD.room !== cardRoom()) measureCard();
-  const { x: fx, y0: fy } = spotsOf(everyoneHere())(cardPeer(CARD.k));
+  const p = CARD.pet && petSpot(CARD.k); if (CARD.pet && !p) return;
+  const { x: fx, y0: fy } = p ? { x: p.x, y0: p.y + 6 } : spotsOf(everyoneHere())(cardPeer(CARD.k));
   const W = V.cw / V.dpr, H = V.ch / V.dpr, bot = (V.insB * V.S) / V.dpr;
   const sx = (wx) => (wx * V.S - Math.round(V.camX * V.S)) / V.dpr, sy = (wy) => (wy * V.S - Math.round(V.camY * V.S)) / V.dpr;
   let left = sx(fx + 10) + 6; if (left + CARD.w > W - 8) left = sx(fx - 10) - 6 - CARD.w;
@@ -207,7 +233,7 @@ UI.cardTick = () => {
   const e = cardPeer(CARD.k);
   if (CARD.k !== 'me' && (!e || !e.p || (CARD.at === 'stage' && e.p.sc !== S.sceneKey))) { UI.cardClose(); return; }
   if (CARD.at !== 'stage') return;
-  if (S.sceneKey !== CARD.sc || UI.modalOpen()) { UI.cardClose(); return; }
+  if (S.sceneKey !== CARD.sc || UI.modalOpen() || (CARD.pet && !petSpot(CARD.k))) { UI.cardClose(); return; }
   placeCard();
 };
 
@@ -239,44 +265,23 @@ UI.trapTab = (ev) => {
   else if (ev.shiftKey && a === first) { ev.preventDefault(); last.focus(); }
   else if (!ev.shiftKey && a === last) { ev.preventDefault(); first.focus(); }
 };
-function coinLine(card) { const p = el('p', 'mark', ''); const upd = () => (p.textContent = '가진 돈 ' + S.save.coins.toLocaleString('ko-KR') + '원'); upd(); card.append(p); return upd; }
-UI.shop = () => UI.open('씨앗 · 가구 가게', (card) => {
-  const upd = coinLine(card); const refreshers = [];
-  card.append(el('h3', null, '씨앗'));
-  const g1 = el('div', 'goods'); card.append(g1);
-  CROPS.forEach((c, ci) => {
-    const g = el('div', 'good'); const info = el('div'); const have = el('span');
-    info.append(el('b', null, c.n + ' 씨앗'), el('span', null, c.seed + '원 · ' + c.days + '일 · 팔면 ' + c.sell + '원' + (c.regrow ? ' · 다시 열림' : '')), el('br'), have);
-    const b = btn('사기', '', () => { if (S.save.coins < c.seed) return UI.toast('돈이 모자라요'); S.save.coins -= c.seed; S.save.seeds[ci]++; markDirty(); UI.hotbar(); all(); });
-    const r = () => { have.textContent = '가진 것 ' + S.save.seeds[ci] + '개'; b.disabled = S.save.coins < c.seed; }; refreshers.push(r);
-    g.append(thumb(ART.icon['seed' + ci], 40), info, b); g1.append(g);
-  });
-  card.append(el('h3', null, '가구'));
-  const g2 = el('div', 'goods'); card.append(g2);
-  for (const f of FURN) {
-    const g = el('div', 'good'); const info = el('div'); const have = el('span');
-    info.append(el('b', null, f.n), el('span', null, f.price + '원 · ' + f.w + '×' + f.h + '칸' + (f.layer === 'wall' ? ' · 벽' : f.layer === 'floor' ? ' · 바닥' : '')), el('br'), have);
-    const b = btn('사기', '', () => { if (S.save.coins < f.price) return UI.toast('돈이 모자라요'); S.save.coins -= f.price; S.save.inv[f.id] = (S.save.inv[f.id] || 0) + 1; markDirty(); UI.toast(f.n + ' 샀어요 — 집 창고에 들어갔어요'); all(); });
-    const r = () => { const placed = S.save.house.items.filter((it) => it.t === f.id).length; have.textContent = '창고 ' + (S.save.inv[f.id] || 0) + ' · 집에 ' + placed; b.disabled = S.save.coins < f.price; }; refreshers.push(r);
-    g.append(thumb(furnSprite(f.id, 0), 40), info, b); g2.append(g);
-  }
-  function all() { upd(); refreshers.forEach((r) => r()); }
-  all();
-});
-UI.bin = () => UI.open('출하 상자', (card) => {
-  const upd = coinLine(card); const box = el('div'); card.append(box);
-  const redraw = () => {
-    box.textContent = ''; let total = 0;
-    const g = el('div', 'goods');
-    CROPS.forEach((c, ci) => { const n = S.save.crops[ci]; total += n * c.sell; const it = el('div', 'good'); const info = el('div'); info.append(el('b', null, c.n + ' ' + n + '개'), el('span', null, '하나에 ' + c.sell + '원')); it.append(thumb(ART.crop[ci][c.days], 40), info); g.append(it); });
-    box.append(g);
-    const sell = btn(total ? '모두 팔기 · ' + total.toLocaleString('ko-KR') + '원' : '팔 것이 없어요', '', () => {
-      S.save.coins += total; S.save.crops = [0, 0, 0]; markDirty(); float(S.me.x, S.me.y - 30, '+' + total + '원'); burst(S.me.x, S.me.y - 20, PAL.gold, 14, true); UI.toast(total.toLocaleString('ko-KR') + '원 벌었어요'); upd(); redraw(); UI.hud();
-    });
-    sell.disabled = !total; sell.style.marginTop = '10px'; box.append(sell);
+// 창의 갈래 — list 가 하나면 줄 없이 host 를 그대로 채우고, 둘부터는 단추 줄(.<cls>-tabs)과 고른 갈래가 서는 칸(.<cls>-box)을 둔다. tab 은 처음 펼 갈래의 id(없으면 첫 갈래).
+// 돌려주는 함수는 지금 갈래를 비우고 다시 채운다 — 그 안에 있던 초점은 같은 차례의 단추로(꺼졌거나 없으면 닫기 단추로) 돌아간다
+export function tabbed(host, cls, list, tab, fill) {
+  let cur = list.find((t) => t.id === tab) || list[0], box = host; const many = list.length > 1, keep = many ? 0 : host.childNodes.length;
+  const again = () => {
+    const at = [...box.querySelectorAll('button')].indexOf(document.activeElement);
+    while (box.childNodes.length > keep) box.lastChild.remove();
+    fill(cur, box); if (at < 0) return;
+    const b = box.querySelectorAll('button')[at]; (b && !b.disabled ? b : $('#card .x')).focus({ preventScroll: true });
   };
-  redraw();
-});
+  if (many) {
+    const row = el('div', 'tabs ' + cls + '-tabs'); row.setAttribute('role', 'group'); row.setAttribute('aria-label', '갈래'); box = el('div', cls + '-box');
+    const bs = list.map((t) => btn(t.n, 'ghost', () => { cur = t; mark(); again(); })), mark = () => bs.forEach((b, i) => { b.classList.toggle('on', list[i] === cur); b.setAttribute('aria-pressed', String(list[i] === cur)); });
+    row.append(...bs); mark(); host.append(row, box);
+  }
+  again(); return again;
+}
 UI.board = () => UI.open('마을 게시판', (card) => {
   stampBoard(card);
   card.append(el('h3', null, '날씨'));
@@ -288,38 +293,20 @@ UI.board = () => UI.open('마을 게시판', (card) => {
   for (const m of S.talk.slice().reverse()) { const p = el('p'); p.append(el('b', null, m.name + '  '), document.createTextNode(m.m)); t.append(p); }
   card.append(t, el('p', 'mark', '최근 이야기는 이 화면을 연 뒤에 오간 말만 보여요. 어디에도 남지 않아요.'));
 });
-UI.avatar = () => UI.open('내 모습', (card) => {
-  const look = S.save.look.split('').map(Number); let dir = 0, fr = 0;
-  const wrap = el('div', 'av'); const pv = document.createElement('canvas'); pv.width = 30; pv.height = 45; const px = pv.getContext('2d'); px.imageSmoothingEnabled = false;
-  const right = el('div'); wrap.append(pv, right); card.append(wrap);
-  const drawPv = () => { px.clearRect(0, 0, 30, 45); px.fillStyle = PAL.blackA13; px.beginPath(); px.ellipse(15, 37, 6, 2, 0, 0, Math.PI * 2); px.fill(); px.drawImage(charSprite(look.join(''), dir, fr), 15 - PERSON.ox, 36 - PERSON.oy); };
-  const id = el('p', 'field'); id.append(el('span', null, '아이디 '), el('b', null, myName())); right.append(id);
-  const rows = [['피부', SKIN.map((c) => ({ c }))], ['머리 모양', HAIRS.map((n) => ({ n }))], ['머리 색', HAIRC.map((c) => ({ c }))], ['윗옷', SHIRT.map((c) => ({ c }))], ['바지', PANTS.map((c) => ({ c }))]];
-  const pickers = [];
-  rows.forEach(([name, opts], ri2) => {
-    right.append(el('h3', null, name)); const box = el('div', 'pick'); right.append(box);
-    const paint = () => { box.textContent = ''; opts.forEach((o, i) => { const b = el('button', look[ri2] === i ? 'on' : '', o.n ? o.n[0] : ''); b.type = 'button'; b.title = o.n || name + ' ' + (i + 1); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', String(look[ri2] === i)); b.style.background = o.c || PAL.slot; b.onclick = () => { look[ri2] = i; paint(); drawPv(); }; box.append(b); }); };
-    pickers.push(paint); paint();
-  });
-  const DIRS = [0, 3, 1, 2];
-  const row = el('div', 'row'); row.style.marginTop = '14px';
-  row.append(btn('돌려 보기', 'ghost', () => { dir = DIRS[(DIRS.indexOf(dir) + 1) % 4]; drawPv(); }),
-    btn('아무렇게나', 'ghost', () => { randomLook().split('').forEach((v, i) => (look[i] = +v)); pickers.forEach((d) => d()); drawPv(); }),
-    btn('이대로 하기', 'on', () => { S.save.look = look.join(''); markDirty(); S.peopleDirty = true; netTick(); UI.close(); UI.toast('모습을 바꿨어요'); }));
-  card.append(row);
-  drawPv(); let n = 0; const iv = setInterval(() => { if (!UI.modalOpen() || !pv.isConnected) return clearInterval(iv); fr = [1, 0, 2, 0][n++ % 4]; drawPv(); }, 180);
-});
 UI.help = () => UI.open('도움말', (card) => {
   const k = el('div', 'keys'), dm = dmOn(), play = playOn();
-  // 1:1 · 놀이가 꺼진 서버(끄개 · 옛 허브)에서는 그 글쇠도 말하지 않는다
-  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기'], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · 의자) · 앉아 있으면 일어서기' + (play ? '(놀이 탁자에 마주 앉았으면 같이 놀기)' : '') + ' · 집 꾸미는 동안은 앞 가구 집기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'],
-    ['Enter', '말하기(말풍선 · 대화창)' + (dm ? ' · 안 읽은 1:1 이 있거나 1:1 ' + (play ? '이나 놀이 판을 ' : '쪽을 ') + '펼쳐 두면 1:1 로' : '')], ...(play ? [['1 ~ 9 · 0 · Space', '같이 놀기에서 내 차례면: 손(1 가위 · 2 바위 · 3 보) · 구슬 수(0 은 열 개) · 홀 1 · 짝 2 · 신발은 Space 두 번']] : []), ['R · Del · Esc', '집 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소']]
+  // 1:1 · 놀이가 꺼진 서버(끄개 · 옛 허브)에서는 그 글쇠도 말하지 않는다. 가축 · 강아지 고양이 문(rules/open.js)이 닫힌 판도 그 줄을 말하지 않는다 —
+  // 문이 닫히기 앞에 들인 가축 · 데려온 동물이 있으면 그 먹이통 · 동물 카드 · 쓰다듬기는 그대로라 말한다(옷장 「반려」 갈래와 같은 조건)
+  const pet = !!OPEN.pet || !!(S.save.pet && (S.save.pet.a[0] || S.save.pet.a[1])), herd = !!OPEN.herd || !!(S.save.herd && S.save.herd.list && S.save.herd.list.length);
+  [['방향키 · WASD', '걷기'], ['화면 누르기', '그 자리로 걸어가기 · 가까우면 바로 쓰기' + (pet ? ' · 동물을 누르면 동물 카드' : '')], ['Space · E', '앞에 있는 것 쓰기(밭 · 가게 · 게시판 · 우편함 · 출하 상자 · ' + (herd ? '먹이통 · ' : '') + '의자)' + (pet ? ' · 앞에 쓸 것이 없으면 곁의 동물 쓰다듬기' : '') + ' · 앉아 있으면 일어서기' + (play ? '(놀이 탁자에 마주 앉았으면 같이 놀기)' : '') + ' · 집 · 농장 꾸미는 동안은 앞의 것 집기 · 놓기'], ['X', '바닥에 앉기 · 일어서기'], ['1 ~ 6', '도구 고르기'],
+    ['Enter', '말하기(말풍선 · 대화창)' + (dm ? ' · 안 읽은 1:1 이 있거나 1:1 ' + (play ? '이나 놀이 판을 ' : '쪽을 ') + '펼쳐 두면 1:1 로' : '')], ...(play ? [['1 ~ 9 · 0 · Space', '같이 놀기에서 내 차례면: 손(1 가위 · 2 바위 · 3 보) · 구슬 수(0 은 열 개) · 홀 1 · 짝 2 · 신발은 Space 두 번']] : []), ['R · Del · Esc', '집 · 농장 꾸미기: 방향 바꾸기 · 창고에 넣기 · 취소'], ['화면 끌기', '꾸미는 동안: 물건 옮기기 · 길 · 울타리 칠하기 · 빈 곳을 끌면 둘러보기']]
     .forEach(([a, b]) => { const kb = el('kbd', null, a); k.append(kb, el('span', null, b)); });
   card.append(el('h3', null, '조작'), k);
   card.append(el('h3', null, '마을'));
   for (const s of ['마을에 들어온 사람끼리 위치 · 말 · 감정 표현이 바로 오가요. 우편함이나 사람 카드(사람을 누르거나 「사람들」 판에서 고르기)로 이웃을 찾아가고 농장과 집을 구경할 수 있어요.',
     S.srv ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈과 아이디는 서버에 저장돼서 다른 PC 에서도 이어져요.' : store.ok ? '말은 어디에도 남지 않아요. 내 농장 · 집 · 돈은 이 브라우저에만 남아요.' : '말은 어디에도 남지 않아요. 이 브라우저에서는 농장 · 집 · 돈도 저장이 안 돼서 화면을 닫으면 처음부터 다시 시작해요.'])
     card.append(el('p', null, s));
+  card.append(el('p', null, '남의 동전은 보이지 않고, 사람끼리 동전을 주고받는 길도 없어요.'));
   if (dm) card.append(el('p', null, '사람 카드의 「말 걸기」 로 둘이서만 말할 수 있어요(1:1). 「막기」 를 누른 사람의 1:1 과 말은 보이지 않아요.'));
   if (play) card.append(el('p', null, '사람 카드의 「같이 놀기」 로 오목 · 가위바위보 · 홀짝 · 신발 멀리 던지기를 둘이 할 수 있어요. 이기면 동전을 받고, 져도 잃는 것은 없어요.'));
   card.append(el('h3', null, '하루'));
@@ -355,6 +342,8 @@ UI.init = () => {
   });
   inp.addEventListener('input', () => sayFrom(inp.value));
   $('#sayForm').addEventListener('submit', (ev) => { ev.preventDefault(); sendSay(); });
+  shopInit();
+  wardrobeInit();
   dmInit();
   playInit();
   UI.hotbar(); UI.emotes(); UI.net(); UI.hud();

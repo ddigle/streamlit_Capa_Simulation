@@ -42,12 +42,13 @@ export function swingSeats(x, y) { return [makeSeat(x + 1, y, 0, 'swing'), makeS
 // 그네가 앞(아래, +) · 뒤(위, −)로 흔들린 만큼(점) — 모두가 같은 때에 같은 만큼 보도록 시계(now — Date.now())와 자리 칸으로만 정한다. 나란한 두 그네는 엇갈린다
 export const SWING = Object.freeze({ ms: 2400, px: 4 });
 export function swingSway(now, x) { return Math.round(SWING.px * Math.sin(((now % SWING.ms) / SWING.ms + ((x >> 1) & 1) / 2) * Math.PI * 2)); }
-// 집 자리 — 가구 표에 seat([[dx, dy, 보는 쪽]])가 있는 가구마다(가구 차례 · 자리 차례). 뒤집은 가구(r 1)는 칸과 옆 방향도 뒤집는다.
+// 집 자리 — 가구 표에 seat([[dx, dy, 보는 쪽]])가 있는 가구마다(가구 차례 · 자리 차례). 뒤집은 가구(r 1)는 칸과 옆 방향도 뒤집는다. 놓인 물건의 표는 by 로
+// 준다 — 농장의 정원 의자 · 그네는 houseSeats(꾸밈, FDECO_BY)(rules/decor.js)이고, 농장 그네도 흔들리지 않는 자리다.
 // 일어설 칸은 앞 칸이라 벽 · 다른 가구일 수 있다 — 일어설 때 그 둘레에서 문까지 갈 수 있는 칸을 찾는다
-export function houseSeats(house) {
+export function houseSeats(house, by = FURN_BY) {
   const out = [];
   for (const it of house.items) {
-    const f = Object.prototype.hasOwnProperty.call(FURN_BY, it.t) ? FURN_BY[it.t] : null;
+    const f = Object.prototype.hasOwnProperty.call(by, it.t) ? by[it.t] : null;
     if (!f || !f.seat) continue;
     for (const [dx, dy, dir] of f.seat) out.push(makeSeat(it.x + (it.r ? f.w - 1 - dx : dx), it.y + dy, it.r && dir >= 2 ? 5 - dir : dir, 'chair'));
   }
