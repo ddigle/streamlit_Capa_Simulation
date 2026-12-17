@@ -32,8 +32,9 @@ describe('대표 미리보기 받기', () => {
 
   it('못 받은 장은 빈 칸으로 두고 알린다 — 같은 표에서는 다시 받지 않고, 새 표를 받으면 다시 받는다', async () => {
     const miss = vi.fn<() => void>()
+    const change = vi.fn<() => void>()
     const load = vi.fn<PhotoLoader>(async () => null)
-    const shelf = new ThumbShelf(load, vi.fn<() => void>(), miss)
+    const shelf = new ThumbShelf(load, change, miss)
     shelf.open()
     shelf.picture(5, '/improve/photos/5/2.t.jpg')
     await settle()
@@ -41,8 +42,10 @@ describe('대표 미리보기 받기', () => {
     expect(shelf.picture(5, '/improve/photos/5/2.t.jpg')).toBeNull()
     await settle()
     expect(load).toHaveBeenCalledTimes(1)
-    // 새 표를 받으면(조건을 바꾸거나 다시 읽음) 못 받은 장을 다시 받는다.
+    // 새 표를 받으면(조건을 바꾸거나 같은 줄로 다시 읽음) 못 받은 장을 잊고 한 번 다시 그려 다시 받는다.
+    const drawn = change.mock.calls.length
     shelf.keep([{ no: 5, thumb: '/improve/photos/5/2.t.jpg' }])
+    expect(change.mock.calls.length).toBe(drawn + 1)
     expect(shelf.picture(5, '/improve/photos/5/2.t.jpg')).toBeNull()
     await settle()
     expect(load).toHaveBeenCalledTimes(2)

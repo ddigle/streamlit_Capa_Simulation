@@ -45,10 +45,15 @@ export class ThumbShelf {
   keep(rows: Iterable<{ no: number; thumb: string | null }>): void {
     const kept = new Set<string>()
     for (const row of rows) if (row.thumb !== null) kept.add(keyOf(row.no, row.thumb))
+    let retry = false
     for (const key of [...this.asked.keys()]) {
       const missed = this.asked.get(key) === null && !this.urls.has(key)
-      if (!kept.has(key) || missed) this.forget(key)
+      if (kept.has(key) && !missed) continue
+      this.forget(key)
+      if (missed && kept.has(key)) retry = true
     }
+    // 남은 줄의 못 받은 장을 잊었으면 한 번 다시 그려 다시 받게 한다(같은 줄로 다시 읽은 때도).
+    if (retry) this.onChange()
   }
 
   /** 닫는다 — 받는 줄에서 빼고, 쥔 객체 주소를 놓고, 다음에 열면 처음부터 받는다. */
