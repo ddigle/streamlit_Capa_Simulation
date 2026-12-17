@@ -424,6 +424,7 @@ def api_app() -> ASGIApp:
         equipment_units,  # 설비 마스터 오른쪽 칸 · 기존 보유대수 작은 편집표
         home_settings,
         home_view,
+        improve_view,  # 개선 카드 창구
         intro_view,  # 입장 화면 · Summary · 티저 섬
         production_plan,
         scenario_mgmt,  # 시나리오 관리 · 사이드바 조건 팝업
@@ -453,6 +454,7 @@ def api_app() -> ASGIApp:
         *figures.ROUTES,
         # 웨이브 A — VOC · 실행 관리 · 모듈 · 자리 상자.
         *voc_view.ROUTES,
+        *improve_view.ROUTES,
         *execution_management_view.ROUTES,
         *internal_modules_view.ROUTES,
         *pending_view.ROUTES,
