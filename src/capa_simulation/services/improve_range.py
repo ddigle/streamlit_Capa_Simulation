@@ -58,8 +58,8 @@ def state_on(card: Dated, day: date) -> State | None:
 def period(card: Dated, day: date) -> tuple[date, date] | None:
     """그날 진행 기간 (전 날짜, 완료면 후 날짜 · 아니면 보는 날). 상태가 없으면 None.
 
-    후 날짜가 전 날짜보다 앞인 위조 판은 쓰기 검사(`check_dates`)가 막는다. 읽은 판이 그렇더라도
-    기간이 거꾸로 서지 않게 끝을 전 날짜 아래로 내리지 않는다."""
+    후 날짜가 전 날짜보다 앞인 판은 쓰기 · 읽기 검사(`check_dates`)가 막는다. 손으로 고친 요약
+    줄이 그렇더라도 기간이 거꾸로 서지 않게 끝을 전 날짜 아래로 내리지 않는다."""
     state = state_on(card, day)
     if state is None:
         return None
@@ -102,7 +102,8 @@ def check_dates(
 ) -> DateProblem | None:
     """전 · 후 날짜 검사. 차례대로 대 보고 처음 어긋난 하나를 돌려준다(없으면 None).
 
-    `today` 는 서버 업무 오늘이다. 쓰기 창구 · 읽기 검사 · 카드 창 칸 곁 거부 글이 함께 쓴다."""
+    `today` 는 서버 업무 오늘이다. 쓰기 창구 · 카드 창 칸 곁 거부 글이 함께 쓰고, 저장의 판 읽기
+    검사(`io/improve_store`)는 저장소 시계 날짜에 하루를 더 준 날로 부른다."""
     if before is None:
         return DateProblem("before", "before_missing", "전 날짜를 적으세요")
     if before > today:

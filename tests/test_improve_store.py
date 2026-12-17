@@ -996,6 +996,9 @@ def test_unknown_fields_are_carried(drive: MemoryDrive, make: Make) -> None:
         {"around": {"units": ["U"] * (S.AROUND_ITEMS + 1)}},
         {"canvas": {"w": -1, "h": 1}},
         {"format": "1"},
+        {"before": "2026-12-20"},
+        {"after": "2026-12-12"},
+        {"photos": {"before": [], "after": [1]}, "photo_next": 2, "after": "2026-12-01"},
     ],
 )
 def test_a_forged_revision_is_unreadable(
@@ -1021,6 +1024,31 @@ def test_photo_slots_pushed_by_orphans_on_every_add_still_read(
     assert make(drive).read_card(1, rev=card.rev).photo_next == card.photo_next
     plant(drive, first(make), photo_next=1 + S.ORPHAN_SPAN)
     assert make(drive).read_card(1, rev=1).photo_next == 1 + S.ORPHAN_SPAN
+
+
+def test_dates_on_the_edge_of_the_read_check_still_read(drive: MemoryDrive, make: Make) -> None:
+    """읽기 날짜 검사는 저장소 시계의 한국 날짜에 하루를 더 준다 — 다른 서버의 업무 오늘이 하루
+    앞서도 방금 쓴 판을 읽는다. 후 사진이 있으면 전 날짜와 같은 후 날짜도 읽는다."""
+    plant(drive, first(make), before="2026-12-19")
+    assert make(drive).read_card(1, rev=1).before == date(2026, 12, 19)
+    done = {"photos": {"before": [], "after": [1]}, "photo_next": 2}
+    plant(drive, first(make), **done, before="2026-12-10", after="2026-12-10")
+    assert make(drive).read_card(1, rev=1).after == date(2026, 12, 10)
+
+
+def test_a_forged_later_revision_is_not_taken_into_the_index(
+    drive: MemoryDrive, make: Make
+) -> None:
+    """앞날 전 날짜로 심은 뒤 판은 요약에 실리지 않는다 — 카드는 지난 판으로 계속 보인다."""
+    store = make(drive)
+    card = store.create_card(draft(), who=A)
+    plant(drive, replace(card, rev=2), before="2027-03-01")
+    store.heal(1)
+    row = store.read_index(fresh=False).row(1)
+    assert row is not None and row.rev == 1 and row.before == date(2026, 12, 10)
+    assert store.read_card(1).before == date(2026, 12, 10)
+    with pytest.raises(S.Unreadable):
+        store.read_card(1, rev=2)
 
 
 def test_limits_on_the_edge_still_read(drive: MemoryDrive, make: Make) -> None:

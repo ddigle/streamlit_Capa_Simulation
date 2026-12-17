@@ -22,13 +22,15 @@ improve/_probe/<token>                  탐침 — 쓰고 곧바로 지움
   (`REBUILD_GAP`) 요약 뒤에 쓰인 카드를 다시 짓는다. 판 쓰기가 412 를 받으면 그 카드를 앞으로 주워
   요약 줄을 고친 뒤 `Conflict` 다.
 - **못 읽음은 없음이 아니다.** 꼴이 어긋나거나 403 이면 `Unreadable` 이고 빈 요약을 쓰지 않는다.
-  요약 · 첫 판은 HEAD 로 있는지 본다(코드 없는 404 를 주는 저장소에서도 첫 판이 선다).
+  카드 판은 쓸 때와 같은 꼴 검사에 더해 전 · 후 날짜를 `improve_range.check_dates` 로 대 본다(읽는
+  날은 저장소 시계 날짜 + 1일). 요약 · 첫 판은 HEAD 로 있는지 본다(코드 없는 404 를 주는
+  저장소에서도 첫 판이 선다).
 - **답이 끊김.** 새 객체를 쓰다 닿지 못함 · 시간 넘김이면 GET 으로 대 보고, 본문이 제 것이면 성공,
   남의 것이면 그 자리는 이미 있음, 없으면 저장소 안 됨이다(물러남은 대 본 뒤에만 건다).
 - **물러남.** 저장소가 안 되는 실패면(`village_saves.store_down`) `BACKOFF` 차례로 쉬고, 그동안
   모든 메서드가 곧바로 `StoreDown` 이다.
-- **안 하는 것.** 전 · 후 날짜를 견주지 않는다(`services/improve_range`). 주인 · 등급을 보지 않는다.
-  감사 · 알림을 남기지 않는다 — 값과 예외만 돌려준다.
+- **안 하는 것.** 쓰기에서 전 · 후 날짜를 견주지 않는다(창구가 `services/improve_range` 로 본다).
+  주인 · 등급을 보지 않는다. 감사 · 알림을 남기지 않는다 — 값과 예외만 돌려준다.
 
 잠금 차례는 카드(또는 번호 잡기) → 분류 → 요약이다. S3 부르기는 블로킹이다 — 이벤트 루프에서
 부르지 않는다. 예외 글에는 본문 · 키 · 이름을 싣지 않는다(`code` 만).
@@ -48,7 +50,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Final, Literal, Protocol, TypeGuard
 
@@ -56,7 +58,7 @@ from capa_simulation.auth.access import normalize_loginid
 from capa_simulation.io import bucket_place, s3_small, village_saves
 from capa_simulation.io.s3_small import S3Failure, S3Head, S3Object, S3Target
 from capa_simulation.korea_time import KST
-from capa_simulation.services import fab_layout
+from capa_simulation.services import fab_layout, improve_range
 from capa_simulation.settings import PROJECT_ROOT
 
 Switch = Literal["on", "read", "off"]
@@ -1638,7 +1640,8 @@ class ImproveStore:
 
     # --- 카드 읽기 ----------------------------------------------------------------------------
     def _read_rev(self, no: int, rev: int) -> Card:
-        """판 하나(몸통 LRU — (번호, 판)은 바뀌지 않는다)."""
+        """판 하나(몸통 LRU — (번호, 판)은 바뀌지 않는다). 꼴 검사 뒤 전 · 후 날짜도 쓰기와 같은
+        `improve_range.check_dates` 로 대 보고, 어긋나면 그 카드만 「읽지 못함」 이다."""
         with self._lock:
             cached = self._cards.get((no, rev))
             if cached is not None:
@@ -1648,8 +1651,18 @@ class ImproveStore:
         if found is None:
             raise Gone()
         card = read_card_bytes(found.body, no, rev)
+        problem = improve_range.check_dates(
+            card.before, card.after, self._read_day(), has_after_photo=card.n_after > 0
+        )
+        if problem is not None:
+            raise Unreadable()
         self._remember(card)
         return card
+
+    def _read_day(self) -> date:
+        """읽기 날짜 검사의 오늘 — 저장소 시계의 한국 날짜에 하루를 더 준다. 쓴 서버의 업무 오늘
+        (벽시계)과 읽는 서버의 시계가 조금 달라도 방금 쓴 판을 「읽지 못함」 으로 두지 않게."""
+        return self.clock().astimezone(KST).date() + timedelta(days=1)
 
     def _remember(self, card: Card) -> None:
         with self._lock:
