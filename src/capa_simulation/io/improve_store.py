@@ -1515,7 +1515,6 @@ class ImproveStore:
         if book is None:
             remote, _head = self._remote()
             fresh_book = remote if remote is not None else _Book()
-            self._settle(fresh_book)
             self._scan_forward(fresh_book)
             book = fresh_book
         else:
@@ -1551,7 +1550,10 @@ class ImproveStore:
         """메모리 요약을 고치고 저장소에 맞춰 쓴다. 쓰기가 실패해도 메모리는 남는다(다음 쓰기 ·
         읽기가 다시 쓴다) — 카드 판(정본)은 이미 들어갔다."""
         with self._index_lock:
-            book = self._book or _Book()
+            try:
+                book = self._loaded()
+            except ImproveError:
+                return
             if change(book):
                 book.dirty = True
             self._settle(book)
@@ -1560,9 +1562,18 @@ class ImproveStore:
             except ImproveError:
                 return
 
+    def _loaded(self) -> _Book:
+        """메모리 요약(요약 잠금 안) — 아직 없으면 처음 읽기(앞으로 줍기)부터 한다."""
+        if self._book is None:
+            self._sync()
+        if self._book is None:
+            raise Unreadable()
+        return self._book
+
     def _scan_forward(self, book: _Book) -> None:
         """요약 뒤에 쓰인 카드 · 지움 표지를 `next` 부터 줍는다 — 빈 번호가 `REBUILD_GAP` 번
-        이어지면 멈춘다(요약 잠금 안)."""
+        이어지면 멈춘다(요약 잠금 안). 다 주운 뒤에만 메모리 요약으로 둔다 — 도중에 실패하면 다음
+        읽기가 처음부터 다시 줍는다."""
         no, empties = book.next, 0
         while empties < REBUILD_GAP and no <= NUMBER_MAX:
             if no in book.rows or no in book.purged:
@@ -1604,7 +1615,7 @@ class ImproveStore:
     def _heal(self, no: int) -> Card | None:
         """그 카드를 앞으로 주워 요약 줄을 고친다(쓰기 · 정리 · 번호 잡기가 부른다)."""
         with self._index_lock:
-            book = self._book or _Book()
+            book = self._loaded()
             held = book.rows.get(no)
             card = self._adopt(book, no, held.rev if held is not None else 1)
             self._settle(book)
@@ -1698,16 +1709,17 @@ class ImproveStore:
         """최신 분류 판. 판이 하나도 없으면(`r000001` HEAD 404) 씨앗으로 첫 판을 한 번 쓴다."""
         self._check_paused()
         with self._cats_lock:
-            return self._categories()
+            return self._categories(seed=True)
 
-    def _categories(self) -> CategoryBook:
+    def _categories(self, *, seed: bool = False) -> CategoryBook:
+        """최신 분류 판(분류 잠금 안). 씨앗은 `read_categories` 만 쓴다(`seeded` 를 받게)."""
         index = self.read_index(fresh=False)
         with self._lock:
             cached = self._cats
         rev = max(index.cats_rev, cached.rev if cached is not None else 0)
         rev = self._latest_category(rev)
         if rev == 0:
-            return self._seed()
+            return self._seed() if seed else CategoryBook(0, ())
         if cached is not None and cached.rev == rev:
             return cached
         found = self._get(category_key(rev), CATEGORY_MAX_BYTES)
@@ -1879,7 +1891,7 @@ class ImproveStore:
     def _note_purged(self, no: int) -> None:
         """요약이 모르던 지움 표지를 메모리 요약에 얹는다(다음 요약 쓰기가 싣는다)."""
         with self._index_lock:
-            book = self._book or _Book()
+            book = self._loaded()
             if no not in book.purged:
                 book.dirty = _mark_purged(book, no, 0)
             self._settle(book)
@@ -1943,7 +1955,8 @@ class ImproveStore:
         self, no: int, side: Side, *, view: bytes, thumb: bytes, who: Writer, today: date
     ) -> Card:
         """사진 한 장 — 사진 칸 `photo_next` 부터 두 벌을 조건부로 쓰고(있으면 다음 칸,
-        `ORPHAN_SPAN` 칸까지) 판을 쓴다. 판 쓰기가 실패하면 이 요청이 만든 사진 키만 지운다."""
+        `ORPHAN_SPAN` 칸까지) 판을 쓴다. 판 쓰기가 분명히 실패하면 이 요청이 만든 사진 키만 지운다
+        — 저장소 안 됨이면 판이 들어갔는지 모르므로 두고(고아는 영구 지우기 · 다음 칸이 걷는다)."""
         if side not in _SIDES:
             raise BadValue("side")
         for body, limit in ((view, VIEW_MAX_BYTES), (thumb, THUMB_MAX_BYTES)):
@@ -1970,6 +1983,8 @@ class ImproveStore:
         made_keys: list[str] = []
         try:
             return self._change(no, who, build)
+        except StoreDown:
+            raise
         except ImproveError:
             for key in made_keys:
                 try:
@@ -2053,6 +2068,11 @@ class ImproveStore:
         """머리 하나 — 정리가 판의 놓인 시각과 저장소 시각을 본다(실패는 이 저장의 예외)."""
         self._check_paused()
         return self._head(key)
+
+    def heal(self, no: int) -> None:
+        """그 카드를 앞으로 주워 요약 줄을 고친다(정리가 뒤 판을 만났을 때)."""
+        self._check_paused()
+        self._heal(no)
 
     def drop_removed(self, no: int, pids: Sequence[int], *, base_rev: int) -> int:
         """뺀 사진 칸들의 두 벌을 지우고 `removed` 에서 걷은 새 판을 쓴다(쓴 사람 = 시스템). 본 판이

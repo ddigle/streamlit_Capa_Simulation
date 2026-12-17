@@ -1316,3 +1316,67 @@ def test_errors_say_only_their_code() -> None:
     assert S.BadValue("title").field == "title" and str(S.BadValue("title")) == "bad_value"
     refused = S.Refused("photos_full", field="photo")
     assert (refused.code, refused.field, refused.index) == ("photos_full", "photo", None)
+
+
+def test_a_failed_first_scan_is_tried_again(drive: MemoryDrive, make: Make) -> None:
+    card = first(make)
+    plant(drive, card)
+    plant(drive, replace(card, no=2))
+    clock = Clock()
+    store = make(drive, monotonic=clock)
+    drive.fail("HEAD", S.card_key(2, 1))
+    with pytest.raises(S.StoreDown):
+        store.read_index()
+    assert store.memory_index() is None
+    clock.value += S.BACKOFF[0]
+    assert [row.no for row in store.read_index().rows] == [1, 2]
+
+
+def test_someone_elses_first_revision_behind_a_cut_answer_moves_on(
+    drive: MemoryDrive, make: Make
+) -> None:
+    store = make(drive)
+    store.read_index()
+    theirs = first(make)
+    real_put = drive.put
+
+    def raced(key: str, body: bytes, **kwargs: object) -> str:
+        if key == S.card_key(1, 1) and key not in drive.objects:
+            plant(drive, replace(theirs, title="남의 카드"))
+            raise s3_small.S3Failure(s3_small.KIND_UNREACHABLE)
+        return real_put(key, body, **kwargs)  # type: ignore[arg-type]
+
+    drive.put = raced  # type: ignore[method-assign]
+    mine = store.create_card(draft(title="제 카드"), who=B)
+    assert mine.no == 2 and store.paused_for() == 0.0
+    rows = {row.no: row.title for row in store.read_index().rows}
+    assert rows == {1: "남의 카드", 2: "제 카드"}
+
+
+def test_a_store_down_on_the_revision_keeps_the_photo_keys(drive: MemoryDrive, make: Make) -> None:
+    clock = Clock()
+    store = make(drive, monotonic=clock)
+    store.create_card(draft(), who=A)
+    drive.fail("PUT", S.card_key(1, 2))
+    with pytest.raises(S.StoreDown):
+        store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    assert drive.keys("improve/photos/") == [S.photo_key(1, 1, "t"), S.photo_key(1, 1, "v")]
+    assert drive.count("DELETE", "improve/photos/") == 0
+    clock.value += S.BACKOFF[0]
+    card = store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    assert card.photos_before == (2,) and card.photo_next == 3
+
+
+def test_only_reading_categories_writes_the_seed(
+    drive: MemoryDrive, make: Make, tmp_path: Path
+) -> None:
+    path = seed(tmp_path, [{"name": "분류 1", "letter": "1"}])
+    store = make(drive, seed_path=path)
+    card = store.create_card(draft(cat=None), who=A)
+    assert card.cat is None and puts(drive, "improve/categories/") == []
+    with pytest.raises(S.Conflict):
+        store.write_categories(base_rev=1, items=[], who=A)
+    book = store.read_categories()
+    assert (
+        book.seeded and book.rev == 1 and puts(drive, "improve/categories/") == [S.category_key(1)]
+    )

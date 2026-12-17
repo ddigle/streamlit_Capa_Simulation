@@ -174,6 +174,8 @@ def test_a_restore_that_landed_first_makes_it_back_off(drive: MemoryDrive) -> No
     assert (tally.cards, tally.skipped, tally.objects) == (0, 1, 0)
     assert since(drive, start, "DELETE") == []
     assert S.card_key(1, 1) in drive.objects
+    row = store.read_index(fresh=False).row(1)
+    assert row is not None and row.rev == 3 and not row.hidden
 
 
 def test_a_restore_waits_for_the_round_on_the_card_lock(drive: MemoryDrive) -> None:
@@ -257,20 +259,43 @@ def test_delete_mode_purges_only_under_that_number(drive: MemoryDrive) -> None:
     assert 1 in store.read_index().purged
 
 
-def test_the_round_budget_and_delete_limit(drive: MemoryDrive) -> None:
+def test_the_round_budget_carries_over_to_the_next_round(drive: MemoryDrive) -> None:
     store = make(drive)
     for _ in range(5):
         hidden_card(store)
     drive.tick(days=40)
-    assert C.run_round(store, budget=4).cards == 2
+    assert [C.run_round(store, budget=4).cards for _ in range(3)] == [2, 2, 2]
+    C.forget()
     assert C.run_round(store, budget=5).cards == 2
+    assert C.run_round(store).cards == 5
+    assert C.ROUND_HEAD_BUDGET == C.ROUND_DELETE_LIMIT == 200
+
+
+def test_the_delete_limit_carries_over_to_the_next_round(drive: MemoryDrive) -> None:
+    store = make(drive)
+    for _ in range(5):
+        hidden_card(store)
+    drive.tick(days=40)
     per_card = len(S.purge_keys(1, last_rev=2, photo_next=1))
-    assert C.run_round(store, limit=per_card * 3).cards == 3
+    assert [C.run_round(store, limit=per_card * 3).cards for _ in range(2)] == [3, 3]
+    C.forget()
     assert C.run_round(store, limit=per_card * 3 - 1).cards == 2
+    C.forget()
     tally = C.run_round(store, delete=True, limit=per_card * 2)
     assert (tally.cards, tally.objects) == (2, per_card * 2)
-    assert C.run_round(store).cards == 3
-    assert C.ROUND_HEAD_BUDGET == C.ROUND_DELETE_LIMIT == 200
+    tally = C.run_round(store, delete=True, limit=per_card * 2)
+    assert (tally.cards, tally.objects) == (2, per_card * 2)
+    assert store.read_index().purged == frozenset({1, 2, 3, 4})
+    assert C.run_round(store).cards == 1
+
+
+def test_a_card_bigger_than_the_limit_still_goes_first(drive: MemoryDrive) -> None:
+    store = make(drive)
+    hidden_card(store)
+    hidden_card(store)
+    drive.tick(days=40)
+    assert C.run_round(store, limit=1).cards == 1
+    assert C.run_round(store, limit=1).cards == 1
 
 
 # --- 한 줄 · 일꾼 길 ---------------------------------------------------------------------------

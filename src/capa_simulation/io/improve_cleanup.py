@@ -4,7 +4,8 @@
 
 - **판단은 카드 판에서만.** 요약 줄은 후보만 고른다(숨김 · `removed_n` > 0 — 나열 없음). 카드
   잠금 안에서 뒤 판 `r<N+1>` 이 깨끗이 없음(404)을 보고, 최신 판을 읽어 다시 가른다. 뒤 판이 서
-  있으면 되살림 · 고침과 겹친 것이라 그 카드를 건너뛴다.
+  있으면 되살림 · 고침과 겹친 것이거나 요약이 낡은 것(고친 뒤 요약 쓰기 전에 죽은 서버)이라, 그
+  카드를 앞으로 주워 요약 줄을 고치고 이번 회차는 건너뛴다. 후보가 아닌 줄은 보지 않는다.
 - **나이는 저장소 시계로.** 판 HEAD 의 `Last-Modified` 와 저장소 `Date` 의 차이가 `AGE_DAYS`
   이상이어야 한다. 본문 `hidden.at` 은 보이기용이라 앞당겨 적어도 지움을 앞당기지 못한다. 머리가
   없으면 지우지 않는다. 뺀 사진의 나이는 그 칸을 뺀 판(`removed[].rev`)의 머리로 잰다.
@@ -12,8 +13,9 @@
   (`drop_removed` — 두 벌을 지운 뒤 `removed` 에서 걷은 새 판). 숨긴 카드의 뺀 사진은 카드째 지울 때
   함께 간다(따로 새 판을 쓰면 카드 나이가 다시 시작된다).
 - **회차 예산.** 판단 HEAD 는 `ROUND_HEAD_BUDGET`, 지울 키는 `ROUND_DELETE_LIMIT` 안이다. 넘으면 그
-  회차를 멈추고 다음 회차가 잇는다. 셈만도 같은 상한으로 센다(지우는 회차가 할 일과 같은 수).
-- **묶음 1 은 셈만**(`DELETE_ENABLED=False` — DELETE · 쓰기 0).
+  회차를 멈추고, 멈춘 번호를 메모리에 두어 다음 회차가 거기서 잇는다(끝까지 돌면 처음부터). 셈만도
+  같은 상한 · 같은 차례로 센다(지우는 회차가 할 일과 같은 수).
+- **묶음 1 은 셈만**(`DELETE_ENABLED=False` — DELETE 0, 카드 판 쓰기 0. 낡은 요약 줄 고침만 쓴다).
 - 못 읽음 · 403 · 머리 없음 · 겹침은 그 카드만 건너뛴다. 요약을 못 읽거나 저장소가 안 되면 회차를
   멈춘다(`error`).
 """
@@ -21,6 +23,7 @@
 from __future__ import annotations
 
 import threading
+import weakref
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
@@ -107,7 +110,9 @@ class _Round:
         return self.store.head(key) is None
 
     def room(self, keys: int) -> None:
-        if self.planned + keys > self.limit:
+        """지울 키 상한 — 회차의 첫 카드는 상한보다 커도 간다(한 카드를 나눠 지우지 않고, 큰 카드
+        하나가 회차를 늘 막지 않게)."""
+        if self.planned and self.planned + keys > self.limit:
             raise _Spent()
         self.planned += keys
 
@@ -115,6 +120,7 @@ class _Round:
         """후보 카드 하나(카드 잠금 안)."""
         store = self.store
         if not self.clear(improve_store.card_key(row.no, row.rev + 1)):
+            store.heal(row.no)
             self.skipped += 1
             return
         card = store.read_card(row.no, rev=row.rev)
@@ -162,25 +168,30 @@ def run_round(
     budget: int = ROUND_HEAD_BUDGET,
     limit: int = ROUND_DELETE_LIMIT,
 ) -> CleanupTally:
-    """한 회차 — 요약에서 후보를 골라 카드마다 카드 잠금 안에서 가른다."""
+    """한 회차 — 요약에서 후보를 골라 지난 회차가 멈춘 번호부터 카드마다 카드 잠금 안에서 가른다."""
     work = _Round(store, delete=delete, budget=budget, limit=limit)
     error: str | None = None
+    resume = 0
     try:
         index = store.read_index(fresh=True)
         if index.read_only:
             raise ReadOnly()
-        for row in index.rows:
-            if not (row.hidden or row.removed_n > 0):
-                continue
+        start = _cursor(store)
+        rows = [row for row in index.rows if row.hidden or row.removed_n > 0]
+        rows = [row for row in rows if row.no >= start] + [row for row in rows if row.no < start]
+        for row in rows:
+            resume = row.no
             with store.card_lock(row.no):
                 try:
                     work.card(row)
                 except (Unreadable, ReadOnly, Gone, Conflict, Refused):
                     work.skipped += 1
+        resume = 0
     except _Spent:
         pass
     except ImproveError as caught:
         error = caught.code
+    _set_cursor(store, resume)
     return CleanupTally(
         at=store.clock(),
         deleted=delete,
@@ -194,6 +205,17 @@ def run_round(
 
 _LAST_LOCK: Final = threading.Lock()
 _LAST: CleanupTally | None = None
+_CURSORS: Final[weakref.WeakKeyDictionary[ImproveStore, int]] = weakref.WeakKeyDictionary()
+
+
+def _cursor(store: ImproveStore) -> int:
+    with _LAST_LOCK:
+        return _CURSORS.get(store, 0)
+
+
+def _set_cursor(store: ImproveStore, no: int) -> None:
+    with _LAST_LOCK:
+        _CURSORS[store] = no
 
 
 def run_scheduled() -> CleanupTally | None:
@@ -219,7 +241,8 @@ def last_tally() -> CleanupTally | None:
 
 
 def forget() -> None:
-    """메모리의 마지막 셈을 걷는다(시험)."""
+    """메모리의 마지막 셈 · 이어 볼 번호를 걷는다(시험)."""
     global _LAST
     with _LAST_LOCK:
         _LAST = None
+        _CURSORS.clear()
