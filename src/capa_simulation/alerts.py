@@ -499,6 +499,9 @@ SPECS: Final[tuple[AlertSpec, ...]] = (
     AlertSpec("IM-08", "error", "event", "개선 카드 저장소를 읽지 못함"),
     AlertSpec("IM-09", "check", "event", "개선 사진 받기 일시 실패 — 다시 시도"),
     AlertSpec("IM-10", "check", "event", "개선 보고 — 읽지 못한 사진을 마크로 찍음"),
+    # 개선 지도 — 저장 자리가 없는 서버(운영 아님 · 잠긴 빈 지도)의 상태 한 줄. 글은 서버 `can.why`
+    # 를 화면이 싣고, 자리가 서면 같은 열쇠로 해소한다(화면 자리에는 아무것도 두지 않는다).
+    AlertSpec("IM-11", "check", "state", "개선 카드 저장소 없음"),
 )
 
 
