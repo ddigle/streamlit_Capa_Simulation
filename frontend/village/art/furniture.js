@@ -12,20 +12,39 @@ const toward = (c, d, f) => { const a = hexRGB(c), b = hexRGB(d); return shadeOf
 const shadeOf = (rgb) => '#' + rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
 const tonesOf = (c, warm, deep = -0.2) => ({ c, d2: shade(c, deep), d1: shade(c, deep * 0.4), l1: warm ? toward(c, PAL.tan21, 0.16) : shade(c, 0.14), l2: warm ? toward(c, PAL.tan21, 0.34) : shade(c, 0.32) });
 const FLOOR_T = FLOORS_ALL.map((f, i) => tonesOf(f.c, i === 0 || i === 2 || i === 6, i === 4 ? -0.13 : -0.2)), WALL_T = WALLS_ALL.map((w, i) => tonesOf(w.c, i === 2 || i === 6));
+// 점마다 색이 다른 칸(널마루 · 빗살 나무 · 벽지)은 칸 하나의 점 색을 CELL(줄마다 16)에 다 정한 뒤, 같은 색이 이어진 만큼 한 번에 칠한다 — 가로줄 · 세로줄
+// 가운데 칠하는 수가 적은 쪽으로, base 가 있으면 칸을 그 색으로 한 번 칠하고 나머지 점만. 색은 모두 불투명이라 점마다 칠한 그림과 같고, 칠하는 수가 줄어
+// 집 땅 굽기가 가볍다
+const CELL = new Array(256);
+function runs(across, base) {
+  const out = [];
+  for (let a = 0; a < 16; a++) for (let b = 0; b < 16;) {
+    const at = (k) => CELL[across ? a * 16 + k : k * 16 + a], c = at(b); let n = 1;
+    while (b + n < 16 && at(b + n) === c) n++;
+    if (c !== base) out.push(across ? [b, a, n, 1, c] : [a, b, 1, n, c]);
+    b += n;
+  }
+  return out;
+}
+function paint(x, px, py, base = null) {
+  const row = runs(true, base), col = runs(false, base);
+  let was = base; if (base) R(x, px, py, 16, 16, base);
+  for (const [i, j, w, h, c] of col.length < row.length ? col : row) { if (c !== was) { x.fillStyle = c; was = c; } x.fillRect(px + i, py + j, w, h); }
+}
 // 널마루 — 널 한 줄이 네 점, 이음은 줄마다 엇갈리고 널마다 밝기와 결이 조금씩 다르다
 function boards(x, px, py, tx, ty, t) {
   for (let k = 0; k < 4; k++) {
     const row = ty * 4 + k, cut = (row * 13 + 5) % 27;
     for (let i = 0; i < 16; i++) {
       const X = tx * 16 + i + cut, n = Math.floor(X / 27), at = X % 27, q = mulberry32(row * 131 + n * 17)();
-      const base = q < 0.25 ? t.d1 : q > 0.78 ? t.l1 : t.c;
-      R(x, px + i, py + k * 4, 1, 1, at === 0 ? t.d1 : q > 0.78 ? t.l2 : t.l1);
-      R(x, px + i, py + k * 4 + 1, 1, 2, at === 0 ? t.d2 : base);
-      R(x, px + i, py + k * 4 + 3, 1, 1, t.d2);
-      if (at > 5 && at < 12 && q > 0.3 && q < 0.6) R(x, px + i, py + k * 4 + 2, 1, 1, t.d1);
-      if (at === 2 || at === 25) R(x, px + i, py + k * 4 + 2, 1, 1, t.d1);
+      const base = q < 0.25 ? t.d1 : q > 0.78 ? t.l1 : t.c, o = k * 64 + i;
+      CELL[o] = at === 0 ? t.d1 : q > 0.78 ? t.l2 : t.l1;
+      CELL[o + 16] = CELL[o + 32] = at === 0 ? t.d2 : base;
+      CELL[o + 48] = t.d2;
+      if ((at > 5 && at < 12 && q > 0.3 && q < 0.6) || at === 2 || at === 25) CELL[o + 32] = t.d1;
     }
   }
+  paint(x, px, py);
 }
 // 타일 — 여덟 점 두 색 바둑, 줄눈과 왼쪽 위 빛
 function tiles(x, px, py, t, other) {
@@ -39,8 +58,9 @@ function parquet(x, px, py, t) {
   for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
     const a = (i + j) % 16, b = (i - j + 32) % 16, left = (Math.floor((i + 16) / 8) & 1) === 0, u = left ? a : b;
     const n = Math.floor(u / 4), e = u % 4;
-    R(x, px + i, py + j, 1, 1, i % 8 === 0 || e === 3 ? t.d2 : e === 0 ? t.l1 : n === 1 ? t.d1 : t.c);
+    CELL[j * 16 + i] = i % 8 === 0 || e === 3 ? t.d2 : e === 0 ? t.l1 : n === 1 ? t.d1 : t.c;
   }
+  paint(x, px, py, t.c);
 }
 // 카펫 — 짧은 털결, 작은 무늬 넷에 하나
 function carpet(x, px, py, tx, ty, t) {
@@ -48,13 +68,21 @@ function carpet(x, px, py, tx, ty, t) {
   for (let j = 0; j < 16; j += 2) for (let i = (j >> 1) & 1 ? 2 : 0; i < 16; i += 4) { R(x, px + i, py + j, 2, 1, t.l1); R(x, px + i, py + j + 1, 1, 1, t.d1); }
   for (const [a, b] of [[4, 4], [12, 12]]) { R(x, px + a - 1, py + b, 3, 1, t.l2); R(x, px + a, py + b - 1, 1, 3, t.l2); R(x, px + a, py + b, 1, 1, t.c); }
 }
+// 칸마다 같은 바닥(타일 · 빗살 나무 · 카펫 — 칸을 빈틈없이 불투명하게 채운다)은 무늬마다 한 장을 구워 두고 붙인다
+const SAME = new Map();
+function sameFloor(st, t) {
+  let c = SAME.get(st); if (c) return c;
+  const [cv, x] = mk(16, 16);
+  if (st === 1) tiles(x, 0, 0, t, tonesOf(PAL.tan30));
+  else if (st === 5) tiles(x, 0, 0, t, tonesOf(PAL.blue23));
+  else if (st === 6) parquet(x, 0, 0, t);
+  else carpet(x, 0, 0, 0, 0, t);
+  SAME.set(st, (c = cv)); return c;
+}
 export function pFloor(x, px, py, tx, ty, st) {
   const t = FLOOR_T[st];
   if (st === 0 || st === 2 || st === 4) boards(x, px, py, tx, ty, t);
-  else if (st === 1) tiles(x, px, py, t, tonesOf(PAL.tan30));
-  else if (st === 5) tiles(x, px, py, t, tonesOf(PAL.blue23));
-  else if (st === 6) parquet(x, px, py, t);
-  else carpet(x, px, py, tx, ty, t);
+  else x.drawImage(sameFloor(st, t), px, py);
   // 벽 바로 아래 — 걸레받이가 드리운 그늘
   if (ty === 2) { R(x, px, py, 16, 2, PAL.blackA20); for (let i = 0; i < 16; i += 2) R(x, px + i, py + 2, 1, 1, PAL.blackA20); }
 }
@@ -88,7 +116,8 @@ function paper(st, i, y, tx, t) {
 const TRIM = [ROOM.walnut, RAMP.plaster, ROOM.walnut, RAMP.cloth, RAMP.cloth, RAMP.plaster, ROOM.walnut, ROOM.walnut];
 export function pWall(x, px, py, tx, ty, st) {
   const t = WALL_T[st], w = TRIM[st], top = ty * 16;
-  for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) R(x, px + i, py + j, 1, 1, paper(st, i, top + j, tx, t) || t.c);
+  for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) CELL[j * 16 + i] = paper(st, i, top + j, tx, t) || t.c;
+  paint(x, px, py, t.c);
   if (ty === 0) {
     R(x, px, py, 16, 1, w[3]); R(x, px, py + 1, 16, 2, w[2]); R(x, px, py + 3, 16, 1, w[0]);
     R(x, px, py + 4, 16, 1, PAL.blackA20); for (let i = 0; i < 16; i += 2) R(x, px + i, py + 5, 1, 1, PAL.blackA20);

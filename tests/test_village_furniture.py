@@ -14,6 +14,7 @@
 - **빛**: 표에서 빛나는 가구만 빛 자리가 있고, 그 자리의 점은 켜면 밝고 끄면 어둡다. 끈 그림의 꼴은
   켠 그림 안에 든다(불꽃만 사라진다). 인자를 둘만 주면 켠 그림이다.
 - **벽지 · 바닥**: 표의 줄마다 칸을 빈틈없이 채우고 서로 다르며, 평균 색이 표의 견본 색 둘레다.
+  칸 하나는 몇 번의 칠(줄마다 이은 칠 · 구워 둔 칸 한 장)로 끝난다 — 집 땅 굽기가 무겁지 않게.
 - **같은 인자 같은 그림**: 캐시를 비우고 다시 구워도 점 하나 다르지 않다.
 """
 
@@ -38,6 +39,8 @@ SKIRTING = 11
 BRIGHT, DIMMER = 200, 12
 # 견본 색과 칸 평균 색의 채널 차이 위 끝 — 무늬가 견본과 딴 색으로 보이지 않게
 TINT = 24
+# 벽지 · 바닥 칸 하나를 칠하는 수의 위 끝(점 256 개를 하나씩 칠하면 넘는다)
+STROKES = 128
 
 _RUNNER = (
     CANVAS_JS
@@ -51,12 +54,26 @@ async function main() {
   let out = 0;
   const proto = Object.getPrototypeOf(document.createElement('canvas').getContext('2d'));
   const fill = proto.fillRect;
+  // 칸 한 장(16×16 — 칸마다 같은 바닥 무늬를 구워 둔 것)은 테두리 자리 없이 꽉 채운다.
+  // 칠 수는 벽지 · 바닥 칸을 받는 캔버스(one)에 칠하고 붙인 것만 센다(구워 두는 칸 한 장은
+  // 무늬마다 처음 한 번이라 빼고)
+  let calls = 0;
+  const inBox = (X, Y, W, HH, width, height, m) => [X, Y, W, HH].every(Number.isInteger)
+    && W > 0 && HH > 0 && X >= m && Y >= m && X + W <= width - m && Y + HH <= height - m;
+  let one = null;
   proto.fillRect = function (X, Y, W, HH) {
-    const solid = rgbaOf(this.fillStyle)[3] === 1 ? 1 : 0, { width, height } = this.c;
-    const whole = [X, Y, W, HH].every(Number.isInteger) && W > 0 && HH > 0;
-    const inside = X >= solid && Y >= solid && X + W <= width - solid && Y + HH <= height - solid;
-    if (!whole || !inside) out += 1;
+    const { width, height } = this.c, tile = width === 16 && height === 16;
+    const solid = rgbaOf(this.fillStyle)[3] === 1 && !tile ? 1 : 0;
+    if (!inBox(X, Y, W, HH, width, height, solid)) out += 1;
+    if (this.c === one) calls += 1;
     return fill.call(this, X, Y, W, HH);
+  };
+  // 벽지 · 바닥 칸을 재는 동안은 붙이기도 — 칸 밖으로 안 나가고 칠 수에 든다
+  const draw = proto.drawImage; let papers = false;
+  proto.drawImage = function (src, X, Y) {
+    if (papers && !inBox(X, Y, src.width, src.height, this.c.width, this.c.height, 0)) out += 1;
+    if (this.c === one) calls += 1;
+    return draw.call(this, src, X, Y);
   };
   const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
   const alphaAt = (s, x, y) => s.getContext('2d').d[(y * s.width + x) * 4 + 3];
@@ -109,13 +126,15 @@ async function main() {
     };
   });
   // 벽지 · 바닥 — 칸을 여럿 채워 빈 점과, from ~ to 줄(몰딩 · 걸레받이 뺀 자리)의 평균 색을 본다
-  const paper = (draw, rows, cols, from, to) => (row, i) => {
+  const paper = (paint, rows, cols, from, to) => (row, i) => {
     out = 0;
     const c = document.createElement('canvas'); c.width = cols * 16; c.height = rows.length * 16;
     // 불투명한 칠이 칸 밖으로 나가지 않는지는 칸마다 따로 본다
+    let most = 0;
     rows.forEach((ty, j) => { for (let tx = 0; tx < cols; tx++) {
-      const one = document.createElement('canvas'); one.width = one.height = 18;
-      draw(one.getContext('2d'), 1, 1, tx + 1, ty, i);
+      one = document.createElement('canvas'); one.width = one.height = 18;
+      calls = 0; papers = true; paint(one.getContext('2d'), 1, 1, tx + 1, ty, i); papers = false;
+      most = Math.max(most, calls);
       c.getContext('2d').drawImage(one, tx * 16 - 1, j * 16 - 1);
     } });
     const d = c.getContext('2d').d, sum = [0, 0, 0]; let empty = 0, n = 0;
@@ -127,13 +146,14 @@ async function main() {
     }
     const want = rgbaOf(row.c).slice(0, 3);
     const off = want.map((v, q) => Math.abs(Math.round(sum[q] / n - v)));
-    return { empty, out, off, text: copy(c) };
+    return { empty, out, off, most, text: copy(c) };
   };
   const walls = H.WALLS_ALL.map(paper(Art.pWall, [0, 1], 6, 6, 27));
   const floors = H.FLOORS_ALL.map(paper(Art.pFloor, [3, 4, 5], 6, 0, 48));
   const strip = (list) => {
     const kinds = new Set(list.map((p) => p.text)).size;
-    return { kinds, rows: list.map(({ empty, out: cut, off }) => ({ empty, out: cut, off })) };
+    const rows = list.map(({ empty, out: cut, off, most }) => ({ empty, out: cut, off, most }));
+    return { kinds, rows };
   };
   return { things, walls: strip(walls), floors: strip(floors) };
 }
@@ -208,6 +228,13 @@ def test_lights_sit_where_the_picture_glows(ran: dict[str, Any]) -> None:
         for spot in (here, flipped):
             assert spot["on"] >= BRIGHT and spot["on"] - spot["off"] >= DIMMER, (t["id"], spot)
         assert t["extra"] == 0, t["id"]
+
+
+def test_a_paper_or_floor_tile_is_painted_in_few_strokes(ran: dict[str, Any]) -> None:
+    """벽지 · 바닥 칸 하나를 칠하는 수(칠하기 · 붙이기) — 점마다 칠하지 않고 줄마다 이은 칠이나
+    구워 둔 칸 한 장이라, 2단계 집 땅 한 장을 처음 굽는 프레임이 무겁지 않다."""
+    most = {name: [row["most"] for row in ran[name]["rows"]] for name in ("walls", "floors")}
+    assert max(most["walls"] + most["floors"]) <= STROKES, most
 
 
 def test_papers_and_floors_cover_their_tiles(ran: dict[str, Any]) -> None:
