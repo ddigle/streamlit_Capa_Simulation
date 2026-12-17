@@ -21,6 +21,7 @@ from improve_fakes import MemoryDrive
 from object_store_fakes import seed_pair
 
 from capa_simulation import object_sync_worker as worker_module
+from capa_simulation.audit import events as audit_events
 from capa_simulation.audit import recorder as audit_recorder
 from capa_simulation.io import bucket_place, improve_cleanup, improve_store
 from capa_simulation.io.bucket_place import PlaceInfo
@@ -228,6 +229,9 @@ def test_a_ready_round_counts_without_deleting_and_leaves_one_system_line(
     ]
     tally = improve_cleanup.last_tally()
     assert tally is not None and tally.deleted is False
+    spec = audit_events.spec_of(EVENT)
+    assert spec is not None and spec.cat == "system"
+    assert set(rig.improve_lines()[0]["det"]) == spec.det_keys
 
 
 def test_a_stopped_round_is_a_failed_line_and_leaves_the_db_failure_count_alone(
