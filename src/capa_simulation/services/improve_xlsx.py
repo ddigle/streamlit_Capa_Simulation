@@ -9,7 +9,7 @@
 - **한 칸 32,767자.** `xlsx_small` 은 자르지 않으므로 여기서 칸 글을 그 안으로 둔다(넘으면
   32,766자 + 「…」). Excel 은 UTF-16 단위로 세므로 BMP 밖 글자는 둘로 센다.
 - 상태 · 수는 `improve_range` · `improve_report` 가 정한 그대로 옮긴다 — 여기서 날짜를 견주지
-  않는다. 날짜는 「YYYY-MM-DD」 글자다. 밝은 꼴(흰 바탕)로 짓는다.
+  않는다. 날짜는 「YYYY-MM-DD」 글자다. 칸에 색을 칠하지 않는다(Excel 기본 흰 바탕).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from typing import Final
 
-from capa_simulation.io.xlsx_small import Edge, Sheet, Style, XlsxCell, workbook_bytes
+from capa_simulation.io.xlsx_small import Sheet, Style, XlsxCell, workbook_bytes
 from capa_simulation.services.improve_range import State, state_on
 from capa_simulation.services.improve_report import (
     Report,
@@ -49,9 +49,8 @@ CARD_COLUMNS: Final = (
 )
 _CARD_WIDTHS: Final = (8, 32, 9, 28, 14, 9, 12, 12, 16, 60, 10, 10)
 _ELLIPSIS: Final = "…"
-_RULE: Final = Edge("thin", "#C9CFD5")
-_HEAD: Final = Style(bold=True, fill="#EEF1F4", bottom=_RULE)
-_LABEL: Final = Style(bold=True)
+# 색은 칠하지 않는다 — 색 값은 design/tokens 한 곳에만 둔다(엑셀은 흰 바탕 기본 꼴).
+_BOLD: Final = Style(bold=True)
 _PLAIN: Final = Style()
 _WRAP: Final = Style(wrap=True, vertical="top")
 
@@ -89,7 +88,7 @@ def _number(value: int) -> XlsxCell:
 
 
 def _head_row(labels: Sequence[str]) -> list[XlsxCell | None]:
-    return [XlsxCell(label, _HEAD) for label in labels]
+    return [XlsxCell(label, _BOLD) for label in labels]
 
 
 def _card_row(
@@ -167,21 +166,21 @@ def _summary_rows(report: Report, cat_names: Mapping[int, str]) -> list[list[Xls
     counted = report.tally
     rows: list[list[XlsxCell | None]] = [
         _head_row(("항목", "값", "수")),
-        [XlsxCell("기간", _LABEL), _text(f"{report.start.isoformat()} ~ {report.end.isoformat()}")],
-        [XlsxCell("보는 날", _LABEL), _day(report.view_day)],
-        [XlsxCell("조건", _LABEL), _text(report.head)],
-        [XlsxCell("개선", _LABEL), None, _number(counted.total)],
-        [XlsxCell("완료", _LABEL), None, _number(counted.done)],
-        [XlsxCell("진행 중", _LABEL), None, _number(counted.doing)],
-        [XlsxCell("새로 시작", _LABEL), None, _number(counted.started)],
+        [XlsxCell("기간", _BOLD), _text(f"{report.start.isoformat()} ~ {report.end.isoformat()}")],
+        [XlsxCell("보는 날", _BOLD), _day(report.view_day)],
+        [XlsxCell("조건", _BOLD), _text(report.head)],
+        [XlsxCell("개선", _BOLD), None, _number(counted.total)],
+        [XlsxCell("완료", _BOLD), None, _number(counted.done)],
+        [XlsxCell("진행 중", _BOLD), None, _number(counted.doing)],
+        [XlsxCell("새로 시작", _BOLD), None, _number(counted.started)],
     ]
     floors = [(floor_text(word), count) for word, count in counted.by_floor]
     cats = [(category_text(cat, cat_names), count) for cat, count in counted.by_cat]
     for label, items in (("층별", floors), ("분류별", cats)):
         if not items:
-            rows.append([XlsxCell(label, _LABEL)])
+            rows.append([XlsxCell(label, _BOLD)])
         for position, (name, count) in enumerate(items):
-            head = XlsxCell(label, _LABEL) if position == 0 else None
+            head = XlsxCell(label, _BOLD) if position == 0 else None
             rows.append([head, _text(name), _number(count)])
     return rows
 

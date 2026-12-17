@@ -22,7 +22,7 @@ from datetime import date
 from typing import Final, Protocol
 
 from capa_simulation.services.fab_layout import floor_from_param, floor_label
-from capa_simulation.services.improve_around import FloorPlan, PlanBox
+from capa_simulation.services.improve_around import FloorPlan, PlanBox, off_plan
 from capa_simulation.services.improve_range import State, report_view_day, state_on
 from capa_simulation.services.improve_tally import Row, Tally, floor_order, in_view, tally
 
@@ -33,8 +33,6 @@ NO_DONE: Final = "완료 없음"
 MAIL_TAIL: Final = "자세한 내용은 붙임 PDF"
 CRLF: Final = "\r\n"
 _SEPARATOR: Final = " · "
-# 칸 좌표 끝수(소수 1자리 합)가 캔버스 가장자리 핀을 그림 밖으로 밀지 않게 두는 여유.
-_EPSILON: Final = 1e-9
 
 
 class ReportRow(Row, Protocol):
@@ -251,17 +249,14 @@ def sketch_floors(report: Report) -> tuple[str, ...]:
     return tuple(word for word, _ in report.tally.by_floor)
 
 
-def _on_canvas(plan: FloorPlan, x: float, y: float) -> bool:
-    return -_EPSILON <= x <= plan.canvas_w + _EPSILON and -_EPSILON <= y <= plan.canvas_h + _EPSILON
-
-
 def sketches(
     report: Report, rows: Iterable[Row], plans: Mapping[str, FloorPlan]
 ) -> tuple[Sketch, ...]:
     """층 작은 그림 재료 — `sketch_floors` 차례로, 공식 도면이 있는 층만.
 
     핀은 그 보고의 `listed` 카드(같은 번호의 줄에서 자리를 읽음)이고 상태는 보고 줄 그대로다.
-    지금 캔버스 밖으로 나간 핀은 그림에 싣지 않는다(보고 수에는 그대로 든다)."""
+    도면 밖(`improve_around.off_plan` — 캔버스 밖 · 층 꺼짐)인 핀은 그림에 싣지 않는다(보고 수에는
+    그대로 든다)."""
     states = {line.no: line for line in report.listed}
     spots: dict[str, list[SketchPin]] = {}
     for row in rows:
@@ -277,7 +272,7 @@ def sketches(
         if plan is None:
             continue
         pins = sorted(
-            (pin for pin in spots.get(word, []) if _on_canvas(plan, pin.x, pin.y)),
+            (pin for pin in spots.get(word, []) if off_plan(plan, pin.x, pin.y) is None),
             key=lambda pin: pin.no,
         )
         drawn.append(

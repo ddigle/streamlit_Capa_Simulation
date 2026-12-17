@@ -342,3 +342,11 @@ def test_sketch_pins_are_only_the_report_cards() -> None:
     assert pins == {"C1-1F": [7], "C1-2F": [8], "C1-3F": [4]}
     moved: FakeRow = replace(BOARD_ROWS[6], floor="C1-2F")  # 다른 층 줄은 그 카드의 자리가 아니다
     assert sketches(report, [moved], plans)[0].pins == ()
+
+
+def test_a_switched_off_floor_draws_no_pins() -> None:
+    report = _board()
+    off = replace(_plan("C1-1F", 120.0, 60.0), active=False)
+    drawn = sketches(report, BOARD_ROWS, {"C1-1F": off, "C1-3F": _plan("C1-3F", 120.0, 60.0)})
+    assert [(sketch.floor, len(sketch.pins)) for sketch in drawn] == [("C1-1F", 0), ("C1-3F", 3)]
+    assert report.tally.by_floor[0] == ("C1-1F", 3)  # 그림에서 빠져도 수에는 든다
