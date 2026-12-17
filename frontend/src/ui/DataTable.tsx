@@ -286,6 +286,8 @@ export function DataTable(props: {
    * 주지 않은 표는 지금 그대로.
    */
   fitColumn?: { name: string; floor: keyof typeof WIDTH_PX }
+  /** 그림 칸 — 원래 줄 · 칸 차례로 그 칸에 그릴 그림(객체 주소 · 대체 글). 주지 않은 표 · null 인 칸은 지금 그대로(cell.text). 그림은 줄 높이 안에 선다. */
+  cellPicture?: (row: number, column: number) => { src: string; alt: string } | null
 }) {
   const { screen, name, table } = props
   // 줄 링크 속성(원래 줄 차례로) — 돌아올 자리 열쇠 · 갈 곳(표 덩이 links, 없으면 줄 이름 — state/returnFocus).
@@ -756,9 +758,10 @@ export function DataTable(props: {
                         </td>
                       )
                     }
+                    const picture = props.cellPicture?.(rowIndex, index) ?? null
                     return (
                       <td key={column?.name ?? index} data-align={column?.align} data-pinned={column?.pinned || undefined} style={pinnedLeft(column?.pinned)} {...mark}>
-                        {cell.text}
+                        {picture ? <img className="capa-cell-picture" src={picture.src} alt={picture.alt} loading="lazy" decoding="async" /> : cell.text}
                       </td>
                     )
                   })}
