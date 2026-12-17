@@ -11,6 +11,10 @@
   `navigation.build_navigation_pages(hide_unfinished=)`).
 - **Admin Area 잠금** — `admin.area` 를 못 하면 Support 상자에서
   뺀다(`sso_identity.admin_area_locked`).
+- **새 화면 전용 상자**(`react_groups` — 머리 없는 상자, 지금 앱 메뉴 밖) — 판정(`gate`)이 닫혔으면
+  상자째, 구현 중 화면은 위와 같이 빼고, 다 빠지면 상자째 뺀다. 자리(`after`)는 이 요청에 보이는
+  상자로 푼다. 그 화면의 Guide 는 요청 때 원문(`guides/<화면 id>.md`)이 있는지 본다(화면 파일이
+  `app_pages` 밖이라 생성물은 늘 거짓).
 - **따라하기 가이드 주소**(`howto_href`) — 화면마다 사내판(`static/guides/local`, git 무시 —
   사내가 복사) → 합성 예시판(`static/guides/howto`) 차례로 처음 있는 파일(지금
   `page_guide.find_howto_guide`). 요청마다 파일을 보므로 사내판을 복사한 뒤 서버를 다시
@@ -38,6 +42,10 @@ MANIFEST_FILE: Final = Path(__file__).resolve().parent / "gen" / "shell_manifest
 STATIC_DIR: Final = settings.PROJECT_ROOT / "static"
 # 가이드 이름은 파일 이름이 된다 — 경로 글자를 받지 않는다(지금 `page_guide._HOWTO_NAME` 과 같음).
 _HOWTO_NAME: Final = re.compile(r"[a-z][a-z0-9_]*")
+# 화면 Guide 원문 자리(`api.app.GUIDES_DIR` 와 같은 곳 — 이 모듈은 `api.app` 을 들이지 않는다).
+GUIDES_DIR: Final = settings.PROJECT_ROOT / "src" / "capa_simulation" / "guides"
+# 새 화면 상자 판정 이름 — 개선 카드(끄개 off 또는 운영 서버의 저장 자리 off 면 닫힘).
+IMPROVE_GATE: Final = "improve"
 
 
 @cache
@@ -66,6 +74,56 @@ def screens_by_id() -> dict[str, dict[str, Any]]:
     return {item["id"]: item for item in declarations()["screens"]}
 
 
+def gate_open(gate: str | None) -> bool:
+    """새 화면 상자 판정 — 개선 카드는 끄개 off 거나 운영 서버에서 저장 자리가 off 면 닫힌다. 운영이
+    아닌 서버(개발 · 사본)는 자리가 off 여도 연다(잠긴 빈 지도). 모르는 판정 · 판정 없음은 연다."""
+    if gate != IMPROVE_GATE:
+        return True
+    from capa_simulation.auth import runtime
+    from capa_simulation.io import bucket_place, improve_store
+
+    if improve_store.switch() == "off":
+        return False
+    return not (runtime.config().operational and bucket_place.place().state == "off")
+
+
+def _after(declared: str, base_slugs: list[str], visible: set[str]) -> str | None:
+    """상자 자리 — 생성물 상자 차례에서 선언 `after` 와 같거나 그 앞인 상자 가운데 이 요청에
+    보이는 마지막 slug(없으면 None — HOME 링크 바로 뒤). 모르는 `after` 는 상자 끝."""
+    end = base_slugs.index(declared) + 1 if declared in base_slugs else len(base_slugs)
+    shown = [slug for slug in base_slugs[:end] if slug in visible]
+    return shown[-1] if shown else None
+
+
+def react_groups(
+    base: dict[str, Any],
+    by_id: dict[str, dict[str, Any]],
+    hide_unfinished: bool,
+    visible_slugs: set[str],
+) -> list[dict[str, Any]]:
+    """이 요청에 세울 새 화면 상자 — 판정이 닫혔으면 뺌 → 구현 중 화면 뺌 → 다 빠지면 상자째 뺌."""
+    base_slugs = [str(group["slug"]) for group in base["groups"]]
+    listed: list[dict[str, Any]] = []
+    for group in base.get("react_groups", []):
+        if not gate_open(group.get("gate")):
+            continue
+        pages = [
+            name for name in group["pages"] if not (hide_unfinished and by_id[name]["unfinished"])
+        ]
+        if not pages:
+            continue
+        listed.append(
+            {
+                "slug": group["slug"],
+                "title": group["title"],
+                "icon": group["icon"],
+                "after": _after(str(group["after"]), base_slugs, visible_slugs),
+                "pages": pages,
+            }
+        )
+    return listed
+
+
 def manifest() -> dict[str, Any]:
     """이 요청의 등급으로 고른 껍데기 목록 — 사이드바 그룹 · Support · 화면 선언 · 탭 상한."""
     base = declarations()
@@ -87,6 +145,14 @@ def manifest() -> dict[str, Any]:
     support_pages = ([] if admin_locked else [support["admin_area"]]) + list(support["pages"])
     # 따라하기 가이드는 요청마다 파일을 본다(사내판을 복사한 뒤 다시 띄우지 않아도).
     screens = [{**item, "howto_href": howto_href(item.get("howto"))} for item in base["screens"]]
+    # 새 화면 전용 화면의 Guide 는 요청 때 원문을 본다(판정과 상관없이 — 생성물은 늘 거짓).
+    react_ids = {name for group in base.get("react_groups", []) for name in group["pages"]}
+    screens = [
+        {**item, "has_guide": (GUIDES_DIR / f"{item['id']}.md").is_file()}
+        if item["id"] in react_ids
+        else item
+        for item in screens
+    ]
     if admin_locked:
         # 잠긴 Admin Area 는 Guide 도 없다(지금 화면은 잠금 안내 뒤 멈춘다 — 창구도 403).
         screens = [
@@ -98,6 +164,9 @@ def manifest() -> dict[str, Any]:
     return {
         "home": base["home"],
         "groups": groups,
+        "react_groups": react_groups(
+            base, by_id, hide_unfinished, {str(group["slug"]) for group in groups}
+        ),
         "group_main_label": base["group_main_label"],
         "support": {"label": support["label"], "icon": support["icon"], "pages": support_pages},
         "conditions_section": base["conditions_section"],

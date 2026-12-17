@@ -16,8 +16,8 @@
 - 모듈 화면 주소는 실행 때 정해진다 — 꼴(`module_address`)만 둔다.
 
 이 모듈은 Streamlit 을 들이지 않는다(새 서버 · 생성기가 읽는다). 표와 지금 코드가 갈라지면
-`tests/test_screen_links.py` 가 빨강이다 — 화면 선언(`navigation.ALL_SPECS`)과 인자 이름 상수를
-직접 견준다.
+`tests/test_screen_links.py` 가 빨강이다 — 화면 선언(`navigation.ALL_SPECS` + 새 화면 전용
+`navigation.REACT_SPECS`)과 인자 이름 상수를 직접 견준다.
 """
 
 from __future__ import annotations
@@ -93,6 +93,9 @@ SCREENS: Final[tuple[ScreenAddress, ...]] = (
     ScreenAddress("internal_modules", "internal_modules", "모듈"),
     ScreenAddress("admin_area", "admin_area", "Admin Area"),
     ScreenAddress("voc", "voc", "VOC"),
+    # 새 화면(React) 전용 — 화면 선언은 `navigation.REACT_SPECS`(지금 앱 메뉴 밖).
+    ScreenAddress("improve_map", "improve_map", "개선 지도"),
+    ScreenAddress("improve_cards", "improve_cards", "카드 목록"),
 )
 
 _DETAIL_STATE = "src/capa_simulation/process_detail_state.py"
@@ -105,6 +108,8 @@ _SPACE_LINK = "src/capa_simulation/components/shortening_board.py:space_link_par
 _SPACE_READ = f"{_SPACE_VIEW}:consume_layer_link"
 _SPACE_PAGE = "app_pages/space_status.py"
 _CONSTRAINT_STATE = "src/capa_simulation/constraint_simulation_state.py"
+_IMPROVE_NAV = "src/capa_simulation/navigation.py"
+_IMPROVE_LINK = "frontend/src/improve/link.ts"
 
 LINK_PARAMS: Final[tuple[LinkParam, ...]] = (
     LinkParam(
@@ -216,6 +221,47 @@ LINK_PARAMS: Final[tuple[LinkParam, ...]] = (
         (_SPACE_LINK, f"{_SPACE_PAGE}:_open_floor"),
         # 화면 본문(맨 위 줄)이 읽는다 — 함수가 아니라 파일만 적는다.
         (_SPACE_READ, _SPACE_PAGE),
+    ),
+    # 카드 목록 줄 → 개선 지도(짓고 읽는 곳은 화면 소스 한 파일 — 함수 이름은 적지 않는다).
+    LinkParam(
+        "improve_map",
+        "floor",
+        "연 층(C1-2F) — 목록 줄의 층",
+        f"{_IMPROVE_NAV}:IMPROVE_FLOOR_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_map",
+        "card",
+        "띄울 카드 번호",
+        f"{_IMPROVE_NAV}:IMPROVE_CARD_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_map",
+        "from",
+        "목록이 보던 범위(YYYY-MM-DD) — 시작",
+        f"{_IMPROVE_NAV}:IMPROVE_FROM_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_map",
+        "to",
+        "목록이 보던 범위(YYYY-MM-DD) — 끝",
+        f"{_IMPROVE_NAV}:IMPROVE_TO_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_map",
+        "cats",
+        "목록이 고른 분류(id · none, 쉼표)",
+        f"{_IMPROVE_NAV}:IMPROVE_CATS_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
     ),
 )
 

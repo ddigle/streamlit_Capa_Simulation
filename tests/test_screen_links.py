@@ -3,7 +3,8 @@
 """링크 낱말 표 그물(사전 작업 6).
 
 표(`capa_simulation.screen_links`)는 낱말을 고치지 않고 목록만 둔다. 그래서 「표 = 지금 코드」 를
-기계가 본다 — 화면 선언(`navigation.ALL_SPECS`)의 주소 · 파일 이름 · 제목, 인자 이름 상수의 값,
+기계가 본다 — 화면 선언(`navigation.ALL_SPECS` · 새 화면 전용 `REACT_SPECS`)의 주소 · 파일 이름 ·
+제목, 인자 이름 상수의 값,
 표에 적은 만드는 곳 · 읽는 곳이 아직 있는지. 화면 파일(`app_pages/`)은 import 하면 그 화면을
 그리므로 AST 로 읽는다. 표에 없는 새 인자 상수(`…_PARAM = "…"`)를 만들면 여기서 막힌다.
 """
@@ -56,7 +57,8 @@ def _scanned_files() -> list[Path]:
 def test_the_screen_table_is_the_navigation_declaration() -> None:
     """주소 낱말 · 화면 파일 이름 · 제목 · 기본 화면이 화면 선언과 하나하나 같다."""
     declared = [
-        (Path(spec.path).stem, spec.href, spec.title, spec.default) for spec in navigation.ALL_SPECS
+        (Path(spec.path).stem, spec.href, spec.title, spec.default)
+        for spec in (*navigation.ALL_SPECS, *navigation.REACT_SPECS)
     ]
     listed = [
         (screen.screen_id, screen.href, screen.title, screen.default)
@@ -151,3 +153,21 @@ def test_fixed_values_match_the_app_constants() -> None:
         detail["FROM_SHORTENING"],
     )
     assert fixed["space_status.layer"] == (space["LAYER_SHORT"],)
+
+
+def test_the_improve_map_link_words_are_the_navigation_constants() -> None:
+    """목록 → 개선 지도 다섯 낱말은 `navigation` 상수 그대로이고, 짓고 읽는 곳은 화면 소스 한
+    파일이다."""
+    params = screen_links.params_of("improve_map")
+
+    assert [param.name for param in params] == [
+        navigation.IMPROVE_FLOOR_PARAM,
+        navigation.IMPROVE_CARD_PARAM,
+        navigation.IMPROVE_FROM_PARAM,
+        navigation.IMPROVE_TO_PARAM,
+        navigation.IMPROVE_CATS_PARAM,
+    ]
+    for param in params:
+        assert param.makers == param.readers == ("frontend/src/improve/link.ts",)
+        assert param.source.startswith("src/capa_simulation/navigation.py:IMPROVE_")
+    assert screen_links.params_of("improve_cards") == ()

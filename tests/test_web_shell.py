@@ -258,3 +258,135 @@ def test_the_canon_mark_code_is_the_current_not_canonical_code(
     assert shell_status.canon_code() == "SY-01"
     monkeypatch.setattr(object_sync_status, "not_canonical_code", lambda: None)
     assert shell_status.canon_code() is None
+
+
+# --------------------------------------------------------------------------- 새 화면 전용 상자
+def _react_box(listed: dict[str, Any]) -> dict[str, Any] | None:
+    return next(
+        (group for group in listed["react_groups"] if group["slug"] == "production_support"), None
+    )
+
+
+def test_react_screens_ride_in_the_screens_list_with_the_one_unfinished_flag() -> None:
+    """새 화면 전용 둘은 화면 선언 칸에 실리고 「구현 중」 은 `navigation.IMPROVE_UNFINISHED` 한
+    곳을 따른다. 공통 줄은 읽지 않고 화면 칸 조건(`has_page_conditions`)을 세운다."""
+    by_id = shell_manifest.screens_by_id()
+    assert [Path(spec.path).stem for spec in navigation.REACT_SPECS] == [
+        "improve_map",
+        "improve_cards",
+    ]
+    for spec in navigation.REACT_SPECS:
+        item = by_id[Path(spec.path).stem]
+        assert item["unfinished"] is bool(navigation.IMPROVE_UNFINISHED)
+        assert item["has_page_conditions"] is True and item["has_condition_cards"] is False
+        assert item["reads_scenario"] is False and item["reads_period"] is False
+        assert item["title"] == spec.title and item["has_guide"] is False
+    assert not any(
+        by_id[Path(spec.path).stem]["has_page_conditions"] for spec in navigation.ALL_SPECS
+    )
+    declared = shell_manifest.declarations()["react_groups"]
+    assert declared == [
+        {
+            "slug": "production_support",
+            "title": "생산 지원",
+            "icon": "handyman",
+            "after": "production_progress",
+            "pages": ["improve_map", "improve_cards"],
+            "gate": "improve",
+        }
+    ]
+
+
+def test_the_developer_sees_the_react_box_after_its_declared_group(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CAPA_IMPROVE", raising=False)
+    listed = shell_manifest.manifest()
+    assert listed["hide_unfinished"] is False
+    assert _react_box(listed) == {
+        "slug": "production_support",
+        "title": "생산 지원",
+        "icon": "handyman",
+        "after": "production_progress",
+        "pages": ["improve_map", "improve_cards"],
+    }
+    assert all("gate" not in group for group in listed["react_groups"])
+
+
+def test_a_viewer_loses_the_whole_box_while_its_screens_are_unfinished(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("CAPA_IMPROVE", raising=False)
+    monkeypatch.setattr(request_context, "screen_allowed", lambda action: False)
+    assert navigation.IMPROVE_UNFINISHED
+    assert _react_box(shell_manifest.manifest()) is None
+
+
+def test_the_box_closes_on_an_operational_server_without_a_store_place(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from capa_simulation.auth import runtime
+    from capa_simulation.io import bucket_place
+
+    monkeypatch.delenv("CAPA_IMPROVE", raising=False)
+    operational = [True]
+    place: list[bucket_place.Place] = ["off"]
+    monkeypatch.setattr(runtime, "config", lambda: SimpleNamespace(operational=operational[0]))
+    monkeypatch.setattr(
+        bucket_place, "place", lambda: bucket_place.PlaceInfo(place[0], None, False)
+    )
+    assert _react_box(shell_manifest.manifest()) is None
+    # 운영이 아닌 서버는 자리가 off 여도 선다(잠긴 빈 지도) · 운영이라도 자리가 off 가 아니면 선다.
+    operational[0] = False
+    assert _react_box(shell_manifest.manifest()) is not None
+    operational[0], place[0] = True, "unset"
+    assert _react_box(shell_manifest.manifest()) is not None
+
+
+def test_the_improve_switch_off_drops_the_box(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CAPA_IMPROVE", " OFF ")
+    assert _react_box(shell_manifest.manifest()) is None
+    monkeypatch.setenv("CAPA_IMPROVE", "read")
+    assert _react_box(shell_manifest.manifest()) is not None
+
+
+def test_the_box_place_follows_the_groups_this_request_can_see(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """선언 자리(`production_progress`)가 이 요청에 없으면 그 앞에서 보이는 마지막 상자 뒤다. 앞
+    상자가 하나도 없으면 None(HOME 바로 뒤)."""
+    monkeypatch.delenv("CAPA_IMPROVE", raising=False)
+    monkeypatch.setattr(request_context, "screen_allowed", lambda action: False)
+    viewer = shell_manifest.manifest()
+    visible = {str(group["slug"]) for group in viewer["groups"]}
+    assert "production_progress" not in visible and "execution_management" in visible
+    base = shell_manifest.declarations()
+    opened = {
+        key: {**item, "unfinished": False} for key, item in shell_manifest.screens_by_id().items()
+    }
+    [box] = shell_manifest.react_groups(base, opened, True, visible)
+    assert box["after"] == "execution_management"
+    assert box["pages"] == ["improve_map", "improve_cards"]
+    [first] = shell_manifest.react_groups(base, opened, True, set())
+    assert first["after"] is None
+    assert shell_manifest.declarations()["react_groups"][0]["after"] == "production_progress"
+
+
+def test_react_screen_guides_are_read_at_request_time(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """새 화면 전용 화면은 화면 파일이 `app_pages` 밖이라 생성물의 Guide 칸이 늘 거짓이다 — 서버가
+    요청 때 원문이 있는지 본다(상자 판정과 상관없이)."""
+    from capa_simulation.api import app as api_app
+
+    assert shell_manifest.GUIDES_DIR == api_app.GUIDES_DIR
+    monkeypatch.setattr(shell_manifest, "GUIDES_DIR", tmp_path)
+    (tmp_path / "improve_map.md").write_text("개선 지도\n", encoding="utf-8")
+    monkeypatch.setenv("CAPA_IMPROVE", "off")
+    screens = {item["id"]: item for item in shell_manifest.manifest()["screens"]}
+    assert screens["improve_map"]["has_guide"] is True
+    assert screens["improve_cards"]["has_guide"] is False
+    # 지금 화면의 Guide 판정은 생성물 그대로다(요청 때 다시 보지 않는다).
+    assert screens["static_capa"]["has_guide"] is True

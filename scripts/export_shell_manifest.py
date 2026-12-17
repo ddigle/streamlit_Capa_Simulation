@@ -263,6 +263,8 @@ def screen(spec: navigation.PageSpec) -> dict[str, Any]:
         "reads_scenario": spec.reads_scenario,
         "reads_period": spec.reads_period,
         "has_condition_cards": spec.has_condition_cards,
+        # 공통 줄이 없어도 조회 조건 구역에 화면 칸(SidebarPageCondition)을 세우는 화면.
+        "has_page_conditions": spec.has_page_conditions,
         "condition_tabs": _tabs(spec),
         "equipment_scenario": spec.equipment_scenario,
         "equipment_scenario_tabs": (
@@ -278,11 +280,30 @@ def screen(spec: navigation.PageSpec) -> dict[str, Any]:
     }
 
 
+# 새 화면 상자를 세울지 서버가 볼 판정 이름(상자 slug → 판정) — 서버 `shell_manifest` 가 이
+# 이름을 안다.
+REACT_GROUP_GATES: dict[str, str] = {"production_support": "improve"}
+
+
+def react_group(group: navigation.ReactGroupSpec) -> dict[str, Any]:
+    return {
+        "slug": group.slug,
+        "title": group.title,
+        "icon": icon_name(group.icon),
+        "after": group.after,
+        "pages": [screen_id(spec) for spec in group.pages],
+        "gate": REACT_GROUP_GATES.get(group.slug),
+    }
+
+
 def build() -> dict[str, Any]:
     constants = app_constants()
     return {
         "generator": GENERATOR,
-        "screens": [screen(spec) for spec in navigation.ALL_SPECS],
+        # 새 화면 전용 화면(`REACT_SPECS`)도 싣는다 — 서버 화면 표 · 탭 · 「구현 중」 판정이 그
+        # 화면을 안다.
+        # Guide 는 화면 파일이 `app_pages` 밖이라 여기서는 늘 거짓이고, 서버가 요청 때 원문을 본다.
+        "screens": [screen(spec) for spec in (*navigation.ALL_SPECS, *navigation.REACT_SPECS)],
         "home": screen_id(navigation.HOME),
         "groups": [
             {
@@ -292,6 +313,9 @@ def build() -> dict[str, Any]:
             }
             for group in navigation.SIDEBAR_GROUPS
         ],
+        # 새 화면에만 있는 머리 없는 상자 — `after` 상자 뒤에 선다(서버가 요청에 보이는 상자로
+        # 푼다).
+        "react_groups": [react_group(group) for group in navigation.REACT_GROUPS],
         "group_main_label": constants["group_main_label"],
         "internal_modules": screen_id(navigation.INTERNAL_MODULES),
         "support": {
