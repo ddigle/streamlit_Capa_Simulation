@@ -175,11 +175,12 @@
 }
 
 /* 입력 칸 꼴 — iX: 칸 바탕 칠 · 옅은 테두리 · 아래 선만 진하게(보드 D7-LINES ④) · 모서리 작게. 높이는 위 「치수」, 안 여백은 지금 그대로.
-   공용 칸(글 칸 · 글 상자 · 고르기 상자 · 사이드바 조회 조건 값 칸 · 지금 앱 꼴 칸과 그 숫자 단추 · 표 찾기 칸). */
+   공용 칸(글 칸 · 글 상자 · 고르기 상자 · 사이드바 조회 조건 값 칸(화면 칸이 넘긴 날짜 칸 포함) · 지금 앱 꼴 칸과 그 숫자 단추 · 표 찾기 칸). */
 :where(:root[data-kit-theme='ix']) input.st-input,
 :where(:root[data-kit-theme='ix']) textarea.st-textarea,
 :where(:root[data-kit-theme='ix']) button.st-select-button,
 :where(:root[data-kit-theme='ix']) button.capa-condition-field,
+:where(:root[data-kit-theme='ix']) .capa-sidebar .capa-condition button.capa-date-field,
 :where(:root[data-kit-theme='ix']) :is(input, select, textarea).stl-input,
 :where(:root[data-kit-theme='ix']) button.stl-number-step,
 :where(:root[data-kit-theme='ix']) input.cg-tb-q {
