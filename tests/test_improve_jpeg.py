@@ -10,9 +10,15 @@ import improve_fakes as F
 import pytest
 
 from capa_simulation.io import improve_jpeg as J
+from capa_simulation.io import improve_store as S
 
-VIEW = {"max_edge": 1600, "max_bytes": 2 * 1024 * 1024}
-THUMB = {"max_edge": 400, "max_bytes": 256 * 1024}
+VIEW = {"max_edge": S.VIEW_EDGE, "max_bytes": S.VIEW_MAX_BYTES}
+THUMB = {"max_edge": S.THUMB_EDGE, "max_bytes": S.THUMB_MAX_BYTES}
+
+
+def test_the_limits_are_the_store_constants() -> None:
+    assert VIEW == {"max_edge": 1600, "max_bytes": 2 * 1024 * 1024}
+    assert THUMB == {"max_edge": 400, "max_bytes": 256 * 1024}
 
 
 def _refused(data: bytes, **limits: int) -> str:
