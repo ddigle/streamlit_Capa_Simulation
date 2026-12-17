@@ -9,6 +9,7 @@
 - **사기**: 새끼 한 마리가 들고 첫 동물이면 먹이 20끼가 함께 온다. 그 자리 꾸밈은 창고로 가고 우리가 곧바로
   선다(내 농장에 서 있으면 땅이 바로 바뀜). 사기 앞에 밀린 날을 먼저 세어 새 새끼가 밀린 날만큼 자라지 않는다.
 - **「목장」 창**: 가진 돈 · 먹이 · 「모두 거두기」 · 「먹이 채우기」 · 종류마다 마리 수와 다음 일 · 「동물 더 들이기」.
+  연 채 게임 날이 넘으면 닫았다 열지 않아도 새 날의 판으로 다시 선다.
 - **출하 상자**: 달걀 · 양털 · 우유 줄이 작물과 함께 팔린다(가축을 들인 적 없으면 줄이 없다). 돈은 상한에서 잘린다.
 - **문**(`rules/open.js` 의 `herd`): 닫으면 「동물」 갈래와 「동물 더 들이기」 만 빠지고, 이미 있는 가축은 거두고 판다.
 
@@ -299,6 +300,58 @@ def test_days_are_counted_before_a_baby_comes() -> None:
         "사기 앞 날 세기",
     )
     assert got == {"bought": True, "list": [[0, 12, 0, 0], [0, 0, 0, 0]], "day": True}
+
+
+# ---- 연 채 날이 넘음 — 「목장」 창이 새 날의 판으로 다시 선다 ------------------------------------------
+
+_OPEN_DAY = (
+    DOM_JS
+    + r"""
+run(async () => {
+  const g = await game(input.root), { S, UI, Shop, Draw } = g, out = {};
+  const [R, H, B] = await Promise.all(['feats/ranch.js', 'rules/herd.js', 'base.js'].map((p) => import(input.root + p)));
+  Shop.shopInit(); R.ranchInit();
+  let T = Date.UTC(2026, 0, 1) + 20000 * H.DAY_MS + Math.round(0.9 * H.DAY_MS); Date.now = () => T;
+  // 다 자란 닭 둘 — 달걀까지 하루 남음
+  g.fresh({ coins: 3000, herd: { day: B.dayNow(), feed: 30, list: [[0, 12, 1, 0], [0, 12, 1, 0]], goods: [0, 0, 0] } });
+  Draw.checkDay();
+  const look = () => ({ title: texts('h2'), marks: texts('.mark'),
+    btns: win.querySelectorAll('button').filter((b) => !b.classList.contains('x') && !b.classList.contains('rn-more')).map((b) => b.textContent + (b.disabled ? ' (흐림)' : '')),
+    lines: win.querySelectorAll('.good span').map((s) => s.textContent) });
+  Draw.ACT_KINDS.trough.open(); out.before = look();
+  // 창을 연 채 게임 날이 넘어간다 — 느린 돌림의 날 셈(checkDay)이 부품에 날을 알린다
+  T += H.DAY_MS; Draw.checkDay(); out.after = [look(), JSON.parse(JSON.stringify(S.save.herd.list))];
+  // 다시 그린 창의 단추로 거둔다
+  const reap = win.querySelectorAll('button').find((b) => b.textContent.startsWith('모두 거두기')); if (reap) reap.click(); out.took = [look(), S.save.herd.goods];
+  // 닫은 뒤 · 다른 창이 선 뒤에 날이 넘어도 그 창을 건드리지 않는다
+  UI.close(); UI.bin(); const bin = texts('.good b'); T += H.DAY_MS; Draw.checkDay();
+  out.bin = [texts('h2'), texts('.good b').length === bin.length, texts('.rn-acts').length];
+  return out;
+});
+"""
+)
+
+
+def test_an_open_ranch_window_follows_the_new_day() -> None:
+    """「목장」 창을 연 채 게임 날이 넘어 닭이 달걀을 지니면, 창이 닫았다 다시 열지 않아도 「모두 거두기 · 2개」 와 「달걀 2개 있어요」
+    로 다시 서고 그 단추로 거둔다. 창을 닫거나 다른 창이 선 뒤에는 날이 넘어도 그 창을 건드리지 않는다."""
+    got = run_js_json(
+        _OPEN_DAY,
+        what="village ranch new day",
+        stdin=json.dumps({"root": GAME_DIR.as_uri() + "/"}),
+        timeout=120,
+    )
+    before = got["before"]
+    assert before["title"] == ["목장"]
+    assert before["btns"][0] == "거둘 것이 없어요 (흐림)"
+    assert before["lines"][:2] == ["2 / 4마리", "다음 달걀 · 곧"]
+    after, rows = got["after"]
+    assert rows == [[0, 12, 0, 1], [0, 12, 0, 1]]
+    assert after["btns"][0] == "모두 거두기 · 2개"
+    assert after["lines"][:2] == ["2 / 4마리", "달걀 2개 있어요"]
+    took, goods = got["took"]
+    assert goods == [2, 0, 0] and took["btns"][0] == "거둘 것이 없어요 (흐림)"
+    assert got["bin"] == [["출하 상자"], True, 0]
 
 
 # ---- 문 — herd 를 닫은 사본 --------------------------------------------------------------------------

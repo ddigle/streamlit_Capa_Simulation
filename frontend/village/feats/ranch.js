@@ -244,6 +244,8 @@ function kindLines(h, kind, z) {
     ...(has ? [k.good + ' ' + has + '개 있어요'] : big.length ? [next.length ? '다음 ' + k.good + ' · ' + when(next) : '먹이가 없어요'] : []),
     ...(babies.length ? [k.baby + ' · ' + when(babies.map((a) => daysLeft(h, a))) + ' 다 자라요'] : [])];
 }
+// 열린 「목장」 창을 지금 판으로 다시 그린다 — 날이 넘어 지닌 것 · 먹이 · 남은 때가 바뀐 때 부른다. 창을 닫았거나 다른 창이 섰으면 아무것도 안 하고 놓는다
+let ranchLive = null;
 function openRanch() {
   if (hasHerd() && herdDays(S.save.herd, dayNow())) markQuiet();
   UI.open('목장', (win) => {
@@ -260,6 +262,7 @@ function openRanch() {
       KINDS.forEach((k, kind) => { if (countOf(h, kind)) list.append(card(onePic(kind), ONE_W * 2, k.n, kindLines(h, kind, z))); });
     };
     bar.setAttribute('aria-hidden', 'true'); bar.append(fill); row.append(reap, go); upd();
+    ranchLive = () => { if (UI.modalOpen() && row.isConnected) upd(); else ranchLive = null; };
     win.append(coins, line, bar, row, list);
     if (OPEN.herd > 0) win.append(btn('동물 더 들이기', 'ghost rn-more', () => UI.shop('herd')));
   });
@@ -295,7 +298,7 @@ export function ranchInit() {
     came() { hearts = []; shown = []; skip = true; for (const k of held.keys()) if (!k.startsWith(S.sid + ':')) held.delete(k); },
     frame() { left = skip ? 0 : BAKE_FRAME; skip = false; },
     slow() { herdChanged(); warm(); },
-    day: herdChanged,
+    day() { herdChanged(); if (ranchLive) ranchLive(); },
     taken: herdChanged,
   });
 }
