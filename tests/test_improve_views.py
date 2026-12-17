@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import io
 import json
-import re
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -21,6 +20,7 @@ from typing import Any
 import pytest
 from asgi_driver import AsgiResponse, http
 from improve_fakes import MemoryDrive, draft, jpeg_bytes, writer
+from improve_shapes import API_TYPES, Shapes, improve_shapes, type_table
 from starlette.applications import Starlette
 from starlette.routing import Mount, Route
 
@@ -35,9 +35,6 @@ from capa_simulation.io.s3_small import S3Target
 from capa_simulation.services import improve_range, improve_report
 from capa_simulation.services.improve_around import FloorFrame, FloorPlan, PlanBox
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-TYPES = PROJECT_ROOT / "frontend" / "src" / "improve" / "types.ts"
-API_TYPES = PROJECT_ROOT / "frontend" / "src" / "api" / "types.ts"
 TODAY = date(2026, 12, 18)
 FLOOR = "C1-2F"
 TARGET = S3Target("http://127.0.0.1:9", "demo-bucket", "us-east-1", "demo-key", "demo-secret")
@@ -61,103 +58,9 @@ def _other() -> str:
     return next(word for word in improve_plan.floor_words() if word != FLOOR)
 
 
-# --------------------------------------------------------------------------- types.ts 읽개
-def _top_split(text: str, separator: str) -> list[str]:
-    """괄호 깊이 0 에서만 가른다."""
-    parts: list[str] = []
-    depth, start = 0, 0
-    for position, character in enumerate(text):
-        if character in "{[(<":
-            depth += 1
-        elif character in "}])>":
-            depth -= 1
-        elif depth == 0 and character == separator:
-            parts.append(text[start:position])
-            start = position + 1
-    parts.append(text[start:])
-    return [part.strip() for part in parts if part.strip()]
-
-
-def _type_table(path: Path) -> dict[str, str]:
-    """`export type 이름 = …` → 오른쪽 글(주석을 걷는다)."""
-    text = re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
-    text = re.sub(r"(?m)^\s*//.*$", "", text)
-    found: dict[str, str] = {}
-    heads = list(re.finditer(r"export type (\w+)\s*=", text))
-    for position, head in enumerate(heads):
-        end = heads[position + 1].start() if position + 1 < len(heads) else len(text)
-        found[head.group(1)] = text[head.end() : end].strip()
-    return found
-
-
-def _fields(body: str) -> dict[str, str]:
-    """`{ a: X; b?: Y }` → {a: X, b: Y}."""
-    inner = body.strip()[1:-1]
-    fields: dict[str, str] = {}
-    for line in _top_split(inner.replace("\n", ";"), ";"):
-        match = re.fullmatch(r"(\w+)\??\s*:\s*(.+)", line, flags=re.S)
-        assert match is not None, line
-        fields[match.group(1)] = match.group(2).strip()
-    return fields
-
-
-class Shapes:
-    """types.ts 의 타입을 풀어 답 값과 열쇠 집합으로 맞댄다(모르는 이름 · 원시 꼴은 넘긴다)."""
-
-    def __init__(self, table: dict[str, str]) -> None:
-        self.table = table
-
-    def _plain(self, expr: str) -> str:
-        expr = expr.strip()
-        parts = _top_split(expr, "|")
-        kept = [part for part in parts if part != "null"]
-        return kept[0] if len(kept) == 1 else expr
-
-    def fields(self, expr: str) -> dict[str, str] | None:
-        """객체 꼴이면 칸 → 타입 글, 아니면 None."""
-        expr = self._plain(expr)
-        if expr in self.table:
-            return self.fields(self.table[expr])
-        record = re.fullmatch(r"Record<(.+),\s*(\w+)>", expr, flags=re.S)
-        if record is not None:
-            keys = re.findall(r"'(\w+)'", record.group(1))
-            return dict.fromkeys(keys, record.group(2))
-        parts = _top_split(expr, "&")
-        if len(parts) > 1:
-            merged: dict[str, str] = {}
-            for part in parts:
-                found = self.fields(part)
-                assert found is not None, part
-                merged.update(found)
-            return merged
-        if expr.startswith("{"):
-            return _fields(expr)
-        return None
-
-    def check(self, value: Any, expr: str, where: str) -> None:
-        expr = self._plain(expr)
-        if value is None:
-            return
-        if expr.endswith("[]"):
-            assert isinstance(value, list), where
-            item = expr[:-2].strip()
-            if item.startswith("(") and item.endswith(")"):
-                item = item[1:-1]
-            for position, element in enumerate(value[:3]):
-                self.check(element, item, f"{where}[{position}]")
-            return
-        fields = self.fields(expr)
-        if fields is None:
-            return
-        assert isinstance(value, dict), where
-        assert set(value) == set(fields), (where, sorted(set(value) ^ set(fields)))
-        for name, inner in fields.items():
-            self.check(value[name], inner, f"{where}.{name}")
-
-
 @pytest.fixture(scope="module")
 def shapes() -> Shapes:
-    return Shapes(_type_table(TYPES))
+    return improve_shapes()
 
 
 # --------------------------------------------------------------------------- 자리 · 대역
@@ -317,7 +220,7 @@ def test_every_answer_matches_the_types_file(stocked: Lab, shapes: Shapes) -> No
         "ImprovePins": stocked.data(f"/improve/pins?floor={FLOOR}"),
         "ImproveReportView": stocked.data("/views/improve_report"),
     }
-    meta = set(shapes.fields(Shapes(_type_table(API_TYPES)).table["Meta"]) or ())
+    meta = set(shapes.fields(Shapes(type_table(API_TYPES)).table["Meta"]) or ())
     for name, data in answers.items():
         shapes.check(data, name, name)
         if "meta" in data:

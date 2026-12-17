@@ -28,6 +28,7 @@ import pytest
 from asgi_driver import AsgiResponse, _http, http
 from grade_support import GRADE_ACCOUNTS
 from improve_fakes import jpeg_bytes, png_head
+from improve_shapes import improve_shapes
 from test_improve_plan import BAY, ZONE, _served_data_dir, drawn  # noqa: F401
 from web_sso_support import api_headers, plugged, session_cookie, start_operational, write_www
 
@@ -780,6 +781,45 @@ def test_categories_keep_old_ids_and_audit_lines_carry_no_words(world: Server) -
     flat = json.dumps(lines, ensure_ascii=False)
     for word in ("DEMO 안전 분류", "DEMO 비밀 제목", "DEMO 비밀 글"):
         assert word not in flat
+
+
+# --- 답 꼴 --------------------------------------------------------------------------------
+def test_every_answer_matches_the_types_file(world: Server) -> None:
+    """창구 답(카드 · 쓰기 · 업무 거절 · 분류 · 영구 지우기 미리 보기 · 그때 이름)이
+    `frontend/src/improve/types.ts` 의 타입과 열쇠가 맞는다."""
+    shapes = improve_shapes()
+
+    def check(answer: AsgiResponse, name: str) -> dict[str, Any]:
+        assert answer.status == 200, answer.text
+        body = data(answer)
+        shapes.check(body, name, f"{name} {answer.text[:80]}")
+        return body
+
+    made = check(
+        world.call("POST", "/improve/cards", VIEWER, card_body(world.floor)), "ImproveWriteResult"
+    )
+    assert {"card", "ver", "notices", "beside", "replayed"} <= set(made)
+    check(world.upload(1), "ImproveWriteResult")
+    check(world.upload(1, "after"), "ImproveWriteResult")
+    check(world.call("DELETE", "/improve/cards/1/photos/1", VIEWER), "ImproveWriteResult")
+    read = check(world.call("GET", "/improve/cards/1", MANAGER), "ImproveCardAnswer")
+    assert read["card"]["removed"] and read["card"]["photos"]["after"] and read["ver"] is not None
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    future = world.call("POST", "/improve/cards", VIEWER, card_body(world.floor, before=tomorrow))
+    assert check(future, "ImproveWriteResult")["refusal"]["code"] == "before_future"
+    book = check(world.call("GET", "/improve/categories", MANAGER), "ImproveCategoriesAnswer")
+    item = {"id": None, "name": "DEMO 분류", "letter": "D", "retired": False}
+    saved = world.call("PUT", "/improve/categories", MANAGER, {"rev": book["rev"], "items": [item]})
+    assert check(saved, "ImproveWriteResult")["categories"]["items"]
+    check(world.call("POST", "/improve/cards/1/hide", VIEWER, {}), "ImproveWriteResult")
+    preview = check(
+        world.call("GET", "/improve/cards/1/purge_preview", MANAGER), "ImprovePurgePreview"
+    )
+    gone = world.call("DELETE", f"/improve/cards/1?rev={preview['rev']}", MANAGER)
+    assert {"no", "objects"} <= set(check(gone, "ImproveWriteResult"))
+    x, y = BAY[0] + 1.0, BAY[1] + 1.0
+    around = world.call("GET", f"/improve/around?floor={world.floor}&x={x}&y={y}", VIEWER)
+    check(around, "ImproveAroundAnswer")
 
 
 # --- 「구현 중」 ------------------------------------------------------------------------------
