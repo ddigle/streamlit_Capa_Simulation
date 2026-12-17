@@ -119,7 +119,8 @@ def _count_rounds(monkeypatch: pytest.MonkeyPatch) -> list[int]:
     """회차 대역 — 부를 때마다 하나를 적고 S3 를 부르지 않는다(셈 없음)."""
     called: list[int] = []
 
-    def scheduled() -> None:
+    def scheduled(should_stop: Any = None) -> None:
+        del should_stop
         called.append(1)
 
     monkeypatch.setattr(improve_cleanup, "run_scheduled", scheduled)
@@ -238,7 +239,7 @@ def test_a_stopped_round_is_a_failed_line_and_leaves_the_db_failure_count_alone(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     stopped = improve_cleanup.CleanupTally(NOW, False, 0, 0, 0, 0, "store_down")
-    monkeypatch.setattr(improve_cleanup, "run_scheduled", lambda: stopped)
+    monkeypatch.setattr(improve_cleanup, "run_scheduled", lambda *_args: stopped)
     _settle(rig)
 
     _tick_until(rig, FIRST, lambda: rig.improve_lines())
@@ -253,7 +254,7 @@ def test_a_round_that_raises_is_one_log_line_and_moves_to_tomorrow(
 ) -> None:
     rounds: list[int] = []
 
-    def broken() -> None:
+    def broken(*_args: Any) -> None:
         rounds.append(1)
         raise RuntimeError("demo")
 
@@ -280,7 +281,7 @@ def test_a_long_round_is_not_a_missing_worker_but_a_hung_one_is(
     """회차 동안은 회차 마감으로 판정한다 — 3분을 넘겨도 진행이고, 마감을 넘기면 멈춘 것이다."""
     seen: list[SyncHealth] = []
 
-    def slow() -> None:
+    def slow(*_args: Any) -> None:
         rig.clock.now += TICK_STALE_SECONDS + 100
         seen.append(_health(rig))
         rig.clock.now += IMPROVE_ROUND_SECONDS
@@ -293,6 +294,38 @@ def test_a_long_round_is_not_a_missing_worker_but_a_hung_one_is(
     assert seen[0].overdue is None
     assert seen[1].overdue == "worker_absent"
     assert _health(rig, extra=WAKE_SECONDS - 1).overdue is None
+
+
+def test_a_round_gives_way_to_an_upload_and_picks_up_the_rest_soon(
+    rig: Rig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """올리기 요청이 서면 회차가 카드 사이에서 멈추고(`should_stop` 참), 남은 몫은 하루가 아니라
+    `IMPROVE_LEFTOVER_SECONDS` 뒤에 잇는다. 그 사이 올리기가 먼저 돈다."""
+    asked: list[bool] = []
+    tally = improve_cleanup.CleanupTally(NOW, False, 0, 0, 0, 0, None)
+
+    def scheduled(should_stop: Any) -> improve_cleanup.CleanupTally:
+        assert should_stop() is False
+        if not asked:
+            sync_state.request_upload()
+        asked.append(should_stop())
+        return tally
+
+    monkeypatch.setattr(improve_cleanup, "run_scheduled", scheduled)
+    _settle(rig)
+    _tick_until(rig, FIRST, lambda: asked)
+    assert asked == [True]
+    uploads = rig.worker._engine.uploads  # type: ignore[attr-defined]
+    rig.tick_at(FIRST + 1)
+    assert rig.worker._engine.uploads == uploads + 1  # type: ignore[attr-defined]
+
+    leftover = worker_module.IMPROVE_LEFTOVER_SECONDS
+    assert leftover < EVERY
+    _tick_until(rig, FIRST + leftover - 1, lambda: len(asked) > 1)
+    assert len(asked) == 1
+    _tick_until(rig, FIRST + leftover, lambda: len(asked) > 1)
+    assert asked == [True, False]
+    assert len(rig.improve_lines()) == 2
 
 
 def _health(rig: Rig, *, extra: float = 0.0) -> SyncHealth:

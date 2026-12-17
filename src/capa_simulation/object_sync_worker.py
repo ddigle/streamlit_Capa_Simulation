@@ -14,7 +14,7 @@ C-DEP 운영 서버는 영속 볼륨이 없고 끌 때 올릴 기회도 없다. 
 | 판정 막힘 | 올리지 않고 300초마다 다시 판정. 재판정이 실패하면 더 늦은 쪽을 따른다 |
 | 쉬는 동안 | 시작 직후 · 10분마다 HEAD 를 본다 |
 | 정리 | 시작 10분 뒤 첫 번, 이후 24시간마다(남으면 1시간 뒤) |
-| 개선 카드 하루 정리(자리 ready · 끄개 on) | 시작 15분 뒤 첫 번, 이후 24시간마다(빈 때만) |
+| 개선 카드 하루 정리(자리 ready · 끄개 on) | 시작 15분 뒤 · 하루마다(빈 때만 · 비키면 1시간 뒤) |
 | 감사 기록(켜진 서버만) | 비우기 10초마다 · 올리기 5분 또는 200줄 · 묶음 10분 뒤 · 이후 하루 |
 
 **언제 서나.** `capa_server.py` 가 `start_sso()` 뒤 `start_object_sync()` 를 부른다. 첫 접속을
@@ -33,8 +33,9 @@ C-DEP 운영 서버는 영속 볼륨이 없고 끌 때 올릴 기회도 없다. 
 
 **개선 카드 하루 정리**(`io.improve_cleanup.run_scheduled`)도 이 고리의 맨 끝 갈래다. 자리가
 ready 이고 끄개가 on 일 때만 저장소를 부르고(아니면 S3 0), 회차는 개선 상수가 정한 셈만 · 예산
-안이다. 실패는 로그 한 줄과 개선 몫(Admin 「개선 정리」 줄)으로만 남고 DB 실패 수(`SY-02`)를
-건드리지 않는다. 새 스레드는 없다.
+안이다. 카드 사이마다 정리 · 감사처럼 올리기에 자리를 내준다(`_should_yield`). 실패는 로그 한
+줄과 개선 몫(Admin 「개선 정리」 줄)으로만 남고 DB 실패 수(`SY-02`)를 건드리지 않는다. 새 스레드는
+없다.
 
 **실패가 스레드를 죽이지 않는다.** 예상한 실패는 갈래로 적고 물러난다. 고리 바깥에서 `BaseException`
 까지 받아 기록하고 계속한다.
@@ -132,12 +133,14 @@ QUIET_CALL_SECONDS: Final = HEAD_CHECK_WORST_SECONDS + CYCLE_SLACK_SECONDS
 # 정리의 첫 목록은 접두사 셋이다.
 PRUNE_LIST_SECONDS: Final = 3 * HEAD_CHECK_WORST_SECONDS + CYCLE_SLACK_SECONDS
 # 개선 정리 한 회차에 주는 시간 — 요약 한 번과, 판단 HEAD 예산마다 카드 판 읽기 · 지우기가 하나씩
-# 붙는 최악(요청마다 `s3_small` 마감).
+# 붙고 낡은 요약 줄 고침 HEAD 가 같은 수만큼 더 붙는 최악(요청마다 `s3_small` 마감).
 IMPROVE_ROUND_SECONDS: Final = (
     improve_store.deadline_for(improve_store.INDEX_MAX_BYTES)
-    + 3 * improve_cleanup.ROUND_HEAD_BUDGET * s3_small.REQUEST_DEADLINE_SECONDS
+    + 4 * improve_cleanup.ROUND_HEAD_BUDGET * s3_small.REQUEST_DEADLINE_SECONDS
     + CYCLE_SLACK_SECONDS
 )
+# 개선 정리가 올리기에 자리를 내주고 멈췄을 때 남은 몫을 잇는 때.
+IMPROVE_LEFTOVER_SECONDS: Final = PRUNE_LEFTOVER_SECONDS
 
 PHASE_IDLE: Final = "idle"
 PHASE_WAITING: Final = "waiting"
@@ -617,16 +620,28 @@ class ObjectSyncWorker:
         )
 
     def _run_improve(self, now: float) -> None:
-        """개선 카드 하루 정리 한 회차 — 다음 회차를 먼저 하루 뒤로 옮긴다. 결과가 있으면(자리
-        ready · 끄개 on) 감사 한 줄을 시스템 행위자로 남긴다. 넘어져도 로그 한 줄뿐이다 — DB 동기화
-        상태 · 실패 수(`SY-02`)를 바꾸지 않는다."""
+        """개선 카드 하루 정리 한 회차 — 다음 회차를 먼저 하루 뒤로 옮긴다. 카드 사이마다
+        올리기에 자리를 내줄지 보고(`_should_yield`), 내주고 멈췄으면 남은 몫을
+        `IMPROVE_LEFTOVER_SECONDS` 뒤에 잇는다. 결과가 있으면(자리 ready · 끄개 on) 감사 한 줄을
+        시스템 행위자로 남긴다. 넘어져도 로그 한 줄뿐이다 — DB 동기화 상태 · 실패 수(`SY-02`)를
+        바꾸지 않는다."""
         self._improve_at = now + improve_cleanup.EVERY_SECONDS
+        yielded: list[bool] = []
+
+        def step() -> bool:
+            stop = self._should_yield()
+            if stop:
+                yielded.append(True)
+            return stop
+
         try:
             with self._quiet_cycle(now, IMPROVE_ROUND_SECONDS):
-                tally = improve_cleanup.run_scheduled()
+                tally = improve_cleanup.run_scheduled(step)
         except (Exception, SystemExit) as exc:  # noqa: BLE001 — 개선 몫 — 저장을 막지 않는다
             _LOGGER.warning("개선 하루 정리 실패 — %s", type(exc).__name__)
             return
+        if yielded:
+            self._improve_at = now + IMPROVE_LEFTOVER_SECONDS
         if tally is None:
             return
         audit_recorder.record(

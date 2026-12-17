@@ -240,6 +240,87 @@ def test_a_store_down_stops_the_round(drive: MemoryDrive) -> None:
     assert tally.error == "store_down" and tally.objects == 0
 
 
+# --- 낡은 요약 줄 고침 -------------------------------------------------------------------------
+def test_versions_the_index_missed_before_a_restart_are_picked_up_in_one_round(
+    drive: MemoryDrive,
+) -> None:
+    """요약 쓰기가 줄곧 실패하는 동안 쓴 판(완료 · 숨김)이 재기동 뒤 한 회차 안에 요약에 실린다 —
+    그 카드를 누가 고치기 전에도."""
+    store = make(drive)
+    store.create_card(draft(), who=A)
+    store.create_card(draft(title="둘"), who=A)
+    store.create_card(draft(title="셋"), who=A)
+    drive.fail("PUT", S.INDEX_KEY, kind=s3_small.KIND_AUTH, status=403, times=50)
+    store.add_photo(1, "after", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.hide_card(2, who=A)
+    drive._faults.clear()  # 남은 고장을 걷는다(재기동 뒤 저장소는 멀쩡하다)
+    assert {key for key in drive.objects if key.endswith("r000002.json")} == {
+        S.card_key(1, 2),
+        S.card_key(2, 2),
+    }
+    S.reset()
+    C.forget()
+    again = make(drive)
+    stale = again.read_index()
+    assert [(row.no, row.rev, row.hidden, row.n_after) for row in stale.rows] == [
+        (1, 1, False, 0),
+        (2, 1, False, 0),
+        (3, 1, False, 0),
+    ]
+    start = len(drive.calls)
+    tally = C.run_round(again)
+    assert (tally.cards, tally.skipped, tally.error) == (0, 0, None)
+    healed = again.read_index(fresh=False)
+    assert [(row.no, row.rev, row.hidden, row.n_after) for row in healed.rows] == [
+        (1, 2, False, 1),
+        (2, 2, True, 0),
+        (3, 1, False, 0),
+    ]
+    assert since(drive, start, "DELETE") == []
+    assert set(since(drive, start, "PUT")) == {S.INDEX_KEY}, "셈만도 요약 줄 고침만 쓴다"
+    assert json.loads(drive.objects[S.INDEX_KEY])["rows"][1]["hidden_at"] is not None
+    assert again.read_card(1).n_after == 1 and again.read_card(2).hidden
+
+
+def test_the_index_sweep_has_its_own_budget_and_carries_over(drive: MemoryDrive) -> None:
+    store = make(drive)
+    for n in range(5):
+        store.create_card(draft(title=f"카드 {n}"), who=A)
+    late = replace(store.read_card(5), rev=2, title="요약 밖 고침")
+    drive.objects[S.card_key(5, 2)] = S.card_bytes(late)
+    start = len(drive.calls)
+    C.run_round(store, budget=2)
+    swept = [key for key in since(drive, start, "HEAD") if key.endswith("r000002.json")]
+    assert swept == [S.card_key(1, 2), S.card_key(2, 2)]
+    row = store.read_index(fresh=False).row(5)
+    assert row is not None and row.rev == 1
+    C.run_round(store, budget=2)
+    row = store.read_index(fresh=False).row(5)
+    assert row is not None and row.rev == 1
+    C.run_round(store, budget=2)
+    row = store.read_index(fresh=False).row(5)
+    assert row is not None and row.rev == 2 and row.title == "요약 밖 고침"
+
+
+def test_a_round_gives_way_between_cards_and_resumes_there(drive: MemoryDrive) -> None:
+    store = make(drive)
+    for _ in range(3):
+        hidden_card(store)
+    drive.tick(days=40)
+    asked: list[int] = []
+
+    def stop() -> bool:
+        asked.append(1)
+        return True
+
+    tally = C.run_round(store, should_stop=stop)
+    assert (tally.cards, tally.error, len(asked)) == (1, None, 1), "첫 줄은 가고 그 뒤에 멈춘다"
+    start = len(drive.calls)
+    assert C.run_round(store).cards == 3
+    judged = [key for key in since(drive, start, "HEAD") if key.endswith("r000003.json")]
+    assert judged[0] == S.card_key(2, 3), "멈춘 카드부터 잇는다"
+
+
 # --- 지움 · 예산 -------------------------------------------------------------------------------
 def test_delete_mode_purges_only_under_that_number(drive: MemoryDrive) -> None:
     store = make(drive)
