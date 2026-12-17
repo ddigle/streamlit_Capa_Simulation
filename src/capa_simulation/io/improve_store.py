@@ -1281,7 +1281,7 @@ class ImproveStore:
         self._create_lock = threading.Lock()
         self._cats_lock = threading.RLock()
         self._probe_lock = threading.Lock()
-        self._card_locks: dict[int, threading.Lock] = {}
+        self._card_locks: dict[int, threading.RLock] = {}
         self._book: _Book | None = None
         self._snapshot: Index | None = None
         self._probe: ProbeResult | None = None
@@ -1308,9 +1308,10 @@ class ImproveStore:
 
     @contextmanager
     def card_lock(self, no: int) -> Iterator[None]:
-        """카드 하나의 잠금(쓰기 · 정리 · 되살림이 함께 쓴다)."""
+        """카드 하나의 잠금(쓰기 · 정리 · 되살림이 함께 쓴다 — 정리가 쥔 채 지우기를 부르므로
+        다시 들어갈 수 있다)."""
         with self._lock:
-            lock = self._card_locks.setdefault(no, threading.Lock())
+            lock = self._card_locks.setdefault(no, threading.RLock())
         with lock:
             yield
 
@@ -2046,6 +2047,35 @@ class ImproveStore:
             return self._next(old, who, **changes)
 
         return self._change(no, who, build)
+
+    # --- 정리 몫(io/improve_cleanup 이 카드 잠금 안에서 부른다) -------------------------------
+    def head(self, key: str) -> S3Head | None:
+        """머리 하나 — 정리가 판의 놓인 시각과 저장소 시각을 본다(실패는 이 저장의 예외)."""
+        self._check_paused()
+        return self._head(key)
+
+    def drop_removed(self, no: int, pids: Sequence[int], *, base_rev: int) -> int:
+        """뺀 사진 칸들의 두 벌을 지우고 `removed` 에서 걷은 새 판을 쓴다(쓴 사람 = 시스템). 본 판이
+        최신이 아니거나 뒤 판이 서 있으면 `Conflict`. 지운 키 수."""
+        self._check_paused()
+        with self.card_lock(no):
+            self._prepare()
+            card = self._latest(no, fresh=True)
+            if card.rev != base_rev:
+                raise Conflict()
+            gone = sorted({item.pid for item in card.removed} & set(pids))
+            if not gone:
+                return 0
+            if self._head(card_key(no, card.rev + 1)) is not None:
+                self._heal(no)
+                raise Conflict()
+            keys = [photo_key(no, pid, size) for pid in gone for size in _SIZES]
+            for key in keys:
+                self._delete(key)
+            self._forget(no)
+            rest = tuple(item for item in card.removed if item.pid not in gone)
+            self._write(card, self._next(card, SYSTEM_WRITER, removed=rest))
+            return len(keys)
 
     def purge_plan(self, no: int) -> PurgePlan:
         """영구 지우기 미리 보기 — 실행과 같은 키 함수. 숨기지 않은 카드면 `not_hidden`."""
