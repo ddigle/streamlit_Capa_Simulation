@@ -619,7 +619,7 @@ def test_purge_previews_then_needs_the_seen_revision(world: Server) -> None:
     assert preview.status == 200, preview.text
     shown = data(preview)
     assert (shown["no"], shown["rev"], shown["photos"]) == (1, 2, 0)
-    assert shown["objects"] >= 2 and shown["line"].startswith("카드 1 ")
+    assert shown["objects"] >= 2 and shown["line"].startswith("카드 1을 영구히 지웁니다 — ")
     assert refused(world.call("DELETE", "/improve/cards/1", MANAGER)) == (422, "bad_query")
     assert refused(world.call("DELETE", "/improve/cards/1", VIEWER)) == (403, "grade")
     assert refused(world.call("DELETE", "/improve/cards/1?rev=1", MANAGER)) == (409, "conflict")
@@ -627,7 +627,7 @@ def test_purge_previews_then_needs_the_seen_revision(world: Server) -> None:
     assert gone.status == 200, gone.text
     body = data(gone)
     assert (body["no"], body["objects"]) == (1, shown["objects"])
-    assert [notice["full"] for notice in body["notices"]] == ["카드 1 를 영구히 지웠습니다"]
+    assert [notice["full"] for notice in body["notices"]] == ["카드 1을 영구히 지웠습니다"]
     assert refused(world.call("GET", "/improve/cards/1", MANAGER)) == (404, "gone")
 
 

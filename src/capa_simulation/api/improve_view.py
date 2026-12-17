@@ -31,6 +31,7 @@ from starlette.routing import Route
 from capa_simulation.api import improve_gate, write_gate
 from capa_simulation.io import improve_jpeg, improve_store
 from capa_simulation.services import improve_around, improve_range
+from capa_simulation.services.korean_particle import with_object_particle
 
 Work = Callable[[], tuple[int, dict[str, Any]]]
 
@@ -51,11 +52,13 @@ CATEGORIES_TEXT: Final = "분류 목록을 저장했습니다"
 
 
 def purged_text(no: int) -> str:
-    return f"카드 {no} 를 영구히 지웠습니다"
+    card = with_object_particle(f"카드 {no}")
+    return f"{card} 영구히 지웠습니다"
 
 
 def purge_line(no: int, objects: int, photos: int) -> str:
-    return f"카드 {no} 를 영구히 지웁니다 — 객체 {objects}개 · 사진 {photos}장"
+    card = with_object_particle(f"카드 {no}")
+    return f"{card} 영구히 지웁니다 — 객체 {objects}개 · 사진 {photos}장"
 
 
 # --- JSON ----------------------------------------------------------------------------------
