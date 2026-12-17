@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -145,7 +146,8 @@ def test_the_summary_is_the_first_run_summary_with_its_fingerprint_block(host: A
 def test_the_teaser_is_gone_and_the_films_ride_the_island_data(host: Any) -> None:
     """지금 입장 화면은 40초 티저를 걷고 Introduce 를 바탕 영상으로 바꿨다 — 티저 창구는
     없는 길(`not_found`)이고 요약에 티저 칸이 없으며, 섬 data 의 영상 목록(`videos`)은 지금
-    `intro_overlay._data()` 와 같고 그 파일은 새 서버가 `/app/static/…` 으로 내준다."""
+    `intro_overlay._data()` 와 같고 그 파일은 새 서버가 `/app/static/…` 으로 내준다(주소 끝 내용
+    지문은 보지 않고, 범위 요청도 그대로)."""
     response = http(host, "GET", "/api/v1/intro/teaser")
     assert response.status == 404 and json.loads(response.body)["error"] == "not_found"
     data = json.loads(http(host, "GET", "/api/v1/intro/summary").body)["data"]
@@ -154,5 +156,9 @@ def test_the_teaser_is_gone_and_the_films_ride_the_island_data(host: Any) -> Non
     assert shell["data"]["videos"] == intro_overlay._data()["videos"] != []
     first = shell["data"]["videos"][0]
     for key in ("video", "poster"):
+        # 주소 끝의 내용 지문(`?v=`)은 서버가 보지 않는다 — 파일 그대로 내준다.
+        assert re.fullmatch(r"app/static/intro/[\w-]+\.(mp4|jpg)\?v=[0-9a-f]{8}", first[key])
         served = http(host, "GET", "/" + first[key])
         assert served.status == 200, first[key]
+    ranged = http(host, "GET", "/" + first["video"], headers={"Range": "bytes=0-15"})
+    assert ranged.status == 206 and len(ranged.body) == 16

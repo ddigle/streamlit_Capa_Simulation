@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import math
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -19,20 +21,48 @@ from capa_simulation.design import tokens
 from capa_simulation.settings import APP_LABEL, APP_NAME, APP_SUBTITLE
 
 ASSETS = intro_overlay._ASSETS
+# 시험 자리에 두는 영상 파일의 바이트(`_demo_videos`).
+_DEMO_MP4 = b"\x00\x00\x00\x18ftypmp42"
+
+
+def _url(path: Path) -> str:
+    """정적 서빙 주소 — 파일이 있으면 내용 지문(sha256 앞 8자)이 붙는다."""
+    url = f"app/static/intro/{path.name}"
+    if not path.is_file():
+        return url
+    return f"{url}?v={hashlib.sha256(path.read_bytes()).hexdigest()[:8]}"
+
+
+def _demo_url(name: str) -> str:
+    """시험 자리에 둔 영상 한 판의 주소."""
+    return f"app/static/intro/{name}.mp4?v={hashlib.sha256(_DEMO_MP4).hexdigest()[:8]}"
+
+
 # 커버 바탕 영상 목록 — 파일이 다 있을 때 입장 화면이 처음 뜰 때의 값에 싣는 것
-# (`intro_overlay.intro_videos`).
-_VIDEO_NAMES = ("capa-launch", "capa-fable-dusk", "capa-fable-night", "capa-pixel")
+# (`intro_overlay.intro_videos`). 첫 장면 그림은 저장소 그림 그대로다.
+_VIDEO_NAMES = (
+    "capa-launch",
+    "capa-fable-dusk",
+    "capa-fable-night",
+    "capa-pixel",
+    "capa-chip",
+    "capa-contour",
+    "capa-dots",
+    "capa-topo",
+)
 _VIDEO_LIST = [
     {
-        "video": f"app/static/intro/{name}.mp4",
-        "poster": f"app/static/intro/{name}-poster.jpg",
+        "video": _demo_url(name),
+        "poster": _url(intro_overlay.INTRO_VIDEO_DIR / f"{name}-poster.jpg"),
         "until": until,
         "look": look,
+        "start": start,
     }
-    for name, until, look in zip(
+    for name, until, look, start in zip(
         _VIDEO_NAMES,
-        (34.0, 13.1, 13.0, 26.4),
-        ("felt", "dusk", "night", "pixel"),
+        (34.0, 13.1, 13.0, 26.4, 0.0, 0.0, 0.0, 0.0),
+        ("felt", "dusk", "night", "pixel", "chip", "contour", "dots", "topo"),
+        (0.0, 8 / 30, 8 / 30, 0.0, 0.0, 0.0, 0.0, 0.0),
         strict=True,
     )
 ]
@@ -1298,9 +1328,12 @@ def test_the_summary_back_arrow_returns_to_the_entry_cover() -> None:
 def _demo_videos(tmp_path: Any, monkeypatch: pytest.MonkeyPatch, names: Any = None) -> None:
     """시험 자리에 소개 영상 파일을 둔다 — `names` 가 없으면 목록 전부."""
     for name in intro_overlay.INTRO_VIDEO_NAMES if names is None else names:
-        (tmp_path / f"{name}.mp4").write_bytes(b"\x00\x00\x00\x18ftypmp42")
+        (tmp_path / f"{name}.mp4").write_bytes(_DEMO_MP4)
     monkeypatch.setattr(st, "session_state", {})
     monkeypatch.setattr(intro_overlay, "intro_video_path", lambda name: tmp_path / f"{name}.mp4")
+    monkeypatch.setattr(
+        intro_overlay, "intro_still_path", lambda name: tmp_path / f"{name}-still.jpg"
+    )
 
 
 def test_the_cover_carries_the_backdrop_videos_from_its_first_payload(
@@ -1309,7 +1342,8 @@ def test_the_cover_carries_the_backdrop_videos_from_its_first_payload(
     """바탕 영상 목록은 입장 화면이 처음 뜰 때의 값(`videos`)에 실린다(2026-12-03 사용자 요청 —
     카드가 아니라 커버 바탕에) — 로딩 내내 바탕에 서야 해서 요약 칸을 기다리지 않는다. 한 편은 정적
     서빙 주소(영상 · 첫 장면 그림)와 바탕에서 그 편이 끝난 것으로 보는 초(`until` — 엔드 카드
-    앞)이고, 차례는 `INTRO_VIDEOS` 그대로, 파일이 없는 이름은 빠진다. 하나도 없으면 빈 목록이다 —
+    앞, 0 이면 끝까지)이고, 차례는 `INTRO_VIDEOS` 그대로, 파일이 없는 이름은 빠진다. 하나도
+    없으면 빈 목록이다 —
     바탕은 웨이퍼 맵이고 단추 줄과 Introduce 가 서지 않을 뿐 앱은 그대로다. 받기 trigger · rerun 은
     없다."""
     from capa_simulation.components import intro_summary
@@ -1393,11 +1427,11 @@ console.log(JSON.stringify({
 def test_the_cover_picks_a_random_video_but_not_the_one_seen_last() -> None:
     """처음 거는 편은 목록에서 무작위이되, 둘 이상이면 이 브라우저가 바로 전에 띄운 편
     (`localStorage` `capa-intro-last-clip`)은 뺀다(2026-12-02 사용자 결정 — 권장안 「직전 제외
-    무작위」). 바탕이 다음 편으로 넘어갈 때는 지금 편(`current`)을 뺀다. 한 편뿐이면 그것을,
+    무작위」). 받지 못한 편을 건너뛸 때는 그 편(`current`)을 뺀다. 한 편뿐이면 그것을,
     저장소를 못 쓰면 그냥 무작위로 고른다. 바탕에 거는 순간 그 편을 「봤다」 로 적는다."""
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
     assert 'const LAST_CLIP_KEY = "capa-intro-last-clip";' in js
-    pick = _between(js, "function pickClip(list, current) {", "// 바탕에 건 편을")
+    pick = _between(js, "function pickClip(list, current) {", "// 「다음 영상」 · 로딩 중")
     out = run_js_json(_PICK_RUNNER.replace("PICK", pick), what="소개 영상 고르기 시험")
     assert out["seen"] == ["a", "c"]
     assert out["single"] == "a"
@@ -1407,12 +1441,41 @@ def test_the_cover_picks_a_random_video_but_not_the_one_seen_last() -> None:
     assert out["empty"] is None
     assert out["asked"] == ["capa-intro-last-clip"]
     load = _between(js, "function loadFilm(next) {", "function playFilm() {")
-    assert load.index("backdrop.src = cover ? film.cover : film.video;") < load.index(
-        "rememberClip();"
-    )
+    assert load.index("backdrop.src = cut.src;") < load.index("rememberClip();")
     remember = _between(js, "function rememberClip() {", "function clipReady() {")
     assert "window.localStorage.setItem(LAST_CLIP_KEY, film.video);" in remember
     assert "pickClip(" not in remember and "setItem" not in pick
+
+
+_FOLLOW_RUNNER = """
+FOLLOW
+const list = [{ video: "a" }, { video: "b" }, { video: "c" }];
+let at = "b";
+const tour = [];
+for (let i = 0; i < 4; i += 1) { at = followingClip(list, at).video; tour.push(at); }
+console.log(JSON.stringify({
+  tour, lost: followingClip(list, "zz").video, single: followingClip([{ video: "a" }], "a").video,
+  empty: followingClip([], "a"),
+}));
+"""
+
+
+def test_next_video_goes_down_the_list_in_order() -> None:
+    """「다음 영상」(과 로딩 중 한 편이 끝나 넘어갈 때)은 무작위가 아니라 목록(`INTRO_VIDEOS`)
+    차례로 지금 편의 다음 편이고 끝에서는 처음으로 돈다 — 처음 거는 편만 무작위다(2026-12-16 사용자
+    요청). 지금 편이 목록에 없으면 첫 편, 한 편뿐이면 그 편이다."""
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    follow = _between(js, "function followingClip(list, current) {", "// 바탕에 건 편을")
+    out = run_js_json(
+        _FOLLOW_RUNNER.replace("FOLLOW", follow),
+        what="다음 영상 차례 시험",
+    )
+    assert out == {"tour": ["c", "a", "b", "c"], "lost": "a", "single": "a", "empty": None}
+    nxt = _between(js, "function nextFilm() {", "function setLook(look) {")
+    assert "const next = followingClip(films, film.video);" in nxt
+    assert "pickClip(" not in nxt and "Math.random" not in follow
+    assert "nextFilm();" in _between(js, "function filmReachedEnd() {", "function repeatFilm() {")
+    assert 'filmNext.addEventListener("click", () => nextFilm());' in js
 
 
 def test_introduce_opens_the_video_inside_the_overlay_and_closes_back_to_the_cover() -> None:
@@ -1493,6 +1556,7 @@ const canEnter = () => state.enter;
 const nextFilm = () => log.push("next");
 const playFilm = () => log.push("play");
 let films = [];
+let film = null;
 END
 REPEAT
 const run = (setup) => {
@@ -1511,6 +1575,10 @@ console.log(JSON.stringify({
   teaser: run(() => Object.assign(state, { enter: true, films: 2, mode: "teaser" })),
   broken: run(() => Object.assign(state, { mode: "intro", clip: false })),
   noSeek: run(() => Object.assign(state, { clip: true, seekFails: true })),
+  lit: run(() => {
+    Object.assign(state, { enter: true, films: 2, seekFails: false });
+    film = { video: "v1", start: 0.25 };
+  }),
 }));
 """
 
@@ -1526,7 +1594,7 @@ def test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on() -> N
     timeupdate · ended 는 받지 않는다 — 멈출 때 오는 timeupdate 가 떠나는 바탕을 다시 돌리거나 꼴을
     바꾸는 중 나가는 편을 되감던 것(독립 검토)."""
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
-    end = _between(js, "  function filmReachedEnd() {", "  // 지금 편을 처음으로 되감는다")
+    end = _between(js, "  function filmReachedEnd() {", "  // 지금 편을 처음(처음 도는 초")
     repeat = _between(js, "  function repeatFilm() {", "  // 바탕에서는 엔드 카드")
     out = run_js_json(
         _FILM_END_RUNNER.replace("END", end).replace("REPEAT", repeat),
@@ -1538,6 +1606,8 @@ def test_after_loading_the_backdrop_repeats_the_film_instead_of_moving_on() -> N
     assert out["teaser"] == ["seek:0"]
     assert out["broken"] == []
     assert out["noSeek"] == ["play"]
+    # 처음 도는 초가 있는 편(검은 화면에서 밝아지며 여는 지평선 둘)은 그 초로 되감는다.
+    assert out["lit"] == ["seek:0.25", "play"]
     assert "const canEnter = () => (ready || fallback) && introDone;" in js
     timeupdate = _between(js, 'backdrop.addEventListener("timeupdate", () => {', "});")
     ended = _between(js, 'backdrop.addEventListener("ended", () => {', "});")
@@ -1609,7 +1679,7 @@ def test_the_cover_backdrop_plays_the_films_behind_the_entry_and_moves_on() -> N
     finished = _between(js, "function introFinished() {", "/* ----")
     assert finished.index("introDone = true;") < finished.index("showFilmBar();")
     nxt = _between(js, "function nextFilm() {", "// 점(지금 몇째 편)")
-    assert "const next = pickClip(films, film.video);" in nxt
+    assert "const next = followingClip(films, film.video);" in nxt
     assert "loadFilm(next);" in nxt
     assert "backdrop.muted = !audible;" in nxt
     assert "film.until && backdrop.currentTime >= film.until) filmReachedEnd();" in js
@@ -1661,9 +1731,9 @@ def test_each_film_brings_its_own_cover_look() -> None:
       누름을 받지 않는다. 다른 때(틀 · Summary · 떠나는 중 · 동작 줄이기 · 같은 꼴)는 바로 바꾼다.
     """
     looks = [look for _, _, look in intro_overlay.INTRO_VIDEOS]
-    assert looks == ["felt", "dusk", "night", "pixel"]
+    assert looks == ["felt", "dusk", "night", "pixel", "chip", "contour", "dots", "topo"]
     js = (ASSETS / "intro.js").read_text(encoding="utf-8")
-    assert 'const FILM_LOOKS = ["felt", "dusk", "night", "pixel"];' in js
+    assert f"const FILM_LOOKS = {json.dumps(looks)};" in js
     assert 'look: FILM_LOOKS.includes(item.look) ? item.look : "",' in js
 
     html = (ASSETS / "intro.html").read_text(encoding="utf-8")
@@ -1676,14 +1746,17 @@ def test_each_film_brings_its_own_cover_look() -> None:
         css.index("/* ---------------------------------------------------------------- 편마다") :
     ]
     wide = wide[: wide.index("@keyframes caret")]
-    assert wide.count("@media (min-width: 761px)") == 2
+    assert wide.count("@media (min-width: 761px)") == 4
     selectors = [
         line.strip()
         for line in wide.splitlines()
         if line.strip().startswith(".") and line.rstrip().endswith(("{", ","))
     ]
     assert selectors
-    assert all(sel.startswith('.stage.film-on[data-look="') for sel in selectors), selectors
+    assert all(
+        sel.startswith(('.stage.film-on[data-look="', '.stage.film-on:is([data-look="'))
+        for sel in selectors
+    ), selectors
     for look in looks:
         assert f'[data-look="{look}"]' in wide
     # 머리 줄은 입장 화면에서만 펠트를 따른다(Summary 머리 줄은 기본). Summary 로 옮겨 간 Home 은
@@ -1693,7 +1766,7 @@ def test_each_film_brings_its_own_cover_look() -> None:
     assert "--bar" not in css
     # 영상 단추 줄 — 저녁 바다와 밤 능선은 심볼과 같은 줄(`.entry` 위 여백과 같은 값)이다.
     assert "padding: clamp(18px, 3vw, 36px) var(--side)" in css
-    for look in ("dusk", "night"):
+    for look in ("dusk", "night", "topo"):
         film = _between(wide, f'.stage.film-on[data-look="{look}"] .film {{', "}")
         assert "top: clamp(18px, 3vw, 36px);" in film and "bottom: auto;" in film
 
@@ -1701,7 +1774,7 @@ def test_each_film_brings_its_own_cover_look() -> None:
     assert "stage.dataset.look = look;" in set_look
     assert 'sceneHandle.post({ type: "film", on: clipReady(), look: look || "",' in set_look
     assert 'tone: film ? film.look : "" });' in set_look
-    assert "setLook(lookFor(film, cover));" in _between(
+    assert "setLook(lookFor(film, coverFits(film)));" in _between(
         js, "function loadFilm(next) {", "function playFilm()"
     )
     nxt = _between(js, "function nextFilm() {", "function setLook(look) {")
@@ -1735,14 +1808,17 @@ def test_each_film_brings_its_own_cover_look() -> None:
     handler = _between(js, '} else if (m.type === "film") {', '} else if (m.type === "clear") {')
     assert 'if (typeof m.look === "string") filmLook = m.look;' in handler
     veil = _between(js, "function drawFilmVeil() {", "function narrowVeil() {")
-    assert veil.index("if (W <= 760) narrowVeil();") < veil.index('filmLook === "felt"')
+    # 좁은 화면은 꼴보다 먼저 — 위쪽 안개에 글자가 서는 지형 편만 덮지 않는다.
+    narrow = veil.index('if (filmTone !== "topo") narrowVeil();')
+    assert veil.index("if (W <= 760) {") < narrow < veil.index("OPEN_LOOKS.includes(filmLook)")
     for look, fn in (("dusk", "duskVeil"), ("night", "nightVeil")):
         assert f'filmLook === "{look}") {fn}();' in veil
     # 펠트 · 픽셀은 커버 판 위에서만 걸리고, 판이 글자 자리를 비워 두고 둘레를 그려 그늘을 얹지
     # 않는다.
-    assert 'else if (filmLook === "felt" || filmLook === "pixel") {' in veil
+    assert "else if (OPEN_LOOKS.includes(filmLook)) {" in veil
+    assert 'const OPEN_LOOKS = ["felt", "pixel", "chip", "dots", "topo"];' in js
     assert "else sideVeil();" in veil
-    assert "const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0 };" in js
+    assert "const LOOK_DIM = { felt: 0, dusk: 0.24, night: 0.1, pixel: 0, chip: 0," in js
     # 저녁 바다 그늘은 화면 위끝에서 시작해 아래끝에서 끝난다 — 불투명한 띠를 그리지 않는다.
     dusk = _between(js, "function duskVeil() {", "function nightVeil() {")
     assert "g.createLinearGradient(0, 0, 0, reach)" in dusk
@@ -1754,26 +1830,73 @@ def test_each_film_brings_its_own_cover_look() -> None:
 _COVER_RUNNER = """
 const WIDE_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 12/5)";
 const LOOK_QUERY = "(min-width: 761px)";
+const LABEL_QUERY = "(min-aspect-ratio: 7/5)";
+const FIT_QUERY = "(min-width: 1024px) and (min-height: 576px) and (min-aspect-ratio: 5/4)";
+const SPAN_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4)";
 const COVER_LOOKS = ["felt", "pixel"];
-const media = { [WIDE_QUERY]: { matches: true }, [LOOK_QUERY]: { matches: true } };
+const WIDE_LOOKS = ["chip", "contour", "dots"];
+const LABEL_LOOKS = ["chip"];
+const FIT_LOOKS = ["felt"];
+const queries = [WIDE_QUERY, LOOK_QUERY, LABEL_QUERY, FIT_QUERY, SPAN_QUERY];
+const media = Object.fromEntries(queries.map((q) => [q, { matches: true }]));
 const asked = [];
+let reduce = false;
 const window = { matchMedia: (query) => { asked.push(query); return media[query]; } };
 FITS
 const felt = { video: "a.mp4", cover: "a-cover.mp4", look: "felt" };
 const pixel = { video: "p.mp4", cover: null, look: "pixel" };
 const dusk = { video: "b.mp4", cover: null, look: "dusk" };
+const chip = { video: "c.mp4", cover: null, look: "chip", plain: "c-plain.mp4" };
+const dots = { video: "d.mp4", cover: null, look: "dots", plain: "d-plain.mp4" };
+const topo = { video: "t.mp4", cover: null, look: "topo" };
 const looks = () => [felt, pixel, dusk].map((f) => lookFor(f, coverFits(f)));
+const fresh = () => [chip, dots, topo].map((f) => [lookFor(f, coverFits(f)), cutFor(f).src]);
 const out = {};
 out.wide = [coverFits(felt), coverFits(pixel), coverFits(dusk), ...looks()];
+const pixelCut = { video: "p.mp4", cover: "p-cover.mp4", look: "pixel" };
+media[FIT_QUERY].matches = false;
+const feltSmall = coverFits(felt);
+out.small = [feltSmall, lookFor(felt, feltSmall), cutFor(felt).src, coverFits(pixelCut)];
+media[FIT_QUERY].matches = true;
 media[WIDE_QUERY].matches = false;
+const feltFlat = coverFits(felt);
+out.flat = [feltFlat, lookFor(felt, feltFlat), cutFor(felt).src, coverFits(pixelCut)];
+media[FIT_QUERY].matches = false;
+const feltLow = coverFits(felt);
+out.flatLow = [feltLow, lookFor(felt, feltLow), cutFor(felt).src, coverFits(pixelCut)];
+media[FIT_QUERY].matches = true;
+media[WIDE_QUERY].matches = true;
+out.freshWide = fresh();
+media[LABEL_QUERY].matches = false;
+out.freshShort = fresh();
+media[WIDE_QUERY].matches = false;
+media[FIT_QUERY].matches = false;
+media[SPAN_QUERY].matches = false;
 out.tall = [coverFits(felt), ...looks()];
+out.freshTall = fresh();
 media[LOOK_QUERY].matches = false;
 out.narrow = looks();
+out.freshNarrow = fresh();
+coverBroken.add("d-plain.mp4");
+out.plainBroken = cutFor(dots).src;
 media[WIDE_QUERY].matches = true;
 media[LOOK_QUERY].matches = true;
+media[SPAN_QUERY].matches = true;
+media[FIT_QUERY].matches = true;
+out.cuts = [cutFor(felt).src];
 coverBroken.add("a-cover.mp4");
+out.cuts.push(cutFor(felt).src);
 out.broken = [coverFits(felt), lookFor(felt, coverFits(felt))];
 out.none = [coverFits(null), lookFor(null, false)];
+const posters = { poster: "s-poster.jpg", coverPoster: "s-cover-poster.jpg" };
+const still = { video: "s.mp4", cover: "s-cover.mp4", look: "felt", ...posters };
+const stills = { ...still, still: "s-still.jpg", coverStill: "s-cover-still.jpg" };
+const pick = () => [cutFor(still).poster, cutFor(stills).poster];
+out.posters = [pick()];
+reduce = true;
+out.posters.push(pick());
+media[SPAN_QUERY].matches = false;
+out.posters.push(pick());
 out.asked = asked;
 console.log(JSON.stringify(out));
 """
@@ -1796,8 +1919,13 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
       끼운다.
     - 글자 묶음과 단추 줄은 영상 좌표로 박는다 — 덮어 맞춘 영상의 그린 폭(`--fw`) · 한 영상
       픽셀(`--u`) · 왼쪽 위(`--fx` · `--fy`)를 CSS 가 셈하고, 가로로 잘릴 때 남기는 쪽(`--ax`)이
-      영상의 `object-position` 과 같다(펠트는 오른쪽 — 미리보기 칸이 오른쪽, 픽셀은 왼쪽 — 빈자리가
-      왼쪽).
+      영상의 `object-position` 과 같다(픽셀은 왼쪽 — 빈자리가 왼쪽).
+    - 펠트는 덮지 않고 통째로 보이게 가운데 맞춘다(`contain` — `--fw` 가 min, 2026-12-16 사용자 요청
+      「일정하게」) — 편집기가 영상 가장자리까지 차 있어 덮으면 창 비율 따라 머리 줄 · 타임라인이나
+      왼쪽이 잘렸다. 남는 띠는 영상 가장자리 색을 늘여 잇고, 타이틀이 날아드는 영상 속 앱 이름 자리
+      (`feltMarkRect`)도 같은 셈이다. 그 꼴은 판이 폭 1024px 아래로 줄지 않고 5:4 부터인 창
+      (`FIT_QUERY` — 아주 납작한 창 포함)에서 서고, 그보다 작은 넓은 창은 커버 글자 · 단추가
+      미리보기 칸을 넘어 커버 판에 기본 배치다.
     """
     assert intro_overlay.INTRO_COVER_CUTS == {
         "capa-launch": "capa-launch-cover",
@@ -1805,10 +1933,12 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
     }
     assert set(intro_overlay.INTRO_COVER_CUTS) <= set(intro_overlay.INTRO_VIDEO_NAMES)
     _demo_videos(tmp_path, monkeypatch, names=(*_VIDEO_NAMES, "capa-launch-cover"))
-    entries = {e["video"].rsplit("/", 1)[1]: e for e in intro_overlay.intro_videos()}
-    assert entries["capa-launch.mp4"]["cover"] == "app/static/intro/capa-launch-cover.mp4"
+    entries = {
+        e["video"].rsplit("/", 1)[1].split("?", 1)[0]: e for e in intro_overlay.intro_videos()
+    }
+    assert entries["capa-launch.mp4"]["cover"] == _demo_url("capa-launch-cover")
     assert entries["capa-launch.mp4"]["cover_poster"] == (
-        "app/static/intro/capa-launch-cover-poster.jpg"
+        _url(intro_overlay.INTRO_VIDEO_DIR / "capa-launch-cover-poster.jpg")
     )
     assert "cover" not in entries["capa-pixel.mp4"]
     assert "cover" not in entries["capa-fable-dusk.mp4"]
@@ -1827,22 +1957,56 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
     # 넓은 창: 펠트는 커버 판 위에 꼴, 커버 판 파일이 없는 픽셀은 꼴 없음(원래 판에 기본 배치),
     # 지평선은 꼴.
     assert out["wide"] == [True, False, False, "felt", "", "dusk"]
-    # 세로로 긴 · 아주 납작한 창: 커버 판 없이 원래 판 — 펠트 · 픽셀은 꼴 없음, 지평선은 꼴.
+    # 펠트 커버 판은 통째로 맞춘다 — 판이 1024px 아래로 줄어드는 작은 넓은 창(`FIT_QUERY` 밖)은 커버
+    # 판을 꼴 없이(원래 판 미리보기의 큰 글자가 커버 타이틀과 겹치지 않게), 잘리지 않으니 아주
+    # 납작한 창(`WIDE_QUERY` 밖 · `FIT_QUERY` 안)에서는 꼴까지. 덮어 맞추는 픽셀은 `WIDE_QUERY`
+    # 만 본다.
+    assert out["small"] == [True, "", "a-cover.mp4", True]
+    assert out["flat"] == [True, "felt", "a-cover.mp4", False]
+    # 낮고 아주 납작한 창(`FIT_QUERY` · `WIDE_QUERY` 밖, `SPAN_QUERY` 안)도 커버 판을 꼴 없이 —
+    # 원래 판 미리보기의 큰 글자가 커버 타이틀과 겹치지 않게.
+    assert out["flatLow"] == [True, "", "a-cover.mp4", False]
+    # 세로로 긴 창: 커버 판 없이 원래 판 — 펠트 · 픽셀은 꼴 없음, 지평선은 꼴.
     assert out["tall"] == [False, "", "", "dusk"]
     # 좁은 창: 꼴과 상관없이 한 배치.
     assert out["narrow"] == ["", "", ""]
     assert out["broken"] == [False, ""]
+    assert out["cuts"] == ["a-cover.mp4", "a.mp4"]
+    # 영상 좌표에 박은 새 꼴은 넓은 창의 비율 안에서만 선다. 타이틀을 영상이 그리는 편이 꼴 없이
+    # 서면 글자 없는 판을 깐다(커버 글자 타이틀과 겹치지 않게) — 그 판을 받지 못하면 원래 판이다.
+    assert out["freshWide"] == [["chip", "c.mp4"], ["dots", "d.mp4"], ["topo", "t.mp4"]]
+    # 칩은 이름표가 들어오지 않는 좁은 비율(7:5 아래)에서 꼴은 두고 글자 없는 판을 깐다.
+    assert out["freshShort"] == [["chip", "c-plain.mp4"], ["dots", "d.mp4"], ["topo", "t.mp4"]]
+    assert out["freshTall"] == [["", "c-plain.mp4"], ["", "d-plain.mp4"], ["topo", "t.mp4"]]
+    assert out["freshNarrow"] == [["", "c-plain.mp4"], ["", "d-plain.mp4"], ["", "t.mp4"]]
+    assert out["plainBroken"] == "d.mp4"
     assert out["none"] == [False, ""]
+    # 동작 줄이기에서는 그 판의 정지 그림이 있으면 첫 장면 그림 대신 건다(커버 판 · 원래 판 따로).
+    assert out["posters"] == [
+        ["s-cover-poster.jpg", "s-cover-poster.jpg"],
+        ["s-cover-poster.jpg", "s-cover-still.jpg"],
+        ["s-poster.jpg", "s-still.jpg"],
+    ]
     assert sorted(set(out["asked"])) == sorted(
         {
             "(min-width: 761px)",
             "(min-width: 761px) and (min-aspect-ratio: 5/4) and (max-aspect-ratio: 12/5)",
+            "(min-aspect-ratio: 7/5)",
+            "(min-width: 1024px) and (min-height: 576px) and (min-aspect-ratio: 5/4)",
+            "(min-width: 761px) and (min-aspect-ratio: 5/4)",
         }
     )
+    assert (
+        'const FIT_QUERY = "(min-width: 1024px) and (min-height: 576px) and '
+        '(min-aspect-ratio: 5/4)";' in js
+    )
+    assert 'const FIT_LOOKS = ["felt"];' in js
+    assert "watch(fitWide, true);" in js and "watch(fitWide, false);" in js
+    assert 'const SPAN_QUERY = "(min-width: 761px) and (min-aspect-ratio: 5/4)";' in js
+    assert "watch(spanWide, true);" in js and "watch(spanWide, false);" in js
     load = _between(js, "function loadFilm(next) {", "function playFilm()")
-    assert "const cover = coverFits(film);" in load
-    assert "setLook(lookFor(film, cover));" in load
-    assert "backdrop.src = cover ? film.cover : film.video;" in load
+    assert "setLook(lookFor(film, coverFits(film)));" in load
+    assert "const cut = cutFor(film);" in load and "backdrop.src = cut.src;" in load
     swap = _between(js, "function swapCut() {", "function playFilm()")
     assert 'if (!clipReady() || mode !== "intro") return;' in swap
     assert "const at = cutRestore ? cutRestore.at : backdrop.currentTime || 0;" in swap
@@ -1858,8 +2022,8 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
     resume = _between(js, "function resumeFilm() {", "// 시작(begin)에는")
     assert resume.index("swapCut();") < resume.index("playFilm();")
     failed = _between(js, 'backdrop.addEventListener("error", () => {', "const broken = film")
-    assert 'backdrop.getAttribute("src") === film.cover' in failed
-    assert "coverBroken.add(film.cover);" in failed and "swapCut();" in failed
+    assert "if (film && src && (src === film.cover || src === film.plain)) {" in failed
+    assert "coverBroken.add(src);" in failed and "swapCut();" in failed
     pause = _between(js, "function pauseTeaser() {", "// 커버 → 전체 화면 틀.")
     assert 'if (film && deckVideo.getAttribute("src") === film.video) {' in pause
     opener = _between(js, "async function openTeaser(", "async function closeTeaser(")
@@ -1870,18 +2034,55 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
         css.index("/* ---------------------------------------------------------------- 편마다") :
     ]
     assert re.search(
-        r'\.stage\.film-on\[data-look="felt"\],\s*\.stage\.film-on\[data-look="pixel"\] \{\s*'
+        r'\.stage\.film-on\[data-look="felt"\],\s*\.stage\.film-on\[data-look="pixel"\],\s*'
+        r'\.stage\.film-on\[data-look="chip"\],\s*\.stage\.film-on\[data-look="contour"\],\s*'
+        r'\.stage\.film-on\[data-look="dots"\],\s*\.stage\.film-on\[data-look="topo"\] \{\s*'
         r"--fw: max\(100vw, calc\(100vh \* 16 / 9\)\);\s*--u: calc\(var\(--fw\) / 1920\);\s*"
         r"--fx: calc\(\(100vw - var\(--fw\)\) \* var\(--ax\)\);\s*"
         r"--fy: calc\(\(100vh - var\(--fw\) \* 9 / 16\) / 2\);",
         wide_css,
     )
     assert "object-position: calc(var(--ax) * 100%) 50%;" in wide_css
-    for look, ax, slot, bar in (
-        ("felt", 1, (672, 140, 1080, 684), (114, 1800)),
-        ("pixel", 0, (96, 300, 684, 620), (126, 1824)),
+    assert (
+        '\n  .stage.film-on[data-look="pixel"] {\n    --ax: 0;\n  }' in wide_css
+        and '\n  .stage.film-on[data-look="felt"] {\n    --ax: 0.5;\n'
+        "    --fw: min(100vw, calc(100vh * 16 / 9));\n  }"
+        in wide_css
+    )
+    # 펠트의 `--fw: min` 은 같은 특이도의 공통 `max` 규칙보다 뒤에 와야 이긴다 — 앞에 서면 글자 ·
+    # 단추 자리가 덮어 맞춘 셈으로 돌아가 통째로 맞춘 영상과 어긋난다.
+    assert wide_css.index("--fw: max(100vw, calc(100vh * 16 / 9));") < wide_css.index(
+        "--fw: min(100vw, calc(100vh * 16 / 9));"
+    )
+    felt_fit = wide_css[wide_css.index('\n  .stage.film-on[data-look="felt"] .backdrop {') :]
+    side = felt_fit.split("}", 1)[0]
+    assert "object-fit: contain;" in side
+    assert "left / 50% 100% no-repeat," in side and "right / 50% 100% no-repeat;" in side
+    tall = felt_fit[felt_fit.index("@media (max-aspect-ratio: 16/9) {") :].split("}", 1)[0]
+    assert '.stage.film-on[data-look="felt"] .backdrop {' in tall
+    assert "top / 100% 50% no-repeat," in tall and "bottom / 100% 50% no-repeat;" in tall
+    load_w = wide_css[wide_css.index('\n  .stage.film-on[data-look="felt"] .load {') :]
+    assert (
+        "max-width: max(calc(640 * var(--u)), min(440px, calc(1080 * var(--u))));"
+        in load_w.split("}", 1)[0]
+    )
+    # 여덟 편 점 줄이 단추 줄을 왼쪽으로 늘려 영상 머리 줄 캐릭터 위에 얹혀 — 펠트는 점을 걷는다.
+    felt_dots = _between(wide_css, '\n  .stage.film-on[data-look="felt"] .film-dots {', "}")
+    assert "display: none;" in felt_dots
+    # 편집기가 1400px 아래로 그려지면 영상 단추 줄이 머리 줄 캐릭터를 덮어 그림만 남긴다.
+    small_bar = css[
+        css.index(
+            "@media (min-width: 761px) and (max-width: 1399px), "
+            "(min-width: 761px) and (max-height: 787px) {"
+        ) :
+    ]
+    assert '.stage.film-on[data-look="felt"] .film-btn .txt {\n    display: none;' in small_bar
+    mark = _between(js, "function feltMarkRect() {", "async function handOffTitle() {")
+    assert "const fw = Math.min(w, (h * 16) / 9);" in mark and "const fx = (w - fw) / 2;" in mark
+    for look, slot, bar in (
+        ("felt", (672, 140, 1080, 684), (114, 1800)),
+        ("pixel", (96, 300, 684, 620), (126, 1824)),
     ):
-        assert f'\n  .stage.film-on[data-look="{look}"] {{\n    --ax: {ax};\n  }}' in wide_css, look
         main = wide_css[
             wide_css.index(f'\n  .stage.film-on[data-look="{look}"] .main {{\n    left:') :
         ]
@@ -1896,6 +2097,122 @@ def test_wide_screens_lay_the_cover_cut_and_anchor_the_cover_in_its_empty_area(
         top, right = bar
         assert f"top: max(8px, calc(var(--fy) + {top} * var(--u) - 17px));" in film, look
         assert f"right: max(8px, calc(100vw - var(--fx) - {right} * var(--u)));" in film, look
+
+
+def test_the_four_looping_films_place_or_draw_the_title() -> None:
+    """새 편 넷(2026-12-15 사용자 요청 「칩, 윤곽, 망점, Topographic 이렇게 4개 진행해보자」 —
+    타이틀 배너와 영상 속 문구가 겹치지 않게, 윤곽 · 망점은 영상 속 글자를 타이틀과 합치고, 지형은
+    바탕으로 깔고 타이틀을 그 위에).
+
+    - 넷 다 초가 0 이다 — 끝이 처음으로 이어져 엔드 카드가 없고, 들어갈 수 있게 된 뒤(또는 한
+      편뿐이면)에는 되감지 않고 브라우저가 이어 돌린다.
+    - 칩 · 지형은 HTML 타이틀이 먹색으로 영상 속 빈 면(왼쪽 · 안개)에 선다. 윤곽 · 망점은 타이틀을
+      영상이 그려 HTML 타이틀을 자리 없이 감춘다 — 지우지 않는다(대화 상자의 이름이다). 떠날 때
+      날아갈 글자가 없어 넘겨주기를 건너뛰고 머리 줄 라벨은 Summary 가 조립될 때 떠오른다.
+    - 윤곽은 단추가 서는 아래쪽과 머리 줄에만 그늘을 얹고, 나머지 셋은 얹지 않는다.
+    """
+    loops = {name: look for name, until, look in intro_overlay.INTRO_VIDEOS if not until}
+    assert loops == {
+        "capa-chip": "chip",
+        "capa-contour": "contour",
+        "capa-dots": "dots",
+        "capa-topo": "topo",
+    }
+    assert intro_overlay.INTRO_PLAIN_CUTS == {
+        "capa-chip": "capa-chip-plain",
+        "capa-contour": "capa-contour-plain",
+        "capa-dots": "capa-dots-plain",
+    }
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    assert 'const WIDE_LOOKS = ["chip", "contour", "dots"];' in js
+    assert 'const FILM_TITLE_LOOKS = ["contour", "dots"];' in js
+    assert 'const LABEL_QUERY = "(min-aspect-ratio: 7/5)";' in js
+    assert 'const LABEL_LOOKS = ["chip"];' in js
+    assert "deckVideo.loop = !film.until;" in js
+    update = _between(js, 'backdrop.addEventListener("timeupdate", () => {', "});")
+    assert "backdrop.loop = !!film && !film.until && (canEnter() || films.length < 2);" in update
+    hand = _between(js, "async function handOffTitle() {", "// Home 이 심볼")
+    assert "brandLate = !!filmMark || inFilm;" in hand
+    # 윤곽 · 망점은 커버 머리 심볼이 내내 보인다 — Summary 조립 때 라벨만 늦게 띄우고 심볼은 다시
+    # 띄우지 않는다(다시 띄우면 지연 동안 투명도 0 에 붙잡혀 꺼졌다 켜진다). 펠트만 심볼도 늦다.
+    assert "logoLate = !!filmMark;" in hand and "logoLate = !!filmMark || inFilm" not in hand
+    late = _between(js, "if (brandLate) {", "anim(asof,")
+    assert (
+        'const late = logoLate ? [$(".head > .brand"), $(".head > .logo")] : [$(".head > .brand")];'
+    ) in late
+    assert "late.forEach((el) =>" in late and late.count('".head > .logo"') == 1
+    # 펠트는 커버 심볼을 CSS 로 감춰 두어 Summary 가 되는 순간 드러난다 — 떠오를 때까지 투명하게
+    # 쥐었다가 떠오르기가 시작되면 걷는다(쥐지 않으면 잠깐 보였다 꺼졌다 떠오른다).
+    entry = _between(js, "async function summaryFromEntry() {", "if (brandLate) {")
+    assert entry.index('stage.classList.add("summary");') < entry.index(
+        'const logoHold = logoLate ? $(".head > .logo").animate([{ opacity: 0 }, { opacity: 0 }]'
+    )
+    assert late.index("late.forEach((el) =>") < late.index("if (logoHold) logoHold.cancel();")
+    assert hand.index("if (inFilm) return;") < hand.index("title.getBoundingClientRect()")
+    veil = _between(js, "function drawFilmVeil() {", "function narrowVeil() {")
+    assert 'filmLook === "contour") contourVeil();' in veil
+
+    # 꼴이 서지 않는 창에서는 글자 자리를 그 편의 바탕색으로 덮고(밝은 영상이 잿빛이 되지 않게)
+    # 글자색도 그 위에 맞춘다 — 어두운 윤곽만 장면 바탕색이다.
+    tones = _between(js, "const VEIL_TONE = {", "};")
+    assert [key for key in loops.values() if f"{key}: [" in tones] == ["chip", "dots", "topo"]
+    side = _between(js, "function narrowVeil() {", "function topVeil(")
+    assert "rgba(surface," not in side and side.count("const tone = veilTone();") == 2
+
+    css = (ASSETS / "intro.css").read_text(encoding="utf-8")
+    ink = _between(
+        css,
+        '\n.stage.film-on:is([data-film="chip"], [data-film="topo"]) .main {',
+        "}",
+    )
+    assert "--text: #14202b;" in ink and "text-shadow: none;" in ink
+    cream = _between(css, '\n.stage.film-on[data-film="dots"] .main {', "}")
+    assert "--text: #fff3dc;" in cream
+    low = _between(css, "@media (min-width: 761px) and (max-height: 600px) {", "\n}\n")
+    assert ".film-dots {" in low and "display: none;" in low
+    assert '[data-look="chip"] .film-btn .txt {' in low
+    # 단계 이름(글자 크기 고정)이 말줄임으로 잘리지 않게 펠트처럼 바닥 440px 까지 편다 — 칩은 오른쪽
+    # 그림에 닿는 좁은 창에서 긴 이름 칸만 넓힌다.
+    centre = _between(
+        css,
+        '.stage.film-on:is([data-look="topo"], [data-look="contour"], [data-look="dots"]) .load {',
+        "}",
+    )
+    assert "width: max(calc(600 * var(--u)), min(440px, calc(1080 * var(--u))));" in centre
+    chip_load = _between(css, '.stage.film-on[data-look="chip"] .load {', "}")
+    assert "max-width: max(calc(600 * var(--u)), min(440px, calc(1080 * var(--u))));" in chip_load
+    chip_steps = _between(css, '.stage.film-on[data-look="chip"] .steps {', "}")
+    assert "grid-template-columns: repeat(6, minmax(max-content, 1fr));" in chip_steps
+    hidden = _between(
+        css,
+        '.stage.film-on:is([data-look="contour"], [data-look="dots"]) .title {',
+        "}",
+    )
+    assert "clip-path: inset(50%);" in hidden and "display: none" not in hidden
+    html = (ASSETS / "intro.html").read_text(encoding="utf-8")
+    assert 'aria-labelledby="capa-intro-title"' in html + js
+    for look, slot in (
+        ("chip", (None, 250, 684, 580)),
+        ("topo", (440, 150, 1040, 500)),
+        ("contour", (None, 752, None, None)),
+        ("dots", (None, 704, None, None)),
+    ):
+        rules = css.split(f'\n  .stage.film-on[data-look="{look}"] .main {{\n')[1:]
+        main = next(r for r in (rule.split("}", 1)[0] for rule in rules) if "top: calc(" in r)
+        for prop, base, value in zip(
+            ("left", "top", "width", "height"),
+            ("var(--fx) + ", "var(--fy) + ", "", ""),
+            slot,
+            strict=True,
+        ):
+            if value is not None:
+                assert f"{prop}: calc({base}{value} * var(--u));" in main, (look, prop)
+    # 칩은 좁은 창에서 왼쪽 빈 면을 영상 좌표 100 까지 잘라 오른쪽 그림을 더 보이고, 타이틀도 그만큼
+    # 따라간다 — 영상의 자리와 글자의 자리가 같은 `--fx` 를 쓴다.
+    crop = "--fx: calc(-1 * clamp(0px, calc(1600 * var(--u) - 100vw), calc(100 * var(--u))));"
+    assert crop in css
+    assert "object-position: var(--fx) 50%;" in css
+    assert "left: calc(96 * var(--u) + 0.4 * var(--fx));" in css
 
 
 def test_the_cover_review_fixes_hold() -> None:
@@ -1926,7 +2243,8 @@ def test_the_cover_review_fixes_hold() -> None:
     assert "revealAnimations.get(part).finished" in back
     assert 'tone: film ? film.look : ""' in js
     assert 'if (typeof m.tone === "string") filmTone = m.tone;' in js
-    assert '(filmTone === "felt" ? 0.97 : 0.94)' in js
+    assert "(DEEP_TONES.includes(filmTone) ? 0.97 : 0.94)" in js
+    assert 'const DEEP_TONES = ["felt", "chip", "contour", "dots", "topo"];' in js
     hand = _between(js, "async function handOffTitle() {", "// Home 이 심볼")
     assert 'const filmMark = stage.dataset.look === "felt" ? feltMarkRect() : null;' in hand
     assert "const to = filmMark || brand.getBoundingClientRect();" in hand
@@ -1965,12 +2283,15 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
     """소개 영상은 저장소 `static/intro/` 의 MP4 와 첫 장면 그림 쌍이다 — 외부 요청 없이 사내
     오프라인에서 서고, Streamlit 정적 서빙(`app/static/…`, 문서 기준 상대 경로)으로 받는다. 웹용으로
     다시 묶어 `moov` 가 `mdat` 앞에 있어야(+faststart) 다 받기 전에 재생이 시작된다. 배포 ZIP 에
-    실리므로 한 편 · 전체 크기 상한을 둔다(커버 판 둘을 더해 2026-12-06 에 16MB → 22MB). 바탕에서
-    끝으로 보는 초(`until`)는 그 편 길이 안이고, 커버 판도 그 초보다 길다(바탕은 커버 판을 그 초까지
-    돌린다)."""
+    실리므로 한 편 · 전체 크기 상한을 둔다(커버 판 둘을 더해 2026-12-06 에 16MB → 22MB, 새 편 넷과
+    글자 없는 판 셋을 더해 2026-12-15 에 → 40MB). 정지 그림(`<판>-still.jpg`)은 첫 장면이 어두운
+    픽셀의 두 판에만 있다. 바탕에서 끝으로 보는 초(`until`)는 그 편 길이
+    안이고, 커버 판도 그 초보다 길다(바탕은 커버 판을 그 초까지 돌린다). 초가 0 인 편은 끝까지 돌고
+    이어 돈다 — 글자 없는 판은 원래 판과 길이가 같아야 자리를 주고받는다."""
     root = ASSETS.parents[3]
     total = 0
-    for cut in intro_overlay.INTRO_COVER_CUTS.values():
+    cuts = (*intro_overlay.INTRO_COVER_CUTS.values(), *intro_overlay.INTRO_PLAIN_CUTS.values())
+    for cut in cuts:
         data = intro_overlay.intro_video_path(cut).read_bytes()
         assert data[4:8] == b"ftyp", cut
         assert 0 <= data.index(b"moov") < data.index(b"mdat"), f"{cut} 가 +faststart 가 아닙니다."
@@ -1984,31 +2305,131 @@ def test_the_intro_videos_are_bundled_web_mp4s_served_from_static() -> None:
         poster = intro_overlay.intro_poster_path(name)
         assert video == root / "static" / "intro" / f"{name}.mp4"
         entry = intro_overlay.intro_video_entry(name)
-        assert entry["video"] == "app/" + video.relative_to(root).as_posix()
-        assert entry["poster"] == "app/" + poster.relative_to(root).as_posix()
+        assert entry["video"].split("?")[0] == "app/" + video.relative_to(root).as_posix()
+        assert entry["poster"].split("?")[0] == "app/" + poster.relative_to(root).as_posix()
+        assert (entry["video"], entry["poster"]) == (_url(video), _url(poster)), name
         data = video.read_bytes()
         assert data[4:8] == b"ftyp", name
         assert 0 <= data.index(b"moov") < data.index(b"mdat"), f"{name} 가 +faststart 가 아닙니다."
         assert len(data) < 8 * 1024 * 1024, name
-        assert 5 < entry["until"] < _mp4_seconds(data) - 1, name
+        assert entry["start"] == intro_overlay.INTRO_START_AT.get(name, 0.0), name
+        assert 0 <= entry["start"] < 1, name
+        if entry["until"]:
+            assert 5 < entry["until"] < _mp4_seconds(data) - 1, name
+        else:
+            assert 10 < _mp4_seconds(data) < 30, name
+        plain = intro_overlay.INTRO_PLAIN_CUTS.get(name)
+        if plain:
+            plain_data = intro_overlay.intro_video_path(plain).read_bytes()
+            assert abs(_mp4_seconds(plain_data) - _mp4_seconds(data)) < 0.05, plain
+            assert entry["plain"] == _url(intro_overlay.intro_video_path(plain))
+            assert entry["plain_poster"] == _url(intro_overlay.intro_poster_path(plain))
+        else:
+            assert "plain" not in entry, name
         assert poster.read_bytes()[:3] == b"\xff\xd8\xff", name
         cover_cut = intro_overlay.INTRO_COVER_CUTS.get(name)
         if cover_cut:
             cut_data = intro_overlay.intro_video_path(cover_cut).read_bytes()
             assert entry["until"] < _mp4_seconds(cut_data), cover_cut
-            assert entry["cover"] == f"app/static/intro/{cover_cut}.mp4"
-            assert entry["cover_poster"] == f"app/static/intro/{cover_cut}-poster.jpg"
+            assert entry["cover"] == _url(intro_overlay.intro_video_path(cover_cut))
+            assert entry["cover_poster"] == _url(intro_overlay.intro_poster_path(cover_cut))
         else:
             assert "cover" not in entry, name
         total += len(data)
-    assert total < 22 * 1024 * 1024
+    assert total < 40 * 1024 * 1024
+    stills = ("capa-pixel", "capa-pixel-cover")
+    for name in stills:
+        assert intro_overlay.intro_still_path(name).read_bytes()[:3] == b"\xff\xd8\xff", name
+    pixel = intro_overlay.intro_video_entry("capa-pixel")
+    assert pixel["still"] == _url(intro_overlay.intro_still_path("capa-pixel"))
+    assert pixel["cover_still"] == _url(intro_overlay.intro_still_path("capa-pixel-cover"))
+    for name in intro_overlay.INTRO_VIDEO_NAMES:
+        if name != "capa-pixel":
+            entry = intro_overlay.intro_video_entry(name)
+            assert "still" not in entry and "cover_still" not in entry, name
     assert sorted(p.name for p in intro_overlay.INTRO_VIDEO_DIR.iterdir()) == sorted(
-        f"{name}{tail}"
-        for name in (*intro_overlay.INTRO_VIDEO_NAMES, *intro_overlay.INTRO_COVER_CUTS.values())
-        for tail in (".mp4", "-poster.jpg")
+        [
+            *(
+                f"{name}{tail}"
+                for name in (*intro_overlay.INTRO_VIDEO_NAMES, *cuts)
+                for tail in (".mp4", "-poster.jpg")
+            ),
+            *(f"{name}-still.jpg" for name in stills),
+        ]
     )
     assert not (ASSETS / "capa-teaser.html").exists()
     assert not hasattr(intro_overlay, "INTRODUCE_TEASER_PATH")
+
+
+def test_intro_urls_carry_a_content_fingerprint(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """정적 서빙 주소 끝에 내용 지문(`?v=` — sha256 앞 8자)이 붙는다 — 두 서버 모두 정적 파일에
+    캐시 기한 없이 ETag 만 주어, 이름은 같고 내용만 바뀐 영상 · 그림을 전에 본 브라우저가 묻지 않고
+    옛 캐시에서 꺼냈다(배포 검토에서 드러남 — 새 서식에 옛 인코딩이 섞였다). 내용이 바뀌면 지문도
+    바뀌고, 같은 파일은 한 번만 센다. 파일이 없으면 지문 없이 낸다."""
+    _demo_videos(tmp_path, monkeypatch, names=("capa-pixel",))
+    intro_overlay._content_digest.cache_clear()
+    first = intro_overlay.intro_video_entry("capa-pixel")["video"]
+    assert first == _demo_url("capa-pixel")
+    assert re.fullmatch(r"app/static/intro/capa-pixel\.mp4\?v=[0-9a-f]{8}", first)
+    misses = intro_overlay._content_digest.cache_info().misses
+    assert intro_overlay.intro_video_entry("capa-pixel")["video"] == first
+    assert intro_overlay._content_digest.cache_info().misses == misses
+    (tmp_path / "capa-pixel.mp4").write_bytes(_DEMO_MP4 + b"\x00")
+    changed = intro_overlay.intro_video_entry("capa-pixel")["video"]
+    assert changed != first and changed == _url(tmp_path / "capa-pixel.mp4")
+    assert intro_overlay.intro_static_url(tmp_path / "none.jpg") == "app/static/intro/none.jpg"
+
+
+def test_films_start_on_their_poster_and_reduced_motion_waits_on_a_still(
+    tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """첫 장면 그림은 바탕이 처음 도는 장면이다(2026-12-16 사용자 지적 「처음 시작할때 화면 중앙에
+    잠깐 S.PKG CAPA 글자가 나타났다가 사라지는데」 — 그림이 엔드 카드였다). 검은 화면에서 밝아지며
+    여는 지평선 둘은 다 밝아진 8번째 장이 그림이고, 바탕은 영상 정보가 오면 그 초(`start`)로 옮겨
+    돈다 — 그림 뒤에 검게 꺼졌다 밝아지지 않는다. 처음으로 되감을 때 · 판을 갈아 끼울 때도 그
+    초보다 앞으로 가지 않는다. 받기 전에 다른 편 · 판으로 바뀌면 옮기지 않는다.
+
+    동작 줄이기는 그림 한 장에서 기다린다 — 첫 장면이 어두운 판(픽셀 — 빈 웨이퍼부터 그린다)은
+    따로 둔 정지 그림(`<판>-still.jpg`)을 건다. 파일이 있는 판만 값에 싣는다."""
+    assert intro_overlay.INTRO_START_AT == {
+        "capa-fable-dusk": 8 / 30,
+        "capa-fable-night": 8 / 30,
+    }
+    assert set(intro_overlay.INTRO_START_AT) <= set(intro_overlay.INTRO_VIDEO_NAMES)
+    _demo_videos(tmp_path, monkeypatch, names=("capa-pixel", "capa-pixel-cover"))
+    (tmp_path / "capa-pixel-cover-still.jpg").write_bytes(b"\xff\xd8\xff")
+    entry = intro_overlay.intro_video_entry("capa-pixel")
+    assert entry["cover_still"] == _url(tmp_path / "capa-pixel-cover-still.jpg")
+    assert "still" not in entry and entry["start"] == 0.0
+    (tmp_path / "capa-pixel-still.jpg").write_bytes(b"\xff\xd8\xff")
+    assert intro_overlay.intro_video_entry("capa-pixel")["still"] == (
+        _url(tmp_path / "capa-pixel-still.jpg")
+    )
+
+    js = (ASSETS / "intro.js").read_text(encoding="utf-8")
+    films = _between(js, "let films = (Array.isArray(data.videos)", "const backdrop = ")
+    assert "start: Number(item.start) > 0 ? Number(item.start) : 0," in films
+    assert "still: item.still ? String(item.still) : null," in films
+    assert "coverStill: item.cover_still ? String(item.cover_still) : null," in films
+    load = _between(js, "function loadFilm(next) {", "function playFilm()")
+    assert "if (film.start) {" in load and "backdrop.currentTime = mine.start;" in load
+    # 옮기는 때는 영상 정보가 온 때(길이를 알아야 옮길 수 있고, 첫 장이 그려지기 전이다).
+    seek = _between(load, "if (film.start) {", "rememberClip();")
+    assert '"loadedmetadata",' in seek and "{ once: true }," in seek
+    assert "canplay" not in seek and "loadeddata" not in seek
+    assert (
+        'if (film !== mine || backdrop.getAttribute("src") !== cut.src '
+        "|| backdrop.currentTime >= mine.start) return;"
+    ) in load
+    assert "const at = Math.max(pending.at, film.start || 0);" in load
+    repeat = _between(js, "function repeatFilm() {", 'backdrop.addEventListener("timeupdate"')
+    assert "backdrop.currentTime = (film && film.start) || 0;" in repeat
+    cut = _between(js, "function cutFor(item) {", "// 지금 편을 다른 판")
+    assert "poster: (reduce && item.coverStill) || item.coverPoster" in cut
+    assert "poster: (reduce && item.still) || item.poster" in cut
+    assert "return { src: item.plain, poster: item.plainPoster };" in cut
 
 
 _DIALOGS_RUNNER = """
