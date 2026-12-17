@@ -27,6 +27,9 @@ Streamlit 을 들인다 — 떼어 내기는 지킴 밖 몫). 이 모듈 자체�
   쪽(p95)이 묽어지지 않게(탭 칸은 그대로 적는다).
 - **무거운 계산 문**(새 서버만 — `heavy_gate.diag_lines`): 메모리 줄 뒤 · 부하 줄 앞에 HOME 응답
   기억 셈과 문 셈(동시 · 줄 · 합류 · 끊겨 뺌 · 바쁨 · 기다림 상한) 두 줄 — 「복사」 에도 든다.
+- **개선 카드**(`improve_lines`): 문 줄 뒤에 저장 낱말 · 메모리 카드 수 · 탐침 결과 한 줄과 하루
+  정리 마지막 셈 한 줄. 메모리 값만 읽는다 — 펼칠 때마다 다시 짓는 펼침이라 탐침 · 정리를 여기서
+  돌리지 않는다(S3 0).
 - **입구 줄**(새 서버만): 시작 스크립트가 입구 칸(`CAPA_FRONTEND`)을 보고 남긴 결과 파일 `entry`
   칸 — 뜬 입구 · 칸 값 · 몇 번째 시도에 떴나 · 실패한 기동 단계. 바꾸는 날 런북이 이 줄로 새
   화면으로 떴는지 본다. 칸이 없으면(입구 칸 없이 띄움) 줄도 없다. 사실 줄 끝(메모리 줄 앞)에 둔다.
@@ -258,6 +261,27 @@ def gate_lines() -> list[str]:
     return lines
 
 
+def improve_lines() -> list[str]:
+    """개선 카드 값 줄 둘 — `**개선** · <저장 낱말>[ · 카드 n] · <탐침 결과|탐침 안잼>` 과
+    `**개선 정리** · <마지막 셈|안 돎>`. 메모리 값만(S3 0 — 저장소를 짓지도 않는다). 넘어지면 빈
+    목록(진단 줄 하나가 펼침을 막지 않는다)."""
+    from capa_simulation.deploy_check import PROBE_NOT_MEASURED
+    from capa_simulation.io import improve_cleanup, improve_store
+
+    try:
+        parts: list[str] = [improve_store.status_word()]
+        cards = improve_store.memory_card_count()
+        if cards is not None:
+            parts.append(f"카드 {cards}")
+        probe = improve_store.probe_result()
+        parts.append(f"탐침 {PROBE_NOT_MEASURED}" if probe is None else probe.line())
+        tally = improve_cleanup.last_tally()
+        cleanup = "안 돎" if tally is None else tally.line()
+    except Exception:  # noqa: BLE001 — 진단 값 줄 — 못 지으면 줄 없이 선다
+        return []
+    return [f"**개선** · {' · '.join(parts)}", f"**개선 정리** · {cleanup}"]
+
+
 def load_signal() -> Any:
     """`AD-26` 판정(`load_diagnostic.signal_of`) — 동시 세션 칸은 최근 탭 수."""
     from capa_simulation import load_metrics
@@ -349,6 +373,7 @@ def section(*, developer: bool) -> dict[str, Any]:
         *entry_lines(),
         *memory_lines(),
         *gate_lines(),
+        *improve_lines(),
         *load_lines(),
     ]
     token = token_part(developer=developer)

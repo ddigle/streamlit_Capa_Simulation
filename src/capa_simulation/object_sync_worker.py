@@ -14,6 +14,7 @@ C-DEP 운영 서버는 영속 볼륨이 없고 끌 때 올릴 기회도 없다. 
 | 판정 막힘 | 올리지 않고 300초마다 다시 판정. 재판정이 실패하면 더 늦은 쪽을 따른다 |
 | 쉬는 동안 | 시작 직후 · 10분마다 HEAD 를 본다 |
 | 정리 | 시작 10분 뒤 첫 번, 이후 24시간마다(남으면 1시간 뒤) |
+| 개선 카드 하루 정리(자리 ready · 끄개 on) | 시작 15분 뒤 첫 번, 이후 24시간마다(빈 때만) |
 | 감사 기록(켜진 서버만) | 비우기 10초마다 · 올리기 5분 또는 200줄 · 묶음 10분 뒤 · 이후 하루 |
 
 **언제 서나.** `capa_server.py` 가 `start_sso()` 뒤 `start_object_sync()` 를 부른다. 첫 접속을
@@ -29,6 +30,11 @@ C-DEP 운영 서버는 영속 볼륨이 없고 끌 때 올릴 기회도 없다. 
 
 **멈춤을 판정하는 쪽은 일꾼 밖이다**(`assess`). 첫 미반영 시각은 `sync_state` 메모리에 있고 살아
 있는지는 스레드 객체가 답한다. 일꾼이 만드는 값만 보면 멈춘 일꾼의 값도 함께 멈춘다.
+
+**개선 카드 하루 정리**(`io.improve_cleanup.run_scheduled`)도 이 고리의 맨 끝 갈래다. 자리가
+ready 이고 끄개가 on 일 때만 저장소를 부르고(아니면 S3 0), 회차는 개선 상수가 정한 셈만 · 예산
+안이다. 실패는 로그 한 줄과 개선 몫(Admin 「개선 정리」 줄)으로만 남고 DB 실패 수(`SY-02`)를
+건드리지 않는다. 새 스레드는 없다.
 
 **실패가 스레드를 죽이지 않는다.** 예상한 실패는 갈래로 적고 물러난다. 고리 바깥에서 `BaseException`
 까지 받아 기록하고 계속한다.
@@ -59,6 +65,7 @@ from capa_simulation.audit import recorder as audit_recorder
 from capa_simulation.audit.shipper import AuditTasks
 from capa_simulation.audit.shipper import build_tasks as build_audit_tasks
 from capa_simulation.audit.shipper import note_tasks_missing as note_audit_tasks_missing
+from capa_simulation.io import improve_cleanup, improve_store, s3_small
 from capa_simulation.io.object_storage import (
     SMALL_TIMEOUT_SECONDS,
     ObjectStorageClient,
@@ -124,6 +131,13 @@ HEAD_CHECK_WORST_SECONDS: Final = 3 * SMALL_TIMEOUT_SECONDS + 3.0
 QUIET_CALL_SECONDS: Final = HEAD_CHECK_WORST_SECONDS + CYCLE_SLACK_SECONDS
 # 정리의 첫 목록은 접두사 셋이다.
 PRUNE_LIST_SECONDS: Final = 3 * HEAD_CHECK_WORST_SECONDS + CYCLE_SLACK_SECONDS
+# 개선 정리 한 회차에 주는 시간 — 요약 한 번과, 판단 HEAD 예산마다 카드 판 읽기 · 지우기가 하나씩
+# 붙는 최악(요청마다 `s3_small` 마감).
+IMPROVE_ROUND_SECONDS: Final = (
+    improve_store.deadline_for(improve_store.INDEX_MAX_BYTES)
+    + 3 * improve_cleanup.ROUND_HEAD_BUDGET * s3_small.REQUEST_DEADLINE_SECONDS
+    + CYCLE_SLACK_SECONDS
+)
 
 PHASE_IDLE: Final = "idle"
 PHASE_WAITING: Final = "waiting"
@@ -276,6 +290,7 @@ class ObjectSyncWorker:
         self._blocked_until: float | None = None
         self._watch_at = started
         self._prune_at = started + PRUNE_FIRST_SECONDS
+        self._improve_at = started + improve_cleanup.FIRST_SECONDS
         generation = sync_state.read_generation(engine.paths.generation)
         self._status = WorkerStatus(
             alive=False,
@@ -386,6 +401,8 @@ class ObjectSyncWorker:
             self._run_audit(audit.run_compact, now)
         elif audit is not None and audit.mirror_due(now):
             self._run_audit(audit.run_mirror, now)
+        elif now >= self._improve_at:
+            self._run_improve(now)
         return self._pause(self._clock())
 
     def _run_audit(self, task: Callable[[float, Callable[[], bool]], None], now: float) -> None:
@@ -418,7 +435,7 @@ class ObjectSyncWorker:
 
     def _pause(self, now: float) -> float:
         """다음에 할 일까지의 초. 없어도 `WAKE_SECONDS` 안에는 깨어난다."""
-        moments = [self._watch_at, self._prune_at]
+        moments = [self._watch_at, self._prune_at, self._improve_at]
         due = self._next_upload_at(sync_state.mark_clock())
         if due is not None:
             moments.append(due)
@@ -597,6 +614,31 @@ class ObjectSyncWorker:
             last_prune_utc=self._wall_clock(),
             last_prune_deleted=outcome.deleted,
             prune_failure=None,
+        )
+
+    def _run_improve(self, now: float) -> None:
+        """개선 카드 하루 정리 한 회차 — 다음 회차를 먼저 하루 뒤로 옮긴다. 결과가 있으면(자리
+        ready · 끄개 on) 감사 한 줄을 시스템 행위자로 남긴다. 넘어져도 로그 한 줄뿐이다 — DB 동기화
+        상태 · 실패 수(`SY-02`)를 바꾸지 않는다."""
+        self._improve_at = now + improve_cleanup.EVERY_SECONDS
+        try:
+            with self._quiet_cycle(now, IMPROVE_ROUND_SECONDS):
+                tally = improve_cleanup.run_scheduled()
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 — 개선 몫 — 저장을 막지 않는다
+            _LOGGER.warning("개선 하루 정리 실패 — %s", type(exc).__name__)
+            return
+        if tally is None:
+            return
+        audit_recorder.record(
+            "sys_improve_cleanup",
+            out="success" if tally.error is None else "fail",
+            actor="system:object_sync",
+            det={
+                "cards": tally.cards,
+                "photos": tally.photos,
+                "objects": tally.objects,
+                "skipped": tally.skipped,
+            },
         )
 
     def _prune_step(self) -> bool:

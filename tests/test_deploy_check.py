@@ -40,6 +40,7 @@ from capa_simulation.deploy_check import (
     downtime_cell,
     entry_cell,
     extra_process_cell,
+    improve_cell,
     limit_cell,
     login_cell,
     migration_cell,
@@ -170,6 +171,35 @@ def test_the_audit_extra_and_notice_cells() -> None:
     assert notice_cell(False) == "공지 없음"
 
 
+def test_the_improve_cell_has_five_words_and_a_card_count_only_where_cards_are_written() -> None:
+    assert improve_cell("ready", 12) == "개선 ready, 카드 12"
+    assert improve_cell("ready", None) == "개선 ready, 카드 모름"
+    assert improve_cell("읽기만", 0) == "개선 읽기만, 카드 0"
+    assert improve_cell("off", None) == "개선 off"
+    assert improve_cell("unset", 3) == "개선 unset"
+    assert improve_cell("꺼짐", 3) == "개선 꺼짐"
+
+
+def test_the_improve_cell_reads_memory_values_without_calling_the_store(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """칸 재료는 끄개 · 자리 낱말과 이미 지은 저장소의 메모리 요약 수뿐이다 — 저장소를 짓거나
+    부르지 않는다(지은 한 벌이 없으면 `카드 모름`)."""
+    from capa_simulation.io import improve_store
+
+    def never() -> None:
+        raise AssertionError("배포 확인이 개선 저장소를 지었다")
+
+    monkeypatch.setattr(improve_store, "store", never)
+    monkeypatch.setattr(improve_store, "status_word", lambda: "ready")
+    monkeypatch.setattr(improve_store, "current", lambda: None)
+    assert deploy_check.collect_improve() == "개선 ready, 카드 모름"
+    monkeypatch.setattr(improve_store, "memory_card_count", lambda: 4)
+    assert deploy_check.collect_improve() == "개선 ready, 카드 4"
+    monkeypatch.setattr(improve_store, "status_word", lambda: "꺼짐")
+    assert deploy_check.collect_improve() == "개선 꺼짐"
+
+
 def test_the_login_cell_states_codes_retry_and_the_diag_gist() -> None:
     assert login_cell(LoginFacts("off")) == "자동로그인 꺼짐"
     assert login_cell(LoginFacts("none")) == "자동로그인 계정없음"
@@ -279,6 +309,13 @@ def test_the_guide_explains_every_cell_and_every_optional_tail() -> None:
         f"`{deploy_check.PROBE_NOT_MEASURED}`",
         f"`{deploy_check.PROBE_NO_ROUTE}`",
         f"`{deploy_check.UNKNOWN}`",
+        "`ready`",
+        "`읽기만`",
+        "`off`",
+        "`unset`",
+        "`꺼짐`",
+        "`카드 n`",
+        "`카드 모름`",
     )
     for tail in tails:
         assert tail in section, tail
@@ -294,7 +331,7 @@ def test_a_cell_that_falls_over_becomes_unknown(monkeypatch: pytest.MonkeyPatch)
         "streamlit", simulation_db="", sync_managed=False, probe_routed=False
     )
 
-    assert _cells(line)[-1] == "공지 모름"
+    assert _cells(line)[CELL_KEYS.index("공지")] == "공지 모름"
 
 
 # --------------------------------------------------------------------------- 줄 전체(지금 프로세스)
@@ -316,6 +353,7 @@ def test_the_line_has_every_cell_in_order_in_keyboard_letters_without_house_valu
     assert cells[4] == "받기 2.5초, 앱응답 45초"
     assert cells[8] == "부대공정 모름"  # DB 자리를 넘기지 않음
     assert cells[10] == "탐침 창구없음"
+    assert cells[-1] == "개선 off"  # 운영이 아닌 시험 서버 — 저장 자리가 없다
     assert KEYBOARD.fullmatch(line.replace(deploy_check.KEY, "")), line
     for value in SECRET_LOOKING:
         assert value not in line, value

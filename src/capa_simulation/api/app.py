@@ -436,6 +436,7 @@ def api_app() -> ASGIApp:
         stop_panel_view,  # 화면 오류 멈춤 판(참고 번호 · 판 글)
         table_csv,  # 읽기 표 도구 막대 CSV(지금 st.dataframe 내려받기와 같은 바이트)
     )
+    from capa_simulation.api import improve_views as improve_read_views
     from capa_simulation.api import reference_data as reference_data_view
     from capa_simulation.api import space_status as space_status_view
 
@@ -484,6 +485,7 @@ def api_app() -> ASGIApp:
         *equipment_scenario_tools.routes(),
         *equipment_scenario_archive.routes(),
         *equipment_scenario_compare.routes(),
+        *improve_read_views.ROUTES,
         # 읽기 표 도구 막대 CSV — 화면 값 창구를 같은 머리로 다시 불러 그 표의 원본 프레임을 잡는다.
         *table_csv.ROUTES,
         Route("/{rest:path}", not_found, methods=ALL_METHODS),
