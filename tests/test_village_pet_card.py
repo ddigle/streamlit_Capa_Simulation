@@ -8,7 +8,8 @@
 - **Space**: 앞에 쓸 것이 있으면 그것, 없을 때만 앞 칸의 동물 · 곁의 내 동물을 쓰다듬는다.
   보내는 쪽은 1초 쉰다. 멀리 있는 동물은 걸어가서 쓰다듬는다.
 - **셋째 화면**: 이웃이 남의 동물(`o` = 주인 열쇠) · 내 동물 · 제 동물을 쓰다듬으면 그 동물의
-  이름표와 하트가 뜬다. 처음 본 사람의 지난 동작 · 밥(`k: 1`) · 0.7초 안의 또 한 번은 없다.
+  이름표와 하트가 뜬다. 처음 본 사람의 지난 동작 · 0.7초 안의 또 한 번은 없고, 밥(`k: 1`)은
+  곧바로 하트가 뜨지 않는다(다 먹은 뒤 — `test_village_pet_feed.py`).
 - **막은 사람**: 그 사람이 한 것 · 그 사람 동물에 한 것은 이름 · 하트가 없고, 카드에는
   주인 카드만 선다. 쓰다듬을 수 없다.
 - **카드 글**: 새끼 · 어른 · 내 것 · 남의 것에서 다르다.
@@ -104,12 +105,11 @@ _SEEN = r"""
   // 아이가 내 동물을 · 제 동물을
   kidSays({ i: 2, o: S.sid }); out.mine = drawn(); now += 3000;
   kidSays({ i: 3 }); out.own = drawn();
-  // 0.7초 안의 또 한 번 · 밥은 없다
+  // 0.7초 안의 또 한 번은 없다
   now += 3000; kidSays({ i: 4, o: 'pup' }); now += 300; kidSays({ i: 5, o: S.sid });
   out.soon = drawn();
-  now += 3000; kidSays({ i: 6, k: 1 }); out.food = drawn();
   // 처음 본 사람의 지난 동작은 그리지 않는다
-  g.peer('late', g.presOf(g.save(), { ...at(22, 20), pa: { i: 9, o: 'pup' } }));
+  now += 3000; g.peer('late', g.presOf(g.save(), { ...at(22, 20), pa: { i: 9, o: 'pup' } }));
   out.first = drawn();
   // 막은 사람 — 그 사람 동물에 한 것도, 그 사람이 한 것도 없다
   Dm.block('pup', 'pup'); now += 1000;
@@ -119,6 +119,8 @@ _SEEN = r"""
   // 내가 막은 사람 동물을 쓰다듬으려 해도 아무 일 없다
   now += 2000; const was = sent(); P.petTouch('p-pup');
   out.touchBlocked = [sent() === was, drawn()];
+  // 밥은 쓰다듬기와 달리 곧바로 하트가 뜨지 않는다 — 다 먹은 뒤에 뜬다
+  now += 3000; kidSays({ i: 10, k: 1 }); out.food = drawn();
   return out;
 """
 
@@ -245,8 +247,8 @@ def test_my_pet_and_their_own_pet(seen: Any) -> None:
 
 
 def test_no_heart_too_soon_for_food_or_on_first_sight(seen: Any) -> None:
-    """한 사람의 동작은 0.7초에 하나, 밥(`k: 1`)은 이 갈래가 그리지 않고, 처음 본 사람의 지난
-    동작도 없다."""
+    """한 사람의 동작은 0.7초에 하나, 밥(`k: 1`)은 곧바로 하트가 뜨지 않고(다 먹은 뒤), 처음 본
+    사람의 지난 동작도 없다."""
     assert seen["soon"]["hearts"] == 1 and "보리" in seen["soon"]["names"]
     assert "콩이" not in seen["soon"]["names"]
     assert seen["food"]["hearts"] == 0
@@ -263,11 +265,11 @@ def test_a_blocked_owner_shows_no_name_or_heart(seen: Any) -> None:
 
 
 def test_card_words_differ_for_a_baby_and_a_grown_pet(card: Any) -> None:
-    """새끼면 「아기 …」, 내 동물엔 함께한 날과 꾸미기, 이웃 동물엔 주인 카드."""
+    """새끼면 「아기 …」, 내 동물엔 함께한 날과 밥 주기 · 꾸미기, 이웃 동물엔 주인 카드."""
     assert card["babyMine"] == {
         "head": "콩이 · 내 아기 강아지",
         "line": "함께한 지 2일째",
-        "acts": ["쓰다듬기", "꾸미기"],
+        "acts": ["쓰다듬기", "밥 주기", "꾸미기"],
     }
     assert card["grownMine"]["head"] == "콩이 · 내 강아지"
     assert card["babyCat"] == {

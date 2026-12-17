@@ -148,22 +148,24 @@ function cardActs(k) {
   if (dmOn()) acts.push(isBlocked(e) ? ['free', '풀기', () => unblock(e.name)] : ['block', '막기', () => block(e.by, e.name)]);
   return acts;
 }
+// 카드 단추 줄 — 누르면 카드를 닫고 그 일을 한다. 끈 까닭이 있으면 흐린 단추와 그 곁글(단추 바로 뒤 · 화면 읽기는 단추의 설명으로)
+function cardRow(acts, list) {
+  for (const [a, label, run, why] of list) {
+    const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b);
+    if (why) { const w = el('span', 'why', why); w.id = 'cardWhy'; b.disabled = true; b.setAttribute('aria-describedby', w.id); acts.append(w); }
+  }
+}
 function fillCard(k) {
   const c = CARD.el, e = cardPeer(k), name = k === 'me' ? myName() : nameOf(e);
   c.textContent = '';
   const head = el('p', 'pn', k === 'me' ? name + ' · 나' : name); head.append(el('span', 'at', sceneLabelOf(k === 'me' ? S.sceneKey : e.p.sc)));
-  const acts = el('div', 'acts');
-  for (const [a, label, run, why] of cardActs(k)) {
-    const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b);
-    if (why) { const w = el('span', 'why', why); w.id = 'cardWhy'; b.disabled = true; b.setAttribute('aria-describedby', w.id); acts.append(w); }
-  }
+  const acts = el('div', 'acts'); cardRow(acts, cardActs(k));
   c.append(head, acts); c.setAttribute('aria-label', name + ' 사람 카드');
 }
-// 동물 카드 — 글과 단추는 feats/pet.js petCard 가 짓는다(머리 · 함께한 날 · [표지, 글, 하는 일])
+// 동물 카드 — 글과 단추는 feats/pet.js petCard 가 짓는다(머리 · 함께한 날 · [표지, 글, 하는 일, 끈 까닭] — 오늘 밥을 먹었으면 흐린 「밥 주기」 와 곁글)
 function fillPet(d) {
   const c = CARD.el; c.textContent = '';
-  const acts = el('div', 'acts');
-  for (const [a, label, run] of d.acts) { const b = btn(label, '', () => { UI.cardClose(); cv.focus({ preventScroll: true }); run(); }); b.dataset.act = a; acts.append(b); }
+  const acts = el('div', 'acts'); cardRow(acts, d.acts);
   const head = el('p', 'pn', d.head); if (d.line) head.append(el('span', 'at', d.line)); // 함께한 날은 사람 카드의 장면 이름 자리
   c.append(head, acts); c.setAttribute('aria-label', d.head + ' 동물 카드');
 }
