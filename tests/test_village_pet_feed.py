@@ -4,9 +4,11 @@
 `test_village_pet_walk.py` 의 동물 판 심기) 밥을 주고 받고 프레임을 돌린다. 그린 밥그릇은
 그리기 목록에서 그릇 그림(`art/pets.js` 의 `dishBack` · `dishFront`)으로 읽는다.
 
-- **먹는 모습**: 밥을 주면 동물이 주인 반대쪽 옆을 보고(그 자리가 막혔으면 주인 쪽) 코앞에
+- **먹는 모습**: 밥을 주면 동물이 주인 반대쪽 옆을 보고(그 자리를 못 쓰면 다른 쪽) 코앞에
   그릇이 놓인다 — 그릇 안쪽은 동물 뒤(sy − 0.2), 앞면은 동물 앞(sy + 0.2). 2.5초 동안 먹는 장
   둘을 번갈아 밥이 가득 → 반 → 빔, 그 뒤 그릇이 사라지고 하트 · 이름. 새 타이머는 없다.
+  그릇은 주인 다리 · 신(발 점에서 양옆 6점)에 걸리지 않는다 — 주인 반대쪽이 막히고 주인 쪽이
+  주인 발치면 그릇 없이 곧바로 하트 · 이름이다.
 - **걸으면**: 주인이 걷기 시작하면 그 자리에서 끝나고 따라온다. 밥은 준 것으로 남는다.
 - **이웃 화면**: `pa` 의 `k: 1` 이면 그 사람의 동물이 같은 모습으로 먹는다. 처음 본 사람의
   지난 밥 · 막은 사람의 밥 · 남의 주인 열쇠가 붙은 밥(`k: 1` + `o`) · 모르는 동작은 없고,
@@ -129,7 +131,8 @@ _MINE = r"""
   if (wall) {
     plant({ k: 0, out: 1, hi: 1, a: [one({ g: 1 }), null] });
     g.stand(...wall); S.me.dir = 3; Dr.snapCamera(); run(240);
-    P.feedNow(); out.blocked = { me: meAt(), eat: watch('me', R.encPet(S.save.pet), 300, '콩이') };
+    P.feedNow(); out.blocked = { me: meAt(), eat: watch('me', R.encPet(S.save.pet), 300, '콩이'),
+      m: S.save.pet.a[0].m === today };
   }
   return out;
 """
@@ -332,13 +335,25 @@ def test_a_pet_on_the_right_eats_facing_right(mine: Any) -> None:
     assert first["bowls"][0]["foot"] == [first["foot"][0] + 15, first["foot"][1] + 1]
 
 
-def test_a_blocked_bowl_spot_turns_the_pet_to_its_owner(mine: Any) -> None:
-    """주인 반대쪽 그릇 자리가 막힌 칸이면 주인 쪽을 보고 그쪽에 그릇을 놓는다."""
+def test_a_bowl_never_stands_on_its_owners_legs(mine: Any) -> None:
+    """주인 반대쪽 그릇 자리가 막힌 칸이고 주인 쪽 그릇 자리는 주인 발치(쉬는 거리 21 의 동물
+    코앞 — 주인 발 점에서 6점)라 다리 · 신에 걸리면 그릇을 놓지 않고 곧바로 하트 · 이름이 뜬다.
+    밥은 준 것으로 남는다. 그릇이 선 장면(주인 반대쪽)의 그릇은 주인 발 점에서 그릇 반폭 9 +
+    다리 반폭 6 넘게 떨어진다."""
     assert mine["wall"] is True
-    first = mine["blocked"]["eat"]["first"]
-    assert first["foot"][0] < mine["blocked"]["me"][0]
-    assert first["shot"].startswith("eat3")
-    assert first["bowls"][0]["foot"][0] == first["foot"][0] + 15
+    blocked = mine["blocked"]
+    eat = blocked["eat"]
+    assert eat["first"]["foot"][0] < blocked["me"][0]
+    assert eat["first"]["all"] == 0 and eat["shots"] == [] and eat["foods"] == []
+    assert not eat["first"]["shot"].startswith("eat")
+    assert eat["heart"] == 0 and eat["name"] == 0
+    assert blocked["m"] is True
+    for got, me in (
+        (mine["eat"]["first"], mine["me"]),
+        (mine["right"]["eat"]["first"], mine["right"]["me"]),
+    ):
+        for bowl in got["bowls"]:
+            assert abs(bowl["foot"][0] - me[0]) >= 9 + 6
 
 
 def test_walking_off_ends_the_meal_and_the_pet_follows() -> None:
