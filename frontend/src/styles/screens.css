@@ -770,6 +770,15 @@ button.capa-popover-toggle[aria-expanded] > .capa-icon:last-child:not(:first-chi
 .capa-table tbody td.capa-bar-cell {
   text-overflow: clip;
 }
+/* 그림 칸(DataTable cellPicture — 개선 카드 목록 대표 미리보기) — 줄 높이 안에 4:3 으로 서고 칸 폭을 넘지 않는다. */
+.capa-table .capa-cell-picture {
+  display: block;
+  height: calc(var(--capa-table-row, 31px) - 4px);
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 2px;
+}
 /* 산출 결과 확보율 표 「미달 첫 달」 칸 글 링크(개편 views-08 — MonthTable) — 칸 글 꼴 그대로 링크색 · 밑줄, 키보드 초점 테. */
 .calc-mt-tail-link {
   padding: 0;
