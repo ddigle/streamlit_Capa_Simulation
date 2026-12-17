@@ -105,9 +105,11 @@ function list(L, shadows) {
 const KINDS = ['강아지', '고양이'];
 // 쓰다듬은 뒤 머리 위 하트 · 이름이 보이는 때(ms) · 보내는 쪽이 쉬는 때 · 받는 쪽이 한 사람의 동작을 하나만 보이는 때
 const HEART_MS = 1600, NAME_MS = 2600, TOUCH_GAP = 1000, SEEN_GAP = 700;
+// 하트가 떠오르는 높이(장면 점)
+const HEART_UP = 8;
 let touchT = -1e9;
-// 쓰다듬은 동물 → 그때 · 사람(peer) → 마지막으로 보인 동작의 때
-const shown = new Map(), heard = new Map();
+// 쓰다듬은 동물 → 그때 · 사람(peer) → 마지막으로 보인 동작의 때 · 쓰다듬은 동물 → 이름표를 벌린 만큼 { rise 올림, aside 옆(장면 점) }(petSpread)
+const shown = new Map(), heard = new Map(), lift = new Map();
 const ownerOf = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
 // 막은 사람의 동물 — 그림은 그대로고, 이름 · 하트가 없고 카드에는 주인 카드만 선다
 const shut = (k) => { const e = ownerOf(k); return !!e && isBlocked(e); };
@@ -165,18 +167,39 @@ function seenPa(e, v, was, first) {
   const now = performance.now(); if (now - (heard.get(e.peer) ?? -1e9) < SEEN_GAP) return;
   heard.set(e.peer, now); shown.set(k, now);
 }
-// 쓰다듬은 동물의 이름표와 그 위 하트 — 화면 점으로 사람 이름표 뒤에 그린다(draw.js drawLabels 가 그 이름표 함수 — 그린 상자를 낸다 — 를 넘긴다 · 이름표 벌리기에는
-// 안 든다). 이름표 아래 끝은 그림에 안 닿는 높이(petBox 의 up), 하트는 이름표 위에서 떠오르다 사라진다. 그릴 것이 없으면 캔버스를 건드리지 않는다
+// 이름표 가운데의 장면 점 — 이름표 아래 끝이 그림에 안 닿는 높이(petBox 의 up)
+const tagAt = (q) => { const [x, y] = footOf(q); return [x, y - petBox(q.look).up - (9 * V.dpr) / V.S]; };
+// 이름이 보이는 동물인가 — 지난 것은 지운다(벌린 만큼도)
+function alive(k, now) {
+  const q = PETS.get(k), t0 = shown.get(k); if (q && q.st && now - t0 <= NAME_MS) return q;
+  shown.delete(k); lift.delete(k); return null;
+}
+// 이름표 벌리기(draw.js spreadTags)가 사람 이름표를 다 놓은 뒤 부른다 — 보이는 동물 이름표마다 그 위로 하트가 다 떠오른 높이까지 더한 상자 하나로, 앞에 선(아래쪽)
+// 동물부터 사람 이름표처럼 자리를 잡는다(place — 잡은 가운데 [x, y], 캔버스 점). 상자는 하트가 사라진 뒤에도 같아 이름이 내려앉지 않는다. 벌린 만큼은 lift 에
+// 두고 처음 뜬 때는 곧바로 · 그 뒤로는 서서히 옮긴다(glide). box 는 이름표 상자(draw.js tagBox — 글꼴은 부르는 쪽이 맞춰 둠). 막은 사람의 것은 자리도 없다
+export function petSpread(box, place, glide) {
+  if (!shown.size) return;
+  const now = performance.now(), spr = heartSprite(), w = spr.width * V.S, up = 2 * V.dpr + (spr.height + HEART_UP) * V.S, list = [];
+  for (const k of [...shown.keys()]) {
+    const q = alive(k, now); if (!q || shut(k)) continue;
+    const b = box(calledOf(q), ...tagAt(q)); if (b) list.push([k, b]);
+  }
+  for (const [k, b] of list.sort((p, q) => q[1].y - p[1].y)) {
+    const all = { x: b.x, y: b.y - up / 2, w: Math.max(b.w, w), h: b.h + up }, [x, y] = place(all), m = lift.get(k) || {};
+    lift.set(k, { rise: glide(m.rise, y === all.y ? 0 : (b.rawY - y - up / 2) / V.S), aside: glide(m.aside, x === all.x ? 0 : (x - b.rawX) / V.S) });
+  }
+}
+// 쓰다듬은 동물의 이름표와 그 위 하트 — 화면 점으로 사람 이름표 뒤에 그린다(draw.js drawLabels 가 그 이름표 함수 — 그린 상자를 낸다 — 를 넘긴다). 자리는
+// 이름표 벌리기가 옮긴 만큼(lift), 하트는 이름표 위에서 떠오르다 사라진다. 그릴 것이 없으면 캔버스를 건드리지 않는다
 export function petTags(tag) {
   if (!shown.size) return;
   const now = performance.now(), d = V.dpr;
-  for (const [k, t0] of shown) {
-    const q = PETS.get(k), age = now - t0; if (!q || !q.st || age > NAME_MS) { shown.delete(k); continue; }
-    if (shut(k)) continue;
-    const [x, y] = footOf(q), b = tag(calledOf(q), x, y - petBox(q.look).up - (9 * d) / V.S, PAL.nameTag, false);
+  for (const k of [...shown.keys()]) {
+    const q = alive(k, now); if (!q || shut(k)) continue;
+    const age = now - shown.get(k), [x, y] = tagAt(q), m = lift.get(k), b = tag(calledOf(q), x + (m ? m.aside : 0), y - (m ? m.rise : 0), PAL.nameTag, false);
     if (!b || age >= HEART_MS) continue;
     const spr = heartSprite(), f = age / HEART_MS, w = spr.width * V.S, h = spr.height * V.S;
-    const top = Math.max(2 * d, b.y - b.h / 2 - 2 * d - h - f * 8 * V.S);
+    const top = Math.max(2 * d, b.y - b.h / 2 - 2 * d - h - f * HEART_UP * V.S);
     ctx.globalAlpha = f < 0.7 ? 1 : (1 - f) / 0.3; ctx.drawImage(spr, Math.round(b.x - w / 2), Math.round(top), w, h); ctx.globalAlpha = 1;
   }
 }
@@ -300,7 +323,7 @@ export function petInit() {
     at: '*', frame, list, press, space, slow,
     hit: (wx, wy) => pick(wx, wy) !== null,
     // 장면을 옮긴 때 — 앞 장면의 동물과 하트를 비운다. 내 새 자리를 알아야 놓으므로 다음 프레임에 곁에 새로 선다
-    came: () => { PETS.clear(); shown.clear(); },
+    came: () => { PETS.clear(); shown.clear(); lift.clear(); },
     // 다른 판을 받은 때 — 글을 새 판에서 다시 짓고 내 동물은 곁에 새로 놓는다(먹던 모습도 끊는다). 띄워 둔 동물 카드는 닫는다(옛 판의 이름 · 날 · 밥)
     taken: () => { mine = myCode(); PETS.delete('me'); UI.petCardShut(); if (told && S.save) markHi(); },
   });

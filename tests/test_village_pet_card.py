@@ -12,6 +12,9 @@
   곧바로 하트가 뜨지 않는다(다 먹은 뒤 — `test_village_pet_feed.py`).
 - **막은 사람**: 그 사람이 한 것 · 그 사람 동물에 한 것은 이름 · 하트가 없고, 카드에는
   주인 카드만 선다. 쓰다듬을 수 없다.
+- **이름표 벌리기**: 배율 2 화면에서 쓰다듬은 동물의 이름과 그 위 하트가 주인 · 이웃 이름표를
+  덮으면 사람 이름표처럼 비켜 선다(주인 이름표는 혼자일 때 그 자리). 하트가 사라져도 이름은
+  제자리다.
 - **카드 글**: 새끼 · 어른 · 내 것 · 남의 것에서 다르다.
 - **첫 안내**: 데려온 적 없는 사람에게 대화창에 한 번(화면 읽기 자리는 안 덮음), 저장 표시는 없다.
 - **문**(`rules/open.js` 의 `pet` · `herd`): 닫아도 이미 데려온 동물의 카드에는 「꾸미기」 가
@@ -130,6 +133,44 @@ _SEEN = r"""
   return out;
 """
 
+# 이름표 벌리기 — 배율 2 화면(이름표 높이 36점 · 양옆 10점씩, 글자 폭은 흉내 펜의 13점)에서
+# 주인 곁에 쉰 동물을 쓰다듬은 뒤 이름표 · 하트 상자를 읽는다. 상자는 [가운데 x, 가운데 y, 폭, 높이]
+# (화면 점)
+_TAGS = r"""
+  const out = {};
+  Object.assign(g.V, { dpr: 2, S: 4, cw: 1600, ch: 1200, vw: 400, vh: 300 });
+  S.name = '감자언덕의대장님';
+  const look = () => {
+    const L = g.frame(), r = { hearts: [] };
+    for (const l of L) {
+      const [pen, call, what, x, y, w, h] = l;
+      if (pen === 'c' && call === 'fillText') r[what] = [x, y - 2, what.length * 13 + 20, 36];
+      if (call === 'drawImage' && what === heart) r.hearts.push([x + w / 2, y + h / 2, w, h]);
+    }
+    return r;
+  };
+  start(); plant({ k: 0, out: 1, hi: 1, a: [one({ n: '콩이랑보리', g: 1 }), null] });
+  out.mine = [0, 1, 2, 3].map((d) => {
+    g.stand(20, 17); S.me.dir = d; run(300); now += 2000;
+    const alone = look(); P.petTouch('me');
+    const first = look(); now += 800; const mid = look(); now += 1000; const late = look();
+    return { d, alone: alone[S.name], frames: [first, mid, late] };
+  });
+  // 이웃 화면 — 곁에 선 이웃이 제 동물을 쓰다듬는다(나는 멀리)
+  plant({ k: -1, out: 1, hi: 1, a: [null, null] });
+  const dog = R.encPet({ k: 0, out: 1, a: [one({ n: '콩이랑보리', g: 1 }), null] });
+  g.stand(14, 22); S.me.dir = 0;
+  const who = '해바라기언덕지기';
+  out.theirs = [0, 3].map((d) => {
+    g.peer(who, g.presOf(g.save(), { ...at(24, 18), pt: dog, d })); run(300); now += 2000;
+    const alone = look();
+    g.peer(who, g.presOf(g.save(), { ...at(24, 18), pt: dog, d, pa: { i: d + 1 } }));
+    const first = look(); now += 800; const mid = look(); now += 1000; const late = look();
+    return { d, alone: alone[who], frames: [first, mid, late] };
+  });
+  return out;
+"""
+
 _CARD = r"""
   const out = {};
   start(); plant({ k: 0, out: 1, hi: 1, a: [one(), null] });
@@ -187,6 +228,11 @@ def seen() -> Any:
 @pytest.fixture(scope="module")
 def card() -> Any:
     return _play(_CARD, "village pet card")
+
+
+@pytest.fixture(scope="module")
+def tags() -> Any:
+    return _play(_TAGS, "village pet tags")
 
 
 def test_a_pet_in_front_of_the_shop_does_not_take_the_shop(order: Any) -> None:
@@ -268,6 +314,30 @@ def test_a_blocked_owner_shows_no_name_or_heart(seen: Any) -> None:
     assert seen["byBlocked"]["hearts"] == 0 and "콩이" not in seen["byBlocked"]["names"]
     sent_same, after = seen["touchBlocked"]
     assert sent_same is True and after["hearts"] == 0 and "보리" not in after["names"]
+
+
+def _covers(a: list[float], b: list[float]) -> bool:
+    """[가운데 x, 가운데 y, 폭, 높이] 두 상자가 겹치나."""
+    return abs(a[0] - b[0]) < (a[2] + b[2]) / 2 and abs(a[1] - b[1]) < (a[3] + b[3]) / 2
+
+
+@pytest.mark.parametrize("whose", ["mine", "theirs"])
+def test_a_petted_pets_name_and_heart_step_aside_from_name_tags(tags: Any, whose: str) -> None:
+    """배율 2 화면 — 주인 곁에 쉰 동물을 쓰다듬으면 그 이름과 하트가 주인 이름표(이웃 화면이면
+    이웃 이름표와 내 이름표)를 덮지 않고, 주인 이름표는 혼자일 때 그 자리다. 하트가 떠오르는
+    동안과 사라진 뒤에도 동물 이름은 같은 자리다."""
+    me, them = "감자언덕의대장님", "해바라기언덕지기"
+    owner = me if whose == "mine" else them
+    for case in tags[whose]:
+        first, mid, late = case["frames"]
+        for frame in (first, mid, late):
+            assert "콩이랑보리" in frame, case["d"]
+            assert frame[owner] == case["alone"], case["d"]
+            people = [frame[name] for name in (me, them) if name in frame]
+            for box in [frame["콩이랑보리"], *frame["hearts"]]:
+                assert not any(_covers(box, tag) for tag in people), (case["d"], box, people)
+        assert len(first["hearts"]) == len(mid["hearts"]) == 1 and late["hearts"] == []
+        assert first["콩이랑보리"] == mid["콩이랑보리"] == late["콩이랑보리"], case["d"]
 
 
 def test_card_words_differ_for_a_baby_and_a_grown_pet(card: Any) -> None:

@@ -14,7 +14,7 @@ import { decoOps, keepHold, letGo } from './feats/deco.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
-import { petTags } from './feats/pet.js';
+import { petSpread, petTags } from './feats/pet.js';
 import { growDay } from './rules/farm.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
@@ -287,14 +287,16 @@ function actHint(my) {
 // 겹친 이름표를 벌린다 — 내 이름표(놀이 탁자의 안내 글도)는 제자리이고, 이웃은 앞에 선 사람부터 자리를 잡아 겹친 이름표 바로 위로 올라간다(rise — 장면 점,
 // 말풍선 · 감정도 함께).
 // 화면 위 끝이라 못 올라가면 겹친 이름표의 가까운 옆(막혔으면 반대쪽)으로 비키고(aside), 한곳에 많이 뭉쳐 둘 다 안 되면 제자리다. 옮길 때는 서서히 간다.
-// 그네에 앉은 사람은 쉬는 줄에서 재고 흔들리는 폭까지 상자로 쳐서, 흔들리는 동안 이름표가 오르내리지 않는다
+// 그네에 앉은 사람은 쉬는 줄에서 재고 흔들리는 폭까지 상자로 쳐서, 흔들리는 동안 이름표가 오르내리지 않는다. 사람을 다 놓은 뒤 쓰다듬은 동물의 이름 · 하트도
+// 같은 셈으로 놓는다(feats/pet.js petSpread — 사람 이름표는 그 때문에 움직이지 않는다)
 function spreadTags(people, at, ease, act) {
   const d = V.dpr, gap = TAG.gap * d, edge = TAG.edge * d; ctx.font = tagFont();
   const boxOf = (e) => { const o = at(e), b = tagBox(e ? nameOf(e) : myName(), o.x, o.y0 - 33 - headUp(e, o.po)); if (b && o.swings) b.h += 2 * SWING.px * V.S; return b && { ...b, e }; };
   const hint = playHint(at(null)), taken = [boxOf(null), hint && tagBox(...hint), act && act[3] && tagBox(act[0], act[1], act[2])].filter(Boolean);
   const hitBy = (b, x, y) => taken.find((r) => Math.abs(r.x - x) < (r.w + b.w) / 2 && Math.abs(r.y - y) < (r.h + b.h) / 2);
   const glide = (v, to) => (v === undefined || Math.abs(to - v) < 0.1 ? to : v + (to - v) * ease);
-  for (const b of people.map(boxOf).filter(Boolean).sort((p, q) => q.y - p.y)) {
+  // 상자 하나의 자리 [x, y](캔버스 점 가운데) — 잡은 자리는 다음 상자가 비킨다
+  const place = (b) => {
     const first = hitBy(b, b.x, b.y); let { x, y } = b;
     for (let hit = first; hit; hit = hitBy(b, x, y)) {
       y = hit.y - (hit.h + b.h) / 2 - gap; if (y - b.h / 2 >= edge && b.y - y <= TAG.most * d) continue;
@@ -302,9 +304,13 @@ function spreadTags(people, at, ease, act) {
       x = [first.x + far, first.x - far].find((v) => v - b.w / 2 >= edge && v + b.w / 2 <= V.cw - edge && !hitBy(b, v, y)) ?? b.x;
       break;
     }
-    taken.push({ ...b, x, y });
+    taken.push({ ...b, x, y }); return [x, y];
+  };
+  for (const b of people.map(boxOf).filter(Boolean).sort((p, q) => q.y - p.y)) {
+    const [x, y] = place(b);
     b.e.rise = glide(b.e.rise, y === b.y ? 0 : (b.rawY - y) / V.S); b.e.aside = glide(b.e.aside, x === b.x ? 0 : (x - b.rawX) / V.S);
   }
+  petSpread(tagBox, place, glide);
 }
 function drawLabels(people, t, at, act) {
   const d = V.dpr; const near = (x, y, r) => Math.hypot(x - S.me.x, y - S.me.y) < r;
@@ -318,7 +324,7 @@ function drawLabels(people, t, at, act) {
   };
   for (const e of people) { const o = at(e); tag(nameOf(e), o.x + (e.aside || 0), o.y - 33 - upOf(e, o.po), PAL.nameTag, false); }
   const my = at(null); tag(myName(), my.x, my.y - 33 - upOf(null, my.po), PAL.gold, false);
-  petTags(tag); // 쓰다듬은 동물의 이름 · 하트(feats/pet.js — 막은 사람의 것은 없다)
+  petTags(tag); // 쓰다듬은 동물의 이름 · 하트(feats/pet.js — 막은 사람의 것은 없다 · 자리는 spreadTags 가 벌린 대로)
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   if (act) tag(act[0], act[1], act[2], PAL.white, false);
