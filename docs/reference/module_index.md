@@ -503,6 +503,7 @@ React 판이 지금 앱 모듈을 함께 쓰는 몫은 `docs/react/reference.md`
 - `src/capa_simulation/services/improve_range.py`
 - `src/capa_simulation/services/improve_report.py`
 - `src/capa_simulation/services/improve_tally.py`
+- `src/capa_simulation/services/improve_xlsx.py`
 - `src/capa_simulation/services/iso_week_calendar.py`
 - `src/capa_simulation/services/key_process.py`
 - `src/capa_simulation/services/korean_particle.py`
