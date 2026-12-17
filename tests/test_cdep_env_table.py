@@ -266,6 +266,13 @@ TABLE: dict[str, Row] = {
         ("api/community.py::_switch",),
         "끄개 — 커뮤니티(off 면 창구 404 · ws 닫힘, village 면 마을만 켜고 1:1 · 놀이 끔)",
     ),
+    # 끄개 — 개선 카드 저장이 한 함수로 읽는다(창구는 새 서버, 하루 정리는 두 입구의 객체 동기화
+    # 일꾼).
+    "CAPA_IMPROVE": Row(
+        SAME,
+        ("io/improve_store.py::switch",),
+        "끄개 — 개선 카드(read 면 쓰기 · 정리 멈춤, off 면 상자 · 창구 · 정리 통째로 끔)",
+    ),
     # 끄개 — 편집기 묶음 쉼은 두 입구 같은 함수(새 화면은 Space 층 편집기 「호기 정보」 창 칸),
     # Streamlit 구역 감싸기 몫은 새 화면에 없다.
     "CAPA_EDITOR_SCOPES": Row(
