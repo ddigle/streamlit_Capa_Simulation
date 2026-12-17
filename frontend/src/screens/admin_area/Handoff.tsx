@@ -8,9 +8,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { alertsStore, type AlarmRow } from '../../state/alerts.ts'
+import { writeClipboard } from '../../ui/clipboard.ts'
 import { SCREEN, send } from './api.ts'
 import { probeTokens, readProbe, type OpsProbe } from './OpsProbe.tsx'
-import { Button, COPIED_MESSAGE, MANUAL_MESSAGE, writeClipboard } from './parts.tsx'
+import { Button, COPIED_MESSAGE, MANUAL_MESSAGE } from './parts.tsx'
 
 /** 목록 줄 이름 — 배포 · 업데이트 무리 끝(새 이름 — 보드 답 D4-A · D4-C). */
 export const HANDOFF = '전달 묶음'

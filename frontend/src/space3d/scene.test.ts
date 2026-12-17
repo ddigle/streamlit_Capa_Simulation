@@ -1,6 +1,6 @@
 // Purpose: 시험 — 3D 보기 장면 짓기(좌표 뒤집기 · 벽 끊기 · 구멍 변 · 통로 · 잠김 · 기준일 판정 · 테(반입 전 · 반출/이설 예정) · 겹친 반입 예정 숨기기 · 데이터 창 줄 · 범례 · 높이 · 처음 자리 · 도착 자리 · 틀린 data).
 import { describe, expect, it } from 'vitest'
-import { ARRIVE_OFFSET_M, BODY_RADIUS_M, CEILING_M, DOOR_HEIGHT_M, PORTAL_DEPTH_M, SHUTTER_HEIGHT_M, STORAGE_HEIGHT_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, WALL_THICK_M } from './dims.ts'
+import { ARRIVE_OFFSET_M, BODY_RADIUS_M, CEILING_M, CELL_M, DOOR_HEIGHT_M, PORTAL_DEPTH_M, SHUTTER_HEIGHT_M, STORAGE_HEIGHT_M, UNIT_HEIGHT_M, UNIT_HEIGHT_SPREAD_M, WALL_THICK_M } from './dims.ts'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import {
   DEMO_FILLS,
@@ -25,6 +25,7 @@ import {
   coveredUnitIds,
   floorLabelOf,
   sameFloor,
+  scenePoint,
   unitHeight,
   unitRing,
   unitState,
@@ -75,6 +76,23 @@ describe('buildScene — 좌표 · 층', () => {
     const first = scene.units.find((unit) => unit.id === 'DEMO-EQ-01')
     // 편집기 y 28 · 높이 3 → 장면 y = 40 − 31 = 9.
     expect(first?.rect).toEqual({ x: 6, y: 9, w: 6, h: 3 })
+  })
+
+  it('scenePoint 는 상자와 한 식이다 — 편집기 상자의 왼쪽 위 점(x, y + h)이 장면 상자의 왼쪽 위 모서리', () => {
+    const scene = buildScene(demoFloorInput())
+    const boxes: Record<string, [number, number, number, number]> = {
+      'DEMO-EQ-01': [6, 28, 6, 3],
+      'DEMO-EQ-05': [27, 18.5, 6, 3],
+      'DEMO-EQ-09': [48, 4, 4, 2],
+    }
+    for (const [id, [x, y, w, h]] of Object.entries(boxes)) {
+      const rect = scene.units.find((unit) => unit.id === id)?.rect
+      const corner = scenePoint({ x, y: y + h }, { w: scene.size.w / CELL_M, h: scene.size.h / CELL_M })
+      expect({ id, rect }).toEqual({ id, rect: { x: corner.x, y: corner.y, w: w * CELL_M, h: h * CELL_M } })
+    }
+    expect(scenePoint({ x: 0, y: 0 }, { w: 60, h: 40 })).toEqual({ x: 0, y: 40 })
+    expect(scenePoint({ x: 60, y: 40 }, { w: 60, h: 40 })).toEqual({ x: 60, y: 0 })
+    expect(scenePoint({ x: 12.5, y: 7.5 }, { w: 20, h: 10 })).toEqual({ x: 12.5, y: 2.5 })
   })
 
   it('층 이름 · 주소 낱말 · epoch 를 싣는다', () => {

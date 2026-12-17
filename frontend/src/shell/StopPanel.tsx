@@ -5,6 +5,7 @@
 // 사이드바 · 머리 띠 · 탭 줄 · 다른 화면은 그대로다. 서버에 닿지 못하면 띠 자리에 「화면 오류」 한 줄만 둔다.
 import { useEffect, useRef, useState } from 'react'
 import { sendJson, newIdempotencyKey } from '../api/write.ts'
+import { writeClipboard } from '../ui/clipboard.ts'
 import { Alert, Button, Expander } from '../ui/controls.tsx'
 import { Button as KitButton } from '../ui/kit/Button.tsx'
 
@@ -55,17 +56,12 @@ export function CopyButton(props: { text: string; label: string; title: string; 
   useEffect(() => {
     if (state === 'manual') area.current?.select()
   }, [state])
-  const copy = () => {
-    const clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
-    if (!clip) {
-      setState('manual')
-      return
-    }
-    clip.writeText(props.text).then(
+  const copy = () =>
+    writeClipboard(
+      props.text,
       () => setState('copied'),
       () => setState('manual'),
     )
-  }
   return (
     <div className="capa-diag-copy">
       <KitButton look="copy" label={props.label} help={props.title} onClick={copy} />
