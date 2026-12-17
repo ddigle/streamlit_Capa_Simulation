@@ -56,6 +56,8 @@ function cut(spr, [x, y, w, h]) { const c = document.createElement('canvas'); c.
 // [자리, 제목, 열렸나, 입는 「내 모습」 갈래 id] — 사면 입지 않고 가진 것에만 드므로 산 알림이 입는 갈래(등록한 이름)를 말한다
 const RACKS = [['hat', '모자', () => true, 'hat'], ['item', '소품', () => true, 'item'], ['head', '머리탈', () => true, 'mask'], ['suit', '전신탈', () => !!OPEN.suit, 'mask']];
 const boughtText = (n, tab) => { const t = TABS.find((q) => q.id === tab); return n + ' 샀어요' + (t ? ' — 「내 모습」 의 「' + t.n + '」 에서 입어요' : ''); };
+// 입어 본 자리를 덮는 것을 입고 있으면 그 이름(덮는 차례 — 전신탈 > 머리탈 > 모자 · 소품) — 미리보기에 안 보이니 입어 볼 때 알린다
+const coverOf = (wear, slot) => { const w = readLx(wear); return slot !== 'suit' && w[LX.indexOf('suit')] ? '전신탈' : (slot === 'hat' || slot === 'item') && w[LX.indexOf('head')] ? '머리탈' : null; };
 export function fillWear(box, ctx) {
   const marks = [], look = S.save.look;
   for (const [slot, name, open, tab] of RACKS) {
@@ -63,7 +65,10 @@ export function fillWear(box, ctx) {
     const at = LX.indexOf(slot), g = el('div', 'goods');
     WEAR[slot].forEach((w, n) => {
       const own = hasWear(S.save.own, slot, n), cost = ECON.wear[w.id]; if (!n || !(own || open())) return;
-      const on = () => readLx(ctx.wear)[at] === n, put = btn('', '', () => { ctx.wear = setWear(ctx.wear, slot, on() ? 0 : n); ctx.pet = null; ctx.paint(); marks.forEach((m) => m()); });
+      const on = () => readLx(ctx.wear)[at] === n, put = btn('', '', () => {
+        ctx.wear = setWear(ctx.wear, slot, on() ? 0 : n); ctx.pet = null; ctx.paint(); marks.forEach((m) => m());
+        const hid = on() && coverOf(ctx.wear, slot); if (hid) UI.toast(hid + '을 벗으면 보여요');
+      });
       marks.push(() => { put.textContent = on() ? '벗기' : '입어 보기'; put.classList.toggle('on', on()); put.setAttribute('aria-pressed', String(on())); });
       const got = twice(['사기', '한 번 더 누르기'], '', () => { if (!buy(cost, () => { S.save.own = addOwn(S.save.own, w.id); })) return; wearNow(); UI.toast(boughtText(w.n, tab)); ctx.upd(); ctx.again(); });
       got.disabled = S.save.coins < cost;

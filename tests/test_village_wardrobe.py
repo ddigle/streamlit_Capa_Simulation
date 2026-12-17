@@ -6,6 +6,7 @@
 
 - **갈래**: 모습 · 옷 · 모자 · 소품 · 탈 · 반려 여섯이고 갈래마다 제 줄만 선다. 옷장 갈래에는 사기 단추가 없다.
 - **입어 보기**: 안 산 것을 입고 있는 동안 「이대로 하기」 는 흐리고, 눌러도 저장하지 않고 까닭만 알린다.
+  전신탈 · 머리탈에 덮이는 것을 입어 보면 무엇을 벗으면 보이는지 알린다.
 - **가까운 옛 줄**: 새 머리 모양 · 색을 고르면 차림 글자의 그 자리와 함께 다섯 자리 모습에는 차림을 모르는
   앞 판 이웃이 볼 가까운 옛 줄이 적힌다. 옛 줄을 다시 고르면 차림 글자의 그 자리가 빈다.
 - **바꾼 자리만**: 저장의 차림은 바꾼 자리만 고친다 — 모르는 번호 · 열째 뒤 글자 · 안 가진 것이 남는다.
@@ -68,6 +69,12 @@ run(async () => {
   const rolls = []; for (let i = 0; i < 40; i++) { button('아무렇게나').click(); save().click(); rolls.push([S.save.look, S.save.wear]); UI.avatar(); }
   out.rolls = rolls; UI.close();
 
+  // 덮인 자리 입어 보기 — 공룡 전신탈 · 여우 머리탈을 입은 채 그 아래 것을 입어 보면 무엇을 벗어야 보이는지 알린다(벗기 · 덮는 것 없음은 조용)
+  g.fresh({ own: ['suit_dino', 'head_fox', 'hat_straw', 'hat_ribbon', 'hat_wool'], wear: 'AAAAAAAAAG' }); St.tellAll('taken'); UI.avatar();
+  const tell = (tab, name) => { document.querySelector('#toasts').textContent = ''; button(tab).click(); cell(name).childNodes[2].click(); return toasts(); };
+  out.covered = [tell('탈', '여우'), tell('모자', '밀짚모자'), tell('탈', '공룡'), tell('모자', '리본'), tell('탈', '여우'), tell('모자', '털모자')];
+  UI.close();
+
   // 다른 창의 판을 받으면 내 차림 글을 다시 짓는다
   g.fresh({ wear: 'AAAAAAB', own: [] }); St.tellAll('taken'); const none = S.wearEnc;
   S.save.own = ['hat_ribbon']; St.tellAll('taken'); out.taken = [none, S.wearEnc];
@@ -107,6 +114,13 @@ def test_trying_on_what_is_not_bought_does_not_save(window: dict[str, Any]) -> N
     refused = "안 산 것은 입어 보기만 돼요 — 가게에서 살 수 있어요"
     assert got["kept"] == [True, "", "01234", [refused]]
     assert got["off"] == [False, "false"]
+
+
+def test_trying_on_under_a_suit_or_head_tells_what_to_take_off(window: dict[str, Any]) -> None:
+    """전신탈을 입은 채 머리탈 · 모자를, 머리탈을 쓴 채 모자를 입어 보면 미리보기에 안 보이니
+    무엇을 벗으면 보이는지 알린다. 벗기 · 덮는 것이 없을 때는 알림이 없다."""
+    suit, head = ["전신탈을 벗으면 보여요"], ["머리탈을 벗으면 보여요"]
+    assert window["covered"] == [suit, suit, [], head, [], []]
 
 
 def test_a_new_hair_leaves_the_nearest_old_row(window: dict[str, Any]) -> None:
