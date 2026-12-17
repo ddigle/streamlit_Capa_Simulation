@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_screen_links.py · 값 지문 c641859a7816297f
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_screen_links.py · 값 지문 42c538afa93dd6bd
 export const SCREENS = [
   {
     "id": "home",
@@ -181,6 +181,20 @@ export const SCREENS = [
     "path": "/voc",
     "title": "VOC",
     "default": false
+  },
+  {
+    "id": "improve_map",
+    "href": "improve_map",
+    "path": "/improve_map",
+    "title": "개선 지도",
+    "default": false
+  },
+  {
+    "id": "improve_cards",
+    "href": "improve_cards",
+    "path": "/improve_cards",
+    "title": "카드 목록",
+    "default": false
   }
 ] as const
 
@@ -205,6 +219,13 @@ export const LINK_PARAMS = {
     "proc",
     "target",
     "floor"
+  ],
+  "improve_map": [
+    "floor",
+    "card",
+    "from",
+    "to",
+    "cats"
   ]
 } as const
 

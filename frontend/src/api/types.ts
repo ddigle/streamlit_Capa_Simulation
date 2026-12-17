@@ -137,15 +137,22 @@ export type ScreenDecl = {
   /** 설비 시나리오를 읽는 화면(지금 navigation `equipment_scenario`) — 머리 띠 아래 줄 끝에 설비 시나리오 꼬리를 붙인다. */
   equipment_scenario?: string | null
   has_condition_cards: boolean
+  /** 공통 줄이 없어도 사이드바 조건 구역에 화면 칸(SidebarPageCondition)을 세우는 화면(navigation `has_page_conditions`). */
+  has_page_conditions?: boolean
   implementing: boolean
   unfinished: boolean
   /** 「구현중」 표지 풍선(지금 page_tabs.wip_title — 「구현 중 — 생산이력 DB 미연결」). */
   wip_title?: string
 }
 
+/** 새 화면에만 있는 머리 없는 상자(navigation `REACT_GROUPS`) — `after` 상자 바로 뒤(null 이면 HOME 링크 바로 뒤)에 선다. */
+export type ReactGroup = { slug: string; title: string; icon: string | null; after: string | null; pages: string[] }
+
 export type Manifest = {
   home: string
   groups: { slug: string; main: string; subpages: string[] }[]
+  /** 새 화면 전용 상자 — 옛 목록에는 없을 수 있다(없으면 빈 배열로 읽는다). */
+  react_groups?: ReactGroup[]
   group_main_label: string
   support: { label: string; icon: string; pages: string[] }
   conditions_section: { title: string; hint: string }

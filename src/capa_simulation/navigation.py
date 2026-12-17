@@ -152,6 +152,10 @@ class PageSpec:
     # 중」)만 켠다(2026-11-09 보드 T8 (가) — 생산 진도 · 그 샘플 페이지 셋, 모듈이 내용을 맡을
     # 자리). 사이드바 라벨 · 머리 띠 「합성 샘플」 표지는 바꾸지 않는다.
     in_progress: bool = False
+    # 공통 조건 줄을 하나도 읽지 않아도 이 화면이 사이드바 「조회 조건」 구역에 제 조건 칸(화면 칸 —
+    # `SidebarPageCondition`)을 세우는가. 참이면 껍데기가 공통 줄 0 이어도 구역 제목과 화면 칸
+    # 자리를 세운다.
+    has_page_conditions: bool = False
 
     @property
     def implementing(self) -> bool:
@@ -597,6 +601,59 @@ SIDEBAR_GROUPS: tuple[SidebarGroupSpec, ...] = (
     SidebarGroupSpec("production_progress", PRODUCTION_PROGRESS, PRODUCTION_PROGRESS_SUBPAGES),
     SidebarGroupSpec("dynamic_capa", DYNAMIC_CAPA, DYNAMIC_CAPA_SUBPAGES),
 )
+
+# 목록 → 개선 지도 주소 인자(screen_links 표가 이 상수를 가리킨다 — 화면은 FE/improve/link.ts).
+IMPROVE_FLOOR_PARAM: Final = "floor"
+IMPROVE_CARD_PARAM: Final = "card"
+IMPROVE_FROM_PARAM: Final = "from"
+IMPROVE_TO_PARAM: Final = "to"
+IMPROVE_CATS_PARAM: Final = "cats"
+
+
+@dataclass(frozen=True)
+class ReactGroupSpec:
+    """새 화면(React)에만 있는 사이드바 상자 — 머리 화면(「현황 요약」) 없이 이름 줄 + 페이지들.
+    지금 앱(Streamlit) 메뉴에는 서지 않는다. `after` 는 이 상자가 뒤에 설 `SIDEBAR_GROUPS` 상자
+    slug."""
+
+    slug: str
+    title: str
+    icon: str | None
+    after: str
+    pages: tuple[PageSpec, ...]
+
+
+# 새 화면 전용 페이지 — path 는 화면 폴더(`frontend/src/screens/<id>`)라 `Path(path).stem` 이
+# 화면 id 다. `app_pages/` 밖이라 `ALL_SPECS` · `st.navigation` 에 들지 않는다(지금 앱 메뉴 0줄 —
+# `to_page()` 를 부르지 않는다).
+IMPROVE_MAP = PageSpec(
+    "frontend/src/screens/improve_map",
+    "개선 지도",
+    ":material/map:",
+    reads_scenario=False,
+    reads_period=False,
+    has_page_conditions=True,
+    in_progress=IMPROVE_UNFINISHED,
+)
+IMPROVE_CARDS = PageSpec(
+    "frontend/src/screens/improve_cards",
+    "카드 목록",
+    ":material/view_list:",
+    reads_scenario=False,
+    reads_period=False,
+    has_page_conditions=True,
+    in_progress=IMPROVE_UNFINISHED,
+)
+REACT_GROUPS: tuple[ReactGroupSpec, ...] = (
+    ReactGroupSpec(
+        "production_support",
+        "생산 지원",
+        ":material/handyman:",
+        "production_progress",
+        (IMPROVE_MAP, IMPROVE_CARDS),
+    ),
+)
+REACT_SPECS: tuple[PageSpec, ...] = tuple(page for group in REACT_GROUPS for page in group.pages)
 
 
 @dataclass(frozen=True)

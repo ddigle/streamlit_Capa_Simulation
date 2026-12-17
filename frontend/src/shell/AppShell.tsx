@@ -97,6 +97,9 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   available_equipment_status: lazy(() => import('../screens/available_equipment_status/index.tsx')),
   space_status: lazy(() => import('../screens/space_status/index.tsx')),
   admin_area: lazy(() => import('../screens/admin_area/index.tsx')),
+  // 새 화면 전용(사이드바 「생산 지원」 상자 — 지금 앱 메뉴 밖).
+  improve_map: lazy(() => import('../screens/improve_map/index.tsx')),
+  improve_cards: lazy(() => import('../screens/improve_cards/index.tsx')),
   // 커뮤니티 — 껍데기 목록 밖 바깥 틀 전용 화면(주소 꼴 · 탭 이름 · 아이콘은 이 파일 아래 shellOnly).
   [COMMUNITY_TAB]: lazy(() => import('../screens/community/index.tsx')),
 }
@@ -583,7 +586,8 @@ function Shell(props: { manifest: Manifest; store: ShellStore }) {
             manifest={manifest}
             active={active}
             conditions={conditions}
-            showConditions={reads || (!stopped && (decl?.has_condition_cards ?? false))}
+            showConditions={reads || (!stopped && ((decl?.has_condition_cards ?? false) || (decl?.has_page_conditions ?? false)))}
+            pageConditions={!stopped && (decl?.has_page_conditions ?? false)}
             credits={status.data?.credits}
             creditsSso={status.data?.credits_sso}
             onGo={go}
