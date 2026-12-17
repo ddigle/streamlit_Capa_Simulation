@@ -1,6 +1,6 @@
-// Purpose: 시험 — 카드 목록 대표 미리보기 받기: 열기 전 · 닫힌 동안은 받지 않고, 카드 번호 · 주소마다 한 번만 받으며, 못 받은 장은 알리고 빈 칸, 닫으면 받는 줄에서 빼고 객체 주소를 놓는다.
+// Purpose: 시험 — 카드 목록 대표 미리보기 받기: 열기 전 · 닫힌 동안은 받지 않고, 카드 번호 · 주소마다 한 번만 받으며, 못 받은 장은 알리고 빈 칸, 새 표에서 빠진 줄 · 닫으면 받는 줄에서 빼고 객체 주소를 놓는다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ThumbShelf } from './thumbs.ts'
+import { ThumbShelf, type PhotoLoader } from './thumbs.ts'
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -13,9 +13,9 @@ describe('대표 미리보기 받기', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('열기 전에는 받지 않고, 연 뒤 그린 줄의 사진만 한 번씩 받아 객체 주소를 준다', async () => {
-    const load = vi.fn(async (path: string) => `blob:${path}`)
-    const change = vi.fn()
-    const shelf = new ThumbShelf(load, change, vi.fn())
+    const load = vi.fn<PhotoLoader>(async (path: string) => `blob:${path}`)
+    const change = vi.fn<() => void>()
+    const shelf = new ThumbShelf(load, change, vi.fn<() => void>())
     expect(shelf.picture(3, '/improve/photos/3/1.t.jpg')).toBeNull()
     await settle()
     expect(load).not.toHaveBeenCalled()
@@ -31,9 +31,9 @@ describe('대표 미리보기 받기', () => {
   })
 
   it('못 받은 장은 빈 칸으로 두고 알린다 — 같은 장을 다시 받지 않는다', async () => {
-    const miss = vi.fn()
-    const load = vi.fn(async () => null)
-    const shelf = new ThumbShelf(load, vi.fn(), miss)
+    const miss = vi.fn<() => void>()
+    const load = vi.fn<PhotoLoader>(async () => null)
+    const shelf = new ThumbShelf(load, vi.fn<() => void>(), miss)
     shelf.open()
     shelf.picture(5, '/improve/photos/5/2.t.jpg')
     await settle()
@@ -46,7 +46,7 @@ describe('대표 미리보기 받기', () => {
   it('닫으면 받는 줄에서 빼고(걷기 신호) 쥔 객체 주소를 놓는다 — 닫은 뒤 온 답도 놓는다', async () => {
     let release: (url: string) => void = () => undefined
     const signals: AbortSignal[] = []
-    const load = vi.fn(
+    const load = vi.fn<PhotoLoader>(
       (path: string, signal?: AbortSignal) =>
         new Promise<string | null>((resolve) => {
           if (signal) signals.push(signal)
@@ -54,14 +54,14 @@ describe('대표 미리보기 받기', () => {
           else release = resolve
         }),
     )
-    const shelf = new ThumbShelf(load, vi.fn(), vi.fn())
+    const shelf = new ThumbShelf(load, vi.fn<() => void>(), vi.fn<() => void>())
     shelf.open()
     shelf.picture(7, '/improve/photos/7/1.t.jpg')
     shelf.picture(8, '/improve/photos/8/1.t.jpg')
     await settle()
     expect(shelf.picture(7, '/improve/photos/7/1.t.jpg')).toBe('blob:seven')
     shelf.close()
-    expect(signals.every((signal) => signal.aborted)).toBe(true)
+    expect(signals.map((signal) => signal.aborted)).toEqual([false, true])
     expect(revoked).toEqual(['blob:seven'])
     release('blob:late')
     await settle()
@@ -70,6 +70,31 @@ describe('대표 미리보기 받기', () => {
     expect(shelf.picture(7, '/improve/photos/7/1.t.jpg')).toBeNull()
     shelf.open()
     shelf.picture(7, '/improve/photos/7/1.t.jpg')
+    await settle()
+    expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('새 표에서 빠진 줄은 받기를 걷고 객체 주소를 놓는다 — 남은 줄은 다시 받지 않는다', async () => {
+    const signals = new Map<string, AbortSignal>()
+    const load = vi.fn<PhotoLoader>((path: string, signal?: AbortSignal) => {
+      if (signal) signals.set(path, signal)
+      return path.includes('/1/') ? Promise.resolve(`blob:${path}`) : new Promise<string | null>(() => undefined)
+    })
+    const shelf = new ThumbShelf(load, vi.fn<() => void>(), vi.fn<() => void>())
+    shelf.open()
+    shelf.picture(1, '/improve/photos/1/1.t.jpg')
+    shelf.picture(2, '/improve/photos/2/1.t.jpg')
+    shelf.picture(3, '/improve/photos/3/1.t.jpg')
+    await settle()
+    shelf.keep([
+      { no: 1, thumb: '/improve/photos/1/1.t.jpg' },
+      { no: 3, thumb: '/improve/photos/3/1.t.jpg' },
+    ])
+    expect(signals.get('/improve/photos/2/1.t.jpg')?.aborted).toBe(true)
+    expect(signals.get('/improve/photos/3/1.t.jpg')?.aborted).toBe(false)
+    shelf.keep([{ no: 3, thumb: '/improve/photos/3/1.t.jpg' }])
+    expect(revoked).toEqual(['blob:/improve/photos/1/1.t.jpg'])
+    expect(shelf.picture(3, '/improve/photos/3/1.t.jpg')).toBeNull()
     await settle()
     expect(load).toHaveBeenCalledTimes(3)
   })

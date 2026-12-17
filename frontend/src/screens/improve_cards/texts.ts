@@ -45,9 +45,8 @@ export const FIELD = {
   chipAll: '전체',
   /** 범위를 싣지 않은 칸 글. */
   all: '전체',
-  /** 층 · 찾기 값 칸 글. */
+  /** 층 값 칸 글(모두). */
   allFloors: '전체',
-  noWords: '없음',
   count: (n: number) => `${n}개`,
   apply: '적용',
 } as const
