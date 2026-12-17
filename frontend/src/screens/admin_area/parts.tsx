@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AlertNote } from '../../api/types.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { useScreenValue } from '../../state/screenValues.ts'
+import { writeClipboard } from '../../ui/clipboard.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Button as KitButton } from '../../ui/kit/Button.tsx'
 import { Expander as KitExpander } from '../../ui/kit/Expander.tsx'
@@ -52,31 +53,12 @@ export function Popover(props: {
 
 // ---------------------------------------------------------------- 진단 글 복사(지금 diagnostic_copy — UI-NTF-10)
 // 클립보드에 넣으면 「복사했습니다」 를 잠깐 보이고, 막히면(보안 연결 아님) 글을 고른 채 읽기 전용 칸으로 펴고 Ctrl+C 를
-// 청한다. execCommand('copy') 는 쓰지 않는다(막힌 클립보드에서도 참을 돌려 「복사했습니다」 가 거짓이 된다). 서버로 보내지 않는다.
+// 청한다. 클립보드 쓰기는 ui/clipboard.ts 한 곳이다(「복사」 · 「한 줄 복사」 가 함께 쓴다). 서버로 보내지 않는다.
 const COPY_LABEL = '복사'
 const COPY_TITLE = '이 펼침의 글을 통째로 복사'
 export const COPIED_MESSAGE = '복사했습니다'
 export const MANUAL_MESSAGE = 'Ctrl+C 로 복사하세요'
 const COPIED_MS = 1800
-
-/** 클립보드에 넣기 — 되면 `done`, 막히면(보안 연결 아님 · 거절) `fallback`(「복사」 · 「한 줄 복사」 가 함께 쓴다). */
-export function writeClipboard(text: string, done: () => void, fallback: () => void) {
-  let clip: Clipboard | null = null
-  try {
-    clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
-  } catch {
-    clip = null
-  }
-  if (!clip) {
-    fallback()
-    return
-  }
-  try {
-    clip.writeText(text).then(done, fallback)
-  } catch {
-    fallback()
-  }
-}
 
 /** 「복사했습니다」 를 잠깐 보이는 상태 칸 — 다른 글이 들어오면 그대로 둔다. */
 function useCopyState() {

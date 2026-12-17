@@ -18,6 +18,7 @@ import { csvField } from '../text/excelCsv.ts'
 import { Segmented } from '../ui/kit/Segmented.tsx'
 import { fill } from './PageTabs.tsx'
 import { SmallTable } from '../ui/kit/SmallTable.tsx'
+import { writeClipboard } from '../ui/clipboard.ts'
 
 /** 알림에 딸린 표의 CSV — 머리 줄 + 행(원본 값). 쉼표 · 따옴표 · 줄바꿈이 든 칸은 따옴표로 감싼다(지금 alert_center `tableCsv` — BOM 은
  *  내려받을 때 붙인다). 글 칸의 수식 꼴은 앞에 `'`(text/excelCsv — 내려받는 CSV 의 Excel 지킴). */
@@ -157,28 +158,13 @@ function LogBox(props: {
       area.current?.select()
     })
   }
-  const copy = () => {
-    let clip: Clipboard | null = null
-    try {
-      clip = window.isSecureContext && typeof navigator.clipboard?.writeText === 'function' ? navigator.clipboard : null
-    } catch {
-      clip = null
-    }
-    if (!clip) {
-      manual()
-      return
-    }
-    try {
-      clip.writeText(content()).then(() => {
-        props.onManual(false)
-        setStatus(texts.log_copied ?? '')
-        if (timer.current !== null) window.clearTimeout(timer.current)
-        timer.current = window.setTimeout(() => setStatus((held) => (held === (texts.log_copied ?? '') ? '' : held)), COPIED_MS)
-      }, manual)
-    } catch {
-      manual()
-    }
+  const copied = () => {
+    props.onManual(false)
+    setStatus(texts.log_copied ?? '')
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setStatus((held) => (held === (texts.log_copied ?? '') ? '' : held)), COPIED_MS)
   }
+  const copy = () => writeClipboard(content(), copied, manual)
   return (
     <div className="capa-alarm-logbox">
       <dl>
