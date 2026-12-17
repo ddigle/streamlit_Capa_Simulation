@@ -159,7 +159,7 @@ class Gates:
 
 
 class Busy(Exception):
-    """칸 마감이 지남 — 본문을 읽지 않고 503 `busy`."""
+    """칸 마감이 지남 — 503 `busy`(올리기 칸이면 본문을 읽지 않는다)."""
 
 
 _GATES: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, Gates] = weakref.WeakKeyDictionary()
