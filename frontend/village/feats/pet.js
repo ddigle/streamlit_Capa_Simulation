@@ -1,13 +1,16 @@
-// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 밥 주기 · 다 자라게 하기 동작을 내보낸다.
+// Purpose: 텃밭마을 강아지 · 고양이 이음 — 데려온 동물이 나와 이웃 곁을 따라 걷고 멈추면 곁에 서 앉고 엎드리게 하고(자리는 화면마다 주인 자리만 보고 같은 셈), 내 동물 글(pt) · 돌본 동작(pa)을 보내고 이웃 것을 받아 그리며, 동물 누르기(동물 카드) · 쓰다듬기(하트 · 이름 — 막은 사람 것은 거름)와 밥 주기 · 다 자라게 하기 동작을 내보낸다.
 import { today } from '../base.js';
+import { PAL } from '../palette.js';
 import { OPEN } from '../rules/open.js';
-import { S, V, addPart } from '../state.js';
-import { blockedIn, everyoneHere, onExit } from '../scenes.js';
-import { addPres } from '../net.js';
+import { ctx, NET, S, UI, V, addPart } from '../state.js';
+import { blockedIn, DIRV, everyoneHere, meTile, onExit } from '../scenes.js';
+import { addPres, nameOf } from '../net.js';
 import { markDirty } from '../draw.js';
-import { spotsOf } from './sit.js';
-import { decPa, decPet, encPet, fedToday, feedPet, growPet, isBaby, PET_GROW, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
-import { buildPets, petBox, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
+import { around, faceTo, walkTo } from '../input.js';
+import { isBlocked } from './dm.js';
+import { spotsOf, standUp } from './sit.js';
+import { decPa, decPet, encPa, encPet, fedToday, feedPet, growPet, isBaby, newPet, PET_GROW, petDays, petNew, petOf, petPose, petStep, STILL } from '../rules/pet.js';
+import { buildPets, heartSprite, petBox, petShade, petSprite, petTurn, PET_CELL } from '../art/pets.js';
 
 // 내가 보내고 그리는 동물 글 — 저장을 읽은 뒤 · 다른 판을 받은 뒤 · 바뀐 때만 짓는다(빈 글이면 동물 없음 · 숨김). 그리는 모습도 이 글을 푼 것이라 이웃 화면과 같다
 let mine = '';
@@ -53,8 +56,20 @@ function stepOne(k, code, o, t, dt, now) {
   q.pose = petPose(st, !!o.po);
   q.fr = q.pose === 'walk' ? GAIT[Math.floor(now / 111) % 4] : q.pose === 'sit' && !calm.matches ? Math.floor(now / 250) % 2 : 0;
 }
+// 동물을 데려온 적 없는 사람에게 대화창에 한 번 적는 줄 — 켠 뒤 첫 프레임(들어올 때의 알림 줄 뒤)에. 화면 읽기 자리는 출석 도장 알림 몫이라 대화창에만
+const HINT = '강아지나 고양이를 데려올 수 있어요 — 내 모습 → 반려';
+let hint = false, told = false;
+// 데려오기 문이 열렸고 두 칸이 다 비었고 아직 안 적었으면 — 적었다(hi)는 저장에만 두고 저장 표시는 안 한다(손대기 전에는 쓰지 않는다 · 다음 저장에 실린다)
+function hintOnce() {
+  const pet = S.save && S.save.pet;
+  if (!OPEN.pet || !S.save || (pet && (pet.hi || pet.a.some((x) => x)))) return;
+  UI.sys(HINT, true); told = true; markHi();
+}
+// 적었다는 표 — 다른 판을 받아 갈아 끼워도 이 화면에서 적었으면 다시 세운다(다음에 또 뜨지 않게)
+function markHi() { if (!S.save.pet) S.save.pet = newPet(); S.save.pet.hi = 1; }
 // 프레임마다 — 굽기 몫을 다시 채우고, 이 장면의 나와 이웃의 동물을 한 걸음씩. 장면을 떠난 사람의 동물은 버린다(돌아오면 곁에 새로 선다)
 function frame(dt, now) {
+  if (hint) { hint = false; hintOnce(); }
   petTurn();
   if (!S.scene || !S.save) return;
   for (const q of PETS.values()) q.live = false;
@@ -81,6 +96,103 @@ function list(L, shadows) {
   }
 }
 
+// ---- 누르기 · 쓰다듬기 · 동물 카드 -------------------------------------------------------
+// 사람 · 쓸 거리 · 자리 뒤에 묻는다(input.js clickWorld 의 부품 차례) — 가게 앞에 선 동물이 가게 누르기를 막지 않는다. 누르면 동물 카드(ui.js 의 사람 카드 자리),
+// Space 는 앞에 쓸 것이 아무것도 없을 때만 앞 칸의 동물, 없으면 곁의 내 동물을 쓰다듬는다. 동물 열쇠는 'me' 나 주인의 peer
+const KINDS = ['강아지', '고양이'];
+// 쓰다듬은 뒤 머리 위 하트 · 이름이 보이는 때(ms) · 보내는 쪽이 쉬는 때 · 받는 쪽이 한 사람의 동작을 하나만 보이는 때
+const HEART_MS = 1600, NAME_MS = 2600, TOUCH_GAP = 1000, SEEN_GAP = 700;
+let touchT = -1e9;
+// 쓰다듬은 동물 → 그때 · 사람(peer) → 마지막으로 보인 동작의 때
+const shown = new Map(), heard = new Map();
+const ownerOf = (k) => (k === 'me' ? null : NET.peers.get(k) || null);
+// 막은 사람의 동물 — 그림은 그대로고, 이름 · 하트가 없고 카드에는 주인 카드만 선다
+const shut = (k) => { const e = ownerOf(k); return !!e && isBlocked(e); };
+const kindOf = (look) => (look.baby ? '아기 ' : '') + KINDS[look.kind];
+// 부르는 이름 — 이름이 규칙 밖이면(받는 쪽이 비움) 종류 이름
+const calledOf = (q) => q.look.name || kindOf(q.look);
+const footOf = (q) => [Math.round(q.st.x), Math.round(q.st.y)];
+const tileOf = (q) => { const [x, y] = footOf(q); return [Math.floor(x / 16), Math.floor((y - 4) / 16)]; };
+// 그 점에 그려진 동물 — 누르기 상자(petBox)로 고르고, 겹치면 앞에 선(아래쪽) 동물
+function pick(wx, wy) {
+  let best = null, by = -1e9;
+  for (const [k, q] of PETS) {
+    if (!q.st) continue; const [x, y] = footOf(q), b = petBox(q.look);
+    if (wx >= x + b.x && wx < x + b.x + b.w && wy >= y + b.y && wy < y + b.y + b.h && y >= by) { best = k; by = y; }
+  }
+  return best;
+}
+// 내 칸에서 n 칸 안인가(가로 · 세로 · 대각 — 가축 누르기와 같은 곁)
+const near = (q, n = 1) => { const [tx, ty] = tileOf(q), [mx, my] = meTile(); return Math.max(Math.abs(tx - mx), Math.abs(ty - my)) <= n; };
+// 쓰다듬는다 — 내 화면에는 곧바로 하트 · 이름, 이웃에게는 pa 한 번(남의 동물이면 그 주인 열쇠 o). 1초 안에 다시 하면 아무 일도 없다
+function touch(k) {
+  const q = PETS.get(k), now = performance.now(); if (!q || !q.st || shut(k) || now - touchT < TOUCH_GAP) return;
+  const e = ownerOf(k); if (k !== 'me' && !e) return;
+  touchT = now; if (e) faceTo(...tileOf(q)); // 내 동물 쪽으로는 돌지 않는다 — 돌면 쉬는 자리가 반대쪽으로 옮겨 간다
+  act = encPa(e ? { i: ++actN, o: e.key } : { i: ++actN }); shown.set(k, now);
+}
+// 카드의 「쓰다듬기」 — 곁이면 바로(앉은 채로도), 멀면 일어서서 곁까지 걸어가 한다. 닿았을 때 그새 멀어졌으면 아무 일도 없다. 내 동물은 늘 곁이다
+export function petTouch(k) {
+  const q = PETS.get(k); if (!q || !q.st) return;
+  if (k === 'me' || near(q)) { touch(k); return; }
+  standUp(); walkTo(around(...tileOf(q), 1, 1), { run: () => { const p = PETS.get(k); if (p && p.st && near(p)) touch(k); } });
+}
+function press(wx, wy) { const k = pick(wx, wy); if (k === null) return false; UI.petCard(k); return true; }
+// Space — 앞 칸에 선 동물(막은 사람 것은 빼고, 여럿이면 가까운 것), 없으면 두 칸 안의 내 동물
+function space() {
+  const [mx, my] = meTile(), [dx, dy] = DIRV[S.me.dir], fx = mx + dx, fy = my + dy;
+  let best = null, gap = 1e9;
+  for (const [k, q] of PETS) {
+    if (!q.st || shut(k)) continue; const [tx, ty] = tileOf(q); if (tx !== fx || ty !== fy) continue;
+    const [x, y] = footOf(q), d = Math.hypot(x - S.me.x, y - S.me.y); if (d < gap) { best = k; gap = d; }
+  }
+  const own = PETS.get('me'); if (best === null && own && own.st && near(own, 2)) best = 'me';
+  if (best === null) return false;
+  touch(best); return true;
+}
+// 이웃이 한 쓰다듬기(pa) — 처음 본 사람의 지난 동작 · 밥(PE5b) · 막은 사람이 한 것 · 막은 사람의 동물에 한 것은 그리지 않는다. 남의 동물이면 그 주인 열쇠로
+// 이 장면의 동물을 찾는다(내 동물이면 'me'). 한 사람의 동작은 0.7초에 하나, 동물 하나에 하트는 하나다
+function seenPa(e, v, was, first) {
+  if (!v || first || v.k || isBlocked(e)) return;
+  let k = e.peer;
+  if (v.o) { k = v.o === S.sid ? 'me' : null; for (const p of NET.peers.values()) if (k === null && p.key === v.o && p.p) k = p.peer; }
+  if (k === null || !PETS.has(k) || shut(k)) return;
+  const now = performance.now(); if (now - (heard.get(e.peer) ?? -1e9) < SEEN_GAP) return;
+  heard.set(e.peer, now); shown.set(k, now);
+}
+// 쓰다듬은 동물의 이름표와 그 위 하트 — 화면 점으로 사람 이름표 뒤에 그린다(draw.js drawLabels 가 그 이름표 함수 — 그린 상자를 낸다 — 를 넘긴다 · 이름표 벌리기에는
+// 안 든다). 이름표 아래 끝은 그림에 안 닿는 높이(petBox 의 up), 하트는 이름표 위에서 떠오르다 사라진다. 그릴 것이 없으면 캔버스를 건드리지 않는다
+export function petTags(tag) {
+  if (!shown.size) return;
+  const now = performance.now(), d = V.dpr;
+  for (const [k, t0] of shown) {
+    const q = PETS.get(k), age = now - t0; if (!q || !q.st || age > NAME_MS) { shown.delete(k); continue; }
+    if (shut(k)) continue;
+    const [x, y] = footOf(q), b = tag(calledOf(q), x, y - petBox(q.look).up - (9 * d) / V.S, PAL.nameTag, false);
+    if (!b || age >= HEART_MS) continue;
+    const spr = heartSprite(), f = age / HEART_MS, w = spr.width * V.S, h = spr.height * V.S;
+    const top = Math.max(2 * d, b.y - b.h / 2 - 2 * d - h - f * 8 * V.S);
+    ctx.globalAlpha = f < 0.7 ? 1 : (1 - f) / 0.3; ctx.drawImage(spr, Math.round(b.x - w / 2), Math.round(top), w, h); ctx.globalAlpha = 1;
+  }
+}
+// 카드를 세울 발 점 — 이 장면에 없으면 null(카드를 닫는다)
+export function petSpot(k) { const q = PETS.get(k); if (!q || !q.st) return null; const [x, y] = footOf(q); return { x, y }; }
+// 동물 카드의 글과 단추 — { head, line, acts: [[표지, 글, 하는 일]] }. 부르는 이름은 받은(내 것은 보내는) 글 그대로라 새끼면 「아기 …」, 자라기 문이 닫히면 다 자란 이름이다.
+// 내 동물: 「콩이 · 내 아기 강아지」 · 함께한 날 · 쓰다듬기 · 꾸미기. 남의 동물: 「콩이 · 보리네 고양이」 · 쓰다듬기 · 주인 카드. 막은 사람의 동물: 「보리네 고양이」 · 주인 카드
+export function petCard(k) {
+  const q = PETS.get(k); if (!q || !q.st) return null;
+  const kind = kindOf(q.look), e = ownerOf(k);
+  if (k === 'me') {
+    const one = myOne(), n = one ? petDays(one, today()) : 0, acts = [['pet', '쓰다듬기', () => petTouch(k)]];
+    if (OPEN.pet) acts.push(['dress', '꾸미기', () => UI.avatar('pet')]);
+    return { head: calledOf(q) + ' · 내 ' + kind, line: n ? '함께한 지 ' + n + '일째' : '', acts };
+  }
+  if (!e) return null;
+  const owner = nameOf(e), card = ['owner', owner + ' 카드', () => UI.card(k, 'stage')];
+  if (shut(k)) return { head: owner + '네 ' + kind, line: '', acts: [card] };
+  return { head: calledOf(q) + ' · ' + owner + '네 ' + kind, line: '', acts: [['pet', '쓰다듬기', () => petTouch(k)], card] };
+}
+
 // ---- 동작 — 바퀴 5 의 옷장 · 동물 카드가 부른다 --------------------------------------
 // 동물 모습이 바뀐 뒤(데려옴 · 바꿈 · 숨김 · 옷 · 자람) — 보내고 그릴 글을 다시 짓는다
 export function petChanged() { mine = myCode(); }
@@ -100,16 +212,17 @@ export function growNow() {
 // 입구가 저장을 읽고 창을 세운 뒤, 첫 장면에 들고 첫 보냄이 나가기 앞에 한 번 부른다 — 기본 모습을 미리 굽고 보냄 칸과 장면 부품을 건다
 export function petInit() {
   calm = matchMedia('(prefers-reduced-motion: reduce)');
-  buildPets(); mine = myCode();
+  buildPets(); mine = myCode(); hint = true;
   // 받는 쪽은 꼴만 본다 — 풀리지 않는 글(첫 글자 · ':' · 길이)은 동물 없음. 새끼인지는 주인이 정해 싣은 그대로다
   addPres('pt', { put: () => mine, take: (raw) => (decPet(raw) ? raw : null) });
   // 돌본 동작 — 한 번도 안 했으면 칸이 없다. 받는 쪽은 모르는 칸 · 모르는 동작이 있으면 통째로 버린다
-  addPres('pa', { put: () => act, take: decPa });
+  addPres('pa', { put: () => act, take: decPa, seen: seenPa });
   addPart({
-    at: '*', frame, list,
-    // 장면을 옮긴 때 — 앞 장면의 동물을 비운다. 내 새 자리를 알아야 놓으므로 다음 프레임에 곁에 새로 선다
-    came: () => PETS.clear(),
-    // 다른 판을 받은 때 — 글을 새 판에서 다시 짓고 내 동물은 곁에 새로 놓는다
-    taken: () => { mine = myCode(); PETS.delete('me'); },
+    at: '*', frame, list, press, space,
+    hit: (wx, wy) => pick(wx, wy) !== null,
+    // 장면을 옮긴 때 — 앞 장면의 동물과 하트를 비운다. 내 새 자리를 알아야 놓으므로 다음 프레임에 곁에 새로 선다
+    came: () => { PETS.clear(); shown.clear(); },
+    // 다른 판을 받은 때 — 글을 새 판에서 다시 짓고 내 동물은 곁에 새로 놓는다. 띄워 둔 동물 카드는 닫는다(옛 판의 이름 · 날)
+    taken: () => { mine = myCode(); PETS.delete('me'); UI.petCardShut(); if (told && S.save) markHi(); },
   });
 }

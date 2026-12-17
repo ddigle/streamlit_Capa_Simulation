@@ -14,6 +14,7 @@ import { decoOps, keepHold, letGo } from './feats/deco.js';
 import { spotsOf, swayOf } from './feats/sit.js';
 import { dmSaved, dmTick } from './feats/dm.js';
 import { playFrame, playSaved, playTick, tableMate } from './feats/play.js';
+import { petTags } from './feats/pet.js';
 import { growDay } from './rules/farm.js';
 import { fixSave, SAVE_PREFIX, openSave, parseSave, saveText, genOf, nextGen, saveStep, pullStep } from './rules/save.js';
 import { VILLAGE, FARM_WAYS } from './rules/stages.js';
@@ -311,12 +312,13 @@ function drawLabels(people, t, at, act) {
   // 이름표
   ctx.font = tagFont();
   const tag = (name, wx, wy, col, dim) => {
-    const b = tagBox(name, wx, wy); if (!b) return; const { x: sx, y: sy, w, h } = b;
+    const b = tagBox(name, wx, wy); if (!b) return null; const { x: sx, y: sy, w, h } = b;
     ctx.globalAlpha = dim ? 0.8 : 1; ctx.fillStyle = PAL.tagBack; rrect(sx - w / 2, sy - h / 2, w, h, 6 * d); ctx.fill();
-    ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1;
+    ctx.fillStyle = col; ctx.fillText(name, sx, sy + d); ctx.globalAlpha = 1; return b;
   };
   for (const e of people) { const o = at(e); tag(nameOf(e), o.x + (e.aside || 0), o.y - 33 - upOf(e, o.po), PAL.nameTag, false); }
   const my = at(null); tag(myName(), my.x, my.y - 33 - upOf(null, my.po), PAL.gold, false);
+  petTags(tag); // 쓰다듬은 동물의 이름 · 하트(feats/pet.js — 막은 사람의 것은 없다)
   if (S.scene === SC.v) for (const mb of S.mail) if (near(mb.x * 16 + 8, mb.y * 16, 16 * 3.2)) tag(mb.label, mb.x * 16 + 8, mb.y * 16 - 8, PAL.inkLight, false);
   // 가까운 것 안내
   if (act) tag(act[0], act[1], act[2], PAL.white, false);
