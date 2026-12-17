@@ -1,10 +1,11 @@
 // Purpose: 카드 목록 표 짓기(순수) — 목록 답 줄(ImproveListRow)을 읽기 표 덩이 · 줄 표지(숨긴 카드) · 칸 표지(분류 색)로, 사이드바 층 고르기 판의 층 목록을 본 답들에서 모은다.
 import type { Cell, Column, TableBlock } from '../../api/types.ts'
 import type { ImproveCategory, ImproveListRow } from '../../improve/types.ts'
+import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { HEAD, NO_CATEGORY, OFF_PLAN_HELP, STATE_TEXT } from './texts.ts'
 
-/** 줄 높이 — 공용 표 줄 단 「넉넉」(K3 34) — 대표 미리보기가 이 높이 안에 선다. */
-export const ROW_PX = 34
+/** 줄 높이 — 표 줄 높이 단계 「넉넉」(토큰 rowSteps.relaxed 34px — UI-ACC-01) — 대표 미리보기가 이 높이 안에 선다. */
+export const ROW_PX = TOKENS.rowSteps.relaxed
 /** 미리보기 칸 폭 — 줄 높이 안 4:3 그림 + 칸 안 여백. */
 const THUMB_PX = 56
 
