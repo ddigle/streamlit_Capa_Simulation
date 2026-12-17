@@ -1,11 +1,11 @@
 # Purpose: 개선 카드 범위 · 그날 상태 · 날짜 검사(services/improve_range)의 경계를 표로 붙든다.
 
-"""`capa_simulation.services.improve_range` — 보드 날짜 띠의 다섯 카드가 경계 표의 씨앗이다.
+"""`capa_simulation.services.improve_range` — 합성 카드 다섯이 경계 표의 씨앗이다.
 
-보드(「개선 카드 — 짓기 전에 정하실 것」 c2 날짜 띠)는 보는 날 26.12.16 · 범위 26.11.16 ~
-26.12.16 에서 「가 — 진행 기간이 범위와 겹치면」 을 다섯 카드로 그렸고, 사용자가 (가)를 골랐다.
-그 표의 「가」 칸이 `in_range` 의 기대값이다. 그 밖의 줄은 계획 4-1 경계(30일 양 끝 · 후 날짜 =
-보는 날 · 전 날짜 = 보는 날 + 1 · 위조 카드 둘 · 숨김)와 `check_dates` 네 갈래다.
+보는 날 26.12.16 · 범위 26.11.16 ~ 26.12.16 에서 규칙은 「진행 기간(전 날짜 ~ 후 날짜, 끝내지
+않았으면 보는 날)이 범위와 하루라도 겹치면 든다」 이다. 다섯 카드의 「든다」 칸이 `in_range` 의
+기대값이다. 그 밖의 줄은 경계(범위 30일 양 끝 포함 · 후 날짜 = 보는 날 · 전 날짜 = 보는 날 + 1 ·
+위조 카드 둘 · 숨김)와 `check_dates` 네 갈래다.
 """
 
 from __future__ import annotations
@@ -68,7 +68,7 @@ def _done(before: date, after: date) -> FakeRow:
     return FakeRow(before=before, after=after, n_after=1)
 
 
-# 보드 c2 날짜 띠 다섯 카드 — (이름, 전, 후 또는 None(진행 중), 「가」 칸).
+# 합성 카드 다섯 — (이름, 전, 후 또는 None(진행 중), 범위에 드는가).
 BOARD_CARDS = [
     ("① 배관 정리", date(2026, 11, 20), date(2026, 12, 5), True),
     ("② 받침대 높이 맞춤", date(2026, 10, 30), date(2026, 11, 14), False),
@@ -252,7 +252,7 @@ def test_started_in_takes_both_ends() -> None:
     assert started_in(FakeRow(before=END), START, END)
     assert not started_in(FakeRow(before=date(2026, 11, 15)), START, END)
     assert not started_in(FakeRow(before=date(2026, 12, 17)), START, END)
-    # 보드 다섯 카드 가운데 범위 안에서 시작한 것은 ① · ⑤ 둘(「나」 칸).
+    # 다섯 카드 가운데 범위 안에서 시작한 것(전 날짜가 범위 안)은 ① · ⑤ 둘이다.
     seeds = [_done(b, a) if a else FakeRow(before=b) for _, b, a, _ in BOARD_CARDS]
     assert [started_in(card, START, END) for card in seeds] == [True, False, False, False, True]
 

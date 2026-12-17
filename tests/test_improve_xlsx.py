@@ -3,7 +3,7 @@
 """`capa_simulation.services.improve_xlsx` — 표준 라이브러리로 통을 열어 본다.
 
 수식 꼴 글(`=HYPERLINK(…)` · `+1` · `@x` · `-2+3`)은 sharedStrings 로만 가고 어느 시트 XML
-에도 `<f` 가 없어야 한다. 카드 · 보고 씨앗은 `test_improve_tally` 의 보드 열두 카드다.
+에도 `<f` 가 없어야 한다. 카드 · 보고 씨앗은 `test_improve_tally` 의 합성 카드 열두 장이다.
 """
 
 from __future__ import annotations

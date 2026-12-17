@@ -102,7 +102,8 @@ def viewer() -> Viewer:
 
 
 def card_json(card: improve_store.Card, seen: Viewer) -> dict[str, Any]:
-    """카드 한 장(7-1 `ImproveCard`) — 뺀 사진은 관리자에게만 싣는다."""
+    """카드 한 장(`frontend/src/improve/types.ts` 의 `ImproveCard`) — 뺀 사진은 관리자에게만
+    싣는다."""
     mine = seen.key is not None and card.owner == seen.key
     can = seen.can
     hands = can["write"] and (mine or can["manage"])
@@ -157,7 +158,7 @@ def card_json(card: improve_store.Card, seen: Viewer) -> dict[str, Any]:
 
 
 def categories_json(book: improve_store.CategoryBook) -> dict[str, Any]:
-    """분류 목록(7-1 `ImproveCategoriesAnswer`)."""
+    """분류 목록(`frontend/src/improve/types.ts` 의 `ImproveCategoriesAnswer`)."""
     return {
         "rev": book.rev,
         "items": [improve_gate.category_json(item) for item in book.items],

@@ -1,6 +1,6 @@
 # Purpose: 개선 저장을 가짜 S3 위에서 돌려 판 · 겹침 · 사진 칸 · 영구 지우기 · 마감을 본다.
 
-"""`io/improve_store` 를 `scripts/s3_mock_store.py` 위에서 — 계획 6-2 「저장 · 겹침」 몫.
+"""`io/improve_store` 를 `scripts/s3_mock_store.py` 위에서 — 판 · 겹침 · 사진 칸 · 마감.
 
 다른 서버는 같은 가짜 저장소를 보는 `ImproveStore` 한 벌 더로 흉내 낸다. 「요약을 못 쓴 서버」 는
 요약 PUT 실패로 짓는다. 값은 모두 합성이다."""

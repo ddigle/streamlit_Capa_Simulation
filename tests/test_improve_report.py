@@ -1,8 +1,8 @@
 # Purpose: 개선 보고 덩이의 줄 차례 · 보는 날 · 조건 줄 · 층 작은 그림 · 메일 글을 붙든다.
 
-"""`capa_simulation.services.improve_report` — 보드 「개선 보고」 1쪽 열두 카드
-(`test_improve_tally`)를 씨앗으로 쓴다. 메일 글은 보드 `MAIL` 꼴이고 넷째 줄은 한 줄로
-잇는다(계약 9장 5).
+"""`capa_simulation.services.improve_report` — `test_improve_tally` 의 합성 카드 열두 장을
+씨앗으로 쓴다. 메일 글은 기간 · 개선 수 · 층별 · 완료 제목 · 꼬리 줄이고, 완료 제목(넷째 줄)은
+한 줄로 잇는다.
 """
 
 from __future__ import annotations

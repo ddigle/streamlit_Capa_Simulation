@@ -1,7 +1,7 @@
 # Purpose: 개선 카드 창구(R1 ~ R14)를 새 서버 · 가짜 S3 로 끝에서 끝까지 — 등급 · 잠금 · 열쇠 ·
 # 날짜 · 본문 상한 · 칸 · 사진 머리 · 분류 · 「구현 중」.
 
-"""`api/improve_view` — 계획 6-2 「창구」 몫.
+"""`api/improve_view` — 쓰기 · 읽기 창구를 끝에서 끝까지.
 
 - 서버는 통합인증 켜짐(`web_sso_support.start_operational`) + 동기화 `managed` 이고, 개선 객체
   (`improve/…`)만 서명을 검증하는 가짜 S3(`scripts/s3_mock_store.py`)로 간다 — 명단 · 등급 파일은
