@@ -11,8 +11,9 @@
 - **이대로 하기**: 이름과 생김새는 창 안에서 고르고 「이대로 하기」 가 바꾼 글자만 적는다(뒤 판 글자 · 고르지
   않은 칸은 그대로).
 - **개 ↔ 고양이**: 둘째 종류도 이름을 지어 새끼로 데려오고, 바꿨다 되돌려도 이름 · 생김새 · 데려온 날이 그대로다.
-- **숨기기 · 밥 · 다 자라게**: 숨기면 보내는 동물 글이 지워진다. 밥은 하루 한 번(먹은 날은 요일 글), 다 자라게는
-  두 번 눌러야 서고 「…요일에 다 자라요」 줄이 걷힌다. 「3일 뒤 · 내일」 같은 게임 하루 글과 벌주는 말은 없다.
+- **숨기기 · 밥 · 다 자라게**: 숨기면 보내는 동물 글이 지워진다. 밥은 하루 한 번(먹은 날은 요일 글, 안 먹은 날은
+  처음 데려온 날과 같은 글 · 같은 단추), 다 자라게는 두 번 눌러야 서고 「…요일에 다 자라요」 줄이 걷힌다.
+  「3일 뒤 · 내일」 같은 게임 하루 글과 벌주는 말은 없다.
 - **때가 지난 새끼**: 갈래를 여는 자리에서 자란다(사람이 손댄 것이 아니라 조용히 적음).
 - **문**(`rules/open.js`): pet 을 닫으면 동물 없는 사람에게 갈래가 없고, 있는 사람은 숨기기 · 꾸미기만 남는다.
   grow 를 닫으면 데려온 동물이 처음부터 다 자란 모습이고 자라기 줄이 없다. feed 를 닫으면 밥 단추가 없다.
@@ -112,6 +113,11 @@ run(async () => {
   // 밥 — 하루 한 번. 먹은 날은 요일 글, 보내는 칸에 밥 동작
   const feed = () => button('밥 주기');
   out.feed = { before: [feed().disabled, texts('.mark').filter((t) => t.includes('밥'))] };
+  // 안 준 날은 처음 날과 같다 — 어제 · 아흐레 전 · 앞날에 먹은 판의 갈래가 아직 한 번도 안 먹은 판(m 0)과 같은 글 · 같은 단추
+  const looks = () => { UI.close(); UI.avatar('pet'); return JSON.stringify([texts('h3'), texts('button'), texts('.mark'), win.querySelectorAll('button').map((b) => !!b.disabled)]); };
+  const m0 = S.save.pet.a[1].m, first = looks();
+  out.feed.days = [today - 1, today - 9, today + 3].map((m) => { S.save.pet.a[1].m = m; return looks() === first; });
+  S.save.pet.a[1].m = m0; looks();
   feed().click(); said.push(words());
   out.feed.after = [feed().disabled, texts('.mark').filter((t) => t.includes('밥')), S.save.pet.a[1].m === today, full().pa];
   feed().click(); out.feed.twice = [S.save.pet.a[1].m === today, feed().disabled];
@@ -250,6 +256,11 @@ def test_feeding_is_once_a_day(adopt: dict[str, Any]) -> None:
     )
     assert today is True and pa == {"i": 1, "k": 1}
     assert got["twice"] == [True, True]
+
+
+def test_a_day_without_food_looks_like_the_first_day(adopt: dict[str, Any]) -> None:
+    """어제 · 아흐레 전 · 앞날에 먹은 판의 갈래는 아직 한 번도 안 먹은 판(데려온 날 m 0)과 같은 글 · 같은 단추다."""
+    assert adopt["feed"]["days"] == [True, True, True]
 
 
 def test_growing_needs_the_second_press(adopt: dict[str, Any]) -> None:
