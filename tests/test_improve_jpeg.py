@@ -193,3 +193,28 @@ def test_the_loop_runs_once_per_segment_not_per_byte(monkeypatch: pytest.MonkeyP
     counted.clear()
     J.accept(F.jpeg_bytes(1600, 1200, pad=2 * 1024 * 1024 - 16_384), **VIEW)
     assert len(counted) == base, "엔트로피 바이트 수와 상관없이 구획 수만큼"
+
+
+def test_a_flood_of_tiny_segments_is_broken_within_the_segment_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """길이 없는 마커(TEM `FF 01`)나 빈 구획(길이 2)을 잇대 2 MiB 를 채워도 고리는 `MAX_SEGMENTS`
+    번 안에서 멈춘다 — 이벤트 루프를 붙잡지 않는다."""
+    counted = _calls(monkeypatch)
+    tail = F.jpeg_bytes(100, 100)[2:]
+    room = VIEW["max_bytes"] - len(tail) - 2
+    floods = (
+        b"\xff\xd8" + b"\xff\x01" * (room // 2) + tail,
+        b"\xff\xd8" + F.segment(0xE1, b"") * (room // 4) + tail,
+    )
+    for data in floods:
+        assert len(data) <= VIEW["max_bytes"]
+        counted.clear()
+        assert _refused(data) == "broken"
+        assert len(counted) < J.MAX_SEGMENTS
+    fits = [F.segment(0xE1, b"") for _ in range(J.MAX_SEGMENTS - 7)]
+    counted.clear()
+    J.accept(F.jpeg_bytes(100, 100, segments=fits), **VIEW)
+    assert len(counted) == J.MAX_SEGMENTS - 1, "SOI 를 뺀 구획마다 한 번 — 상한에 꼭 맞으면 받는다"
+    with pytest.raises(J.JpegRefused):
+        J.inspect(F.jpeg_bytes(100, 100, segments=[*fits, F.segment(0xE1, b"")]))

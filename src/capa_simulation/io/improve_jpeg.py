@@ -14,7 +14,9 @@
 
 **빠르기.** 이벤트 루프에서 바로 부른다. 고리는 구획(마커 하나)마다 한 번 돌고, SOS 뒤 엔트로피
 바이트는 컴파일한 바이트 정규식 한 번으로 다음 마커까지 건너뛴다 — 바이트마다 도는 파이썬 고리가
-없다. 예외 글에는 본문을 싣지 않는다(거절 낱말 `code` 만).
+없다. 구획 수는 `MAX_SEGMENTS` 까지다(넘으면 `broken`). 길이 없는 마커(2바이트)나 빈 구획(4바이트)을
+잇대면 2 MiB 에 구획이 수십만 개 서서 루프를 오래 붙잡기 때문이다 — 브라우저 캔버스가 구운 JPEG
+은 구획이 열 개 남짓이다. 예외 글에는 본문을 싣지 않는다(거절 낱말 `code` 만).
 """
 
 from __future__ import annotations
@@ -37,6 +39,8 @@ HEIC_BRANDS: Final = frozenset(
 )
 _NOT_HEIC_BRANDS: Final = frozenset({b"avif", b"avis"})
 SNIFF_BYTES: Final = 64
+# 한 파일의 구획(SOI · EOI 포함) 상한.
+MAX_SEGMENTS: Final = 256
 
 _SOI: Final = 0xD8
 _EOI: Final = 0xD9
@@ -122,7 +126,7 @@ def _segment_at(data: bytes, pos: int) -> _Segment:
 
 
 def _walk(data: bytes) -> tuple[list[_Segment], JpegInfo]:
-    """SOI 부터 EOI 까지 구획 목록과 크기. 구획마다 한 번 돈다."""
+    """SOI 부터 EOI 까지 구획 목록과 크기. 구획마다 한 번 돈다(`MAX_SEGMENTS` 넘으면 `broken`)."""
     if not data.startswith(JPEG_HEAD):
         raise JpegRefused("not_jpeg")
     segments = [_Segment(_SOI, 0, 2, 1)]
@@ -130,6 +134,8 @@ def _walk(data: bytes) -> tuple[list[_Segment], JpegInfo]:
     size: JpegInfo | None = None
     scans = 0
     while True:
+        if len(segments) >= MAX_SEGMENTS:
+            raise JpegRefused("broken")
         segment = _segment_at(data, pos)
         segments.append(segment)
         pos = segment.end
