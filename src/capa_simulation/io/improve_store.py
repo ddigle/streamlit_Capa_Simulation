@@ -788,6 +788,10 @@ def _card_from(document: Mapping[str, Any], no: int, rev: int) -> Card | None:
     photos, photo_next = get("photos"), get("photo_next")
     if not isinstance(photos, dict) or not _is_number(photo_next):
         return None
+    # 사진 한 장 더하기는 판 하나에 칸을 `ORPHAN_SPAN` 넘게 밀지 못한다 — 판 수로 묶어, 손으로 키운
+    # 값이 지울 키(`purge_keys`)를 부풀려 지우기 길을 붙잡지 못하게 한다.
+    if photo_next > 1 + rev * ORPHAN_SPAN:
+        return None
     first, second = _pids(photos.get("before")), _pids(photos.get("after"))
     removed, hidden = _removed_of(get("removed"), rev), _hidden_of(get("hidden"))
     if first is None or second is None or removed is None or hidden is None:

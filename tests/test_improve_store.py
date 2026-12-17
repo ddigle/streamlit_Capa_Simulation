@@ -988,6 +988,8 @@ def test_unknown_fields_are_carried(drive: MemoryDrive, make: Make) -> None:
         {"photos": {"before": [1, 2, 3, 4], "after": []}},
         {"photos": {"before": [5], "after": []}},
         {"photo_next": 0},
+        {"photo_next": 2 + S.ORPHAN_SPAN},
+        {"photo_next": S.NUMBER_MAX},
         {"removed": [{"pid": 1, "side": "옆", "rev": 1}]},
         {"hidden": {"at": "2026-12-18T03:00:00Z", "by": "누군가"}},
         {"around": {"zones": ["가" * (S.AROUND_CHARS + 1)]}},
@@ -1003,6 +1005,22 @@ def test_a_forged_revision_is_unreadable(
     with pytest.raises(S.Unreadable) as caught:
         make(drive).read_card(1, rev=1)
     assert str(caught.value) == "unreadable"
+
+
+def test_photo_slots_pushed_by_orphans_on_every_add_still_read(
+    drive: MemoryDrive, make: Make
+) -> None:
+    """칸마다 고아가 서 있어 더할 때마다 `ORPHAN_SPAN` 칸씩 밀려도 판 수로 묶은 상한 안이다."""
+    store = make(drive)
+    card = store.create_card(draft(), who=A)
+    for _ in range(3):
+        for pid in range(card.photo_next, card.photo_next + S.ORPHAN_SPAN - 1):
+            drive.objects[S.photo_key(1, pid, "t")] = THUMB
+        card = store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    assert card.rev == 4 and card.photo_next == 1 + (card.rev - 1) * S.ORPHAN_SPAN
+    assert make(drive).read_card(1, rev=card.rev).photo_next == card.photo_next
+    plant(drive, first(make), photo_next=1 + S.ORPHAN_SPAN)
+    assert make(drive).read_card(1, rev=1).photo_next == 1 + S.ORPHAN_SPAN
 
 
 def test_limits_on_the_edge_still_read(drive: MemoryDrive, make: Make) -> None:
