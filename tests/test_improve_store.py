@@ -698,8 +698,12 @@ def test_an_empty_seed_writes_nothing(drive: MemoryDrive, make: Make) -> None:
     assert puts(drive) == []
 
 
-def test_the_repository_seed_is_an_empty_list() -> None:
-    assert json.loads(S.SEED_PATH.read_text(encoding="utf-8")) == {"format": 1, "items": []}
+def test_the_repository_seed_is_read_whole() -> None:
+    items = json.loads(S.SEED_PATH.read_text(encoding="utf-8"))["items"]
+    found = S.seed_items(S.SEED_PATH)
+    assert len(found) == len(items) > 0
+    letters = [item.letter for item in found]
+    assert all(letters) and len(set(letters)) == len(letters)
 
 
 def test_the_seed_becomes_the_first_revision_once(

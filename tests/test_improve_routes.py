@@ -62,7 +62,11 @@ mock_endpoint: dict[int, str] = {}
 
 
 @pytest.fixture(autouse=True)
-def _fresh(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def _fresh(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
+    # 창구 시험은 저장소 씨앗에 기대지 않는다 — 빈 씨앗(첫 판 없음)에서 센다.
+    empty_seed = tmp_path / "empty-seed.json"
+    empty_seed.write_text('{"format": 1, "items": []}', encoding="utf-8")
+    monkeypatch.setattr(improve_store, "SEED_PATH", empty_seed)
     monkeypatch.delenv(improve_store.SWITCH_ENV, raising=False)
     monkeypatch.delenv(object_storage.MODE_ENV, raising=False)
     monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)

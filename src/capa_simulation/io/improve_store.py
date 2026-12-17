@@ -186,7 +186,9 @@ def store() -> ImproveStore | None:
     wanted = (info.target, info.conditional_put)
     with _STORE_LOCK:
         if _STORE is None or _STORE_PLACE != wanted:
-            _STORE = ImproveStore(S3Drive(info.target), conditional_put=info.conditional_put)
+            _STORE = ImproveStore(
+                S3Drive(info.target), conditional_put=info.conditional_put, seed_path=SEED_PATH
+            )
             _STORE_PLACE = wanted
         return _STORE
 
