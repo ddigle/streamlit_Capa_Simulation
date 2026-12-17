@@ -303,7 +303,7 @@ function buildSquare() {
   rectSolid(sc, 18, 11, 4, 2); rectSolid(sc, 19, 10, 2, 1); sc.seats.push(...rimSeats(18, 11, 4, 2));
   obj(sc, { spr: ART.shop, x: 15 * 16 - 1, y: 6 * 16 + 1 - SIZE.shop[1], sy: 6 * 16 - 1, sh: [17 * 16, 6 * 16 - 2, 32, 3], see: SEE, fade: 1, pad: 14 });
   rectSolid(sc, 15, 3, 4, 3);
-  sc.acts.push({ kind: 'shop', x: 15, y: 3, w: 4, h: 4, label: '씨앗 · 가구 가게' });
+  sc.acts.push({ kind: 'shop', x: 15, y: 3, w: 4, h: 4, label: '가게' });
   obj(sc, { spr: ART.board, x: 23 * 16 - 1, y: 7 * 16 - SIZE.board[1], sy: 7 * 16 - 2, sh: [24 * 16, 7 * 16 - 2, 14, 2], see: SEE, fade: 1 });
   rectSolid(sc, 23, 6, 2, 1);
   sc.acts.push({ kind: 'board', x: 23, y: 5, w: 2, h: 3, label: '마을 게시판' });
