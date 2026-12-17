@@ -349,6 +349,51 @@ def test_the_same_key_twice_makes_one_card(world: Server) -> None:
     assert len(index["rows"]) == 1
 
 
+def test_a_write_that_landed_stays_ok_when_the_index_put_fails(world: Server) -> None:
+    """카드 판이 들어간 뒤 같은 쓰기의 요약 쓰기가 저장소 안 됨(5xx)으로 실패해 물러남이 걸려도
+    답은 200 이고 감사는 ok 한 줄이며, 같은 열쇠로 다시 보내면 장부가 답을 되풀이한다(카드 · 사진이
+    겹쳐 서지 않는다)."""
+    recorder.start(env="cdep", version="202612180000", inst="demo-inst")
+    world.create()
+    world.store.force_on("PUT", improve_store.INDEX_KEY, status=503, code="SlowDown", times=9)
+    key = f"demo-{uuid.uuid4().hex}"
+    first = world.call(
+        "POST", "/improve/cards", VIEWER, card_body(world.floor), idempotency_key=key
+    )
+    assert first.status == 200, first.text
+    assert data(first)["card"]["no"] == 2 and data(first)["replayed"] is False
+    store = improve_store.current()
+    assert store is not None and store.paused_for() > 0
+    again = world.call(
+        "POST", "/improve/cards", VIEWER, card_body(world.floor), idempotency_key=key
+    )
+    assert again.status == 200, again.text
+    assert data(again)["card"]["no"] == 2 and data(again)["replayed"] is True
+    puts = [path for method, path in world.improve_requests() if method == "PUT"]
+    assert sum("/improve/cards/2/r" in path for path in puts) == 1
+    assert not any("/improve/cards/3/" in path for path in puts)
+    lines = [line for line in recorder.take_pending() if line["ev"] == "data_improve_card"]
+    assert [line["det"]["result"] for line in lines] == ["ok", "ok"]
+
+
+def test_a_photo_that_landed_stays_ok_when_the_index_put_fails(world: Server) -> None:
+    recorder.start(env="cdep", version="202612180000", inst="demo-inst")
+    world.create()
+    world.store.force_on("PUT", improve_store.INDEX_KEY, status=503, code="SlowDown", times=9)
+    key = f"demo-{uuid.uuid4().hex}"
+    first = world.upload(1, idempotency_key=key)
+    assert first.status == 200, first.text
+    assert len(data(first)["card"]["photos"]["before"]) == 1
+    again = world.upload(1, idempotency_key=key)
+    assert again.status == 200, again.text
+    assert data(again)["replayed"] is True
+    assert len(data(again)["card"]["photos"]["before"]) == 1
+    photos = {improve_store.photo_key(1, 1, "v"), improve_store.photo_key(1, 1, "t")}
+    assert {key for key in world.store.objects if "/photos/1/" in key} == photos
+    lines = [line for line in recorder.take_pending() if line["ev"] == "data_improve_photo"]
+    assert [line["det"]["result"] for line in lines] == ["ok"]
+
+
 def test_bad_bodies_are_422_and_off_plan_is_beside_the_floor(world: Server) -> None:
     for change in (
         {"title": "   "},

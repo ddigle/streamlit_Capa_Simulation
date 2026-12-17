@@ -164,8 +164,12 @@ def categories_json(book: improve_store.CategoryBook) -> dict[str, Any]:
     }
 
 
-def _ver(store: improve_store.ImproveStore) -> int:
-    return store.read_index(fresh=False).ver
+def _ver(store: improve_store.ImproveStore) -> int | None:
+    """메모리 요약의 `ver` — 저장소 물러남을 다시 보지 않는다. 쓰기가 들어간 뒤 같은 쓰기의 요약
+    쓰기가 실패해 물러남이 걸려도 성공한 쓰기를 실패 답으로 바꾸지 않는다(같은 열쇠로 다시 보내면
+    장부가 답을 되풀이한다). 요약을 아직 한 번도 읽지 못했으면 None 이다."""
+    index = store.memory_index()
+    return None if index is None else index.ver
 
 
 def _done(text: str, store: improve_store.ImproveStore, **extra: Any) -> tuple[int, dict[str, Any]]:
@@ -430,7 +434,7 @@ async def card_route(request: Request) -> JSONResponse:
     store = improve_gate.the_store()
     seen = viewer()
 
-    def read() -> tuple[improve_store.Card, int]:
+    def read() -> tuple[improve_store.Card, int | None]:
         card = store.read_card(no)
         return card, _ver(store)
 

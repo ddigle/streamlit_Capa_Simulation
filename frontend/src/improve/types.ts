@@ -45,7 +45,7 @@ export type ImproveCard = {
   hidden: { at: string } | null
   can: ImproveCardCan
 }
-export type ImproveCardAnswer = { card: ImproveCard; ver: number }
+export type ImproveCardAnswer = { card: ImproveCard; ver: number | null }
 
 export type ImproveBesideField =
   | 'title' | 'text' | 'cat' | 'before' | 'after' | 'floor' | 'photo' | 'name' | 'letter' | 'items'
@@ -55,7 +55,7 @@ export type ImproveCategoriesAnswer = { rev: number; items: ImproveCategory[]; c
 export type ImproveWriteResult = {
   card?: ImproveCard
   categories?: ImproveCategoriesAnswer
-  ver?: number
+  ver?: number | null
   no?: number
   objects?: number
   notices?: AlertNote[]
