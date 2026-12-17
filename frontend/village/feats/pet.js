@@ -14,10 +14,17 @@ import { buildPets, DISH, dishAt, dishBack, dishFront, heartSprite, petBox, petS
 
 // 내가 보내고 그리는 동물 글 — 저장을 읽은 뒤 · 다른 판을 받은 뒤 · 바뀐 때만 짓는다(빈 글이면 동물 없음 · 숨김). 그리는 모습도 이 글을 푼 것이라 이웃 화면과 같다
 let mine = '';
-// 이 장면에 보이는 동물 — 열쇠는 'me' 나 이웃의 peer. { code 받은 글, look 푼 것, st 따라가기 셈(rules/pet.js), dir 보는 쪽, pose · fr 그릴 자세와 장 }
+// 이 장면에 보이는 동물 — 열쇠는 'me' 나 이웃의 peer. { code 받은 글, look 푼 것, st 따라가기 셈(rules/pet.js), dir 보는 쪽, mx · my 보는 쪽을 가르는
+// 요즘 움직임, pose · fr 그릴 자세와 장 }
 const PETS = new Map();
 // 쉬러 가는 걸음이 이만큼(점) 안이면 보는 쪽을 안 바꾼다 — 걷던 거리 18 에서 쉬는 거리 21 로 1 ~ 3점 물러날 때 깜빡 뒤를 보지 않게
 const SETTLE = 6;
+// 보는 쪽은 한 장의 걸음이 아니라 이 시간(초)으로 옅어지게 쌓은 움직임으로 가른다 — 대각선의 한 장 걸음은 소수 오차 · 발자국 계단(이웃은 정수로 받은
+// 자리)으로 가로 · 세로가 프레임마다 엎치락뒤치락한다
+const FACE_S = 0.08;
+// 옆으로 돌아서려면 가로가 세로의 SIDE_IN 배를 넘어야 하고, 옆을 보다가도 SIDE_OUT 배 밑이면 위 · 아래로 — 대각선은 주인(input.js moveMe)처럼 위 · 아래를
+// 보고, 두 문턱 사이에서는 보던 쪽 그대로라 되돌지 않는다
+const SIDE_IN = 2, SIDE_OUT = 1.5;
 // 걷는 장 차례 — 선 장 · 걸음 하나 · 선 장 · 걸음 둘(1초에 아홉 장), 앉아 흔드는 꼬리는 1초에 네 번
 const GAIT = [0, 1, 0, 2];
 let calm = { matches: false };
@@ -31,7 +38,8 @@ function myCode() {
 }
 // 지금 데리고 있는 하나 — 없으면 null
 const myOne = () => petOf(S.save && S.save.pet);
-const dirOf = (dx, dy) => (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : dy < 0 ? 1 : 0);
+// 쌓은 움직임 (mx, my) 로 고른 보는 쪽 — d 는 지금 보는 쪽
+const faceOf = (d, mx, my) => (Math.abs(mx) > (d >= 2 ? SIDE_OUT : SIDE_IN) * Math.abs(my) ? (mx < 0 ? 2 : 3) : my < 0 ? 1 : 0);
 
 // 발 점이 설 수 있는 칸인가 — 막힌 칸 · 출구 칸은 안 된다
 function freeHere(x, y) { const sc = S.scene, tx = Math.floor(x / 16), ty = Math.floor((y - 4) / 16); return !blockedIn(sc, tx, ty) && !onExit(sc, tx, ty); }
@@ -42,7 +50,7 @@ function stepOne(k, code, o, t, dt, now) {
   let q = PETS.get(k);
   if (!q || q.code !== code) {
     const look = decPet(code); if (!look) { PETS.delete(k); return; }
-    const was = !!q; if (!q) PETS.set(k, (q = { st: null, dir: t.d, pose: 'stand', fr: 0 }));
+    const was = !!q; if (!q) PETS.set(k, (q = { st: null, dir: t.d, mx: 0, my: 0, pose: 'stand', fr: 0 }));
     q.code = code; q.look = look;
     if (was && UI.petCardFresh) UI.petCardFresh(k); // 띄운 그 동물의 카드는 새 모습의 글로(자라서 「아기」 가 빠짐)
   }
@@ -50,10 +58,17 @@ function stepOne(k, code, o, t, dt, now) {
   const was = q.st, bx = was ? was.x : 0, by = was ? was.y : 0;
   const st = (q.st = was ? petStep(was, S.sceneKey, o, t, dt, freeHere) : petNew(S.sceneKey, o, t, freeHere));
   if (st.v > 6) {
-    // 걷는 동안은 움직인 쪽. 멈춘 뒤 쉬는 자리로 맞추는 짧은 걸음에서는 돌아서지 않는다
+    // 걷는 동안은 쌓은 움직임의 쪽 — 걷기 시작한 첫 장부터 쌓아 곧바로 그 쪽을 본다. 멈춘 뒤 쉬는 자리로 맞추는 짧은 걸음에서는 돌아서지 않는다
     const far = st.still < STILL || Math.hypot(st.spot[0] - st.x, st.spot[1] - st.y) > SETTLE;
-    if (was && far && (st.x !== bx || st.y !== by)) q.dir = dirOf(st.x - bx, st.y - by);
-  } else if (st.still >= STILL) q.dir = st.at.d; // 쉬는 동안은 주인이 보는 쪽(몸만 돌린 것은 TURN 초 뒤에 따라온다)
+    if (was && far && (st.x !== bx || st.y !== by)) {
+      const keep = Math.exp(-dt / FACE_S); q.mx = q.mx * keep + st.x - bx; q.my = q.my * keep + st.y - by;
+      q.dir = faceOf(q.dir, q.mx, q.my);
+    } else q.mx = q.my = 0;
+  } else {
+    // 서면(새로 놓이거나 멀리 튄 때도 걸음이 0) 쌓은 것을 비운다. 쉬는 동안은 주인이 보는 쪽(몸만 돌린 것은 TURN 초 뒤에 따라온다)
+    q.mx = q.my = 0;
+    if (st.still >= STILL) q.dir = st.at.d;
+  }
   q.pose = petPose(st, !!o.po);
   q.fr = q.pose === 'walk' ? GAIT[Math.floor(now / 111) % 4] : q.pose === 'sit' && !calm.matches ? Math.floor(now / 250) % 2 : 0;
   if (q.eat) eating(k, q);
