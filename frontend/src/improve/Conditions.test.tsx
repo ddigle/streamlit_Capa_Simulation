@@ -7,9 +7,9 @@ import type { ImproveCategory, ImproveState } from './types.ts'
 afterEach(() => cleanup())
 
 const CATS: ImproveCategory[] = [
-  { id: 2, name: 'DEMO 안전', letter: 'B', order: 2, retired: false, color: '#3366aa' },
-  { id: 1, name: 'DEMO 품질', letter: 'A', order: 1, retired: false, color: '#aa3366' },
-  { id: 3, name: 'DEMO 옛 분류', letter: 'C', order: 3, retired: true, color: '#888888' },
+  { id: 2, name: 'DEMO 안전', letter: 'B', order: 2, retired: false, color: 'blue' },
+  { id: 1, name: 'DEMO 품질', letter: 'A', order: 1, retired: false, color: 'rose' },
+  { id: 3, name: 'DEMO 옛 분류', letter: 'C', order: 3, retired: true, color: 'gray' },
 ]
 
 const field = (container: HTMLElement, slug: string) => container.querySelector<HTMLButtonElement>(`[data-key="sidebar_page_${slug}_field"]`)!
