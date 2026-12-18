@@ -1,4 +1,4 @@
-// Purpose: 카드 목록 줄 → 개선 지도 주소 — 목록이 짓고, 지도가 읽은 뒤 주소에서 걷는다. 낱말은 링크 낱말 표(links.gen LINK_PARAMS).
+// Purpose: 카드 목록 줄 ↔ 개선 지도 주소 — 목록 줄 → 지도(층 · 카드), 지도 가장자리 → 목록(번호 찾기). 짓는 쪽이 짓고 받는 쪽이 읽은 뒤 주소에서 걷는다. 낱말은 링크 낱말 표(links.gen LINK_PARAMS).
 // 분류는 쉼표로 잇는 한 낱말이다(주소 한 칸 — 창구 질의는 되풀이 꼴, query.ts). 꼴이 틀린 칸은 칸째 버린다.
 import { LINK_PARAMS } from '../router/links.gen.ts'
 import { hrefFor } from '../router/router.ts'
@@ -6,8 +6,11 @@ import { dayIndex, type DayRange } from '../ui/stlike/dateRange.ts'
 import { catWord, NO_CATEGORY } from './query.ts'
 
 export type MapLink = { floor: string | null; card: number | null; range: DayRange | null; cats: (number | null)[] }
+/** 개선 지도 가장자리(도면 밖 카드) → 카드 목록 — 그 번호로 찾은 꼴 · 지도가 보던 층 · 범위. */
+export type CardsLink = { find: number; floor: string | null; range: DayRange | null }
 
 const SCREEN = 'improve_map'
+const CARDS_SCREEN = 'improve_cards'
 const FLOOR = /^C\d-\d+F$/
 const NUMBER = /^[1-9]\d{0,5}$/
 /** 카드 번호 · 분류 id 상한(서버 improve_store.NUMBER_MAX). */
@@ -67,10 +70,41 @@ export function readMapLink(search: string): MapLink | null {
 /** 읽은 뒤 주소에서 다섯 낱말을 걷는다(history.replaceState — Space 현황 index.tsx 꼴). 개선 지도 주소일 때만 — 숨은 탭이 남의 주소
  *  낱말(from · floor 는 다른 화면도 씀)을 걷지 않게. */
 export function dropMapLink(): void {
+  dropWords(SCREEN)
+}
+
+/** 지도 가장자리 → 카드 목록 주소(hrefFor('improve_cards', …)). 층은 있을 때만, 범위는 양 끝이 다 있을 때만. */
+export function cardsHref(link: CardsLink): string {
+  const params: { find: string; floor?: string; from?: string; to?: string } = { find: String(link.find) }
+  if (link.floor) params.floor = link.floor
+  if (link.range?.start && link.range.end) {
+    params.from = link.range.start
+    params.to = link.range.end
+  }
+  return hrefFor(CARDS_SCREEN, params)
+}
+
+/** 카드 목록 주소 질의 → 넘어온 값. 번호(1 ~ 999999 정수)가 없거나 틀리면 null, 층 · 범위는 꼴이 틀리면 칸째 버린다. */
+export function readCardsLink(search: string): CardsLink | null {
+  const query = new URLSearchParams(search)
+  const findWord = query.get('find')
+  const find = findWord === null ? null : numberOf(findWord)
+  if (find === null) return null
+  const floorWord = query.get('floor')
+  const floor = floorWord !== null && FLOOR.test(floorWord) ? floorWord : null
+  return { find, floor, range: readRange(query.get('from'), query.get('to')) }
+}
+
+/** 읽은 뒤 카드 목록 주소에서 네 낱말을 걷는다 — 카드 목록 주소일 때만(dropMapLink 꼴). */
+export function dropCardsLink(): void {
+  dropWords(CARDS_SCREEN)
+}
+
+function dropWords(screen: typeof SCREEN | typeof CARDS_SCREEN): void {
   const url = new URL(window.location.href)
-  if (url.pathname !== hrefFor(SCREEN)) return
+  if (url.pathname !== hrefFor(screen)) return
   let dropped = false
-  for (const name of LINK_PARAMS[SCREEN]) {
+  for (const name of LINK_PARAMS[screen]) {
     if (!url.searchParams.has(name)) continue
     url.searchParams.delete(name)
     dropped = true

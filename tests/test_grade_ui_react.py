@@ -24,7 +24,7 @@ from starlette.responses import JSONResponse
 from test_improve_plan import _served_data_dir, drawn  # noqa: F401
 from test_improve_routes import Server, mock, world  # noqa: F401
 
-from capa_simulation import navigation, settings
+from capa_simulation import settings
 from capa_simulation.api import improve_gate, write_gate
 from capa_simulation.auth import grades, request_context
 from capa_simulation.auth.identity import Identity
@@ -96,30 +96,12 @@ def test_the_lane_hands_no_root_file() -> None:
 
 @GRADE_PARAMS
 @pytest.mark.parametrize("action", sorted(COVERED_ACTIONS))
-def test_the_write_wall_parts_the_four_grades_while_unfinished(
+def test_the_write_wall_parts_the_four_grades(
     monkeypatch: pytest.MonkeyPatch, grade: str, action: str
 ) -> None:
-    """「구현 중」 동안 — 등급이 모자라면 `grade`, 지나면 「구현 중」(개발자만 지나 자리까지)."""
+    """모두에게 연 판 — 등급이 모자라면 `grade`, 지나면 자리 판정까지(ready 면 거절 없음)."""
     _world(monkeypatch)
     _ready(monkeypatch)
-    with request_context.bound(request_context.RequestIdentity(identity(GRADE_ACCOUNTS[grade]))):
-        answer = improve_gate.write_refusal(action)
-    if grade not in ALLOWED[action]:
-        assert _error(answer) == (403, "grade")
-    elif grade == grades.DEVELOPER:
-        assert answer is None
-    else:
-        assert _error(answer) == (403, improve_gate.UNFINISHED)
-
-
-@GRADE_PARAMS
-@pytest.mark.parametrize("action", sorted(COVERED_ACTIONS))
-def test_the_write_wall_parts_the_four_grades_once_finished(
-    monkeypatch: pytest.MonkeyPatch, grade: str, action: str
-) -> None:
-    _world(monkeypatch)
-    _ready(monkeypatch)
-    monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)
     with request_context.bound(request_context.RequestIdentity(identity(GRADE_ACCOUNTS[grade]))):
         answer = improve_gate.write_refusal(action)
         manage = improve_gate.manage_refusal()
@@ -148,10 +130,9 @@ def test_the_buttons_follow_the_grade(monkeypatch: pytest.MonkeyPatch, grade: st
 
 
 @pytest.fixture
-def finished(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """경로 시험 — 「구현 중」 을 내리고 열쇠 장부 · DB 경로를 시험 뒤 되돌린다."""
+def clean_book(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """경로 시험 — 열쇠 장부 · DB 경로를 시험 뒤 되돌린다."""
     monkeypatch.delenv(improve_store.SWITCH_ENV, raising=False)
-    monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)
     monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", settings.EQUIPMENT_DUCKDB_PATH)
     monkeypatch.setattr(settings, "DUCKDB_PATH", settings.DUCKDB_PATH)
     write_gate.BOOK.clear()
@@ -161,7 +142,7 @@ def finished(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 
 @GRADE_PARAMS
 def test_the_routes_part_the_four_grades(
-    finished: None,
+    clean_book: None,
     world: Server,  # noqa: F811
     grade: str,
 ) -> None:

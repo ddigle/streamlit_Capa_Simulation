@@ -1,8 +1,8 @@
-// Purpose: 시험 — 카드 목록 → 개선 지도 주소를 짓고 읽고 걷는지, 꼴이 틀린 칸은 칸째 버리는지 본다.
+// Purpose: 시험 — 카드 목록 ↔ 개선 지도 주소(목록 줄 → 지도 · 지도 가장자리 → 목록)를 짓고 읽고 걷는지, 꼴이 틀린 칸은 칸째 버리는지 본다.
 import { afterEach, describe, expect, it } from 'vitest'
 import { LINK_PARAMS } from '../router/links.gen.ts'
 import { hrefFor } from '../router/router.ts'
-import { dropMapLink, mapHref, readMapLink } from './link.ts'
+import { cardsHref, dropCardsLink, dropMapLink, mapHref, readCardsLink, readMapLink } from './link.ts'
 
 afterEach(() => window.history.replaceState(null, '', '/'))
 
@@ -63,5 +63,41 @@ describe('읽은 뒤 걷기', () => {
     window.history.replaceState(null, '', '/static_capa?from=2026-01-01&floor=C1-2F')
     dropMapLink()
     expect(window.location.search).toBe('?from=2026-01-01&floor=C1-2F')
+  })
+})
+
+describe('지도 가장자리 → 카드 목록 주소', () => {
+  it('번호 · 층 · 범위를 싣고, 읽으면 같은 값이다', () => {
+    const link = { find: 11, floor: 'C1-2F', range: { start: '2026-11-18', end: '2026-12-18' } }
+    const url = new URL(cardsHref(link), 'http://demo.invalid')
+    expect(url.pathname).toBe(hrefFor('improve_cards'))
+    expect(Object.fromEntries(url.searchParams)).toEqual({ find: '11', floor: 'C1-2F', from: '2026-11-18', to: '2026-12-18' })
+    expect(readCardsLink(url.search)).toEqual(link)
+  })
+
+  it('층 · 범위가 없으면 번호만 싣는다', () => {
+    expect(cardsHref({ find: 999_999, floor: null, range: { start: '2026-01-01', end: null } })).toBe(`${hrefFor('improve_cards')}?find=999999`)
+  })
+
+  it('번호가 없거나 틀리면 null, 층 · 범위는 꼴이 틀리면 칸째 버린다', () => {
+    expect(readCardsLink('')).toBeNull()
+    expect(readCardsLink('?floor=C1-2F&from=2026-01-01&to=2026-01-02')).toBeNull()
+    for (const word of ['0', '07', '1000000', 'x', '']) expect(readCardsLink(`?find=${word}`)).toBeNull()
+    expect(readCardsLink('?find=5&floor=C1-2&from=2026-02-02&to=2026-02-01')).toEqual({ find: 5, floor: null, range: null })
+  })
+
+  it('카드 목록 주소에서 네 낱말만 걷고 다른 화면 주소는 두며, 지도 걷기는 목록 주소를 건드리지 않는다', () => {
+    const state = { demo: 2 }
+    window.history.replaceState(state, '', `${hrefFor('improve_cards')}?find=3&floor=C1-2F&from=2026-01-01&to=2026-01-02&tab=x#h`)
+    dropMapLink()
+    expect(window.location.search).toBe('?find=3&floor=C1-2F&from=2026-01-01&to=2026-01-02&tab=x')
+    dropCardsLink()
+    expect(window.location.search).toBe('?tab=x')
+    expect(window.location.hash).toBe('#h')
+    expect(window.history.state).toEqual(state)
+    expect([...LINK_PARAMS.improve_cards]).toEqual(['find', 'floor', 'from', 'to'])
+    window.history.replaceState(null, '', `${hrefFor('improve_map')}?find=3&floor=C1-2F`)
+    dropCardsLink()
+    expect(window.location.search).toBe('?find=3&floor=C1-2F')
   })
 })

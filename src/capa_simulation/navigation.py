@@ -24,10 +24,6 @@ from capa_simulation.module_registry import ModuleScan
 # 달랐다. 본문이 이미 쓰고 있던 표기로 통일했다.
 IMPLEMENTING_SUFFIX = "(구현중)"
 
-# 개선 카드 「구현 중」 — 화면 선언과 창구(api/improve_gate)가 함께 읽는 한 곳. S4 에서 이 줄을
-# 지운다.
-IMPROVE_UNFINISHED: Final = True
-
 
 def _implementing(title: str) -> str:
     return f"{title} {IMPLEMENTING_SUFFIX}"
@@ -602,12 +598,14 @@ SIDEBAR_GROUPS: tuple[SidebarGroupSpec, ...] = (
     SidebarGroupSpec("dynamic_capa", DYNAMIC_CAPA, DYNAMIC_CAPA_SUBPAGES),
 )
 
-# 목록 → 개선 지도 주소 인자(screen_links 표가 이 상수를 가리킨다 — 화면은 FE/improve/link.ts).
+# 목록 → 개선 지도 · 개선 지도 가장자리 → 목록(find 는 카드 번호 찾기) 주소 인자(screen_links 표가
+# 이 상수를 가리킨다 — 화면은 FE/improve/link.ts).
 IMPROVE_FLOOR_PARAM: Final = "floor"
 IMPROVE_CARD_PARAM: Final = "card"
 IMPROVE_FROM_PARAM: Final = "from"
 IMPROVE_TO_PARAM: Final = "to"
 IMPROVE_CATS_PARAM: Final = "cats"
+IMPROVE_FIND_PARAM: Final = "find"
 
 
 @dataclass(frozen=True)
@@ -633,7 +631,6 @@ IMPROVE_MAP = PageSpec(
     reads_scenario=False,
     reads_period=False,
     has_page_conditions=True,
-    in_progress=IMPROVE_UNFINISHED,
 )
 IMPROVE_CARDS = PageSpec(
     "frontend/src/screens/improve_cards",
@@ -642,7 +639,6 @@ IMPROVE_CARDS = PageSpec(
     reads_scenario=False,
     reads_period=False,
     has_page_conditions=True,
-    in_progress=IMPROVE_UNFINISHED,
 )
 REACT_GROUPS: tuple[ReactGroupSpec, ...] = (
     ReactGroupSpec(

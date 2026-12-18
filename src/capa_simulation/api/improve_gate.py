@@ -3,9 +3,8 @@
 """개선 카드 창구의 공용 몫(쓰기 창구 `api/improve_view` · 보기 `api/improve_views`).
 
 **판정 차례.** 쓰기는 끄개 off(404) → 끄개 read(403) → 신원(401) → 등급
-(`write_gate.grade_refusal` — 403, 감사 한 줄) → 「구현 중」(403) → 저장 자리(off 404 · unset 503)
-차례다. 등급을 「구현 중」 · 자리 앞에 두어, S3 가 없는 고정물에서도 관리자 몫 벽이 `grade` 로
-잡힌다. 판정은 S3 를 부르지 않는다.
+(`write_gate.grade_refusal` — 403, 감사 한 줄) → 저장 자리(off 404 · unset 503) 차례다. 등급을 자리
+앞에 두어, S3 가 없는 고정물에서도 관리자 몫 벽이 `grade` 로 잡힌다. 판정은 S3 를 부르지 않는다.
 
 **칸.** S3 를 부르는 일은 루프 위 세마포어(읽기 · 쓰기 · 사진 받기)를 쥔 뒤에만 스레드 풀로 넘긴다.
 JSON 쓰기 본문(상한 16 KiB)은 쓰기 칸을 쥐기 전에 다 읽는다 — 느리게 흘리는 손님이 칸을 쥐지 않게.
@@ -45,7 +44,6 @@ T = TypeVar("T")
 OFF: Final = "improve_off"
 UNSET: Final = "improve_unset"
 READ_ONLY: Final = "improve_read_only"
-UNFINISHED: Final = "unfinished_hidden"
 LOGIN: Final = "login_required"
 BUSY: Final = "busy"
 TOO_LARGE: Final = "too_large"
@@ -68,9 +66,6 @@ PHOTO_WAIT: Final = 9.0
 UPLOAD_WAIT: Final = 4.0
 BUSY_RETRY_SECONDS: Final = 2
 SPLIT_HEADER: Final = "X-Capa-Split"
-
-# 「구현 중」 멈춤 글의 화면 id — 개선 지도(첫 화면).
-SCREEN: Final = "improve_map"
 
 # --- 글 --------------------------------------------------------------------------------------
 OFF_TEXT: Final = "개선 카드를 끈 서버입니다"
@@ -246,29 +241,11 @@ def closed() -> JSONResponse | None:
     return None
 
 
-def hidden() -> bool:
-    """「구현 중」 동안 그 화면을 볼 등급이 아닌가(막으면 감사 한 줄)."""
-    from capa_simulation import navigation
-    from capa_simulation.api import read_gate
-
-    return bool(navigation.IMPROVE_UNFINISHED) and read_gate.refused("screen.unfinished")
-
-
-def unfinished_answer() -> JSONResponse:
-    """403 `unfinished_hidden` — 숨긴 화면의 멈춤 글(`pending_view.stop_payload` 꼴)."""
-    from capa_simulation.api import pending_view
-
-    stopped = pending_view.stop_payload(SCREEN)
-    return write_gate.answer(403, stopped, error=UNFINISHED, message=stopped["stop"]["text"])
-
-
 def read_refusal() -> JSONResponse | None:
-    """읽기 — 끄개 off → 「구현 중」 → 저장 자리."""
+    """읽기 — 끄개 off → 저장 자리."""
     shut = closed()
     if shut is not None:
         return shut
-    if hidden():
-        return unfinished_answer()
     return _place_refusal(bucket_place.place().state)
 
 
@@ -280,7 +257,7 @@ def _signed_in() -> bool:
 
 
 def write_refusal(action: str) -> JSONResponse | None:
-    """쓰기 — 끄개 off → 끄개 read → 신원 → 등급 → 「구현 중」 → 저장 자리(S3 를 부르지 않는다)."""
+    """쓰기 — 끄개 off → 끄개 read → 신원 → 등급 → 저장 자리(S3 를 부르지 않는다)."""
     shut = closed()
     if shut is not None:
         return shut
@@ -291,8 +268,6 @@ def write_refusal(action: str) -> JSONResponse | None:
     refused = write_gate.grade_refusal(action)
     if refused is not None:
         return _warning(refused[0], refused[1], 403)
-    if hidden():
-        return unfinished_answer()
     return _place_refusal(bucket_place.place().state)
 
 

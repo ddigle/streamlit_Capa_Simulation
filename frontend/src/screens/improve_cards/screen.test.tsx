@@ -1,4 +1,4 @@
-// Purpose: 시험 — 카드 목록 화면: 표 칸 · 대표 미리보기(동시 2 · 503 한 번 다시), 빈 표 셋(없음 · 저장소 없음 · 데이터 Error) · 멈춤 둘(숨긴 구현 중 · 끈 서버), 줄 누름 → 개선 지도 주소(숨긴 · 도면 밖 포함), 엑셀(서버 이름 저장 · 409 알림 · 다시 읽기 · 판 없음 잠김), 관리자만 「분류 목록」(저장 · 거부 알림과 그 줄 초점 · 409 다시 읽기) · 「숨긴 카드」.
+// Purpose: 시험 — 카드 목록 화면: 표 칸 · 대표 미리보기(동시 2 · 503 한 번 다시), 빈 표 셋(없음 · 저장소 없음 · 데이터 Error) · 멈춤(끈 서버), 줄 누름 → 개선 지도 주소(숨긴 · 도면 밖 포함), 지도 가장자리에서 넘어온 찾기(번호 · 층 · 기간), 엑셀(서버 이름 저장 · 409 알림 · 다시 읽기 · 판 없음 잠김), 관리자만 「분류 목록」(저장 · 거부 알림과 그 줄 초점 · 409 다시 읽기) · 「숨긴 카드」.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -222,25 +222,14 @@ describe('빈 표 셋', () => {
 })
 
 describe('멈춤', () => {
-  it('숨긴 구현 중 화면(403)은 서버 멈춤 글 + 「HOME 으로」 만 그린다', async () => {
-    serve((url) =>
-      url.pathname === '/api/v1/views/improve_cards'
-        ? answer({ screen: 'improve_cards', stop: { text: '구현 중인 화면입니다', home: 'HOME 으로' } }, 403, { error: 'unfinished_hidden', message: '구현 중인 화면입니다' })
-        : null,
-    )
-    mount()
-    await waitFor(() => expect(document.querySelector('[data-key="unfinished_stop"]')?.textContent).toContain('구현 중인 화면입니다'))
-    expect(xlsxButton()).toBeNull()
-    expect(slot.querySelector('[data-slug]')).toBeNull()
-    expect(alertsStore.getState().rows).toEqual([])
-  })
-
-  it('개선 카드를 끈 서버(404)는 서버 글을 같은 멈춤 꼴로 그린다', async () => {
+  it('개선 카드를 끈 서버(404)는 서버 글을 멈춤 꼴로 그린다 — 사이드바 칸 · 알림 없이', async () => {
     serve((url) => (url.pathname === '/api/v1/views/improve_cards' ? answer(null, 404, { error: 'improve_off', message: '개선 카드를 끈 서버입니다' }) : null))
     mount()
     await waitFor(() => expect(document.querySelector('[data-key="unfinished_stop"]')?.textContent).toContain('개선 카드를 끈 서버입니다'))
     expect(document.querySelector('[data-key="unfinished_stop"]')?.textContent).toContain('HOME 으로')
     expect(xlsxButton()).toBeNull()
+    expect(slot.querySelector('[data-slug]')).toBeNull()
+    expect(alertsStore.getState().rows).toEqual([])
   })
 })
 
@@ -269,6 +258,29 @@ describe('줄 누름 → 개선 지도', () => {
     expect(window.location.search).toContain('from=2026-10-01')
     expect(window.location.search).toContain('to=2026-10-31')
     expect(decodeURIComponent(window.location.search)).toContain('cats=2,none')
+  })
+})
+
+describe('지도 가장자리에서 넘어옴', () => {
+  it('찾기 = 번호 · 층 · 기간으로 서고 주소에서 네 낱말을 걷는다 — 분류 · 상태는 처음 값', async () => {
+    writeScreenValue(SCREEN, 'filter', { range: null, all: true, floors: ['C2-3F'], cats: [2], state: 'done', q: '배관', hidden: false })
+    window.history.replaceState(null, '', '/improve_cards?find=11&floor=C1-2F&from=2026-11-18&to=2026-12-18&tab=x')
+    serve(cardsView(() => view({ rows: [row(11)] })))
+    mount()
+    await waitFor(() => expect(viewCalls().at(-1)?.url.search).toBe('?from=2026-11-18&to=2026-12-18&floor=C1-2F&q=11'))
+    expect(window.location.search).toBe('?tab=x')
+    await waitFor(() => expect(bodyRows()).toHaveLength(1))
+    const words = slot.querySelector<HTMLInputElement>('[data-slug="page_improve_q"] input')
+    expect(words?.value).toBe('11')
+  })
+
+  it('번호가 틀린 주소는 조건을 바꾸지 않고 걷지도 않는다', async () => {
+    window.history.replaceState(null, '', '/improve_cards?find=0&floor=C1-2F')
+    serve(cardsView(() => view()))
+    mount()
+    await waitFor(() => expect(bodyRows()).toHaveLength(2))
+    expect(viewCalls().every((call) => call.url.search === '')).toBe(true)
+    expect(window.location.search).toBe('?find=0&floor=C1-2F')
   })
 })
 

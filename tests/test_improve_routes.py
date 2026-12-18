@@ -1,5 +1,5 @@
 # Purpose: 개선 카드 창구(R1 ~ R14)를 새 서버 · 가짜 S3 로 끝에서 끝까지 — 등급 · 잠금 · 열쇠 ·
-# 날짜 · 본문 상한 · 칸 · 사진 머리 · 분류 · 「구현 중」.
+# 날짜 · 본문 상한 · 칸 · 사진 머리 · 분류 · 열람에게 열림.
 
 """`api/improve_view` — 쓰기 · 읽기 창구를 끝에서 끝까지.
 
@@ -8,7 +8,7 @@
   그 도우미의 가짜 버킷 그대로다.
 - 공식 도면은 합성 데모 fleet 한 층(`test_improve_plan.drawn` — 캔버스 400×300 · `DEMO-ZONE` ·
   베이 80 · 기둥 `DEMO-COL-7`)이다.
-- 「구현 중」 표지는 대부분 시험에서 내린다(`navigation.IMPROVE_UNFINISHED`). 사람 · 글은 합성이다.
+- 사람 · 글은 합성이다.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from improve_shapes import improve_shapes
 from test_improve_plan import BAY, ZONE, _served_data_dir, drawn  # noqa: F401
 from web_sso_support import api_headers, plugged, session_cookie, start_operational, write_www
 
-from capa_simulation import navigation, settings
+from capa_simulation import settings
 from capa_simulation.api import app as api_app
 from capa_simulation.api import audit_hooks, host, improve_gate, improve_plan, write_gate
 from capa_simulation.audit import recorder
@@ -69,7 +69,6 @@ def _fresh(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     monkeypatch.setattr(improve_store, "SEED_PATH", empty_seed)
     monkeypatch.delenv(improve_store.SWITCH_ENV, raising=False)
     monkeypatch.delenv(object_storage.MODE_ENV, raising=False)
-    monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)
     monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", settings.EQUIPMENT_DUCKDB_PATH)
     monkeypatch.setattr(settings, "DUCKDB_PATH", settings.DUCKDB_PATH)
     improve_store.reset()
@@ -681,7 +680,8 @@ def test_photos_upload_and_serve_with_their_headers(world: Server) -> None:
     assert view.status == 200 and view.body == VIEW
     assert header(view, "content-type") == "image/jpeg"
     caches = [value for key, value in view.headers if key == "cache-control"]
-    assert caches == ["private, max-age=86400"]
+    assert caches == ["private, no-cache"]
+    assert header(view, "etag") == '"1-1-v"'
     assert header(view, "x-content-type-options") == "nosniff"
     assert header(view, "content-security-policy") == "sandbox; default-src 'none'"
     assert world.call("GET", "/improve/photos/1/1.t.jpg", EDITOR).body == THUMB
@@ -689,7 +689,8 @@ def test_photos_upload_and_serve_with_their_headers(world: Server) -> None:
     for path in ("/improve/photos/1/7.v.jpg", "/improve/photos/1/1.x.jpg"):
         missing = world.call("GET", path, VIEWER)
         assert refused(missing) == (404, "gone")
-        assert header(missing, "cache-control") != "private, max-age=86400"
+        assert header(missing, "cache-control") != "private, no-cache"
+        assert header(missing, "etag") is None
     removed = world.call("DELETE", "/improve/cards/1/photos/1", VIEWER)
     assert removed.status == 200 and data(removed)["card"]["photos"]["before"] == []
     assert data(removed)["card"]["removed"] == []
@@ -704,6 +705,64 @@ def test_photos_upload_and_serve_with_their_headers(world: Server) -> None:
     )
     back = world.call("POST", "/improve/cards/1/photos/1/restore", MANAGER)
     assert back.status == 200 and data(back)["card"]["photos"]["before"][0]["pid"] == 1
+
+
+def test_a_matching_tag_gets_304_only_after_the_photo_is_judged(
+    world: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """꼬리표가 맞으면 304(사진 바이트 읽기 0) — 판정은 그 앞이라 없는 사진 · 낮은 등급의 숨긴 카드
+    사진은 꼬리표가 맞아도 404 다."""
+    world.create()
+    assert world.upload(1).status == 200
+    read: list[tuple[int, int, str]] = []
+    store = improve_gate.the_store()
+    real = store.read_photo
+
+    def counted(no: int, pid: int, size: improve_store.Size) -> bytes:
+        read.append((no, pid, size))
+        return real(no, pid, size)
+
+    monkeypatch.setattr(store, "read_photo", counted)
+    first = world.call("GET", "/improve/photos/1/1.t.jpg", VIEWER)
+    tag = header(first, "etag")
+    assert (first.status, tag, read) == (200, '"1-1-t"', [(1, 1, "t")])
+    for asked in (tag, f"W/{tag}", f'"9-9-v", {tag}', "*"):
+        again = world.call("GET", "/improve/photos/1/1.t.jpg", EDITOR, if_none_match=asked)
+        assert (again.status, again.body) == (304, b""), asked
+        assert (
+            header(again, "etag") == tag and header(again, "cache-control") == "private, no-cache"
+        )
+    assert read == [(1, 1, "t")]
+    other = world.call("GET", "/improve/photos/1/1.v.jpg", VIEWER, if_none_match=tag)
+    assert other.status == 200 and other.body == VIEW and header(other, "etag") == '"1-1-v"'
+    gone = world.call("GET", "/improve/photos/1/7.t.jpg", VIEWER, if_none_match='"1-7-t"')
+    assert refused(gone) == (404, "gone")
+    assert world.call("GET", "/improve/photos/1/1.t.jpg", None, if_none_match=tag).status == 401
+
+    assert world.call("POST", "/improve/cards/1/hide", VIEWER, {}).status == 200
+    read.clear()
+    for loginid in (VIEWER, EDITOR):
+        hidden = world.call("GET", "/improve/photos/1/1.t.jpg", loginid, if_none_match=tag)
+        assert refused(hidden) == (404, "gone"), loginid
+    assert read == []
+
+
+def test_photos_only_managers_receive_are_not_stored(world: Server) -> None:
+    """숨긴 카드 · 뺀 사진(관리자만 받는 것)은 `no-store` 에 꼬리표가 없고, 꼬리표가 맞아도
+    바이트다."""
+    world.create()
+    assert world.upload(1).status == 200
+    assert world.upload(1).status == 200
+    assert world.call("DELETE", "/improve/cards/1/photos/1", VIEWER).status == 200
+    removed = world.call("GET", "/improve/photos/1/1.v.jpg", MANAGER, if_none_match='"1-1-v"')
+    assert (removed.status, removed.body) == (200, VIEW)
+    assert header(removed, "cache-control") == "no-store" and header(removed, "etag") is None
+    kept = world.call("GET", "/improve/photos/1/2.v.jpg", MANAGER)
+    assert header(kept, "cache-control") == "private, no-cache" and header(kept, "etag")
+    assert world.call("POST", "/improve/cards/1/hide", VIEWER, {}).status == 200
+    hidden = world.call("GET", "/improve/photos/1/2.v.jpg", MANAGER, if_none_match='"1-2-v"')
+    assert (hidden.status, hidden.body) == (200, VIEW)
+    assert header(hidden, "cache-control") == "no-store" and header(hidden, "etag") is None
 
 
 def test_photo_uploads_check_side_split_and_jpeg(world: Server) -> None:
@@ -826,33 +885,39 @@ def test_every_answer_matches_the_types_file(world: Server) -> None:
     check(around, "ImproveAroundAnswer")
 
 
-# --- 「구현 중」 ------------------------------------------------------------------------------
-ALL_ROUTES: Final[tuple[tuple[str, str, object, str], ...]] = (
-    ("GET", "/improve/cards/1", None, improve_gate.UNFINISHED),
-    ("POST", "/improve/cards", {}, improve_gate.UNFINISHED),
-    ("PATCH", "/improve/cards/1", {}, improve_gate.UNFINISHED),
-    ("POST", "/improve/cards/1/hide", {}, improve_gate.UNFINISHED),
-    ("POST", "/improve/cards/1/restore", {}, "grade"),
-    ("GET", "/improve/cards/1/purge_preview", None, improve_gate.UNFINISHED),
-    ("DELETE", "/improve/cards/1?rev=1", None, "grade"),
-    ("POST", "/improve/cards/1/photos?side=before", {}, improve_gate.UNFINISHED),
-    ("DELETE", "/improve/cards/1/photos/1", None, improve_gate.UNFINISHED),
-    ("POST", "/improve/cards/1/photos/1/restore", {}, "grade"),
-    ("GET", "/improve/photos/1/1.v.jpg", None, improve_gate.UNFINISHED),
-    ("GET", "/improve/categories", None, improve_gate.UNFINISHED),
-    ("PUT", "/improve/categories", {}, "grade"),
-    ("GET", "/improve/around?floor=C1-1F&x=1&y=1", None, improve_gate.UNFINISHED),
+# --- 열기(「구현 중」 걷음) -------------------------------------------------------------------
+# (방법, 경로, 본문, 관리자 몫) — 관리자 몫은 열람에게 등급 벽 `grade`, 나머지는 열람에게 열린다.
+ALL_ROUTES: Final[tuple[tuple[str, str, object, bool], ...]] = (
+    ("GET", "/improve/cards/1", None, False),
+    ("POST", "/improve/cards", {}, False),
+    ("PATCH", "/improve/cards/1", {}, False),
+    ("POST", "/improve/cards/1/restore", {}, True),
+    ("GET", "/improve/cards/1/purge_preview", None, True),
+    ("DELETE", "/improve/cards/1?rev=1", None, True),
+    ("POST", "/improve/cards/1/photos?side=before", {}, False),
+    ("DELETE", "/improve/cards/1/photos/1", None, False),
+    ("POST", "/improve/cards/1/photos/1/restore", {}, True),
+    ("GET", "/improve/photos/1/1.v.jpg", None, False),
+    ("GET", "/improve/categories", None, False),
+    ("PUT", "/improve/categories", {}, True),
+    ("GET", "/improve/around?floor=C1-1F&x=1&y=1", None, False),
+    ("POST", "/improve/cards/1/hide", {}, False),
 )
 
 
-def test_unfinished_hides_every_route_from_a_viewer(
-    world: Server, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", True)
+def test_every_route_is_open_to_a_viewer_but_the_manager_walls(world: Server) -> None:
+    """모두에게 연 판 — 열람 쿠키로 열람 몫 경로는 등급 · 멈춤 거절 없이 닿고(본문 꼴 · 없음 거절은
+    그 경로의 답), 관리자 몫만 403 `grade` 다. 「구현 중」 멈춤 낱말은 어디에도 없다."""
+    world.create()
     assert len(ALL_ROUTES) == 14
-    for method, path, body, code in ALL_ROUTES:
-        assert refused(world.call(method, path, VIEWER, body)) == (403, code), path
-    assert world.improve_requests() == []
+    for method, path, body, manager in ALL_ROUTES:
+        answer = world.call(method, path, VIEWER, body)
+        status, code = refused(answer)
+        assert code != "unfinished_hidden", path
+        if manager:
+            assert (status, code) == (403, "grade"), path
+        else:
+            assert status != 403 and status < 500, (path, answer.text)
 
 
 # --- 그때 이름 미리 보기 -------------------------------------------------------------------

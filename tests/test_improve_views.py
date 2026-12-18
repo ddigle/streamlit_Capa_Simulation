@@ -13,7 +13,7 @@ import json
 import re
 import zipfile
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,7 +25,7 @@ from improve_shapes import API_TYPES, Shapes, improve_shapes, type_table
 from starlette.applications import Starlette
 from starlette.routing import Mount, Route
 
-from capa_simulation import navigation, settings
+from capa_simulation import settings
 from capa_simulation.api import heavy_gate, improve_gate, improve_plan, improve_views, space_editor
 from capa_simulation.api.app import ApiHeaders
 from capa_simulation.auth import grades, request_context
@@ -33,7 +33,7 @@ from capa_simulation.io import bucket_place
 from capa_simulation.io import improve_store as S
 from capa_simulation.io.bucket_place import PlaceInfo
 from capa_simulation.io.s3_small import S3Target
-from capa_simulation.services import improve_range, improve_report
+from capa_simulation.services import improve_range, improve_report, improve_tally
 from capa_simulation.services.improve_around import FloorFrame, FloorPlan, PlanBox
 
 TODAY = date(2026, 12, 18)
@@ -259,14 +259,15 @@ def test_switch_off_closes_every_route(lab: Lab, monkeypatch: pytest.MonkeyPatch
     assert lab.drive.calls == [] and lab.built == []
 
 
-def test_unfinished_screens_stop_people_below_the_developer(
-    lab: Lab, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("grade", [grades.VIEWER, grades.EDITOR, grades.MANAGER])
+def test_every_grade_reads_the_opened_views(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch, grade: str
 ) -> None:
-    assert navigation.IMPROVE_UNFINISHED
-    monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grades.MANAGER))
-    for path in (*VIEW_PATHS, *XLSX_PATHS):
-        assert lab.refusal(path) == (403, improve_gate.UNFINISHED), path
-    assert lab.drive.calls == []
+    """「구현 중」 을 걷은 판 — 열람부터 모든 보기 · 엑셀이 열린다(멈춤 글 없음)."""
+    monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grade))
+    ver = stocked.data("/views/improve_cards")["ver"]
+    for path in (*VIEW_PATHS, f"/improve/cards.xlsx?v={ver}", f"/improve/report.xlsx?v={ver}"):
+        assert stocked.get(path).status == 200, path
 
 
 @pytest.mark.parametrize(
@@ -421,11 +422,105 @@ def test_the_floor_map_splits_pins_from_cards_off_the_plan(
     assert improve["off_plan"] == [
         {"no": 5, "x": 110.0, "y": 40.0, "title": "DEMO-EQP-01 곁 바닥 정리", "reason": "canvas"}
     ]
-    assert improve["cells"] is None and improve["zones"] is None
+    # 밀도 칸 · 구역 수는 도면 안 핀만 센다(도면 밖 카드 5 는 빠진다) — 대역 도면은 영역이 없다.
+    assert improve["cells"] == [{"col": 1, "row": 4, "count": 2}]
+    assert improve["cell_size"] == improve_tally.DENSITY_CELL
+    assert improve["zones"] == {"zones": [], "outside": 2}
     assert improve["tally"] == {"total": 3, "done": 1, "doing": 2}
     assert data["editor"] == _island("floor")
     assert set(data["notices"]) == set(improve_gate.photo_notices())
     assert data["limits"] == improve_gate.limits_json()
+
+
+ZONES = (
+    PlanBox(name="DEMO-Z1", x=0.0, y=0.0, w=60.0, h=60.0),
+    PlanBox(name="DEMO-Z2", x=30.0, y=0.0, w=10.0, h=10.0),
+    PlanBox(name="", x=0.0, y=0.0, w=5.0, h=5.0),
+    PlanBox(name="DEMO-Z1", x=80.0, y=0.0, w=10.0, h=10.0),
+)
+
+
+def test_density_cells_and_zone_counts_add_up_to_the_pins(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """칸 합 = 핀 수 = 구역 합 + 구역 밖(같은 질의) — 도면 밖 카드(5)는 어느 수에도 들지 않는다.
+    핀 하나는 품은 영역 가운데 가장 작은 하나에만 들고, 영역은 도면 차례 그대로 0 · 빈 이름 · 겹친
+    이름도 한 줄씩 자리 상자와 함께 선다. 도면은 섬과 같은 보는 날의 것이다."""
+    assert _card(stocked.store, x=35.0, y=5.0) == 7
+    assert _card(stocked.store, x=70.0, y=50.0) == 8
+    seen: list[tuple[date, tuple[str, ...]]] = []
+
+    def plans(day: date, floors: Any) -> dict[str, FloorPlan]:
+        seen.append((day, tuple(floors)))
+        plan = _plan(FLOOR, day, stocked.frames[FLOOR])
+        return {FLOOR: replace(plan, zones=ZONES)}
+
+    monkeypatch.setattr(improve_views, "_plans", plans)
+    improve = stocked.data(f"/views/improve_map/floors/{FLOOR}?asof=2026-12-17")["improve"]
+    assert seen == [(date(2026, 12, 17), (FLOOR,))]
+    assert _nos(improve["pins"]) == [1, 2, 7, 8] and _nos(improve["off_plan"]) == [5]
+    assert improve["cells"] == [
+        {"col": 1, "row": 4, "count": 2},
+        {"col": 3, "row": 0, "count": 1},
+        {"col": 7, "row": 5, "count": 1},
+    ]
+    zones = improve["zones"]
+    assert zones == {
+        "zones": [
+            {"name": "DEMO-Z1", "count": 2, "x": 0.0, "y": 0.0, "w": 60.0, "h": 60.0},
+            {"name": "DEMO-Z2", "count": 1, "x": 30.0, "y": 0.0, "w": 10.0, "h": 10.0},
+            {"name": "", "count": 0, "x": 0.0, "y": 0.0, "w": 5.0, "h": 5.0},
+            {"name": "DEMO-Z1", "count": 0, "x": 80.0, "y": 0.0, "w": 10.0, "h": 10.0},
+        ],
+        "outside": 1,
+    }
+    pins = len(improve["pins"])
+    assert sum(cell["count"] for cell in improve["cells"]) == pins
+    assert sum(zone["count"] for zone in zones["zones"]) + zones["outside"] == pins
+    # 분류 · 상태로 거른 질의도 같은 줄로 센다.
+    done = stocked.data(f"/views/improve_map/floors/{FLOOR}?state=done")["improve"]
+    assert _nos(done["pins"]) == [2]
+    assert done["cells"] == [{"col": 1, "row": 4, "count": 1}]
+    assert done["zones"]["zones"][0]["count"] == 1 and done["zones"]["outside"] == 0
+
+
+def test_a_floor_without_a_plan_counts_every_pin_outside_the_zones(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(improve_views, "_plans", lambda day, floors: {})
+    improve = stocked.data(f"/views/improve_map/floors/{FLOOR}")["improve"]
+    assert improve["zones"] == {"zones": [], "outside": len(improve["pins"])} and improve["pins"]
+
+
+def test_the_fab_blocks_get_a_third_line_of_cards_on_active_floors(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAB 섬 `linkStats` 의 층 칸에 「개선 n」(`short`) — n 은 `improve.floors` 그대로, 비활성 층 ·
+    카드 없는 층 칸은 그대로다. 받은 섬은 바뀌지 않는다(Space 현황과 같은 섬 짓기)."""
+    other_label = improve_gate.floor_label(_other())
+    stats = {
+        "C1 2F": {"placed": "배치 3대", "unplaced": None, "occupancy": "점유율 1.0%"},
+        other_label: {
+            "placed": "배치 1대",
+            "unplaced": None,
+            "occupancy": None,
+            "inactive": "DEMO",
+        },
+        "C3 9F": {"placed": "배치 2대", "unplaced": None, "occupancy": None},
+    }
+    island = {"key": "demo-fab", "data": {"scope": "fab", "linkStats": stats}, "events": []}
+    before = json.dumps(island, sort_keys=True)
+    monkeypatch.setattr(improve_views, "_fab_island", lambda asof, theme: (island, TODAY))
+    fab = stocked.data("/views/improve_map/fab")
+    counts = {item["floor"]: item["count"] for item in fab["improve"]["floors"]}
+    assert counts == {FLOOR: 3, _other(): 1}
+    lines = fab["editor"]["data"]["linkStats"]
+    assert lines["C1 2F"] == {**stats["C1 2F"], "short": improve_views.FAB_LINE.format(n=3)}
+    assert lines["C1 2F"]["short"] == "개선 3"
+    assert lines[other_label] == stats[other_label]
+    assert lines["C3 9F"] == stats["C3 9F"]
+    assert json.dumps(island, sort_keys=True) == before
+    assert improve_views.FAB_LINE.format(n=1234) == "개선 1,234"
 
 
 # --------------------------------------------------------------------------- 카드 목록
@@ -450,7 +545,6 @@ def test_the_card_list_filters_with_the_range_services(stocked: Lab) -> None:
 def test_hidden_cards_are_listed_for_managers_only(
     stocked: Lab, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)
     monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grades.MANAGER))
     hidden = stocked.data("/views/improve_cards?hidden=1&range=all")
     assert _nos(hidden["rows"]) == [4] and hidden["rows"][0]["hidden"] is True

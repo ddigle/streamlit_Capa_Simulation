@@ -1,5 +1,5 @@
-// Purpose: 카드 목록 조건 값(순수) — 처음 조건(서버 기본 범위 · 나머지 모두), 등급 밖 「숨긴 카드」 를 걷은 질의 조건, 범위 같음 판정, 줄 → 개선 지도 링크 값.
-import type { MapLink } from '../../improve/link.ts'
+// Purpose: 카드 목록 조건 값(순수) — 처음 조건(서버 기본 범위 · 나머지 모두), 등급 밖 「숨긴 카드」 를 걷은 질의 조건, 범위 같음 판정, 줄 → 개선 지도 링크 값, 지도 가장자리에서 넘어온 조건.
+import type { CardsLink, MapLink } from '../../improve/link.ts'
 import type { CardsFilter } from '../../improve/query.ts'
 import type { ImproveListRow } from '../../improve/types.ts'
 import type { DayRange } from '../../ui/stlike/dateRange.ts'
@@ -22,4 +22,9 @@ export function queryFilter(filter: CardsFilter, manage: boolean): CardsFilter {
 /** 목록 줄 → 개선 지도 주소 값 — 그 층 · 그 카드 · 지금 범위(전체 · 서버 기본이면 null — 지도가 보는 날을 따라감) · 지금 분류. */
 export function linkOf(row: ImproveListRow, filter: CardsFilter): MapLink {
   return { floor: row.floor, card: row.no, range: filter.all ? null : filter.range, cats: [...filter.cats] }
+}
+
+/** 지도 가장자리 → 넘어온 조건 — 찾기 = 카드 번호 · 층 = 지도가 보던 층 · 기간 = 지도가 보던 범위(없으면 서버 기본), 분류 · 상태 · 숨긴 카드는 처음 값. */
+export function linkedFilter(link: CardsLink): CardsFilter {
+  return { ...FIRST_FILTER, q: String(link.find), floors: link.floor ? [link.floor] : [], range: link.range }
 }
