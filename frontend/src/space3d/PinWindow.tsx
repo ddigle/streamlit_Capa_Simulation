@@ -10,7 +10,7 @@ import { SPACE3D_TEXT } from './texts.ts'
 import '../improve/catColors.css'
 import '../improve/cardWindow.css'
 
-/** 그때 이름 글 — 붙임표가 든 이름(설비 · 베이)은 한 덩이로 둔다(「DEMO-WII-」 / 「011」 처럼 이름 가운데서 꺾이지 않게). 빈칸에서만 꺾인다. */
+/** 그때 이름 글 — 붙임표가 든 이름(설비 · 베이)은 한 덩이로 둔다(「DEMO-WII-」 / 「011」 처럼 이름 가운데서 꺾이지 않게). 빈칸에서 꺾인다. */
 function keepNames(place: string) {
   if (!place.includes('-')) return place
   return place.split(/(\s+)/).map((word, index) => (word.includes('-') ? <span key={index} className="capa-space3d-pin-name">{word}</span> : word))

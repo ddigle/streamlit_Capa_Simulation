@@ -80,4 +80,6 @@ export const NOTICE = {
   printFailed: '인쇄 문서를 짓지 못했습니다 — 다시 누르세요',
   /** 보고를 받기 전에 머리 띠 Print 를 누름. */
   reading: '보고를 읽는 중입니다 — 보고가 선 뒤 다시 누르세요',
+  /** 보고를 한 번도 받지 못한 채(본문 「데이터 Error」) 머리 띠 Print 를 누름. */
+  unread: '보고를 읽지 못해 인쇄할 것이 없습니다',
 } as const

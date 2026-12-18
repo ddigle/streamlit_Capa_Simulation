@@ -210,8 +210,8 @@ describe('3D 개선 카드 — 단추 · 켬 · 가정 잠김', () => {
     expect(box().hasAttribute('data-pins')).toBe(false)
     expect(view.queryByTestId('demo-range')).toBeNull()
     const toggle = view.getByTestId('capa-space3d-improve-toggle')
-    // 켠 채 잠김 — 눌린 채 박히지 않게 끄기는 받는다.
-    expect([toggle.getAttribute('aria-pressed'), toggle.hasAttribute('aria-disabled')]).toEqual(['true', false])
+    // 켠 채 잠김 — 눌린 채 박히지 않게 끄기는 받고, 까닭은 단추 풍선(title)에 남는다.
+    expect([toggle.getAttribute('aria-pressed'), toggle.hasAttribute('aria-disabled'), toggle.getAttribute('title')]).toEqual(['true', false, why])
     fireEvent.click(toggle)
     expect(seen.toggles).toEqual([false])
     again({ on: false, locked: why, pins: [] })

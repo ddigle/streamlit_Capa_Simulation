@@ -264,6 +264,16 @@ describe('쪽 재기 실패 · 머리 띠 Print', () => {
     await waitFor(() => expect(document.querySelector('[data-key="unfinished_stop"]')).not.toBeNull())
     expect(runScreenPrint(SCREEN)).toBe(false)
   })
+
+  it('보고를 한 번도 받지 못한 채(「데이터 Error」) 누른 머리 띠 Print 는 읽는 중이 아니라 못 읽음 한 줄이다', async () => {
+    serve((url) => (url.pathname === '/api/v1/views/improve_report' ? answer(null, 500, { error: 'internal', message: '합성 실패' }) : null))
+    mount()
+    await waitFor(() => expect(document.querySelector('[data-testid="improve-report-mark"]')).not.toBeNull())
+    act(() => void runScreenPrint(SCREEN))
+    expect(printCalls).not.toHaveBeenCalled()
+    expect(alerts().map((row) => row.short)).toContain(NOTICE.unread)
+    expect(alerts().map((row) => row.short)).not.toContain(NOTICE.reading)
+  })
 })
 
 describe('메일 글 · 엑셀', () => {

@@ -413,9 +413,10 @@
   overflow-wrap: anywhere;
 }
 
-/* 붙임표가 든 이름은 한 덩이 — 빈칸에서만 꺾인다. */
+/* 붙임표가 든 이름은 한 덩이 — 빈칸에서 꺾이고, 한 줄보다 길 때만 그 안에서 꺾인다. */
 .capa-space3d-pin-name {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 
 .capa-space3d-pin-photos {

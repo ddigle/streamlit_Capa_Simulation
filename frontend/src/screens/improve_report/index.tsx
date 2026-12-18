@@ -88,6 +88,7 @@ export default function ImproveReport() {
     placeholderData: keepPreviousData,
   })
   const answer = reading.data?.answer
+  const unread = reading.isError || (answer !== undefined && !answer.ok)
   if (reading.data && answer?.ok && answer.data !== view) setShown({ view: answer.data, query: reading.data.query })
   const off = answer && !answer.ok && answer.status === 404 && answer.code === 'improve_off' ? { text: answer.message ?? '', home: HOME_TEXT } : null
 
@@ -161,7 +162,7 @@ export default function ImproveReport() {
       return
     }
     if (!view) {
-      notifyText(NOTICE.reading, true)
+      notifyText(unread ? NOTICE.unread : NOTICE.reading, true)
       return
     }
     if (busy.current) return
@@ -204,7 +205,7 @@ export default function ImproveReport() {
         setPrintBusy(false)
       }
     })()
-  }, [book, laid, view, why])
+  }, [book, laid, unread, view, why])
   // 머리 띠 Print 도 이 화면에서는 같은 보고 인쇄다 — 보고가 서기 전에는 찍지 않고 알림 한 줄(앱 화면 · 줄인 미리 보기가 종이로 나가지 않게).
   // 끈 서버 멈춤 화면에는 보고가 없어 갈고리를 걸지 않는다(머리 띠 Print 는 앱 인쇄 그대로).
   useScreenPrint(SCREEN, off ? null : print)
@@ -261,7 +262,7 @@ export default function ImproveReport() {
   let body = null
   if (view && view.store.state === 'off') body = <EmptyLine testId="improve-report-empty">{EMPTY.off}</EmptyLine>
   else if (mark) body = <DataErrorMark code={mark.code} text={mark.text} next={mark.next} testId="improve-report-mark" />
-  else if (!view && (reading.isError || (answer && !answer.ok))) body = <DataErrorMark code="FL-04" text={MARK_TEXT} next={null} testId="improve-report-mark" />
+  else if (!view && unread) body = <DataErrorMark code="FL-04" text={MARK_TEXT} next={null} testId="improve-report-mark" />
   else if (laid && input) body = <ReportPreview pages={laid.pages} input={input} specs={laid.specs} line={laid.line} label={PREVIEW_LABEL} />
   else if (view && measureFailed === view) body = <DataErrorMark code="FL-04" text={MARK_TEXT} next={null} testId="improve-report-mark" />
   else body = <StateBox state="loading" height={PREVIEW_PX} dataKey="improve_report_state" />

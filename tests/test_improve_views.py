@@ -735,6 +735,41 @@ def test_the_real_islands_use_the_official_context(
     assert pins["locked"] is None and pins["store"]["state"] == "off"
 
 
+def test_the_floor_view_print_flag_and_the_pins_lock_read_the_same_pair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3D 「개선 카드」 단추는 켜기 전 잠김을 Space 층 보기 data 의 인쇄 가정 표지
+    (`print.assumption`)로 정한다 — 같은 요청 쌍에서 핀 잠김(`locked`)과 같은 판정이다
+    (가정 쌍은 둘 다, 공식은 둘 다 아님)."""
+    from test_space_layout_overlay_page import _overlay
+
+    from capa_simulation.api import app as app_module
+    from capa_simulation.api.equipment_scenarios import EquipmentPairGate
+    from capa_simulation.api.space_draft import STORE
+    from capa_simulation.persistence.equipment_cache import clear_equipment_repository
+
+    monkeypatch.setitem(app_module._SERVED, "data_dir", str(tmp_path))
+    monkeypatch.setattr(bucket_place, "place", lambda: PlaceInfo("off", None, False))
+    monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", tmp_path / "equipment.duckdb")
+    monkeypatch.setattr(settings, "DUCKDB_PATH", tmp_path / "equipment_simulation.duckdb")
+    STORE.clear()
+    clear_equipment_repository()
+    _, setup = _overlay(tmp_path)
+    routes = [*improve_views.ROUTES, *space_editor.routes()]
+    app = ApiHeaders(EquipmentPairGate(Starlette(routes=[Mount("/api/v1", routes=routes)])))
+    seen: dict[str, tuple[bool, bool]] = {}
+    for name, headers in (("가정", {"x-capa-eq": f"{setup}:"}), ("공식", {})):
+        view = http(app, "GET", "/api/v1/space/floors/C1-1F/view", headers=headers)
+        assert view.status == 200, view.text
+        printed = json.loads(view.body)["data"]["editor"]["data"]["print"]
+        pins = http(app, "GET", "/api/v1/improve/pins?floor=C1-1F", headers=headers)
+        assert pins.status == 200, pins.text
+        seen[name] = (printed["assumption"], json.loads(pins.body)["data"]["locked"] is not None)
+    STORE.clear()
+    clear_equipment_repository()
+    assert seen == {"가정": (True, True), "공식": (False, False)}
+
+
 def _ts_texts(source: str, name: str) -> dict[str, str]:
     """TS `export const <name> = { 열쇠: '글', … }` 의 글 칸."""
     block = source.split(f"export const {name} = {{", 1)[1].split("}", 1)[0]
