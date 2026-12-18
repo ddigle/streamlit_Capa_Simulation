@@ -677,13 +677,14 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     완료(찬 꼴) · 숨김 분류 2 의 색(글자 없음 — 분류는 색만, UI-ACC-03 예외) · 연 카드
     (`is-open`) · 읽기 이름 「9 합성 카드 9 · 완료 · 분류 2」. 핀 · 숫자 원은 Tab 자리(단추)이고
     화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로 줄인다(y 뒤집음). 핀 · 숫자 원 · 가장자리
-    표지의 마우스 풍선은 읽기 이름 그대로다. 점선 핀은 묶음 밖 · 누름 없음 · 읽기 이름 없음이다."""
+    표지의 읽기 이름은 마우스 풍선(SVG `<title>`) 하나가 나른다. 점선 핀은 묶음 밖 · 누름 없음 ·
+    읽기 이름 없음이다."""
     (drawn,) = _hooks(
         {"data": _improve(draft={"x": 21.3, "y": 7.0}), "steps": [{"do": "draw"}]},
     )
     cluster, pin, edge, draft = drawn["drawn"]
     assert cluster["cls"] == ["sle-imp-cluster"] and cluster["key"] == "c3"
-    assert (cluster["aria"], cluster["text"], cluster["tab"], cluster["role"]) == (
+    assert (cluster["tip"], cluster["text"], cluster["tab"], cluster["role"]) == (
         "카드 2 · 분류 1",
         "2",
         "0",
@@ -691,7 +692,7 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     )
     assert _moves(cluster["move"]) == pytest.approx([12.6, 55.95, 0.1])
     assert pin["cls"] == ["is-done", "is-open", "sle-imp-pin"] and pin["no"] == "9"
-    assert (pin["aria"], pin["text"], pin["color"]) == (
+    assert (pin["tip"], pin["text"], pin["color"]) == (
         "9 합성 카드 9 · 완료 · 분류 2",
         None,
         "#1565C0",
@@ -699,24 +700,20 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     assert pin["move"] == "translate(40 40) scale(0.1)"
     assert pin["rings"] == [["sle-imp-ring", 12], ["sle-imp-dot", 8]]
     assert draft["cls"] == ["sle-imp-draft"] and draft["hidden"] == "true"
-    assert (draft["tab"], draft["aria"]) == (None, None)
+    assert (draft["tab"], draft["aria"], draft["tip"]) == (None, None, None)
     assert draft["move"] == "translate(21.3 53) scale(0.1)"
     # 도면 밖 카드 11(x −3) — 왼 변 안쪽 10px(= 1칸) · 핀 높이, 화살은 왼쪽, Tab 자리(단추).
     assert edge["cls"] == ["sle-imp-edge"] and edge["no"] == "11" and edge["side"] == "left"
-    assert (edge["aria"], edge["text"], edge["tab"], edge["role"]) == (
+    assert (edge["tip"], edge["text"], edge["tab"], edge["role"]) == (
         "도면 밖 11 합성 카드 11",
         "←",
         "0",
         "button",
     )
     assert _moves(edge["move"]) == pytest.approx([1, 55, 0.1])
-    # 마우스 풍선(SVG `<title>`)은 읽기 이름과 같은 글이다 — 점선 핀은 읽지 않으니 풍선도 없다.
-    assert [mark["tip"] for mark in (cluster, pin, edge, draft)] == [
-        "카드 2 · 분류 1",
-        "9 합성 카드 9 · 완료 · 분류 2",
-        "도면 밖 11 합성 카드 11",
-        None,
-    ]
+    # 읽기 이름은 `<title>` 하나다 — `aria-label` 을 함께 달면 같은 글이 설명으로도 나가 화면 읽기
+    # 프로그램이 두 번 읽는다.
+    assert [mark["aria"] for mark in (cluster, pin, edge)] == [None, None, None]
 
 
 def test_a_pin_shows_its_category_by_colour_alone_and_a_doing_pin_is_hollow() -> None:
@@ -728,10 +725,10 @@ def test_a_pin_shows_its_category_by_colour_alone_and_a_doing_pin_is_hollow() ->
     three, four, _nine, _edge = drawn["drawn"]
     assert three["cls"] == ["is-doing", "sle-imp-pin"]
     assert (three["text"], three["color"]) == (None, "#1f77b4")
-    assert three["aria"] == "3 합성 카드 3 · 진행 중 · 분류 1"
+    assert three["tip"] == "3 합성 카드 3 · 진행 중 · 분류 1"
     assert four["cls"] == ["is-done", "is-none", "sle-imp-pin"]
     assert (four["text"], four["color"]) == (None, None)
-    assert four["aria"] == "4 합성 카드 4 · 완료"
+    assert four["tip"] == "4 합성 카드 4 · 완료"
 
 
 def test_the_same_picture_is_not_redrawn_and_a_held_focus_follows_the_split() -> None:

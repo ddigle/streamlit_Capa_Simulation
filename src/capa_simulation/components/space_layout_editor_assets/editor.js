@@ -9258,7 +9258,7 @@ export default function (component) {
     return node
   }
   // 도면 밖 가장자리 표지 하나(`improveEdgeSpots` 자리 — 넘어간 변 안쪽) — 테 원 + 그 변을 가리키는 화살. Tab 자리(단추)이고 읽기
-  // 이름은 「도면 밖 <번호> <제목>」(마우스 풍선 — SVG `<title>` — 도 같은 글), 누름 · Enter 가 `improveOff`(카드 목록의 그 번호)다.
+  // 이름은 「도면 밖 <번호> <제목>」(SVG `<title>` 하나가 마우스 풍선까지 나른다), 누름 · Enter 가 `improveOff`(카드 목록의 그 번호)다.
   // 화면 px 크기라 이름표를 덮는 넓이가 핀만하다.
   function improveEdgeMark(spot, upp) {
     const edge = IMP.edges.find((one) => one.no === spot.no)
@@ -9270,7 +9270,6 @@ export default function (component) {
     node.dataset.no = String(spot.no)
     node.dataset.side = spot.side
     const name = improveEdgeLabel(edge, IMP.words)
-    node.setAttribute('aria-label', name)
     node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }))
     const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
     text.textContent = IMPROVE_EDGE_ARROWS[spot.side]
@@ -9282,7 +9281,8 @@ export default function (component) {
   // 묶음 하나 — 핀 하나면 핀(진행 중은 테만 · 완료는 찬 꼴, 분류 색 — 분류 없음은 회색, 연 카드면 `is-open`), 둘 이상이면 숫자 원.
   // 상태는 빈 · 찬 꼴로도 가르고 숫자 원은 수를 싣는다(UI-ACC-03). 분류는 색만이고 글자를 그리지 않는다 — 이름은 읽기 이름
   // (`improvePinLabel` · `improveClusterLabel` — 분류 없으면 뺀다) · 범례 · 카드 창이 나른다(UI-ACC-03 예외, 분류 글자는 종이 몫).
-  // 마우스 풍선은 도면 호기 · 블록처럼 SVG `<title>`(브라우저 풍선 — UI-NAV-04 예외)이고 글은 읽기 이름 그대로다.
+  // 마우스 풍선은 도면 호기 · 블록처럼 SVG `<title>`(브라우저 풍선 — UI-NAV-04 예외)이고 읽기 이름도 이 하나가 나른다 —
+  // `aria-label` 을 함께 달면 같은 글이 설명으로도 나가 화면 읽기 프로그램이 두 번 읽는다(가장자리 표지도 같다).
   function improveMark(group, upp) {
     const single = group.count === 1
     const node = el('g', {
@@ -9293,7 +9293,6 @@ export default function (component) {
     if (!single) {
       node.dataset.key = group.key
       const name = improveClusterLabel(group, IMP.words, IMP.pins, IMP.cats)
-      node.setAttribute('aria-label', name)
       node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring + 3 }), el('circle', { class: 'sle-imp-disc', r: IMPROVE_PIN_LOOK.cluster }))
       const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
       text.textContent = String(group.count)
@@ -9311,7 +9310,6 @@ export default function (component) {
     node.classList.toggle('is-open', IMP.open === pin.no)
     if (color) node.style.setProperty('--imp-c', color)
     const name = improvePinLabel(pin, IMP.words, IMP.cats)
-    node.setAttribute('aria-label', name)
     const tip = el('title')
     tip.textContent = name
     node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }), tip)
