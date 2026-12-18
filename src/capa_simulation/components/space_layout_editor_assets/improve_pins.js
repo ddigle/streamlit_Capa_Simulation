@@ -14,7 +14,8 @@
 // - splitZoom · maxZoom: 묶음을 누르면 지금 배율의 splitZoom 배로 확대하되 maxZoom(편집기 최대 배율 `MAX_ZOOM` 과 같은 값)을 넘지 않는다.
 // - shadeSteps: 받은 수로 칠하는 진하기 단계 수(0 단계는 칠하지 않음).
 // - edgeInsetPx: 도면 밖 핀의 가장자리 표지를 도면 테 안쪽으로 들이는 거리(px).
-const IMPROVE_PIN_SETTINGS = Object.freeze({ clusterPx: 24, splitZoom: 1.6, maxZoom: 8, shadeSteps: 5, edgeInsetPx: 10 })
+// - edgeGapPx: 가장자리 표지 둘의 중심이 이보다 가까우면 뒤 표지를 변을 따라 비킨다(표지 테 지름 — `IMPROVE_PIN_LOOK.ring` 의 두 배).
+const IMPROVE_PIN_SETTINGS = Object.freeze({ clusterPx: 24, splitZoom: 1.6, maxZoom: 8, shadeSteps: 5, edgeInsetPx: 10, edgeGapPx: 24 })
 
 // 도면 밖 핀이 두 변을 똑같이 넘었을 때 고르는 차례.
 const IMPROVE_EDGE_SIDES = Object.freeze(['left', 'right', 'top', 'bottom'])
@@ -93,18 +94,40 @@ function improveShade(counts, steps = IMPROVE_PIN_SETTINGS.shadeSteps) {
 // [{no, px, py, side: 'left'|'right'|'top'|'bottom'}](번호 오름). frame 은 도면 크기 {w, h}(칸), scale 은 1칸의 px 다.
 // 변은 변마다 도면 안쪽으로 잰 핀 거리가 가장 작은 변이다 — 한 변만 넘었으면 그 변, 두 변을 넘었으면(모서리 밖) 더 멀리 넘은 변, 같으면
 // `IMPROVE_EDGE_SIDES` 차례. 표지는 그 변 안쪽 edgeInsetPx 에 서고, 변을 따라서는 핀 자리를 도면 테 안쪽 edgeInsetPx 까지로 죈다(도면이
-// 그보다 좁으면 가운데).
+// 그보다 좁으면 가운데). 표지가 포개지지 않게 번호 차례로 놓으며, 앞서 놓은 표지와 중심 거리가 edgeGapPx 보다 가까우면 그 변을 따라
+// edgeGapPx 씩 바란 자리에서 가까운 차례(뒤 · 앞 번갈아)로 빈 자리를 찾는다 — 테 안쪽에 빈 자리가 없으면 바란 자리에 그대로 선다.
 function improveEdgeSpots(offPins, frame, scale) {
-  const inset = IMPROVE_PIN_SETTINGS.edgeInsetPx
+  const { edgeInsetPx: inset, edgeGapPx: gap } = IMPROVE_PIN_SETTINGS
   const width = frame.w * scale
   const height = frame.h * scale
-  const hold = (value, size) => (size >= inset * 2 ? Math.min(Math.max(value, inset), size - inset) : size / 2)
+  const fits = (size) => size >= inset * 2
+  const hold = (value, size) => (fits(size) ? Math.min(Math.max(value, inset), size - inset) : size / 2)
+  const placed = []
+  const free = (px, py) => placed.every((other) => Math.hypot(other.px - px, other.py - py) >= gap - 1e-9)
   return improveByNo(offPins).map((pin) => {
     const room = { left: pin.x, right: frame.w - pin.x, top: frame.h - pin.y, bottom: pin.y }
     const side = IMPROVE_EDGE_SIDES.reduce((best, name) => (room[name] < room[best] ? name : best))
     const at = improveProject(pin, frame.h, scale)
     const spot = { left: [0, at.py], right: [width, at.py], top: [at.px, 0], bottom: [at.px, height] }[side]
-    return { no: pin.no, px: hold(spot[0], width), py: hold(spot[1], height), side }
+    let px = hold(spot[0], width)
+    let py = hold(spot[1], height)
+    const along = side === 'left' || side === 'right' ? 'py' : 'px'
+    const size = along === 'py' ? height : width
+    if (!free(px, py) && fits(size)) {
+      const wanted = along === 'py' ? py : px
+      for (let step = 1; ; step += 1) {
+        const tries = [wanted + step * gap, wanted - step * gap].filter((value) => value >= inset && value <= size - inset)
+        if (!tries.length) break
+        const found = tries.find((value) => (along === 'py' ? free(px, value) : free(value, py)))
+        if (found !== undefined) {
+          if (along === 'py') py = found
+          else px = found
+          break
+        }
+      }
+    }
+    placed.push({ px, py })
+    return { no: pin.no, px, py, side }
   })
 }
 
