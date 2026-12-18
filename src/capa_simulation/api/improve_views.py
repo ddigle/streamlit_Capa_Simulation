@@ -83,6 +83,9 @@ STATES: Final[tuple[State, ...]] = ("doing", "done")
 # 섬 data 에서 걷는 칸 — 호기 정보 창(개선 지도에는 없다).
 ISLAND_DROPS: Final = frozenset({"sheet"})
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
+# 찾기 「#<번호>」 — 그 번호 카드만(자리 · 제목 글은 보지 않음). 개선 지도 가장자리 → 카드
+# 목록 링크가 쓴다.
+_NUMBER_ONLY: Final = re.compile(r"#(\d+)")
 
 
 # --------------------------------------------------------------------------- 질의
@@ -237,9 +240,13 @@ def _shown(row: IndexRow) -> IndexRow:
 
 
 def _matches(row: IndexRow, words: str) -> bool:
-    """찾기 — 제목 · 자리 · 쓴 사람에 글이 드는가(대소문자 무시), 또는 카드 번호 그대로."""
+    """찾기 — 제목 · 자리 · 쓴 사람에 글이 드는가(대소문자 무시), 또는 카드 번호 그대로.
+    「#<번호>」 는 그 번호 카드만이다(번호가 든 자리 이름 · 제목은 걸리지 않음)."""
     if not words:
         return True
+    number = _NUMBER_ONLY.fullmatch(words)
+    if number:
+        return row.no == int(number.group(1))
     folded = words.casefold()
     texts = (row.title, row.place, row.author)
     return words == str(row.no) or any(folded in text.casefold() for text in texts)
@@ -406,10 +413,15 @@ def _fab_lines(editor: dict[str, Any], floors: Mapping[str, int]) -> dict[str, A
 
 
 def _cells_json(
-    rows: Sequence[IndexRow], floor: str, span: tuple[date, date], day: date
+    rows: Sequence[IndexRow],
+    floor: str,
+    span: tuple[date, date],
+    day: date,
+    frame: FloorFrame | None = None,
 ) -> list[dict[str, int]]:
-    """밀도 칸 — 도면 안 핀 줄만 센다(합 = 핀 수)."""
-    cells = improve_tally.cell_counts(rows, floor, span[0], span[1], day)
+    """밀도 칸 — 도면 안 핀 줄만 센다(합 = 핀 수). 칸 번호는 그 층 도면 안 칸으로 죈다(테 위 핀)."""
+    canvas = None if frame is None else (frame.canvas_w, frame.canvas_h)
+    cells = improve_tally.cell_counts(rows, floor, span[0], span[1], day, canvas=canvas)
     return [{"col": cell.col, "row": cell.row, "count": cell.count} for cell in cells]
 
 
@@ -594,7 +606,7 @@ async def floor_route(request: Request) -> JSONResponse:
                 "label": improve_gate.floor_label(floor),
                 "pins": [_pin(row, day, who) for row in drawn],
                 "off_plan": off,
-                "cells": _cells_json(drawn, floor, (start, end), day),
+                "cells": _cells_json(drawn, floor, (start, end), day, frame),
                 "cell_size": improve_tally.DENSITY_CELL,
                 "zones": _zones_json(drawn, floor, zones, (start, end), day),
                 "tally": _tally_short(rows, start, end, day),

@@ -484,6 +484,18 @@ def test_density_cells_and_zone_counts_add_up_to_the_pins(
     assert done["zones"]["zones"][0]["count"] == 1 and done["zones"]["outside"] == 0
 
 
+def test_a_pin_on_the_canvas_edge_is_counted_in_a_drawn_density_cell(stocked: Lab) -> None:
+    """도면(100 × 60칸)의 오른 · 위 테 위 핀은 도면 안 핀이고, 밀도 칸도 섬이 그리는 마지막
+    칸(9, 5)에 센다 — 칸 열 10 · 줄 6 은 도면 밖 너비 0 칸이라 섬이 그리지 않아 수가
+    사라진다."""
+    assert _card(stocked.store, x=100.0, y=60.0) == 7
+    improve = stocked.data(f"/views/improve_map/floors/{FLOOR}")["improve"]
+    assert 7 in _nos(improve["pins"]) and 7 not in _nos(improve["off_plan"])
+    assert {"col": 9, "row": 5, "count": 1} in improve["cells"]
+    assert sum(cell["count"] for cell in improve["cells"]) == len(improve["pins"])
+    assert all(cell["col"] * improve["cell_size"] < 100.0 for cell in improve["cells"])
+
+
 def test_a_floor_without_a_plan_counts_every_pin_outside_the_zones(
     stocked: Lab, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -536,6 +548,9 @@ def test_the_card_list_filters_with_the_range_services(stocked: Lab) -> None:
     assert listed("?cats=none") == []
     assert listed("?q=%EB%B0%B0%EA%B4%80") == [2]
     rows = {row["no"]: row for row in stocked.data("/views/improve_cards")["rows"]}
+    assert listed("?q=1") == [1, 2, 5, 6]  # 번호 1 + 「1」 이 든 제목 · 자리 · 쓴 사람
+    assert listed("?q=%231") == [1]  # 「#1」 은 그 번호 카드만(가장자리 → 목록 링크)
+    assert listed("?q=%2399") == [] and listed("?q=%23") == []
     assert rows[5]["off_plan"] == "canvas" and rows[1]["off_plan"] is None
     assert rows[2]["state"] == "done" and rows[2]["after"] == "2026-12-05"
     assert rows[2]["thumb"] == "/improve/photos/2/1.t.jpg" and rows[1]["thumb"] is None

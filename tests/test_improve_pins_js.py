@@ -89,6 +89,7 @@ def test_the_settings_are_one_frozen_table() -> None:
         "maxZoom": 8,
         "shadeSteps": 5,
         "edgeInsetPx": 10,
+        "edgeGapPx": 24,
         "frozen": True,
     }
     editor = (ASSETS / "editor.js").read_text(encoding="utf-8")
@@ -331,7 +332,9 @@ def test_an_off_plan_pin_stands_inside_the_side_it_left_by() -> None:
 
 def test_a_corner_pin_takes_the_side_it_overshoots_most_and_stays_inside_the_frame() -> None:
     """모서리 밖 핀은 더 멀리 넘은 변(같으면 왼 · 오른 · 위 · 아래 차례)이고, 변을 따라서도 테 안쪽
-    10px 안으로 죈다. 돌려주는 차례는 번호 오름이고 받은 핀마다 하나다."""
+    10px 안으로 죈다. 돌려주는 차례는 번호 오름이고 받은 핀마다 하나다. 셋이 모두 왼 위 모서리
+    (10, 10)을 바라면 먼저 놓인 11 이 그 자리에 서고, 12 · 30 은 제 변을 따라 표지 지름(24px)만큼
+    비킨다 — 포개지지 않아 모두 누를 수 있다."""
     spots = _edges(
         [
             {"no": 30, "x": -2, "y": 22},
@@ -342,9 +345,41 @@ def test_a_corner_pin_takes_the_side_it_overshoots_most_and_stays_inside_the_fra
     )
     assert spots == [
         {"no": 11, "px": 10, "py": 10, "side": "left"},
-        {"no": 12, "px": 10, "py": 10, "side": "top"},
-        {"no": 30, "px": 10, "py": 10, "side": "left"},
+        {"no": 12, "px": 34, "py": 10, "side": "top"},
+        {"no": 30, "px": 10, "py": 34, "side": "left"},
         {"no": 40, "px": 110, "py": 50, "side": "bottom"},
+    ]
+
+
+def test_edge_spots_on_one_side_keep_a_ring_apart_while_the_side_has_room() -> None:
+    """한 변 밖에 몰린 카드(도면 100 × 20칸, 1칸 3px → 위 변 300px)는 번호 차례로 놓이며 서로 표지
+    지름(24px) 이상 떨어지고 테 안쪽 10px 안에 선다. 받은 차례와 상관없이 같은 자리다."""
+    pins = [
+        {"no": 4, "x": 51.5, "y": 25},
+        {"no": 1, "x": 50, "y": 25},
+        {"no": 3, "x": 51, "y": 25},
+        {"no": 2, "x": 50.5, "y": 25},
+    ]
+    frame = {"w": 100, "h": 20}
+    out = _run({"edges": [[pins, frame, 3], [list(reversed(pins)), frame, 3]]})["edges"]
+    spots = out[0]
+    assert out[1] == spots
+    assert [spot["no"] for spot in spots] == [1, 2, 3, 4]
+    assert {spot["side"] for spot in spots} == {"top"} and {spot["py"] for spot in spots} == {10}
+    assert spots[0]["px"] == 150
+    assert all(10 <= spot["px"] <= 290 for spot in spots)
+    for at, one in enumerate(spots):
+        for other in spots[at + 1 :]:
+            assert abs(one["px"] - other["px"]) >= 24, (one, other)
+
+
+def test_edge_spots_stay_on_the_wanted_spot_when_the_side_has_no_room() -> None:
+    """변이 짧아 비킬 빈 자리가 테 안쪽에 없으면(왼 변 60px — 30 에서 ±24 는 모두 테 밖) 뒤 표지는
+    바란 자리에 그대로 선다(테 밖으로 나가지 않는다)."""
+    spots = _edges([{"no": 1, "x": -3, "y": 10}, {"no": 2, "x": -4, "y": 10}])
+    assert spots == [
+        {"no": 1, "px": 10, "py": 30, "side": "left"},
+        {"no": 2, "px": 10, "py": 30, "side": "left"},
     ]
 
 

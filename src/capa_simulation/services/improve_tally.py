@@ -122,12 +122,25 @@ def cell_counts(
     day: date,
     *,
     size: float = DENSITY_CELL,
+    canvas: tuple[float, float] | None = None,
 ) -> tuple[CellCount, ...]:
-    """한 층의 밀도 칸 수 — 칸 (floor(x / size), floor(y / size)), (열, 줄) 차례, 0 칸은 뺀다."""
+    """한 층의 밀도 칸 수 — 칸 (floor(x / size), floor(y / size)), (열, 줄) 차례, 0 칸은 뺀다.
+
+    `canvas`(도면 w · h)를 주면 칸 번호를 도면 안 칸(0 ~ ceil(변 / size) - 1)으로
+    죈다 — 도면 밖 판정은 테 위 · 테 밖 아주 조금을 도면 안으로 보므로, 그 핀이 그려지지
+    않는 칸에 세이지 않게(칸 합 = 핀 수가 그림에서도 맞게) 바로 안쪽 칸에 센다."""
     if not size > 0:
         raise ValueError(f"밀도 칸 한 변은 0 보다 커야 합니다: {size}")
+
+    def index(value: float, extent: float | None) -> int:
+        at = math.floor(value / size)
+        if extent is None:
+            return at
+        return min(max(at, 0), max(math.ceil(extent / size) - 1, 0))
+
+    width, height = canvas if canvas is not None else (None, None)
     cells = Counter(
-        (math.floor(row.x / size), math.floor(row.y / size))
+        (index(row.x, width), index(row.y, height))
         for row in in_view(rows, start, end, day)
         if row.floor == floor
     )

@@ -26,5 +26,5 @@ export function linkOf(row: ImproveListRow, filter: CardsFilter): MapLink {
 
 /** 지도 가장자리 → 넘어온 조건 — 찾기 = 카드 번호 · 층 = 지도가 보던 층 · 기간 = 지도가 보던 범위(없으면 서버 기본), 분류 · 상태 · 숨긴 카드는 처음 값. */
 export function linkedFilter(link: CardsLink): CardsFilter {
-  return { ...FIRST_FILTER, q: String(link.find), floors: link.floor ? [link.floor] : [], range: link.range }
+  return { ...FIRST_FILTER, q: `#${link.find}`, floors: link.floor ? [link.floor] : [], range: link.range }
 }
