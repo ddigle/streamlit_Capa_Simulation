@@ -175,7 +175,8 @@ function improveShadeSpans(shaded) {
 // 누름 · 키 · 맞춤 · 범례 줄을 아래 순수 함수로 정한 뒤 DOM 과 사건(`setTriggerValue`)만 `editor.js` 가 맡는다.
 
 // 핀 · 숫자 원의 화면 크기(px — 도면 배율을 따르지 않는다). 값을 바꾸면 이 표 한 곳을 고친다.
-// - pin: 핀 반지름 · cluster: 숫자 원 반지름 · ring: 연 핀 · 초점 테 반지름 · font: 핀 글자 · 숫자 크기.
+// - pin: 핀 반지름 · cluster: 숫자 원 반지름 · ring: 연 핀 · 초점 테 반지름 · font: 숫자 원 수 · 표지 화살 · 칸 수 글자 크기(핀에는
+//   글자가 없다 — 분류는 색만, UI-ACC-03 예외).
 // - countRoom: 밀도 칸 · 구역 상자의 짧은 변이 화면에서 이 px 이상일 때만 수 글자를 단다(좁으면 범례의 단계 폭이 수를 나른다).
 const IMPROVE_PIN_LOOK = Object.freeze({ pin: 8, cluster: 11, ring: 12, font: 10, countRoom: 22 })
 
@@ -220,7 +221,8 @@ function improveFocusPlan(focus, seen, clusters) {
 
 // 섬 data `improve` → 믿을 꼴. 틀린 칸은 빈 값으로 읽는다 — 핀 · 분류는 꼴이 맞는 줄만(번호 · id 가 거듭되면 앞 줄이 이긴다), 넣는 중
 // 점선 · 연 카드 · 맞춤은 꼴이 틀리면 null, 낱말은 글이 아니면 빈 글, 묶음 설정은 쓸 수 있는 양수만 기본값(`IMPROVE_PIN_SETTINGS`)에
-// 덮는다. 번호 · 분류 id 는 1 이상 정수다. 분류 색은 #RRGGBB 또는 색 키이고 아니면 빈 글(분류 없음 꼴로 그린다).
+// 덮는다. 번호 · 분류 id 는 1 이상 정수다. 분류 색은 #RRGGBB 또는 색 키이고 아니면 빈 글(분류 없음 꼴로 그린다). 분류 글자(letter)는
+// 화면 핀 · 범례가 그리지 않지만(색만 — UI-ACC-03 예외) 종이 몫이 쓰도록 칸은 그대로 읽는다.
 // 보기 종류(mode)는 모르면 'pin', 밀도 칸(cells)은 0 이상 정수 칸 · 1 이상 수만(같은 칸이 거듭되면 앞 줄), 칸 크기(cellSize)는 양수가
 // 아니면 0(밀도 겹을 그리지 않음), 구역(zones)은 꼴이 아니면 null 이고 줄은 이름 글 · 0 이상 정수 수 · 수 자리 · 양수 크기만(구역 밖은
 // 0 이상 정수가 아니면 0), 가장자리(edges)는 번호 · 자리가 맞는 줄만(번호가 거듭되면 앞 줄), 범위(range)는 YYYY-MM-DD 둘이
@@ -383,9 +385,9 @@ function improveClusterLabel(group, words, pins = [], cats = []) {
 }
 
 // 범례 끝에 붙일 개선 묶음 줄 — 보기 종류마다 다르다.
-// - 핀: 머리(legend) · 빈 핀(doing) · 찬 핀(done) · 숫자 원(cluster) · 분류마다 { kind: 'cat', letter, text, color }(받은 차례 — 숨김
-//   분류는 이 층 핀이 쓸 때만) · 분류 없음(none — 이 층에 분류 없는 핀이나 모르는 분류 핀이 있을 때만) · 도면 밖(edge — 가장자리
-//   표지가 있을 때만).
+// - 핀: 머리(legend) · 빈 핀(doing) · 찬 핀(done) · 숫자 원(cluster) · 분류마다 { kind: 'cat', text, color }(받은 차례 — 숨김
+//   분류는 이 층 핀이 쓸 때만 · 견본은 핀처럼 색 점만, 글자 없음) · 분류 없음(none — 이 층에 분류 없는 핀이나 모르는 분류 핀이
+//   있을 때만) · 도면 밖(edge — 가장자리 표지가 있을 때만).
 // - 밀도 · 구역: 머리 · 칠한 진하기 단계마다 { kind: 'shade', level, text: 「<묶음 낱말> <최소>~<최대>」(같으면 수 하나) } · 구역은 끝에
 //   구역 밖(outside — 1 이상일 때만 「<구역 밖 낱말> <수>」).
 function improveLegendRows(data) {
@@ -413,7 +415,7 @@ function improveLegendRows(data) {
   ]
   for (const cat of data.cats) {
     if (cat.retired && !used.has(cat.id)) continue
-    rows.push({ kind: 'cat', letter: cat.letter, text: cat.name, color: cat.color })
+    rows.push({ kind: 'cat', text: cat.name, color: cat.color })
   }
   if (data.pins.some((pin) => pin.cat === null || !known.has(pin.cat))) rows.push({ kind: 'none', text: data.words.none })
   if (data.edges.length) rows.push({ kind: 'edge', text: data.words.off })
