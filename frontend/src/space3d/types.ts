@@ -134,8 +134,8 @@ export type ViewerInfo = { drawCalls: number; triangles: number; frameMs: number
 export type OrbitPose = { x: number; y: number; az: number; el: number; dist: number }
 
 /** 그리는 쪽에 얹는 개선 카드 핀 — 장면 핀에 상태(진행 중 = 빈 머리 · 완료 = 찬 머리) · 분류 색(#RRGGBB 또는 도면 요소 색 열쇠 — 그리는 쪽이 테마 색으로
- *  푼다, 빈 글 = 분류 없음) · 분류 글자를 더한 것. */
-export type ViewerPin = ScenePin & { state: ImproveState; color: string; letter: string }
+ *  푼다, 빈 글 = 분류 없음)을 더한 것. 화면 핀은 분류를 색만으로 나타낸다 — 분류 글자는 싣지 않는다(이름은 작은 창 · 읽기 이름이 맡는다). */
+export type ViewerPin = ScenePin & { state: ImproveState; color: string }
 
 /** 둘러보기에서 옮겨 갈 곳 — 그 자리를 봄(close 면 설비 둘레가 보일 만큼 다가섬) · 처음 맞춤. */
 export type OrbitGoal = { kind: 'look'; x: number; y: number; close?: boolean } | { kind: 'fit' }

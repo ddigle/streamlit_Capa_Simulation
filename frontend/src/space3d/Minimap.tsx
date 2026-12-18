@@ -23,10 +23,9 @@ import type { FloorScene, Portal, Pose, UnitBox, UnitRing, ViewerPin, ViewerThem
 import { unitName } from './unitFind.ts'
 import { unitHatches, type HatchSlant } from './unitPaint.ts'
 
-/** 큰 지도 개선 카드 핀 — 반지름 · 테 굵기 · 글자 크기(px — 도면 핀 IMPROVE_PIN_LOOK 과 같은 크기, 배율을 따르지 않음). */
+/** 큰 지도 개선 카드 핀 — 반지름 · 테 굵기(px — 도면 핀 IMPROVE_PIN_LOOK 과 같은 크기, 배율을 따르지 않음). */
 export const MAP_PIN_R_PX = 8
 const MAP_PIN_LINE_PX = 2.5
-const MAP_PIN_FONT_PX = 10
 /** 큰 지도 핀 — 그리는 쪽 핀에 풍선 글(핀 읽기 이름)을 더한 것. */
 export type MapPin = ViewerPin & { label: string }
 const NO_PINS: readonly MapPin[] = []
@@ -547,12 +546,8 @@ function paintFind(ctx: CanvasRenderingContext2D, scene: FloorScene, marks: MapM
   if (active) paintHover(ctx, { kind: 'unit', unit: active }, scale, look)
 }
 
-/** 개선 카드 핀 층 — 화면 px 크기 동그라미(테 · 글자는 분류 색, 진행 중 빈 · 완료 찬). 올린 핀은 강조색 테를 한 겹 더 두른다. */
+/** 개선 카드 핀 층 — 화면 px 크기 동그라미(테는 분류 색, 진행 중 빈 · 완료 찬 — 분류는 색만, 글자 없음 · 이름은 풍선). 올린 핀은 강조색 테를 한 겹 더 두른다. */
 function paintPins(ctx: CanvasRenderingContext2D, pins: readonly MapPin[], scale: number, look: Look, theme: ViewerTheme, hover: number | null): void {
-  if (!pins.length) return
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.font = `700 ${MAP_PIN_FONT_PX}px ${look.font}`
   for (const pin of pins) {
     const x = pin.base.x * scale
     const y = pin.base.y * scale
@@ -571,9 +566,6 @@ function paintPins(ctx: CanvasRenderingContext2D, pins: readonly MapPin[], scale
     ctx.strokeStyle = paint.ring
     ctx.lineWidth = MAP_PIN_LINE_PX
     ctx.stroke()
-    if (!pin.letter) continue
-    ctx.fillStyle = paint.ink
-    ctx.fillText(pin.letter, x, y + 0.5)
   }
 }
 

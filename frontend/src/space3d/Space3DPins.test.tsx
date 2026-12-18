@@ -1,10 +1,10 @@
-// Purpose: 시험 — 3D 칸 개선 카드(그리는 쪽은 흉내): 「개선 카드」 단추 자리 · 켬 · 가정 잠김(soft 잠김 · 핀 숨김 · 탐침), 그리는 쪽에 얹는 핀(분류 색 · 글자 · 도면 밖 뺌),
+// Purpose: 시험 — 3D 칸 개선 카드(그리는 쪽은 흉내): 「개선 카드」 단추 자리 · 켬 · 가정 잠김(soft 잠김 · 핀 숨김 · 탐침), 그리는 쪽에 얹는 핀(분류는 색만 — 글자 없음 · 읽기 이름에 분류 이름 · 도면 밖 뺌),
 // 범위 칸이 서는 때, 둘러보기 핀 누름(설비 고르기보다 먼저 · 데이터 창 접음), 큰 지도 핀 누름(지도를 연 채), Esc 차례, 걷기 조준(가림 · 닫은 핀 · Esc 밖 · 「자세히」), 명령 사건 pin.
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImproveCategory, ImprovePin } from '../improve/types.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData } from './fixtures.ts'
-import { bigMapSize } from './Minimap.tsx'
+import { bigMapSize, type MapPin } from './Minimap.tsx'
 import { PIN_HEAD_PX } from './dims.ts'
 import { firstBlock, isFree } from './motion.ts'
 import type { ScreenPin } from './pins.ts'
@@ -176,15 +176,19 @@ describe('3D 개선 카드 — 단추 · 켬 · 가정 잠김', () => {
     expect(seen.toggles).toEqual([true])
   })
 
-  it('켜면 도면 안 핀만 분류 색 · 글자와 함께 그리는 쪽에 얹고, 기준일 칸 오른쪽에 범위 칸이 선다', async () => {
+  it('켜면 도면 안 핀만 분류 색(글자 없음)과 함께 그리는 쪽에 얹고 읽기 이름에 분류 이름을 실으며, 기준일 칸 오른쪽에 범위 칸이 선다', async () => {
     const { view, box } = mount({})
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
     expect(box().dataset['pins']).toBe('2')
-    const last = hold.pinsSet.at(-1) ?? []
-    expect(last.map(({ no, color, letter, state }) => [no, color, letter, state])).toEqual([
-      [1, 'blue', '안', 'doing'],
-      [2, '', '', 'done'],
+    // 그리는 쪽이 받는 것은 MapPin(읽기 이름 label 을 더한 꼴)이다.
+    const last = (hold.pinsSet.at(-1) ?? []) as MapPin[]
+    expect(last.map(({ no, color, state }) => [no, color, state])).toEqual([
+      [1, 'blue', 'doing'],
+      [2, '', 'done'],
     ])
+    // 화면 핀은 분류를 색만으로 — 분류 글자를 싣지 않는다(종이 몫만 글자).
+    for (const item of last) expect(Object.hasOwn(item, 'letter')).toBe(false)
+    expect(last.map((item) => item.label)).toEqual(['1 DEMO 카드 1 · 진행 중 · 안전', '2 DEMO 카드 2 · 완료'])
     expect(last[0]?.base).toEqual({ x: OPEN.x, y: FRAME_H - OPEN.y })
     expect(view.getByTestId('capa-space3d-improve-toggle').getAttribute('aria-pressed')).toBe('true')
     const range = view.getByTestId('demo-range')
