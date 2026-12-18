@@ -178,6 +178,12 @@ beforeEach(() => {
         delete cards[9]
         return Promise.resolve(envelope({ no: 9, objects: 1, ver: 9, notices: [note('IM-05', '카드 9를 영구히 지웠습니다')], beside: null }))
       }
+      if (method === 'POST' && path === '/space/floors/C1-2F/print-note') {
+        const body = JSON.parse(String(init?.body)) as { failed?: boolean; hidden?: number }
+        if (body.failed) return Promise.resolve(envelope({ text: 'C1 2F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다 — 다시 눌러 봅니다', kind: 'error', code: 'SY-ERR' }))
+        if (body.hidden) return Promise.resolve(envelope({ text: `C1 2F 레이아웃 인쇄 · 설비명 ${body.hidden}개를 빼고 찍었습니다`, kind: 'info', code: 'SY-INFO' }))
+        return Promise.resolve(envelope({ text: null, kind: 'info', code: null }))
+      }
       const no = /^\/improve\/cards\/(\d+)$/.exec(path)?.[1]
       const found = no ? cards[Number(no)] : undefined
       if (method === 'GET' && found) return Promise.resolve(envelope({ card: found, ver: 7 }))
@@ -595,5 +601,43 @@ describe('개선 지도 — 보기 종류 · 도면 밖', () => {
     act(() => latest().setTriggerValue('improveOff', { epoch: 'e-1', no: 11 }))
     await waitFor(() => expect(window.location.pathname).toBe('/improve_cards'))
     expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ find: '11', floor: 'C1-2F', from: '2026-11-18', to: TODAY })
+  })
+})
+
+describe('개선 지도 — 레이아웃 인쇄 알림', () => {
+  const notes = () => alertsStore.getState().rows.map((row) => [row.code, row.level, row.full])
+  const asked = () => requested.filter((line) => line.startsWith('POST /space/floors/'))
+
+  it('인쇄 문서를 짓지 못함(failed) · 빠진 설비명(hidden)은 Space 현황과 같은 창구 글로 알림창 한 줄씩이다 — 옛 epoch · 알릴 것 없음은 조용하다', async () => {
+    const { calls, latest } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    await waitFor(() => expect(latest().data['epoch']).toBe('e-1'))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-0', failed: true }))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', failed: true }))
+    await waitFor(() => expect(notes()).toEqual([['SY-ERR', 'error', 'C1 2F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다 — 다시 눌러 봅니다']]))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', hidden: 3, minPt: 3 }))
+    await waitFor(() => expect(notes()).toHaveLength(2))
+    expect(notes()).toContainEqual(['SY-INFO', 'info', 'C1 2F 레이아웃 인쇄 · 설비명 3개를 빼고 찍었습니다'])
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', hidden: 0 }))
+    await waitFor(() => expect(asked()).toHaveLength(3))
+    expect(asked().every((line) => line === 'POST /space/floors/C1-2F/print-note')).toBe(true)
+    expect(notes()).toHaveLength(2)
+  })
+
+  it('창구가 실패하면 FL-04 한 줄이고, FAB(층 보기 아님)에서는 묻지 않는다', async () => {
+    const { latest } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(latest()?.data['epoch']).toBe('e-1'))
+    const fetched = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => (String(input).includes('/print-note') ? Promise.reject(new Error('끊김')) : fetched(input, init))))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', failed: true }))
+    await waitFor(() => expect(notes().map((row) => row[0])).toEqual(['FL-04']))
+    cleanup()
+    vi.stubGlobal('fetch', fetched)
+    const fab = setup()
+    await waitFor(() => expect(fab.latest()?.data['epoch']).toBe('e-fab'))
+    act(() => fab.latest().setTriggerValue('printNote', { epoch: 'e-fab', failed: true }))
+    await act(async () => Promise.resolve())
+    expect(asked()).toEqual([])
+    expect(notes().map((row) => row[0])).toEqual(['FL-04'])
   })
 })

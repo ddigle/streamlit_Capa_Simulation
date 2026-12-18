@@ -1,6 +1,6 @@
 // Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」 와 접힌 카드 창 펴기 단추, 사이드바 조회 조건(기간 · 층 · 분류 · 상태) · 층 보기의 화면 조작 상자(보기 종류 — 핀 · 밀도 · 구역). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 도면 밖 가장자리 표지는 카드 목록의 그 번호로 가며, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
 // 카드 창의 머리 줄(제목 · 자리 · 닫기)과 빈 옆 판 값 한 줄은 옆 판 머리(접기 단추 앞)에 선다 — 접기 단추가 혼자 한 줄을 차지하지 않는다(UI-LAY-13 · UI-LAY-09).
-// 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 와 까닭 오류 사건 알림이다. 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
+// 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 와 까닭 오류 사건 알림이다. 층 보기 「레이아웃 인쇄」 의 빠진 설비명 · 실패도 Space 현황처럼 알림창 한 줄이다(printNote). 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
 // 다시 읽기가 거절 · 실패면 마지막으로 받은 보기를 둔 채(섬 · 카드 창 · 쓰던 초안) 알림과 낡음 표지만 낸다 — 「데이터 Error」 는 한 번도 받지 못했을 때만이다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -17,7 +17,7 @@ import type { ImproveCard } from '../../improve/types.ts'
 import { PageConditionRow } from '../../shell/Sidebar.tsx'
 import { openAddress } from '../../shell/navigate.ts'
 import { SidebarPageBox, SidebarPageCondition } from '../../shell/slots.tsx'
-import { useEditorAssets } from '../../space/api.ts'
+import { postPrintNote, useEditorAssets } from '../../space/api.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { alertsStore } from '../../state/alerts.ts'
@@ -48,6 +48,7 @@ import {
   readOff,
   readPin,
   readPoint,
+  readPrintNote,
   type CardOpen,
   type MapAnswerData,
   type MapDraft,
@@ -264,6 +265,19 @@ export default function ImproveMap(props: ImproveMapProps) {
       } else if (event.name === 'navigate') {
         const floor = readNavigate(event.value, epoch)
         if (floor) goFloor(floor)
+      } else if (event.name === 'printNote') {
+        // 층 보기 「레이아웃 인쇄」 의 빠진 설비명 · 인쇄 문서 실패 — Space 현황과 같은 길(글 · 종류 · 코드는 서버 print-note 가 짓는다).
+        const note = readPrintNote(event.value, epoch)
+        const floor = floorView?.improve.floor
+        if (!note || !floor) return
+        const raise = (code: string, level: 'info' | 'error', text: string) =>
+          alertsStore.getState().ingest([{ code, kind: 'event', level, short: text, full: text }], PAGE)
+        postPrintNote(floor, note).then(
+          (answer) => {
+            if (answer.text && answer.code) raise(answer.code, answer.kind, answer.text)
+          },
+          () => raise('FL-04', 'error', SHELL_TEXT.failed),
+        )
       }
     },
     [epoch, echoAsof, floorView, guard, goFloor, openCard, openDraft],

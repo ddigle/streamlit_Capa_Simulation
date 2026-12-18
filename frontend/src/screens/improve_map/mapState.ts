@@ -120,6 +120,11 @@ export function readCancel(value: unknown, epoch: string | null): boolean {
   return current(value, epoch) !== null
 }
 
+/** 층 보기 「레이아웃 인쇄」 알림값(빠진 설비명 수 · 최소 글자, 또는 인쇄 문서 실패) — 그린 epoch 값만 그대로(글은 서버 print-note 가 짓는다). */
+export function readPrintNote(value: unknown, epoch: string | null): Record<string, unknown> | null {
+  return current(value, epoch)
+}
+
 /** FAB 블록 → 층 낱말(「C1 2F」 → 「C1-2F」). */
 export function readNavigate(value: unknown, epoch: string | null): string | null {
   const target = current(value, epoch)?.['target']
