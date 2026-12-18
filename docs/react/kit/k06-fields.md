@@ -11,7 +11,7 @@
   Enter · Space 로 고른다 — 고르면 무거운 계산이 돌거나, 편집 표가 열려 초점을 받거나, 하던 것이 바뀌는 묶음만(장부 `MANUAL_PICKS`). 고른 것을 다시 누르면 아무 일도 없다. 고름은 칠하지 않고 옅은 바탕 + 테두리로 보인다(UI-CON-08).
   이름표를 보이면(`labelShown`) 위에 선다. 값 `--c-seg-h`.
 - **`Radio`**: 동그라미 목록(`row` 면 옆으로). 갈래마다 `caption` · `why`. 브라우저 라디오라 묶음에 한 번 닿고 화살표 키로 옮긴다. 값 `--c-radio-dot`.
-- **`Pills`**: 떨어진 칩. 무엇이 켜졌는지(`selected`)와 누른 뒤 일(`onPress`)은 부르는 쪽이 쥔다. 칩마다 `help` · `disabled` · `dashed`. 켬은 칩(K13)과 같은
+- **`Pills`**: 떨어진 칩. 무엇이 켜졌는지(`selected`)와 누른 뒤 일(`onPress`)은 부르는 쪽이 쥔다. 칩마다 `help` · `disabled` · `dashed` · `mark`(이름 앞 그림 표지 — 분류 색 점처럼, 읽는 이름은 글 그대로). 켬은 칩(K13)과 같은
   겉이고 `aria-pressed` 로 말한다. 값 `--c-pill-h`.
 - **`Toggle`**: 밀이 단추 + 이름(이름 글을 눌러도 바뀜). `disabled` · `help`(이름 곁 ⓘ — 뜻이나 잠긴 까닭) · `labelHidden`(바로 곁에 같은 글이 있을 때만). Tab 으로
   닿고 Space 로 바꾸며 밀이 단추라고 말한다(role=switch). 값 `--c-toggle-*`.
