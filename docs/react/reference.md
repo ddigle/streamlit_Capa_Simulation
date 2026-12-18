@@ -60,6 +60,10 @@
   끈다. 접는 차례는 `is-vfit1` · `is-hfit1` · `is-hfit2` · ⑥ 이다(`tests/test_space_floor_find_js.py`). `hostLock` 은 도구 줄 「화면 고정」 이 Streamlit 본문 칸 대신 섬 칸(그림자 뿌리 주인)을 품은 가장
   가까운 스크롤 칸(화면 칸)을 굴려 편집기 맨 위를 그 칸 위 끝 + 8 에 맞추고 그 칸에만 `data-space-lock` 을 단다(막는 규칙은
   `frontend/src/space/island.css`). 자산 html · css 에는 새 자리가 없다(`tests/test_space_editor_reform_js.py`).
+- 개선 섬의 레이아웃 인쇄 — 창구가 `print` 를 싣고(`api/improve_views.py` `ISLAND_DROPS` 는 `sheet` 만) 「레이아웃 인쇄」 가 층 보기에 선다. 핀 겹은
+  `print_fit.js` 맨 아래 구획(`printPinGroups` 종이 mm 로 묶은 숫자 원 · `printPinSpots` 이름 · 꼬리표 · 기둥 이름 · 표지를 비킨 머리와 끌줄 ·
+  `printPinLegend` 범례 넷)이고 편집기 인쇄 구획이 `IMPROVE` 일 때만 재료 · 범위 칸(`PRINT_WORDS.improveRange`)을 싣는다. Space 현황 인쇄는
+  `improve` 가 없어 그대로다(`tests/test_space_improve_print_js.py`).
 
 ## Guide 새 화면 판
 
