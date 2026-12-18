@@ -832,6 +832,7 @@ async def report_route(request: Request) -> JSONResponse:
             "doing": [_report_line(line) for line in report.doing],
             "listed": [_report_line(line) for line in report.listed],
             "unreadable": sorted(missed),
+            "floor_list": _floor_list(),
             "mail": report.mail,
             "categories": _categories(shelf),
             "store": improve_gate.store_json(shelf.error),
