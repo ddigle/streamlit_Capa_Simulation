@@ -1,10 +1,11 @@
 // Purpose: 카드 목록 화면 — 탭 줄 바로 아래 작업 줄(오른쪽 끝 「엑셀」 · 관리자 「분류 목록」) → 읽기 표(대표 미리보기 · 번호 · 제목 · 층 · 자리 · 분류 · 상태 · 날짜 · 쓴 사람 · 도면 밖).
 // 조건은 사이드바 조회 조건 패널(CardsConditions)이고 값은 화면 값(메모리)이다. 줄을 누르면 개선 지도의 그 층 · 그 카드로 간다(숨긴 · 도면 밖 카드도 — 지도가 카드 창을 연다).
-// 표 막대 CSV 는 끄고 내려받기는 「엑셀」 하나다. 빈 표는 무엇이 없는지 한 줄 · 저장소를 못 읽으면 「데이터 Error」 표지, 숨긴 구현 중 화면 · 끈 서버는 멈춤 글 + 「HOME 으로」.
+// 개선 지도 가장자리(도면 밖 카드)에서 넘어오면 찾기 = 번호 · 층 · 기간이 그 값으로 선다.
+// 표 막대 CSV 는 끄고 내려받기는 「엑셀」 하나다. 빈 표는 무엇이 없는지 한 줄 · 저장소를 못 읽으면 「데이터 Error」 표지, 끈 서버는 멈춤 글 + 「HOME 으로」.
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { IMPROVE_KEY, downloadCardsXlsx, loadPhoto, readCards } from '../../improve/api.ts'
-import { mapHref } from '../../improve/link.ts'
+import { dropCardsLink, mapHref, readCardsLink } from '../../improve/link.ts'
 import { cardsQuery, localDay, type CardsFilter } from '../../improve/query.ts'
 import { HOME_TEXT, MARK_TEXT, storeMark, useStoreAlarm } from '../../improve/storeState.ts'
 import type { ImproveCardsView } from '../../improve/types.ts'
@@ -20,10 +21,10 @@ import { staleMark } from '../../ui/stale.ts'
 import { UnfinishedStop } from '../pending/index.tsx'
 import { CardsConditions } from './CardsConditions.tsx'
 import { CategoriesWindow } from './CategoriesWindow.tsx'
-import { FIRST_FILTER, linkOf, queryFilter } from './filter.ts'
+import { FIRST_FILTER, linkedFilter, linkOf, queryFilter } from './filter.ts'
 import { notifyRefusal, notifyText, notify } from './notify.ts'
 import { cardsTable, cellMarks, rowMarks, ROW_PX, seenFloors, THUMB_COLUMN } from './table.ts'
-import { ACTION, EMPTY, PAGE, SCREEN, THUMB_FAILED } from './texts.ts'
+import { ACTION, CARDS_PATH, EMPTY, PAGE, SCREEN, THUMB_FAILED } from './texts.ts'
 import { ThumbShelf } from './thumbs.ts'
 import '../../improve/catColors.css'
 import './improve_cards.css'
@@ -48,6 +49,19 @@ export default function ImproveCards() {
   const client = useQueryClient()
   const [filter, setFilter] = useScreenValue<CardsFilter>(SCREEN, 'filter', FIRST_FILTER)
   const [floors, setFloors] = useScreenValue<ReadonlyMap<string, string>>(SCREEN, 'floors', NO_FLOORS)
+  // 지도 가장자리에서 넘어옴 — 처음 그릴 때 · 주소가 바뀔 때(popstate) 이 화면 주소면 읽고 걷는다.
+  useEffect(() => {
+    const take = () => {
+      if (!window.location.pathname.replace(/\/+$/, '').endsWith(CARDS_PATH)) return
+      const link = readCardsLink(window.location.search)
+      if (!link) return
+      dropCardsLink()
+      setFilter(linkedFilter(link))
+    }
+    take()
+    window.addEventListener('popstate', take)
+    return () => window.removeEventListener('popstate', take)
+  }, [setFilter])
   // 마지막으로 받은 보기 — 다시 받다 거절 · 실패가 와도 앞 표를 둔다(알림은 알림창).
   const [view, setView] = useState<ImproveCardsView | null>(null)
   const manage = view?.can.manage ?? false

@@ -3,6 +3,7 @@ import { DEFAULT_DAYS } from '../../improve/query.ts'
 import type { ImproveState } from '../../improve/types.ts'
 
 export const SCREEN = 'improve_cards'
+export const CARDS_PATH = '/improve_cards'
 /** 알림 줄의 화면 칸(Alarm 「그 화면으로」). */
 export const PAGE = { title: '카드 목록', href: 'improve_cards' } as const
 

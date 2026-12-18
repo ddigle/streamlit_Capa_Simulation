@@ -263,6 +263,39 @@ LINK_PARAMS: Final[tuple[LinkParam, ...]] = (
         (_IMPROVE_LINK,),
         (_IMPROVE_LINK,),
     ),
+    # 개선 지도 가장자리(도면 밖 카드) → 카드 목록 — 그 번호로 찾은 꼴로 연다.
+    LinkParam(
+        "improve_cards",
+        "find",
+        "찾기 칸에 넣을 카드 번호",
+        f"{_IMPROVE_NAV}:IMPROVE_FIND_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_cards",
+        "floor",
+        "고를 층(C1-2F) — 지도가 보던 층",
+        f"{_IMPROVE_NAV}:IMPROVE_FLOOR_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_cards",
+        "from",
+        "지도가 보던 범위(YYYY-MM-DD) — 시작",
+        f"{_IMPROVE_NAV}:IMPROVE_FROM_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_cards",
+        "to",
+        "지도가 보던 범위(YYYY-MM-DD) — 끝",
+        f"{_IMPROVE_NAV}:IMPROVE_TO_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
 )
 
 # 링크 인자가 아닌 낱말 — 새 화면은 읽지 않고 주소에서 지운다(저장된 테마가 이긴다).

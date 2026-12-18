@@ -1,4 +1,4 @@
-// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_screen_links.py · 값 지문 42c538afa93dd6bd
+// 생성물 — 손대지 않음 · 짓는 곳 scripts/export_screen_links.py · 값 지문 24f435b9e46dc9f9
 export const SCREENS = [
   {
     "id": "home",
@@ -226,6 +226,12 @@ export const LINK_PARAMS = {
     "from",
     "to",
     "cats"
+  ],
+  "improve_cards": [
+    "find",
+    "floor",
+    "from",
+    "to"
   ]
 } as const
 
