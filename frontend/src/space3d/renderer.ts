@@ -65,7 +65,6 @@ import {
   canvas2d,
   dimHex,
   edgeColor,
-  fontFamily,
   hatchTone,
   makeSignTexture,
   parseHex,
@@ -1643,22 +1642,22 @@ function panelSpotM(unit: Pick<UnitBox, 'height'>): number {
 
 // ── 개선 카드 핀 ─────────────────────────────────────────────────────────────
 
-/** 핀 머리 글자판 한 칸(px) · 한 줄 칸 수 — 같은 칠 · 글자의 핀은 한 칸을 나눈다. */
+/** 핀 머리 그림판 한 칸(px) · 한 줄 칸 수 — 같은 칠의 핀은 한 칸을 나눈다. */
 const PIN_CELL_PX = 64
 const PIN_ROW_CELLS = 8
 /** 핀 머리 그리는 차례 — 뜬 표지(SIGN_ORDER) 위. */
 export const PIN_ORDER = 14
 
-/** 핀 머리 한 칸 — 칠(pinPaint)과 분류 글자. */
-export type PinCell = { ring: string; fill: string; ink: string; letter: string }
+/** 핀 머리 한 칸 — 칠(pinPaint)뿐이다. 화면 핀은 분류를 색만으로 나타내 글자를 그리지 않는다. */
+export type PinCell = { ring: string; fill: string }
 
-/** 핀 머리 칸 짜임(순수) — 같은 칠 · 글자는 한 칸이다. of[i] 는 핀 i 의 칸. */
-export function planPinCells(pins: readonly Pick<ViewerPin, 'state' | 'color' | 'letter'>[], theme: ViewerTheme): { cells: PinCell[]; of: number[] } {
+/** 핀 머리 칸 짜임(순수) — 같은 칠은 한 칸이다. of[i] 는 핀 i 의 칸. */
+export function planPinCells(pins: readonly Pick<ViewerPin, 'state' | 'color'>[], theme: ViewerTheme): { cells: PinCell[]; of: number[] } {
   const cells: PinCell[] = []
   const seen = new Map<string, number>()
   const of = pins.map((pin) => {
-    const cell: PinCell = { ...pinPaint(pin, theme), letter: pin.letter.trim().slice(0, 2) }
-    const key = `${cell.ring}|${cell.fill}|${cell.ink}|${cell.letter}`
+    const cell: PinCell = pinPaint(pin, theme)
+    const key = `${cell.ring}|${cell.fill}`
     const found = seen.get(key)
     if (found !== undefined) return found
     cells.push(cell)
@@ -1668,7 +1667,7 @@ export function planPinCells(pins: readonly Pick<ViewerPin, 'state' | 'color' | 
   return { cells, of }
 }
 
-/** 칸 i 의 UV — 글자판 왼쪽 위부터 한 줄 PIN_ROW_CELLS 칸. */
+/** 칸 i 의 UV — 그림판 왼쪽 위부터 한 줄 PIN_ROW_CELLS 칸. */
 export function pinCellUv(index: number, count: number): { u0: number; v0: number; u1: number; v1: number } {
   const rows = Math.max(1, Math.ceil(count / PIN_ROW_CELLS))
   const pageH = 2 ** Math.ceil(Math.log2(rows * PIN_CELL_PX))
@@ -1682,8 +1681,6 @@ function pinTexture(cells: readonly PinCell[], anisotropy: number): THREE.Canvas
   const rows = Math.max(1, Math.ceil(cells.length / PIN_ROW_CELLS))
   const { canvas, ctx } = canvas2d(PIN_ROW_CELLS * PIN_CELL_PX, 2 ** Math.ceil(Math.log2(rows * PIN_CELL_PX)))
   const half = PIN_CELL_PX / 2
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
   cells.forEach((cell, i) => {
     const cx = (i % PIN_ROW_CELLS) * PIN_CELL_PX + half
     const cy = Math.floor(i / PIN_ROW_CELLS) * PIN_CELL_PX + half
@@ -1694,10 +1691,6 @@ function pinTexture(cells: readonly PinCell[], anisotropy: number): THREE.Canvas
     ctx.lineWidth = 6
     ctx.strokeStyle = cell.ring
     ctx.stroke()
-    if (!cell.letter) return
-    ctx.fillStyle = cell.ink
-    ctx.font = `700 28px ${fontFamily()}`
-    ctx.fillText(cell.letter, cx, cy + 1)
   })
   return texture(canvas, false, anisotropy)
 }
@@ -1723,7 +1716,7 @@ gl_Position.xy += pinCorner * ${PIN_HEAD_PX.toFixed(1)} / viewHalf * gl_Position
 export type PinLayer = { root: THREE.Group; head: THREE.Mesh; line: THREE.LineSegments; disposables: { dispose(): void }[] }
 
 /**
- * 핀 겹을 짓는다(핀이 없으면 null) — 머리는 분류 색 + 글자(진행 중 빈 · 완료 찬)이고 깊이 시험은 보는 법(pinDepthTest — 걷기만 켬)을 따른다. 세로 줄은
+ * 핀 겹을 짓는다(핀이 없으면 null) — 머리는 분류 색 동그라미(진행 중 빈 · 완료 찬 — 글자 없음)이고 깊이 시험은 보는 법(pinDepthTest — 걷기만 켬)을 따른다. 세로 줄은
  * 바닥 위에서 머리까지이고 깊이 시험을 늘 켠다(걷기에서 설비 뒤 줄이 가려짐). viewHalf 는 뜬 표지와 같은 캔버스 반 크기다.
  */
 export function buildPins(pins: readonly ViewerPin[], theme: ViewerTheme, mode: ViewMode, viewHalf: { value: THREE.Vector2 }, anisotropy: number): PinLayer | null {

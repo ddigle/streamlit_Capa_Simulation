@@ -330,7 +330,7 @@ export default function Space3DView(props: Space3DViewProps) {
     if (pinOpenRef.current?.via === 'pick') setPinOpen(null)
   }, [setPinOpen])
 
-  // 개선 카드 핀 — 켰고 잠기지 않았을 때만 칸 자리를 장면 점으로 뒤집어(도면 밖 핀은 뺌) 분류 색 · 글자 · 읽기 이름을 싣는다.
+  // 개선 카드 핀 — 켰고 잠기지 않았을 때만 칸 자리를 장면 점으로 뒤집어(도면 밖 핀은 뺌) 분류 색과 읽기 이름(분류 이름 포함)을 싣는다 — 핀에 분류 글자는 없다.
   const improve = props.improve
   const pinsShown = Boolean(improve?.on && improve.locked === null)
   const improvePins = pinsShown ? (improve?.pins ?? NO_IMPROVE_PINS) : NO_IMPROVE_PINS
@@ -343,7 +343,7 @@ export default function Space3DView(props: Space3DViewProps) {
       if (!pin) return []
       const cat = pin.cat === null ? undefined : categories?.find((item) => item.id === pin.cat)
       const label = SPACE3D_TEXT.pinLabel(pin.no, pin.title, STATE_WORDS[pin.state], cat?.name ?? null)
-      return [{ ...spot, state: pin.state, color: cat?.color ?? '', letter: cat?.letter ?? '', label }]
+      return [{ ...spot, state: pin.state, color: cat?.color ?? '', label }]
     })
   }, [improvePins, pinFrame, categories])
 

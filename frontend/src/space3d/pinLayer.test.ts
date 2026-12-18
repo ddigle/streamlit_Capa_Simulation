@@ -1,4 +1,4 @@
-// Purpose: 시험 — 3D 개선 카드 핀 겹(renderer.ts buildPins · PinShelf · projectPins · pins.ts pinPaint): 머리 칠 · 칸 짜임 · 기하 하나 · 줄 하나 · 깊이 시험(걷기 켬 · 둘러보기 끔) · 다시 지어도 남음 · 풀기 · 화면 자리(WebGL 없이 — 캔버스는 가짜).
+// Purpose: 시험 — 3D 개선 카드 핀 겹(renderer.ts buildPins · PinShelf · projectPins · pins.ts pinPaint): 머리 칠 · 칸 짜임 · 머리에 글자 없음(분류는 색만) · 기하 하나 · 줄 하나 · 깊이 시험(걷기 켬 · 둘러보기 끔) · 다시 지어도 남음 · 풀기 · 화면 자리(WebGL 없이 — 캔버스는 가짜).
 import * as THREE from 'three'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -11,7 +11,7 @@ const light = TOKENS.palettes.light
 const dark = TOKENS.palettes.dark
 
 function pin(no: number, over: Partial<ViewerPin> = {}): ViewerPin {
-  return { no, base: { x: no * 2, y: 3 }, top: PIN_M, state: 'doing', color: 'blue', letter: 'A', ...over }
+  return { no, base: { x: no * 2, y: 3 }, top: PIN_M, state: 'doing', color: 'blue', ...over }
 }
 
 const viewHalf = () => ({ value: new THREE.Vector2(400, 300) })
@@ -21,10 +21,15 @@ function must<T>(value: T | null | undefined): T {
   return value
 }
 
+/** 머리 그림판에 부른 그리기 이름(차례대로). */
+let drawn: string[] = []
+
 beforeEach(() => {
-  // 글자판을 그리는 캔버스를 흉내 낸다(그리기는 아무 일도 하지 않음).
+  // 머리 그림판 캔버스를 흉내 낸다 — 그리기는 이름만 적는다.
+  drawn = []
   const pad = new Proxy({} as Record<string, unknown>, {
-    get: (held, name) => (name === 'measureText' ? () => ({ width: 10 }) : (held[String(name)] ?? (() => undefined))),
+    get: (held, name) =>
+      name === 'measureText' ? () => ({ width: 10 }) : (held[String(name)] ?? ((..._args: unknown[]) => void drawn.push(String(name)))),
     set: (held, name, value) => Reflect.set(held, name, value),
   })
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => pad) as unknown as HTMLCanvasElement['getContext'])
@@ -42,18 +47,27 @@ describe('핀 머리 칠', () => {
     expect(pinHex('', 'light')).toBe('')
   })
 
-  it('진행 중은 빈 머리(바탕 겉면 · 글자 분류 색), 완료는 찬 머리(바탕 분류 색 · 글자 겉면), 분류가 없으면 흐린 글자색', () => {
+  it('진행 중은 빈 머리(바탕 겉면 · 테 분류 색), 완료는 찬 머리(바탕 · 테 분류 색), 분류가 없으면 흐린 글자색', () => {
     const tone = light.SPACE_MARK_TEXT_COLORS.rose
-    expect(pinPaint({ state: 'doing', color: 'rose' }, 'light')).toEqual({ ring: tone, fill: light.SURFACE, ink: tone })
-    expect(pinPaint({ state: 'done', color: 'rose' }, 'light')).toEqual({ ring: tone, fill: tone, ink: light.SURFACE })
-    expect(pinPaint({ state: 'done', color: '' }, 'dark')).toEqual({ ring: dark.TEXT_MUTED, fill: dark.TEXT_MUTED, ink: dark.SURFACE })
+    expect(pinPaint({ state: 'doing', color: 'rose' }, 'light')).toEqual({ ring: tone, fill: light.SURFACE })
+    expect(pinPaint({ state: 'done', color: 'rose' }, 'light')).toEqual({ ring: tone, fill: tone })
+    expect(pinPaint({ state: 'done', color: '' }, 'dark')).toEqual({ ring: dark.TEXT_MUTED, fill: dark.TEXT_MUTED })
   })
 
-  it('같은 칠 · 글자의 핀은 한 칸을 나누고, 상태 · 색 · 글자가 다르면 칸이 갈린다', () => {
-    const plan = planPinCells([pin(1), pin(2), pin(3, { state: 'done' }), pin(4, { color: 'green' }), pin(5, { letter: 'B' }), pin(6)], 'light')
-    expect(plan.cells).toHaveLength(4)
-    expect(plan.of).toEqual([0, 0, 1, 2, 3, 0])
-    expect(plan.cells[1]).toMatchObject({ fill: light.SPACE_MARK_TEXT_COLORS.blue, letter: 'A' })
+  it('같은 칠의 핀은 한 칸을 나누고, 상태 · 색이 다르면 칸이 갈린다 — 칸은 칠뿐이다(분류 글자 없음)', () => {
+    const plan = planPinCells([pin(1), pin(2), pin(3, { state: 'done' }), pin(4, { color: 'green' }), pin(5)], 'light')
+    expect(plan.cells).toHaveLength(3)
+    expect(plan.of).toEqual([0, 0, 1, 2, 0])
+    expect(plan.cells[1]).toEqual({ ring: light.SPACE_MARK_TEXT_COLORS.blue, fill: light.SPACE_MARK_TEXT_COLORS.blue })
+  })
+
+  it('머리 그림판은 동그라미(바탕 · 테)만 그리고 글자를 쓰지 않는다 — 분류는 색만(화면 핀)', () => {
+    must(buildPins([pin(1), pin(2, { state: 'done' }), pin(3, { color: 'green' })], 'light', 'walk', viewHalf(), 1))
+    expect(drawn.filter((name) => name === 'arc')).toHaveLength(3)
+    expect(drawn.filter((name) => name === 'fill')).toHaveLength(3)
+    expect(drawn.filter((name) => name === 'stroke')).toHaveLength(3)
+    expect(drawn).not.toContain('fillText')
+    expect(drawn).not.toContain('strokeText')
   })
 
   it('칸 UV 는 한 줄 여덟 칸 · 높이는 두 제곱', () => {
