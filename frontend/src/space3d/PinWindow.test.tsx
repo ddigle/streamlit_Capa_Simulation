@@ -80,6 +80,14 @@ describe('3D 개선 카드 작은 창', () => {
     expect(win.textContent).not.toContain('DEMO 베이 A')
   })
 
+  it('그때 이름의 붙임표 든 이름은 한 덩이(꺾이지 않음)로 싣고 글은 그대로다', () => {
+    const place = 'DEMO 베이 A · DEMO-WII-011 곁'
+    const view = render(<PinWindow pin={{ ...PIN, place }} category={CAT} via="aim" onDetail={() => undefined} onClose={() => undefined} />)
+    const names = [...view.container.querySelectorAll('.capa-space3d-pin-name')].map((node) => node.textContent)
+    expect(names).toEqual(['DEMO-WII-011'])
+    expect(view.container.querySelector('.capa-space3d-pin-facts dd')?.textContent).toBe(place)
+  })
+
   it('대표 사진은 있는 쪽만 받아 싣고, 창이 내려가면 받은 주소를 놓는다', async () => {
     const view = render(<PinWindow pin={PIN} category={CAT} via="pick" onDetail={() => undefined} onClose={() => undefined} />)
     expect(hold.asked).toEqual(['/improve/photos/1/view'])

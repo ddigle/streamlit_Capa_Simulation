@@ -413,6 +413,11 @@
   overflow-wrap: anywhere;
 }
 
+/* 붙임표가 든 이름은 한 덩이 — 빈칸에서만 꺾인다. */
+.capa-space3d-pin-name {
+  white-space: nowrap;
+}
+
 .capa-space3d-pin-photos {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

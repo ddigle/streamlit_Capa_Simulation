@@ -1,41 +1,24 @@
 // Purpose: 3D 개선 카드 작은 창 — 걷기에서 조준한 · 둘러보기 · 큰 지도에서 누른 핀의 제목 · 상태 · 분류 · 그때 이름 · 날짜 · 전/후 대표 사진과 「자세히」(보기 전용 카드 창)를 데이터 창 자리에 띄운다.
 // 자리는 부르는 쪽이 transform 으로 옮긴다(데이터 창과 같은 셈 — panelPlace). 창 안 누름은 칸의 둘러보기 · 마우스 잡기로 번지지 않는다. 대표 사진은 사진 동시
-// 상한(loadPhoto) 안에서 받고, 창이 내려가거나 핀이 바뀌면 객체 주소를 놓는다. 상태는 모양(빈 · 찬 동그라미)과 글로, 분류는 색 점과 글자 · 이름으로 함께 싣는다(UI-ACC-03).
-import { useEffect, useState, type CSSProperties, type Ref } from 'react'
-import { loadPhoto } from '../improve/api.ts'
+// 상한 안에서 카드 창 사진 칸과 같은 받기(improve/photos.tsx usePhoto)로 받고, 창이 내려가거나 핀이 바뀌면 객체 주소를 놓는다. 상태는 모양(빈 · 찬 동그라미)과 글로, 분류는 색 점과 글자 · 이름으로 함께 싣는다(UI-ACC-03).
+import { type CSSProperties, type Ref } from 'react'
 import { CARD_TEXT, STATE_WORDS } from '../improve/cardText.ts'
+import { usePhoto } from '../improve/photos.tsx'
 import type { ImproveCategory, ImprovePin } from '../improve/types.ts'
 import { Button } from '../ui/kit/Button.tsx'
 import { SPACE3D_TEXT } from './texts.ts'
 import '../improve/catColors.css'
 import '../improve/cardWindow.css'
 
-/** 서버 사진 주소(API_PREFIX 를 뺀 꼴) → 객체 주소. 주소가 바뀌거나 내려가면 놓는다(못 받으면 빈 칸). */
-function useCover(path: string | null): string | null {
-  const [url, setUrl] = useState<string | null>(null)
-  useEffect(() => {
-    if (!path) return
-    const control = new AbortController()
-    let made: string | null = null
-    void loadPhoto(path, control.signal).then((got) => {
-      if (control.signal.aborted) {
-        if (got) URL.revokeObjectURL(got)
-        return
-      }
-      made = got
-      setUrl(got)
-    })
-    return () => {
-      control.abort()
-      if (made) URL.revokeObjectURL(made)
-      setUrl(null)
-    }
-  }, [path])
-  return url
+/** 그때 이름 글 — 붙임표가 든 이름(설비 · 베이)은 한 덩이로 둔다(「DEMO-WII-」 / 「011」 처럼 이름 가운데서 꺾이지 않게). 빈칸에서만 꺾인다. */
+function keepNames(place: string) {
+  if (!place.includes('-')) return place
+  return place.split(/(\s+)/).map((word, index) => (word.includes('-') ? <span key={index} className="capa-space3d-pin-name">{word}</span> : word))
 }
 
+/** 대표 사진 칸 — 카드 창 사진 칸과 같은 받기(usePhoto — 사진 동시 상한 · 주소가 바뀌거나 내려가면 놓음, 못 받으면 빈 칸). */
 function Cover(props: { path: string | null; label: string; side: 'before' | 'after' }) {
-  const url = useCover(props.path)
+  const url = usePhoto(props.path)
   if (!props.path) return null
   return (
     <figure className="capa-space3d-pin-photo" data-side={props.side}>
@@ -94,7 +77,7 @@ export function PinWindow(props: {
         {pin.place ? (
           <div>
             <dt>{CARD_TEXT.place}</dt>
-            <dd>{pin.place}</dd>
+            <dd>{keepNames(pin.place)}</dd>
           </div>
         ) : null}
         <div>
