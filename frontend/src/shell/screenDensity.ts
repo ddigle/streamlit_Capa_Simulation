@@ -15,6 +15,7 @@ const VIEW_SCREENS: ReadonlySet<string> = new Set([
   'required_shortening',
   'constraint_simulation',
   'internal_modules',
+  'improve_cards',
 ])
 
 export function screenDensity(tabKey: string): Density {
