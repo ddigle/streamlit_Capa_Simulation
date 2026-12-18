@@ -26,9 +26,10 @@ import { LOOK_TABLE } from './buttonLooks.table.ts'
 // 3D 보기는 둘레 단추만 본다 — 그리는 쪽은 아무것도 하지 않는 가짜.
 vi.mock('../../space3d/renderer.ts', () => ({
   createViewer: () => ({
-    ...Object.fromEntries(['setScene', 'setTheme', 'setMode', 'setPose', 'orbit', 'setHighlight', 'resize', 'render', 'dispose'].map((name) => [name, () => undefined])),
+    ...Object.fromEntries(['setScene', 'setTheme', 'setMode', 'setPose', 'orbit', 'setHighlight', 'setPins', 'resize', 'render', 'dispose'].map((name) => [name, () => undefined])),
     project: () => ({ x: 0, y: 0, visible: false }),
     pickAt: () => null,
+    pinScreens: () => [],
     info: { drawCalls: 0, triangles: 0, frameMs: 0 },
   }),
 }))

@@ -825,6 +825,11 @@ function spawnPose(room: Room): Pose {
 }
 
 /** 층 보기 data → 장면. 꼴이 틀린 칸은 건너뛰고 던지지 않는다. */
+/** 층 보기 data 의 도면 크기(칸 — 편집기 캔버스, buildScene 과 같은 셈) — 개선 카드 핀 칸 자리를 장면 점으로 뒤집을 때(pins.scenePins) 쓴다. */
+export function editorFrame(data: unknown): { w: number; h: number } {
+  return canvasFrame(asRecord(data) ?? {})
+}
+
 export function buildScene(input: FloorInput): FloorScene {
   const data = asRecord(input?.data) ?? {}
   const floors = floorRefs(input?.floors)

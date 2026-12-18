@@ -29,6 +29,8 @@ vi.mock('./renderer.ts', () => ({
     setHighlight: () => undefined,
     project: () => ({ x: 200, y: 150, visible: true }),
     pickAt: () => null,
+    setPins: () => undefined,
+    pinScreens: () => [],
     resize: () => undefined,
     render: () => undefined,
     info: { drawCalls: 1, triangles: 1, frameMs: 1 },

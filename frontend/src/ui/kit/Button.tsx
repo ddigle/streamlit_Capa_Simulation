@@ -118,6 +118,8 @@ type Skin = {
   wrap?: { className?: string; marks?: (props: Held) => Marks; always?: boolean }
   cutClass?: string
   countClass?: string
+  /** 잠긴 까닭(why)이 있는 동안만 규격처럼 단추가 초점을 받고(soft) 곁 풍선을 연다 — 그 밖(켜짐 · 까닭 없는 잠김)은 이 겉 그대로. */
+  lockTip?: boolean
 }
 
 const kindOf = (props: Held) => props.kind ?? 'secondary'
@@ -319,7 +321,7 @@ const SKINS: Record<ButtonLook, Skin> = {
     tipText: 'help',
     describe: 'none',
   },
-  // 3D 보기 둘레 — 「지도」(켜고 끔) · 데이터 판 「더 보기」.
+  // 3D 보기 둘레 — 「지도」 · 「개선 카드」(켜고 끔 — 가정 배치면 까닭 풍선과 함께 잠김) · 데이터 판 「더 보기」.
   map3d: {
     root: () => 'capa-space3d-mapbtn',
     text: 'span',
@@ -329,6 +331,7 @@ const SKINS: Record<ButtonLook, Skin> = {
     tip: 'title',
     tipText: 'help',
     describe: 'none',
+    lockTip: true,
   },
   more3d: {
     root: () => 'capa-space3d-more',
@@ -358,8 +361,14 @@ function Face(props: { label: string; cut?: string | undefined; cutClass?: strin
   )
 }
 
+/** 잠긴 까닭 풍선을 다는 겉(lockTip)이 까닭과 함께 잠긴 동안의 겉 — 초점을 받는 잠김(soft) · 곁 풍선(self) · 풍선을 가리킴(held). */
+function lockedSkin(skin: Skin, props: ButtonProps): Skin {
+  const locked = Boolean(props.disabled || (props.busy && skin.busyLocks))
+  return skin.lockTip && locked && props.why ? { ...skin, lock: 'soft', tip: 'self', describe: 'held' } : skin
+}
+
 export function Button(props: ButtonProps) {
-  const skin = SKINS[props.look ?? 'kit']
+  const skin = lockedSkin(SKINS[props.look ?? 'kit'], props)
   const { buttonRef } = props
   const tip = useTip('center')
   const locked = Boolean(props.disabled || (props.busy && skin.busyLocks))

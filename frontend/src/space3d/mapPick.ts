@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 큰 지도 누름의 순수 함수 — 누른 도면 자리가 무엇인지(통로 · 설비 · 바닥) 가리고, 그 앞이나 가까운 빈 자리에 설 자세를 고른다.
+// Purpose: 3D 보기 큰 지도 누름의 순수 함수 — 누른 도면 자리가 무엇인지(개선 카드 핀 · 통로 · 설비 · 바닥) 가리고, 그 앞이나 가까운 빈 자리에 설 자세를 고른다.
 // 설비는 겉면 넷 가운데 지금 자리에서 가까운 쪽 STAND_VIEW_M 앞에 서서 설비 가운데를 보고(고개 0), 그 자리에서 시선(gazeTarget)이 그
 // 설비에 닿아야 고른다 — 막히거나 닿지 않으면 STAND_OFF_M 까지 다가서고 그다음 물러서 보고, 그래도 없으면 고개를 숙여 본다(낮은 보관 설비는
 // 눈높이 아래라 고개 0 의 눈길이 위로 지나간다). 정면이 STAND_CLEAR_M 보다 좁으면 그 설비 면이 화면을 채우고 이름판이 화면 밖이라, 그 통로에서 비켜
@@ -9,8 +9,11 @@ import { EYE_M, PITCH_LIMIT_RAD, SNAP_RADIUS_M, SNAP_STEP_M, STAND_CLEAR_M, STAN
 import { gazeTarget, isFree, wrapYaw, type World } from './motion.ts'
 import type { FloorScene, Portal, Pose, Rect, UnitBox, Vec2 } from './types.ts'
 
-/** 큰 지도에서 누른 · 올린 것. */
-export type MapHit = { kind: 'portal'; portal: Portal } | { kind: 'unit'; unit: UnitBox } | { kind: 'floor' }
+/** 큰 지도에서 누른 · 올린 것 — 개선 카드 핀은 번호만 싣는다(서지 않고 작은 창을 연다). */
+export type MapHit = { kind: 'pin'; no: number } | { kind: 'portal'; portal: Portal } | { kind: 'unit'; unit: UnitBox } | { kind: 'floor' }
+
+/** 큰 지도 핀 자리 — 번호와 바닥 점(장면 m). */
+export type MapPinSpot = { no: number; base: Vec2 }
 
 type PickScene = Pick<FloorScene, 'units' | 'portals' | 'walls' | 'columns' | 'obstacles' | 'size'>
 
@@ -19,11 +22,30 @@ function inside(x: number, y: number, rect: { x: number; y: number; w: number; h
 }
 
 /**
- * 도면 자리(m)에 무엇이 있나 — 통로 띠(padM 만큼 넓혀 봄 — 얇은 띠도 누르기 쉽게, 겹치면 가운데가 가까운 것), 설비 상자(겹치면 나중에
- * 그린 것 = 위에 보이는 것), 도면 안 바닥 차례. 도면 밖이면 null.
+ * 도면 자리(m)에 무엇이 있나 — 개선 카드 핀(pinM 반경 안 · 끝 포함, 가장 가까운 것 — 같으면 번호가 작은 것. 핀은 다른 것 위에 그려 가장 먼저 본다),
+ * 통로 띠(padM 만큼 넓혀 봄 — 얇은 띠도 누르기 쉽게, 겹치면 가운데가 가까운 것), 설비 상자(겹치면 나중에 그린 것 = 위에 보이는 것), 도면 안 바닥
+ * 차례. 도면 밖이면 null.
  */
-export function mapHit(x: number, y: number, scene: Pick<FloorScene, 'units' | 'portals' | 'size'>, padM = 0): MapHit | null {
+export function mapHit(
+  x: number,
+  y: number,
+  scene: Pick<FloorScene, 'units' | 'portals' | 'size'>,
+  padM = 0,
+  pins: readonly MapPinSpot[] = [],
+  pinM = 0,
+): MapHit | null {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  let near: MapPinSpot | null = null
+  let gap = Number.POSITIVE_INFINITY
+  for (const pin of pins) {
+    const distance = Math.hypot(x - pin.base.x, y - pin.base.y)
+    if (distance > pinM + 1e-9) continue
+    if (distance < gap - 1e-9 || (Math.abs(distance - gap) <= 1e-9 && near !== null && pin.no < near.no)) {
+      near = pin
+      gap = distance
+    }
+  }
+  if (near) return { kind: 'pin', no: near.no }
   let portal: Portal | null = null
   let best = Number.POSITIVE_INFINITY
   for (const item of scene.portals) {
@@ -173,8 +195,10 @@ export function frontOfPortal(portal: Portal, scene: PickScene): Pose | null {
   return null
 }
 
-/** 큰 지도 누름 → 설 자세 — 바닥은 그 자리(막혔으면 가장 가까운 빈 자리)에 지금 방향 그대로, 설비 · 통로는 그 앞. 설 곳이 없으면 null. */
+/** 큰 지도 누름 → 설 자세 — 바닥은 그 자리(막혔으면 가장 가까운 빈 자리)에 지금 방향 그대로, 설비 · 통로는 그 앞, 핀은 서지 않는다(null — 작은 창).
+ *  설 곳이 없으면 null. */
 export function mapPickPose(hit: MapHit, at: Vec2, pose: Pose, scene: PickScene): Pose | null {
+  if (hit.kind === 'pin') return null
   if (hit.kind === 'unit') return frontOfUnit(hit.unit, pose, scene)
   if (hit.kind === 'portal') return frontOfPortal(hit.portal, scene)
   const free = nearestFree(at.x, at.y, scene)
