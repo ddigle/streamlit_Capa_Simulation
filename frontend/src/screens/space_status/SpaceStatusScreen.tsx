@@ -22,7 +22,8 @@
 // 서고, 「배치 편집」 켜기는 그 칸 머리 조각에 선다. 3D 통로는 층 사용 초안이 없을 때만 그 층을 열고, 닿은 층의 3D 칸이 떠나온 층의
 // 통로 앞에 선다. 3D 칸의 기준일은 섬 asOf 와 같은 칸에 적고 다시 묻는다(같은 층이면 칸은 다시 서지 않는다). 3D 를 그릴 수 없으면
 // 토글을 끄고 알린다. 도면과 3D 는 보던 설비를 잇는다 — 켜면 도면에서 고른 호기(섬 `chosen`)를 3D 칸에 넘기고, 끄면 3D 에서 보던 설비를 도면의
-// 맞춤 신호로 얹는다(도면을 다시 묻지 않는다).
+// 맞춤 신호로 얹는다(도면을 다시 묻지 않는다). 개선 지도가 사이드바에 서는 사람(끄개 · 숨긴 화면이면 상자가 빠짐)만 3D 머리 줄에 「개선 카드」 가 서고,
+// 켬 · 범위는 화면 값이다(층을 옮겨도 남음). 켠 동안만 그 층 핀을 묻고(improvePins.ts), 「자세히」 는 보기 전용 카드 창(CardDialog — 켰을 때 받는 조각)을 연다.
 import { useQueryClient } from '@tanstack/react-query'
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useDocumentTheme } from '../../charts/theme.ts'
@@ -75,7 +76,13 @@ import { floorFind } from './floorFind.ts'
 import { changedCount, FloorList, savedDraft, type FloorDraft } from './FloorList.tsx'
 import { UnsavedPanel } from './UnsavedPanel.tsx'
 import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect, StToggle } from './widgets.tsx'
-import { invalidateSharedData } from '../../api/queries.ts'
+import { invalidateSharedData, useManifest } from '../../api/queries.ts'
+import { dayBounds, followRange, localDay } from '../../improve/query.ts'
+import { useStoreAlarm } from '../../improve/storeState.ts'
+import type { Space3DImprove } from '../../space3d/Space3DView.tsx'
+import type { DayRange } from '../../ui/stlike/dateRange.ts'
+import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
+import { pinsQuery, pinsRangeAfter, pinsShown, usePins } from './improvePins.ts'
 import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
 import { ApiError } from '../../api/client.ts'
@@ -86,6 +93,10 @@ import { Heading, Slot } from '../../ui/controls.tsx'
 // 다음에 켤 때 다시 받는다.
 const loadSpace3D = () => import('../../space3d/Space3DView.tsx')
 let Space3DView = lazy(loadSpace3D)
+// 3D 개선 카드 「자세히」 의 보기 전용 카드 창 — 카드 창 조각은 처음 열 때 받는다.
+const CardDialog = lazy(() => import('../../improve/CardDialog.tsx').then((module) => ({ default: module.CardDialog })))
+/** 개선 지도 화면 이름 — 껍데기 상자(react_groups)에 이 화면이 있으면 개선 카드를 볼 수 있는 사람이다. */
+const IMPROVE_PAGE = 'improve_map'
 
 /** 3D 칸 울타리 — 조각을 못 받았거나 칸이 그리다 멈추면 화면 전체를 멈춤 판으로 바꾸지 않고 3D 를 끄고 도면으로 돌아간다(onFail). */
 class Space3DBoundary extends Component<{ onFail: () => void; children: ReactNode }, { failed: boolean }> {
@@ -1154,6 +1165,55 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
     ) : null
   // 3D 칸은 켜져 있고 잠기지 않았고 층 보기 data 가 섰을 때 섬 자리에 선다(층을 옮기는 동안 쥔 FAB data · 편집기 data 로는 세우지 않는다).
   const show3d = view3d && lock3d === null && Boolean(islandData) && call?.data['scope'] === 'floor' && call.data['mode'] === 'view'
+  // 3D 개선 카드 — 켬 · 범위(null = 보는 날까지 기본 범위를 따라감)는 화면 값, 핀은 켠 3D 층만 묻는다. 저장을 못 읽으면 Alarm(IM-08 등).
+  const manifest = useManifest()
+  const improveShown = Boolean(manifest.data?.react_groups?.some((group) => group.pages.includes(IMPROVE_PAGE)))
+  const [improveOn, setImproveOn] = useScreenValue(SCREEN, 'improve.on', false)
+  const [improveRange, setImproveRange] = useScreenValue<DayRange | null>(SCREEN, 'improve.range', null)
+  const [cardOpen, setCardOpen] = useState<{ no: number; title: string; floor: string; range: DayRange | null } | null>(null)
+  const equipmentPair = useApp((state) => state.equipment)
+  const pinsFloor = show3d && improveShown && improveOn ? drawnFloor : null
+  const pinsAsk = useMemo(() => pinsQuery({ asof: asOf, range: improveRange }), [asOf, improveRange])
+  const pinsAnswer = usePins(pinsFloor, pinsAsk, equipmentPair)
+  const pinsData = pinsFloor === null ? undefined : pinsAnswer.data
+  const pins = useMemo(() => pinsShown(pinsData), [pinsData])
+  useStoreAlarm(pins.store, page)
+  const pinsDay = pins.echo?.asof ?? asOf ?? view.data?.meta.today ?? localDay()
+  const pinsBounds = dayBounds(pinsDay)
+  const pinsRange = pins.echo ? { start: pins.echo.from, end: pins.echo.to } : (improveRange ?? followRange(pinsDay))
+  const improve3d = useMemo<Space3DImprove | undefined>(() => {
+    if (!improveShown) return undefined
+    const follow = SPACE3D_TEXT.improveFollow
+    return {
+      on: improveOn,
+      locked: pins.locked,
+      pins: pins.pins,
+      categories: pins.categories,
+      rangeField: (
+        <DateRangeField
+          label={SPACE3D_TEXT.improveRange}
+          start={pinsRange.start}
+          end={pinsRange.end}
+          min={pinsBounds.min}
+          max={pinsBounds.max}
+          today={pinsDay}
+          chips={[{ label: follow.label, group: follow.group, aria: follow.aria, range: followRange(pinsDay), name: 'follow' }]}
+          bounded={false}
+          clearable={false}
+          disabled={!pins.echo}
+          name="space3d_improve_range"
+          testId="capa-space3d-pin-range"
+          onApply={(range) => {
+            if (range.start && range.end && pins.echo) setImproveRange(pinsRangeAfter(range, pins.echo.asof))
+          }}
+        />
+      ),
+      onToggle: setImproveOn,
+      // 「개선 지도에서 열기」 는 3D 에서 본 범위 그대로 데려간다(따라감이면 보는 날이 다를 수 있어 답이 적은 범위를 싣는다).
+      onDetail: (pin) =>
+        pinsFloor && setCardOpen({ no: pin.no, title: pin.title, floor: pinsFloor, range: pins.echo ? { start: pins.echo.from, end: pins.echo.to } : improveRange }),
+    }
+  }, [improveShown, improveOn, pins, pinsDay, pinsBounds.min, pinsBounds.max, pinsRange.start, pinsRange.end, pinsFloor, improveRange, setImproveOn, setImproveRange])
   // 칸이 한 번 섰다 내려가면 데려갈 곳을 걷는다 — 막힌 색 기준의 답 등으로 칸이 다시 설 때 그 층에서 마지막에 선 자리로 선다(다시 데려가지 않는다).
   // 통로로 옮기는 중이면 새 층의 것이라 남긴다. 조각을 받는 동안에는 아직 서지 않은 것이라 걷지 않는다(`Stood3d`).
   const down3d = useCallback((floor: string) => setArrival3d((held) => (held?.floor === floor ? null : held)), [])
@@ -1278,6 +1338,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
               onAsOf={asOf3d}
               asked={drawing.isPlaceholderData ? asOf : null}
               lead={rowShown || editing ? null : editToggle}
+              improve={improve3d}
             />
             {drawnFloor !== null ? <Stood3d floor={drawnFloor} onDown={down3d} /> : null}
           </Suspense>
@@ -1332,6 +1393,20 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
             saving={busy}
           />
         </>
+      ) : null}
+      {cardOpen ? (
+        // 3D 개선 카드 「자세히」 — 보기 전용 카드 창(닫으면 초점은 팝업이 연 자리로 돌아간다).
+        <Suspense fallback={null}>
+          <CardDialog
+            no={cardOpen.no}
+            title={cardOpen.title}
+            categories={pins.categories}
+            today={view.data?.meta.today ?? localDay()}
+            page={page}
+            mapLink={{ floor: cardOpen.floor, card: cardOpen.no, range: cardOpen.range, cats: [] }}
+            onClose={() => setCardOpen(null)}
+          />
+        </Suspense>
       ) : null}
       {/* 층 사용 초안이 있는 동안 도면에서 다른 층을 열 때(UI-STA-02) — 취소 · Esc 면 열지 않고 초안을 둔다. */}
       <ConfirmDialog
