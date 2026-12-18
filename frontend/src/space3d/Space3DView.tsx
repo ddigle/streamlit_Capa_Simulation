@@ -1237,6 +1237,15 @@ export default function Space3DView(props: Space3DViewProps) {
 
   const shownId = mode === 'walk' ? (gaze?.id ?? null) : picked
   const shownUnit = useMemo(() => (shownId ? (scene.units.find((item) => item.id === shownId) ?? null) : null), [scene, shownId])
+  // 누른 작은 창은 설비가 새로 잡히면(누름 · 큰 지도 · 찾기 · 순회 · 걷다 바라봄) 닫고 그 설비 데이터 창에 자리를 넘긴다 — 핀 밖 누름은 지금대로.
+  // 걷기 조준 창은 조준이 맡는다(조준이 떠나면 닫힘).
+  const shownKey = shownUnit?.id ?? null
+  const shownBeforeRef = useRef(shownKey)
+  useLayoutEffect(() => {
+    const before = shownBeforeRef.current
+    shownBeforeRef.current = shownKey
+    if (shownKey !== null && shownKey !== before && pinOpenRef.current?.via === 'pick') setPinOpen(null)
+  }, [shownKey, setPinOpen])
   useLayoutEffect(() => {
     shownRef.current = shownUnit?.id ?? null
     dirtyRef.current = true

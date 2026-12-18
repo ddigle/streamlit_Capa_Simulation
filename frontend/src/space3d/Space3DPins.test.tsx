@@ -267,6 +267,30 @@ describe('3D 개선 카드 — 작은 창', () => {
     await waitFor(() => expect(win()).toBeNull())
   })
 
+  it('누른 작은 창은 설비가 새로 잡히면(큰 지도 설비 누름 · 명령 pick) 닫히고 그 설비 데이터 창이 선다 — 핀 밖 누름은 지금대로', async () => {
+    const { view, box, send, win } = mount({})
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
+    const plan = view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' })
+    const base = hold.pinsSet.at(-1)?.find((item) => item.no === 2)?.base
+    const unit = SCENE_1F.units.find((item) => item.id === DEMO_IDS.storageUnit)
+    if (!base || !unit) throw new Error('핀 · 설비가 없다')
+    press(plan, bigMapPoint(base.x, base.y))
+    await waitFor(() => expect(win()?.dataset['pin']).toBe('2'))
+    // 걷기 — 지도에서 설비를 누르면 그 앞에 서서 그 설비 데이터 창이 선다.
+    press(view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' }), bigMapPoint(unit.rect.x + unit.rect.w / 2, unit.rect.y + unit.rect.h / 2))
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(unit.id))
+    expect(win()).toBeNull()
+
+    // 둘러보기 — 명령 pick 으로 설비를 고르면 누른 작은 창이 닫힌다.
+    send({ act: 'mode', mode: 'orbit' })
+    send({ act: 'pin', no: 1 })
+    expect(win()?.dataset['pin']).toBe('1')
+    send({ act: 'pick', id: unit.id })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(unit.id))
+    expect(win()).toBeNull()
+  })
+
   it('명령 사건 pin — 얹은 핀이면 작은 창을 열고, 없는 번호면 닫는다', async () => {
     const { box, send, win } = mount({})
     await waitFor(() => expect(box().dataset['ready']).toBe('1'))
