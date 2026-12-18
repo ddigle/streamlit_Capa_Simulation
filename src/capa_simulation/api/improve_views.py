@@ -83,6 +83,9 @@ STATES: Final[tuple[State, ...]] = ("doing", "done")
 # 섬 data 에서 걷는 칸 — 레이아웃 인쇄 · 호기 정보 창(개선 지도에는 없다).
 ISLAND_DROPS: Final = frozenset({"print", "sheet"})
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
+# 찾기 「#<번호>」 — 그 번호 카드만(자리 · 제목 글은 보지 않음). 개선 지도 가장자리 → 카드
+# 목록 링크가 쓴다.
+_NUMBER_ONLY: Final = re.compile(r"#(\d+)")
 
 
 # --------------------------------------------------------------------------- 질의
@@ -237,9 +240,13 @@ def _shown(row: IndexRow) -> IndexRow:
 
 
 def _matches(row: IndexRow, words: str) -> bool:
-    """찾기 — 제목 · 자리 · 쓴 사람에 글이 드는가(대소문자 무시), 또는 카드 번호 그대로."""
+    """찾기 — 제목 · 자리 · 쓴 사람에 글이 드는가(대소문자 무시), 또는 카드 번호 그대로.
+    「#<번호>」 는 그 번호 카드만이다(번호가 든 자리 이름 · 제목은 걸리지 않음)."""
     if not words:
         return True
+    number = _NUMBER_ONLY.fullmatch(words)
+    if number:
+        return row.no == int(number.group(1))
     folded = words.casefold()
     texts = (row.title, row.place, row.author)
     return words == str(row.no) or any(folded in text.casefold() for text in texts)

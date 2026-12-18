@@ -548,6 +548,9 @@ def test_the_card_list_filters_with_the_range_services(stocked: Lab) -> None:
     assert listed("?cats=none") == []
     assert listed("?q=%EB%B0%B0%EA%B4%80") == [2]
     rows = {row["no"]: row for row in stocked.data("/views/improve_cards")["rows"]}
+    assert listed("?q=1") == [1, 2, 5, 6]  # 번호 1 + 「1」 이 든 제목 · 자리 · 쓴 사람
+    assert listed("?q=%231") == [1]  # 「#1」 은 그 번호 카드만(가장자리 → 목록 링크)
+    assert listed("?q=%2399") == [] and listed("?q=%23") == []
     assert rows[5]["off_plan"] == "canvas" and rows[1]["off_plan"] is None
     assert rows[2]["state"] == "done" and rows[2]["after"] == "2026-12-05"
     assert rows[2]["thumb"] == "/improve/photos/2/1.t.jpg" and rows[1]["thumb"] is None

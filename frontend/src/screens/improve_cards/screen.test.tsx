@@ -262,16 +262,16 @@ describe('줄 누름 → 개선 지도', () => {
 })
 
 describe('지도 가장자리에서 넘어옴', () => {
-  it('찾기 = 번호 · 층 · 기간으로 서고 주소에서 네 낱말을 걷는다 — 분류 · 상태는 처음 값', async () => {
+  it('찾기 = 「#번호」(그 카드만) · 층 · 기간으로 서고 주소에서 네 낱말을 걷는다 — 분류 · 상태는 처음 값', async () => {
     writeScreenValue(SCREEN, 'filter', { range: null, all: true, floors: ['C2-3F'], cats: [2], state: 'done', q: '배관', hidden: false })
     window.history.replaceState(null, '', '/improve_cards?find=11&floor=C1-2F&from=2026-11-18&to=2026-12-18&tab=x')
     serve(cardsView(() => view({ rows: [row(11)] })))
     mount()
-    await waitFor(() => expect(viewCalls().at(-1)?.url.search).toBe('?from=2026-11-18&to=2026-12-18&floor=C1-2F&q=11'))
+    await waitFor(() => expect(viewCalls().at(-1)?.url.search).toBe('?from=2026-11-18&to=2026-12-18&floor=C1-2F&q=%2311'))
     expect(window.location.search).toBe('?tab=x')
     await waitFor(() => expect(bodyRows()).toHaveLength(1))
     const words = slot.querySelector<HTMLInputElement>('[data-slug="page_improve_q"] input')
-    expect(words?.value).toBe('11')
+    expect(words?.value).toBe('#11')
   })
 
   it('번호가 틀린 주소는 조건을 바꾸지 않고 걷지도 않는다', async () => {
