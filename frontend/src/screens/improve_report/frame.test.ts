@@ -1,4 +1,4 @@
-// Purpose: 시험 — 개선 보고 숨은 문서 틀: 그림 · 글꼴 기다림(complete · naturalWidth · decode · 마감), 재기는 쪽 CSS 만 실은 숨은 문서에서 하고 틀을 걷음, 인쇄는 그 문서에 쪽을 지어 그 창의 인쇄를 부르고(인쇄 CSS 함께) 창이 닫히면 틀을 걷음 · 부르지 못하면 'failed'.
+// Purpose: 시험 — 개선 보고 숨은 문서 틀: 그림 · 글꼴 기다림(complete · naturalWidth · decode · 마감), 재기는 쪽 CSS 만 실은 숨은 문서에서 하고 틀을 걷음, 인쇄는 그 문서에 쪽을 지어 그 창의 인쇄를 부르고(쪽 CSS 는 srcdoc 인라인이 아니라 문서에 단 서식표) 창이 닫히면 틀을 걷음 · 부르지 못하면 'failed'.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ImproveReportView } from '../../improve/types.ts'
 import { closePrintFrame, documentReady, measureReport, printReport } from './frame.ts'
@@ -46,6 +46,13 @@ describe('기다림', () => {
   })
 })
 
+/** 문서에 단 쪽 CSS 글 — 만든 서식표 규칙 · <style> 글을 함께. */
+function sheetText(root: Document | null | undefined): string {
+  if (!root) return ''
+  const adopted = (root.adoptedStyleSheets ?? []).flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText))
+  return [...adopted, ...[...root.querySelectorAll('style')].map((style) => style.textContent ?? '')].join('\n')
+}
+
 describe('숨은 문서', () => {
   const view = {} as ImproveReportView
 
@@ -69,7 +76,9 @@ describe('숨은 문서', () => {
     expect(result).toBe('printed')
     expect(printed).toHaveBeenCalledTimes(1)
     const held = frame as HTMLIFrameElement | null
-    expect(held?.srcdoc).toContain('@page { size: 210mm 297mm; margin: 0; }')
+    const css = sheetText(held?.contentDocument)
+    expect(css).toContain('.rp-page')
+    expect(held?.srcdoc).not.toContain('<style')
     expect([held?.getAttribute('aria-hidden'), held?.style.opacity, held?.style.pointerEvents]).toEqual(['true', '0', 'none'])
     expect(held?.contentDocument?.querySelectorAll('.rp-page')).toHaveLength(1)
     held?.contentWindow?.dispatchEvent(new Event('afterprint'))

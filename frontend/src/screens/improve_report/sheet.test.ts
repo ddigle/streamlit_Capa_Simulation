@@ -1,9 +1,9 @@
-// Purpose: 시험 — 개선 보고 쪽 재료 · 종이 짓개 · 층 작은 그림: 섹션 칸 차례 · 날짜 꼴 · 대표 사진 경로, 사용자 글은 글자로만(HTML 로 풀리지 않음) · 표 없음, 사진 칸 넷(받음 · 없음 · 일시 · 사진 없음), 카드 조각 창 · 잰 값 → 쪽 나눔 칸, 쪽 틀(머리 띠 · 쪽 번호 · 이어짐), 종이는 흰 밝은 판 · @page 는 인쇄 문서에만, SVG y 뒤집기 · 점 모양(완료 찬 · 진행 중 빈) · 분류 글자.
+// Purpose: 시험 — 개선 보고 쪽 재료 · 종이 짓개 · 층 작은 그림: 섹션 칸 차례 · 날짜 꼴 · 대표 사진 경로, 사용자 글은 글자로만(HTML 로 풀리지 않음) · 표 없음, 사진 칸 넷(받음 · 없음 · 일시 · 사진 없음), 카드 조각 창 · 잰 값 → 쪽 나눔 칸, 쪽 틀(머리 띠 · 쪽 번호 · 이어짐), 종이는 흰 밝은 판 · @page 는 인쇄 문서에만, SVG y 뒤집기 · 점 모양(완료 찬 · 진행 중 빈) · 분류 글자, 쪽 CSS 는 만든 서식표 하나(없는 창은 <style> 하나).
 import { describe, expect, it } from 'vitest'
 import type { ImproveCategory, ImproveReportCard, ImproveReportLine, ImproveReportView } from '../../improve/types.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { bodyHeightPx, type Page } from './paginate.ts'
-import { PRINT_CSS, PX_PER_MM, SHEET_CSS, SHEET_MM, buildPage, buildSpec, cardBlock, lineOf, measureSections, sheetBodyPx, specIndex, type PhotoCell } from './sheet.ts'
+import { PRINT_CSS, PX_PER_MM, SHEET_CSS, SHEET_MM, adoptSheetCss, buildPage, buildSpec, cardBlock, lineOf, measureSections, sheetBodyPx, specIndex, type PhotoCell } from './sheet.ts'
 import { categoryColor, sketchSvg } from './sketch.ts'
 import { coverPaths, reportSpecs, shortDay, spanText, usedCategories, type Spec, type SpecWords } from './specs.ts'
 import { SHEET } from './texts.ts'
@@ -249,5 +249,26 @@ describe('층 작은 그림', () => {
     expect([pins[1]?.getAttribute('data-state'), doing?.getAttribute('fill'), doing?.getAttribute('stroke')]).toEqual(['doing', TOKENS.palettes.light.SURFACE, gray])
     expect(pins[1]?.querySelector('text')).toBeNull()
     expect(categoryColor({ id: 9, name: 'x', letter: 'x', order: 9, retired: false, color: 'unknown' })).toBe(gray)
+  })
+})
+
+describe('쪽 CSS 달기', () => {
+  it('만든 서식표가 되면 그것 하나로 갈아 끼우고 <style> 을 두지 않는다', () => {
+    const host = document.createElement('div')
+    const root = host.attachShadow({ mode: 'open' })
+    adoptSheetCss(root, '.rp-page { color: red; }')
+    adoptSheetCss(root, '.rp-page { color: blue; }')
+    expect(root.adoptedStyleSheets).toHaveLength(1)
+    expect(root.querySelector('style')).toBeNull()
+  })
+
+  it('만든 서식표가 없는 창이면 <style> 하나를 앞에 두고 다시 부르면 갈아 끼운다', () => {
+    const doc = document.implementation.createHTMLDocument('')
+    Object.defineProperty(doc, 'defaultView', { value: null })
+    adoptSheetCss(doc, PRINT_CSS)
+    adoptSheetCss(doc, SHEET_CSS + PRINT_CSS)
+    const styles = doc.head.querySelectorAll('style')
+    expect(styles).toHaveLength(1)
+    expect(styles[0]?.textContent).toBe(SHEET_CSS + PRINT_CSS)
   })
 })

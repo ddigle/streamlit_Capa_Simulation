@@ -644,8 +644,7 @@ IMPROVE_CARDS = PageSpec(
     has_page_conditions=True,
     in_progress=IMPROVE_UNFINISHED,
 )
-# 개선 보고 — 카드 목록과 같은 선언(화면 칸 조건 · 공통 줄 없음 · 「구현 중」)이고
-# 화면 폴더 · 이름 · 그림만 다르다.
+# 개선 보고 — 카드 목록 선언을 그대로 따르고 화면 폴더 · 이름 · 그림만 다르다.
 IMPROVE_REPORT = replace(
     IMPROVE_CARDS,
     path="frontend/src/screens/improve_report",

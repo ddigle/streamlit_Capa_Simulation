@@ -1,7 +1,7 @@
-// Purpose: 개선 보고 숨은 문서 틀 — 쪽 CSS 만 실은 srcdoc iframe 하나를 열어 칸을 재고(글꼴이 선 뒤), 인쇄 때는 쪽을 지어 사진 · 글꼴이 다 선 뒤 그 창의 인쇄를 부른다.
+// Purpose: 개선 보고 숨은 문서 틀 — 쪽 CSS 만 단 빈 srcdoc iframe 하나를 열어 칸을 재고(글꼴이 선 뒤), 인쇄 때는 쪽을 지어 사진 · 글꼴이 다 선 뒤 그 창의 인쇄를 부른다.
 // @page(쪽 크기 · 여백 0)는 이 숨은 인쇄 문서 안에만 있다 — 앱 전역 @page · 줄인 미리 보기가 종이로 나가지 않는다. 기다림에는 마감이 있다.
 import type { Section } from './paginate.ts'
-import { PRINT_CSS, SHEET_CSS, measureSections, type SheetInput } from './sheet.ts'
+import { PRINT_CSS, SHEET_CSS, adoptSheetCss, measureSections, type SheetInput } from './sheet.ts'
 import type { SpecSection } from './specs.ts'
 
 /** 재는 문서 · 인쇄 문서가 서기까지(글꼴 포함) 마감. */
@@ -24,10 +24,8 @@ async function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> 
   }
 }
 
-function source(css: string): string {
-  const style = css.replace(/<\/style/gi, '')
-  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>${style}</style></head><body></body></html>`
-}
+/** 빈 문서 — 쪽 CSS 는 문서가 선 뒤 만든 서식표로 단다(adoptSheetCss — 인라인 <style> 이 막힌 곳에서도). */
+const SOURCE = '<!doctype html><html lang="ko"><head><meta charset="utf-8"></head><body></body></html>'
 
 /** 보이지 않고 눌림도 받지 않는 용지 크기 틀을 연다(문서가 서면 풀림 · 마감이면 걷고 거절). */
 function openFrame(css: string): Promise<Frame> {
@@ -43,13 +41,15 @@ function openFrame(css: string): Promise<Frame> {
       () => {
         const doc = frame.contentDocument
         const win = frame.contentWindow
-        if (doc && win) resolve({ frame, doc, win, close })
-        else reject(new Error('frame'))
+        if (doc && win) {
+          adoptSheetCss(doc, css)
+          resolve({ frame, doc, win, close })
+        } else reject(new Error('frame'))
       },
       { once: true },
     )
   })
-  frame.srcdoc = source(css)
+  frame.srcdoc = SOURCE
   document.body.append(frame)
   return within<Frame | null>(opened, FRAME_LIMIT_MS, null).then((got) => {
     if (got) return got

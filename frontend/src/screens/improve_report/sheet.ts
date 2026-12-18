@@ -26,6 +26,9 @@ export function sheetBodyPx(): number {
 export type PhotoCell = { kind: 'got'; url: string } | { kind: 'missing' } | { kind: 'later' } | { kind: 'wait' }
 export type SheetInput = { view: ImproveReportView; photos: ReadonlyMap<string, PhotoCell> }
 
+/** 종이 글 언어 — 재는 칸 · 쪽에 단다(앱 문서는 en 이라 한글 대체 글꼴이 달라지면 미리 보기 · 인쇄가 잰 줄과 다르게 접힌다). */
+const PAPER_LANG = 'ko'
+
 /** 쪽 CSS — 재는 문서 · 인쇄 문서는 문서 전체에, 미리 보기는 그림자 뿌리에 싣는다. */
 export const SHEET_CSS = `
 .rp-page, .rp-measure { box-sizing: border-box; font-family: ${FONT}; font-size: 3.2mm; line-height: 1.35; color: ${LIGHT.TEXT}; }
@@ -95,6 +98,25 @@ html, body { margin: 0; padding: 0; background: #fff; }
 .rp-page { break-after: page; }
 .rp-page:last-child { break-after: auto; }
 `
+
+/** 쪽 CSS 를 문서 · 그림자 뿌리에 단다 — 만든 서식표(CSP style-src 'self' 아래에서도 선다 — space/bridge 와 같은 길, 서식표는 그 문서의
+ *  창에서 만든다), 못 쓰면 <style>. 다시 부르면 앞 것을 갈아 끼운다. */
+export function adoptSheetCss(root: Document | ShadowRoot, css: string): void {
+  const doc: Document = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : (root as ShadowRoot).ownerDocument
+  const Sheet = (doc.defaultView as (Window & typeof globalThis) | null)?.CSSStyleSheet
+  if (Sheet && 'replaceSync' in Sheet.prototype && Array.isArray(root.adoptedStyleSheets)) {
+    const sheet = new Sheet()
+    sheet.replaceSync(css)
+    root.adoptedStyleSheets = [sheet]
+    return
+  }
+  const style = doc.createElement('style')
+  style.dataset.rpSheet = ''
+  style.textContent = css
+  const host = root.nodeType === Node.DOCUMENT_NODE ? (root as Document).head : (root as ShadowRoot)
+  host.querySelector('style[data-rp-sheet]')?.remove()
+  host.prepend(style)
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = doc.createElement(tag)
@@ -309,6 +331,7 @@ export function cardBlock(id: string, node: HTMLElement, line: number): Block {
 /** 칸 목록을 재는 문서에서 재어 쪽 나눔 섹션으로 — 문서는 SHEET_CSS 를 실은 것(글꼴이 선 뒤). */
 export function measureSections(doc: Document, sections: readonly SpecSection[], input: SheetInput): Section[] {
   const host = el(doc, 'div', 'rp-measure')
+  host.lang = PAPER_LANG
   doc.body.append(host)
   try {
     const built = sections.map((section) => section.specs.map((spec) => ({ spec, node: host.appendChild(buildSpec(doc, spec, input)) })))
@@ -352,6 +375,7 @@ function continuesText(view: ImproveReportView, continues: string): string {
 /** 쪽 하나 — 머리 띠 · 몸(조각마다 잰 자리 · 높이) · 쪽 번호 줄. specs 는 칸 id → 칸, line 은 카드 글 한 줄(px). */
 export function buildPage(doc: Document, input: SheetInput, page: Page, at: { index: number; count: number }, specs: ReadonlyMap<string, Spec>, line: number): HTMLElement {
   const node = el(doc, 'section', 'rp-page')
+  node.lang = PAPER_LANG
   node.dataset.section = page.section
   if (page.overflow) node.dataset.overflow = ''
   const body = el(doc, 'div', 'rp-body')

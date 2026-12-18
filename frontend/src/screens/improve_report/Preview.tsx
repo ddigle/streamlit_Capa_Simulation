@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import type { Page } from './paginate.ts'
-import { SHEET_CSS, buildPage, type SheetInput } from './sheet.ts'
+import { SHEET_CSS, adoptSheetCss, buildPage, type SheetInput } from './sheet.ts'
 import type { Spec } from './specs.ts'
 
 /** 미리 보기 배율 — A4 폭 210mm 가 약 357px. */
@@ -23,8 +23,6 @@ export function ReportPreview(props: { pages: readonly Page[]; input: SheetInput
     const node = host.current
     if (!node) return
     const root = node.shadowRoot ?? node.attachShadow({ mode: 'open' })
-    const style = document.createElement('style')
-    style.textContent = SHEET_CSS + PREVIEW_CSS
     const list = document.createElement('div')
     list.className = 'rp-preview'
     pages.forEach((page, index) => {
@@ -33,7 +31,8 @@ export function ReportPreview(props: { pages: readonly Page[]; input: SheetInput
       thumb.append(buildPage(document, input, page, { index, count: pages.length }, specs, line))
       list.append(thumb)
     })
-    root.replaceChildren(style, list)
+    root.replaceChildren(list)
+    adoptSheetCss(root, SHEET_CSS + PREVIEW_CSS)
   }, [pages, input, specs, line])
   return <section ref={host} className="imr-preview" aria-label={props.label} data-testid="improve-report-preview" />
 }

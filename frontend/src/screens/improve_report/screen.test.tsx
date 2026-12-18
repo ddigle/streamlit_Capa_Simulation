@@ -161,7 +161,9 @@ describe('틀', () => {
     expect([button('improve_report_mail')?.getAttribute('data-kind'), button('improve_report_xlsx')?.getAttribute('data-kind')]).not.toContain('primary')
     expect([...(preview()?.querySelectorAll('.rp-page') ?? [])].map((page) => page.getAttribute('data-section'))).toEqual(['summary', 'done', 'lists'])
     expect(preview()?.querySelector('table')).toBeNull()
-    expect(preview()?.querySelector('style')?.textContent).toContain('.rp-page')
+    const shadow = preview()
+    const css = [...(shadow?.adoptedStyleSheets ?? []).flatMap((sheet) => [...sheet.cssRules].map((rule) => rule.cssText)), shadow?.querySelector('style')?.textContent ?? '']
+    expect(css.join('\n')).toContain('.rp-page')
     expect(slot.querySelector('[data-slug="page_improve_report_range"]')).not.toBeNull()
     expect(slot.querySelector('[data-slug="page_improve_report_floors"]')).not.toBeNull()
     expect(slot.querySelector('[data-slug="page_improve_cats"]')).not.toBeNull()
