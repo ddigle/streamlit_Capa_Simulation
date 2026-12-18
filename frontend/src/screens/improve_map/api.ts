@@ -1,4 +1,4 @@
-// Purpose: 개선 지도 보기 묶기 — 층이면 R16, 아니면 R15 를 react-query 로 읽고(앞 답을 쥔 채 다시 읽음), 답을 장면(보기 · 구현 중 멈춤 · 끔 · 도면에 없는 층 · 실패)으로 가른다.
+// Purpose: 개선 지도 보기 묶기 — 층이면 R16, 아니면 R15 를 react-query 로 읽고(앞 답을 쥔 채 다시 읽음), 답을 장면(보기 · 끔 멈춤 · 도면에 없는 층 · 실패)으로 가른다.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { WriteAnswer } from '../../api/write.ts'
 import { IMPROVE_KEY, readMapFab, readMapFloor } from '../../improve/api.ts'
