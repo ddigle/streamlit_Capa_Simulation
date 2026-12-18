@@ -452,6 +452,8 @@ export default function Space3DView(props: Space3DViewProps) {
       top,
       corner: map && map.offsetWidth > 0 ? { w: stage.clientWidth - map.offsetLeft + PANEL_EDGE_PX, h: stage.clientHeight - map.offsetTop + PANEL_EDGE_PX } : null,
       foot: foot && foot.offsetHeight > 0 ? { w: foot.offsetLeft + foot.offsetWidth + PANEL_EDGE_PX, h: stage.clientHeight - foot.offsetTop + PANEL_EDGE_PX } : null,
+      // 위 띠에 눌려 창이 내려와도 제 핀 머리는 덮지 않는다(옆으로 비킴).
+      keep: { x: screen.sx - PIN_HEAD_PX / 2, y: screen.sy - PIN_HEAD_PX / 2, w: PIN_HEAD_PX, h: PIN_HEAD_PX },
     }
     const place = panelPlace({ x: screen.sx, y: screen.sy - PIN_HEAD_PX / 2, visible: !screen.hidden }, { w: win.offsetWidth, h: win.offsetHeight }, pane, reserve)
     win.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`

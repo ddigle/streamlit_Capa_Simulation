@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImproveCategory, ImprovePin } from '../improve/types.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloor1FData } from './fixtures.ts'
 import { bigMapSize } from './Minimap.tsx'
+import { PIN_HEAD_PX } from './dims.ts'
 import { firstBlock, isFree } from './motion.ts'
 import type { ScreenPin } from './pins.ts'
 import { buildScene } from './scene.ts'
@@ -383,5 +384,24 @@ describe('3D 개선 카드 — 걷기 조준', () => {
     send({ act: 'mode', mode: 'orbit' })
     send({ act: 'fit' })
     await waitFor(() => expect(win()).toBeNull())
+  })
+  it('위 띠에 눌려 창이 핀 머리 높이로 내려오면 제 핀 머리를 덮지 않게 옆으로 비킨다', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset['testid'] === 'capa-space3d-pin' ? 160 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.dataset['testid'] === 'capa-space3d-pin' ? 120 : 0
+    })
+    const { box, send, win } = mount({})
+    await waitFor(() => expect(box().dataset['ready']).toBe('1'))
+    send({ act: 'mode', mode: 'orbit' })
+    hold.screens = [screen(1, 200, 60)]
+    send({ act: 'pin', no: 1 })
+    await waitFor(() => expect(win()?.style.transform).toMatch(/^translate\(/))
+    const [x, y] = (win()?.style.transform.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number)
+    if (x === undefined || y === undefined) throw new Error('자리가 없다')
+    const head = { left: 200 - PIN_HEAD_PX / 2, right: 200 + PIN_HEAD_PX / 2, top: 60 - PIN_HEAD_PX / 2, bottom: 60 + PIN_HEAD_PX / 2 }
+    const covers = x < head.right && x + 160 > head.left && y < head.bottom && y + 120 > head.top
+    expect(covers).toBe(false)
   })
 })
