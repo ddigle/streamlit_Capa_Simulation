@@ -330,7 +330,7 @@
 - `src/capa_simulation/services/improve_tally.py` — 범위에 든 카드의 수(개선 · 층별 · 분류별 · 칸 · 구역). 시험 `tests/test_improve_tally.py`.
 - `src/capa_simulation/services/improve_xlsx.py` — 카드 목록 · 개선 보고 엑셀(사진 없이 글만 — `io/xlsx_small` 위). 수식 꼴 글은 글자 칸으로만, 칸 글은 32,767자 안. 시험
   `tests/test_improve_xlsx.py`.
-- `src/capa_simulation/services/improve_report.py` — 개선 보고 덩이(수 · 카드 줄 · 층 작은 그림 재료 · 메일 글)의 순수 셈. 보고 화면은 아직 없다. 시험 `tests/test_improve_report.py`.
+- `src/capa_simulation/services/improve_report.py` — 개선 보고 덩이(수 · 카드 줄 · 층 작은 그림 재료 · 메일 글)의 순수 셈. 시험 `tests/test_improve_report.py`.
 - `src/capa_simulation/api/improve_gate.py` — 두 창구 모듈이 함께 쓰는 판정 차례(`write_refusal` · `read_refusal` · `closed`) · 단추 판정 `can` · S3 칸 · 본문 흘려
   읽기 · 봉투 · 거절 글과 알림 글(화면은 글을 짓지 않는다). 시험 `tests/test_improve_gate.py`.
 - `src/capa_simulation/api/improve_plan.py` — 개선 카드가 읽는 공식 도면(층 캔버스 · 켬/끔 · 그날 영역 · 베이 · Main 설비 · 기둥). 요청의 설비 시나리오 쌍을 보지 않는다
