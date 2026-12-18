@@ -1,11 +1,12 @@
 # Purpose: 사내 런북의 모델 구간 표지 · 7장 군살 규칙 · 덜 채운 자리 표지 · 그림 읽기를 걷은 권한이
 # 서로 맞는지 본다.
 
-"""런북 0-2 — 사내 적용은 기본 Sonnet 이고 Opus 구간 넷에서만 모델을 바꿔 달라고 한다(2026-11-03).
+"""런북 0-2 — 사내 적용은 기본 Sonnet 이고 Opus 구간 다섯에서만 모델을 바꿔 달라고 한다(2026-11-03).
 
 구간 2(6-3 B 대행)와 6(9장 사내 탐색)은 번호를 비워 둔다 — 6 은 걷었고, 2 의 일(앱 결과
 보기)은 2026-12-12 경계로 되살렸지만 7장이 정한 항목대로 세는 일이라 Sonnet 이다(런북 0장 · 0-2).
-지난 리뷰의 `모델 sonnet <n>` 뜻이 바뀌지 않게 다시 매기지 않는다.
+지난 리뷰의 `모델 sonnet <n>` 뜻이 바뀌지 않게 다시 매기지 않는다 — 더한 구간 7(1-5 사내 수정,
+2026-12-18 사용자 답)은 비운 번호를 쓰지 않고 다음 번호를 이었다.
 
 Sonnet 은 구간을 스스로 가르지 않고 표지를 보고 멈춘다. 그래서 0-2 표의 구간 번호와 구간 머리의
 표지가 한 꼴 · 한 벌로 맞아야 하고, 표지는 표가 적은 자리에 서야 한다. 7장은 배포마다 다시 쓰이므로
@@ -38,6 +39,7 @@ HEADED = {
     3: "### 4-6. ",
     4: "## 6. 막혔을 때",
     5: "## 5. 리뷰 문서 쓰기",
+    7: "#### 사내 수정 — ",
 }
 EMPTIED = (2, 6)
 PICTURES = ("png", "jpg", "jpeg", "webp", "gif", "bmp")
@@ -70,11 +72,12 @@ def test_the_model_section_sits_between_the_two_ways_and_chapter_one() -> None:
 
 def test_every_opus_section_has_one_marker_where_the_table_says() -> None:
     """0-2 표의 구간 번호마다 표지가 한 번씩, 표가 적은 자리(그 머리 바로 아래)에 선다. 비운 구간
-    2 · 6 은 표에도 표지에도 없고, 0-2 가 번호를 비워 둔 까닭을 적는다."""
+    2 · 6 은 표에도 표지에도 없고, 0-2 가 번호를 비워 둔 까닭을 적는다. 구간 7 의 머리는 1-5 안의
+    작은 머리라 1-5 를 읽는 시험이 끊지 않는다."""
     text = _text()
     model = _section(text, "## 0-2. ", "\n## 1. ")
     table = [int(number) for number in re.findall(r"^\| (\d) \| ", model, re.MULTILINE)]
-    assert table == [1, 3, 4, 5]
+    assert table == [1, 3, 4, 5, 7]
 
     found = Counter(int(match.group("number")) for match in MARKER.finditer(text))
     assert sorted(found) == table
@@ -87,6 +90,8 @@ def test_every_opus_section_has_one_marker_where_the_table_says() -> None:
     for number in EMPTIED:
         assert f"[Opus 구간 {number}]" not in text, number
     assert "번호 2(옛 6-3 B 대행)와 6(옛 9장 탐색)은 비워 둔다" in model
+    edit_rule = _section(text, "### 1-5. ", "\n### ")
+    assert HEADED[7] in edit_rule and "temp: 지시 <MMDD-n>" in edit_rule
 
 
 def test_the_first_section_says_when_it_starts() -> None:
@@ -97,6 +102,29 @@ def test_the_first_section_says_when_it_starts() -> None:
     first = next(line for line in model.splitlines() if line.startswith("| 1 | "))
     assert "2-1 앞" in first and "다시 만나도 청하지 않는다" in first
     assert "2-1 앞에서 한 번" in _first_paragraph_after(text, HEADED[1])
+
+
+def test_the_edit_section_says_when_it_starts_and_where_it_ends() -> None:
+    """적용 세션은 1-5 를 보통 수정 없이 지나고 사내 수정은 그 뒤(관문 뒤 · 1-5 의 4 「다시 한다」 ·
+    7장이 부르는 「1-5 의 1」 · 리뷰 커밋 뒤)에 낸다 — 그때 다시 청해야 Sonnet 이 그 수정을 하지
+    않는다. 그 자리로 바로 오는 1 · 4 도 표지로 돌려보낸다. 끝은 세션이 아니라 수정의 꼴로 가른다 —
+    5장 리뷰 커밋 전 `temp:` · 리뷰 커밋 뒤 덧붙임 · 이관 전 꼴."""
+    text = _text()
+    model = _section(text, "## 0-2. ", "\n## 1. ")
+    row = next(line for line in model.splitlines() if line.startswith("| 7 | "))
+    marker = _first_paragraph_after(text, HEADED[7])
+    for part in (row, marker):
+        assert "수정 없이 지난다" in part and "그때 이 표지대로 청한다" in part, part
+        assert "5장 리뷰 커밋 전에 커밋한 `temp:`" in part, part
+        assert "리뷰 커밋 뒤 덧붙임(배포 사이 · 적용 세션 모두)" in part, part
+        assert "「이관 전 꼴」 은 그 1 의 지시서까지" in part, part
+        assert "적용 세션이면" not in part, part
+
+    edit_rule = _section(text, HEADED[7], "\n### ")
+    step_one = _section(edit_rule, "1. **확인 → 커밋**", "\n2. **")
+    step_four = _section(edit_rule, "4. **되돌릴 때", "\n**C-DEP 에 올리지")
+    for step in (step_one, step_four):
+        assert "그때 위 표지대로 청한다" in " ".join(step.split()), step
 
 
 def test_every_marker_line_keeps_the_one_form() -> None:

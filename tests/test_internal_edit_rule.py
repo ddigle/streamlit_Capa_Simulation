@@ -25,13 +25,27 @@ MIGRATIONS = (
     "src/capa_simulation/persistence/migrations",
     "src/capa_simulation/persistence/equipment_migrations",
 )
+# 사내에서도 고치지 않는 코어 파일(2026-12-18 사용자 답 — 런북 0장) — 마이그레이션 실행기 · 데이터
+# 경계 판정 · 기동 · 프론트 의존성. 이름이 바뀌면 막기가 빈 줄이 되므로 파일이 있는지도 본다.
+BOUNDARY_FILES = (
+    "src/capa_simulation/persistence/migration_runner.py",
+    "src/capa_simulation/persistence/equipment_migration_runner.py",
+    "src/capa_simulation/persistence/_migration_core.py",
+    "src/capa_simulation/settings.py",
+    "scripts/container_stage.py",
+    "scripts/container_start.py",
+    "frontend/package.json",
+    "frontend/package-lock.json",
+)
 # 확인 스크립트(셸 줄에서 뽑아 따로 본다) 말고 템플릿이 막는 고정 제외 전부(런북 0장) — 실데이터 ·
-# 비밀 · 마이그레이션 · 사내판 자리 · 자료실 · CD · 무시 파일 · 사내 자리 · 봉인 · 의존성.
+# 비밀 · 마이그레이션과 그 실행기 · 데이터 경계 판정 · 기동 · 사내판 자리 · 자료실 · CD ·
+# 무시 파일 · 사내 자리 · 봉인 · 의존성(프론트 포함).
 FIXED_EXCLUSIONS = frozenset(
     {
         "data/**",
         ".streamlit/secrets.toml",
         *(f"{folder}/**" for folder in MIGRATIONS),
+        *BOUNDARY_FILES,
         "static/*/local/**",
         "site/**",
         "docker/**",
@@ -89,10 +103,11 @@ def test_the_review_form_carries_the_instruction_under_the_request_line() -> Non
 
 
 def test_the_template_blocks_only_the_fixed_exclusions_of_the_core() -> None:
-    """코어 소스 편집 막기는 걷었고, 고정 제외(마이그레이션 두 폴더 · 실데이터 · 의존성 같은 것)와
-    셸 줄이 부르는 확인 스크립트는 막는다 — 편집 막기는 그 둘과 꼭 같다(넓은 막기가 돌아오거나
-    고정 제외 하나가 빠지면 실패한다). 코어에 `Edit` allow 를 더하지 않고 `git add` 는 `review`
-    만 연다 — 코어 경로는 묻는 자리다."""
+    """코어 소스 편집 막기는 걷었고, 고정 제외(마이그레이션 두 폴더와 그 실행기 · 데이터 경계 판정 ·
+    기동 · 실데이터 · 의존성 같은 것)와 셸 줄이 부르는 확인 스크립트는 막는다 — 편집 막기는 그 둘과
+    꼭 같다(넓은 막기가 돌아오거나 고정 제외 하나가 빠지면 실패한다). 기동 스크립트 둘은
+    `scripts/` 에 있어도 고정 제외 쪽으로 센다. 코어에 `Edit` allow 를 더하지 않고 `git add` 는
+    `review` 만 연다 — 코어 경로는 묻는 자리다."""
     permissions = _permissions()
     deny, allow = permissions["deny"], permissions["allow"]
     denied = _edit_paths(deny)
@@ -103,9 +118,15 @@ def test_the_template_blocks_only_the_fixed_exclusions_of_the_core() -> None:
         assert (PROJECT_ROOT / folder).is_dir(), folder
         assert f"Edit({folder}/**)" in deny, folder
 
+    for path in BOUNDARY_FILES:
+        assert (PROJECT_ROOT / path).is_file(), path
+        assert f"Edit({path})" in deny, path
+
     shell = [rule for rule in [*allow, *deny] if rule.startswith(("Bash(", "PowerShell("))]
     called = {name for rule in shell for name in CALLED_SCRIPT.findall(rule)}
-    script_patterns = [path for path in denied if path.startswith("scripts/")]
+    script_patterns = [
+        path for path in denied if path.startswith("scripts/") and path not in BOUNDARY_FILES
+    ]
     assert called, "셸 줄에서 부르는 스크립트를 하나도 찾지 못했다"
     for name in sorted(called):
         assert (PROJECT_ROOT / "scripts" / name).is_file(), name
