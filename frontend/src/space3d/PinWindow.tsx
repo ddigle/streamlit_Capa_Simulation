@@ -108,7 +108,9 @@ export function PinWindow(props: {
           <Cover path={pin.cover.after} label={SPACE3D_TEXT.pinAfter} side="after" />
         </div>
       ) : null}
-      <Button label={SPACE3D_TEXT.pinDetail} kind="secondary" size="sm" name="space3d_pin_detail" testId="capa-space3d-pin-detail" onClick={props.onDetail} />
+      <div className="capa-space3d-pin-foot">
+        <Button label={SPACE3D_TEXT.pinDetail} kind="secondary" size="sm" name="space3d_pin_detail" testId="capa-space3d-pin-detail" onClick={props.onDetail} />
+      </div>
     </section>
   )
 }
