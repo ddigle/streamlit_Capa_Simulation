@@ -474,6 +474,11 @@ describe('개선 지도 — 넘어옴 · 조건', () => {
       ['닫기', '오른쪽 칸 접기'],
     ])
     expect(view.getByTestId('improve-card-window').querySelector('[data-testid="improve-card-head"]')).toBeNull()
+    // 카드를 연 채 접었다 펴도 머리 줄(제목 · 닫기)이 다시 선 머리 칸으로 돌아온다.
+    fireEvent.click(view.getByRole('button', { name: '오른쪽 칸 접기' }))
+    fireEvent.click(await view.findByRole('button', { name: '오른쪽 칸 펼치기 — 카드 창' }))
+    await waitFor(() => expect(top().querySelector('h2')?.textContent).toBe('합성 카드 9'))
+    expect([...top().querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))).toEqual(['닫기', '오른쪽 칸 접기'])
   })
 
   it('기간 칩 — 「보는 날까지 30일」 이면 따라가고(질의에 범위 없음), 고른 범위면 멈춘다 · 따라가는 동안 기준일을 따라간다', async () => {
