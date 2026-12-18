@@ -502,6 +502,7 @@ def test_a_failed_revision_deletes_only_the_photo_keys_it_made(
         (b"\xff\xd8\xff" + b"\x00" * (S.VIEW_MAX_BYTES - 2), THUMB),
         (VIEW, b"\xff\xd8\xff" + b"\x00" * (S.THUMB_MAX_BYTES - 2)),
     ],
+    ids=["view-not-jpeg", "thumb-not-jpeg", "view-over-limit", "thumb-over-limit"],
 )
 def test_photo_bytes_are_checked_again(
     drive: MemoryDrive, make: Make, view: bytes, thumb: bytes
