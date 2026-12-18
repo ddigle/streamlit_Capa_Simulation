@@ -285,7 +285,7 @@ describe('개선 지도 — 저장소 상태', () => {
   it.each([
     ['unset', { state: 'unset', error: null, next: 'Alarm 확인 필요', why: '개선 카드 저장소 설정이 맞지 않습니다' } as ImproveStore, 'FL-04'],
     ['읽지 못함', { state: 'ready', error: { code: 'unreadable', mark: '데이터 Error' }, next: 'Alarm 확인 필요', why: '개선 카드 저장소를 읽지 못했습니다' } as ImproveStore, 'IM-08'],
-  ])('%s — 섬 위 「데이터 Error」 표지(둘째 칸 「Alarm 확인 필요」) · 까닭 Alarm 상태 한 줄 · 「카드 넣기」 잠김(풍선은 까닭)', async (_name, held, code) => {
+  ])('%s — 섬 위 「데이터 Error」 표지(둘째 칸 「Alarm 확인 필요」) · 까닭 오류 사건 알림 · 「카드 넣기」 잠김(풍선은 까닭)', async (_name, held, code) => {
     store = held
     const { view, calls } = setup({ floor: 'C1-2F' })
     await waitFor(() => expect(calls.length).toBeGreaterThan(0))
@@ -297,8 +297,8 @@ describe('개선 지도 — 저장소 상태', () => {
       'true',
       held.why,
     ])
-    const alarm = alertsStore.getState().rows.find((row) => row.kind === 'state' && row.code === code)
-    expect([alarm?.short, alarm?.level, alarm?.resolvedAt]).toEqual([held.why, 'error', null])
+    const alarm = alertsStore.getState().rows.find((row) => row.kind === 'event' && row.code === code)
+    expect([alarm?.short, alarm?.level]).toEqual([held.why, 'error'])
   })
 })
 

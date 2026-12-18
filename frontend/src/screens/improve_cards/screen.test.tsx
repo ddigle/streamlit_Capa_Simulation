@@ -207,9 +207,9 @@ describe('빈 표 셋', () => {
     expect(document.querySelector('[data-testid="improve-cards-mark"]')?.textContent).toContain('Alarm 확인 필요')
     expect(document.querySelector('[data-testid="improve-cards"] table')).toBeNull()
     expect(locked(xlsxButton())).toBe(true)
-    // 까닭은 Alarm 상태 한 줄(UI-NTF-08).
-    const alarm = alertsStore.getState().rows.find((item) => item.kind === 'state' && item.code === 'FL-04')
-    expect([alarm?.short, alarm?.resolvedAt]).toEqual(['개선 카드 저장소 설정이 맞지 않습니다', null])
+    // 까닭은 오류 사건 알림(UI-NTF-08).
+    const alarm = alertsStore.getState().rows.find((item) => item.kind === 'event' && item.code === 'FL-04')
+    expect([alarm?.short, alarm?.level]).toEqual(['개선 카드 저장소 설정이 맞지 않습니다', 'error'])
   })
 
   it('저장소를 읽지 못하면(판은 메모리에 남아도) 「데이터 Error」 표지 · 엑셀 잠김', async () => {

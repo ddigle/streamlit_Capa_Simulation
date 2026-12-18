@@ -1,5 +1,5 @@
 // Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」 와 접힌 카드 창 펴기 단추, 사이드바 조회 조건(기간 · 층 · 분류 · 상태). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
-// 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 와 까닭 Alarm 상태 한 줄이다. 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
+// 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 와 까닭 오류 사건 알림이다. 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
 // 다시 읽기가 거절 · 실패면 마지막으로 받은 보기를 둔 채(섬 · 카드 창 · 쓰던 초안) 알림과 낡음 표지만 낸다 — 「데이터 Error」 는 한 번도 받지 못했을 때만이다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -197,7 +197,7 @@ export default function ImproveMap(props: ImproveMapProps) {
     alertsStore.getState().ingest([{ code: 'IM-11', kind: 'state', level: 'check', short: text, full: text, scope: 'improve', fp: 'off', active: off }], PAGE)
   }, [storeState, offWhy])
 
-  // 「데이터 Error」 표지의 짝 — 까닭은 Alarm 상태 한 줄(UI-NTF-08).
+  // 「데이터 Error」 표지의 짝 — 까닭은 오류 사건 알림(UI-NTF-08).
   useStoreAlarm(shown?.store ?? null, PAGE)
 
   // 보기를 못 받음 — 까닭은 알림창, 화면 자리는 「데이터 Error」.

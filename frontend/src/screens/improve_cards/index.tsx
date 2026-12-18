@@ -62,7 +62,7 @@ export default function ImproveCards() {
   const stopped = answer && !answer.ok && answer.status === 403 && answer.code === 'unfinished_hidden' ? (answer.data as unknown as UnfinishedStopped).stop : null
   const off = answer && !answer.ok && answer.status === 404 && answer.code === 'improve_off' ? { text: answer.message ?? '', home: HOME_TEXT } : null
 
-  // 「데이터 Error」 표지의 짝 — 까닭은 Alarm 상태 한 줄(UI-NTF-08).
+  // 「데이터 Error」 표지의 짝 — 까닭은 오류 사건 알림(UI-NTF-08).
   useStoreAlarm(view?.store ?? null, PAGE)
   // 거절 · 실패는 알림창에 한 번(멈춤 둘은 화면이 그린다).
   useEffect(() => {

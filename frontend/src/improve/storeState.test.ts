@@ -1,4 +1,4 @@
-// Purpose: 시험 — 개선 카드 저장 상태 → 「데이터 Error」 표지(알림 코드 · 글 · 둘째 칸)와 짝 Alarm 상태 줄(올림 · 같은 글 한 번 · 해소), 쓰기 잠금 까닭의 차례를 본다.
+// Purpose: 시험 — 개선 카드 저장 상태 → 「데이터 Error」 표지(알림 코드 · 글 · 둘째 칸)와 짝 오류 사건 알림(같은 코드 · 글은 탭에 한 번), 쓰기 잠금 까닭의 차례를 본다.
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { alertsStore } from '../state/alerts.ts'
@@ -32,21 +32,28 @@ describe('「데이터 Error」 표지', () => {
   })
 })
 
-describe('짝 Alarm 상태 줄', () => {
-  const openRows = () => alertsStore.getState().rows.filter((row) => row.resolvedAt === null).map((row) => [row.code, row.kind, row.level, row.short])
+describe('짝 오류 사건 알림', () => {
+  const rows = () => alertsStore.getState().rows.map((row) => [row.code, row.kind, row.level, row.short]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))
 
-  it('표지가 서면 까닭을 그 코드의 상태 한 줄로 올리고 같은 글은 다시 올리지 않으며, 코드가 바뀌면 앞 줄을 닫고 걷히면 해소한다', () => {
+  it('표지가 서면 까닭을 그 코드의 오류 사건 알림으로 내고, 같은 코드 · 글은 다시 그리거나 다른 화면이 열어도 한 번이다', () => {
     const hook = renderHook(({ store }: { store: ImproveStore | null }) => useStoreAlarm(store, PAGE), { initialProps: { store: unreadable as ImproveStore | null } })
-    expect(openRows()).toEqual([['IM-08', 'state', 'error', '개선 카드 저장소를 읽지 못했습니다']])
+    expect(rows()).toEqual([['IM-08', 'event', 'error', '개선 카드 저장소를 읽지 못했습니다']])
     hook.rerender({ store: { ...unreadable } })
-    expect(alertsStore.getState().rows).toHaveLength(1)
-    // 답을 기다리는 동안(null)은 지금 줄을 둔다.
     hook.rerender({ store: null })
-    expect(openRows()).toHaveLength(1)
+    renderHook(() => useStoreAlarm(unreadable, { title: '카드 목록', href: 'improve_cards' }))
+    expect(rows()).toHaveLength(1)
     hook.rerender({ store: unset })
-    expect(openRows()).toEqual([['FL-04', 'state', 'error', '개선 카드 저장소 설정이 맞지 않습니다']])
-    hook.rerender({ store: ready })
-    expect(openRows()).toEqual([])
+    expect(rows()).toEqual([
+      ['FL-04', 'event', 'error', '개선 카드 저장소 설정이 맞지 않습니다'],
+      ['IM-08', 'event', 'error', '개선 카드 저장소를 읽지 못했습니다'],
+    ])
+  })
+
+  it('표지가 없으면(ready · off · read) 알림을 내지 않는다', () => {
+    renderHook(() => useStoreAlarm(ready, PAGE))
+    renderHook(() => useStoreAlarm({ ...ready, state: 'off' }, PAGE))
+    renderHook(() => useStoreAlarm(null, PAGE))
+    expect(rows()).toEqual([])
   })
 })
 
