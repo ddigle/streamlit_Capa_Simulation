@@ -429,6 +429,9 @@ def test_the_editor_hands_the_pins_only_on_the_improve_floor_island() -> None:
     assert "improveRange: IMP.range || null" in title
     # 분류 색은 지금 테마 색으로 풀고 밝은 색 표로 바꾼다(어두운 테마도 종이는 밝다).
     assert "printRecolor(improveColor(cat.color, markColors), recolor)" in material
+    # 종이는 분류 글자를 싣는다 — 화면 핀 · 범례는 색만(UI-ACC-03 예외)이어도 재료는 섬
+    # 분류의 글자를 나른다.
+    assert "letter: cat.letter" in material
 
 
 def test_the_editor_draws_the_pin_layer_last_outside_the_screen_layer() -> None:
@@ -447,6 +450,9 @@ def test_the_editor_draws_the_pin_layer_last_outside_the_screen_layer() -> None:
     assert "sle-imp" not in layer
     assert "class: 'lp-pins'" in layer
     assert "node.style.setProperty('fill', fill)" in layer
+    # 혼자 선 종이 핀은 분류 글자, 묶음은 수다(화면 핀과 달리 — 2026-12-18 「화면은 색만 ·
+    # 종이는 글자」).
+    assert "const mark = single ? String((cat && cat.letter) || '') : String(pin.count)" in layer
     swatch = section[
         section.index("function printSwatch(") : section.index("function printBandSvg(")
     ]
