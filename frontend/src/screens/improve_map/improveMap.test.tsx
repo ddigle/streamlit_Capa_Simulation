@@ -523,7 +523,6 @@ describe('개선 지도 — 넘어옴 · 조건', () => {
   })
 
   it.each([
-    [403, 'unfinished_hidden', { screen: 'improve_map', stop: { text: '구현 중인 화면입니다', home: 'HOME 으로' } }, '구현 중인 화면입니다'],
     [404, 'improve_off', null, '개선 카드를 끈 서버입니다'],
   ])('%s %s — 멈춤 글과 「HOME 으로」 만', async (status, error, data, text) => {
     viewStatus = { status, error, message: text, data }

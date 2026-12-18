@@ -6,9 +6,9 @@
   `services/improve_tally`, 보고 덩이 · 메일 글 · 층 작은 그림은 `services/improve_report`, 엑셀은
   `services/improve_xlsx` 가 짓는다. 이 모듈은 질의를 읽고 저장소에서 요약 · 분류 · 카드 판을 읽어
   넘기고 답 꼴(`frontend/src/improve/types.ts`)로 옮길 뿐이다 — 전 · 후 날짜를 스스로 견주지 않는다.
-- **차례.** 끄개 off → 404(`improve_gate.closed`), 「구현 중」 이면 403 멈춤(`hidden` ·
-  `unfinished_answer`). 보기(`/views/…` · 핀)는 자리가 off · unset 이어도 거절하지 않고 200 에
-  `store.state` 를 싣는다 — 저장소를 부르지 않아(S3 0) 운영이 아닌 서버에서 잠긴 빈 지도로 선다.
+- **차례.** 끄개 off → 404(`improve_gate.closed`). 보기(`/views/…` · 핀)는 자리가 off · unset 이어도
+  거절하지 않고 200 에 `store.state` 를 싣는다 — 저장소를 부르지 않아(S3 0) 운영이 아닌 서버에서
+  잠긴 빈 지도로 선다.
   엑셀 둘은 실을 칸이 없어 읽기 거절(`read_refusal` — 자리 off 404 · unset 503)이다.
 - **저장소는 읽기 칸 안에서만**(`improve_gate.call(gates().read, …)`). 요약 · 분류를 못 읽으면
   (못 읽음 · 저장소 안 됨 · 더 새 꼴) 보기는 200 + `store.error` · 빈 목록 · `ver: null` · 쓰기
@@ -401,14 +401,12 @@ def _caught(error: Exception) -> JSONResponse | None:
 
 
 async def _view(build: Callable[[], Awaitable[dict[str, Any]]]) -> JSONResponse:
-    """보기 — 끄개 off 404 · 「구현 중」 403 뒤(자리는 보지 않는다) 봉투."""
+    """보기 — 끄개 off 404 뒤(자리는 보지 않는다) 봉투."""
     from capa_simulation.api.app import envelope
 
     shut = improve_gate.closed()
     if shut is not None:
         return shut
-    if improve_gate.hidden():
-        return improve_gate.unfinished_answer()
     try:
         return envelope(await build())
     except Exception as error:
@@ -419,7 +417,7 @@ async def _view(build: Callable[[], Awaitable[dict[str, Any]]]) -> JSONResponse:
 
 
 async def _file(build: Callable[[], Awaitable[Response]]) -> Response:
-    """엑셀 — 끄개 · 「구현 중」 · 자리(읽기 거절) 뒤 바이트, 거절은 봉투."""
+    """엑셀 — 끄개 · 자리(읽기 거절) 뒤 바이트, 거절은 봉투."""
     refused = improve_gate.read_refusal()
     if refused is not None:
         return refused

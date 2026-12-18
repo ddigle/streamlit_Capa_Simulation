@@ -6,7 +6,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { PAGE } from './texts.ts'
 
 /** 경고(FL-03)로 낼 거절 코드 — 등급 · 신원 · 없어짐 · 판 꼴 · 보기만 · 판 어긋남. 그 밖(저장소 · 붐빔 · 꼴)은 실패(FL-04). */
-const CHECK_CODES: ReadonlySet<string> = new Set(['grade', 'login_required', 'gone', 'too_new', 'improve_read_only', 'conflict', 'stale', 'unfinished_hidden', 'improve_off'])
+const CHECK_CODES: ReadonlySet<string> = new Set(['grade', 'login_required', 'gone', 'too_new', 'improve_read_only', 'conflict', 'stale', 'improve_off'])
 
 let serial = 0
 

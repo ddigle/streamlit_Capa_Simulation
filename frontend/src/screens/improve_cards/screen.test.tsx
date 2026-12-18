@@ -222,25 +222,14 @@ describe('빈 표 셋', () => {
 })
 
 describe('멈춤', () => {
-  it('숨긴 구현 중 화면(403)은 서버 멈춤 글 + 「HOME 으로」 만 그린다', async () => {
-    serve((url) =>
-      url.pathname === '/api/v1/views/improve_cards'
-        ? answer({ screen: 'improve_cards', stop: { text: '구현 중인 화면입니다', home: 'HOME 으로' } }, 403, { error: 'unfinished_hidden', message: '구현 중인 화면입니다' })
-        : null,
-    )
-    mount()
-    await waitFor(() => expect(document.querySelector('[data-key="unfinished_stop"]')?.textContent).toContain('구현 중인 화면입니다'))
-    expect(xlsxButton()).toBeNull()
-    expect(slot.querySelector('[data-slug]')).toBeNull()
-    expect(alertsStore.getState().rows).toEqual([])
-  })
-
-  it('개선 카드를 끈 서버(404)는 서버 글을 같은 멈춤 꼴로 그린다', async () => {
+  it('개선 카드를 끈 서버(404)는 서버 글을 멈춤 꼴로 그린다 — 사이드바 칸 · 알림 없이', async () => {
     serve((url) => (url.pathname === '/api/v1/views/improve_cards' ? answer(null, 404, { error: 'improve_off', message: '개선 카드를 끈 서버입니다' }) : null))
     mount()
     await waitFor(() => expect(document.querySelector('[data-key="unfinished_stop"]')?.textContent).toContain('개선 카드를 끈 서버입니다'))
     expect(document.querySelector('[data-key="unfinished_stop"]')?.textContent).toContain('HOME 으로')
     expect(xlsxButton()).toBeNull()
+    expect(slot.querySelector('[data-slug]')).toBeNull()
+    expect(alertsStore.getState().rows).toEqual([])
   })
 })
 

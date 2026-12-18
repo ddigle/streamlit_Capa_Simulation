@@ -11,7 +11,7 @@
 관리자는 고치기 · 사진에서 200 `card_hidden` 을 받고, 되살린 뒤 고친다.
 
 **감사.** 쓰기 창구마다 성공 · 실패 한 줄(`data_improve_*` — 한 일 · 결과 · 바이트)이다. 제목 ·
-글 · 분류 이름 · 쓴 사람 이름은 싣지 않는다. 등급 · 「구현 중」 · 끄개 · 자리 · 칸 · 본문 꼴 거절은
+글 · 분류 이름 · 쓴 사람 이름은 싣지 않는다. 등급 · 끄개 · 자리 · 칸 · 본문 꼴 거절은
 줄이 없다(등급은 `grades.require` 가 따로 남긴다). 같은 열쇠로 다시 낸 답은 줄을 더하지 않는다.
 """
 
@@ -1005,8 +1005,6 @@ async def around_route(request: Request) -> JSONResponse:
     shut = improve_gate.closed()
     if shut is not None:
         return shut
-    if improve_gate.hidden():
-        return improve_gate.unfinished_answer()
     try:
         floor, x, y, asof = _around_query(request)
     except improve_gate.BodyRefused as error:

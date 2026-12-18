@@ -25,7 +25,7 @@ from improve_shapes import API_TYPES, Shapes, improve_shapes, type_table
 from starlette.applications import Starlette
 from starlette.routing import Mount, Route
 
-from capa_simulation import navigation, settings
+from capa_simulation import settings
 from capa_simulation.api import heavy_gate, improve_gate, improve_plan, improve_views, space_editor
 from capa_simulation.api.app import ApiHeaders
 from capa_simulation.auth import grades, request_context
@@ -259,14 +259,15 @@ def test_switch_off_closes_every_route(lab: Lab, monkeypatch: pytest.MonkeyPatch
     assert lab.drive.calls == [] and lab.built == []
 
 
-def test_unfinished_screens_stop_people_below_the_developer(
-    lab: Lab, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("grade", [grades.VIEWER, grades.EDITOR, grades.MANAGER])
+def test_every_grade_reads_the_opened_views(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch, grade: str
 ) -> None:
-    assert navigation.IMPROVE_UNFINISHED
-    monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grades.MANAGER))
-    for path in (*VIEW_PATHS, *XLSX_PATHS):
-        assert lab.refusal(path) == (403, improve_gate.UNFINISHED), path
-    assert lab.drive.calls == []
+    """「구현 중」 을 걷은 판 — 열람부터 모든 보기 · 엑셀이 열린다(멈춤 글 없음)."""
+    monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grade))
+    ver = stocked.data("/views/improve_cards")["ver"]
+    for path in (*VIEW_PATHS, f"/improve/cards.xlsx?v={ver}", f"/improve/report.xlsx?v={ver}"):
+        assert stocked.get(path).status == 200, path
 
 
 @pytest.mark.parametrize(
@@ -450,7 +451,6 @@ def test_the_card_list_filters_with_the_range_services(stocked: Lab) -> None:
 def test_hidden_cards_are_listed_for_managers_only(
     stocked: Lab, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)
     monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grades.MANAGER))
     hidden = stocked.data("/views/improve_cards?hidden=1&range=all")
     assert _nos(hidden["rows"]) == [4] and hidden["rows"][0]["hidden"] is True

@@ -92,7 +92,8 @@ def _refused(answer: JSONResponse | None) -> tuple[int, str]:
 # --------------------------------------------------------------------------- 판정 차례
 @pytest.mark.parametrize("action", ACTIONS)
 def test_the_write_wall_checks_in_order(monkeypatch: pytest.MonkeyPatch, action: str) -> None:
-    """끄개 off → 끄개 read → 신원 → 등급 → 「구현 중」 → 자리 — 앞 칸을 하나씩 풀며 본다."""
+    """끄개 off → 끄개 read → 신원 → 등급 → 자리 — 앞 칸을 하나씩 풀며 본다. 「구현 중」 칸은 없다
+    (모두에게 연 판 — 등급을 지난 열람은 곧바로 자리 판정이다)."""
     _world(monkeypatch)
     _place(monkeypatch, "off")
     monkeypatch.setenv(improve_store.SWITCH_ENV, "off")
@@ -107,11 +108,11 @@ def test_the_write_wall_checks_in_order(monkeypatch: pytest.MonkeyPatch, action:
         assert _refused(improve_gate.write_refusal(action)) == (401, improve_gate.LOGIN)
     with request_context.bound(_as(grades.VIEWER)):
         if action == "improve.write":
-            assert _refused(improve_gate.write_refusal(action)) == (403, improve_gate.UNFINISHED)
+            assert _refused(improve_gate.write_refusal(action)) == (404, improve_gate.OFF)
         else:
             assert _refused(improve_gate.write_refusal(action)) == (403, "grade")
     with request_context.bound(_as(grades.MANAGER)):
-        assert _refused(improve_gate.write_refusal(action)) == (403, improve_gate.UNFINISHED)
+        assert _refused(improve_gate.write_refusal(action)) == (404, improve_gate.OFF)
     with request_context.bound(_as(grades.DEVELOPER)):
         assert _refused(improve_gate.write_refusal(action)) == (404, improve_gate.OFF)
         _place(monkeypatch, "unset")
@@ -121,17 +122,13 @@ def test_the_write_wall_checks_in_order(monkeypatch: pytest.MonkeyPatch, action:
 
 
 @GRADE_PARAMS
-def test_reading_is_closed_only_by_the_switch_the_unfinished_mark_and_the_place(
+def test_reading_is_closed_only_by_the_switch_and_the_place(
     monkeypatch: pytest.MonkeyPatch, grade: str
 ) -> None:
+    """읽기는 등급 넷 모두 열린다 — 닫는 것은 끄개 off 와 자리뿐이다."""
     _world(monkeypatch)
     _place(monkeypatch, "ready")
     with request_context.bound(_as(grade)):
-        if grade == grades.DEVELOPER:
-            assert improve_gate.read_refusal() is None
-        else:
-            assert _refused(improve_gate.read_refusal()) == (403, improve_gate.UNFINISHED)
-        monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)
         assert improve_gate.read_refusal() is None
         _place(monkeypatch, "unset")
         assert _refused(improve_gate.read_refusal()) == (503, improve_gate.UNSET)
@@ -139,14 +136,15 @@ def test_reading_is_closed_only_by_the_switch_the_unfinished_mark_and_the_place(
         assert _refused(improve_gate.read_refusal()) == (404, improve_gate.OFF)
 
 
-def test_the_unfinished_answer_is_the_pending_stop() -> None:
-    from capa_simulation.api import pending_view
-
-    answer = improve_gate.unfinished_answer()
-    body = _body(answer)
-    assert answer.status_code == 403
-    assert body["data"] == pending_view.stop_payload(improve_gate.SCREEN)
-    assert body["message"] == body["data"]["stop"]["text"]
+def test_the_unfinished_mark_is_gone_from_the_declaration_and_the_gate() -> None:
+    """「구현 중」 은 걷혔다 — 선언 상수 · 판정 함수 · 거절 낱말이 남지 않고, 두 화면 선언은
+    「구현 중」 이 아니다(되돌릴 때는 상수와 판정을 다시 단 판으로)."""
+    assert not hasattr(navigation, "IMPROVE_UNFINISHED")
+    for name in ("hidden", "unfinished_answer", "UNFINISHED", "SCREEN"):
+        assert not hasattr(improve_gate, name), name
+    assert [spec.unfinished for spec in navigation.REACT_SPECS] == [False] * len(
+        navigation.REACT_SPECS
+    )
 
 
 # --------------------------------------------------------------------------- 단추 까닭

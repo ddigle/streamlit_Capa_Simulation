@@ -17,7 +17,7 @@ import { ActionRow } from '../../ui/kit/ActionBar.tsx'
 import { Button } from '../../ui/kit/Button.tsx'
 import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 import { staleMark } from '../../ui/stale.ts'
-import { UnfinishedStop, type UnfinishedStopped } from '../pending/index.tsx'
+import { UnfinishedStop } from '../pending/index.tsx'
 import { CardsConditions } from './CardsConditions.tsx'
 import { CategoriesWindow } from './CategoriesWindow.tsx'
 import { FIRST_FILTER, linkOf, queryFilter } from './filter.ts'
@@ -59,14 +59,13 @@ export default function ImproveCards() {
   })
   const answer = reading.data
   if (answer?.ok && answer.data !== view) setView(answer.data)
-  const stopped = answer && !answer.ok && answer.status === 403 && answer.code === 'unfinished_hidden' ? (answer.data as unknown as UnfinishedStopped).stop : null
   const off = answer && !answer.ok && answer.status === 404 && answer.code === 'improve_off' ? { text: answer.message ?? '', home: HOME_TEXT } : null
 
   // 「데이터 Error」 표지의 짝 — 까닭은 오류 사건 알림(UI-NTF-08).
   useStoreAlarm(view?.store ?? null, PAGE)
-  // 거절 · 실패는 알림창에 한 번(멈춤 둘은 화면이 그린다).
+  // 거절 · 실패는 알림창에 한 번(끈 서버 멈춤은 화면이 그린다).
   useEffect(() => {
-    if (answer && !answer.ok && !(answer.status === 403 && answer.code === 'unfinished_hidden') && !(answer.status === 404 && answer.code === 'improve_off')) notifyRefusal(answer)
+    if (answer && !answer.ok && !(answer.status === 404 && answer.code === 'improve_off')) notifyRefusal(answer)
   }, [answer])
   useEffect(() => {
     if (reading.isError) notifyText(SHELL_TEXT.failed, false)
@@ -116,10 +115,10 @@ export default function ImproveCards() {
     }
   }
 
-  if (stopped || off) {
+  if (off) {
     return (
       <div className="imc" data-testid="improve-cards">
-        <UnfinishedStop stop={stopped ?? (off as { text: string; home: string })} />
+        <UnfinishedStop stop={off} />
       </div>
     )
   }
