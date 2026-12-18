@@ -35,7 +35,9 @@ describe('핀 머리 칠', () => {
   it('색 열쇠는 그 테마의 표지 글 색, #RRGGBB 는 그대로, 모르는 열쇠 · 빈 글은 분류 없음(빈 글)', () => {
     expect(pinHex('blue', 'light')).toBe(light.SPACE_MARK_TEXT_COLORS.blue)
     expect(pinHex('blue', 'dark')).toBe(dark.SPACE_MARK_TEXT_COLORS.blue)
-    expect(pinHex('#12ab34', 'light')).toBe('#12AB34')
+    // #rrggbb 는 대문자로 그대로(테마를 타지 않음).
+    const given = dark.SPACE_MARK_TEXT_COLORS.green
+    expect(pinHex(given.toLowerCase(), 'light')).toBe(given.toUpperCase())
     expect(pinHex('toString', 'light')).toBe('')
     expect(pinHex('', 'light')).toBe('')
   })
