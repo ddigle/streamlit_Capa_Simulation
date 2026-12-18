@@ -1086,11 +1086,11 @@ def test_two_applies_keep_committed_and_untracked_module_files(
 def test_a_committed_temp_fix_is_overwritten_by_the_next_apply_without_stopping(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """적용 → 사용자가 지시한 `temp:` 커밋 → 다음 적용(런북 1-5 의 4 — 이관 뒤 꼴).
+    """적용 → 사내 수정 `temp:` 커밋 → 다음 적용(런북 1-5 의 4 — 이관 뒤 꼴).
 
     적용기는 사내 커밋을 보지 않는다. 트리가 깨끗하므로 멈추지 않고, `temp:` 가 바꾼 파일은 ZIP
     판으로 덮고, 더한 파일은 「사외에서 지워짐」 으로 지우고, 지운 파일은 ZIP 에 있으면 다시 채운다
-    — 셋 다 새 `deploy:` 커밋에 든다. 그래서 정식 반영이 실렸는지는 적용 전에 사람이 가린다.
+    — 셋 다 새 `deploy:` 커밋에 든다. 그래서 7장이 지시 id 마다 실었는지는 적용 전에 사람이 가린다.
     """
     root = _internal_repo(tmp_path, None)
     monkeypatch.setattr(apply_deploy_package, "PROJECT_ROOT", root)

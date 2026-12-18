@@ -415,8 +415,8 @@ Copy-Item docs\internal_claude_settings.json .claude\settings.json
 New-Item -ItemType Directory review -Force
 ```
 
-- `.claude/settings.json` 은 사내 에이전트가 `review/` 밖을 고치지 못하게 막고, 실데이터 · 사본 · 백업 폴더(저장소 `data/` · `e2e_copy` ·
-  `capa-copy` · `deploy_backup`)를 `Read` · 셸의 읽는 꼴로 열지 못하게 막습니다. `review/` 는 리뷰 문서 자리이고, 에이전트가 읽는 사내
+- `.claude/settings.json` 은 사내 에이전트가 고치지 않는 곳(런북 0장 — 마이그레이션 · 확인 스크립트 등)을 못 고치게 막고, 실데이터 · 사본 ·
+  백업 폴더(저장소 `data/` · `e2e_copy` · `capa-copy` · `deploy_backup`)를 `Read` · 셸의 읽는 꼴로 열지 못하게 막습니다. 에이전트가 읽는 사내
   결과는 스크립트가 쓴 `--output` 파일(이 폴더들 밖)과 앱 화면입니다.
 - 경계(2026-12-12 — 런북 0장): 출력이 개수 · ok/ng 뿐인 스크립트와 앱이 산출한 결과 보기는 에이전트가 직접 합니다 — 확인 묶음
   `run_deploy_checks.py`(런북 6-2)와 사본만 받는 스크립트(6-3 a · b · 새 화면 사본 서버 · 지문 도구 — `fp_api.py` 는 칠 때마다 묻는다)는 allow 입니다. 인자를 빠뜨리면 저장소
