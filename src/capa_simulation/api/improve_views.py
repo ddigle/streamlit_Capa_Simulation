@@ -21,6 +21,10 @@
   저장 바닥에 메모리만 읽는 분류 길이 없다).
 - **판 번호.** 엑셀 둘은 질의 `v` 가 지금 요약 `ver` 와 다르면 409 `stale` 이다(본 목록과 받는
   파일이 같은 판).
+- **개선 지도 수.** 층 답은 도면 안 핀만으로 센 밀도 칸 · 구역 수를 보기 종류와 상관없이 늘
+  싣는다(칸 합 = 핀 수 = 구역 합 + 구역 밖). FAB 답은 층 블록 셋째 줄 「개선 n」 을 섬 `linkStats`
+  에 덧쓴다(n ≥ 1 인 활성 층만 — 블록 열쇠는 `fab_layout.floor_label`, n 은 `improve.floors`
+  그대로).
 """
 
 from __future__ import annotations
@@ -73,6 +77,8 @@ QUERY_MAX: Final = improve_store.TITLE_MAX
 XLSX_TYPE: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 NO_CATEGORY: Final = "none"
 ALL_RANGE: Final = "all"
+# FAB 층 블록 셋째 줄(섬 `linkStats` 의 `short` 칸 — 블록 글자 · 풍선이 함께 읽는다).
+FAB_LINE: Final = "개선 {n:,}"
 STATES: Final[tuple[State, ...]] = ("doing", "done")
 # 섬 data 에서 걷는 칸 — 레이아웃 인쇄 · 호기 정보 창(개선 지도에는 없다).
 ISLAND_DROPS: Final = frozenset({"print", "sheet"})
@@ -376,6 +382,57 @@ def _plans(day: date, floors: Sequence[str]) -> dict[str, FloorPlan]:
     return improve_plan.floor_plans(day, floors)
 
 
+def _floor_zones(day: date, floor: str) -> tuple[PlanBox, ...] | None:
+    """그날 공식 도면 한 층의 영역(도면 차례). 캔버스를 저장하지 않은 층 · 모르는 층은 None."""
+    plan = _plans(day, (floor,)).get(floor)
+    return None if plan is None else plan.zones
+
+
+def _fab_lines(editor: dict[str, Any], floors: Mapping[str, int]) -> dict[str, Any]:
+    """FAB 섬 `linkStats` 에 층마다 셋째 줄 「개선 n」(`short`)을 덧쓴 새 섬 — n ≥ 1 인 활성
+    층만(비활성 층 칸은 그대로). 받은 섬은 건드리지 않는다."""
+    from capa_simulation.services.fab_layout import floor_from_param, floor_label
+
+    data = editor["data"]
+    given = data.get("linkStats")
+    stats = {label: dict(cell) for label, cell in (given or {}).items()}
+    for word, count in floors.items():
+        key = floor_from_param(word)
+        cell = None if key is None else stats.get(floor_label(key))
+        if cell is None or count < 1 or "inactive" in cell:
+            continue
+        cell["short"] = FAB_LINE.format(n=count)
+    return {**editor, "data": {**data, "linkStats": stats}}
+
+
+def _cells_json(
+    rows: Sequence[IndexRow], floor: str, span: tuple[date, date], day: date
+) -> list[dict[str, int]]:
+    """밀도 칸 — 도면 안 핀 줄만 센다(합 = 핀 수)."""
+    cells = improve_tally.cell_counts(rows, floor, span[0], span[1], day)
+    return [{"col": cell.col, "row": cell.row, "count": cell.count} for cell in cells]
+
+
+def _zones_json(
+    rows: Sequence[IndexRow],
+    floor: str,
+    zones: Sequence[PlanBox] | None,
+    span: tuple[date, date],
+    day: date,
+) -> dict[str, Any]:
+    """구역 수 — 그날 공식 영역마다 한 줄(도면 차례 · 0 도 싣고, 자리는 그 영역 상자) + 구역 밖.
+    도면 안 핀 줄만 센다(합 + 구역 밖 = 핀 수). 도면이 없으면 영역 없이 모두 구역 밖이다."""
+    boxes = tuple(zones or ())
+    counted = improve_tally.zone_counts(rows, floor, boxes, span[0], span[1], day)
+    return {
+        "zones": [
+            {"name": box.name, "count": item.count, "x": box.x, "y": box.y, "w": box.w, "h": box.h}
+            for box, item in zip(boxes, counted.zones, strict=True)
+        ],
+        "outside": counted.outside,
+    }
+
+
 # --------------------------------------------------------------------------- 처리기 꼴
 class _Answered(Exception):
     """처리기 안에서 이미 지은 거절 봉투 — 그대로 낸다."""
@@ -475,7 +532,7 @@ async def _current(request: Request) -> tuple[ImproveStore, Index, CategoryBook]
 
 # --------------------------------------------------------------------------- R15 · R16 개선 지도
 async def fab_route(request: Request) -> JSONResponse:
-    """GET /views/improve_map/fab — FAB 섬 · 층마다 범위 안 카드 수."""
+    """GET /views/improve_map/fab — FAB 섬(층 블록 셋째 줄 「개선 n」) · 층마다 범위 안 카드 수."""
 
     async def build() -> dict[str, Any]:
         asof = _day(request, "asof")
@@ -487,7 +544,7 @@ async def fab_route(request: Request) -> JSONResponse:
         rows = _chosen(shelf.rows, day=day, cats=cats, state=state)
         floors = improve_tally.floor_counts(rows, start, end, day)
         return {
-            "editor": editor,
+            "editor": _fab_lines(editor, floors),
             "improve": {
                 **_echo(day, start, end),
                 "floors": [_floor_count(word, count) for word, count in floors.items()],
@@ -504,7 +561,8 @@ async def fab_route(request: Request) -> JSONResponse:
 
 
 async def floor_route(request: Request) -> JSONResponse:
-    """GET /views/improve_map/floors/{floor} — 층 섬 · 핀 덩이 · 도면 밖 카드."""
+    """GET /views/improve_map/floors/{floor} — 층 섬 · 핀 덩이 · 도면 밖 카드 · 밀도 칸 · 구역
+    수."""
 
     async def build() -> dict[str, Any]:
         floor = _floor_word(str(request.path_params["floor"]))
@@ -516,13 +574,14 @@ async def floor_route(request: Request) -> JSONResponse:
         start, end = _span(request, day)
         shelf = await _shelf()
         rows = _chosen(shelf.rows, day=day, floors=(floor,), cats=cats, state=state)
+        zones = await run_in_threadpool(_floor_zones, day, floor)
         who = _who()
-        pins: list[dict[str, Any]] = []
+        drawn: list[IndexRow] = []
         off: list[dict[str, Any]] = []
         for row in improve_tally.in_view(rows, start, end, day):
             reason = improve_around.off_plan(frame, row.x, row.y)
             if reason is None:
-                pins.append(_pin(row, day, who))
+                drawn.append(row)
             else:
                 off.append(
                     {"no": row.no, "x": row.x, "y": row.y, "title": row.title, "reason": reason}
@@ -533,10 +592,11 @@ async def floor_route(request: Request) -> JSONResponse:
                 **_echo(day, start, end),
                 "floor": floor,
                 "label": improve_gate.floor_label(floor),
-                "pins": pins,
+                "pins": [_pin(row, day, who) for row in drawn],
                 "off_plan": off,
-                "cells": None,
-                "zones": None,
+                "cells": _cells_json(drawn, floor, (start, end), day),
+                "cell_size": improve_tally.DENSITY_CELL,
+                "zones": _zones_json(drawn, floor, zones, (start, end), day),
                 "tally": _tally_short(rows, start, end, day),
             },
             "floor_list": _floor_list(),
