@@ -29,6 +29,7 @@ import duckdb
 import pytest
 
 from capa_simulation.application_bootstrap import ensure_initial_scenario
+from capa_simulation.persistence.models import ScenarioCreate
 from capa_simulation.persistence.repository import DuckDBScenarioRepository
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +37,7 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 SCRIPT = PROJECT_ROOT / "scripts" / "benchmark_home.py"
 SENTINEL = "ZZSENTINEL"
 NOTE = "프로필 없음 — 켠 비용만 잼"
+SAME_PLANS_NOTE = "비교 두 계획 같음 — 덤벨 없이 셈"
 
 # 벤치마크가 대역으로 바꿔 끼워 실행 안에서 부르지 않는 컴포넌트 모듈. 대역을 걸려고 먼저 불러오는
 # 것은 괜찮다 — 등록된 컴포넌트를 부르지 않으니 어디에 등록됐든 상관없다. 월 범위 「적용」 단추는
@@ -114,6 +116,29 @@ def _seed_copy(folder: Path) -> Path:
     return path
 
 
+def _seed_copy_with_same_plan_comparison(folder: Path) -> None:
+    """사본 꼴 — 공용 비교 대상이 현재와 계획이 같은 다른 시나리오다(리비전만 다르다)."""
+    path = _seed_copy(folder)
+    repository = DuckDBScenarioRepository(path)
+    release = ensure_initial_scenario(repository).release
+    assert release is not None
+    snapshot = repository.load_revision(release.revision_id)
+    comparison = repository.create_scenario(
+        ScenarioCreate(
+            scenario_name="같은 계획 비교",
+            source_simulation_code="SAME-PLAN-COMPARE",
+            source_simulation_name="같은 계획 비교",
+            source_type="DUCKDB_SCENARIO_CLONE",
+            pipeline_version="duckdb-rq-snapshot-v3",
+        ),
+        snapshot.tables,
+        snapshot.preset,
+    )
+    repository.replace_global_comparison_scenario(
+        comparison.scenario.scenario_id, comparison.revision.revision_id, source="시험"
+    )
+
+
 def _phases(stdout: str) -> dict[str, dict[str, object]]:
     return {str(phase["phase"]): phase for phase in json.loads(stdout)["phases"]}
 
@@ -153,6 +178,24 @@ def test_a_copy_folder_is_measured_and_locked_toggles_are_skipped(tmp_path: Path
     for name in ("on_advance", "on_advance_shipment", "on_execution"):
         assert phases[name]["note"] == NOTE
     assert phases["settings_popup"]["figure_count"] == 8
+
+
+def test_a_copy_whose_comparison_plan_is_the_same_counts_without_the_dumbbell(
+    tmp_path: Path,
+) -> None:
+    """비교가 붙어도 두 계획이 같으면 화면은 덤벨 대신 안내 한 줄이다 — 그 단계들은 Figure 8 로
+    세고 `note` 에 그렇다고 적으며 멈추지 않는다. 계획이 다르면(합성 표본) 9 다
+    (`test_every_phase_draws_its_figures_with_the_real_scrollbar`)."""
+    _seed_copy_with_same_plan_comparison(tmp_path)
+
+    finished = _run(str(SCRIPT), "--data-dir", str(tmp_path))
+
+    assert finished.returncode == 0, finished.stderr[-3000:]
+    phases = _phases(finished.stdout)
+    assert "note" not in phases["cold_summary"]
+    for name in ("on_comparison", "warm_all_on", "settings_popup"):
+        assert phases[name]["figure_count"] == 8, name
+        assert phases[name]["note"] == SAME_PLANS_NOTE, name
 
 
 def test_a_cp949_pipe_still_gets_the_whole_report(tmp_path: Path) -> None:

@@ -23,6 +23,9 @@
 든 계약 표 이름(`RQ_*`)만 한 줄로 찍고 1 로 끝난다(`inspect_revision_calculations.py` 와 같은 규칙).
 사내에서는 출력이 초 · 수뿐이라 사내 에이전트가 사본으로 친다(확인 묶음의 선택 단계 — 런북 0장 ·
 6-3 b).
+사본은 비교가 붙어도 두 계획이 같을 수 있다 — 견줄 달 합계가 분류마다 같으면 화면은 덤벨 대신
+「계획 물량이 같습니다」 안내만 세운다. 그 단계는 Figure 를 여덟으로 세고 `note` 에 그렇다고 적는다.
+합성 표본은 비교 계획을 0.9 배로 두어 덤벨이 늘 서므로 그때는 멈춘다.
 잡히지 않은 예외는 Streamlit 이 자기 로거로 문구를 표준 오류에 찍으므로 사본을 재는 동안은 로그를
 끈다. 출력은 리뷰 문서를 거쳐 사외로 나간다.
 
@@ -71,6 +74,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 # 옮긴다).
 HOME_DIALOG_KEY = "home_open_dialog"
 _COPY_MODE_SUFFIX = "(사본이라 문구는 찍지 않는다)"
+# 격자 여덟 Figure. 비교가 붙고 두 계획이 다르면 그 아래 분류별 덤벨 하나가 더 선다.
+GRID_FIGURE_COUNT = 8
+SAME_PLANS_NOTE = "비교 두 계획 같음 — 덤벨 없이 셈"
 
 
 class BenchmarkStop(RuntimeError):
@@ -196,6 +202,22 @@ def applied_lob_key(app: AppTest) -> "LobFigureKey":
     return applied
 
 
+def drew_comparison_dumbbell(app: AppTest) -> bool:
+    """이번 회차 화면에 나간 계획 세부수량 묶음에 덤벨 그림이 있나 — 화면이 그 묶음을 그대로 그린다.
+
+    덤벨은 비교가 붙고 견줄 달 합계가 다른 분류가 하나라도 있을 때만 있다(`plan_comparison_rows`).
+    맨 뒤 칸이 이번 회차 것인 것은 `latest_home_figure_key` 와 같다.
+    """
+    from capa_simulation.components.home_rendering import PLAN_DETAIL_FIGURES
+    from capa_simulation.io.reference_cache import HOME_FIGURE_CACHE_KEY
+
+    root = app.session_state[HOME_FIGURE_CACHE_KEY]
+    entries = root.get(PLAN_DETAIL_FIGURES.name) if isinstance(root, dict) else None
+    if not isinstance(entries, dict) or not entries:
+        raise BenchmarkStop("계획 세부수량 Figure 캐시가 비어 있습니다.")
+    return next(reversed(entries.values())).comparison_dumbbell is not None
+
+
 def data_error_messages(app: AppTest, *, empty: bool = False) -> list[str]:
     """그 회차에 선 「데이터 Error」 마크의 오류 글 — 자리에는 없고 마크와 한 칸의 표지에 실린다.
     `empty` 면 마크 대신 선 빈 상태 회색 한 줄(불러온 리비전 없음 — 공식버전 없는 사본)의 글이다."""
@@ -243,16 +265,22 @@ def run_phase(app: AppTest, phase: str) -> dict[str, object]:
         raise HomeFailure(phase, failures)
     chart_count = len(app.get("plotly_chart"))
     applied = applied_lob_key(app)
-    # 비교가 붙으면 격자 여덟 Figure 아래에 분류별 덤벨 하나가 추가된다. 「HOME 설정」 팝업이 열린
-    # 회차도 뒤의 대시보드를 그대로 그린다(팝업 안에는 그림이 없다).
-    expected_charts = 8 + bool(applied.comparison_revision_id)
+    # 비교가 붙으면 격자 여덟 Figure 아래에 분류별 덤벨 하나가 추가된다 — 두 계획이 같으면 덤벨
+    # 대신 안내 한 줄이다. 「HOME 설정」 팝업이 열린 회차도 뒤의 대시보드를 그대로 그린다(팝업
+    # 안에는 그림이 없다).
+    compared = bool(applied.comparison_revision_id)
+    dumbbell = compared and drew_comparison_dumbbell(app)
+    expected_charts = GRID_FIGURE_COUNT + dumbbell
     if chart_count != expected_charts:
         raise BenchmarkStop(f"{phase}의 Figure 수가 {expected_charts}개가 아닙니다: {chart_count}")
-    return {
+    result: dict[str, object] = {
         "phase": phase,
         "seconds": round(elapsed, 3),
         "figure_count": chart_count,
     }
+    if compared and not dumbbell:
+        result["note"] = SAME_PLANS_NOTE
+    return result
 
 
 def measure_phases(app: AppTest, *, skip_unavailable: bool = False) -> list[dict[str, object]]:
@@ -313,6 +341,9 @@ def measure_phases(app: AppTest, *, skip_unavailable: bool = False) -> list[dict
             and applied.comparison_revision_id != app.session_state[COMPARISON_REVISION_KEY]
         ):
             problem = "비교 리비전이 Figure에 적용되지 않았습니다."
+        if phase == "comparison" and not skip_unavailable and result.get("note") == SAME_PLANS_NOTE:
+            # 합성 비교 계획은 0.9 배다(`prepare_sample`) — 사본만 두 계획이 같을 수 있다.
+            problem = "합성 비교 계획이 현재와 같아 덤벨이 서지 않았습니다."
         if problem is not None and not skip_unavailable:
             raise BenchmarkStop(problem)
         if problem is not None:

@@ -1835,7 +1835,7 @@ uv run --no-sync python scripts/benchmark_home.py --data-dir "$e2e\data" --outpu
 
 `>` 로 받지 않는다 — 출력은 UTF-8 인데 PowerShell 5.1 의 `>` 는 그것을 콘솔 코드페이지(cp949)로 읽어 한글을 깨뜨린다. `--output`
 파일은 UTF-8 이고 먼저 비운다. `phases` 의 단계마다 `seconds`·`figure_count`, 그리고 `skipped`(입력이 없어 잠긴 토글)·`note`(프로필이
-없어 켠 비용만 잰 토글)를 옮긴다.
+없어 켠 비용만 잰 토글, 또는 비교가 붙었지만 두 계획이 같아 덤벨 없이 Figure 8 로 센 단계 — 결함 아님)를 옮긴다.
 
 실패하면 스크립트가 한 줄만 찍고(표준 오류와 `--output` 파일) 1 로 멈춘다. 그 한 줄은 둘 중 하나다.
 
