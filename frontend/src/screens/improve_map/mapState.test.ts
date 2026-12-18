@@ -1,9 +1,9 @@
-// Purpose: 시험 — 개선 지도 순수 셈(섬 data 개선 칸이 섬 갈고리 node 시험 표본 리터럴과 글자 그대로 같다 · 섬 사건은 지금 epoch 것만 · 기간 따라감 판정 · 날짜 판정 차례).
+// Purpose: 시험 — 개선 지도 순수 셈(섬 data 개선 칸이 섬 갈고리 node 시험 표본 리터럴과 글자 그대로 같다 · 보기 종류 · 도면 밖 표지 · 섬 사건은 지금 epoch 것만 · 기간 따라감 판정 · 날짜 판정 차례).
 import { describe, expect, it } from 'vitest'
 import { checkDates, clashNote, DATE_TEXTS, editBody, partialNote, rebaseForm } from '../../improve/cardText.ts'
 import { followRange } from '../../improve/query.ts'
 import type { ImproveCard, ImproveMapFloor } from '../../improve/types.ts'
-import { islandImprove, rangeAfterApply, readNavigate, readPin, readPoint, readCancel, readAsOf } from './mapState.ts'
+import { islandImprove, rangeAfterApply, readNavigate, readOff, readPin, readPoint, readCancel, readAsOf } from './mapState.ts'
 
 /** 섬 data 개선 칸 표본 — tests/test_space_improve_hooks_js.py SAMPLE 과 글자 그대로 같다. */
 // 색 값은 node 시험 표본 그대로다 — 손으로 쓴 소스에 색 글자를 두지 않는 그물(test_frontend_build_files) 때문에 '#' 과 나눠 적는다.
@@ -19,7 +19,15 @@ const SAMPLE = JSON.parse(`{"improve": {
            {"id": 2, "letter": "2", "name": "분류 2", "color": "${BLUE}", "retired": true}],
   "placing": false, "draft": null, "open": 9,
   "focus": {"no": 4, "token": "t-1"},
-  "words": {"doing": "진행 중", "done": "완료", "cluster": "카드", "none": "분류 없음", "legend": "개선 카드"}}}`) as { improve: unknown }
+  "words": {"doing": "진행 중", "done": "완료", "cluster": "카드", "none": "분류 없음", "legend": "개선 카드",
+            "outside": "구역 밖", "off": "도면 밖"},
+  "mode": "pin",
+  "cells": [{"col": 1, "row": 0, "count": 2}, {"col": 4, "row": 2, "count": 1}],
+  "cellSize": 10,
+  "zones": {"zones": [{"name": "DEMO-Z1", "count": 2, "x": 0, "y": 0, "w": 30, "h": 10},
+                      {"name": "DEMO-Z2", "count": 1, "x": 30, "y": 10, "w": 20, "h": 20}], "outside": 0},
+  "edges": [{"no": 11, "x": -3.0, "y": 5.0, "title": "합성 카드 11"}],
+  "range": {"from": "2026-11-18", "to": "2026-12-18"}}}`) as { improve: unknown }
 
 function pin(no: number, x: number, y: number, state: 'doing' | 'done', cat: number | null) {
   return { no, x, y, state, cat, title: `합성 카드 ${no}`, place: 'DEMO-EQP-01 곁', before: '2026-12-01', after: state === 'done' ? '2026-12-05' : null, cover: { before: null, after: null }, mine: false }
@@ -34,9 +42,22 @@ const FLOOR = {
     floor: 'C1-2F',
     label: 'C1 2F',
     pins: [pin(3, 12.5, 4.0, 'doing', 1), pin(4, 12.7, 4.1, 'done', null), pin(9, 40.0, 20.0, 'done', 2)],
-    off_plan: [],
-    cells: null,
-    zones: null,
+    off_plan: [
+      { no: 11, x: -3.0, y: 5.0, title: '합성 카드 11', reason: 'canvas' },
+      { no: 12, x: 5.0, y: 5.0, title: '합성 카드 12', reason: 'floor_off' },
+    ],
+    cells: [
+      { col: 1, row: 0, count: 2 },
+      { col: 4, row: 2, count: 1 },
+    ],
+    zones: {
+      zones: [
+        { name: 'DEMO-Z1', count: 2, x: 0, y: 0, w: 30, h: 10 },
+        { name: 'DEMO-Z2', count: 1, x: 30, y: 10, w: 20, h: 20 },
+      ],
+      outside: 0,
+    },
+    cell_size: 10,
     tally: { total: 3, done: 2, doing: 1 },
   },
   categories: [
@@ -51,15 +72,23 @@ const FLOOR = {
 
 describe('섬 data 개선 칸', () => {
   it('층 답 · 연 카드 · 맞춤 토큰으로 지은 칸이 node 시험 표본과 글자 그대로 같다', () => {
-    const got = islandImprove({ view: FLOOR, placing: false, draft: null, open: { no: 9 }, focus: { no: 4, token: 't-1' } })
+    const got = islandImprove({ view: FLOOR, placing: false, draft: null, open: { no: 9 }, focus: { no: 4, token: 't-1' }, mode: 'pin' })
     expect(JSON.parse(JSON.stringify({ improve: got }))).toEqual(SAMPLE)
   })
 
+  it('보기 종류는 층에서만 화면 값을 따르고, 도면 밖 표지는 캔버스 밖 카드만이다', () => {
+    const zone = islandImprove({ view: FLOOR, placing: false, draft: null, open: null, focus: null, mode: 'zone' })
+    expect([zone.mode, zone.edges.map((edge) => edge.no)]).toEqual(['zone', [11]])
+    const fab = { ...FLOOR, improve: { asof: '2026-12-18', from: '2026-11-18', to: '2026-12-18', floors: [], tally: FLOOR.improve.tally } } as unknown as ImproveMapFloor
+    const onFab = islandImprove({ view: fab, placing: false, draft: null, open: null, focus: null, mode: 'density' })
+    expect([onFab.mode, onFab.cells, onFab.cellSize, onFab.zones, onFab.edges, onFab.range]).toEqual(['pin', [], 0, null, [], { from: '2026-11-18', to: '2026-12-18' }])
+  })
+
   it('넣는 동안 · 점선 핀은 층에서만 — FAB 는 핀 · 넣기 · 점선이 없다', () => {
-    const drawing = islandImprove({ view: FLOOR, placing: true, draft: { x: 21.3, y: 7.0 }, open: { draft: true }, focus: null })
+    const drawing = islandImprove({ view: FLOOR, placing: true, draft: { x: 21.3, y: 7.0 }, open: { draft: true }, focus: null, mode: 'pin' })
     expect([drawing.placing, drawing.draft, drawing.open]).toEqual([true, { x: 21.3, y: 7.0 }, null])
     const fab = { ...FLOOR, improve: { asof: '2026-12-18', from: '2026-11-18', to: '2026-12-18', floors: [], tally: FLOOR.improve.tally } } as unknown as ImproveMapFloor
-    const onFab = islandImprove({ view: fab, placing: true, draft: { x: 1, y: 1 }, open: null, focus: null })
+    const onFab = islandImprove({ view: fab, placing: true, draft: { x: 1, y: 1 }, open: null, focus: null, mode: 'pin' })
     expect([onFab.pins, onFab.placing, onFab.draft]).toEqual([[], false, null])
   })
 })
@@ -69,6 +98,7 @@ describe('섬 사건 읽기', () => {
     expect(readPoint({ epoch: 'e-1', x: 21.3, y: 7.0 }, 'e-1')).toEqual({ x: 21.3, y: 7.0 })
     expect(readPin({ epoch: 'e-1', no: 9 }, 'e-1')).toBe(9)
     expect(readCancel({ epoch: 'e-1' }, 'e-1')).toBe(true)
+    expect([readOff({ epoch: 'e-1', no: 11 }, 'e-1'), readOff({ epoch: 'e-0', no: 11 }, 'e-1'), readOff({ epoch: 'e-1', no: 0 }, 'e-1')]).toEqual([11, null, null])
     expect(readPoint({ epoch: 'e-0', x: 21.3, y: 7.0 }, 'e-1')).toBeNull()
     expect(readPin({ epoch: 'e-1', no: '9' }, 'e-1')).toBeNull()
     expect(readCancel({ epoch: 'e-1' }, null)).toBe(false)

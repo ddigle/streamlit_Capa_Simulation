@@ -1,19 +1,25 @@
-// Purpose: 개선 지도 화면 값 · 섬 data 의 개선 칸 짓기 · 섬 사건 읽기 · 기간 따라감 판정 — 순수 셈이다(화면 몸은 index.tsx).
+// Purpose: 개선 지도 화면 값(보기 종류 포함) · 섬 data 의 개선 칸 짓기 · 섬 사건 읽기 · 기간 따라감 판정 — 순수 셈이다(화면 몸은 index.tsx).
 import type { EditorCall } from '../../space/bridge.ts'
 import { followRange } from '../../improve/query.ts'
-import type { ImproveCategory, ImproveMapFab, ImproveMapFloor, ImproveState } from '../../improve/types.ts'
+import type { ImproveCategory, ImproveCell, ImproveMapFab, ImproveMapFloor, ImproveState, ImproveZones } from '../../improve/types.ts'
 import type { DayRange } from '../../ui/stlike/dateRange.ts'
 import { ISLAND_WORDS } from './texts.ts'
 
-/** 보는 조건(화면 값 — 탭을 다녀와도 남는다). range null = 보는 날을 따라감(질의에 from · to 없음). */
+/** 보기 종류 — 핀 · 밀도(칸 진하기) · 구역(영역 진하기). */
+export type MapMode = 'pin' | 'density' | 'zone'
+export const MAP_MODES: readonly MapMode[] = ['pin', 'density', 'zone']
+
+/** 보는 조건(화면 값 — 탭을 다녀와도 남는다). range null = 보는 날을 따라감(질의에 from · to 없음). mode 는 보기 종류(층을 옮겨도 남고
+ *  질의에 싣지 않는다 — 서버는 칸 · 구역 수를 늘 싣는다). */
 export type MapView = {
   floor: string | null
   asof: string | null
   range: DayRange | null
   cats: (number | null)[]
   state: ImproveState | null
+  mode: MapMode
 }
-export const FIRST_VIEW: MapView = { floor: null, asof: null, range: null, cats: [], state: null }
+export const FIRST_VIEW: MapView = { floor: null, asof: null, range: null, cats: [], state: null, mode: 'pin' }
 
 export type CardOpen = { no: number } | { draft: true } | null
 export type MapDraft = { x: number; y: number }
@@ -28,6 +34,12 @@ export type IslandImprove = {
   open: number | null
   focus: MapFocus | null
   words: typeof ISLAND_WORDS
+  mode: MapMode
+  cells: ImproveCell[]
+  cellSize: number
+  zones: ImproveZones | null
+  edges: { no: number; x: number; y: number; title: string }[]
+  range: { from: string; to: string }
 }
 
 export type MapAnswerData = ImproveMapFab | ImproveMapFloor
@@ -46,9 +58,11 @@ export function islandImprove(args: {
   draft: MapDraft | null
   open: CardOpen
   focus: MapFocus | null
+  mode: MapMode
 }): IslandImprove {
   const { view } = args
   const floor = isFloorView(view)
+  const plan = floor ? view.improve : null
   return {
     pins: floor ? view.improve.pins.map((pin) => ({ no: pin.no, x: pin.x, y: pin.y, state: pin.state, cat: pin.cat, title: pin.title })) : [],
     cats: cats(view.categories),
@@ -57,6 +71,13 @@ export function islandImprove(args: {
     open: args.open && 'no' in args.open ? args.open.no : null,
     focus: args.focus,
     words: ISLAND_WORDS,
+    mode: floor ? args.mode : 'pin',
+    cells: plan?.cells ?? [],
+    cellSize: plan?.cell_size ?? 0,
+    zones: plan?.zones ?? null,
+    // 도면 밖 가장자리 표지 — 캔버스 밖 자리만(층이 꺼진 카드는 이 층 도면에 표지를 두지 않는다).
+    edges: plan ? plan.off_plan.filter((pin) => pin.reason === 'canvas').map((pin) => ({ no: pin.no, x: pin.x, y: pin.y, title: pin.title })) : [],
+    range: { from: view.improve.from, to: view.improve.to },
   }
 }
 
@@ -72,7 +93,7 @@ function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
-/** 지금 그린 epoch 의 사건 값만 — 옛 epoch 값은 버린다(섬 editor.js improveAct 가 개선 사건(improvePoint · improvePin · improveCancel)마다 그 epoch 를 싣는다). */
+/** 지금 그린 epoch 의 사건 값만 — 옛 epoch 값은 버린다(섬 editor.js improveAct 가 개선 사건(improvePoint · improvePin · improveOff · improveCancel)마다 그 epoch 를 싣는다). */
 function current(value: unknown, epoch: string | null): Record<string, unknown> | null {
   const got = record(value)
   return got && epoch !== null && got['epoch'] === epoch ? got : null
@@ -88,6 +109,11 @@ export function readPoint(value: unknown, epoch: string | null): MapDraft | null
 export function readPin(value: unknown, epoch: string | null): number | null {
   const no = current(value, epoch)?.['no']
   return typeof no === 'number' && Number.isInteger(no) && no > 0 ? no : null
+}
+
+/** 가장자리 표지(도면 밖 카드) → 카드 번호. */
+export function readOff(value: unknown, epoch: string | null): number | null {
+  return readPin(value, epoch)
 }
 
 export function readCancel(value: unknown, epoch: string | null): boolean {
