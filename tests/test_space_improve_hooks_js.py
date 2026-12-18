@@ -395,15 +395,16 @@ def test_the_split_zoom_rises_until_the_pin_stands_alone_and_stops_at_the_maximu
 
 def test_the_legend_rows_list_retired_categories_only_while_a_pin_uses_them() -> None:
     """범례 묶음(핀 갈래) — 머리 · 빈 핀 · 찬 핀 · 숫자 원 · 분류(받은 차례, 숨김 분류는 이 층
-    핀이 쓸 때만) · 분류 없음(분류 없는 핀이 있을 때만) · 도면 밖(가장자리 표지가 있을 때만)."""
+    핀이 쓸 때만 — 이름 · 색만, 글자는 싣지 않는다) · 분류 없음(분류 없는 핀이 있을 때만) · 도면
+    밖(가장자리 표지가 있을 때만)."""
     head = [
         {"kind": "head", "text": "개선 카드"},
         {"kind": "doing", "text": "진행 중"},
         {"kind": "done", "text": "완료"},
         {"kind": "cluster", "text": "카드"},
     ]
-    one = {"kind": "cat", "letter": "1", "text": "분류 1", "color": "#2E7D32"}
-    two = {"kind": "cat", "letter": "2", "text": "분류 2", "color": "#1565C0"}
+    one = {"kind": "cat", "text": "분류 1", "color": "#2E7D32"}
+    two = {"kind": "cat", "text": "분류 2", "color": "#1565C0"}
     none = {"kind": "none", "text": "분류 없음"}
     pins = SAMPLE["improve"]["pins"]
     out = _pure(
@@ -671,9 +672,10 @@ def _hooks(*cases: dict[str, Any]) -> list[dict[str, Any]]:
 
 def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     """1칸 10px(배율 1) — 3 · 4 는 숫자 원 c3(「카드 2 · 분류 1」), 9 는 혼자 핀이다. 9 는
-    완료(찬 꼴) · 숨김 분류 2 의 색과 글자 · 연 카드(`is-open`) · 「9 합성 카드 9 · 완료 · 분류
-    2」. 핀 · 숫자 원은 Tab 자리(단추)이고 화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로
-    줄인다(y 뒤집음). 점선 핀은 묶음 밖 · 누름 없음 · 읽기 이름 없음이다."""
+    완료(찬 꼴) · 숨김 분류 2 의 색(글자 없음 — 분류는 색만, UI-ACC-03 예외) · 연 카드
+    (`is-open`) · 읽기 이름 「9 합성 카드 9 · 완료 · 분류 2」. 핀 · 숫자 원은 Tab 자리(단추)이고
+    화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로 줄인다(y 뒤집음). 점선 핀은 묶음 밖 · 누름
+    없음 · 읽기 이름 없음이다."""
     (drawn,) = _hooks(
         {"data": _improve(draft={"x": 21.3, "y": 7.0}), "steps": [{"do": "draw"}]},
     )
@@ -689,7 +691,7 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     assert pin["cls"] == ["is-done", "is-open", "sle-imp-pin"] and pin["no"] == "9"
     assert (pin["aria"], pin["text"], pin["color"]) == (
         "9 합성 카드 9 · 완료 · 분류 2",
-        "2",
+        None,
         "#1565C0",
     )
     assert pin["move"] == "translate(40 40) scale(0.1)"
@@ -708,16 +710,19 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     assert _moves(edge["move"]) == pytest.approx([1, 55, 0.1])
 
 
-def test_an_uncategorised_pin_is_grey_without_a_letter_and_a_doing_pin_is_hollow() -> None:
-    """확대해 3 · 4 가 갈라지면 — 3 은 진행 중(빈 꼴) · 분류 1 색과 글자, 4 는 분류 없음(회색 · 글자
-    없음). 색 키 분류는 섬 `markColors` 로 푼다."""
+def test_a_pin_shows_its_category_by_colour_alone_and_a_doing_pin_is_hollow() -> None:
+    """확대해 3 · 4 가 갈라지면 — 3 은 진행 중(빈 꼴) · 분류 1 색, 4 는 분류 없음(회색). 화면 핀은
+    분류 글자를 그리지 않고(색만 — UI-ACC-03 예외, 글자는 종이 몫) 분류 이름은 읽기 이름에 남는다.
+    색 키 분류는 섬 `markColors` 로 푼다."""
     cats = [{**SAMPLE["improve"]["cats"][0], "color": "blue"}, SAMPLE["improve"]["cats"][1]]
     (drawn,) = _hooks({"data": _improve(cats=cats), "upp": 0.002, "steps": [{"do": "draw"}]})
     three, four, _nine, _edge = drawn["drawn"]
     assert three["cls"] == ["is-doing", "sle-imp-pin"]
-    assert (three["text"], three["color"]) == ("1", "#1f77b4")
+    assert (three["text"], three["color"]) == (None, "#1f77b4")
+    assert three["aria"] == "3 합성 카드 3 · 진행 중 · 분류 1"
     assert four["cls"] == ["is-done", "is-none", "sle-imp-pin"]
     assert (four["text"], four["color"]) == (None, None)
+    assert four["aria"] == "4 합성 카드 4 · 완료"
 
 
 def test_the_same_picture_is_not_redrawn_and_a_held_focus_follows_the_split() -> None:
@@ -853,7 +858,7 @@ def test_the_focus_token_fits_once_and_waits_while_the_pin_is_missing() -> None:
 
 def test_the_legend_lines_reach_the_page_as_text_with_pin_swatches() -> None:
     """범례 개선 묶음 — 머리 줄 하나와 줄마다 핀 꼴 견본(`.sle-imp-key`, 읽지 않음) + 글. 분류
-    견본은 색과 글자를 싣고, 글은 `textContent` 로만 단다."""
+    견본은 핀처럼 색 점만(글자 없음)이고 분류 이름은 글이 나른다. 글은 `textContent` 로만 단다."""
     (legend,) = _hooks({"data": SAMPLE["improve"], "steps": [{"do": "legend"}]})
     head, *rows = legend["legend"]
     assert head["cls"] == ["sle-imp-legend-head"] and head["text"] == "개선 카드"
@@ -861,14 +866,28 @@ def test_the_legend_lines_reach_the_page_as_text_with_pin_swatches() -> None:
         ("is-doing", "", None, "진행 중"),
         ("is-done", "", None, "완료"),
         ("is-cluster", "2", None, "카드"),
-        ("is-cat", "1", "#2E7D32", "분류 1"),
-        ("is-cat", "2", "#1565C0", "분류 2"),
+        ("is-cat", "", "#2E7D32", "분류 1"),
+        ("is-cat", "", "#1565C0", "분류 2"),
         ("is-none", "", None, "분류 없음"),
         ("is-edge", "→", None, "도면 밖"),
     ]
     assert all(row["cls"] == ["sle-legend-item"] and row["hidden"] == "true" for row in rows)
     assert all("sle-imp-key" in row["swatch"] for row in rows)
     assert "innerHTML" not in _js_decl("function improveLegendNode(")
+
+
+def test_screen_pins_and_legend_swatches_draw_no_category_letter() -> None:
+    """화면 핀 · 범례 분류 견본은 분류 글자를 읽지도 칠하지도 않는다 — 분류는 색만(UI-ACC-03 예외,
+    2026-12-18 사용자 결정). 분류 이름은 읽기 이름 · 범례 글이 나르고, 섬 data 의 글자 칸은 종이
+    몫이 쓰므로 그대로 읽는다(표본 그대로 읽힘 시험이 본다). 숫자 원의 수 · 가장자리 표지 화살은
+    글자 그대로다."""
+    for head in ("function improveMark(", "function improveLegendNode("):
+        assert "letter" not in _js_decl(head), head
+    legend_rows = IMPROVE_JS.split("\nfunction improveLegendRows(")[1].split("\n}\n")[0]
+    assert "kind: 'cat'" in legend_rows and "letter" not in legend_rows
+    assert ".sle-imp-pin.is-doing text" not in CSS and ".sle-imp-pin.is-done text" not in CSS
+    assert ".sle-imp-cluster text { fill: var(--sle-surface); }" in CSS
+    assert ".sle-imp-edge text { fill: var(--sle-text); }" in CSS
 
 
 def test_the_legend_rows_of_density_and_zones_are_shade_spans_and_the_outside() -> None:
