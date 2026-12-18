@@ -562,6 +562,8 @@ const look = (node) => ({
   no: node.dataset.no || null,
   key: node.dataset.key || null,
   aria: node.attrs['aria-label'] || null,
+  tip: node.children.filter((child) => child.tag === 'title')
+    .map((child) => child.textContent)[0] || null,
   hidden: node.attrs['aria-hidden'] || null,
   tab: node.attrs.tabindex || null,
   role: node.attrs.role || null,
@@ -674,8 +676,8 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     """1칸 10px(배율 1) — 3 · 4 는 숫자 원 c3(「카드 2 · 분류 1」), 9 는 혼자 핀이다. 9 는
     완료(찬 꼴) · 숨김 분류 2 의 색(글자 없음 — 분류는 색만, UI-ACC-03 예외) · 연 카드
     (`is-open`) · 읽기 이름 「9 합성 카드 9 · 완료 · 분류 2」. 핀 · 숫자 원은 Tab 자리(단추)이고
-    화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로 줄인다(y 뒤집음). 점선 핀은 묶음 밖 · 누름
-    없음 · 읽기 이름 없음이다."""
+    화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로 줄인다(y 뒤집음). 핀 · 숫자 원 · 가장자리
+    표지의 마우스 풍선은 읽기 이름 그대로다. 점선 핀은 묶음 밖 · 누름 없음 · 읽기 이름 없음이다."""
     (drawn,) = _hooks(
         {"data": _improve(draft={"x": 21.3, "y": 7.0}), "steps": [{"do": "draw"}]},
     )
@@ -708,6 +710,13 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
         "button",
     )
     assert _moves(edge["move"]) == pytest.approx([1, 55, 0.1])
+    # 마우스 풍선(SVG `<title>`)은 읽기 이름과 같은 글이다 — 점선 핀은 읽지 않으니 풍선도 없다.
+    assert [mark["tip"] for mark in (cluster, pin, edge, draft)] == [
+        "카드 2 · 분류 1",
+        "9 합성 카드 9 · 완료 · 분류 2",
+        "도면 밖 11 합성 카드 11",
+        None,
+    ]
 
 
 def test_a_pin_shows_its_category_by_colour_alone_and_a_doing_pin_is_hollow() -> None:
