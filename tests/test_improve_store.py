@@ -1324,8 +1324,9 @@ def test_without_the_capability_the_seed_write_does_not_probe(
     assert keys[-2:] == [("HEAD", False), ("PUT", False)]
 
 
+@pytest.mark.parametrize(("status", "code"), [(400, "InvalidArgument"), (501, "NotImplemented")])
 def test_a_store_that_refuses_the_condition_header_writes_without_it(
-    drive: MemoryDrive, make: Make, tmp_path: Path
+    drive: MemoryDrive, make: Make, tmp_path: Path, status: int, code: str
 ) -> None:
     refused: list[str] = []
     real_put = drive.put
@@ -1333,7 +1334,7 @@ def test_a_store_that_refuses_the_condition_header_writes_without_it(
     def refuse_header(key: str, body: bytes, **kwargs: object) -> str:
         if kwargs["if_none_match"]:
             refused.append(key)
-            raise s3_small.S3Failure(s3_small.KIND_OTHER, 400, "InvalidArgument")
+            raise s3_small.S3Failure(s3_small.KIND_OTHER, status, code)
         return real_put(key, body, **kwargs)  # type: ignore[arg-type]
 
     drive.put = refuse_header  # type: ignore[method-assign]

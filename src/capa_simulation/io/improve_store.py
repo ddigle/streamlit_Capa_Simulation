@@ -1476,7 +1476,8 @@ class ImproveStore:
 
     def _probe_conditional(self, key: str) -> Literal["지킴", "무시", "거절"]:
         """방금 쓴 키에 조건 머리를 싣고 다시 쓴다 — 412 · 409 면 지킴, 덮이면 무시, 그 밖의 거절
-        (400 · 403 따위 — 같은 키를 머리 없이는 막 썼으니 머리를 받지 않는 것)이면 거절."""
+        (400 · 403 · 501 따위 — 같은 키를 머리 없이는 막 썼으니 머리를 받지 않는 것)이면 거절. 501
+        (구현 안 됨)은 저장소 안 됨(5xx)보다 먼저 거절로 본다."""
         try:
             self.drive.put(key, b"{}", content_type=JSON_TYPE, max_bytes=64, if_none_match=True)
         except S3Failure as caught:
@@ -1485,6 +1486,8 @@ class ImproveStore:
             return "무시"
         if failure.kind == s3_small.KIND_PRECONDITION:
             return "지킴"
+        if failure.status == 501:
+            return "거절"
         if village_saves.store_down(failure):
             raise self._error_of(failure)
         return "거절"
