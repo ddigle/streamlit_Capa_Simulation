@@ -1252,7 +1252,7 @@ Alarm 밖의 진단 글(원본 오류 펼침 · Admin 진단 · 서버 시작 �
 
 - 수준: MUST · 확정
 - 범위: 표 · 그림 · 알림 단계 · 상태 표지
-- 예외: 없음
+- 예외: 개선 카드 화면 핀(개선 지도 2D · Space 현황 3D)의 분류는 색만이다 — 이름은 읽기 이름 · 범례 · 카드 창(3D 는 작은 창)에 있고 상태는 빈 · 찬 핀 꼴로도 가르며, 종이(개선 보고 · 레이아웃 인쇄)는 분류 글자를 그린다(2026-12-18 보드 k3 (나) · 이어 물음 「화면은 색만 · 종이는 글자」).
 - 판단: 흑백으로 인쇄해도 이 상태를 가를 수 있나?
 - 그물: `tests/test_alerts.py`(`test_levels_carry_names_and_popup_times`) · `tests/test_design_tokens.py`(monotonic · 색각이상 ΔE) · `scripts/check_deploy_screens.py` alert_popup
 - 그물 후보: 범례 숫자 · 강조색 쓰임

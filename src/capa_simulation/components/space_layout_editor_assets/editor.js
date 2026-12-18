@@ -9258,7 +9258,8 @@ export default function (component) {
     return node
   }
   // 도면 밖 가장자리 표지 하나(`improveEdgeSpots` 자리 — 넘어간 변 안쪽) — 테 원 + 그 변을 가리키는 화살. Tab 자리(단추)이고 읽기
-  // 이름은 「도면 밖 <번호> <제목>」, 누름 · Enter 가 `improveOff`(카드 목록의 그 번호)다. 화면 px 크기라 이름표를 덮는 넓이가 핀만하다.
+  // 이름은 「도면 밖 <번호> <제목>」(마우스 풍선 — SVG `<title>` — 도 같은 글), 누름 · Enter 가 `improveOff`(카드 목록의 그 번호)다.
+  // 화면 px 크기라 이름표를 덮는 넓이가 핀만하다.
   function improveEdgeMark(spot, upp) {
     const edge = IMP.edges.find((one) => one.no === spot.no)
     const node = el('g', {
@@ -9268,16 +9269,20 @@ export default function (component) {
     node.__nos = [spot.no]
     node.dataset.no = String(spot.no)
     node.dataset.side = spot.side
-    node.setAttribute('aria-label', improveEdgeLabel(edge, IMP.words))
+    const name = improveEdgeLabel(edge, IMP.words)
+    node.setAttribute('aria-label', name)
     node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }))
     const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
     text.textContent = IMPROVE_EDGE_ARROWS[spot.side]
-    node.append(text)
+    const tip = el('title')
+    tip.textContent = name
+    node.append(text, tip)
     return node
   }
-  // 묶음 하나 — 핀 하나면 핀(진행 중은 테만 · 완료는 찬 꼴, 분류 색 + 글자 — 분류 없음은 회색 · 글자 없음, 연 카드면 `is-open`), 둘
-  // 이상이면 숫자 원. 상태를 색만으로 나르지 않는다 — 빈 · 찬 꼴과 글자 · 수가 함께 간다(UI-ACC-03). 읽기 이름에는 분류 이름도 싣는다
-  // (`improvePinLabel` · `improveClusterLabel` — 분류 없으면 뺀다).
+  // 묶음 하나 — 핀 하나면 핀(진행 중은 테만 · 완료는 찬 꼴, 분류 색 — 분류 없음은 회색, 연 카드면 `is-open`), 둘 이상이면 숫자 원.
+  // 상태는 빈 · 찬 꼴로도 가르고 숫자 원은 수를 싣는다(UI-ACC-03). 분류는 색만이고 글자를 그리지 않는다 — 이름은 읽기 이름
+  // (`improvePinLabel` · `improveClusterLabel` — 분류 없으면 뺀다) · 범례 · 카드 창이 나른다(UI-ACC-03 예외, 분류 글자는 종이 몫).
+  // 마우스 풍선은 도면 호기 · 블록처럼 SVG `<title>`(브라우저 풍선 — UI-NAV-04 예외)이고 글은 읽기 이름 그대로다.
   function improveMark(group, upp) {
     const single = group.count === 1
     const node = el('g', {
@@ -9285,13 +9290,16 @@ export default function (component) {
       transform: `translate(${group.x} ${H() - group.y}) scale(${upp})`,
     })
     node.__nos = group.nos
-    const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
     if (!single) {
       node.dataset.key = group.key
-      node.setAttribute('aria-label', improveClusterLabel(group, IMP.words, IMP.pins, IMP.cats))
+      const name = improveClusterLabel(group, IMP.words, IMP.pins, IMP.cats)
+      node.setAttribute('aria-label', name)
       node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring + 3 }), el('circle', { class: 'sle-imp-disc', r: IMPROVE_PIN_LOOK.cluster }))
+      const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
       text.textContent = String(group.count)
-      node.append(text)
+      const tip = el('title')
+      tip.textContent = name
+      node.append(text, tip)
       return node
     }
     const pin = IMP.pins.find((each) => each.no === group.nos[0])
@@ -9302,10 +9310,11 @@ export default function (component) {
     node.classList.toggle('is-none', !color)
     node.classList.toggle('is-open', IMP.open === pin.no)
     if (color) node.style.setProperty('--imp-c', color)
-    node.setAttribute('aria-label', improvePinLabel(pin, IMP.words, IMP.cats))
-    node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }))
-    text.textContent = cat ? cat.letter : ''
-    if (text.textContent) node.append(text)
+    const name = improvePinLabel(pin, IMP.words, IMP.cats)
+    node.setAttribute('aria-label', name)
+    const tip = el('title')
+    tip.textContent = name
+    node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }), tip)
     return node
   }
   // 넣는 중 점선 핀 — 저장 · 취소까지 남는다(화면이 `draft` 를 걷을 때까지). 묶음에 넣지 않고 누름도 받지 않는다.
@@ -9372,8 +9381,8 @@ export default function (component) {
     const mark = [...impLayer.children].find((node) => node.__nos && node.__nos.includes(plan.no))
     if (mark) attractTo([mark.getBoundingClientRect()], 'pick')
   }
-  // 범례 끝 개선 묶음 한 줄(`improveLegendRows`) — 견본은 핀 · 표지 · 칠과 같은 꼴(`.sle-imp-key` — 진하기 줄은 `lv-<n>`)이고 글은
-  // `textContent` 로만 단다.
+  // 범례 끝 개선 묶음 한 줄(`improveLegendRows`) — 견본은 핀 · 표지 · 칠과 같은 꼴(`.sle-imp-key` — 진하기 줄은 `lv-<n>`, 분류는 핀처럼
+  // 색 점만)이고 글은 `textContent` 로만 단다.
   function improveLegendNode(row) {
     if (row.kind === 'head') {
       const head = document.createElement('div')
@@ -9392,7 +9401,6 @@ export default function (component) {
     if (row.kind === 'cat') {
       const color = improveColor(row.color, markColors)
       if (color) swatch.style.setProperty('--imp-c', color)
-      swatch.textContent = row.letter
     }
     const text = document.createElement('span')
     text.textContent = row.text

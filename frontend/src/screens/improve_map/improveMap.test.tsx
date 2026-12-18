@@ -1,4 +1,4 @@
-// Purpose: 시험 — 개선 지도 화면(넣기 손짓 · 풀림 · 점선 핀이 저장 · 취소까지 · 핀 → 카드 창 · 카드 창 머리 줄이 옆 판 머리(접기 단추 줄) · 잠김 풍선 · 「데이터 Error」 · 저장소 없음 상태 알림과 해소 · 목록에서 넘어옴 · 도면에 없는 층 · 기간 칩 따라감 ↔ 멈춤 · 화면 칸 조건 · 보기 종류 상자 · 도면 밖 표지 → 카드 목록 · 떠날 때 한 번 묻기 · 끔 멈춤).
+// Purpose: 시험 — 개선 지도 화면(넣기 손짓 · 풀림 · 점선 핀이 저장 · 취소까지 · 핀 → 카드 창 · 카드 창 머리 줄이 옆 판 머리(접기 단추 줄) · 잠김 풍선 · 「데이터 Error」 · 저장소 없음 상태 알림과 해소 · 목록에서 넘어옴 · 도면에 없는 층 · 기간 칩 따라감 ↔ 멈춤 · 화면 칸 조건 · 보기 종류 상자 · 섬에 넘기는 분류 재료 · 도면 밖 표지 → 카드 목록 · 떠날 때 한 번 묻기 · 끔 멈춤).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -578,6 +578,26 @@ describe('개선 지도 — 보기 종류 · 도면 밖', () => {
     fireEvent.click(modeButton(box, '구역') as HTMLElement)
     await waitFor(() => expect(improve()['mode']).toBe('zone'))
     expect(improve()['zones']).toEqual({ zones: [{ name: 'DEMO-Z1', count: 3, x: 0, y: 0, w: 50, h: 30 }], outside: 0 })
+  })
+
+  // 섬은 이 시험에서 가짜 모듈이라 핀 그림은 node 시험(tests/test_space_improve_hooks_js.py — 화면 핀 · 범례 견본에 분류 글자 없음, 읽기
+  // 이름에 분류 이름)이 본다. 여기서는 화면이 섬에 넘기는 재료만 본다.
+  it('섬에 넘기는 분류는 이름(읽기 이름 · 범례)과 글자(종이 몫)를 함께 싣고, 핀은 분류 번호만 싣는다 — 화면 핀은 색만(UI-ACC-03 예외)', async () => {
+    const { calls, improve } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    await waitFor(() => expect(improve()['pins']).toHaveLength(3))
+    const cats = improve()['cats'] as { id: number; name: string; letter: string; color: string }[]
+    expect(cats.map((cat) => [cat.id, cat.name, cat.letter, cat.color])).toEqual([
+      [1, '분류 1', '1', 'blue'],
+      [2, '분류 2', '2', 'rose'],
+      [3, '분류 3', '3', 'green'],
+    ])
+    const pins = improve()['pins'] as Record<string, unknown>[]
+    expect(pins.map((one) => [one['no'], one['cat'], Object.keys(one).sort()])).toEqual([
+      [3, 1, ['cat', 'no', 'state', 'title', 'x', 'y']],
+      [4, null, ['cat', 'no', 'state', 'title', 'x', 'y']],
+      [9, 2, ['cat', 'no', 'state', 'title', 'x', 'y']],
+    ])
   })
 
   it('FAB 에서는 상자가 서지 않는다', async () => {
