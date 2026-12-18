@@ -342,10 +342,13 @@ def test_the_legend_rows_list_retired_categories_only_while_a_pin_uses_them() ->
 
 
 def test_colours_labels_and_sizes() -> None:
-    """분류 색은 #RRGGBB 그대로 · 색 키는 섬 `markColors` 에서 풀고 모르면 빈 글. 핀 읽기 이름은
-    「번호 제목 · 상태」, 숫자 원은 「낱말 수」. 화면 크기 표는 얼어 있다."""
+    """분류 색은 #RRGGBB 그대로 · 색 키는 섬 `markColors` 에서 풀고 모르면 빈 글. 핀 읽기
+    이름은 「번호 제목 · 상태 · 분류 이름」(분류 없음 · 모르는 분류 · 분류를 넘기지 않으면 분류
+    칸을 뺀다), 숫자 원은 「낱말 수」 뒤에 묶인 핀의 분류 이름을 분류 차례로 거듭 없이 잇는다(섞인
+    묶음은 여럿 · 분류 없는 핀은 보태지 않음). 화면 크기 표는 얼어 있다."""
     words = SAMPLE["improve"]["words"]
     pins = SAMPLE["improve"]["pins"]
+    cats = SAMPLE["improve"]["cats"]
     named = {"blue": "#1f77b4"}
     out = _pure(
         {
@@ -356,14 +359,40 @@ def test_colours_labels_and_sizes() -> None:
                 ["", named],
                 [3, named],
             ],
-            "pinLabel": [[pins[0], words], [pins[1], words], [{**pins[2], "title": ""}, words]],
-            "clusterLabel": [[{"count": 2}, words]],
+            "pinLabel": [
+                [pins[0], words],
+                [pins[1], words],
+                [{**pins[2], "title": ""}, words],
+                [pins[0], words, cats],
+                [pins[1], words, cats],
+                [{**pins[2], "title": ""}, words, cats],
+                [{**pins[0], "cat": 7}, words, cats],
+            ],
+            "clusterLabel": [
+                [{"count": 2}, words],
+                [{"count": 2, "nos": [3, 4]}, words, pins, cats],
+                [{"count": 3, "nos": [9, 4, 3]}, words, pins, cats],
+                [{"count": 2, "nos": [4, 8]}, words, pins, cats],
+            ],
             "look": [None],
         }
     )
     assert out["color"] == ["#2E7D32", "#1f77b4", "", "", ""]
-    assert out["pinLabel"] == ["3 합성 카드 3 · 진행 중", "4 합성 카드 4 · 완료", "9 · 완료"]
-    assert out["clusterLabel"] == ["카드 2"]
+    assert out["pinLabel"] == [
+        "3 합성 카드 3 · 진행 중",
+        "4 합성 카드 4 · 완료",
+        "9 · 완료",
+        "3 합성 카드 3 · 진행 중 · 분류 1",
+        "4 합성 카드 4 · 완료",
+        "9 · 완료 · 분류 2",
+        "3 합성 카드 3 · 진행 중",
+    ]
+    assert out["clusterLabel"] == [
+        "카드 2",
+        "카드 2 · 분류 1",
+        "카드 3 · 분류 1 · 분류 2",
+        "카드 2",
+    ]
     assert out["look"][0]["frozen"] is True
 
 
@@ -549,24 +578,28 @@ def _hooks(*cases: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
-    """1칸 10px(배율 1) — 3 · 4 는 숫자 원 c3(「카드 2」), 9 는 혼자 핀이다. 9 는 완료(찬 꼴) · 숨김
-    분류 2 의 색과 글자 · 연 카드(`is-open`) · 「9 합성 카드 9 · 완료」. 핀 · 숫자 원은 Tab
-    자리(단추)이고 화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로 줄인다(y 뒤집음). 점선 핀은
-    묶음 밖 · 누름 없음 · 읽기 이름 없음이다."""
+    """1칸 10px(배율 1) — 3 · 4 는 숫자 원 c3(「카드 2 · 분류 1」), 9 는 혼자 핀이다. 9 는
+    완료(찬 꼴) · 숨김 분류 2 의 색과 글자 · 연 카드(`is-open`) · 「9 합성 카드 9 · 완료 · 분류
+    2」. 핀 · 숫자 원은 Tab 자리(단추)이고 화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로
+    줄인다(y 뒤집음). 점선 핀은 묶음 밖 · 누름 없음 · 읽기 이름 없음이다."""
     (drawn,) = _hooks(
         {"data": _improve(draft={"x": 21.3, "y": 7.0}), "steps": [{"do": "draw"}]},
     )
     cluster, pin, draft = drawn["drawn"]
     assert cluster["cls"] == ["sle-imp-cluster"] and cluster["key"] == "c3"
     assert (cluster["aria"], cluster["text"], cluster["tab"], cluster["role"]) == (
-        "카드 2",
+        "카드 2 · 분류 1",
         "2",
         "0",
         "button",
     )
     assert _moves(cluster["move"]) == pytest.approx([12.6, 55.95, 0.1])
     assert pin["cls"] == ["is-done", "is-open", "sle-imp-pin"] and pin["no"] == "9"
-    assert (pin["aria"], pin["text"], pin["color"]) == ("9 합성 카드 9 · 완료", "2", "#1565C0")
+    assert (pin["aria"], pin["text"], pin["color"]) == (
+        "9 합성 카드 9 · 완료 · 분류 2",
+        "2",
+        "#1565C0",
+    )
     assert pin["move"] == "translate(40 40) scale(0.1)"
     assert pin["rings"] == [["sle-imp-ring", 12], ["sle-imp-dot", 8]]
     assert draft["cls"] == ["sle-imp-draft"] and draft["hidden"] == "true"
@@ -811,11 +844,16 @@ def test_pins_redraw_each_round_and_zoom_and_the_focus_waits_for_the_stage() -> 
 
 
 def test_the_find_box_the_print_and_the_legend_know_the_improve_layer() -> None:
-    """개선 섬은 「설비 찾기」 칸 · 목록을 숨긴다(`is-imp` 서식 — 칸이 inline-flex 라 hidden 으로는
-    안 숨는다). 레이아웃 인쇄는 개선 겹을 떠 낸 사본에서 걷고(서버가 `print` 칸을 걷어 인쇄 단추가
-    서지 않아도 첫 판부터), 종이 인쇄에서도 숨긴다. 범례는 Space 줄 뒤에 개선 묶음을 붙이고, 같은
-    값이면 다시 그리지 않는 견줌에 개선 줄도 든다."""
+    """개선 섬은 「설비 찾기」 칸 · 목록과 「레이아웃 인쇄」 단추를 숨긴다(`is-imp` 서식 —
+    칸이 inline-flex 라 hidden 으로는 안 숨고, 서버가 `print` 칸을 걷어도 단추는 「인쇄 재료
+    없음」 으로 잠긴 채 서므로 단추를 싼 풍선 자리째 걷는다 — 계획 5-2 「섬에서 걷는 칸」). 인쇄
+    그림은 개선 겹을 떠 낸 사본에서도 걷고, 종이 인쇄에서도 숨긴다. 범례는 Space 줄 뒤에 개선
+    묶음을 붙이고, 같은 값이면 다시 그리지 않는 견줌에 개선 줄도 든다."""
     assert ".sle.is-imp .sle-find, .sle.is-imp .sle-find-list { display: none !important; }" in CSS
+    assert ".sle.is-imp .sle-tiphost:has(> .sle-print-toggle) { display: none !important; }" in CSS
+    assert re.search(
+        r'<span class="sle-tiphost[^"]*"[^>]*><button type="button" class="sle-print-toggle"', HTML
+    )
     drawing = between("  function printDrawing(", "    for (const selector of drop)")
     assert "'.sle-adjusts', '.sle-imp', 'text', 'title']" in drawing
     assert re.search(r"@media print \{ \.sle-imp \{ display: none; \} \}", CSS)
