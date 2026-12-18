@@ -10,6 +10,11 @@
 **숨긴 카드.** 관리자가 아니면 카드 · 고치기 · 숨김 · 사진 경로가 모두 404 `gone` 이다(주인에게도).
 관리자는 고치기 · 사진에서 200 `card_hidden` 을 받고, 되살린 뒤 고친다.
 
+**사진 캐시.** 보통 사진은 `private, no-cache` + 강한 꼬리표 `"<번호>-<사진 칸>-<벌>"`(번호 ·
+사진 칸은 다시 쓰지 않는다)이고, 권한 · 「그 카드의 지금 사진인가」 판정 뒤에만 `If-None-Match` 가
+맞으면 304(사진 GET 0)다. 숨긴 카드 · 뺀 사진(관리자만 받는 것)은 `no-store` 에 꼬리표 · 304 가
+없다.
+
 **감사.** 쓰기 창구마다 성공 · 실패 한 줄(`data_improve_*` — 한 일 · 결과 · 바이트)이다. 제목 ·
 글 · 분류 이름 · 쓴 사람 이름은 싣지 않는다. 등급 · 끄개 · 자리 · 칸 · 본문 꼴 거절은
 줄이 없다(등급은 `grades.require` 가 따로 남긴다). 같은 열쇠로 다시 낸 답은 줄을 더하지 않는다.
@@ -37,7 +42,8 @@ from capa_simulation.services.korean_particle import with_object_particle
 Work = Callable[[], tuple[int, dict[str, Any]]]
 
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
-PHOTO_CACHE_CONTROL: Final = "private, max-age=86400"
+PHOTO_CACHE_CONTROL: Final = "private, no-cache"
+PHOTO_NO_STORE: Final = "no-store"
 PHOTO_SECURITY: Final = "sandbox; default-src 'none'"
 SIDES: Final = ("before", "after")
 SIZES: Final = ("v", "t")
@@ -880,27 +886,60 @@ async def photo_route(request: Request) -> Response:
     picked: improve_store.Size = "v" if size == "v" else "t"
     store = improve_gate.the_store()
     manage = request_context.screen_allowed("improve.manage")
+    tag = photo_tag(no, pid, picked)
+    asked = request.headers.get("if-none-match")
 
-    def read() -> bytes:
+    def read() -> tuple[bool, bytes | None]:
+        """(관리자만 받는 사진인가, 바이트 — 꼬리표가 맞으면 None)."""
         card = store.read_card(no)
         state = improve_store.photo_state(card, pid)
         if state is None or (not manage and (card.hidden or state == "removed")):
             raise improve_store.Gone()
-        return store.read_photo(no, pid, picked)
+        private = card.hidden or state == "removed"
+        if not private and tag_matches(asked, tag):
+            return False, None
+        return private, store.read_photo(no, pid, picked)
 
     try:
-        body = await improve_gate.call(improve_gate.gates().photo, improve_gate.PHOTO_WAIT, read)
+        private, body = await improve_gate.call(
+            improve_gate.gates().photo, improve_gate.PHOTO_WAIT, read
+        )
     except (improve_store.ImproveError, improve_gate.Busy) as error:
         return improve_gate.refusal_for(error)
+    if body is None:
+        return Response(
+            status_code=304, headers={"Cache-Control": PHOTO_CACHE_CONTROL, "ETag": tag}
+        )
+    cache = (
+        {"Cache-Control": PHOTO_NO_STORE}
+        if private
+        else {
+            "Cache-Control": PHOTO_CACHE_CONTROL,
+            "ETag": tag,
+        }
+    )
     return Response(
         body,
         media_type="image/jpeg",
         headers={
-            "Cache-Control": PHOTO_CACHE_CONTROL,
+            **cache,
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": PHOTO_SECURITY,
         },
     )
+
+
+def photo_tag(no: int, pid: int, size: improve_store.Size) -> str:
+    """사진 한 벌의 강한 꼬리표 — 번호 · 사진 칸은 다시 쓰지 않아 바이트가 바뀌지 않는다."""
+    return f'"{no}-{pid}-{size}"'
+
+
+def tag_matches(asked: str | None, tag: str) -> bool:
+    """`If-None-Match` 가 이 꼬리표를 품는가(쉼표 목록 · 약한 `W/` · `*`)."""
+    if asked is None:
+        return False
+    parts = [part.strip() for part in asked.split(",")]
+    return any(part == "*" or part.removeprefix("W/") == tag for part in parts)
 
 
 # --- R12 · R13 분류 ------------------------------------------------------------------------

@@ -69,6 +69,7 @@ def hidden_card(store: S.ImproveStore, **changes: object) -> S.Card:
 
 # --- 셈 · 나이 --------------------------------------------------------------------------------
 def test_count_only_counts_and_writes_nothing(drive: MemoryDrive) -> None:
+    """셈만(`delete=False`) — 지울 것을 세되 DELETE · 카드 판 쓰기가 없다."""
     store = make(drive)
     hidden_card(store)
     store.create_card(draft(title="뺀 사진"), who=A)
@@ -77,7 +78,7 @@ def test_count_only_counts_and_writes_nothing(drive: MemoryDrive) -> None:
     store.create_card(draft(title="그대로"), who=A)
     drive.tick(days=C.AGE_DAYS)
     start = len(drive.calls)
-    tally = C.run_round(store)
+    tally = C.run_round(store, delete=False)
     assert (tally.deleted, tally.cards, tally.photos, tally.objects, tally.skipped) == (
         False,
         1,
@@ -87,7 +88,34 @@ def test_count_only_counts_and_writes_nothing(drive: MemoryDrive) -> None:
     )
     assert tally.error is None and tally.at == NOW
     assert since(drive, start, "DELETE") == [] and since(drive, start, "PUT") == []
-    assert C.DELETE_ENABLED is False
+
+
+def test_the_scheduled_default_deletes_from_the_31st_day(drive: MemoryDrive) -> None:
+    """정리 지우기 켬(`DELETE_ENABLED`) — 기본 회차가 지운다. 31일이 차기 1초 전에는 아무것도 지우지
+    않고, 차면 숨긴 카드는 카드째 · 숨기지 않은 카드는 뺀 사진만 지우며 남는 카드는 그대로다."""
+    assert C.DELETE_ENABLED is True
+    store = make(drive)
+    hidden_card(store)
+    store.create_card(draft(title="뺀 사진"), who=A)
+    store.add_photo(2, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.remove_photo(2, 1, who=A)
+    store.create_card(draft(title="그대로"), who=A)
+    drive.tick(days=C.AGE_DAYS)
+    drive.now -= timedelta(seconds=1)
+    start = len(drive.calls)
+    early = C.run_round(store)
+    assert (early.deleted, early.cards, early.photos, early.objects) == (True, 0, 0, 0)
+    assert since(drive, start, "DELETE") == []
+    drive.now += timedelta(seconds=1)
+    start = len(drive.calls)
+    tally = C.run_round(store)
+    card_keys = S.purge_keys(1, last_rev=2, photo_next=1)
+    photo_keys = [S.photo_key(2, 1, "t"), S.photo_key(2, 1, "v")]
+    assert (tally.deleted, tally.cards, tally.photos) == (True, 1, 1)
+    assert tally.objects == len(card_keys) + len(photo_keys)
+    assert sorted(since(drive, start, "DELETE")) == sorted([*card_keys, *photo_keys])
+    assert store.read_index().purged == frozenset({1})
+    assert store.read_card(2).removed == () and store.read_card(3).title == "그대로"
 
 
 @pytest.mark.parametrize(
@@ -140,7 +168,7 @@ def test_a_removed_photo_is_aged_by_the_revision_that_removed_it(drive: MemoryDr
     store.edit_card(1, base_rev=4, change=S.CardChange(text="나중 고침"), who=A)
     store.remove_photo(1, 2, who=A)
     drive.tick(days=C.AGE_DAYS - 20)
-    assert C.run_round(store).photos == 1
+    assert C.run_round(store, delete=False).photos == 1
     start = len(drive.calls)
     tally = C.run_round(store, delete=True)
     assert (tally.deleted, tally.photos, tally.objects) == (True, 1, 2)
@@ -313,10 +341,10 @@ def test_a_round_gives_way_between_cards_and_resumes_there(drive: MemoryDrive) -
         asked.append(1)
         return True
 
-    tally = C.run_round(store, should_stop=stop)
+    tally = C.run_round(store, delete=False, should_stop=stop)
     assert (tally.cards, tally.error, len(asked)) == (1, None, 1), "첫 줄은 가고 그 뒤에 멈춘다"
     start = len(drive.calls)
-    assert C.run_round(store).cards == 3
+    assert C.run_round(store, delete=False).cards == 3
     judged = [key for key in since(drive, start, "HEAD") if key.endswith("r000003.json")]
     assert judged[0] == S.card_key(2, 3), "멈춘 카드부터 잇는다"
 
@@ -345,10 +373,10 @@ def test_the_round_budget_carries_over_to_the_next_round(drive: MemoryDrive) -> 
     for _ in range(5):
         hidden_card(store)
     drive.tick(days=40)
-    assert [C.run_round(store, budget=4).cards for _ in range(3)] == [2, 2, 2]
+    assert [C.run_round(store, delete=False, budget=4).cards for _ in range(3)] == [2, 2, 2]
     C.forget()
-    assert C.run_round(store, budget=5).cards == 2
-    assert C.run_round(store).cards == 5
+    assert C.run_round(store, delete=False, budget=5).cards == 2
+    assert C.run_round(store, delete=False).cards == 5
     assert C.ROUND_HEAD_BUDGET == C.ROUND_DELETE_LIMIT == 200
 
 
@@ -358,9 +386,9 @@ def test_the_delete_limit_carries_over_to_the_next_round(drive: MemoryDrive) -> 
         hidden_card(store)
     drive.tick(days=40)
     per_card = len(S.purge_keys(1, last_rev=2, photo_next=1))
-    assert [C.run_round(store, limit=per_card * 3).cards for _ in range(2)] == [3, 3]
+    assert [C.run_round(store, delete=False, limit=per_card * 3).cards for _ in range(2)] == [3, 3]
     C.forget()
-    assert C.run_round(store, limit=per_card * 3 - 1).cards == 2
+    assert C.run_round(store, delete=False, limit=per_card * 3 - 1).cards == 2
     C.forget()
     tally = C.run_round(store, delete=True, limit=per_card * 2)
     assert (tally.cards, tally.objects) == (2, per_card * 2)
@@ -423,7 +451,8 @@ def test_scheduled_round_keeps_the_last_tally(
     monkeypatch.setattr(bucket_place, "place", lambda: PlaceInfo("ready", TARGET, True))
     monkeypatch.setattr(S, "store", lambda: store)
     tally = C.run_scheduled()
-    assert tally is not None and tally.cards == 1 and not tally.deleted
+    assert tally is not None and tally.cards == 1 and tally.deleted
+    assert store.read_index().purged == frozenset({1})
     assert C.last_tally() == tally and C.FIRST_SECONDS == 900.0 and C.EVERY_SECONDS == 86_400.0
 
 
@@ -465,7 +494,7 @@ def test_on_s3_age_comes_from_the_store_and_deletes_stay_under_the_number(
         for key in list(mock.modified):
             if key.startswith(("improve/cards/1/", "improve/photos/1/")):
                 mock.modified[key] -= timedelta(days=40)
-    tally = C.run_round(store)
+    tally = C.run_round(store, delete=False)
     assert (tally.cards, tally.objects) == (1, 0) and _sent(mock, start, "DELETE") == []
     tally = C.run_round(store, delete=True)
     deleted = _sent(mock, start, "DELETE")

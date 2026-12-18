@@ -680,7 +680,8 @@ def test_photos_upload_and_serve_with_their_headers(world: Server) -> None:
     assert view.status == 200 and view.body == VIEW
     assert header(view, "content-type") == "image/jpeg"
     caches = [value for key, value in view.headers if key == "cache-control"]
-    assert caches == ["private, max-age=86400"]
+    assert caches == ["private, no-cache"]
+    assert header(view, "etag") == '"1-1-v"'
     assert header(view, "x-content-type-options") == "nosniff"
     assert header(view, "content-security-policy") == "sandbox; default-src 'none'"
     assert world.call("GET", "/improve/photos/1/1.t.jpg", EDITOR).body == THUMB
@@ -688,7 +689,8 @@ def test_photos_upload_and_serve_with_their_headers(world: Server) -> None:
     for path in ("/improve/photos/1/7.v.jpg", "/improve/photos/1/1.x.jpg"):
         missing = world.call("GET", path, VIEWER)
         assert refused(missing) == (404, "gone")
-        assert header(missing, "cache-control") != "private, max-age=86400"
+        assert header(missing, "cache-control") != "private, no-cache"
+        assert header(missing, "etag") is None
     removed = world.call("DELETE", "/improve/cards/1/photos/1", VIEWER)
     assert removed.status == 200 and data(removed)["card"]["photos"]["before"] == []
     assert data(removed)["card"]["removed"] == []
@@ -703,6 +705,64 @@ def test_photos_upload_and_serve_with_their_headers(world: Server) -> None:
     )
     back = world.call("POST", "/improve/cards/1/photos/1/restore", MANAGER)
     assert back.status == 200 and data(back)["card"]["photos"]["before"][0]["pid"] == 1
+
+
+def test_a_matching_tag_gets_304_only_after_the_photo_is_judged(
+    world: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """꼬리표가 맞으면 304(사진 바이트 읽기 0) — 판정은 그 앞이라 없는 사진 · 낮은 등급의 숨긴 카드
+    사진은 꼬리표가 맞아도 404 다."""
+    world.create()
+    assert world.upload(1).status == 200
+    read: list[tuple[int, int, str]] = []
+    store = improve_gate.the_store()
+    real = store.read_photo
+
+    def counted(no: int, pid: int, size: improve_store.Size) -> bytes:
+        read.append((no, pid, size))
+        return real(no, pid, size)
+
+    monkeypatch.setattr(store, "read_photo", counted)
+    first = world.call("GET", "/improve/photos/1/1.t.jpg", VIEWER)
+    tag = header(first, "etag")
+    assert (first.status, tag, read) == (200, '"1-1-t"', [(1, 1, "t")])
+    for asked in (tag, f"W/{tag}", f'"9-9-v", {tag}', "*"):
+        again = world.call("GET", "/improve/photos/1/1.t.jpg", EDITOR, if_none_match=asked)
+        assert (again.status, again.body) == (304, b""), asked
+        assert (
+            header(again, "etag") == tag and header(again, "cache-control") == "private, no-cache"
+        )
+    assert read == [(1, 1, "t")]
+    other = world.call("GET", "/improve/photos/1/1.v.jpg", VIEWER, if_none_match=tag)
+    assert other.status == 200 and other.body == VIEW and header(other, "etag") == '"1-1-v"'
+    gone = world.call("GET", "/improve/photos/1/7.t.jpg", VIEWER, if_none_match='"1-7-t"')
+    assert refused(gone) == (404, "gone")
+    assert world.call("GET", "/improve/photos/1/1.t.jpg", None, if_none_match=tag).status == 401
+
+    assert world.call("POST", "/improve/cards/1/hide", VIEWER, {}).status == 200
+    read.clear()
+    for loginid in (VIEWER, EDITOR):
+        hidden = world.call("GET", "/improve/photos/1/1.t.jpg", loginid, if_none_match=tag)
+        assert refused(hidden) == (404, "gone"), loginid
+    assert read == []
+
+
+def test_photos_only_managers_receive_are_not_stored(world: Server) -> None:
+    """숨긴 카드 · 뺀 사진(관리자만 받는 것)은 `no-store` 에 꼬리표가 없고, 꼬리표가 맞아도
+    바이트다."""
+    world.create()
+    assert world.upload(1).status == 200
+    assert world.upload(1).status == 200
+    assert world.call("DELETE", "/improve/cards/1/photos/1", VIEWER).status == 200
+    removed = world.call("GET", "/improve/photos/1/1.v.jpg", MANAGER, if_none_match='"1-1-v"')
+    assert (removed.status, removed.body) == (200, VIEW)
+    assert header(removed, "cache-control") == "no-store" and header(removed, "etag") is None
+    kept = world.call("GET", "/improve/photos/1/2.v.jpg", MANAGER)
+    assert header(kept, "cache-control") == "private, no-cache" and header(kept, "etag")
+    assert world.call("POST", "/improve/cards/1/hide", VIEWER, {}).status == 200
+    hidden = world.call("GET", "/improve/photos/1/2.v.jpg", MANAGER, if_none_match='"1-2-v"')
+    assert (hidden.status, hidden.body) == (200, VIEW)
+    assert header(hidden, "cache-control") == "no-store" and header(hidden, "etag") is None
 
 
 def test_photo_uploads_check_side_split_and_jpeg(world: Server) -> None:

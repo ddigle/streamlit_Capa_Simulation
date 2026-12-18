@@ -22,7 +22,7 @@
   같은 수).
 - **올리기에 자리.** `should_stop` 이 참이면(일꾼 — DB 올리기 차례) 줄 사이에서 멈추고 그 번호부터
   다음 회차가 잇는다. 회차마다 적어도 한 줄은 간다.
-- **묶음 1 은 셈만**(`DELETE_ENABLED=False` — DELETE 0, 카드 판 쓰기 0. 낡은 요약 줄 고침만 쓴다).
+- **지운다**(`DELETE_ENABLED`). 거짓이면 셈만이다 — DELETE 0, 카드 판 쓰기 0(낡은 요약 줄 고침만 쓴다).
 - 못 읽음 · 403 · 머리 없음 · 겹침은 그 카드만 건너뛴다. 요약을 못 읽거나 저장소가 안 되면 회차를
   멈춘다(`error`).
 """
@@ -51,7 +51,7 @@ from capa_simulation.io.improve_store import (
 )
 from capa_simulation.korea_time import KST
 
-DELETE_ENABLED: Final = False
+DELETE_ENABLED: Final = True
 AGE_DAYS: Final = 31
 FIRST_SECONDS: Final = 900.0
 EVERY_SECONDS: Final = 86_400.0
