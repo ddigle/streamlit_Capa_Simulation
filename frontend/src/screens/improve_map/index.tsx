@@ -1,8 +1,10 @@
 // Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」 와 접힌 카드 창 펴기 단추, 사이드바 조회 조건(기간 · 층 · 분류 · 상태). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
+// 카드 창의 머리 줄(제목 · 자리 · 닫기)과 빈 옆 판 값 한 줄은 옆 판 머리(접기 단추 앞)에 선다 — 접기 단추가 혼자 한 줄을 차지하지 않는다(UI-LAY-13 · UI-LAY-09).
 // 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 와 까닭 오류 사건 알림이다. 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
 // 다시 읽기가 거절 · 실패면 마지막으로 받은 보기를 둔 채(섬 · 카드 창 · 쓰던 초안) 알림과 낡음 표지만 낸다 — 「데이터 Error」 는 한 번도 받지 못했을 때만이다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { IMPROVE_KEY } from '../../improve/api.ts'
 import { CardWindow } from '../../improve/CardWindow.tsx'
 import { CARD_TEXT } from '../../improve/cardText.ts'
@@ -86,6 +88,8 @@ export default function ImproveMap(props: ImproveMapProps) {
   const [folded, setFolded] = useState(() => readSideHeld(SIDE_STORE, true).folded)
   // 접힌 카드 창 펴기 단추를 세울 섬 첫 줄 칸 — 틀 위에 혼자 한 줄을 두지 않는다(UI-LAY-13).
   const [railSlot, setRailSlot] = useState<HTMLElement | null>(null)
+  // 옆 판 머리 칸 — 카드 창 머리 줄 · 빈 옆 판 값 한 줄이 선다(접기 단추가 그 줄 끝).
+  const [headSlot, setHeadSlot] = useState<HTMLElement | null>(null)
   // 마지막으로 받은 보기 — 뒤 읽기가 거절 · 실패여도 섬 · 카드 창을 둔다.
   const [lastView, setLastView] = useState<MapAnswerData | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -338,11 +342,12 @@ export default function ImproveMap(props: ImproveMapProps) {
         onClose={closeCard}
         onSaved={onSaved}
         onDirty={setDirty}
+        headSlot={headSlot}
         {...(props.prep ? { prep: props.prep } : {})}
       />
-    ) : (
-      <EmptyLine testId="improve-map-no-card">{MAP_TEXT.noCard}</EmptyLine>
-    )
+    ) : headSlot ? (
+      createPortal(<EmptyLine testId="improve-map-no-card">{MAP_TEXT.noCard}</EmptyLine>, headSlot)
+    ) : null
 
   const echo = shown?.improve ?? null
   // 기간 줄은 답을 받기 전에도 같은 자리에 선다 — 보는 날을 모르면 화면 값 · 브라우저 날로 셈하고 칸은 잠근다.
@@ -354,7 +359,7 @@ export default function ImproveMap(props: ImproveMapProps) {
       <h1 className="capa-sr-only">{TITLE}</h1>
       <SidePane
         left={left}
-        head={null}
+        head={<div ref={setHeadSlot} className="imp-map-side-head" data-testid="improve-map-side-head" />}
         railLabel={MAP_TEXT.rail}
         folded={folded}
         onFold={setFolded}

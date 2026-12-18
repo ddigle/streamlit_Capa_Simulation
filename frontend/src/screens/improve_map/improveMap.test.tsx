@@ -1,4 +1,4 @@
-// Purpose: 시험 — 개선 지도 화면(넣기 손짓 · 풀림 · 점선 핀이 저장 · 취소까지 · 핀 → 카드 창 · 잠김 풍선 · 「데이터 Error」 · 저장소 없음 상태 알림과 해소 · 목록에서 넘어옴 · 도면에 없는 층 · 기간 칩 따라감 ↔ 멈춤 · 화면 칸 조건 · 떠날 때 한 번 묻기 · 구현 중 · 끔 멈춤).
+// Purpose: 시험 — 개선 지도 화면(넣기 손짓 · 풀림 · 점선 핀이 저장 · 취소까지 · 핀 → 카드 창 · 카드 창 머리 줄이 옆 판 머리(접기 단추 줄) · 잠김 풍선 · 「데이터 Error」 · 저장소 없음 상태 알림과 해소 · 목록에서 넘어옴 · 도면에 없는 층 · 기간 칩 따라감 ↔ 멈춤 · 화면 칸 조건 · 떠날 때 한 번 묻기 · 구현 중 · 끔 멈춤).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -325,6 +325,9 @@ describe('개선 지도 — 카드 창과 지도', () => {
     fireEvent.click(add())
     act(() => latest().setTriggerValue('improvePoint', { epoch: 'e-1', x: 21.3, y: 7.0 }))
     fireEvent.change(await view.findByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    const cat = view.container.querySelector('[data-key="improve_card_cat"]') as HTMLElement
+    fireEvent.click(cat.querySelector('.st-select-button') as Element)
+    fireEvent.click([...cat.querySelectorAll('.st-option')].find((option) => option.textContent === '1 분류 1') as Element)
     const reads = floorReads().length
     fireEvent.click(view.getByRole('button', { name: /저장/ }))
     await waitFor(() => expect(view.getByRole('heading', { name: '합성 카드 새' })).toBeTruthy())
@@ -455,6 +458,22 @@ describe('개선 지도 — 넘어옴 · 조건', () => {
     fireEvent.click(rail)
     await waitFor(() => expect(frame.hasAttribute('data-folded')).toBe(false))
     expect(view.getByRole('button', { name: '오른쪽 칸 접기' }).closest('[data-testid="improve-map-rail-slot"]')).toBeNull()
+  })
+
+  it('편 카드 창의 머리 줄(제목 · 닫기)과 빈 옆 판 값 한 줄은 옆 판 머리에 서고 접기 단추가 그 줄 끝이다(혼자 한 줄 없음 — UI-LAY-13)', async () => {
+    const { view, calls, latest } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    fireEvent.click(await view.findByRole('button', { name: '오른쪽 칸 펼치기 — 카드 창' }))
+    const top = () => view.container.querySelector('[data-key="improve_map_right"] .capa-side-top') as HTMLElement
+    await waitFor(() => expect(top().querySelector('[data-testid="improve-map-no-card"]')?.textContent).toBe('고른 카드 없음'))
+    expect(top().lastElementChild?.getAttribute('aria-label')).toBe('오른쪽 칸 접기')
+    act(() => latest().setTriggerValue('improvePin', { epoch: 'e-1', no: 9 }))
+    await waitFor(() => expect(top().querySelector('h2')?.textContent).toBe('합성 카드 9'))
+    expect([top().querySelector('[data-testid="improve-map-no-card"]'), [...top().querySelectorAll('button')].map((button) => button.getAttribute('aria-label'))]).toEqual([
+      null,
+      ['닫기', '오른쪽 칸 접기'],
+    ])
+    expect(view.getByTestId('improve-card-window').querySelector('[data-testid="improve-card-head"]')).toBeNull()
   })
 
   it('기간 칩 — 「보는 날까지 30일」 이면 따라가고(질의에 범위 없음), 고른 범위면 멈춘다 · 따라가는 동안 기준일을 따라간다', async () => {

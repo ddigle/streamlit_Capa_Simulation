@@ -1,4 +1,4 @@
-// Purpose: 시험 — 개선 카드 창(넣기 저장과 사진 차례 올리기 · HEIC 머리 거절 · 일부 실패 장 수 · 칸 곁 거부 글 · 409 다시 읽기 · 등급 밖 단추 숨김 · 되돌리기 어려운 것의 풍선 · 영구 지우기 값 줄 · 떠날 때 한 번 묻기 · 없는 카드 · 보기 전용).
+// Purpose: 시험 — 개선 카드 창(넣기 저장과 사진 차례 올리기 · HEIC 머리 거절 · 일부 실패 장 수 · 칸 곁 거부 글 · 분류 목록이 있으면 고를 때까지 보내지 않음 · 자리 줄 · 바깥 머리 자리 · 409 다시 읽기 · 등급 밖 단추 숨김 · 되돌리기 어려운 것의 풍선 · 영구 지우기 값 줄 · 떠날 때 한 번 묻기 · 없는 카드 · 보기 전용).
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AlertNote } from '../api/types.ts'
@@ -156,6 +156,18 @@ const rows = () => alertsStore.getState().rows.map((row) => [row.code, row.short
 const tipOf = (element: HTMLElement) => document.getElementById(element.getAttribute('aria-describedby') ?? '')?.textContent ?? null
 const pick = (view: ReturnType<typeof render>, side: 'before' | 'after', files: File[]) =>
   fireEvent.change(view.getByTestId(`improve-photo-input-${side}`), { target: { files } })
+/** 분류 칸 — 지금 값 단추 · 펼친 선택지 글. */
+const catBox = (view: ReturnType<typeof render>) => view.container.querySelector('[data-key="improve_card_cat"]') as HTMLElement
+const catChoices = (view: ReturnType<typeof render>) => {
+  fireEvent.click(catBox(view).querySelector('.st-select-button') as Element)
+  const shown = [...catBox(view).querySelectorAll('.st-option')].map((option) => option.textContent)
+  fireEvent.click(catBox(view).querySelector('.st-select-button') as Element)
+  return shown
+}
+const chooseCat = (view: ReturnType<typeof render>, label: string) => {
+  fireEvent.click(catBox(view).querySelector('.st-select-button') as Element)
+  fireEvent.click([...catBox(view).querySelectorAll('.st-option')].find((option) => option.textContent === label) as Element)
+}
 
 describe('개선 카드 창 — 넣기', () => {
   it('그때 이름을 미리 보이고, 저장하면 R2 뒤 고른 사진을 차례로 올린다(두 벌 본문 · 나눔 머리 · 열쇠)', async () => {
@@ -171,13 +183,14 @@ describe('개선 카드 창 — 넣기', () => {
     const save = view.getByRole('button', { name: /저장/ })
     expect([save.getAttribute('aria-disabled'), tipOf(save)]).toEqual(['true', '제목을 적으세요'])
     fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    chooseCat(view, '3 분류 3')
     pick(view, 'before', [jpeg()])
     await waitFor(() => expect(within(view.getByTestId('improve-photos-before')).getAllByRole('img')).toHaveLength(1))
     expect(onDirty).toHaveBeenLastCalledWith(true)
     fireEvent.click(view.getByRole('button', { name: /저장/ }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
     const create = sent.find((call) => call.method === 'POST' && call.url.endsWith('/improve/cards'))
-    expect(create?.body).toEqual({ floor: 'C1-2F', x: 21.3, y: 7.0, asof: '2026-12-18', title: '합성 카드 새', text: '', cat: null, before: '2026-12-18' })
+    expect(create?.body).toEqual({ floor: 'C1-2F', x: 21.3, y: 7.0, asof: '2026-12-18', title: '합성 카드 새', text: '', cat: 3, before: '2026-12-18' })
     const upload = sent.find((call) => call.url.includes('/improve/cards/12/photos?side=before'))
     expect([upload?.headers.get('Content-Type'), Boolean(upload?.headers.get('X-Capa-Split')), Boolean(upload?.headers.get('Idempotency-Key'))]).toEqual([
       'application/octet-stream',
@@ -199,7 +212,9 @@ describe('개선 카드 창 — 넣기', () => {
       if (call.method === 'PATCH') return envelope({ card: cardOf(12, { rev: 4, before: '2026-12-10', after: '2026-12-15', state: 'done', photos: { before: [], after: [afterPhoto] } }), ver: 10, notices: [], beside: null })
       return null
     }
-    const { view, onSaved } = mount({ draft: DRAFT })
+    // 분류 목록이 비면 분류 칸은 「분류 없음」 하나이고 null 로 보낸다(서버 판정과 같다).
+    const { view, onSaved } = mount({ draft: DRAFT, categories: [] })
+    expect(catChoices(view)).toEqual(['분류 없음'])
     fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
     const choose = (testId: string, day: string) => {
       const field = view.getByTestId(testId)
@@ -234,6 +249,7 @@ describe('개선 카드 창 — 넣기', () => {
     }
     const { view, onSaved } = mount({ draft: DRAFT })
     fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    chooseCat(view, '1 분류 1')
     const choose = (testId: string, day: string) => {
       const field = view.getByTestId(testId)
       fireEvent.click(field.querySelector('.capa-date-field') as Element)
@@ -274,6 +290,7 @@ describe('개선 카드 창 — 넣기', () => {
         : null
     const { view, onSaved } = mount({ draft: DRAFT })
     fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    chooseCat(view, '1 분류 1')
     fireEvent.click(view.getByRole('button', { name: /저장/ }))
     await waitFor(() => expect(view.container.querySelector('[data-field="before"]')?.textContent).toBe(text))
     expect([onSaved.mock.calls.length, rows()]).toEqual([0, [['IM-04', text]]])
@@ -288,9 +305,68 @@ describe('개선 카드 창 — 넣기', () => {
     pick(view, 'after', [jpeg()])
     await waitFor(() => expect(after().disabled).toBe(false))
   })
+
+  it('분류 목록이 있으면 「분류 없음」 이 없고 고른 값 없이 시작한다 — 고르지 않고 저장하면 보내지 않고 칸 곁 거부 글만, 고르면 걷힌다', async () => {
+    const { view, onSaved } = mount({ draft: DRAFT })
+    // 숨긴 분류(2)는 고르기에 없다.
+    expect([catChoices(view), catBox(view).querySelector('.st-select-value')?.textContent]).toEqual([['1 분류 1', '3 분류 3'], ''])
+    fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    const save = view.getByRole('button', { name: /저장/ })
+    expect(save.getAttribute('aria-disabled')).not.toBe('true')
+    fireEvent.click(save)
+    expect(view.container.querySelector('[data-field="cat"]')?.textContent).toBe('분류를 고르세요')
+    await act(() => Promise.resolve())
+    expect([sent.filter((call) => call.method !== 'GET'), rows(), alertsStore.getState().toasts, onSaved.mock.calls.length]).toEqual([[], [], [], 0])
+    chooseCat(view, '1 분류 1')
+    expect(view.container.querySelector('[data-field="cat"]')).toBeNull()
+  })
+
+  it('숨긴 분류뿐이면 목록이 빈 것과 같다 — 「분류 없음」 으로 서고 null 로 보낸다', async () => {
+    route = (call) => (call.method === 'POST' && call.url.endsWith('/improve/cards') ? envelope({ card: cardOf(12, { cat: null }), ver: 8, notices: [], beside: null }) : null)
+    const { view, onSaved } = mount({ draft: DRAFT, categories: [{ id: 2, name: '분류 2', letter: '2', order: 2, retired: true, color: 'rose' }] })
+    expect([catChoices(view), catBox(view).querySelector('.st-select-value')?.textContent]).toEqual([['분류 없음'], '분류 없음'])
+    fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 새' } })
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(sent.find((call) => call.method === 'POST')?.body).toMatchObject({ cat: null })
+  })
+
+  it('자리 줄은 그때 이름이 비면 층 이름만이다(끝 구분점 없음)', async () => {
+    route = (call) => (call.url.includes('/improve/around') ? envelope({ around: { zones: [], bays: [], units: [], columns: [] }, place: '', around_day: '2026-12-18', off_plan: null }) : null)
+    const { view } = mount({ draft: DRAFT })
+    await waitFor(() => expect(sent.some((call) => call.url.includes('/improve/around'))).toBe(true))
+    await act(() => Promise.resolve())
+    expect(view.getByTestId('improve-card-place').textContent).toBe('C1 2F')
+  })
+
+  it('바깥 머리 자리를 주면 머리 줄(자리 · 닫기)은 그리로 서고, 자리가 서기 전(null)에는 그리지 않는다', async () => {
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    const early = mount({ draft: DRAFT, headSlot: null })
+    expect(early.view.queryByTestId('improve-card-head')).toBeNull()
+    cleanup()
+    const { view } = mount({ draft: DRAFT, headSlot: slot })
+    await waitFor(() => expect(slot.querySelector('[data-testid="improve-card-place"]')?.textContent).toBe('C1 2F · DEMO-EQP-01 곁'))
+    expect([view.getByTestId('improve-card-window').querySelector('[data-testid="improve-card-head"]'), slot.querySelectorAll('button[aria-label="닫기"]').length]).toEqual([null, 1])
+    slot.remove()
+  })
 })
 
 describe('개선 카드 창 — 보기 · 고치기', () => {
+  it('분류 없는 옛 카드는 분류를 건드리지 않으면 고르지 않고 고친다 — 자리 줄은 그때 이름이 비면 층 이름만', async () => {
+    card = cardOf(9, { cat: null, place: '' })
+    route = (call) => (call.method === 'PATCH' ? envelope({ card: cardOf(9, { cat: null, place: '', rev: 3, title: '합성 카드 9 고침' }), ver: 8, notices: [], beside: null }) : null)
+    const { view, onSaved } = mount({ no: 9 })
+    await waitFor(() => expect(view.getByRole('heading', { name: '합성 카드 9' })).toBeTruthy())
+    expect(view.container.querySelector('.imp-card-facts dd')?.textContent).toBe('C1 2F')
+    fireEvent.click(view.getByRole('button', { name: '고치기' }))
+    expect([view.getByTestId('improve-card-place').textContent, catBox(view).querySelector('.st-select-value')?.textContent]).toEqual(['C1 2F', ''])
+    fireEvent.change(view.getByLabelText('제목'), { target: { value: '합성 카드 9 고침' } })
+    fireEvent.click(view.getByRole('button', { name: /저장/ }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+    expect(sent.find((call) => call.method === 'PATCH')?.body).toEqual({ rev: 2, title: '합성 카드 9 고침' })
+  })
+
   it('등급 밖 단추는 숨기고, 숨기기 · 사진 빼기 풍선은 「관리자만 30일 안 되살림」 이다', async () => {
     card = cardOf(9, { can: { edit: false, hide: false, restore: false, purge: false, photo: false, restore_photo: false } })
     const first = mount({ no: 9 })
