@@ -1,6 +1,7 @@
 // Purpose: 시험 — 개선 보고 화면: 작업 줄(칠한 「PDF · 인쇄」 하나 · 「메일 글 복사」 · 「엑셀」) · 줄인 A4 미리 보기(쪽 셋 · 표 없음) · 사이드바 조건 셋(층은 답 floor_list 로 여럿 고름),
 // 인쇄(일시 사진이 남으면 찍지 않고 IM-09 장 수 · 없는 사진은 마크로 찍고 IM-10 장 수 · 머리 띠 Print 도 같은 인쇄), 메일 글(복사되면 「복사함」 · 막히면 고른 읽기 전용 칸), 엑셀(같은 질의 + v · 409 알림 · 다시 읽기),
-// 저장소 못 읽음(「데이터 Error」 · 단추 잠김) · 끈 서버 멈춤 · 글 못 읽은 카드(IM-08 한 줄).
+// 저장소 못 읽음(「데이터 Error」 · 단추 잠김) · 끈 서버 멈춤 · 글 못 읽은 카드(IM-08 한 줄), 엑셀은 보이는 보고의 질의, 쪽 재기 실패는 다시 누르면 다시 잼,
+// 머리 띠 Print 는 읽는 중이면 알림 한 줄 · 멈춤 화면이면 갈고리 없음.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,6 +11,7 @@ import { runScreenPrint } from '../../shell/printHook.ts'
 import { PageConditionSlotContext } from '../../shell/slots.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { screenValues } from '../../state/screenValues.ts'
+import { measureReport } from './frame.ts'
 import ImproveReport from './index.tsx'
 import { ACTION, NOTICE, SCREEN, SHEET } from './texts.ts'
 
@@ -227,6 +229,43 @@ describe('인쇄', () => {
   })
 })
 
+describe('쪽 재기 실패 · 머리 띠 Print', () => {
+  it('재기가 실패하면 그 보고 자리는 「데이터 Error」 이고 인쇄는 잠그지 않는다 — 누르면 다시 재고 찍는다', async () => {
+    vi.mocked(measureReport).mockRejectedValueOnce(new Error('틀 마감'))
+    serve(reportView(() => view()), photosOk)
+    mount()
+    await waitFor(() => expect(document.querySelector('[data-testid="improve-report-mark"]')).not.toBeNull())
+    expect(alerts().find((row) => row.code === 'FL-04')?.short).toBe(NOTICE.printFailed)
+    expect(locked(button('improve_report_print'))).toBe(false)
+    fireEvent.click(button('improve_report_print') as HTMLButtonElement)
+    await waitFor(() => expect(printCalls).toHaveBeenCalledTimes(1))
+    expect(printed[0]?.querySelectorAll('.rp-page')).toHaveLength(3)
+    await waitFor(() => expect(preview()?.querySelectorAll('.rp-page')).toHaveLength(3))
+    expect(document.querySelector('[data-testid="improve-report-mark"]')).toBeNull()
+  })
+
+  it('보고를 받기 전 머리 띠 Print 는 찍지 않고 알림 한 줄, 끈 서버 멈춤 화면은 갈고리를 걸지 않는다', async () => {
+    let release: (() => void) | null = null
+    serve((url) => (url.pathname === '/api/v1/views/improve_report' ? new Promise<Response>((resolve) => (release = () => resolve(answer(view())))) : null), photosOk)
+    mount()
+    await waitFor(() => expect(viewCalls()).toHaveLength(1))
+    let ran = false
+    act(() => {
+      ran = runScreenPrint(SCREEN)
+    })
+    expect(ran).toBe(true)
+    expect(printCalls).not.toHaveBeenCalled()
+    expect(alerts().map((row) => row.short)).toEqual([NOTICE.reading])
+    act(() => release?.())
+    await waitFor(() => expect(preview()?.querySelectorAll('.rp-page')).toHaveLength(3))
+    cleanup()
+    serve((url) => (url.pathname === '/api/v1/views/improve_report' ? answer(null, 404, { error: 'improve_off', message: '개선 카드를 쓰지 않는 서버입니다' }) : null))
+    mount()
+    await waitFor(() => expect(document.querySelector('[data-key="unfinished_stop"]')).not.toBeNull())
+    expect(runScreenPrint(SCREEN)).toBe(false)
+  })
+})
+
 describe('메일 글 · 엑셀', () => {
   it('복사되면 단추 글이 잠깐 「복사함」 — 글은 서버 메일 글 그대로(CRLF)', async () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(async () => undefined)
@@ -276,6 +315,44 @@ describe('메일 글 · 엑셀', () => {
     await waitFor(() => expect(saved).toEqual(['improve_report_20261218.xlsx']))
     const xlsx = asked.filter((url) => url.pathname === '/api/v1/improve/report.xlsx')
     expect(xlsx.at(-1)?.searchParams.get('v')).toBe('12')
+  })
+
+  it('엑셀은 보이는 보고를 지은 질의로 받는다 — 층을 바꾼 뒤 새 답이 오기 전에 눌러도 미리 보기 · 메일 글과 같은 조건', async () => {
+    const held: (() => void)[] = []
+    serve(
+      (url) => {
+        if (url.pathname !== '/api/v1/views/improve_report') return null
+        if (!url.searchParams.has('floor')) return answer(view())
+        return new Promise<Response>((resolve) => held.push(() => resolve(answer(view({ ver: 13 })))))
+      },
+      photosOk,
+      (url) =>
+        url.pathname === '/api/v1/improve/report.xlsx'
+          ? new Response(new Blob(['xlsx']), { status: 200, headers: { 'X-Capa-Api': '1', 'Content-Disposition': 'attachment; filename="improve_report_20261218.xlsx"' } })
+          : null,
+    )
+    mount()
+    await waitFor(() => expect(preview()?.querySelectorAll('.rp-page')).toHaveLength(3))
+    fireEvent.click(slot.querySelector('[data-key="sidebar_page_improve_report_floors_field"]') as HTMLElement)
+    const dialog = await waitFor(() => {
+      const found = document.querySelector('[data-testid="improve-report-floors-window"]')
+      if (!found) throw new Error('window')
+      return found
+    })
+    fireEvent.click(dialog.querySelector('[data-key="C1-1F"]') as HTMLElement)
+    fireEvent.click(document.querySelector('[data-key="improve_report_floors_apply"]') as HTMLElement)
+    await waitFor(() => expect(viewCalls().at(-1)?.searchParams.getAll('floor')).toEqual(['C1-1F']))
+    fireEvent.click(button('improve_report_xlsx') as HTMLButtonElement)
+    await waitFor(() => expect(saved).toEqual(['improve_report_20261218.xlsx']))
+    const first = asked.filter((url) => url.pathname === '/api/v1/improve/report.xlsx').at(-1)
+    expect([first?.searchParams.getAll('floor'), first?.searchParams.get('v')]).toEqual([[], '12'])
+    act(() => held.shift()?.())
+    await waitFor(() => expect(button('improve_report_xlsx')?.getAttribute('data-busy')).toBeNull())
+    await waitFor(() => expect(document.querySelector('.imr-body')?.getAttribute('data-stale')).toBeNull())
+    fireEvent.click(button('improve_report_xlsx') as HTMLButtonElement)
+    await waitFor(() => expect(saved).toHaveLength(2))
+    const next = asked.filter((url) => url.pathname === '/api/v1/improve/report.xlsx').at(-1)
+    expect([next?.searchParams.getAll('floor'), next?.searchParams.get('v')]).toEqual([['C1-1F'], '13'])
   })
 })
 

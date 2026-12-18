@@ -216,6 +216,16 @@ describe('사진 받기', () => {
     expect(await fetchPhoto('/improve/photos/1/5.t.jpg', stop.signal)).toEqual({ kind: 'aborted' })
   })
 
+  it('로그인이 끝난 401(앱 머리를 단 거절)은 없음이 아니라 일시다 — 400 · 403 · 410 은 없음 그대로', async () => {
+    const refused = (status: number, code: string) => () => new Response(JSON.stringify({ data: null, error: code, message: '' }), { status, headers: API })
+    serve(refused(401, 'login_required'))
+    expect(await fetchPhoto('/improve/photos/1/6.t.jpg')).toEqual({ kind: 'later' })
+    for (const [status, code] of [[400, 'bad_query'], [403, 'forbidden'], [410, 'gone']] as const) {
+      serve(refused(status, code))
+      expect(await fetchPhoto('/improve/photos/1/7.t.jpg')).toEqual({ kind: 'missing' })
+    }
+  })
+
   it('이미 걷은 신호면 부르지 않는다', async () => {
     serve(() => jpeg())
     const stop = new AbortController()

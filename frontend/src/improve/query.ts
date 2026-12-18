@@ -7,6 +7,11 @@ import type { ImproveState } from './types.ts'
 export const DEFAULT_DAYS = 30
 /** 날짜 칸 앞 끝 — 기준 해 − RANGE_YEARS 의 1월 1일. */
 export const RANGE_YEARS = 10
+/** 같은 범위인가(양 끝). */
+export function sameRange(a: DayRange, b: DayRange): boolean {
+  return a.start === b.start && a.end === b.end
+}
+
 /** 분류 없음의 질의 낱말(서버 improve_views.NO_CATEGORY). */
 export const NO_CATEGORY = 'none'
 /** 목록 범위 「전체」 의 질의 값(서버 improve_views.ALL_RANGE). */

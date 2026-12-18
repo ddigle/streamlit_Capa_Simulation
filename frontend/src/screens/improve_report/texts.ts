@@ -16,15 +16,10 @@ export const ACTION = {
 
 export const FIELD = {
   range: '기간',
-  floors: '층',
   /** 기간 칩 — 오늘까지 기본 범위(서버 기본과 같은 셈). */
   chipRecent: `${DEFAULT_DAYS}일`,
   chipRecentGroup: '오늘까지',
   chipRecentAria: `오늘까지 ${DEFAULT_DAYS}일`,
-  /** 층 값 칸 글(모두). */
-  allFloors: '전체',
-  count: (n: number) => `${n}개`,
-  apply: '적용',
 } as const
 
 /** 복사가 막힌 곳(보안 연결 아님 · DRM)에서 펴는 읽기 전용 칸(UI-NTF-04). */
@@ -83,4 +78,6 @@ export const NOTICE = {
   unreadable: (n: number) => `개선 카드 ${n}장의 글을 읽지 못했습니다`,
   /** 인쇄 문서를 짓지 못함 · 기다림 마감. */
   printFailed: '인쇄 문서를 짓지 못했습니다 — 다시 누르세요',
+  /** 보고를 받기 전에 머리 띠 Print 를 누름. */
+  reading: '보고를 읽는 중입니다 — 보고가 선 뒤 다시 누르세요',
 } as const

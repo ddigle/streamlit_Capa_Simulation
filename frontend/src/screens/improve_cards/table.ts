@@ -88,13 +88,3 @@ export function floorChoices(seen: ReadonlyMap<string, string>, picked: readonly
     .map(([floor, label]) => ({ floor, label }))
     .sort((a, b) => a.floor.localeCompare(b.floor, 'en', { numeric: true }))
 }
-
-/** 층 칸 값 글 — 모두면 「전체」, 하나면 그 이름, 여럿이면 「n개」. */
-export function floorsText(picked: readonly string[], seen: ReadonlyMap<string, string>, all: string, count: (n: number) => string): string {
-  if (!picked.length) return all
-  if (picked.length === 1) {
-    const [only] = picked
-    return only === undefined ? all : (seen.get(only) ?? only)
-  }
-  return count(picked.length)
-}

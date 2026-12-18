@@ -33,7 +33,7 @@ const PAPER_LANG = 'ko'
 export const SHEET_CSS = `
 .rp-page, .rp-measure { box-sizing: border-box; font-family: ${FONT}; font-size: 3.2mm; line-height: 1.35; color: ${LIGHT.TEXT}; }
 .rp-page *, .rp-measure * { box-sizing: border-box; }
-.rp-page { position: relative; width: ${REPORT_PAGE_MM.width}mm; height: ${REPORT_PAGE_MM.height}mm; padding: ${REPORT_PAGE_MM.top}mm ${REPORT_PAGE_MM.side}mm ${REPORT_PAGE_MM.foot}mm; background: #fff; overflow: hidden; }
+.rp-page { position: relative; width: ${REPORT_PAGE_MM.width}mm; height: ${REPORT_PAGE_MM.height}mm; padding: ${REPORT_PAGE_MM.top}mm ${REPORT_PAGE_MM.side}mm ${REPORT_PAGE_MM.foot}mm; background: ${LIGHT.SURFACE}; overflow: hidden; }
 .rp-measure { position: absolute; left: 0; top: 0; width: ${REPORT_PAGE_MM.width - 2 * REPORT_PAGE_MM.side}mm; visibility: hidden; }
 .rp-band { height: ${SHEET_MM.band}mm; padding-top: 1.5mm; border-bottom: 0.3mm solid ${LIGHT.TEXT}; overflow: hidden; }
 .rp-band-line { display: flex; align-items: baseline; justify-content: space-between; gap: 4mm; }
@@ -45,7 +45,7 @@ export const SHEET_CSS = `
 .rp-folio { position: absolute; left: ${REPORT_PAGE_MM.side}mm; right: ${REPORT_PAGE_MM.side}mm; bottom: ${REPORT_PAGE_MM.foot}mm; height: ${SHEET_MM.folio}mm; display: flex; align-items: flex-end; justify-content: space-between; color: ${LIGHT.TEXT_MUTED}; font-size: 2.8mm; }
 .rp-tiles { display: grid; grid-template-columns: 1fr 4mm 1fr 4mm 1fr 1fr; gap: 0 2mm; align-items: center; padding-top: 4mm; }
 .rp-tile { border: 0.3mm solid ${LIGHT.BORDER}; border-radius: 2mm; padding: 2mm 3mm; background: ${LIGHT.SURFACE_SUBTLE}; }
-.rp-tile[data-dash] { border-style: dashed; border-color: ${LIGHT.BORDER_STRONG}; background: #fff; margin-left: 2mm; }
+.rp-tile[data-dash] { border-style: dashed; border-color: ${LIGHT.BORDER_STRONG}; background: ${LIGHT.SURFACE}; margin-left: 2mm; }
 .rp-tile-name { color: ${LIGHT.TEXT_MUTED}; }
 .rp-tile-value { font-size: 7mm; font-weight: 700; line-height: 1.15; }
 .rp-tile-op { text-align: center; color: ${LIGHT.TEXT_MUTED}; }
@@ -63,8 +63,8 @@ export const SHEET_CSS = `
 .rp-sketch-svg { display: block; width: 100%; height: 100%; }
 .rp-legend { display: flex; flex-wrap: wrap; gap: 1.5mm 5mm; padding-top: 3mm; color: ${LIGHT.TEXT}; }
 .rp-legend-item { display: inline-flex; align-items: center; gap: 1.2mm; white-space: nowrap; }
-.rp-dot { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 3.6mm; height: 3.6mm; border-radius: 50%; border: 0.45mm solid currentColor; color: #fff; font-size: 2.2mm; font-weight: 700; line-height: 1; }
-.rp-dot[data-hollow] { background: #fff; }
+.rp-dot { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 3.6mm; height: 3.6mm; border-radius: 50%; border: 0.45mm solid currentColor; color: ${LIGHT.SURFACE}; font-size: 2.2mm; font-weight: 700; line-height: 1; }
+.rp-dot[data-hollow] { background: ${LIGHT.SURFACE}; }
 .rp-none { color: ${LIGHT.TEXT_MUTED}; padding: 1mm 0; }
 .rp-row { display: grid; grid-template-columns: 1.7fr 1.4fr 0.9fr 0.6fr 0.9fr; gap: 0 2mm; align-items: center; height: ${SHEET_MM.row}mm; border-bottom: 0.2mm solid ${LIGHT.BORDER}; }
 .rp-row > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -93,7 +93,7 @@ export const SHEET_CSS = `
 /** 인쇄 문서에만 — 쪽 크기 · 여백 0 · 쪽마다 끊음 · 색 그대로(앱 전역 @page 와 부딪히지 않게 숨은 문서 안에서만). */
 export const PRINT_CSS = `
 @page { size: ${REPORT_PAGE_MM.width}mm ${REPORT_PAGE_MM.height}mm; margin: 0; }
-html, body { margin: 0; padding: 0; background: #fff; }
+html, body { margin: 0; padding: 0; background: ${LIGHT.SURFACE}; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .rp-page { break-after: page; }
 .rp-page:last-child { break-after: auto; }
@@ -225,6 +225,11 @@ function legend(doc: Document, view: ImproveReportView): HTMLElement {
   return node
 }
 
+/** 층 · 그때 이름 — 빈 쪽은 뺀다(그때 이름이 없는 카드가 「C1 2F · 」 로 끝나지 않게). */
+export function placeText(line: Pick<ImproveReportLine, 'floor_label' | 'place'>): string {
+  return [line.floor_label, line.place].filter(Boolean).join(' · ')
+}
+
 function row(doc: Document, view: ImproveReportView, list: ListName, line: ImproveReportLine): HTMLElement {
   const node = el(doc, 'div', 'rp-row')
   node.dataset.list = list
@@ -233,7 +238,7 @@ function row(doc: Document, view: ImproveReportView, list: ListName, line: Impro
   title.append(dot(doc, categoryOf(view.categories, line.cat), line.state === 'doing'), el(doc, 'span', '', line.title))
   node.append(
     title,
-    el(doc, 'span', 'rp-row-place', `${line.floor_label} · ${line.place}`),
+    el(doc, 'span', 'rp-row-place', placeText(line)),
     el(doc, 'span', 'rp-row-author', line.author),
     el(doc, 'span', 'rp-row-state', STATE_TEXT[line.state]),
     el(doc, 'span', 'rp-row-span', spanText(line.before, line.after)),
@@ -279,7 +284,7 @@ function card(doc: Document, input: SheetInput, item: ImproveReportCard, slice?:
     const category = categoryOf(input.view.categories, item.cat)
     const meta = el(doc, 'div', 'rp-card-meta')
     meta.append(dot(doc, category), el(doc, 'span', '', `${categoryName(category)} · ${SHEET.author(item.author)}`))
-    top.append(el(doc, 'div', 'rp-card-title', item.title), el(doc, 'div', 'rp-card-place', `${item.floor_label} · ${item.place}`), meta)
+    top.append(el(doc, 'div', 'rp-card-title', item.title), el(doc, 'div', 'rp-card-place', placeText(item)), meta)
     if (item.text === null) top.append(el(doc, 'div', 'rp-card-mark', SHEET.textMissing))
     main.append(top)
   } else node.dataset.cont = ''

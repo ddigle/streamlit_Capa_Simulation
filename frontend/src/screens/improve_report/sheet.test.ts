@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ImproveCategory, ImproveReportCard, ImproveReportLine, ImproveReportView } from '../../improve/types.ts'
 import { TOKENS } from '../../tokens/gen/tokens.ts'
 import { bodyHeightPx, type Page } from './paginate.ts'
-import { PRINT_CSS, PX_PER_MM, SHEET_CSS, SHEET_MM, adoptSheetCss, buildPage, buildSpec, cardBlock, lineOf, measureSections, sheetBodyPx, specIndex, type PhotoCell } from './sheet.ts'
+import { PRINT_CSS, PX_PER_MM, SHEET_CSS, SHEET_MM, adoptSheetCss, buildPage, buildSpec, cardBlock, lineOf, measureSections, placeText, sheetBodyPx, specIndex, type PhotoCell } from './sheet.ts'
 import { categoryColor, sketchSvg } from './sketch.ts'
 import { coverPaths, reportSpecs, shortDay, spanText, usedCategories, type Spec, type SpecWords } from './specs.ts'
 import { SHEET } from './texts.ts'
@@ -114,6 +114,17 @@ describe('종이 짓개', () => {
     expect((window as unknown as { capaReportHit?: number }).capaReportHit).toBeUndefined()
   })
 
+  it('층 · 그때 이름 — 빈 쪽은 빼서 「C1 2F · 」 처럼 가운뎃점으로 끝나지 않는다', () => {
+    expect([placeText({ floor_label: 'C1 2F', place: 'DEMO-EQP-01 곁' }), placeText({ floor_label: 'C1 2F', place: '' }), placeText({ floor_label: '', place: 'DEMO 베이 A' })]).toEqual([
+      'C1 2F · DEMO-EQP-01 곁',
+      'C1 2F',
+      'DEMO 베이 A',
+    ])
+    const report = view({ done: [card(3, { place: '' })], listed: [line(3, { place: '' })] })
+    expect(buildSpec(document, specOf(report, 'card-3'), input(report)).querySelector('.rp-card-place')?.textContent).toBe(report.done[0]?.floor_label)
+    expect(buildSpec(document, specOf(report, 'listed-3'), input(report)).querySelector('.rp-row-place')?.textContent).toBe(report.listed[0]?.floor_label)
+  })
+
   it('쪽 어디에도 <table> 이 없다 — 목록 줄은 고정 높이 격자', () => {
     const report = view()
     const sections = reportSpecs(report, WORDS)
@@ -213,7 +224,7 @@ describe('종이 짓개', () => {
   it('종이는 흰 밝은 판(앱 테마 변수를 읽지 않음) · @page 는 인쇄 문서 CSS 에만(210mm 297mm · 여백 0 · 쪽마다 끊음)', () => {
     expect(SHEET_CSS).not.toContain('var(--')
     expect(SHEET_CSS).not.toContain('@page')
-    expect(SHEET_CSS).toMatch(/\.rp-page \{[^}]*background: #fff/)
+    expect(SHEET_CSS).toMatch(new RegExp(`\\.rp-page \\{[^}]*background: ${TOKENS.palettes.light.SURFACE}`))
     expect(SHEET_CSS).toContain(`color: ${TOKENS.palettes.light.TEXT}`)
     expect(PRINT_CSS).toContain('@page { size: 210mm 297mm; margin: 0; }')
     expect(PRINT_CSS).toContain('break-after: page')

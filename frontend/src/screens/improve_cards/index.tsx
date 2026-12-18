@@ -4,7 +4,7 @@
 // 표 막대 CSV 는 끄고 내려받기는 「엑셀」 하나다. 빈 표는 무엇이 없는지 한 줄 · 저장소를 못 읽으면 「데이터 Error」 표지, 끈 서버는 멈춤 글 + 「HOME 으로」.
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { IMPROVE_KEY, downloadCardsXlsx, loadPhoto, readCards } from '../../improve/api.ts'
+import { IMPROVE_KEY, downloadCardsXlsx, loadPhoto, readCards, saveBlob } from '../../improve/api.ts'
 import { dropCardsLink, mapHref, readCardsLink } from '../../improve/link.ts'
 import { cardsQuery, localDay, type CardsFilter } from '../../improve/query.ts'
 import { HOME_TEXT, MARK_TEXT, storeMark, useStoreAlarm } from '../../improve/storeState.ts'
@@ -31,19 +31,6 @@ import './improve_cards.css'
 
 const CARDS_KEY = [...IMPROVE_KEY, 'cards'] as const
 const NO_FLOORS: ReadonlyMap<string, string> = new Map()
-
-/** 받은 파일을 서버 이름으로 저장한다(화면 상태를 바꾸지 않는다). */
-function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.style.display = 'none'
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 export default function ImproveCards() {
   const client = useQueryClient()

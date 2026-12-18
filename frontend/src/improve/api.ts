@@ -1,4 +1,4 @@
-// Purpose: 개선 카드 창구 부르기 — 카드 · 사진 · 분류 · 보기 경로를 한 곳에서 부르고, 사진은 동시 수 상한 안에서 받고 올린다.
+// Purpose: 개선 카드 창구 부르기 — 카드 · 사진 · 분류 · 보기 경로를 한 곳에서 부르고, 사진은 동시 수 상한 안에서 받고 올리며, 받은 엑셀을 서버 이름으로 저장한다.
 // 읽기는 거절도 봉투로 받는다(403 멈춤 · 404 gone · 503 unset 을 화면이 그린다). 쓰기 열쇠는 부르는 쪽 ResendKey 가 쥔다.
 import { API_PREFIX, ApiError, capaHeaders, getBlob, type Envelope } from '../api/client.ts'
 import { fetchAnswer, refusalIn, sendJson, type WriteAnswer } from '../api/write.ts'
@@ -187,12 +187,14 @@ function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
   })
 }
 
-/** 사진 받기 결과 — got 은 객체 주소(blob:), missing 은 끝내 없음(503 밖 4xx 거절 — 지운 사진 · 없는 칸), later 는 일시(503 을 다시 받아도
- *  503 · 연결 실패 · 5xx · 앱 밖 답), aborted 는 걷음. */
+/** 사진 받기 결과 — got 은 객체 주소(blob:), missing 은 끝내 없음(503 · 401 밖 4xx 거절 — 지운 사진 · 없는 칸), later 는 일시(503 을 다시
+ *  받아도 503 · 로그인 끝남 401 · 연결 실패 · 5xx · 앱 밖 답), aborted 는 걷음. */
 export type PhotoGot = { kind: 'got'; url: string } | { kind: 'missing' } | { kind: 'later' } | { kind: 'aborted' }
 
+/** 못 받은 까닭 — 401(로그인 끝남 — 다시 로그인하면 받는 사진)은 없음이 아니라 일시다. */
 function failureKind(error: unknown): 'missing' | 'later' {
-  return error instanceof ApiError && error.kind === 'http' && error.status >= 400 && error.status < 500 ? 'missing' : 'later'
+  if (!(error instanceof ApiError) || error.kind !== 'http' || error.status === 401) return 'later'
+  return error.status >= 400 && error.status < 500 ? 'missing' : 'later'
 }
 
 /** 동시 PHOTO_PARALLEL 장 안에서 차례로 받고 못 받은 까닭을 가른다. 503 은 Retry-After(없으면 1초) 뒤 한 번 다시 부른다. signal 로 걷으면
@@ -256,4 +258,17 @@ export function downloadCardsXlsx(query: string, ver: number): Promise<XlsxGot> 
 /** 보고 질의 + v 의 엑셀(R21) — 돌려주는 꼴은 downloadCardsXlsx 와 같다(409 stale 은 ok=false). */
 export function downloadReportXlsx(query: string, ver: number): Promise<XlsxGot> {
   return downloadXlsx('/improve/report.xlsx', REPORT_XLSX_FALLBACK_NAME, query, ver)
+}
+
+/** 받은 파일을 서버 이름으로 저장한다(화면 상태를 바꾸지 않는다 — 카드 목록 · 개선 보고 엑셀). */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.style.display = 'none'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

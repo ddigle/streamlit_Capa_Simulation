@@ -12,7 +12,7 @@ export const PREVIEW_SCALE = 0.45
 const PREVIEW_CSS = `
 :host { display: block; }
 .rp-preview { display: flex; flex-wrap: wrap; gap: 16px; }
-.rp-thumb { flex: none; width: calc(210mm * ${PREVIEW_SCALE}); height: calc(297mm * ${PREVIEW_SCALE}); overflow: hidden; background: #fff; outline: 1px solid ${TOKENS.palettes.light.BORDER_STRONG}; }
+.rp-thumb { flex: none; width: calc(210mm * ${PREVIEW_SCALE}); height: calc(297mm * ${PREVIEW_SCALE}); overflow: hidden; background: ${TOKENS.palettes.light.SURFACE}; outline: 1px solid ${TOKENS.palettes.light.BORDER_STRONG}; }
 .rp-thumb > .rp-page { transform: scale(${PREVIEW_SCALE}); transform-origin: 0 0; }
 `
 
