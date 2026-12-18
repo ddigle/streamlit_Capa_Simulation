@@ -325,6 +325,10 @@ export default function Space3DView(props: Space3DViewProps) {
     if (held?.via === 'aim') aimDismissRef.current = held.no
     setPinOpen(null)
   }, [setPinOpen])
+  // 설비 · 자리로 가는 길(찾기 · 순회 · 큰 지도 · 명령 pick)은 누른 작은 창을 닫는다 — 같은 설비를 다시 골라도 데이터 창이 선다. 걷기 조준 창은 조준이 맡는다.
+  const dropPickedPin = useCallback(() => {
+    if (pinOpenRef.current?.via === 'pick') setPinOpen(null)
+  }, [setPinOpen])
 
   // 개선 카드 핀 — 켰고 잠기지 않았을 때만 칸 자리를 장면 점으로 뒤집어(도면 밖 핀은 뺌) 분류 색 · 글자 · 읽기 이름을 싣는다.
   const improve = props.improve
@@ -1058,13 +1062,14 @@ export default function Space3DView(props: Space3DViewProps) {
       const rect = hit.kind === 'unit' ? hit.unit.rect : null
       const to = rect ? { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 } : hit.kind === 'portal' ? hit.portal.center : at
       viewerRef.current?.glideOrbit({ kind: 'look', x: to.x, y: to.y, ...(rect ? { close: true } : {}) }, glideMs())
+      dropPickedPin()
       setPicked(hit.kind === 'unit' ? hit.unit.id : null)
       broughtRef.current = hit.kind === 'unit' ? hit.unit.id : null
       dirtyRef.current = true
       const pose = mapPickPose(hit, at, poseRef.current, sceneRef.current)
       if (pose) jump(pose)
     },
-    [jump],
+    [dropPickedPin, jump],
   )
 
   // 도면에서 고른 설비를 둘러보기로 데려가기 — 그리는 쪽이 선 뒤 한 번, 층 전체에서 그 설비로 다가선다. 그 사이 걷기로 바꿨으면 이미 그 앞에 서 있다.
@@ -1110,6 +1115,7 @@ export default function Space3DView(props: Space3DViewProps) {
   const goToUnit = useCallback(
     (target: UnitBox, focus = true): boolean => {
       if (travelRef.current) return false
+      dropPickedPin()
       if (modeRef.current === 'orbit') {
         lookAtHit({ kind: 'unit', unit: target }, { x: target.rect.x + target.rect.w / 2, y: target.rect.y + target.rect.h / 2 })
         showMap(false)
@@ -1124,7 +1130,7 @@ export default function Space3DView(props: Space3DViewProps) {
       standAt(pose, focus)
       return true
     },
-    [lookAtHit, showMap, standAt],
+    [dropPickedPin, lookAtHit, showMap, standAt],
   )
 
   // 순회의 그 차례로 — 차례를 맞춘 뒤 그 설비로 간다. 설 자리가 없으면 차례만 옮긴다(알림은 goToUnit). 초점은 칸으로 돌려(머리 조각에서 N · P 를
@@ -1214,6 +1220,7 @@ export default function Space3DView(props: Space3DViewProps) {
       } else if (detail['act'] === 'pick') {
         const id = typeof detail['id'] === 'string' ? detail['id'] : ''
         if (modeRef.current !== 'orbit') changeMode('orbit')
+        dropPickedPin()
         setPicked(sceneRef.current.units.some((item) => item.id === id) ? id : null)
       } else if (detail['act'] === 'pin') {
         const no = detail['no']
@@ -1235,11 +1242,11 @@ export default function Space3DView(props: Space3DViewProps) {
     }
     box.addEventListener(SPACE3D_COMMAND, onCommand)
     return () => box.removeEventListener(SPACE3D_COMMAND, onCommand)
-  }, [changeMode, checkPortal, endTour, fitView, jump, paint, placePose, setPinOpen, startTour, updateGaze])
+  }, [changeMode, checkPortal, dropPickedPin, endTour, fitView, jump, paint, placePose, setPinOpen, startTour, updateGaze])
 
   const shownId = mode === 'walk' ? (gaze?.id ?? null) : picked
   const shownUnit = useMemo(() => (shownId ? (scene.units.find((item) => item.id === shownId) ?? null) : null), [scene, shownId])
-  // 누른 작은 창은 설비가 새로 잡히면(누름 · 큰 지도 · 찾기 · 순회 · 걷다 바라봄) 닫고 그 설비 데이터 창에 자리를 넘긴다 — 핀 밖 누름은 지금대로.
+  // 보이는 설비가 새로 잡혀도(걷다 바라봄 등) 누른 작은 창을 닫고 그 설비 데이터 창에 자리를 넘긴다 — 고르는 길은 dropPickedPin 도 부른다.
   // 걷기 조준 창은 조준이 맡는다(조준이 떠나면 닫힘).
   const shownKey = shownUnit?.id ?? null
   const shownBeforeRef = useRef(shownKey)

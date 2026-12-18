@@ -290,6 +290,13 @@ describe('3D 개선 카드 — 작은 창', () => {
     send({ act: 'pick', id: unit.id })
     await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(unit.id))
     expect(win()).toBeNull()
+
+    // 고른 그 설비를 다시 골라도 누른 작은 창이 닫히고 데이터 창이 선다.
+    send({ act: 'pin', no: 1 })
+    expect(win()?.dataset['pin']).toBe('1')
+    send({ act: 'pick', id: unit.id })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-panel').dataset['unit']).toBe(unit.id))
+    expect(win()).toBeNull()
   })
 
   it('명령 사건 pin — 얹은 핀이면 작은 창을 열고, 없는 번호면 닫는다', async () => {
