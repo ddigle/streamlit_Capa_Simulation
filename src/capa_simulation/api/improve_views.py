@@ -406,10 +406,15 @@ def _fab_lines(editor: dict[str, Any], floors: Mapping[str, int]) -> dict[str, A
 
 
 def _cells_json(
-    rows: Sequence[IndexRow], floor: str, span: tuple[date, date], day: date
+    rows: Sequence[IndexRow],
+    floor: str,
+    span: tuple[date, date],
+    day: date,
+    frame: FloorFrame | None = None,
 ) -> list[dict[str, int]]:
-    """밀도 칸 — 도면 안 핀 줄만 센다(합 = 핀 수)."""
-    cells = improve_tally.cell_counts(rows, floor, span[0], span[1], day)
+    """밀도 칸 — 도면 안 핀 줄만 센다(합 = 핀 수). 칸 번호는 그 층 도면 안 칸으로 죈다(테 위 핀)."""
+    canvas = None if frame is None else (frame.canvas_w, frame.canvas_h)
+    cells = improve_tally.cell_counts(rows, floor, span[0], span[1], day, canvas=canvas)
     return [{"col": cell.col, "row": cell.row, "count": cell.count} for cell in cells]
 
 
@@ -594,7 +599,7 @@ async def floor_route(request: Request) -> JSONResponse:
                 "label": improve_gate.floor_label(floor),
                 "pins": [_pin(row, day, who) for row in drawn],
                 "off_plan": off,
-                "cells": _cells_json(drawn, floor, (start, end), day),
+                "cells": _cells_json(drawn, floor, (start, end), day, frame),
                 "cell_size": improve_tally.DENSITY_CELL,
                 "zones": _zones_json(drawn, floor, zones, (start, end), day),
                 "tally": _tally_short(rows, start, end, day),
