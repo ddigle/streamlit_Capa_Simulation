@@ -6,8 +6,8 @@
 규칙이 바뀌면 그 규칙을 맡은 파일 한 곳을 그 자리에서 고쳐 쓴다(덧붙이지 않는다). 다른 곳은 링크로 둔다.
 
 > **사내(WebIDE)에서 이 문서를 읽고 있다면 `docs/dual_env_workflow.md` 와
-> `docs/internal_update_runbook.md` 를 먼저 읽는다.** 사내에서는 소스를 고치지 않고
-> `review/` 에만 쓴다. 어느 환경인지는 `git remote -v` 로 가른다 — `github.com` 이면
+> `docs/internal_update_runbook.md` 를 먼저 읽는다.** 사내 코어 수정은 임시이고
+> 리뷰 `지시` 로 정본에 전한다. 어느 환경인지는 `git remote -v` 로 가른다 — `github.com` 이면
 > 사외다. 모듈 담당자의 에이전트라면 `docs/module_guide.md` 만 따르고 자기 `modules/<id>/` 밖을 고치지 않는다.
 
 - 0장 소스 파일 Purpose 헤더 규칙 → [docs/rules/00-purpose-header.md](docs/rules/00-purpose-header.md)
