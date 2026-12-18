@@ -232,9 +232,9 @@ def test_every_answer_matches_the_types_file(stocked: Lab, shapes: Shapes) -> No
     assert report["done"] and report["doing"] and report["sketches"]
 
 
-def test_island_data_has_no_print_or_sheet_and_the_view_routes_are_heavy() -> None:
+def test_island_data_keeps_print_but_has_no_sheet_and_the_view_routes_are_heavy() -> None:
     payload = {"key": "k", "data": {"scope": "floor", "print": {}, "sheet": None}, "events": []}
-    assert improve_views._island(payload) == {"key": "k", "data": {"scope": "floor"}, "events": []}
+    assert improve_views._island(payload) == {**payload, "data": {"scope": "floor", "print": {}}}
     for path in (*VIEW_PATHS, "/improve/cards.xlsx", "/improve/report.xlsx"):
         route = path.partition("?")[0]
         scope = {"type": "http", "method": "GET", "path": f"/api/v1{route}", "root_path": "/api/v1"}

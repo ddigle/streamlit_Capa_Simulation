@@ -9523,7 +9523,7 @@ export default function (component) {
     return printPickView(expanded(selectedItems()), { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM)
   }
   // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible` — 모듈은 Main 설비명 `group` 을 싣고 한 객체로
-  // 모으는 것은 순수 셈 `printObjects` 다), 이름 있는 기둥, 영역.
+  // 모으는 것은 순수 셈 `printObjects` 다), 이름 있는 기둥, 영역. 개선 섬이면 핀 재료(`improve` — `printPinMaterial`)도 싣는다.
   function printMaterial() {
     const units = []
     for (const item of S.items.values()) {
@@ -9551,15 +9551,28 @@ export default function (component) {
       if (item.kind === 'column' && item.label) columns.push({ ...box, label: String(item.label) })
       if (item.kind === 'zone') zones.push({ ...box, label: (item.label || '영역') + (item.keepOut ? ' · 설비 금지' : ''), align: item.labelAlign })
     }
-    return { units, columns, zones }
+    return { units, columns, zones, ...(IMPROVE && !FAB ? { improve: printPinMaterial() } : {}) }
+  }
+  // 개선 섬의 핀 재료(순수 셈 `printLayout` 의 improve) — 화면이 넘긴 도면 안 핀(번호 · 자리 · 상태 · 분류 — y 는 위가 0 인 칸으로
+  // 뒤집는다)과 분류(글자 · 이름 · 색). 분류 색 키는 지금 테마 색으로 푼 뒤(`improveColor`) 밝은 색 표(`print.recolor`)로 바꾼다 — 어두운
+  // 테마여도 종이는 밝다. 넣는 중 점선 핀 · 연 핀 · 도면 밖 카드는 싣지 않는다.
+  function printPinMaterial() {
+    const recolor = (PRINT && PRINT.recolor) || {}
+    return {
+      pins: IMP.pins.map((pin) => ({ no: pin.no, x: pin.x, y: H() - pin.y, state: pin.state, cat: pin.cat })),
+      cats: IMP.cats.map((cat) => ({ id: cat.id, letter: cat.letter, name: cat.name, color: printRecolor(improveColor(cat.color, markColors), recolor) })),
+    }
   }
   // 제목 칸 재료 — 낱말(`print.words`) · 범례 칸(화면 범례 `data.legend` 와 같은 글) · 값(기준일 · 인쇄일 · 가정 배치). 칸은 순수 셈
-  // `printTitleCells` 가 짓는다(여기서는 값만 모은다).
+  // `printTitleCells` 가 짓는다(여기서는 값만 모은다). 개선 섬은 범례 칸 뒤에 핀 견본(`printPinLegend` — 핀이 쓴 분류만)을, 값에 화면이
+  // 넘긴 조회 범위(`IMP.range` — 있을 때만 제목 칸 한 칸)를 더한다.
   function printTitle() {
     const entries = data.legend && Array.isArray(data.legend.entries) ? data.legend.entries : []
     const values = { asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption),
       live: { mark: LIVE_MARK, notes: LIVE_NOTES } }
-    return { words: PRINT && PRINT.words, entries, values }
+    if (!IMPROVE || FAB) return { words: PRINT && PRINT.words, entries, values }
+    const pins = printPinLegend(printPinMaterial(), IMP.words)
+    return { words: PRINT && PRINT.words, entries: [...entries, ...pins], values: { ...values, improveRange: IMP.range || null } }
   }
   // 쪽 하나의 제목 칸 칸 — 짜기가 정한 1칸 · 쪽 · 뗀 앞글자를 끼운다.
   function printBandCells(values) {
@@ -9658,8 +9671,10 @@ export default function (component) {
     }
     return parts.join('\n')
   }
-  // 범례 견본(제목 칸 SVG, mm) — 화면 범례(테 · 빗금 · 비가동 · 「!」)와 같은 뜻의 모양을 밝은 팔레트 색으로.
-  function printSwatch({ look, fill, hatch }, x, y, size, pal, recolor) {
+  // 범례 견본(제목 칸 SVG, mm) — 화면 범례(테 · 빗금 · 비가동 · 「!」)와 같은 뜻의 모양을 밝은 팔레트 색으로. 개선 섬의 핀 견본은
+  // `printPinSwatch` 다.
+  function printSwatch({ look, fill, hatch, letter }, x, y, size, pal, recolor) {
+    if (PRINT_PIN_LOOKS.includes(look)) return printPinSwatch({ look, fill, letter }, x, y, size, pal)
     const s = size
     const top = y - s / 2
     const nodes = []
@@ -9691,6 +9706,23 @@ export default function (component) {
       if (hatch) nodes.push(el('path', { d: liveHatch(x, top, s * 1.3, s, s * 0.32), fill: 'none', stroke: pal['unit-default-ink'], 'stroke-opacity': 0.55, 'stroke-width': s * 0.08 }))
     }
     return nodes
+  }
+  // 핀 견본(제목 칸 SVG, mm — 화면 범례 `.sle-imp-key` 와 같은 뜻) — 진행 중은 회색 테만 · 완료는 회색으로 찬 원, 숫자 원은 글자색 원 +
+  // 「2」, 분류는 분류 색으로 찬 원 + 분류 글자(분류 없음은 회색 · 글자 없음). 색은 이미 밝은 색이다(`printPinMaterial`).
+  function printPinSwatch({ look, fill, letter }, x, y, size, pal) {
+    const r = size / 2
+    const ring = el('circle', { cx: x + r, cy: y, r: r * 0.9 })
+    const paint = { 'imp-doing': [pal.surface, pal.muted], 'imp-done': [pal.muted, 'none'], 'imp-cluster': [pal.text, 'none'] }[look]
+      || [fill || pal.muted, 'none']
+    ring.style.setProperty('fill', paint[0])
+    ring.style.setProperty('stroke', paint[1])
+    ring.style.setProperty('stroke-width', `${r * 0.3}`)
+    const mark = look === 'imp-cluster' ? '2' : look === 'imp-cat' ? String(letter || '') : ''
+    if (!mark) return [ring]
+    const text = el('text', { x: x + r, y, 'font-size': size * 0.62, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central' })
+    text.style.setProperty('fill', pal.surface)
+    text.textContent = mark
+    return [ring, text]
   }
   // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리. 자리는 순수 셈
   // `printBandPage`(짜기가 잡은 띠 높이 · 글 폭 그대로)이고 여기서는 그리기만 한다.
@@ -9892,7 +9924,55 @@ export default function (component) {
       labels.append(text)
     }
     base.append(labels)
+    // 개선 섬의 핀 겹 — 이름표 위 맨 위 겹(짜기가 이름을 비킨 자리).
+    if (plan.pins) base.append(printPinLayer(plan, em, pal))
     return base
+  }
+  // 개선 핀 겹(SVG, 칸 — 짜기 `printPinSpots` 의 종이 mm 를 1칸 mm 로 나눈다). 비킨 머리의 끌줄 · 닻 점을 먼저, 머리를 위에 그린다.
+  // 진행 중은 흰 속에 분류 색 테와 글자, 완료는 분류 색으로 찬 머리에 흰 글자, 분류 없음은 회색 · 글자 없음, 묶음은 글자색 원에 흰
+  // 수다 — 빈 · 찬 꼴과 글자 · 수가 함께 가 색만으로 나르지 않는다(UI-ACC-03). 화면 겹(`.sle-imp`)과 class 를 나누지 않는다(그 겹은
+  // 떠 낸 사본에서 걷히고 인쇄 서식에서도 숨는다). 칠은 인라인 서식이다 — 인쇄 문서로 옮긴 편집기 서식이 덮지 않게.
+  function printPinLayer(plan, em, pal) {
+    const look = PRINT_PIN_SETTINGS
+    const k = 1 / plan.mpu
+    const cats = new Map(printPinMaterial().cats.map((cat) => [cat.id, cat]))
+    const layer = el('g', { class: 'lp-pins' })
+    const paint = (node, fill, stroke, width) => {
+      node.style.setProperty('fill', fill)
+      node.style.setProperty('stroke', stroke)
+      if (width) node.style.setProperty('stroke-width', `${width}`)
+      return node
+    }
+    for (const pin of plan.pins) {
+      if (!pin.moved) continue
+      layer.append(paint(el('line', { x1: pin.ax * k, y1: pin.ay * k, x2: pin.hx * k, y2: pin.hy * k }), 'none', pal.text, look.lineMm * k))
+      layer.append(paint(el('circle', { cx: pin.ax * k, cy: pin.ay * k, r: (look.anchorMm / 2) * k }), pal.text, 'none'))
+    }
+    for (const pin of plan.pins) {
+      const single = pin.count === 1
+      const r = (single ? look.headMm : look.countMm) / 2
+      const cat = single ? cats.get(pin.cat) : null
+      const color = (cat && cat.color) || pal.muted
+      const head = el('circle', { class: single ? 'lp-pin' : 'lp-pin-count', cx: pin.hx * k, cy: pin.hy * k, r: (r - look.lineMm / 2) * k })
+      const mark = single ? String((cat && cat.letter) || '') : String(pin.count)
+      let ink = pal.surface
+      if (!single) paint(head, pal.text, pal.surface, look.lineMm * k)
+      else if (pin.state === 'done') paint(head, color, pal.surface, look.lineMm * k)
+      else {
+        paint(head, pal.surface, color, look.lineMm * 1.6 * k)
+        ink = color
+      }
+      head.dataset.nos = pin.nos.join(' ')
+      layer.append(head)
+      if (!mark) continue
+      // 글자는 머리 안(지름의 0.7)에 들게 줄인다 — 세 자리 수도 원을 넘지 않는다.
+      const size = Math.min(look.fontPt * PRINT_PT_MM, (r * 1.4) / Math.max(em(mark, 700), 1e-9))
+      const text = el('text', { x: pin.hx * k, y: pin.hy * k, 'font-size': size * k, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central' })
+      text.style.setProperty('fill', ink)
+      text.textContent = mark
+      layer.append(text)
+    }
+    return layer
   }
   // 인쇄 전용 문서 글 — 쪽마다 도면 SVG(viewBox = 그 쪽 범위) + 제목 칸. 서식을 읽지 못하면 null(그리면 테 · 표지가 망가진다).
   function printDocument(plan, em) {

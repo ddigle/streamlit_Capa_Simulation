@@ -80,8 +80,8 @@ ALL_RANGE: Final = "all"
 # FAB 층 블록 셋째 줄(섬 `linkStats` 의 `short` 칸 — 블록 글자 · 풍선이 함께 읽는다).
 FAB_LINE: Final = "개선 {n:,}"
 STATES: Final[tuple[State, ...]] = ("doing", "done")
-# 섬 data 에서 걷는 칸 — 레이아웃 인쇄 · 호기 정보 창(개선 지도에는 없다).
-ISLAND_DROPS: Final = frozenset({"print", "sheet"})
+# 섬 data 에서 걷는 칸 — 호기 정보 창(개선 지도에는 없다).
+ISLAND_DROPS: Final = frozenset({"sheet"})
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
