@@ -66,7 +66,7 @@ function boxes(container: HTMLElement): string[] {
 }
 
 describe('새 화면 전용 상자', () => {
-  it('선언 자리(after) 상자 바로 뒤에 서고 「현황 요약」 줄 없이 두 화면만 든다', () => {
+  it('선언 자리(after) 상자 바로 뒤에 서고 「현황 요약」 줄 없이 세 화면만 든다', () => {
     const listed = manifest()
     const { container, onGo } = mount(listed)
     const order = boxes(container)
@@ -76,7 +76,7 @@ describe('새 화면 전용 상자', () => {
     expect(box.querySelector('.capa-nav-box-body')).toBeNull()
     fireEvent.click(box.querySelector('button.capa-nav-box-head')!)
     const links = [...box.querySelectorAll<HTMLAnchorElement>('a[data-nav]')]
-    expect(links.map((link) => link.dataset.nav)).toEqual(['improve_map', 'improve_cards'])
+    expect(links.map((link) => link.dataset.nav)).toEqual(['improve_map', 'improve_cards', 'improve_report'])
     expect(box.textContent).not.toContain(listed.group_main_label)
     fireEvent.click(links[0]!)
     expect(onGo).toHaveBeenCalledWith('improve_map')

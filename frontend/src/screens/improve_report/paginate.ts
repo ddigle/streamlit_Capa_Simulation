@@ -14,11 +14,12 @@ export function bodyHeightPx(pxPerMm: number): number {
 /** 나눌 칸 — 높이는 잰 px.
  *  - fixed: 머리 · 타일 · 막대 · 그림 줄 — 쪼개지 않는다. keep 이면 다음 칸의 첫 조각과 한 쪽에 둔다(목록 머리가 쪽 끝에 홀로 남지 않게).
  *  - row: 목록 한 줄(높이 고정 · 말줄임) — list 는 목록 이름(「이어짐」 표지).
- *  - card: 완료 카드 칸 — head(사진 · 제목 · 자리 줄) + 글 줄 lines 개(한 줄 높이 line) + foot(쓴 사람 줄 등). */
+ *  - card: 완료 카드 칸 — head(사진 · 제목 · 자리 줄) + 글 줄 lines 개(한 줄 높이 line) + foot(쓴 사람 줄 등). least 를 주면 첫 조각은 그
+ *    높이보다 낮게 끊지 않는다(글 곁에 선 사진 칸 — 첫 조각이 사진 칸을 다 담게). */
 export type Block =
   | { kind: 'fixed'; id: string; height: number; keep?: boolean }
   | { kind: 'row'; id: string; list: string; height: number }
-  | { kind: 'card'; id: string; head: number; line: number; lines: number; foot: number }
+  | { kind: 'card'; id: string; head: number; line: number; lines: number; foot: number; least?: number }
 export type Section = { id: 'summary' | 'done' | 'lists'; blocks: readonly Block[] }
 export type Piece =
   | { kind: 'fixed'; id: string; top: number; height: number }
@@ -39,11 +40,24 @@ function count(value: number): number {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
 }
 
-/** 칸이 쪽 맨 위에서 시작할 때 함께 들어야 하는 첫 조각 높이 — 카드는 머리 + 첫 줄(줄이 없으면 머리 + 꼬리). */
+/** 카드 첫 조각의 가장 적은 줄 수 — 한 줄, least 를 주면 머리 + 줄이 least 에 닿는 줄 수(줄 수 · 남은 줄 안). */
+function leastLines(block: Extract<Block, { kind: 'card' }>): number {
+  const lines = count(block.lines)
+  const line = size(block.line)
+  const short = size(block.least ?? 0) - size(block.head)
+  const need = line > 0 && short > FIT_EPS ? Math.ceil((short - FIT_EPS) / line) : 1
+  return Math.min(lines, Math.max(1, need))
+}
+
+/** 칸이 쪽 맨 위에서 시작할 때 함께 들어야 하는 첫 조각 높이 — 카드는 머리 + 첫 줄(least 를 주면 그 줄 수, 다 들면 꼬리까지 · 줄이 없으면
+ *  머리 + 꼬리). */
 function firstChunk(block: Block): number {
   if (block.kind !== 'card') return size(block.height)
   const head = size(block.head)
-  return count(block.lines) > 0 ? head + size(block.line) : head + size(block.foot)
+  const lines = count(block.lines)
+  if (lines === 0) return head + size(block.foot)
+  const first = leastLines(block)
+  return first >= lines ? head + lines * size(block.line) + size(block.foot) : head + first * size(block.line)
 }
 
 class Pager {
@@ -131,6 +145,7 @@ function placeCard(pager: Pager, block: Extract<Block, { kind: 'card' }>): void 
   const line = size(block.line)
   const lines = count(block.lines)
   const foot = size(block.foot)
+  const least = leastLines(block)
   pager.ensure(firstChunk(block))
   let from = 0
   let withHead = true
@@ -144,6 +159,8 @@ function placeCard(pager: Pager, block: Extract<Block, { kind: 'card' }>): void 
       return
     }
     let take = line > 0 ? Math.min(rest, Math.floor((pager.room - lead + FIT_EPS) / line)) : rest
+    // 첫 조각은 least 줄보다 적게 끊지 않는다 — 빈 쪽이면 그대로 두어 overflow 다.
+    if (withHead && take < least) take = pager.empty ? least : 0
     if (take <= 0 && pager.empty) {
       // 빈 쪽에도 머리 + 한 줄(줄이 없으면 머리 + 꼬리)이 들지 않는다 — 홀로 두고 overflow 다.
       if (rest === 0) {

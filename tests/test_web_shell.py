@@ -274,6 +274,7 @@ def test_react_screens_ride_in_the_screens_list_with_the_one_unfinished_flag() -
     assert [Path(spec.path).stem for spec in navigation.REACT_SPECS] == [
         "improve_map",
         "improve_cards",
+        "improve_report",
     ]
     for spec in navigation.REACT_SPECS:
         item = by_id[Path(spec.path).stem]
@@ -291,7 +292,7 @@ def test_react_screens_ride_in_the_screens_list_with_the_one_unfinished_flag() -
             "title": "생산 지원",
             "icon": "handyman",
             "after": "production_progress",
-            "pages": ["improve_map", "improve_cards"],
+            "pages": ["improve_map", "improve_cards", "improve_report"],
             "gate": "improve",
         }
     ]
@@ -308,7 +309,7 @@ def test_the_developer_sees_the_react_box_after_its_declared_group(
         "title": "생산 지원",
         "icon": "handyman",
         "after": "production_progress",
-        "pages": ["improve_map", "improve_cards"],
+        "pages": ["improve_map", "improve_cards", "improve_report"],
     }
     assert all("gate" not in group for group in listed["react_groups"])
 
@@ -368,7 +369,7 @@ def test_the_box_place_follows_the_groups_this_request_can_see(
     }
     [box] = shell_manifest.react_groups(base, opened, True, visible)
     assert box["after"] == "execution_management"
-    assert box["pages"] == ["improve_map", "improve_cards"]
+    assert box["pages"] == ["improve_map", "improve_cards", "improve_report"]
     [first] = shell_manifest.react_groups(base, opened, True, set())
     assert first["after"] is None
     assert shell_manifest.declarations()["react_groups"][0]["after"] == "production_progress"

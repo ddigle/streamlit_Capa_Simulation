@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -644,13 +644,21 @@ IMPROVE_CARDS = PageSpec(
     has_page_conditions=True,
     in_progress=IMPROVE_UNFINISHED,
 )
+# 개선 보고 — 카드 목록과 같은 선언(화면 칸 조건 · 공통 줄 없음 · 「구현 중」)이고
+# 화면 폴더 · 이름 · 그림만 다르다.
+IMPROVE_REPORT = replace(
+    IMPROVE_CARDS,
+    path="frontend/src/screens/improve_report",
+    title="개선 보고",
+    icon=":material/summarize:",
+)
 REACT_GROUPS: tuple[ReactGroupSpec, ...] = (
     ReactGroupSpec(
         "production_support",
         "생산 지원",
         ":material/handyman:",
         "production_progress",
-        (IMPROVE_MAP, IMPROVE_CARDS),
+        (IMPROVE_MAP, IMPROVE_CARDS, IMPROVE_REPORT),
     ),
 )
 REACT_SPECS: tuple[PageSpec, ...] = tuple(page for group in REACT_GROUPS for page in group.pages)

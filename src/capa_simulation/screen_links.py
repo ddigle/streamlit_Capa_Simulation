@@ -96,6 +96,7 @@ SCREENS: Final[tuple[ScreenAddress, ...]] = (
     # 새 화면(React) 전용 — 화면 선언은 `navigation.REACT_SPECS`(지금 앱 메뉴 밖).
     ScreenAddress("improve_map", "improve_map", "개선 지도"),
     ScreenAddress("improve_cards", "improve_cards", "카드 목록"),
+    ScreenAddress("improve_report", "improve_report", "개선 보고"),
 )
 
 _DETAIL_STATE = "src/capa_simulation/process_detail_state.py"
