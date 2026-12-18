@@ -100,6 +100,7 @@ const SCREENS: Partial<Record<string, ReturnType<typeof lazy>>> = {
   // 새 화면 전용(사이드바 「생산 지원」 상자 — 지금 앱 메뉴 밖).
   improve_map: lazy(() => import('../screens/improve_map/index.tsx')),
   improve_cards: lazy(() => import('../screens/improve_cards/index.tsx')),
+  improve_report: lazy(() => import('../screens/improve_report/index.tsx')),
   // 커뮤니티 — 껍데기 목록 밖 바깥 틀 전용 화면(주소 꼴 · 탭 이름 · 아이콘은 이 파일 아래 shellOnly).
   [COMMUNITY_TAB]: lazy(() => import('../screens/community/index.tsx')),
 }

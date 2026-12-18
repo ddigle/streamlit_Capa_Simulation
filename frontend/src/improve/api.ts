@@ -12,6 +12,7 @@ import type {
   ImproveMapFab,
   ImproveMapFloor,
   ImprovePurgePreview,
+  ImproveReportView,
   ImproveSide,
   ImproveWriteResult,
 } from './types.ts'
@@ -46,6 +47,10 @@ export function readCard(no: number): Promise<WriteAnswer<ImproveCardAnswer>> {
 
 export function readPurgePreview(no: number): Promise<WriteAnswer<ImprovePurgePreview>> {
   return fetchAnswer(`${cardPath(no)}/purge_preview`)
+}
+
+export function readReport(query: string): Promise<WriteAnswer<ImproveReportView>> {
+  return fetchAnswer(withQuery('/views/improve_report', query))
 }
 
 export function readCategories(): Promise<WriteAnswer<ImproveCategoriesAnswer>> {
@@ -182,49 +187,73 @@ function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
   })
 }
 
-/** 동시 PHOTO_PARALLEL 장 안에서 차례로 받아 객체 주소(blob:)를 돌려준다. 503 은 Retry-After(없으면 1초) 뒤 한 번 다시, 그래도
- *  못 받으면 null. signal 로 걷으면 줄에서 빠진다. 받은 주소는 부르는 쪽이 URL.revokeObjectURL 로 놓는다. */
-export async function loadPhoto(path: string, signal?: AbortSignal): Promise<string | null> {
-  if (!(await takeSlot(signal))) return null
+/** 사진 받기 결과 — got 은 객체 주소(blob:), missing 은 끝내 없음(503 밖 4xx 거절 — 지운 사진 · 없는 칸), later 는 일시(503 을 다시 받아도
+ *  503 · 연결 실패 · 5xx · 앱 밖 답), aborted 는 걷음. */
+export type PhotoGot = { kind: 'got'; url: string } | { kind: 'missing' } | { kind: 'later' } | { kind: 'aborted' }
+
+function failureKind(error: unknown): 'missing' | 'later' {
+  return error instanceof ApiError && error.kind === 'http' && error.status >= 400 && error.status < 500 ? 'missing' : 'later'
+}
+
+/** 동시 PHOTO_PARALLEL 장 안에서 차례로 받고 못 받은 까닭을 가른다. 503 은 Retry-After(없으면 1초) 뒤 한 번 다시 부른다. signal 로 걷으면
+ *  줄에서 빠진다. 받은 주소는 부르는 쪽이 URL.revokeObjectURL 로 놓는다. */
+export async function fetchPhoto(path: string, signal?: AbortSignal): Promise<PhotoGot> {
+  if (!(await takeSlot(signal))) return { kind: 'aborted' }
   try {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (aborted(signal)) return null
+      if (aborted(signal)) return { kind: 'aborted' }
       try {
         const blob = await getBlob(path)
-        return aborted(signal) ? null : URL.createObjectURL(blob)
+        return aborted(signal) ? { kind: 'aborted' } : { kind: 'got', url: URL.createObjectURL(blob) }
       } catch (error) {
-        if (attempt > 0 || !(error instanceof ApiError) || error.status !== 503) return null
+        if (attempt > 0 || !(error instanceof ApiError) || error.status !== 503) return { kind: failureKind(error) }
         await pause(error.retryAfterMs ?? PHOTO_RETRY_FALLBACK_MS, signal)
       }
     }
-    return null
+    return { kind: aborted(signal) ? 'aborted' : 'later' }
   } finally {
     freeSlot()
   }
 }
 
-// --------------------------------------------------------------------------- 엑셀(R18)
-const XLSX_FALLBACK_NAME = 'improve_cards.xlsx'
+/** 동시 PHOTO_PARALLEL 장 안에서 차례로 받아 객체 주소(blob:)를 돌려준다. 503 은 Retry-After(없으면 1초) 뒤 한 번 다시, 그래도
+ *  못 받으면 null. signal 로 걷으면 줄에서 빠진다. 받은 주소는 부르는 쪽이 URL.revokeObjectURL 로 놓는다. */
+export async function loadPhoto(path: string, signal?: AbortSignal): Promise<string | null> {
+  const got = await fetchPhoto(path, signal)
+  return got.kind === 'got' ? got.url : null
+}
 
-function fileNameOf(response: Response): string {
+// --------------------------------------------------------------------------- 엑셀(R18 · R21)
+const XLSX_FALLBACK_NAME = 'improve_cards.xlsx'
+const REPORT_XLSX_FALLBACK_NAME = 'improve_report.xlsx'
+
+function fileNameOf(response: Response, fallback: string): string {
   const disposition = response.headers.get('Content-Disposition') ?? ''
   const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1]
   if (encoded) return decodeURIComponent(encoded)
-  return /filename="([^"]+)"/i.exec(disposition)?.[1] ?? XLSX_FALLBACK_NAME
+  return /filename="([^"]+)"/i.exec(disposition)?.[1] ?? fallback
 }
 
-/** 지금 보기 질의 + v 의 엑셀. 409 stale(그 밖 거절도)은 ok=false 로 돌려준다(화면이 IM-07 알림 · 다시 읽기). */
-export async function downloadCardsXlsx(
-  query: string,
-  ver: number,
-): Promise<{ ok: true; blob: Blob; name: string } | { ok: false; answer: WriteAnswer<unknown> }> {
+export type XlsxGot = { ok: true; blob: Blob; name: string } | { ok: false; answer: WriteAnswer<unknown> }
+
+async function downloadXlsx(path: string, fallback: string, query: string, ver: number): Promise<XlsxGot> {
   const params = new URLSearchParams(query)
   params.set('v', String(ver))
-  const response = await fetch(`${API_PREFIX}/improve/cards.xlsx?${params.toString()}`, {
+  const response = await fetch(`${API_PREFIX}${path}?${params.toString()}`, {
     credentials: 'same-origin',
     headers: { Accept: '*/*', ...capaHeaders() },
   })
   if (!response.ok) return { ok: false, answer: await answerOf<unknown>(response) }
   if (response.headers.get('X-Capa-Api') !== '1') throw new ApiError(response.status, 'not-api')
-  return { ok: true, blob: await response.blob(), name: fileNameOf(response) }
+  return { ok: true, blob: await response.blob(), name: fileNameOf(response, fallback) }
+}
+
+/** 지금 보기 질의 + v 의 엑셀. 409 stale(그 밖 거절도)은 ok=false 로 돌려준다(화면이 IM-07 알림 · 다시 읽기). */
+export function downloadCardsXlsx(query: string, ver: number): Promise<XlsxGot> {
+  return downloadXlsx('/improve/cards.xlsx', XLSX_FALLBACK_NAME, query, ver)
+}
+
+/** 보고 질의 + v 의 엑셀(R21) — 돌려주는 꼴은 downloadCardsXlsx 와 같다(409 stale 은 ok=false). */
+export function downloadReportXlsx(query: string, ver: number): Promise<XlsxGot> {
+  return downloadXlsx('/improve/report.xlsx', REPORT_XLSX_FALLBACK_NAME, query, ver)
 }

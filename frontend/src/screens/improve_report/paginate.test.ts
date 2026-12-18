@@ -263,6 +263,71 @@ describe('card', () => {
   })
 })
 
+describe('card least — 글 곁 사진 칸', () => {
+  it('첫 조각은 least 보다 낮게 끊지 않는다 — 남은 높이가 모자라면 새 쪽에서 시작한다', () => {
+    const blocks: Block[] = [
+      { kind: 'fixed', id: 'a', height: 55 },
+      { kind: 'card', id: 'c', head: 10, line: 10, lines: 8, foot: 5, least: 40 },
+    ]
+    const pages = paginate([{ id: 'done', blocks }], 100)
+    // 남은 45 에 머리 + 3줄(40)은 들지만 least 가 없으면 들 머리 + 1줄과 달리, 첫 조각은 머리 + 3줄부터다.
+    expect(pages[0]?.pieces.map((piece) => [piece.id, piece.height])).toEqual([
+      ['a', 55],
+      ['c', 40],
+    ])
+    const tight = paginate([{ id: 'done', blocks: [{ kind: 'fixed', id: 'a', height: 65 }, blocks[1] as Block] }], 100)
+    // 남은 35 — 머리 + 2줄(30)은 들어도 least 40 에 못 닿아 새 쪽.
+    expect(tight.map((page) => [page.continues, page.pieces.map((piece) => piece.id)])).toEqual([
+      [null, ['a']],
+      [null, ['c']],
+    ])
+    checkGuarantees([{ id: 'done', blocks }], pages, 100)
+  })
+
+  it('least 가 꼬리까지 다 든 칸보다 크면 칸 전체가 첫 조각이다 · 빈 쪽에도 안 들면 overflow', () => {
+    const short: Block = { kind: 'card', id: 's', head: 10, line: 10, lines: 2, foot: 25, least: 45 }
+    const pages = paginate([{ id: 'done', blocks: [{ kind: 'fixed', id: 'a', height: 40 }, short] }], 100)
+    expect(pages[0]?.pieces.map((piece) => [piece.id, piece.height])).toEqual([
+      ['a', 40],
+      ['s', 55],
+    ])
+    // 남은 50 — 머리 + 2줄(30)은 들어도 칸 전체(55)가 첫 조각이라 새 쪽.
+    const moved = paginate([{ id: 'done', blocks: [{ kind: 'fixed', id: 'a', height: 50 }, short] }], 100)
+    expect(moved.map((page) => page.pieces.map((piece) => piece.id))).toEqual([['a'], ['s']])
+    const huge: Section = { id: 'done', blocks: [{ kind: 'card', id: 'h', head: 10, line: 10, lines: 20, foot: 5, least: 150 }] }
+    const over = paginate([huge], 100)
+    checkGuarantees([huge], over, 100)
+    expect(over[0]?.overflow).toBe(true)
+    expect(over.slice(1).every((page) => !page.overflow)).toBe(true)
+  })
+
+  it('씨앗 고정 무작위 200 벌 — least 를 줘도 줄은 빠짐없이 한 번 · 첫 조각 ≥ least(빈 쪽 overflow 밖)', () => {
+    const random = seeded(20261219)
+    const between = (low: number, high: number) => low + random() * (high - low)
+    for (let round = 0; round < 200; round += 1) {
+      const body = between(300, 1100)
+      const blocks: Block[] = Array.from({ length: Math.floor(between(1, 20)) }, (_, index) => {
+        const head = between(20, 80)
+        const line = between(14, 22)
+        const lines = Math.floor(between(0, 120))
+        const least = between(60, 140)
+        return { kind: 'card' as const, id: `card-${index}`, head, line, lines, foot: Math.max(0, least - (head + lines * line)) + 10, least }
+      })
+      const sections: Section[] = [{ id: 'done', blocks }]
+      const pages = paginate(sections, body)
+      checkGuarantees(sections, pages, body)
+      expect(pages.filter((page) => page.overflow)).toEqual([])
+      for (const page of pages) {
+        for (const piece of page.pieces) {
+          const block = blocks.find((item) => item.id === piece.id)
+          if (piece.kind !== 'card' || !piece.head || block?.kind !== 'card') continue
+          expect(piece.height + FIT_EPS).toBeGreaterThanOrEqual(Math.min(block.least ?? 0, block.head + block.lines * block.line + block.foot))
+        }
+      }
+    }
+  })
+})
+
 describe('보증 — 씨앗 고정 무작위', () => {
   it('보고 꼴 섹션 300 벌 — 모든 줄 · 카드 줄이 한 번, 쪽 합 ≤ body, 칸이 모두 한 쪽 안이면 overflow 0', () => {
     const random = seeded(20261218)

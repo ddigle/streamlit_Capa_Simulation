@@ -1,7 +1,7 @@
-// Purpose: 시험 — 개선 화면 질의 짓기(기본 범위 31일 · 날짜 칸 끝 · 분류 없음 낱말 · 목록 「전체」 범위 · 질의 낱말 차례)를 본다.
+// Purpose: 시험 — 개선 화면 질의 짓기(기본 범위 31일 · 날짜 칸 끝 · 분류 없음 낱말 · 목록 「전체」 범위 · 지도 · 목록 · 보고 질의 낱말 차례)를 본다.
 import { describe, expect, it } from 'vitest'
 import { dayIndex } from '../ui/stlike/dateRange.ts'
-import { ALL_RANGE, cardsQuery, catWord, dayBounds, DEFAULT_DAYS, followRange, mapQuery, NO_CATEGORY, type CardsFilter } from './query.ts'
+import { ALL_RANGE, cardsQuery, catWord, dayBounds, DEFAULT_DAYS, followRange, mapQuery, NO_CATEGORY, reportQuery, type CardsFilter } from './query.ts'
 
 const words = (query: string) => [...new URLSearchParams(query).entries()]
 
@@ -84,5 +84,20 @@ describe('목록 질의', () => {
 
   it('처음 값(서버 기본)은 빈 질의, 빈칸뿐인 검색어는 싣지 않는다', () => {
     expect(cardsQuery({ ...base, q: '   ' })).toBe('')
+  })
+})
+
+describe('보고 질의', () => {
+  it('차례는 from · to · floor(되풀이) · cats(되풀이)이고 빈 끝 · 빈 조건은 싣지 않는다(서버 기본)', () => {
+    expect(words(reportQuery({ range: { start: '2026-11-18', end: '2026-12-18' }, floors: ['C1-1F', 'C1-2F'], cats: [2, null] }))).toEqual([
+      ['from', '2026-11-18'],
+      ['to', '2026-12-18'],
+      ['floor', 'C1-1F'],
+      ['floor', 'C1-2F'],
+      ['cats', '2'],
+      ['cats', NO_CATEGORY],
+    ])
+    expect(reportQuery({ range: { start: null, end: null }, floors: [], cats: [] })).toBe('')
+    expect(words(reportQuery({ range: { start: null, end: '2026-12-31' }, floors: [], cats: [] }))).toEqual([['to', '2026-12-31']])
   })
 })

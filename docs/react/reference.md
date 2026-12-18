@@ -300,7 +300,7 @@
 
 ## 개선 카드
 
-새 화면에만 있는 화면이다(지금 앱 짝 없음 — 지금 앱은 0줄). 사이드바 「생산 지원」 상자(머리 화면 없음) 안에 「개선 지도」 · 「카드 목록」 이 선다. 저장 꼴 · 판 · 겹침 ·
+새 화면에만 있는 화면이다(지금 앱 짝 없음 — 지금 앱은 0줄). 사이드바 「생산 지원」 상자(머리 화면 없음) 안에 「개선 지도」 · 「카드 목록」 · 「개선 보고」 가 선다. 저장 꼴 · 판 · 겹침 ·
 탐침의 정본은 `io/improve_store.py` 머리 글, 판정 차례 · 칸 · 거절 글은 `api/improve_gate.py`, 쓰기 창구는 `api/improve_view.py`, 보기 · 엑셀은 `api/improve_views.py`,
 범위 · 그날 상태는 `services/improve_range.py` 머리 글이고, 이 절은 파일 책임과 저장 · 창구 · 화면이 함께 지키는 계약을 적는다 — 바꾸면 세 쪽과 그 시험을 같은 변경에서 고친다.
 답 JSON 꼴은 `frontend/src/improve/types.ts` 한 곳이고 `tests/improve_shapes.py` 가 서버 답의 열쇠 집합과 맞댄다.
@@ -333,8 +333,8 @@
   (`api/space_editor.open_context(official=True)`). 시험 `tests/test_improve_plan.py`.
 - `src/capa_simulation/api/improve_view.py` — 쓰기 · 읽기 창구 `ROUTES`(카드 · 고치기 · 숨김 · 되살림 · 영구 지우기와 그 미리 보기 · 사진 올리기 · 빼기 · 되살림 · 사진 받기 ·
   분류 목록 · 그때 이름 미리 보기). 시험 `tests/test_improve_routes.py`(새 서버 + 가짜 S3) · 등급 그물 다섯째 갈래 `tests/test_grade_ui_react.py`.
-- `src/capa_simulation/api/improve_views.py` — 보기 `ROUTES`(개선 지도 FAB · 층, 카드 목록, 3D 핀, 개선 보고, 엑셀 둘). 3D 핀 · 보고 창구는 아직 화면이 부르지 않는다. 시험
-  `tests/test_improve_views.py`.
+- `src/capa_simulation/api/improve_views.py` — 보기 `ROUTES`(개선 지도 FAB · 층, 카드 목록, 3D 핀, 개선 보고 — 층 고르기 판 `floor_list` 는 개선 지도와 같은 셈, 엑셀 둘). 시험
+  `tests/test_improve_views.py` · `tests/test_improve_report_view.py`.
 - `config/improve_categories_seed.json` — 분류 처음 목록 씨앗(`{format, items:[{name, letter?}]}`). 분류 판이 하나도 없을 때 첫 분류 읽기에서 한 번 조건부로 첫 판이 되고,
   판이 있으면 읽지도 덮지도 않는다. 사외 저장소에 커밋되므로 사내 식별값(설비 · 공정 · 제품 이름)은 넣지 않는다.
 - `src/capa_simulation/components/space_layout_editor_assets/improve_pins.js` — 도면 섬의 개선 순수 셈(배율에 따른 핀 뭉치기 · 묶음을 누르면 갈 배율 · 받은 수로 진하기 단계 ·
@@ -373,19 +373,23 @@
   포함) · 섬 data 개선 칸 · 섬 사건 · 기간 따라감 판정(순수), `api.ts` 보기 묶기(층 · FAB → 장면), `texts.ts` 글.
 - `frontend/src/screens/improve_cards/` — 카드 목록. `index.tsx` 화면 몸, `table.ts` 표 짓기 · `filter.ts` 조건 값 · `categories.ts` 분류 목록 창 초안(순수), `thumbs.ts` 대표
   미리보기 받기, `CardsConditions.tsx` 사이드바 조건, `CategoriesWindow.tsx` 관리자 「분류 목록」 창, `notify.ts` 알림 길, `texts.ts` 글.
-- 화면이 아직 없는 순수 몫 — `screens/improve_report/paginate.ts`(보고 쪽 나눔 — 쪽 아래 1cm 는 `print_fit.js` A4 `stamp` 와 같은 값을 시험이 맞댐) · `space3d/pins.ts`(3D 핀
-  자리 · 높이 `dims.ts` `PIN_M` · 가림 · 고르기 · 걷기 조준 — 장면 자리는 `scene.ts` `scenePoint`).
+- `frontend/src/screens/improve_report/` — 개선 보고. `index.tsx` 화면 몸(작업 줄 · 미리 보기 · 인쇄 · 메일 글 · 엑셀), `ReportConditions.tsx` 사이드바 조건(기간 · 층 — 답
+  `floor_list` · 분류), `specs.ts` 쪽 재료 · `paginate.ts` 쪽 나눔(순수 — 쪽 아래 1cm 는 `print_fit.js` A4 `stamp` 와 같은 값을 시험이 맞댐), `sheet.ts` 종이 문서 짓개(쪽 CSS ·
+  DOM — 사용자 글은 글자로만) · `sketch.ts` 층 작은 그림 SVG, `frame.ts` 숨은 문서 틀(재기 · 인쇄 — `@page` 는 그 문서에만), `Preview.tsx` 줄인 미리 보기(그림자 뿌리),
+  `photos.ts` 대표 사진 책(없음 · 일시 가름), `notify.ts` 알림 길, `texts.ts` 글. 머리 띠 Print 이음은 `shell/printHook.ts`(`useScreenPrint` · `runScreenPrint`).
+- 3D 개선 핀 — `space3d/pins.ts`(3D 핀 자리 · 높이 `dims.ts` `PIN_M` · 가림 · 고르기 · 걷기 조준 — 장면 자리는 `scene.ts` `scenePoint`) · `space3d/PinWindow.tsx`(작은 창) ·
+  `improve/CardDialog.tsx`(「자세히」 카드 창).
 - 셸 · 공통 부품에 생긴 몫 — `shell/Sidebar.tsx`(새 화면 상자 — 「현황 요약」 줄 없이 선언 자리 뒤, 공통 줄이 0 인 화면의 화면 칸 조건 구역, 이름 줄 + 값 칸 한 줄 부품
   `PageConditionRow`) · `shell/AppShell.tsx`(`showConditions` 가 `has_page_conditions` 를 봄) · `api/types.ts`(`ReactGroup` · `react_groups` · `has_page_conditions`) ·
   `ui/stlike/DateRangeField.tsx`(덧칩 `chips` — 범위를 든 칩, 주지 않으면 그대로) · `ui/DataTable.tsx`(그림 칸 `cellPicture` — 주지 않으면 그대로) ·
   `screens/pending/index.tsx`(멈춤 그림 `UnfinishedStop` 내보냄) · `ui/clipboard.ts`(클립보드 쓰기 한 곳 — Alarm 기록 상자 · 멈춤 판 · Admin 이 옮겨 씀) ·
   `grid/core/keys.ts`(Esc 가 「카드 넣기」 를 풂). 시험 `shell/reactGroups.test.tsx` · `ui/stlike/dateChips.test.tsx` · `ui/tablePicture.test.tsx` · `ui/clipboard.test.ts`.
-- Guide — `guides/improve_map.md` · `guides/improve_cards.md`(선 기능의 절만).
+- Guide — `guides/improve_map.md` · `guides/improve_cards.md` · `guides/improve_report.md`(선 기능의 절만).
 
 계약:
 
-- **이름** — 상자 「생산 지원」(slug `production_support`), 화면 id `improve_map` 「개선 지도」 · `improve_cards` 「카드 목록」. 창구는 앞머리 `/api/v1` 아래 `/improve/…` ·
-  `/views/improve_map/…` · `/views/improve_cards` 이고 경로에 하이픈이 없다.
+- **이름** — 상자 「생산 지원」(slug `production_support`), 화면 id `improve_map` 「개선 지도」 · `improve_cards` 「카드 목록」 · `improve_report` 「개선 보고」. 창구는 앞머리
+  `/api/v1` 아래 `/improve/…` · `/views/improve_map/…` · `/views/improve_cards` · `/views/improve_report` 이고 경로에 하이픈이 없다.
 - **저장 자리** — 운영 버킷 `improve/` 아래 요약 `index.json` · 분류 판 `categories/r<6자리>.json` · 카드 판 `cards/<번호>/r<6자리>.json`(정본) · 영구 지움 표지
   `cards/<번호>/purged.json` · 사진 `photos/<번호>/p<6자리>.v.jpg`(화면용) · `.t.jpg`(미리보기) · 탐침 `_probe/<무작위>`(쓰고 곧바로 지움). 지울 키는 키 함수가 정수로만
   짓고 `cards/<번호>/` · `photos/<번호>/` 밖이면 거절한다. 세대 · 하루 한 번 세대 정리 · 되돌리기 · 사본은 이 접두를 나열 · 복사 · 지우지 않는다(정리 접두를 고치지 않음 —

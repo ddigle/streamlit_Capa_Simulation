@@ -222,5 +222,7 @@ export type ImproveReportView = {
   categories: ImproveCategory[]
   store: ImproveStore
   ver: number | null
+  /** 사이드바 「층」 고르기 판 — 개선 지도와 같은 층 목록(R15 · R16 의 floor_list). */
+  floor_list: ImproveFloorRef[]
   meta: Meta
 }

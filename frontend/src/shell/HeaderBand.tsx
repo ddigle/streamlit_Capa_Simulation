@@ -3,12 +3,14 @@
 // app_header.header_lines), 오른쪽은 툴바(지금 TOOLBAR_BUTTON_ORDER — 공정 칩 · 「정본 아님」 표지 · 변경 칩 · 공지 칩 · Guide · Alarm · Print · 테마에
 // 새 화면만 Guide 왼쪽 「VOC」 — 보드 MB-VOC 나. 지금 앱 선언(theme_toggle)은 그대로라 차례는 shell/headerToolbar.test 가 지킨다).
 // 진행 막대는 창구가 도는 동안 띠 위에 선다 — HOME 단계 막대(개편 progress-stop)가 선 동안의 HOME 값 받기는 그 막대 몫이라 빼고, 그 밖 읽기 몫으로 그대로.
+// Print 는 보이는 화면이 건 인쇄가 있으면 그것을 부르고(shell/printHook — 개선 보고), 없으면 브라우저 인쇄다.
 import { useIsFetching } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useApp, type Theme } from '../state/app.ts'
 import { SHELL_TEXT } from '../text/shell.ts'
 import { Icon } from '../ui/Icon.tsx'
 import type { HeaderLines } from './headerLines.ts'
+import { currentScreen, runScreenPrint } from './printHook.ts'
 
 /** 「정본 아님」 표지 아이콘 — 머티리얼 cloud_off(24 단위, 지금 알림 칸 CLOUD_OFF_PATH). */
 const CLOUD_OFF_PATH =
@@ -130,7 +132,7 @@ export function HeaderBand(props: {
           data-key="print_button"
           title={SHELL_TEXT.printTitle}
           aria-label={SHELL_TEXT.printLabel}
-          onClick={() => window.print()}
+          onClick={() => runScreenPrint(currentScreen()) || window.print()}
         >
           {SHELL_TEXT.print}
         </button>
