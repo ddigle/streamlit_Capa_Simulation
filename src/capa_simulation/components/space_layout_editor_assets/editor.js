@@ -9224,7 +9224,8 @@ export default function (component) {
     if (back) back.focus({ preventScroll: true })
   }
   // 묶음 하나 — 핀 하나면 핀(진행 중은 테만 · 완료는 찬 꼴, 분류 색 + 글자 — 분류 없음은 회색 · 글자 없음, 연 카드면 `is-open`), 둘
-  // 이상이면 숫자 원. 상태를 색만으로 나르지 않는다 — 빈 · 찬 꼴과 글자 · 수가 함께 간다(UI-ACC-03).
+  // 이상이면 숫자 원. 상태를 색만으로 나르지 않는다 — 빈 · 찬 꼴과 글자 · 수가 함께 간다(UI-ACC-03). 읽기 이름에는 분류 이름도 싣는다
+  // (`improvePinLabel` · `improveClusterLabel` — 분류 없으면 뺀다).
   function improveMark(group, upp) {
     const single = group.count === 1
     const node = el('g', {
@@ -9235,7 +9236,7 @@ export default function (component) {
     const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
     if (!single) {
       node.dataset.key = group.key
-      node.setAttribute('aria-label', improveClusterLabel(group, IMP.words))
+      node.setAttribute('aria-label', improveClusterLabel(group, IMP.words, IMP.pins, IMP.cats))
       node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring + 3 }), el('circle', { class: 'sle-imp-disc', r: IMPROVE_PIN_LOOK.cluster }))
       text.textContent = String(group.count)
       node.append(text)
@@ -9249,7 +9250,7 @@ export default function (component) {
     node.classList.toggle('is-none', !color)
     node.classList.toggle('is-open', IMP.open === pin.no)
     if (color) node.style.setProperty('--imp-c', color)
-    node.setAttribute('aria-label', improvePinLabel(pin, IMP.words))
+    node.setAttribute('aria-label', improvePinLabel(pin, IMP.words, IMP.cats))
     node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }))
     text.textContent = cat ? cat.letter : ''
     if (text.textContent) node.append(text)

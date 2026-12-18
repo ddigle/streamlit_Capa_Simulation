@@ -234,15 +234,27 @@ function improveColor(color, named) {
   return typeof found === 'string' ? found : ''
 }
 
-// 핀 읽기 이름 — 「<번호> <제목> · <상태>」(제목이 비면 번호 · 상태만).
-function improvePinLabel(pin, words) {
-  const head = [String(pin.no), pin.title].filter(Boolean).join(' ')
-  return `${head} · ${pin.state === 'done' ? words.done : words.doing}`
+// 분류 이름 — 분류 id → 받은 분류(cats)의 이름. 분류 없음(null) · 모르는 id · 이름이 빈 분류는 빈 글.
+function improveCatName(cat, cats) {
+  const found = Array.isArray(cats) ? cats.find((one) => one.id === cat) : null
+  return found && cat !== null && typeof found.name === 'string' ? found.name : ''
 }
 
-// 숫자 원 읽기 이름 — 「<묶음 낱말> <수>」.
-function improveClusterLabel(group, words) {
-  return [words.cluster, String(group.count)].filter(Boolean).join(' ')
+// 핀 읽기 이름 — 「<번호> <제목> · <상태> · <분류 이름>」(제목이 비면 번호 · 상태, 분류가 없거나 모르는 분류면 분류 칸을 뺀다).
+function improvePinLabel(pin, words, cats = []) {
+  const head = [String(pin.no), pin.title].filter(Boolean).join(' ')
+  const name = improveCatName(pin.cat, cats)
+  return `${head} · ${pin.state === 'done' ? words.done : words.doing}${name ? ` · ${name}` : ''}`
+}
+
+// 숫자 원 읽기 이름 — 「<묶음 낱말> <수>」 뒤에 묶인 핀(group.nos)의 분류 이름을 받은 분류 차례로 거듭 없이 잇는다(분류가 섞인 묶음은
+// 이름이 여럿, 분류 없음 · 모르는 분류 핀은 이름을 보태지 않는다).
+function improveClusterLabel(group, words, pins = [], cats = []) {
+  const head = [words.cluster, String(group.count)].filter(Boolean).join(' ')
+  const nos = Array.isArray(group.nos) ? group.nos : []
+  const held = new Set((Array.isArray(pins) ? pins : []).filter((pin) => nos.includes(pin.no)).map((pin) => pin.cat))
+  const names = (Array.isArray(cats) ? cats : []).filter((cat) => held.has(cat.id)).map((cat) => improveCatName(cat.id, cats))
+  return [head, ...names.filter(Boolean)].join(' · ')
 }
 
 // 범례 끝에 붙일 개선 묶음 줄 — 머리(legend) · 빈 핀(doing) · 찬 핀(done) · 숫자 원(cluster) · 분류마다 { kind: 'cat', letter, text,

@@ -1,7 +1,9 @@
 // Purpose: 개선 카드 창 한 부품 — 보기(머리 · 자리 · 쓴 사람 · 전 · 후 사진 · 날짜 · 글) · 쓰기(넣기 · 고치기 칸과 칸 곁 거부 글) · 단추(서버 card.can 만 — 등급 밖은 숨김) · 사진 두 벌 준비와 올리기 · 영구 지우기 확인. 그릇(옆 판 · 팝업)은 부르는 쪽이 준다.
 // 쓰기 답의 알림(notices)은 그대로 알림창에 싣고, 알림이 없는 4xx 는 서버 글로 경고 · 실패 한 줄을 낸다. 판이 달라 409 면 카드를 다시 읽는다(쓰던 칸은 둔다).
 // 고치는 동안 카드가 바뀌면(사진 쓰기 답 · 409 다시 읽기) 손대지 않은 칸은 새 카드 값으로 옮기고, 저장은 손댄 칸만 싣는다.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+// 분류 목록(숨기지 않은 분류)이 있으면 분류 칸에 「분류 없음」 이 없고 고른 값 없이 시작한다 — 고르지 않고 저장하면 보내지 않고 칸 곁 거부 글만 선다.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { AlertNote } from '../api/types.ts'
 import { lostAnswer, newIdempotencyKey, ResendKey, type WriteAnswer } from '../api/write.ts'
 import { alertsStore } from '../state/alerts.ts'
@@ -29,6 +31,7 @@ import {
   CARD_TEXT,
   catLabel,
   catOptions,
+  catRequired,
   changedFields,
   checkDates,
   clashNote,
@@ -38,6 +41,7 @@ import {
   formOf,
   freshNote,
   partialNote,
+  placeLine,
   rebaseForm,
   REFUSED_TEXTS,
   sameForm,
@@ -87,6 +91,9 @@ export type CardWindowProps = {
   onOpenMap?: (link: MapLink) => void
   /** 사진 굽기 길(시험 · 다른 실행 환경 — 기본은 브라우저 캔버스). */
   prep?: PrepDeps
+  /** 머리 줄(제목 · 자리 · 닫기)을 세울 바깥 자리 — 옆 판 머리(접기 단추 앞 — UI-LAY-09). 주면 그리로(null 이면 자리가 설 때까지
+   *  그리지 않음), 주지 않으면 창 안 맨 위다. */
+  headSlot?: HTMLElement | null | undefined
 }
 
 type Busy = 'save' | 'photo' | 'hide' | 'restore' | 'purge' | 'remove' | 'restorePhoto' | null
@@ -297,6 +304,7 @@ export function CardWindow(props: CardWindowProps) {
     return null
   }
   const writeWhy = can.write ? null : (can.why ?? MARK_TEXT)
+  const mustCat = catRequired(categories)
   const photoWhy = (side: ImproveSide): string | null => {
     if (!limits || !notices) return can.why ?? CARD_TEXT.photoLocked
     if (isNew && writeWhy) return writeWhy
@@ -365,8 +373,16 @@ export function CardWindow(props: CardWindowProps) {
     if (latestCard) saved({ no: latestCard.no, card: latestCard, ver })
   }
 
+  /** 분류를 골라야 하는데 비었으면 보내지 않고 칸 곁 거부 글만 세운다(서버 cat_unknown 과 같은 글 — 오류 알림 없음). */
+  const catMissing = (cat: number | null | undefined): boolean => {
+    if (!mustCat || cat !== null) return false
+    setBeside({ kind: 'error', text: REFUSED_TEXTS.cat_unknown, field: 'cat', index: null })
+    return true
+  }
+
   const saveNew = async () => {
     if (!draft) return
+    if (catMissing(form.cat)) return
     const body = { floor: draft.floor, x: draft.x, y: draft.y, asof: draft.asof, title: form.title.trim(), text: form.text, cat: form.cat, before: form.before ?? '' }
     const holder = keyOf('create')
     const key = holder.take(JSON.stringify(body))
@@ -436,6 +452,7 @@ export function CardWindow(props: CardWindowProps) {
       setEditing(false)
       return
     }
+    if ('cat' in body && catMissing(body.cat)) return
     const holder = keyOf('edit')
     const key = holder.take(JSON.stringify([card.no, body]))
     setBusy('save')
@@ -531,6 +548,16 @@ export function CardWindow(props: CardWindowProps) {
   const close = (
     <Button label={CARD_TEXT.close} icon="close" iconOnly kind="tertiary" size="sm" name="improve_card_close" onClick={requestClose} />
   )
+  const headRow = (children: ReactNode) => {
+    const row = (
+      <div className="imp-card-head" data-testid="improve-card-head">
+        {children}
+        {close}
+      </div>
+    )
+    if (props.headSlot === undefined) return row
+    return props.headSlot ? createPortal(row, props.headSlot) : null
+  }
   const confirms = (
     <>
       <ConfirmDialog
@@ -568,10 +595,7 @@ export function CardWindow(props: CardWindowProps) {
   if (!isNew && !card) {
     return (
       <section className="imp-card" data-testid="improve-card-window" aria-label={CARD_TEXT.window}>
-        <div className="imp-card-head">
-          <span className="imp-card-grow" />
-          {close}
-        </div>
+        {headRow(<span className="imp-card-grow" />)}
         {failed ? <DataErrorMark code="FL-04" text={MARK_TEXT} next={null} /> : <LoadingLine label={CARD_TEXT.window} />}
       </section>
     )
@@ -636,12 +660,11 @@ export function CardWindow(props: CardWindowProps) {
     const bounds = dayBounds(today)
     return (
       <section className="imp-card" data-testid="improve-card-window" data-mode={isNew ? 'new' : 'edit'} aria-label={CARD_TEXT.window}>
-        <div className="imp-card-head">
+        {headRow(
           <span className="imp-card-grow imp-card-place" data-testid="improve-card-place">
-            {draft ? `${floorWord(draft.floor)}${place ? ` · ${place.text}` : ''}` : card ? `${card.floor_label} · ${card.place}` : ''}
-          </span>
-          {close}
-        </div>
+            {draft ? placeLine(floorWord(draft.floor), place?.text) : card ? placeLine(card.floor_label, card.place) : ''}
+          </span>,
+        )}
         <div className="imp-card-form st-widgets">
           <TextInput
             label={CARD_TEXT.title}
@@ -662,8 +685,8 @@ export function CardWindow(props: CardWindowProps) {
           <Refuse text={besideText('text')} field="text" />
           <SelectBox
             label={CARD_TEXT.cat}
-            options={[CARD_TEXT.noCat, ...options.map(catLabel)]}
-            value={selected ? catLabel(selected) : CARD_TEXT.noCat}
+            options={mustCat ? options.map(catLabel) : [CARD_TEXT.noCat, ...options.map(catLabel)]}
+            value={selected ? catLabel(selected) : mustCat ? '' : CARD_TEXT.noCat}
             dataKey="improve_card_cat"
             onChange={(value) => setForm({ ...form, cat: options.find((item) => catLabel(item) === value)?.id ?? null })}
           />
@@ -744,17 +767,14 @@ export function CardWindow(props: CardWindowProps) {
   const cardCan = card.can
   return (
     <section className="imp-card" data-testid="improve-card-window" data-mode="view" data-no={card.no} aria-label={CARD_TEXT.window}>
-      <div className="imp-card-head">
-        <h2 className="imp-card-grow imp-card-title">{card.title}</h2>
-        {close}
-      </div>
+      {headRow(<h2 className="imp-card-grow imp-card-title">{card.title}</h2>)}
       <div className="imp-card-marks">
         <StateMark card={card} />
         <CatMark cat={card.cat} categories={categories} />
       </div>
       <dl className="imp-card-facts">
         <dt>{CARD_TEXT.place}</dt>
-        <dd className="imp-card-value">{`${card.floor_label} · ${card.place}`}</dd>
+        <dd className="imp-card-value">{placeLine(card.floor_label, card.place)}</dd>
         <dt>{CARD_TEXT.author}</dt>
         <dd className="imp-card-value">{card.author}</dd>
         <dt>{CARD_TEXT.before}</dt>

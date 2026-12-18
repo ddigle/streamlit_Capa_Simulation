@@ -633,7 +633,7 @@ def _ts_texts(source: str, name: str) -> dict[str, str]:
 
 
 def test_card_window_refusal_texts_are_the_server_texts() -> None:
-    """카드 창이 미리 막는 날짜 · 사진 수 · 도면 밖 거부 글은 서버 글과 같다."""
+    """카드 창이 미리 막는 날짜 · 사진 수 · 도면 밖 · 고르지 않은 분류 거부 글은 서버 글과 같다."""
     source = (Path(__file__).resolve().parents[1] / "frontend/src/improve/cardText.ts").read_text(
         encoding="utf-8"
     )
@@ -652,4 +652,4 @@ def test_card_window_refusal_texts_are_the_server_texts() -> None:
     assert _ts_texts(source, "DATE_TEXTS") == server
     shown = _ts_texts(source, "REFUSED_TEXTS")
     assert shown == {code: improve_gate.REFUSED_TEXTS[code] for code in shown}
-    assert set(shown) == {"photos_full", "off_plan"}
+    assert set(shown) == {"photos_full", "off_plan", "cat_unknown"}

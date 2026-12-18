@@ -980,9 +980,10 @@
 /* ---- 개선 지도 섬(React 개선 지도가 data `improve` 를 얹은 보기만 — 지금 앱 · Space 현황은 `is-imp` 가 서지 않는다) ----
    핀 · 숫자 원은 화면 px 크기로 `.sle-imp` 겹(견주기 위 · 덧그림 아래)에 서고, 분류 색은 핀마다 `--imp-c` 로 받는다(팔레트 밖 값 —
    분류 색은 data 로 온다). 진행 중은 테만(속은 캔버스 바탕) · 완료는 찬 꼴이고 분류 글자가 함께 선다 — 분류 없음은 회색 · 글자 없음.
-   숫자 원은 도면 글자색 원 + 수다. 연 카드 핀과 키보드 초점은 강조색 테(`.sle-imp-ring`)다. 「설비 찾기」 칸은 개선 지도에 두지
-   않는다(지도에 두는 칸은 확대 · 맞춤 · 화면 고정 · 범례). 넣는 동안은 도면 어디서나 십자 커서다. */
+   숫자 원은 도면 글자색 원 + 수다. 연 카드 핀과 키보드 초점은 강조색 테(`.sle-imp-ring`)다. 「설비 찾기」 칸과 「레이아웃 인쇄」
+   단추(잠긴 채로도)는 개선 지도에 두지 않는다(지도에 두는 칸은 확대 · 맞춤 · 화면 고정 · 범례). 넣는 동안은 도면 어디서나 십자 커서다. */
 .sle.is-imp .sle-find, .sle.is-imp .sle-find-list { display: none !important; }
+.sle.is-imp .sle-tiphost:has(> .sle-print-toggle) { display: none !important; }
 .sle.is-imp:not(.is-fab) .sle-item { cursor: default; }
 .sle.is-imp-placing .sle-canvas:not(.is-panning), .sle.is-imp-placing .sle-canvas:not(.is-panning) * { cursor: crosshair; }
 .sle-imp-pin, .sle-imp-cluster { pointer-events: auto; cursor: pointer; outline: none; }

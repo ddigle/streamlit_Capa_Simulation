@@ -161,6 +161,12 @@ describe('공용 옆 판 그릇', () => {
     node.remove()
   })
 
+  it('머리가 비어 접기 단추가 첫 아이여도 늘지 않고 줄 오른쪽 끝에 제 크기로 선다', () => {
+    expect(rule('.capa-side-top > .capa-side-fold')).toEqual({ flex: '0 0 auto', 'margin-left': 'auto' })
+    expect(WIDE.indexOf('.capa-side-top > .capa-side-fold')).toBeGreaterThan(WIDE.indexOf('.capa-side-top > :first-child'))
+    expect(rule('.capa-side-fold').width).toBe('var(--capa-control-h-sm)')
+  })
+
   it('오른쪽 칸 본문은 창 높이 상한 안에서만 굴린다', () => {
     const body = rule('.capa-side-body')
     expect(body.overflow).toBe('auto')

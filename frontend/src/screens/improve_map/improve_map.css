@@ -22,3 +22,14 @@
 .imp-map-rail-slot:empty {
   display: none;
 }
+/* 옆 판 머리 칸 — 카드 창 머리 줄 · 빈 옆 판 값 한 줄을 받는다(접기 단추가 그 줄 오른쪽 끝). */
+.imp-map-side-head {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.imp-map-side-head > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}

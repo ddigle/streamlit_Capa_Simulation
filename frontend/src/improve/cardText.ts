@@ -59,6 +59,7 @@ export const DATE_TEXTS = {
 export const REFUSED_TEXTS = {
   photos_full: '그쪽 사진은 3장까지입니다',
   off_plan: '도면 안을 눌러 넣으세요',
+  cat_unknown: '분류를 고르세요',
 } as const
 
 export type DateProblem = { field: 'before' | 'after'; code: keyof typeof DATE_TEXTS; text: string }
@@ -166,6 +167,16 @@ export function fallbackNote(status: number, code: string | null, message: strin
   const text = message ?? code ?? String(status)
   const warn = status === 401 || status === 403 || status === 404 || code === 'gone' || code === 'too_new'
   return { code: warn ? 'FL-03' : 'FL-04', kind: 'event', level: warn ? 'check' : 'error', short: text, full: text }
+}
+
+/** 분류를 꼭 골라야 하는가 — 숨기지 않은 분류가 하나라도 있으면(서버 `_check_cat` 의 live 와 같은 판정). 비면 「분류 없음」(null)이다. */
+export function catRequired(categories: readonly ImproveCategory[]): boolean {
+  return categories.some((item) => !item.retired)
+}
+
+/** 자리 줄 — 층 이름 · 그때 이름 가운데 빈 것은 빼고 「 · 」 로 잇는다(그때 이름이 비면 층 이름만). */
+export function placeLine(floor: string, place: string | null | undefined): string {
+  return [floor, place ?? ''].filter((part) => part.trim()).join(' · ')
 }
 
 /** 분류 고르기 선택지 — 숨긴 분류는 지금 카드가 쥔 것만 남긴다. */

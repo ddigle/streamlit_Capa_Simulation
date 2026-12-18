@@ -72,6 +72,11 @@
   flex: 1 1 auto;
   min-width: 0;
 }
+/* 접기 단추는 머리가 비어 첫 아이가 되어도 늘지 않고 줄 오른쪽 끝에 제 크기로 선다(K8 — 머리 + 접기 단추). */
+.capa-side-top > .capa-side-fold {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
 .capa-side-fold {
   display: inline-flex;
   flex: 0 0 auto;
