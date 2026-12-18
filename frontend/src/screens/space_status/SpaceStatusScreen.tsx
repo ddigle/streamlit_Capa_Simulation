@@ -83,7 +83,7 @@ import { floorDays } from '../../space3d/day.ts'
 import type { Space3DImprove } from '../../space3d/Space3DView.tsx'
 import type { DayRange } from '../../ui/stlike/dateRange.ts'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
-import { pinsQuery, pinsRangeAfter, pinsShown, usePins } from './improvePins.ts'
+import { islandAssumed, LOCKED_TEXT, pinsQuery, pinsRangeAfter, pinsShown, usePins } from './improvePins.ts'
 import { followPair, noteEquipmentEdits } from '../../api/equipmentScenario.ts'
 import { fetchEquipmentActivation } from '../../api/scenarioMgmt.ts'
 import { ApiError } from '../../api/client.ts'
@@ -1188,12 +1188,15 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const pinsDay = pins.echo?.asof ?? drawnDay ?? view.data?.meta.today ?? localDay()
   const pinsBounds = dayBounds(pinsDay)
   const pinsRange = pins.echo ? { start: pins.echo.from, end: pins.echo.to } : (improveRange ?? followRange(pinsDay))
+  // 가정 배치 잠김은 켜기 전에도 선다 — 핀은 켰을 때만 묻으므로 층 보기 data 의 가정 표지로 미리 잠근다(켠 뒤는 핀 답의 까닭).
+  const assumed = islandAssumed(islandData)
+  const improveLocked = pins.locked ?? (assumed ? LOCKED_TEXT : null)
   const improve3d = useMemo<Space3DImprove | undefined>(() => {
     if (!improveShown) return undefined
     const follow = SPACE3D_TEXT.improveFollow
     return {
       on: improveOn,
-      locked: pins.locked,
+      locked: improveLocked,
       pins: pins.pins,
       categories: pins.categories,
       rangeField: (
@@ -1220,7 +1223,7 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
       onDetail: (pin) =>
         pinsFloor && setCardOpen({ no: pin.no, title: pin.title, floor: pinsFloor, range: pins.echo ? { start: pins.echo.from, end: pins.echo.to } : improveRange }),
     }
-  }, [improveShown, improveOn, pins, pinsDay, pinsBounds.min, pinsBounds.max, pinsRange.start, pinsRange.end, pinsFloor, improveRange, setImproveOn, setImproveRange])
+  }, [improveShown, improveOn, improveLocked, pins, pinsDay, pinsBounds.min, pinsBounds.max, pinsRange.start, pinsRange.end, pinsFloor, improveRange, setImproveOn, setImproveRange])
   // 칸이 한 번 섰다 내려가면 데려갈 곳을 걷는다 — 막힌 색 기준의 답 등으로 칸이 다시 설 때 그 층에서 마지막에 선 자리로 선다(다시 데려가지 않는다).
   // 통로로 옮기는 중이면 새 층의 것이라 남긴다. 조각을 받는 동안에는 아직 서지 않은 것이라 걷지 않는다(`Stood3d`).
   const down3d = useCallback((floor: string) => setArrival3d((held) => (held?.floor === floor ? null : held)), [])

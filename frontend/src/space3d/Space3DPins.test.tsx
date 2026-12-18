@@ -200,7 +200,7 @@ describe('3D 개선 카드 — 단추 · 켬 · 가정 잠김', () => {
     expect(box().dataset['pins']).toBe('2')
   })
 
-  it('가정 배치면 핀을 내리고 단추가 까닭 풍선과 함께 잠기며(초점은 받음), 큰 지도에도 핀이 없다', async () => {
+  it('가정 배치면 핀을 내리고, 끈 단추는 까닭 풍선과 함께 잠기며(초점은 받음 · 누름 무시) 큰 지도에도 핀이 없다 — 켠 채 잠기면 끄기만 받는다', async () => {
     const why = '가정 배치에서는 개선 카드를 보이지 않습니다'
     const { view, box, again, seen } = mount({})
     await waitFor(() => expect(box().dataset['pins']).toBe('2'))
@@ -210,10 +210,17 @@ describe('3D 개선 카드 — 단추 · 켬 · 가정 잠김', () => {
     expect(box().hasAttribute('data-pins')).toBe(false)
     expect(view.queryByTestId('demo-range')).toBeNull()
     const toggle = view.getByTestId('capa-space3d-improve-toggle')
-    expect([toggle.getAttribute('aria-disabled'), toggle.hasAttribute('disabled')]).toEqual(['true', false])
-    expect(document.getElementById(toggle.getAttribute('aria-describedby') ?? '')?.textContent).toBe(why)
+    // 켠 채 잠김 — 눌린 채 박히지 않게 끄기는 받는다.
+    expect([toggle.getAttribute('aria-pressed'), toggle.hasAttribute('aria-disabled')]).toEqual(['true', false])
     fireEvent.click(toggle)
-    expect(seen.toggles).toEqual([])
+    expect(seen.toggles).toEqual([false])
+    again({ on: false, locked: why, pins: [] })
+    await waitFor(() => expect(view.getByTestId('capa-space3d-improve-toggle').getAttribute('aria-disabled')).toBe('true'))
+    const off = view.getByTestId('capa-space3d-improve-toggle')
+    expect([off.getAttribute('aria-pressed'), off.hasAttribute('disabled')]).toEqual(['false', false])
+    expect(document.getElementById(off.getAttribute('aria-describedby') ?? '')?.textContent).toBe(why)
+    fireEvent.click(off)
+    expect(seen.toggles).toEqual([false])
     fireEvent.click(view.getByTestId('capa-space3d-map-toggle'))
     expect(view.getByLabelText(SPACE3D_TEXT.map, { selector: 'canvas' }).hasAttribute('data-pins')).toBe(false)
   })

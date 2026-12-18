@@ -9,7 +9,7 @@ import type { Space3DViewProps } from '../../space3d/Space3DView.tsx'
 import { alertsStore } from '../../state/alerts.ts'
 import { appStore } from '../../state/app.ts'
 import { screenValues, writeScreenValue } from '../../state/screenValues.ts'
-import { pinsKey, pinsQuery, pinsRangeAfter, pinsShown } from './improvePins.ts'
+import { islandAssumed, LOCKED_TEXT, pinsKey, pinsQuery, pinsRangeAfter, pinsShown } from './improvePins.ts'
 import { SpaceStatusScreen } from './SpaceStatusScreen.tsx'
 
 const hold = vi.hoisted(() => ({ props: null as Space3DViewProps | null }))
@@ -44,6 +44,7 @@ function drawing(floor: string, days: boolean) {
         floor: label,
         asOf: '2026-12-02',
         ...(days ? { today: '2026-12-02', asOfMin: '2025-12-02', asOfMax: '2027-12-02' } : {}),
+        print: { assumption: appStore.getState().equipment?.scenario === 'DEMO-가정' },
       },
       events: ['apply', 'navigate'],
     },
@@ -226,6 +227,17 @@ describe('Space 현황 3D 개선 카드', () => {
     await waitFor(() => expect(improve()?.locked).toBe(LOCKED_WHY))
     expect(improve()?.pins).toEqual([])
     expect(pinAsks()).toHaveLength(3)
+  })
+
+  it('가정 배치로 연 층은 켜기 전에도 잠긴다(층 보기 가정 표지 — 핀은 묻지 않음), 까닭은 서버 잠김 글과 같다', async () => {
+    appStore.setState({ equipment: { scenario: 'DEMO-가정', revision: 'R2' } })
+    setup()
+    await waitFor(() => expect(improve()?.locked).toBe(LOCKED_WHY))
+    expect(LOCKED_TEXT).toBe(LOCKED_WHY)
+    expect(improve()?.on).toBe(false)
+    expect(pinAsks()).toEqual([])
+    expect(islandAssumed({ print: { assumption: true } })).toBe(true)
+    expect([islandAssumed({ print: { assumption: false } }), islandAssumed({}), islandAssumed(null)]).toEqual([false, false, false])
   })
 
   it('기준일 칸이 서지 않는 층은 범위 칸이 없어 멈춘 범위가 있어도 기본 범위로 묻는다', async () => {

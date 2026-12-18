@@ -178,7 +178,7 @@ export type Space3DViewProps = {
 /** 3D 개선 카드 — 화면이 쥔 켬 · 가정 잠김 · 받은 핀 · 범위 칸과 그 손잡이. */
 export type Space3DImprove = {
   on: boolean
-  /** 가정 배치 잠김 까닭(핀 답 locked.why) — 있으면 핀을 숨기고 단추를 까닭 풍선과 함께 잠근다. */
+  /** 가정 배치 잠김 까닭(핀 답 locked.why · 켜기 전은 층 보기 가정 표지) — 있으면 핀을 숨기고 단추를 까닭 풍선과 함께 잠근다. 켠 채 잠기면 끄기만 받는다. */
   locked: string | null
   /** 받은 핀(칸 자리 — 편집기 칸 · 원점 왼쪽 아래). 켜지 않았거나 잠겼으면 그리지 않는다. */
   pins: readonly ImprovePin[]
@@ -1647,7 +1647,7 @@ export default function Space3DView(props: Space3DViewProps) {
             testId="capa-space3d-improve-toggle"
             name="space3d_improve"
             pressed={improve.on}
-            disabled={improve.locked !== null}
+            disabled={improve.locked !== null && !improve.on}
             why={improve.locked}
             onClick={() => {
               improve.onToggle(!improve.on)
