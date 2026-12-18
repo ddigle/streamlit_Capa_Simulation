@@ -117,7 +117,7 @@ def test_the_sample_island_data_reads_back_as_it_was_with_the_default_settings()
     read = _pure({"data": [SAMPLE["improve"]]})["data"][0]
     assert read == {
         **SAMPLE["improve"],
-        "settings": {**DEFAULTS, "shadeSteps": 5, "edgeInsetPx": 10},
+        "settings": {**DEFAULTS, "shadeSteps": 5, "edgeInsetPx": 10, "edgeGapPx": 24},
     }
 
 
