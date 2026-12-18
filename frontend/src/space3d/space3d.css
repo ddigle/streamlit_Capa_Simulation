@@ -351,6 +351,132 @@
   outline-offset: 2px;
 }
 
+/* 개선 카드 작은 창 — 데이터 창 자리를 나눠 쓰고(transform 으로 옮김) 큰 지도 위에도 선다(머리 조각 아래 층). 그림자 대신 테두리(UI-ACC-03). */
+.capa-space3d-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 260px;
+  max-width: calc(100% - 16px);
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--capa-border-strong);
+  border-radius: 8px;
+  background: var(--capa-surface);
+  color: var(--capa-text);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  cursor: default;
+  will-change: transform;
+}
+
+.capa-space3d-pin-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.capa-space3d-pin-title {
+  overflow-wrap: anywhere;
+}
+
+.capa-space3d-pin-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.capa-space3d-pin-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.capa-space3d-pin-facts > div {
+  display: contents;
+}
+
+.capa-space3d-pin-facts dt {
+  color: var(--capa-text-muted);
+  white-space: nowrap;
+}
+
+.capa-space3d-pin-facts dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.capa-space3d-pin-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.capa-space3d-pin-photo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.capa-space3d-pin-photo img,
+.capa-space3d-pin-photo-wait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--capa-border);
+  border-radius: 4px;
+  background: var(--capa-surface-subtle);
+  object-fit: cover;
+}
+
+.capa-space3d-pin-photo figcaption {
+  color: var(--capa-text-muted);
+  font-size: 0.75rem;
+}
+
+.capa-space3d-pin-photo[data-side='after']:first-child {
+  grid-column: 2;
+}
+
+/* 발치 「카드 기간」 칸 — 기준일 칸 오른쪽(줄이 좁으면 다음 줄), 기준일 칸과 같은 꼴(이름 줄은 화면 읽기 이름으로만). */
+.capa-space3d-pin-range {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.capa-space3d-pin-range .capa-date-root {
+  display: inline-flex;
+  width: auto;
+}
+
+.capa-space3d-pin-range .capa-date-labelrow {
+  display: none;
+}
+
+.capa-space3d-pin-range .capa-date-field {
+  width: auto;
+  min-height: var(--st-min-element-height);
+}
+
+/* 까닭과 함께 잠긴 머리 줄 단추(「개선 카드」 — 가정 배치) — 초점 · 풍선은 받고 누름 꼴은 걷는다. */
+.capa-space3d-mapbtn[aria-disabled='true'] {
+  color: var(--capa-text-muted);
+  cursor: not-allowed;
+}
+
+.capa-space3d-mapbtn[aria-disabled='true']:hover {
+  color: var(--capa-text-muted);
+}
+
 /* 층을 옮길 때 · 처음 그리기 전 어둡게 덮는다(두 테마 모두 어두운 색). */
 .capa-space3d-fade {
   position: absolute;

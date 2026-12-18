@@ -1,4 +1,4 @@
-// Purpose: 공용 단추 부품(K5) — 종류 · 크기 표지, 까닭 있는 잠김은 aria-disabled(초점 · 풍선), 까닭 없는 잠김 · 일하는 중은 disabled, 고리 단추 · 그림만 · 글을 줄인 단추의 이름, 풍선(까닭이 먼저) · 여는 단추 · 켜고 끄는 단추 · 값 표지, 높이 세 단을 본다.
+// Purpose: 공용 단추 부품(K5) — 종류 · 크기 표지, 까닭 있는 잠김은 aria-disabled(초점 · 풍선), 까닭 없는 잠김 · 일하는 중은 disabled, 고리 단추 · 그림만 · 글을 줄인 단추의 이름, 풍선(까닭이 먼저) · 여는 단추 · 켜고 끄는 단추 · 값 표지, 높이 세 단, 3D 둘레 겉(map3d)의 까닭 있는 잠김을 본다.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './Button.tsx'
@@ -79,5 +79,25 @@ describe('공용 단추', () => {
     expect(['--t-control-h-sm', '--t-control-h', '--t-control-h-lg'].map((name) => kit.density.work[name])).toEqual(['24px', '32px', '40px'])
     render(<Button label="적용" size="lg" />)
     expect(screen.getByRole('button').dataset.size).toBe('lg')
+  })
+
+  it('3D 둘레 겉(map3d)은 까닭과 함께 잠긴 동안만 aria-disabled 로 초점을 받고 곁 풍선을 연다 — 켜짐 · 까닭 없는 잠김은 그 겉 그대로', () => {
+    const onClick = vi.fn<() => void>()
+    const { rerender } = render(<Button look="map3d" label="개선 카드" icon="push_pin" pressed={false} onClick={onClick} />)
+    const button = screen.getByRole('button', { name: /개선 카드/ })
+    expect([button.className, button.hasAttribute('aria-disabled'), button.hasAttribute('disabled'), button.getAttribute('aria-describedby'), document.querySelector('[role=tooltip]')]).toEqual([
+      'capa-space3d-mapbtn',
+      false,
+      false,
+      null,
+      null,
+    ])
+    rerender(<Button look="map3d" label="개선 카드" icon="push_pin" pressed={false} disabled why="가정 배치에서는 개선 카드를 보이지 않습니다" onClick={onClick} />)
+    expect([button.getAttribute('aria-disabled'), button.hasAttribute('disabled'), button.hasAttribute('title')]).toEqual(['true', false, false])
+    expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe('가정 배치에서는 개선 카드를 보이지 않습니다')
+    fireEvent.click(button)
+    expect(onClick).not.toHaveBeenCalled()
+    rerender(<Button look="map3d" label="개선 카드" icon="push_pin" pressed={false} disabled onClick={onClick} />)
+    expect([button.hasAttribute('aria-disabled'), button.hasAttribute('disabled'), document.querySelector('[role=tooltip]')]).toEqual([false, true, null])
   })
 })

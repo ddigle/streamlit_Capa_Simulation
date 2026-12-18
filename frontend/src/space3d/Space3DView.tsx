@@ -23,12 +23,16 @@
 // 화면 읽기 — 칸 안에 늘 서 있는 읽기 구역 한 곳(say)에, 걷기는 바라본 설비가 바뀌고 멈춘 뒤 한 번 · 둘러보기는 고르면 곧바로 이름 · 범례 ·
 // 단계 · 테 이름 · 거리(걷기만)를, 순회를 옮기면 차례와 그 설비를(멈춘 뒤 거듭 읽지 않음), 새 답으로 기준일이 바뀌면 그 날을, 찾은 설비가 없게 되면 그
 // 글을 쓴다.
-// 시험 · 탐침 갈고리: 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-orbit · data-glide · data-drag · data-ready · data-portals · data-rings ·
+// 개선 카드(improve 를 줄 때만 — 끄개 off · 숨긴 화면이면 화면이 주지 않음) — 머리 줄 「지도」 뒤 「개선 카드」 단추로 켜고 끄며(켬 · 범위는 화면 값), 가정 배치면 핀을 숨기고 단추가
+// 까닭 풍선과 함께 잠긴다. 켜면 그리는 쪽에 핀을 얹고(setPins — 세계를 다시 짓지 않음), 발치 기준일 칸 오른쪽에 범위 칸(화면이 지음)이 선다. 작은 창(PinWindow)은 데이터 창 자리를
+// 나눠 쓴다(핀이 잡히면 데이터 창을 접음) — 걷기는 조준 점 둘레의 가리지 않은 핀(aimPin · 가림은 motion.firstBlock), 둘러보기는 누른 핀(설비 고르기보다 먼저), 큰 지도는
+// 누른 핀(지도를 연 채)이다. Esc 는 큰 지도 → 누른 작은 창 → 둘러보기 데이터 창 차례이고, 걷기 조준 창은 Esc 차례 밖(조준을 떼거나 닫기)이다. 작은 지도에는 핀을 싣지 않는다.
+// 시험 · 탐침 갈고리: 바깥 칸 data-pins(켜서 얹은 핀 수) · data-pin-lock(가정 잠김) · 작은 창 data-pin(카드 번호), 바깥 칸 data-floor · data-mode · data-gaze · data-pose · data-orbit · data-glide · data-drag · data-ready · data-portals · data-rings ·
 // data-units · data-paints(면 색의 뜻마다 설비 수 · 흐린 수) · data-unit-marks(덧표시마다 설비 수) · data-signs(표지 글이 선 설비 수) · data-live(설비 상태 · 효율 차이의 종류) ·
 // data-info · data-map · data-asof(보이는 날) · data-asof-wait(고른 날의 답을 기다림) · data-tour(「2/5」) · data-tour-id(지금 차례 설비), 읽기 구역
-// capa-space3d-said, 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · tour — ids 빈 배열이면 끝냄 · look · fit · pan), 찾기 칸 · 목록
+// capa-space3d-said, 그 칸에 보내는 `capa-space3d-command` 사건(pose · walk · mode · pick · pin — 핀 번호로 작은 창 · tour — ids 빈 배열이면 끝냄 · look · fit · pan), 찾기 칸 · 목록
 // data-testid(capa-space3d-find · capa-space3d-find-list), 큰 지도 도면 data-active(짚은 설비) · data-marks(테두리 친 후보 수) · data-tour(「1:id,2:id」) ·
-// data-tour-at(지금 차례) · data-tour-dots(찍은 번호).
+// data-tour-at(지금 차례) · data-tour-dots(찍은 번호) · data-pins(얹은 핀 번호).
 import {
   useCallback,
   useEffect,
@@ -40,6 +44,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
+import { STATE_WORDS } from '../improve/cardText.ts'
+import type { ImproveCategory, ImprovePin } from '../improve/types.ts'
 import type { EditorData } from '../space/bridge.ts'
 import { readLegend, readLiveHead } from '../space/live.ts'
 import { Button } from '../ui/kit/Button.tsx'
@@ -48,12 +54,14 @@ import { Help } from '../ui/Tip.tsx'
 import { DataPanel, distanceText, panelClear, PANEL_EDGE_PX, panelPlace, unitWords, type PanelReserve, type PanelSide } from './DataPanel.tsx'
 import { DayStep } from './DayStep.tsx'
 import { floorDays, nextDay } from './day.ts'
-import { FADE_MS, ORBIT_GLIDE_MS } from './dims.ts'
+import { EYE_M, FADE_MS, ORBIT_GLIDE_MS, PIN_HEAD_PX } from './dims.ts'
 import { frontOfUnit, mapPickPose, nearestFree, type MapHit } from './mapPick.ts'
-import { BigMap, Minimap, PRESS_SLOP_PX } from './Minimap.tsx'
-import { MOVE_CODES, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
+import { BigMap, Minimap, PRESS_SLOP_PX, type MapPin } from './Minimap.tsx'
+import { MOVE_CODES, firstBlock, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
 import { LegendRow } from './LegendRow.tsx'
-import { arrivalPose, buildScene, sameFloor, unitRing } from './scene.ts'
+import { aimPin, occluded, pickPin, scenePins, type ScreenPin } from './pins.ts'
+import { PinWindow } from './PinWindow.tsx'
+import { arrivalPose, buildScene, editorFrame, sameFloor, unitRing } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
 import { makeTour, presentIds, tourMarks, tourStep, tourView, type Tour } from './tour.ts'
 import { TourBar } from './TourBar.tsx'
@@ -67,6 +75,7 @@ import {
   type UnitBox,
   type Vec2,
   type Viewer,
+  type ViewerPin,
   type ViewerTheme,
   type ViewMode,
 } from './types.ts'
@@ -162,7 +171,28 @@ export type Space3DViewProps = {
   lookedRef?: { current: (() => string | null) | null }
   /** 머리 조각 맨 앞에 비칠 것(「배치 편집」 켜기 — 섬 보기 첫 줄 lead 와 같은 자리). */
   lead?: ReactNode
+  /** 개선 카드 — 주면 머리 줄 「지도」 뒤에 「개선 카드」 단추가 선다(끄개 off · 숨긴 화면이면 주지 않는다). */
+  improve?: Space3DImprove | undefined
 }
+
+/** 3D 개선 카드 — 화면이 쥔 켬 · 가정 잠김 · 받은 핀 · 범위 칸과 그 손잡이. */
+export type Space3DImprove = {
+  on: boolean
+  /** 가정 배치 잠김 까닭(핀 답 locked.why) — 있으면 핀을 숨기고 단추를 까닭 풍선과 함께 잠근다. */
+  locked: string | null
+  /** 받은 핀(칸 자리 — 편집기 칸 · 원점 왼쪽 아래). 켜지 않았거나 잠겼으면 그리지 않는다. */
+  pins: readonly ImprovePin[]
+  categories: readonly ImproveCategory[]
+  /** 발치 기준일 칸 오른쪽의 범위 칸(화면이 짓는다) — 켰고 잠기지 않았고 기준일 칸이 설 때만 선다. */
+  rangeField?: ReactNode
+  onToggle: (on: boolean) => void
+  /** 작은 창 「자세히」 — 보기 전용 카드 창을 연다. */
+  onDetail: (pin: ImprovePin) => void
+}
+
+/** 작은 창 — 연 핀과 연 길(aim = 걷기 조준 · Esc 차례 밖, pick = 둘러보기 · 큰 지도 누름). */
+type PinOpen = { no: number; via: 'aim' | 'pick' }
+const NO_IMPROVE_PINS: readonly ImprovePin[] = []
 
 type Gaze = { id: string; distance: number }
 
@@ -199,6 +229,7 @@ export default function Space3DView(props: Space3DViewProps) {
   const [room, setRoom] = useState<Room>({ w: 0, h: 0, top: 0, bottom: 0 })
   const [tour, setTourState] = useState<Tour | null>(() => tours.get(scene.floorLabel) ?? null)
   const [said, setSaid] = useState<Said>({ text: '', next: null })
+  const [pinOpen, setPinOpenState] = useState<PinOpen | null>(null)
 
   const boxRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -207,6 +238,13 @@ export default function Space3DView(props: Space3DViewProps) {
   const headRef = useRef<HTMLDivElement>(null)
   const footRef = useRef<HTMLDivElement>(null)
   const minimapRef = useRef<HTMLCanvasElement | null>(null)
+  const pinWinRef = useRef<HTMLElement>(null)
+  // 작은 창의 정본(그리기 회차 밖 — 프레임 고리 · 누름이 읽음) · 그리는 쪽에 얹은 핀.
+  const pinOpenRef = useRef<PinOpen | null>(null)
+  const viewerPinsRef = useRef<readonly ViewerPin[]>([])
+  // 걷기 조준 셈 — 그린 회차마다(paint) 부른다. 닫기로 접은 조준 핀은 조준이 그 핀을 떠날 때까지 다시 열지 않는다.
+  const aimRef = useRef<(() => void) | null>(null)
+  const aimDismissRef = useRef<number | null>(null)
   const mapOpenRef = useRef(false)
   const viewerRef = useRef<Viewer | null>(null)
   const sceneRef = useRef(scene)
@@ -271,6 +309,39 @@ export default function Space3DView(props: Space3DViewProps) {
     propsRef.current = props
     dayRef.current = { asOf, days }
   })
+
+  // 작은 창 열고 닫기 — 정본(ref)과 그리기 값을 함께 고친다.
+  const setPinOpen = useCallback((next: PinOpen | null) => {
+    const held = pinOpenRef.current
+    if (held === next || (held && next && held.no === next.no && held.via === next.via)) return
+    pinOpenRef.current = next
+    setPinOpenState(next)
+    dirtyRef.current = true
+  }, [])
+
+  // 작은 창 닫기(닫기 단추 · Esc) — 조준 창이면 조준이 그 핀을 떠날 때까지 다시 열지 않는다.
+  const closePin = useCallback(() => {
+    const held = pinOpenRef.current
+    if (held?.via === 'aim') aimDismissRef.current = held.no
+    setPinOpen(null)
+  }, [setPinOpen])
+
+  // 개선 카드 핀 — 켰고 잠기지 않았을 때만 칸 자리를 장면 점으로 뒤집어(도면 밖 핀은 뺌) 분류 색 · 글자 · 읽기 이름을 싣는다.
+  const improve = props.improve
+  const pinsShown = Boolean(improve?.on && improve.locked === null)
+  const improvePins = pinsShown ? (improve?.pins ?? NO_IMPROVE_PINS) : NO_IMPROVE_PINS
+  const categories = improve?.categories
+  const pinFrame = useMemo(() => editorFrame(data), [data])
+  const viewerPins = useMemo<MapPin[]>(() => {
+    const byNo = new Map(improvePins.map((pin) => [pin.no, pin]))
+    return scenePins(improvePins, pinFrame).flatMap((spot) => {
+      const pin = byNo.get(spot.no)
+      if (!pin) return []
+      const cat = pin.cat === null ? undefined : categories?.find((item) => item.id === pin.cat)
+      const label = SPACE3D_TEXT.pinLabel(pin.no, pin.title, STATE_WORDS[pin.state], cat?.name ?? null)
+      return [{ ...spot, state: pin.state, color: cat?.color ?? '', letter: cat?.letter ?? '', label }]
+    })
+  }, [improvePins, pinFrame, categories])
 
   // 화면 읽기 글 한 줄을 쓴다 — 지금 글과 같으면 비운 뒤 다음 틱에 다시 쓴다.
   const say = useCallback((text: string) => setSaid((held) => (held.text === text ? { text: '', next: text } : { text, next: null })), [])
@@ -361,6 +432,31 @@ export default function Space3DView(props: Space3DViewProps) {
     panel.dataset['edge'] = place.edge ? '1' : ''
   }, [])
 
+  // 작은 창을 핀 머리 위에 붙인다(데이터 창과 같은 셈 — 칸 밖 · 카메라 뒤면 가장자리 안으로). 큰 지도를 연 동안 · 핀 자리가 없으면 칸 오른쪽 위 머리 조각 아래.
+  const placePin = useCallback(() => {
+    const win = pinWinRef.current
+    const stage = stageRef.current
+    const held = pinOpenRef.current
+    if (!win || !stage || !held) return
+    const pane = { w: stage.clientWidth, h: stage.clientHeight }
+    const head = headRef.current
+    const top = head ? head.offsetTop + head.offsetHeight + PANEL_EDGE_PX : PANEL_EDGE_PX
+    const screen = mapOpenRef.current ? undefined : viewerRef.current?.pinScreens().find((item) => item.no === held.no)
+    if (!screen) {
+      win.style.transform = `translate(${Math.round(Math.max(PANEL_EDGE_PX, pane.w - win.offsetWidth - PANEL_EDGE_PX))}px, ${Math.round(top)}px)`
+      return
+    }
+    const foot = footRef.current
+    const map = minimapRef.current
+    const reserve: PanelReserve = {
+      top,
+      corner: map && map.offsetWidth > 0 ? { w: stage.clientWidth - map.offsetLeft + PANEL_EDGE_PX, h: stage.clientHeight - map.offsetTop + PANEL_EDGE_PX } : null,
+      foot: foot && foot.offsetHeight > 0 ? { w: foot.offsetLeft + foot.offsetWidth + PANEL_EDGE_PX, h: stage.clientHeight - foot.offsetTop + PANEL_EDGE_PX } : null,
+    }
+    const place = panelPlace({ x: screen.sx, y: screen.sy - PIN_HEAD_PX / 2, visible: !screen.hidden }, { w: win.offsetWidth, h: win.offsetHeight }, pane, reserve)
+    win.style.transform = `translate(${Math.round(place.x)}px, ${Math.round(place.y)}px)`
+  }, [])
+
   // 한 프레임 그림 — 바뀐 것이 없으면 건너뛴다(force 면 그린다).
   const paint = useCallback(
     (force = false) => {
@@ -376,12 +472,14 @@ export default function Space3DView(props: Space3DViewProps) {
         viewer.render()
         if (boxRef.current) boxRef.current.dataset['ready'] = '1'
       }
+      aimRef.current?.()
       placePanel()
+      placePin()
       drawMapRef.current?.(poseRef.current)
       drawBigRef.current?.(poseRef.current)
       writeMarks()
     },
-    [placePanel, writeMarks],
+    [placePanel, placePin, writeMarks],
   )
 
   const placePose = useCallback(
@@ -551,13 +649,14 @@ export default function Space3DView(props: Space3DViewProps) {
       modeRef.current = next
       setMode(next)
       setPicked(null)
+      setPinOpen(null)
       keysRef.current.clear()
       if (next === 'orbit' && document.pointerLockElement) document.exitPointerLock?.()
       viewerRef.current?.setMode(next)
       dirtyRef.current = true
       updateGaze()
     },
-    [updateGaze],
+    [setPinOpen, updateGaze],
   )
 
   const setTour = useCallback((next: Tour | null) => {
@@ -666,6 +765,7 @@ export default function Space3DView(props: Space3DViewProps) {
         viewerRef.current = made
         made.resize(Math.max(1, stage.clientWidth), Math.max(1, stage.clientHeight))
         made.setScene(sceneRef.current)
+        made.setPins(viewerPinsRef.current)
         made.setMode(modeRef.current)
         highlightRef.current = undefined
         paint(true)
@@ -690,6 +790,51 @@ export default function Space3DView(props: Space3DViewProps) {
     viewerRef.current?.setTheme(theme)
     dirtyRef.current = true
   }, [theme])
+
+  // 핀을 그리는 쪽에 얹는다(세계는 다시 짓지 않음). 연 작은 창의 핀이 빠지면(끔 · 잠김 · 범위 · 기준일) 창을 닫는다.
+  useLayoutEffect(() => {
+    viewerPinsRef.current = viewerPins
+    viewerRef.current?.setPins(viewerPins)
+    dirtyRef.current = true
+    const held = pinOpenRef.current
+    if (held && !viewerPins.some((pin) => pin.no === held.no)) setPinOpen(null)
+  }, [viewerPins, setPinOpen])
+
+  // 걷기 조준 — 조준 점(칸 가운데) 둘레의 가리지 않은 가장 가까운 핀이면 작은 창(나갈 때는 더 넓은 반경). 누른 창(pick)은 덮지 않는다.
+  useLayoutEffect(() => {
+    aimRef.current = () => {
+      const held = pinOpenRef.current
+      if (modeRef.current !== 'walk' || held?.via === 'pick') return
+      if (mapOpenRef.current || travelRef.current) {
+        if (held) setPinOpen(null)
+        return
+      }
+      const viewer = viewerRef.current
+      const stage = stageRef.current
+      const pins = viewerPinsRef.current
+      if (!viewer || !stage) return
+      let next: number | null = null
+      if (pins.length) {
+        const pose = poseRef.current
+        const eye = { x: pose.x, y: EYE_M, z: pose.y }
+        const byNo = new Map(pins.map((pin) => [pin.no, pin]))
+        const screens = viewer.pinScreens().map((item): ScreenPin => {
+          const pin = byNo.get(item.no)
+          if (!pin || item.hidden) return item
+          const top = { x: pin.base.x, y: pin.top, z: pin.base.y }
+          const distance = Math.hypot(top.x - eye.x, top.y - eye.y, top.z - eye.z)
+          return occluded(distance, firstBlock(eye, top, sceneRef.current)) ? { ...item, hidden: true } : item
+        })
+        next = aimPin(held?.no ?? aimDismissRef.current, screens, { x: stage.clientWidth / 2, y: stage.clientHeight / 2 })
+      }
+      if (next !== aimDismissRef.current) aimDismissRef.current = null
+      if (next !== null && next === aimDismissRef.current) next = null
+      if (next !== (held?.no ?? null)) setPinOpen(next === null ? null : { no: next, via: 'aim' })
+    }
+    return () => {
+      aimRef.current = null
+    }
+  }, [setPinOpen])
 
   // 칸 크기 · 머리 조각 아래 끝 · 발치 위 끝을 잰다 — 좁은 칸의 작은 지도 걷기 · 큰 지도 크기가 따르고 데이터 창 자리를 다시 셈한다(같은 값이면 그대로).
   const roomRef = useRef<Room>({ w: 0, h: 0, top: 0, bottom: 0 })
@@ -1066,6 +1211,9 @@ export default function Space3DView(props: Space3DViewProps) {
         const id = typeof detail['id'] === 'string' ? detail['id'] : ''
         if (modeRef.current !== 'orbit') changeMode('orbit')
         setPicked(sceneRef.current.units.some((item) => item.id === id) ? id : null)
+      } else if (detail['act'] === 'pin') {
+        const no = detail['no']
+        setPinOpen(typeof no === 'number' && viewerPinsRef.current.some((pin) => pin.no === no) ? { no, via: 'pick' } : null)
       } else if (detail['act'] === 'tour' && Array.isArray(detail['ids'])) {
         const ids: unknown[] = detail['ids']
         if (ids.length) startTour(ids.flatMap((id) => sceneRef.current.units.find((item) => item.id === id) ?? []))
@@ -1083,7 +1231,7 @@ export default function Space3DView(props: Space3DViewProps) {
     }
     box.addEventListener(SPACE3D_COMMAND, onCommand)
     return () => box.removeEventListener(SPACE3D_COMMAND, onCommand)
-  }, [changeMode, checkPortal, endTour, fitView, jump, paint, placePose, startTour, updateGaze])
+  }, [changeMode, checkPortal, endTour, fitView, jump, paint, placePose, setPinOpen, startTour, updateGaze])
 
   const shownId = mode === 'walk' ? (gaze?.id ?? null) : picked
   const shownUnit = useMemo(() => (shownId ? (scene.units.find((item) => item.id === shownId) ?? null) : null), [scene, shownId])
@@ -1094,18 +1242,33 @@ export default function Space3DView(props: Space3DViewProps) {
     waitToSay()
   }, [shownUnit, paint, waitToSay])
 
-  // 큰 지도가 닫힌 회차 — 다시 선 데이터 창을 그리기 전에 제자리에 놓고(왼쪽 위에 한 프레임 비치지 않게), 쉬던 읽기 시계를 다시 건다.
+  // 큰 지도가 닫힌 회차 — 다시 선 데이터 창 · 작은 창을 그리기 전에 제자리에 놓고(왼쪽 위에 한 프레임 비치지 않게), 쉬던 읽기 시계를 다시 건다.
   // 누름으로 닫혔으면 그때를 적는다 — 같은 자리를 두 번 누르면 둘째 누름이 지도 밑에 있던 그림 · 작은 지도에 닿는다.
   useLayoutEffect(() => {
     if (mapOpen) return
     if (pointerPickRef.current) clearedRef.current = performance.now()
     placePanel()
+    placePin()
     waitToSay()
-  }, [mapOpen, placePanel, waitToSay])
+  }, [mapOpen, placePanel, placePin, waitToSay])
 
   // 데이터 창 크기가 바뀌면(「n줄 더 보기」 로 펴고 접음 · 높이 상한이 바뀜) 곧바로 다시 놓는다 — 자리는 잰 크기로 셈하고, 선 채로는 다시 그릴
   // 까닭이 없어 편 창이 칸 아래로 잘린 채 남기 때문이다.
-  const panelUnit = mapOpen ? null : shownUnit
+  const openPin = useMemo(() => (pinOpen ? (improvePins.find((pin) => pin.no === pinOpen.no) ?? null) : null), [improvePins, pinOpen])
+  const openCategory = openPin?.cat ? (categories?.find((item) => item.id === openPin.cat) ?? null) : null
+  const panelUnit = mapOpen || openPin ? null : shownUnit
+  // 작은 창이 서면 그리기 전에 제자리에 놓고, 크기가 바뀌면(대표 사진이 듦) 다시 놓는다(큰 지도를 여닫으면 그린 회차가 놓는다).
+  const openNo = openPin?.no ?? null
+  useLayoutEffect(() => {
+    if (openNo !== null) placePin()
+  }, [openNo, placePin])
+  useEffect(() => {
+    const win = pinWinRef.current
+    if (openNo === null || !win || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => placePin())
+    observer.observe(win)
+    return () => observer.disconnect()
+  }, [openNo, placePin])
   const panelId = panelUnit?.id ?? null
   useEffect(() => {
     const panel = panelRef.current
@@ -1131,11 +1294,15 @@ export default function Space3DView(props: Space3DViewProps) {
     [doublePress, jump],
   )
 
-  // 큰 지도 누름 — 설비는 goToUnit(순회에 든 설비면 그 차례로 — goStop)으로, 통로 · 빈 바닥은 둘러보기면 그곳을 보고(lookAtHit) 걷기면 그 자리(통로는 그
+  // 큰 지도 누름 — 핀은 지도를 연 채 작은 창을 열고, 설비는 goToUnit(순회에 든 설비면 그 차례로 — goStop)으로, 통로 · 빈 바닥은 둘러보기면 그곳을 보고(lookAtHit) 걷기면 그 자리(통로는 그
   // 앞)에 선다. 지도를 닫고 칸에 초점을 돌린다. 걷기에서 설 곳이 없으면 지도를 연 채 둔다.
   const onBigPick = useCallback(
     (x: number, y: number, hit: MapHit) => {
       if (travelRef.current) return
+      if (hit.kind === 'pin') {
+        setPinOpen({ no: hit.no, via: 'pick' })
+        return
+      }
       if (hit.kind === 'unit') {
         const at = tourRef.current?.ids.indexOf(hit.unit.id) ?? -1
         if (at >= 0) goStop(at)
@@ -1151,7 +1318,7 @@ export default function Space3DView(props: Space3DViewProps) {
       const pose = mapPickPose(hit, { x, y }, poseRef.current, sceneRef.current)
       if (pose) standAt(pose)
     },
-    [goStop, goToUnit, lookAtHit, showMap, standAt],
+    [goStop, goToUnit, lookAtHit, setPinOpen, showMap, standAt],
   )
 
   const mapFind = useMemo(() => ({ inputRef: findInputRef, onGo: goToUnit, onTour: startTour, onSay: say }), [goToUnit, say, startTour])
@@ -1171,14 +1338,15 @@ export default function Space3DView(props: Space3DViewProps) {
     }
     // 칸 안에서 연 창(날짜 판)의 키는 그 창이 맡는다.
     if (target.closest('dialog')) return
-    // Esc 는 칸 안 어디에 초점이 있든 큰 지도 → 둘러보기 데이터 창 차례로 하나씩 닫는다(고정한 풍선의 Esc 는 풍선이, 친 글이 있는 찾기 칸의 Esc 는
-    // 그 칸이 먼저 받아 멈춘다). 닫히며 사라지는 데이터 창 안 단추(「n줄 더 보기」)에 있던 초점은 칸으로 돌려 다음 키를 이어 받는다(머리 조각 ·
-    // 발치의 초점은 그대로).
+    // Esc 는 칸 안 어디에 초점이 있든 큰 지도 → 누른 핀 작은 창 → 둘러보기 데이터 창 차례로 하나씩 닫는다(걷기 조준 작은 창은 차례 밖 — 조준을 떼거나 닫기.
+    // 고정한 풍선의 Esc 는 풍선이, 친 글이 있는 찾기 칸의 Esc 는 그 칸이 먼저 받아 멈춘다). 닫히며 사라지는 창 안 단추(「n줄 더 보기」 · 「자세히」)에 있던 초점은
+    // 칸으로 돌려 다음 키를 이어 받는다(머리 조각 · 발치의 초점은 그대로).
     if (event.key === 'Escape') {
       if (mapOpenRef.current) {
         event.stopPropagation()
         showMap(false)
-      } else if (modeRef.current === 'orbit' && picked !== null) setPicked(null)
+      } else if (pinOpenRef.current?.via === 'pick') closePin()
+      else if (modeRef.current === 'orbit' && picked !== null) setPicked(null)
       else return
       event.preventDefault()
       if (!headRef.current?.contains(target) && !footRef.current?.contains(target)) boxRef.current?.focus({ preventScroll: true })
@@ -1309,7 +1477,18 @@ export default function Space3DView(props: Space3DViewProps) {
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
     const held = dropDrag()
     if (!held || held.id !== event.pointerId || held.pan || held.echo) return
-    if (modeRef.current === 'orbit' && held.moved < PRESS_SLOP_PX) setPicked(viewerRef.current?.pickAt(event.clientX, event.clientY) ?? null)
+    if (modeRef.current !== 'orbit' || held.moved >= PRESS_SLOP_PX) return
+    // 핀이 설비보다 먼저다(핀 머리는 둘러보기에서 늘 위에 그린다) — 핀을 누르면 작은 창, 그 밖은 설비 고르기(작은 창은 닫음).
+    const viewer = viewerRef.current
+    const rect = stageRef.current?.getBoundingClientRect()
+    const no = viewer && rect && viewerPinsRef.current.length ? pickPin(viewer.pinScreens(), { x: event.clientX - rect.left, y: event.clientY - rect.top }) : null
+    if (no !== null) {
+      setPicked(null)
+      setPinOpen({ no, via: 'pick' })
+      return
+    }
+    setPinOpen(null)
+    setPicked(viewer?.pickAt(event.clientX, event.clientY) ?? null)
   }
 
   return (
@@ -1333,6 +1512,8 @@ export default function Space3DView(props: Space3DViewProps) {
       data-map={mapOpen ? '1' : undefined}
       data-tour={view ? `${view.n}/${view.m}` : undefined}
       data-tour-id={view?.id}
+      data-pins={pinsShown ? viewerPins.length : undefined}
+      data-pin-lock={improve?.locked ? '1' : undefined}
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- 키를 받으려면 칸 자체가 Tab 차례에 든다
       tabIndex={0}
       role="application"
@@ -1384,6 +1565,26 @@ export default function Space3DView(props: Space3DViewProps) {
             ref={panelRef}
           />
         ) : null}
+        {openPin ? (
+          <PinWindow
+            key={openPin.no}
+            pin={openPin}
+            category={openCategory}
+            via={pinOpen?.via ?? 'pick'}
+            ref={pinWinRef}
+            onDetail={() => {
+              const pin = openPin
+              closePin()
+              boxRef.current?.focus({ preventScroll: true })
+              improve?.onDetail(pin)
+            }}
+            onClose={() => {
+              closePin()
+              // 마우스로 누른 것은 초점을 칸으로 돌리고, 키로 누른 것도 사라진 단추 대신 칸이 받는다.
+              boxRef.current?.focus({ preventScroll: true })
+            }}
+          />
+        ) : null}
       </div>
       {/* 보는 법 두 칸은 이미 고른 칸을 다시 눌러도(값이 그대로라 onChange 가 없음) 초점을 칸으로 돌린다 — 라디오가 쥐면 걷기 키가 멎고 ↑ ↓ 가 보는 법을 바꾼다. */}
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- 누름을 받는 조작이 아니라 안의 두 칸이 초점을 쥐지 않게만 한다(키로 고른 것은 그대로) */}
@@ -1418,6 +1619,22 @@ export default function Space3DView(props: Space3DViewProps) {
             if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
           }}
         />
+        {improve ? (
+          <Button
+            look="map3d"
+            label={SPACE3D_TEXT.improve}
+            icon="push_pin"
+            testId="capa-space3d-improve-toggle"
+            name="space3d_improve"
+            pressed={improve.on}
+            disabled={improve.locked !== null}
+            why={improve.locked}
+            onClick={() => {
+              improve.onToggle(!improve.on)
+              if (pointerPickRef.current) boxRef.current?.focus({ preventScroll: true })
+            }}
+          />
+        ) : null}
         <Help text={days && days.pinned === null ? `${SPACE3D_TEXT.help}\n\n${SPACE3D_TEXT.helpDay}` : SPACE3D_TEXT.help} />
       </div>
       {mapOpen ? (
@@ -1432,6 +1649,7 @@ export default function Space3DView(props: Space3DViewProps) {
           onClose={() => showMap(false)}
           find={mapFind}
           tour={marks}
+          pins={pinsShown ? viewerPins : undefined}
         />
       ) : narrow ? null : (
         <Minimap scene={scene} theme={theme} label={SPACE3D_TEXT.minimap} drawRef={drawMapRef} poseRef={poseRef} mapRef={minimapRef} onPick={onMapPick} />
@@ -1475,6 +1693,7 @@ export default function Space3DView(props: Space3DViewProps) {
               }}
             />
           ) : null}
+          {days && pinsShown && improve?.rangeField ? <span className="capa-space3d-pin-range">{improve.rangeField}</span> : null}
           {mode === 'orbit' ? (
             <StButton
               testId="capa-space3d-fit"

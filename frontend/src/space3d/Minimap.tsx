@@ -7,18 +7,29 @@
 // 동그라미를 찍는다 — 지금 차례는 칠하고 나머지는 테두리이며, 작게 그려졌거나 이름 · 통로 표와 겹치는 자리의 번호는 지금 차례만 남기고 풍선에 둔다. 번호가 표지를 이긴다 — 번호에 닿는 표지 글은 상자 안에서 비키거나 빠지고 닿는
 // 덧표시는 빠진다(표지 층은 순회 차례가 바뀔 때만 다시 그린다). 누름은 두 지도 모두 같은 도우미(usePress)로 받는다 — 덜 움직이고 뗄 때 뗀 자리로 고르고, 끌거나 취소된 누름은 고르지 않는다(손가락으로 쓸어도 자리가 옮겨지지
 // 않음). 색은 설비 채움 · 글자(층 보기 data)와 토큰 변수(그린 회차에 칸에서 읽음 — UI-ACC-01)만 쓴다.
+// 개선 카드 핀(켰을 때 · 큰 지도만 — 작은 지도에는 싣지 않음)은 맨 위 층에 화면 px 크기 동그라미(분류 색 테 + 글자, 진행 중 빈 · 완료 찬)로 그리고, 누름 · 올림은
+// 설비 · 통로보다 먼저 핀을 본다(mapHit 'pin' — 풍선은 핀 읽기 이름).
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { TipBubble, useTip } from '../ui/Tip.tsx'
 import { unitWords } from './DataPanel.tsx'
 import { PORTAL_DEPTH_M } from './dims.ts'
 import { MapFind } from './MapFind.tsx'
 import { mapHit, type MapHit } from './mapPick.ts'
+import { pinPaint } from './pins.ts'
 import { unitRing } from './scene.ts'
 import { SPACE3D_TEXT } from './texts.ts'
 import { tourDots, tourSpot, type TextBox, type TourDot, type TourMark } from './tour.ts'
-import type { FloorScene, Portal, Pose, UnitBox, UnitRing, ViewerTheme } from './types.ts'
+import type { FloorScene, Portal, Pose, UnitBox, UnitRing, ViewerPin, ViewerTheme } from './types.ts'
 import { unitName } from './unitFind.ts'
 import { unitHatches, type HatchSlant } from './unitPaint.ts'
+
+/** 큰 지도 개선 카드 핀 — 반지름 · 테 굵기 · 글자 크기(px — 도면 핀 IMPROVE_PIN_LOOK 과 같은 크기, 배율을 따르지 않음). */
+export const MAP_PIN_R_PX = 8
+const MAP_PIN_LINE_PX = 2.5
+const MAP_PIN_FONT_PX = 10
+/** 큰 지도 핀 — 그리는 쪽 핀에 풍선 글(핀 읽기 이름)을 더한 것. */
+export type MapPin = ViewerPin & { label: string }
+const NO_PINS: readonly MapPin[] = []
 
 /** 작은 지도의 가장 큰 폭 · 높이(CSS px). */
 export const MINIMAP_MAX_W = 200
@@ -164,15 +175,17 @@ export function tagPlace(at: { x: number; y: number }, room: { w: number; h: num
   }
 }
 
-/** 큰 지도 풍선 글 — 설비는 이름 · 범례 · 단계 · 테 이름(tail 이 있으면 그 뒤에 — 순회 차례), 통로는 갈 층(잠긴 통로는 까닭과 함께). 바닥은 없음. */
-export function mapHitText(hit: MapHit | null, tail = ''): string {
+/** 큰 지도 풍선 글 — 설비는 이름 · 범례 · 단계 · 테 이름(tail 이 있으면 그 뒤에 — 순회 차례), 통로는 갈 층(잠긴 통로는 까닭과 함께), 핀은 핀 읽기 이름(pins 에서). 바닥은 없음. */
+export function mapHitText(hit: MapHit | null, tail = '', pins: readonly Pick<MapPin, 'no' | 'label'>[] = []): string {
   if (!hit || hit.kind === 'floor') return ''
+  if (hit.kind === 'pin') return pins.find((pin) => pin.no === hit.no)?.label ?? ''
   if (hit.kind === 'unit') return SPACE3D_TEXT.unitTag(unitName(hit.unit), [...unitWords(hit.unit), ...(tail ? [tail] : [])])
   return hit.portal.locked ? SPACE3D_TEXT.portalLocked(hit.portal.target, hit.portal.locked) : SPACE3D_TEXT.portalSign(hit.portal.target)
 }
 
 function hitKey(hit: MapHit | null): string {
   if (!hit || hit.kind === 'floor') return ''
+  if (hit.kind === 'pin') return `pin:${hit.no}`
   return hit.kind === 'unit' ? hit.unit.id : hit.portal.markId
 }
 
@@ -506,9 +519,9 @@ function strongReach(unit: UnitBox, scale: number): number {
   return ring ? ring.from + ring.width : 0
 }
 
-/** 마우스를 올린 설비 · 통로 테두리(강조색 — 누를 수 있는 것). */
+/** 마우스를 올린 설비 · 통로 테두리(강조색 — 누를 수 있는 것). 핀은 핀 층이 테를 두른다. */
 function paintHover(ctx: CanvasRenderingContext2D, hit: MapHit | null, scale: number, look: Look): void {
-  if (!hit || hit.kind === 'floor') return
+  if (!hit || hit.kind === 'floor' || hit.kind === 'pin') return
   const rect = hit.kind === 'unit' ? hit.unit.rect : hit.portal.trigger
   const out = 1 + (hit.kind === 'unit' ? strongReach(hit.unit, scale) : 0)
   ctx.strokeStyle = look.accent
@@ -532,6 +545,36 @@ function paintFind(ctx: CanvasRenderingContext2D, scene: FloorScene, marks: MapM
   }
   const active = marks.active === null ? undefined : scene.units.find((unit) => unit.id === marks.active)
   if (active) paintHover(ctx, { kind: 'unit', unit: active }, scale, look)
+}
+
+/** 개선 카드 핀 층 — 화면 px 크기 동그라미(테 · 글자는 분류 색, 진행 중 빈 · 완료 찬). 올린 핀은 강조색 테를 한 겹 더 두른다. */
+function paintPins(ctx: CanvasRenderingContext2D, pins: readonly MapPin[], scale: number, look: Look, theme: ViewerTheme, hover: number | null): void {
+  if (!pins.length) return
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `700 ${MAP_PIN_FONT_PX}px ${look.font}`
+  for (const pin of pins) {
+    const x = pin.base.x * scale
+    const y = pin.base.y * scale
+    const paint = pinPaint(pin, theme)
+    if (hover === pin.no) {
+      ctx.beginPath()
+      ctx.arc(x, y, MAP_PIN_R_PX + 3, 0, Math.PI * 2)
+      ctx.strokeStyle = look.accent
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
+    ctx.beginPath()
+    ctx.arc(x, y, MAP_PIN_R_PX, 0, Math.PI * 2)
+    ctx.fillStyle = paint.fill
+    ctx.fill()
+    ctx.strokeStyle = paint.ring
+    ctx.lineWidth = MAP_PIN_LINE_PX
+    ctx.stroke()
+    if (!pin.letter) continue
+    ctx.fillStyle = paint.ink
+    ctx.fillText(pin.letter, x, y + 0.5)
+  }
 }
 
 function paintMe(ctx: CanvasRenderingContext2D, pose: Pose, scale: number, look: Look, dot: number): void {
@@ -607,6 +650,7 @@ function useMapCanvas(
   poseRef: { readonly current: Pose },
   hoverRef: { readonly current: MapHit | null } | null,
   marksRef: { readonly current: MapMarks } | null,
+  pinsRef: { readonly current: readonly MapPin[] } | null = null,
 ): void {
   useLayoutEffect(() => {
     const canvas = canvasRef.current
@@ -666,6 +710,10 @@ function useMapCanvas(
       if (marksRef) paintFind(ctx, scene, marksRef.current, fit.scale, look)
       paintMe(ctx, pose, fit.scale, look, big ? 6 : 3.5)
       paintTour(ctx, dots, look)
+      if (pinsRef) {
+        const hovered = hoverRef?.current
+        paintPins(ctx, pinsRef.current, fit.scale, look, theme, hovered?.kind === 'pin' ? hovered.no : null)
+      }
       // 찍힌 번호(작은 차례부터) — 순회가 없으면 속성도 없다.
       if (tour?.length) canvas.dataset['tourDots'] = dots.map((dot) => dot.mark.n).sort((a, b) => a - b).join(',')
       else delete canvas.dataset['tourDots']
@@ -676,7 +724,7 @@ function useMapCanvas(
     return () => {
       if (drawRef.current === draw) drawRef.current = null
     }
-  }, [canvasRef, scene, theme, fit, big, drawRef, poseRef, hoverRef, marksRef])
+  }, [canvasRef, scene, theme, fit, big, drawRef, poseRef, hoverRef, marksRef, pinsRef])
 }
 
 /** 지도 위 한 자리 — 그 캔버스와 창 px. */
@@ -790,12 +838,16 @@ export function BigMap(
       | undefined
     /** 순회 차례 번호 — 같은 값이면 같은 배열을 준다(바뀔 때마다 다시 그림). */
     tour?: readonly TourMark[] | undefined
+    /** 개선 카드 핀(켰을 때만 — 없으면 핀 층이 없다). 같은 값이면 같은 배열을 준다. */
+    pins?: readonly MapPin[] | undefined
   },
 ) {
   const { scene, theme, drawRef, poseRef, room, onPick, onClose, find, tour } = props
+  const pins = props.pins ?? NO_PINS
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const hoverRef = useRef<MapHit | null>(null)
   const marksRef = useRef<MapMarks>({ ids: null, active: null })
+  const pinsRef = useRef<readonly MapPin[]>(pins)
   const finding = Boolean(find)
   const fit = useMemo(
     () => bigMapSize(scene.size, finding && room.h > 0 ? { ...room, h: Math.max(1, room.h - MAP_FIND_ROW_PX - MAP_FIND_GAP_PX) } : room),
@@ -806,7 +858,12 @@ export function BigMap(
     marksRef.current = { ...marksRef.current, tour }
     drawRef.current?.(poseRef.current)
   }, [tour, drawRef, poseRef])
-  useMapCanvas(canvasRef, scene, theme, fit, true, drawRef, poseRef, hoverRef, marksRef)
+  // 핀을 먼저 쥔 뒤 지도를 짓는다 — 처음 그림에도 핀이 든다.
+  useLayoutEffect(() => {
+    pinsRef.current = pins
+    drawRef.current?.(poseRef.current)
+  }, [pins, drawRef, poseRef])
+  useMapCanvas(canvasRef, scene, theme, fit, true, drawRef, poseRef, hoverRef, marksRef, pinsRef)
   const onMarks = useCallback(
     (ids: ReadonlySet<string> | null, active: string | null) => {
       marksRef.current = { ...marksRef.current, ids, active }
@@ -829,7 +886,7 @@ export function BigMap(
   const hitAt = (event: MapPoint) => {
     mouseRef.current = { currentTarget: event.currentTarget, clientX: event.clientX, clientY: event.clientY }
     const { at, floor } = pointerAt(event, scene.size, fit)
-    return { at, floor, hit: mapHit(floor.x, floor.y, scene, MAP_HIT_PAD_PX / fit.scale) }
+    return { at, floor, hit: mapHit(floor.x, floor.y, scene, MAP_HIT_PAD_PX / fit.scale, pinsRef.current, (MAP_PIN_R_PX + MAP_HIT_PAD_PX) / fit.scale) }
   }
 
   const showHover = (hit: MapHit | null, at: { x: number; y: number }) => {
@@ -844,17 +901,17 @@ export function BigMap(
     const left = (canvas?.offsetLeft ?? 0) + (canvas?.clientLeft ?? 0)
     const top = (canvas?.offsetTop ?? 0) + (canvas?.clientTop ?? 0)
     const mark = hit?.kind === 'unit' ? tour?.find((item) => item.id === hit.unit.id) : undefined
-    const text = mapHitText(hit, mark ? SPACE3D_TEXT.tourMark(mark.n) : '')
+    const text = mapHitText(hit, mark ? SPACE3D_TEXT.tourMark(mark.n) : '', pinsRef.current)
     setHover(key ? { key, text, ...tagPlace({ x: left + at.x, y: top + at.y }, room) } : null)
   }
 
   // 지도가 새로 지어지거나(기준일을 넘긴 답 · 칸 크기) 순회 차례가 바뀌면 멈춘 마우스 아래를 다시 짚는다 — 그날 사라진 설비나 지난 테 · 차례 글을 쥐지
   // 않는다.
-  const builtRef = useRef({ scene, fit, tour })
+  const builtRef = useRef({ scene, fit, tour, pins })
   useLayoutEffect(() => {
     const built = builtRef.current
-    if (built.scene === scene && built.fit === fit && built.tour === tour) return
-    builtRef.current = { scene, fit, tour }
+    if (built.scene === scene && built.fit === fit && built.tour === tour && built.pins === pins) return
+    builtRef.current = { scene, fit, tour, pins }
     if (!mouseRef.current) return
     hoverRef.current = null
     if (canvasRef.current) canvasRef.current.dataset['hover'] = ''
@@ -898,6 +955,7 @@ export function BigMap(
         aria-label={props.label}
         data-tour={tour?.length ? tour.map((mark) => `${mark.n}:${mark.id}`).join(',') : undefined}
         data-tour-at={tour?.find((mark) => mark.current)?.n}
+        data-pins={props.pins ? pins.map((pin) => pin.no).join(',') : undefined}
         style={{ width: `${fit.w}px`, height: `${fit.h}px` }}
         aria-describedby={tip.open && hover ? tip.id : undefined}
         onPointerEnter={tip.handlers.onPointerEnter}
