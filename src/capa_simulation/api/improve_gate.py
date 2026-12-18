@@ -138,7 +138,8 @@ class StoreError(TypedDict):
 class StoreJson(TypedDict):
     state: Literal["ready", "read", "off", "unset"]
     error: StoreError | None
-    # 「데이터 Error」 표지가 설 때(읽기 실패 · 자리 unset)만 — 표지 둘째 칸(MARK_NEXT)과 짝 알림 글(까닭).
+    # 「데이터 Error」 표지가 설 때(읽기 실패 · 자리 unset)만 — 표지 둘째 칸(MARK_NEXT)과
+    # 짝 알림 글(까닭).
     next: str | None
     why: str | None
 
@@ -347,8 +348,9 @@ def can() -> Can:
 
 
 def store_json(error: improve_store.ImproveError | None = None) -> StoreJson:
-    """저장 상태 칸 — 자리 · 끄개 낱말과 읽기 실패(「데이터 Error」 표지). 표지가 서면(읽기 실패 · 자리 unset)
-    둘째 칸 글 `next` 와 화면이 Alarm 에 올릴 까닭 `why` 를 함께 싣는다(UI-NTF-08)."""
+    """저장 상태 칸 — 자리 · 끄개 낱말과 읽기 실패(「데이터 Error」 표지). 표지가 서면(읽기
+    실패 · 자리 unset) 둘째 칸 글 `next` 와 화면이 오류 알림으로 낼 까닭 `why` 를 함께
+    싣는다(UI-NTF-08)."""
     from capa_simulation.components.data_error_mark import MARK_LABEL, MARK_NEXT
 
     word = improve_store.switch()
@@ -372,9 +374,7 @@ def store_json(error: improve_store.ImproveError | None = None) -> StoreJson:
         failed, why = StoreError(code="too_new", mark=MARK_LABEL), TOO_NEW_TEXT
     elif state == "unset":
         why = PLACE_UNSET_TEXT
-    return StoreJson(
-        state=state, error=failed, next=None if why is None else MARK_NEXT, why=why
-    )
+    return StoreJson(state=state, error=failed, next=None if why is None else MARK_NEXT, why=why)
 
 
 def the_store() -> improve_store.ImproveStore:
