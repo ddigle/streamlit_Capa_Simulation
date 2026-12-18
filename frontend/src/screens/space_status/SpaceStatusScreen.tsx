@@ -79,6 +79,7 @@ import { StButton, StCaption, StCheckbox, StNotice, StPopover, StRadio, StSelect
 import { invalidateSharedData, useManifest } from '../../api/queries.ts'
 import { dayBounds, followRange, localDay } from '../../improve/query.ts'
 import { useStoreAlarm } from '../../improve/storeState.ts'
+import { floorDays } from '../../space3d/day.ts'
 import type { Space3DImprove } from '../../space3d/Space3DView.tsx'
 import type { DayRange } from '../../ui/stlike/dateRange.ts'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
@@ -1173,12 +1174,18 @@ export function SpaceStatusScreen(props: SpaceStatusProps) {
   const [cardOpen, setCardOpen] = useState<{ no: number; title: string; floor: string; range: DayRange | null } | null>(null)
   const equipmentPair = useApp((state) => state.equipment)
   const pinsFloor = show3d && improveShown && improveOn ? drawnFloor : null
-  const pinsAsk = useMemo(() => pinsQuery({ asof: asOf, range: improveRange }), [asOf, improveRange])
+  // 묻는 날은 3D 가 그린 날(층 보기 data asOf — 필요 단축 「오늘 고정」 이면 오늘)이고, 기준일 칸이 서지 않는 층은 범위 칸도 없어 기본 범위로 묻는다.
+  const drawnDay = typeof islandData?.['asOf'] === 'string' ? islandData['asOf'] : asOf
+  const rangeShown3d = islandData ? floorDays(islandData) !== null : false
+  const pinsAsk = useMemo(
+    () => pinsQuery({ asof: drawnDay, range: rangeShown3d ? improveRange : null }),
+    [drawnDay, rangeShown3d, improveRange],
+  )
   const pinsAnswer = usePins(pinsFloor, pinsAsk, equipmentPair)
   const pinsData = pinsFloor === null ? undefined : pinsAnswer.data
   const pins = useMemo(() => pinsShown(pinsData), [pinsData])
   useStoreAlarm(pins.store, page)
-  const pinsDay = pins.echo?.asof ?? asOf ?? view.data?.meta.today ?? localDay()
+  const pinsDay = pins.echo?.asof ?? drawnDay ?? view.data?.meta.today ?? localDay()
   const pinsBounds = dayBounds(pinsDay)
   const pinsRange = pins.echo ? { start: pins.echo.from, end: pins.echo.to } : (improveRange ?? followRange(pinsDay))
   const improve3d = useMemo<Space3DImprove | undefined>(() => {

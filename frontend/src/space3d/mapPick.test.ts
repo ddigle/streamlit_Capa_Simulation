@@ -1,4 +1,4 @@
-// Purpose: 시험 — 3D 보기 큰 지도 누름(mapPick.ts): 누른 것 가리기(통로 · 설비 · 바닥 · 밖) · 가장 가까운 빈 자리 · 설비 앞(가까운 겉면 · 막힌 쪽 건너뜀 · 낮은 설비 · 사방이 막힌 안쪽 설비 · 시선 닿음) · 통로 앞(띠 밖 · 옮기지 않음) · 합성 층 모든 설비.
+// Purpose: 시험 — 3D 보기 큰 지도 누름(mapPick.ts): 누른 것 가리기(개선 카드 핀 먼저 · 통로 · 설비 · 바닥 · 밖) · 가장 가까운 빈 자리 · 설비 앞(가까운 겉면 · 막힌 쪽 건너뜀 · 낮은 설비 · 사방이 막힌 안쪽 설비 · 시선 닿음) · 통로 앞(띠 밖 · 옮기지 않음) · 합성 층 모든 설비.
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { BODY_RADIUS_M, SNAP_RADIUS_M, SNAP_STEP_M, STAND_OFF_M, STAND_STEP_M, STAND_STEPS, STAND_VIEW_M } from './dims.ts'
@@ -66,6 +66,32 @@ describe('큰 지도 — 누른 것', () => {
     expect(mapHit(-1, 9, SCENE)).toBeNull()
     expect(mapHit(3, 13, SCENE)).toBeNull()
     expect(mapHit(Number.NaN, 1, SCENE)).toBeNull()
+  })
+})
+
+describe('큰 지도 — 개선 카드 핀', () => {
+  const PINS = [
+    { no: 5, base: { x: 7, y: 5 } },
+    { no: 3, base: { x: 7.6, y: 5 } },
+    { no: 9, base: { x: 10, y: 0.5 } },
+  ]
+
+  it('핀은 설비 · 통로보다 먼저 본다 — 반경 안(끝 포함)의 가장 가까운 핀, 같은 거리면 번호가 작은 것', () => {
+    // 설비 U1 위 — 핀 5 가 더 가깝다.
+    expect(mapHit(7.1, 5, SCENE, 0, PINS, 0.5)).toEqual({ kind: 'pin', no: 5 })
+    // 두 핀 한가운데 — 같은 거리라 번호가 작은 3.
+    expect(mapHit(7.3, 5, SCENE, 0, PINS, 0.5)).toEqual({ kind: 'pin', no: 3 })
+    // 통로 띠 위 핀.
+    expect(mapHit(10, 0.5, SCENE, 1, PINS, 0.5)).toEqual({ kind: 'pin', no: 9 })
+    // 반경 끝은 든다 · 넘으면 그 자리의 것(설비).
+    expect(mapHit(7, 5.5, SCENE, 0, PINS, 0.5)).toEqual({ kind: 'pin', no: 5 })
+    expect(mapHit(7, 5.6, SCENE, 0, PINS, 0.5)).toEqual({ kind: 'unit', unit: U1 })
+  })
+
+  it('핀이 없거나 반경이 0 이면 지금 차례 그대로이고, 핀 누름은 설 자세가 없다(작은 창)', () => {
+    expect(mapHit(7, 5, SCENE)).toEqual({ kind: 'unit', unit: U1 })
+    expect(mapHit(7.1, 5, SCENE, 0, PINS)).toEqual({ kind: 'unit', unit: U1 })
+    expect(mapPickPose({ kind: 'pin', no: 5 }, { x: 7, y: 5 }, at(3, 9), SCENE)).toBeNull()
   })
 })
 

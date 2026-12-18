@@ -59,7 +59,7 @@ import { frontOfUnit, mapPickPose, nearestFree, type MapHit } from './mapPick.ts
 import { BigMap, Minimap, PRESS_SLOP_PX, type MapPin } from './Minimap.tsx'
 import { MOVE_CODES, firstBlock, gazeTarget, isFree, keysToInput, lookBy, portalAt, stepPose, type MoveInput } from './motion.ts'
 import { LegendRow } from './LegendRow.tsx'
-import { aimPin, occluded, pickPin, scenePins, type ScreenPin } from './pins.ts'
+import { aimPin, occluded, PIN_AIM_EXIT_PX, pickPin, scenePins, type ScreenPin } from './pins.ts'
 import { PinWindow } from './PinWindow.tsx'
 import { arrivalPose, buildScene, editorFrame, sameFloor, unitRing } from './scene.ts'
 import { SPACE3D_CODES, SPACE3D_TEXT } from './texts.ts'
@@ -818,14 +818,16 @@ export default function Space3DView(props: Space3DViewProps) {
         const pose = poseRef.current
         const eye = { x: pose.x, y: EYE_M, z: pose.y }
         const byNo = new Map(pins.map((pin) => [pin.no, pin]))
+        const center = { x: stage.clientWidth / 2, y: stage.clientHeight / 2 }
+        // 가림 줄(firstBlock)은 조준 점 둘레(나가는 반경) 안의 핀만 쏜다 — 그 밖은 aimPin 이 어차피 고르지 않는다.
         const screens = viewer.pinScreens().map((item): ScreenPin => {
           const pin = byNo.get(item.no)
-          if (!pin || item.hidden) return item
+          if (!pin || item.hidden || Math.hypot(item.sx - center.x, item.sy - center.y) > PIN_AIM_EXIT_PX) return item
           const top = { x: pin.base.x, y: pin.top, z: pin.base.y }
           const distance = Math.hypot(top.x - eye.x, top.y - eye.y, top.z - eye.z)
           return occluded(distance, firstBlock(eye, top, sceneRef.current)) ? { ...item, hidden: true } : item
         })
-        next = aimPin(held?.no ?? aimDismissRef.current, screens, { x: stage.clientWidth / 2, y: stage.clientHeight / 2 })
+        next = aimPin(held?.no ?? aimDismissRef.current, screens, center)
       }
       if (next !== aimDismissRef.current) aimDismissRef.current = null
       if (next !== null && next === aimDismissRef.current) next = null
