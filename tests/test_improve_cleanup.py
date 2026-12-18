@@ -398,6 +398,35 @@ def test_the_delete_limit_carries_over_to_the_next_round(drive: MemoryDrive) -> 
     assert C.run_round(store).cards == 1
 
 
+def test_the_deleting_round_resumes_where_the_budget_or_giving_way_stopped(
+    drive: MemoryDrive,
+) -> None:
+    """지우는 회차(기본값)도 판단 예산 · 올리기에 비킴에서 멈춘 번호부터 잇는다. 앞 번호 1 · 2 는
+    갓 숨겨 아직 지울 때가 아니라 늘 후보로 남는다 — 처음부터 다시 보면 예산이 거기서 다 쓰여
+    3 ~ 5 에 닿지 못한다."""
+    store = make(drive)
+    for _ in range(2):
+        store.create_card(draft(), who=A)
+    for _ in range(3):
+        hidden_card(store)
+    drive.tick(days=40)
+    for no in (1, 2):
+        store.hide_card(no, who=A)
+    tallies = [C.run_round(store, budget=4) for _ in range(3)]
+    assert [(tally.deleted, tally.cards) for tally in tallies] == [(True, 0), (True, 2), (True, 1)]
+    assert store.read_index().purged == frozenset({3, 4, 5})
+    assert C.run_round(store).cards == 0
+
+    C.forget()
+    for _ in range(3):
+        hidden_card(store)
+    drive.tick(days=40)
+    tally = C.run_round(store, should_stop=lambda: True)
+    assert (tally.deleted, tally.cards) == (True, 1), "첫 줄은 지우고 그 뒤에 비킨다"
+    assert C.run_round(store).cards == 4, "1 · 2 도 이제 31일이 지났다"
+    assert store.read_index().purged == frozenset(range(1, 9))
+
+
 def test_a_card_bigger_than_the_limit_still_goes_first(drive: MemoryDrive) -> None:
     store = make(drive)
     hidden_card(store)
