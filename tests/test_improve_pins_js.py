@@ -1,4 +1,4 @@
-# Purpose: 개선 지도 핀 순수 셈(`improve_pins.js` — 뭉치기 · 배율 · 진하기 · 가장자리)을 본다.
+# Purpose: 개선 지도 순수 셈(`improve_pins.js` — 뭉치기 · 진하기 · 밀도 · 구역 · 가장자리)을 본다.
 
 """`space_layout_editor_assets/improve_pins.js` 는 DOM 이 없어 node 로 통째로 돈다(`js_runner` —
 node·bun 이 없으면 건너뛰고 CI 에서는 실패). 핀 재료는 합성 번호 · 자리이고, 표본 수치를 계약으로
@@ -32,6 +32,10 @@ const run = {
   zoomTo: (scale) => improveZoomTo(scale),
   shade: (args) => improveShade(...args),
   edges: (args) => improveEdgeSpots(...args),
+  density: (args) => improveDensityBoxes(...args),
+  zones: (args) => improveZoneBoxes(...args),
+  spans: (args) => improveShadeSpans(...args),
+  arrows: () => ({ ...IMPROVE_EDGE_ARROWS, frozen: Object.isFrozen(IMPROVE_EDGE_ARROWS) }),
   untouched: (pins) => {
     const before = JSON.stringify(pins)
     improveCluster(pins, 50, 2)
@@ -348,6 +352,81 @@ def test_an_edge_spot_in_a_frame_narrower_than_the_insets_sits_in_the_middle() -
     """도면이 안쪽 들임 두 번보다 좁으면 그 축은 가운데다(테 밖으로 나가지 않는다)."""
     spots = _run({"edges": [[[{"no": 1, "x": -4, "y": 3}], {"w": 6, "h": 5}, 3]]})["edges"][0]
     assert spots == [{"no": 1, "px": 9, "py": 7.5, "side": "left"}]
+
+
+def test_an_edge_arrow_points_to_the_side_the_pin_left_by() -> None:
+    """가장자리 표지 화살은 변마다 하나이고 표는 얼어 있다."""
+    arrows = _run({"arrows": [None]})["arrows"][0]
+    assert arrows == {"left": "←", "right": "→", "top": "↑", "bottom": "↓", "frozen": True}
+
+
+# --------------------------------------------------------------------------- 밀도 칸 · 구역 상자
+
+
+def test_density_cells_become_boxes_with_shade_levels_and_are_cut_at_the_canvas() -> None:
+    """칸 (col, row) 은 [col·size, (col+1)·size) × [row·size, (row+1)·size)(원점 왼쪽 아래) 네모다.
+    진하기는 받은 수로 고르고(가장 큰 수가 꼭대기), 도면에 걸친 몫은 잘라 내며 통째로 밖인 칸은
+    뺀다(받은 차례). 캔버스를 주지 않으면 자르지 않고, 칸 크기가 양수가 아니면 빈 목록이다."""
+    cells = [
+        {"col": 0, "row": 0, "count": 4},
+        {"col": 3, "row": 1, "count": 1},
+        {"col": 4, "row": 0, "count": 2},
+        {"col": 0, "row": 9, "count": 1},
+    ]
+    out = _run(
+        {
+            "density": [
+                [cells, 10, {"w": 45, "h": 30}],
+                [cells[:1], 10, None],
+                [cells, 0, {"w": 45, "h": 30}],
+                [[], 10, {"w": 45, "h": 30}],
+            ]
+        }
+    )["density"]
+    assert out[0] == [
+        {"key": "0:0", "x": 0, "y": 0, "w": 10, "h": 10, "count": 4, "level": 5},
+        {"key": "3:1", "x": 30, "y": 10, "w": 10, "h": 10, "count": 1, "level": 2},
+        {"key": "4:0", "x": 40, "y": 0, "w": 5, "h": 10, "count": 2, "level": 3},
+    ]
+    assert out[1] == [{"key": "0:0", "x": 0, "y": 0, "w": 10, "h": 10, "count": 4, "level": 5}]
+    assert out[2] == [] and out[3] == []
+
+
+def test_zone_boxes_keep_the_plan_order_with_zero_and_repeated_names() -> None:
+    """구역 상자는 받은 차례 그대로이고 열쇠는 차례(`z<n>`)라 이름이 겹쳐도 갈린다. 0 건은 0
+    단계다."""
+    zones = [
+        {"name": "DEMO-Z1", "count": 3, "x": 0, "y": 0, "w": 30, "h": 10},
+        {"name": "DEMO-Z1", "count": 0, "x": 30, "y": 0, "w": 5, "h": 5},
+        {"name": "", "count": 1, "x": 0, "y": 10, "w": 5, "h": 5},
+    ]
+    out = _run({"zones": [[zones]]})["zones"][0]
+    assert [(box["key"], box["name"], box["count"], box["level"]) for box in out] == [
+        ("z0", "DEMO-Z1", 3, 5),
+        ("z1", "DEMO-Z1", 0, 0),
+        ("z2", "", 1, 2),
+    ]
+    assert [(box["x"], box["y"], box["w"], box["h"]) for box in out] == [
+        (0, 0, 30, 10),
+        (30, 0, 5, 5),
+        (0, 10, 5, 5),
+    ]
+
+
+def test_the_shade_spans_give_each_painted_level_its_count_range() -> None:
+    """칠한 단계(1 이상)마다 수 폭 — 단계 오름, 0 단계는 빠진다."""
+    shaded = [
+        {"count": 9, "level": 5},
+        {"count": 1, "level": 1},
+        {"count": 8, "level": 5},
+        {"count": 0, "level": 0},
+        {"count": 2, "level": 1},
+    ]
+    out = _run({"spans": [[shaded], [[]]]})["spans"]
+    assert out == [
+        [{"level": 1, "min": 1, "max": 2}, {"level": 5, "min": 8, "max": 9}],
+        [],
+    ]
 
 
 # ------------------------------------------------------------------------------- 이어 붙는 꼴

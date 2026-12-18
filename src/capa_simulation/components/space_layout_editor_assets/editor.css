@@ -1008,4 +1008,28 @@
 .sle-imp-key.is-done, .sle-imp-key.is-none { background: var(--sle-muted); }
 .sle-imp-key.is-cluster { background: var(--sle-text); color: var(--sle-surface); }
 .sle-imp-key.is-cat { background: var(--imp-c, var(--sle-muted)); color: var(--sle-surface); }
+/* 보기 종류 — 밀도 칸(`.sle-imp-cell`) · 구역 상자(`.sle-imp-zone`)는 도면 글자색을 진하기 단계(`lv-1` ~ `lv-5`)만큼 옅게 칠한다(강조색은
+   고름 뜻이라 쓰지 않는다 — 두 테마 모두 도면 글자색이 바탕과 맞선다). 0 단계는 칠하지 않고, 칠은 누름을 받지 않는다. 수 글자는 바탕색
+   테두리 글자라 칠 위에서도 읽힌다. 도면 밖 가장자리 표지(`.sle-imp-edge`)는 바탕색 원 + 도면 글자색 테 · 넘어간 변 쪽 화살이고, 키보드
+   초점 · 누름은 핀과 같다. 범례 견본은 같은 칠(`.sle-imp-key.is-shade.lv-n`) · 표지 · 점선 네모(구역 밖)다. */
+.sle-imp-cell, .sle-imp-zone { pointer-events: none; }
+.sle-imp-cell rect, .sle-imp-zone rect { fill: var(--sle-text); fill-opacity: 0; stroke: none; }
+.sle-imp-cell.lv-1 rect, .sle-imp-zone.lv-1 rect { fill-opacity: 0.1; }
+.sle-imp-cell.lv-2 rect, .sle-imp-zone.lv-2 rect { fill-opacity: 0.18; }
+.sle-imp-cell.lv-3 rect, .sle-imp-zone.lv-3 rect { fill-opacity: 0.26; }
+.sle-imp-cell.lv-4 rect, .sle-imp-zone.lv-4 rect { fill-opacity: 0.34; }
+.sle-imp-cell.lv-5 rect, .sle-imp-zone.lv-5 rect { fill-opacity: 0.42; }
+.sle-imp-count { fill: var(--sle-text); paint-order: stroke; stroke: var(--sle-surface); stroke-width: 3; stroke-linejoin: round; }
+.sle-imp-edge { pointer-events: auto; cursor: pointer; outline: none; }
+.sle-imp-edge .sle-imp-dot { fill: var(--sle-surface); stroke: var(--sle-text); stroke-width: 1.5; }
+.sle-imp-edge text { fill: var(--sle-text); }
+.sle-imp-edge:focus-visible .sle-imp-ring { stroke: var(--sle-accent); }
+.sle-imp-key.is-shade { border-radius: 2px; background: var(--sle-text); }
+.sle-imp-key.is-shade.lv-1 { opacity: 0.1; }
+.sle-imp-key.is-shade.lv-2 { opacity: 0.18; }
+.sle-imp-key.is-shade.lv-3 { opacity: 0.26; }
+.sle-imp-key.is-shade.lv-4 { opacity: 0.34; }
+.sle-imp-key.is-shade.lv-5 { opacity: 0.42; }
+.sle-imp-key.is-edge { border: 1.5px solid var(--sle-text); background: var(--sle-surface); color: var(--sle-text); }
+.sle-imp-key.is-outside { border: 1.5px dashed var(--sle-muted); border-radius: 2px; }
 @media print { .sle-imp { display: none; } }
