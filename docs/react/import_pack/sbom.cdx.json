@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:8df6cab7-69bb-5985-a6b8-16f86bf5a77b",
+  "serialNumber": "urn:uuid:6356040f-ae56-5b89-a7f8-32dcd25f6a63",
   "version": 1,
   "metadata": {
     "lifecycles": [
@@ -54,7 +54,7 @@
       },
       {
         "name": "capa:release.listing.sha256",
-        "value": "ff677b5182d2364a4c7343bdd237e84e748904b0734f6353b5518bade4f3eaf3"
+        "value": "feda5d0e9a292659e06c7ac602bacbd276067d943dab37c932aa71a5b62986e8"
       },
       {
         "name": "capa:license-text",
