@@ -9715,8 +9715,9 @@ export default function (component) {
     }
     return nodes
   }
-  // 핀 견본(제목 칸 SVG, mm — 화면 범례 `.sle-imp-key` 와 같은 뜻) — 진행 중은 회색 테만 · 완료는 회색으로 찬 원, 숫자 원은 글자색 원 +
-  // 「2」, 분류는 분류 색으로 찬 원 + 분류 글자(분류 없음은 회색 · 글자 없음). 색은 이미 밝은 색이다(`printPinMaterial`).
+  // 핀 견본(제목 칸 SVG, mm) — 화면 범례 `.sle-imp-key` 와 같은 꼴에 분류 글자를 더한다(화면 핀 · 견본은 분류 색만 — UI-ACC-03 예외,
+  // 종이는 색 + 글자). 진행 중은 회색 테만 · 완료는 회색으로 찬 원, 숫자 원은 글자색 원 + 「2」, 분류는 분류 색으로 찬 원 + 분류
+  // 글자(분류 없음은 회색 · 글자 없음). 색은 이미 밝은 색이다(`printPinMaterial`).
   function printPinSwatch({ look, fill, letter }, x, y, size, pal) {
     const r = size / 2
     const ring = el('circle', { cx: x + r, cy: y, r: r * 0.9 })
