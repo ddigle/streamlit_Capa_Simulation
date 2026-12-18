@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
 import { PIN_FOOT_M, PIN_M } from './dims.ts'
 import { pinHex, pinPaint } from './pins.ts'
-import { buildPins, PIN_ORDER, PinShelf, pinCellUv, planPinCells, projectPins, type PinLayer } from './renderer.ts'
+import { buildPins, PIN_LINE_ORDER, PIN_ORDER, PinShelf, pinCellUv, planPinCells, projectPins, type PinLayer } from './renderer.ts'
 import type { ViewerPin } from './types.ts'
 
 const light = TOKENS.palettes.light
@@ -119,6 +119,16 @@ describe('핀 겹 짓기', () => {
     expect((orbit.head.material as THREE.Material).depthTest).toBe(false)
     expect((orbit.line.material as THREE.Material).depthTest).toBe(true)
     expect((orbit.head.material as THREE.Material).depthWrite).toBe(false)
+  })
+
+  it('줄은 깊이를 쓰지 않고 머리 앞 차례에 그린다 — 걷기에서 머리가 제 줄에 가리지 않는다', () => {
+    for (const mode of ['walk', 'orbit'] as const) {
+      const layer = must(buildPins([pin(1)], 'light', mode, viewHalf(), 1))
+      const lineMat = layer.line.material as THREE.Material
+      expect([lineMat.depthTest, lineMat.depthWrite, lineMat.transparent]).toEqual([true, false, true])
+      expect(layer.line.renderOrder).toBe(PIN_LINE_ORDER)
+      expect(layer.line.renderOrder).toBeLessThan(layer.head.renderOrder)
+    }
   })
 
   it('줄 색은 머리 테 색(분류 색 — 테마를 따른다)', () => {

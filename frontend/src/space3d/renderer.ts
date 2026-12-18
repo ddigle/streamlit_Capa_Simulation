@@ -1647,6 +1647,9 @@ const PIN_CELL_PX = 64
 const PIN_ROW_CELLS = 8
 /** 핀 머리 그리는 차례 — 뜬 표지(SIGN_ORDER) 위. */
 export const PIN_ORDER = 14
+/** 핀 세로 줄 그리는 차례 — 통로 안내 스프라이트(12) 뒤 · 뜬 표지(SIGN_ORDER) 앞, 늘 머리(PIN_ORDER) 앞이다. 줄은 깊이를 쓰지 않아
+ *  걷기(머리 깊이 시험 켬)에서도 머리가 제 줄 위에 그려진다 — 줄이 깊이를 쓰면 올려다볼 때 머리 가운데 아래로 줄이 비친다. */
+export const PIN_LINE_ORDER = 12.5
 
 /** 핀 머리 한 칸 — 칠(pinPaint)뿐이다. 화면 핀은 분류를 색만으로 나타내 글자를 그리지 않는다. */
 export type PinCell = { ring: string; fill: string }
@@ -1717,7 +1720,8 @@ export type PinLayer = { root: THREE.Group; head: THREE.Mesh; line: THREE.LineSe
 
 /**
  * 핀 겹을 짓는다(핀이 없으면 null) — 머리는 분류 색 동그라미(진행 중 빈 · 완료 찬 — 글자 없음)이고 깊이 시험은 보는 법(pinDepthTest — 걷기만 켬)을 따른다. 세로 줄은
- * 바닥 위에서 머리까지이고 깊이 시험을 늘 켠다(걷기에서 설비 뒤 줄이 가려짐). viewHalf 는 뜬 표지와 같은 캔버스 반 크기다.
+ * 바닥 위에서 머리까지이고 깊이 시험을 늘 켠다(걷기에서 설비 뒤 줄이 가려짐). 줄은 깊이를 쓰지 않고 머리 앞 차례(PIN_LINE_ORDER)에 그린다 —
+ * 머리가 제 줄에 가리지 않는다. viewHalf 는 뜬 표지와 같은 캔버스 반 크기다.
  */
 export function buildPins(pins: readonly ViewerPin[], theme: ViewerTheme, mode: ViewMode, viewHalf: { value: THREE.Vector2 }, anisotropy: number): PinLayer | null {
   if (pins.length === 0) return null
@@ -1765,8 +1769,9 @@ export function buildPins(pins: readonly ViewerPin[], theme: ViewerTheme, mode: 
   const lineGeo = new THREE.BufferGeometry()
   lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePosition, 3))
   lineGeo.setAttribute('color', new THREE.Float32BufferAttribute(lineColor, 3))
-  const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false, depthTest: true })
+  const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false, depthTest: true, depthWrite: false, transparent: true })
   const line = new THREE.LineSegments(lineGeo, lineMat)
+  line.renderOrder = PIN_LINE_ORDER
   const root = new THREE.Group()
   root.name = 'improve-pins'
   root.add(line, head)
