@@ -74,8 +74,8 @@ XLSX_TYPE: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.
 NO_CATEGORY: Final = "none"
 ALL_RANGE: Final = "all"
 STATES: Final[tuple[State, ...]] = ("doing", "done")
-# 섬 data 에서 걷는 칸 — 레이아웃 인쇄 · 호기 정보 창(개선 지도에는 없다).
-ISLAND_DROPS: Final = frozenset({"print", "sheet"})
+# 섬 data 에서 걷는 칸 — 호기 정보 창(개선 지도에는 없다).
+ISLAND_DROPS: Final = frozenset({"sheet"})
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 

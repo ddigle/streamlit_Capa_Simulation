@@ -4,6 +4,7 @@
 // 시작하고 `import` · `export` 를 쓰지 않는다. 도면 재료를 받아 「1칸이 종이에서 몇 mm 인가 · 설비명을 어떤 꼴(한 줄 · 두 줄 · 공통
 // 앞글자 뗌)로 몇 pt 에 쓰나 · 판정 글(상태 · 차이)을 이름 아래 어디에 놓나 · 고른 장수로 어떻게 나누나 · 모듈로 나뉜 설비를 어떤 한
 // 상자로 그리나 · 영역 꼬리표 · 기둥 이름을 어디로 비키나 · 제목 칸을 어떻게 놓나(빠진 설비명 칸 포함)」 를 평범한 자료로 돌려준다.
+// 개선 지도 섬이 핀 재료를 얹으면 핀 겹(종이 mm 로 묶은 숫자 원 · 이름을 비킨 머리 자리 — 맨 아래 구획)도 낸다.
 // 「고른 곳」 범위는 편집기 「고른 곳 보기」 와 한 셈이다(`printFocusView`).
 // 글자 폭은 `em(text, weight)`(글자 크기 1 일 때의 폭)로 받는다 — 인쇄 때 브라우저가 실제 글꼴로 재어 넘기고, node 시험은 어림을
 // 넘긴다. 좌표는 도면 단위(칸)이고 위가 0 이다(`svgTop` 뒤 — y 아래로). 종이 쪽 값은 mm · pt 다.
@@ -585,15 +586,18 @@ function printMissing(names, prefix, count) {
 }
 
 // 제목 칸 칸 — 낱말 words(파이썬 `print.words` — 여기서는 `{…}` 자리에 값만 끼운다)와 범례 칸 entries(화면 범례 칸 — `look` ·
-// `fill` 견본 재료)로 짓는다. values = {asOf, today, mm, page, pages, prefix, assumption, missing}: 값이 빈 칸은 싣지 않고, 쪽 글은
-// 여러 장일 때만, 가정 배치 표지와 빠진 설비명 칸(missing — `printMissing`, 「이름 빠짐 n — A · B 외 k」)은 굵게(strong). 종이에
-// 없는 표지의 범례 칸(`PRINT_SCREEN_ONLY_LOOKS`)은 뺀다.
-// [{text, pt, weight, row, strong?, swatch? {look, fill}}].
+// `fill` 견본 재료)로 짓는다. values = {asOf, today, mm, page, pages, prefix, assumption, missing, improveRange}: 값이 빈 칸은 싣지
+// 않고, 쪽 글은 여러 장일 때만, 가정 배치 표지와 빠진 설비명 칸(missing — `printMissing`, 「이름 빠짐 n — A · B 외 k」)은 굵게(strong).
+// 개선 섬의 조회 범위(improveRange {from, to} — 개선 섬만 준다)는 기준일 뒤 한 칸이다. 종이에 없는 표지의 범례 칸
+// (`PRINT_SCREEN_ONLY_LOOKS`)은 뺀다. 견본 글자(letter — 개선 분류 견본만 준다)는 있을 때만 견본에 싣는다.
+// [{text, pt, weight, row, strong?, swatch? {look, fill, hatch?, letter?}}].
 function printTitleCells(words, values, entries) {
   const said = words || {}
   const cells = [{ text: String(said.title || ''), pt: PRINT_SETTINGS.titlePt, weight: 700, row: 0 }]
   const add = (text, extra) => { if (text) cells.push({ text, pt: PRINT_SETTINGS.bandPt, weight: 400, row: 0, ...extra }) }
   if (values.asOf) add(printWords(said.asOf, { date: values.asOf }))
+  const range = values.improveRange
+  if (range && range.from && range.to) add(printWords(said.improveRange, { from: range.from, to: range.to }))
   if (values.assumption) add(String(said.assumption || ''), { weight: 700, strong: true })
   const live = values.live || {}
   if (live.mark) add(String(live.mark), { weight: 700, strong: true })
@@ -612,7 +616,8 @@ function printTitleCells(words, values, entries) {
   for (const entry of entries || []) {
     const look = String(entry.look || '')
     if (PRINT_SCREEN_ONLY_LOOKS.includes(look)) continue
-    cells.push({ text: String(entry.label || ''), pt: PRINT_SETTINGS.bandPt, weight: 400, row: 1, swatch: { look, fill: String(entry.fill || ''), ...(entry.hatch === true ? { hatch: true } : {}) } })
+    const swatch = { look, fill: String(entry.fill || ''), ...(entry.hatch === true ? { hatch: true } : {}), ...(entry.letter ? { letter: String(entry.letter) } : {}) }
+    cells.push({ text: String(entry.label || ''), pt: PRINT_SETTINGS.bandPt, weight: 400, row: 1, swatch })
   }
   return cells
 }
@@ -745,6 +750,10 @@ function printRecolor(value, map) {
 //   em(text, weight)
 //   live(unit)                                 (없어도 된다) 종이에 그릴 설비(`printObjects` 의 것)의 판정 글 {text, rim(테가 상자
 //                                              안으로 들어온 mm)} | null — 새 색 기준(설비 상태 · 효율 차이)만 준다
+//   improve: {pins: [{no, x, y, state, cat}], cats: [{id, letter, color, name}]}
+//                                              (없어도 된다 — 개선 지도 섬만 준다) 도면 안 개선 핀(위가 0 인 칸)과 분류. 주면
+//                                              돌려주는 값에 pins(`printPinSpots` 의 것 — 범위 안 핀만)가 더해지고, 안 주면 pins
+//                                              열쇠가 없다(나머지 값은 주든 안 주든 같다)
 // }
 // 돌려줌: {sheet(`printSheets` 의 것 — 여백 left · right · foot 까지), view, margin(위 여백), minPt(이 짜기가 지킨 설비명의 가장
 // 작은 글자 문턱 — 알림), markMinPt(기둥 이름 · 요소 이름표가 지킬 최소 글자), leastPt(종이에 선 설비명의 가장 작은 글자 | null), mpu, cols, rows,
@@ -755,7 +764,7 @@ function printRecolor(value, map) {
 // 알리지 않는다. 온전해도 안 들 것과, 층 전체에서 캔버스 끝에 걸린 호기는 hidden), prefix, merged [{name, lead, ids, look, x, top,
 // w, h}](Main 설비 한 객체로 그리는 모듈 — 설비명 · 표지는 lead 이름으로 units · badges · hidden 에, look 은 상자 꼴
 // `printBundleLook`), zones [{id, label, pt, x, y, w, h, spot, overlap}](x · y 는 왼쪽 위), columns [{id, label, pt, x, y, w, h, spot,
-// overlap, outside}], badges {id: printBadge}}.
+// overlap, outside}], badges {id: printBadge}, pins?(input.improve 를 줄 때만 — `printPinSpots` 의 것)}.
 //
 // 빠진 설비명이 있으면 제목 칸에 「이름 빠짐 n — 이름 …」 칸을 단다(장수는 고른 그대로). 먼저 짠 띠 높이 안에 드는 가장 많은
 // 이름(`missingMax` 까지, 적어도 하나)을 적고, 하나도 안 들면 그 칸을 넣어 띠를 다시 재 한 번 더 짠다.
@@ -947,6 +956,17 @@ function printLayout(input, missing) {
   ]
   const columns = printColumnSpots(columnsIn.filter((column) => column.label), blockers, columnSize, view)
     .map((spot) => ({ ...spot, pt: columnPt }))
+  // 개선 핀 겹(개선 섬만) — 1칸이 정해진 뒤 종이 mm 로 묶고, 머리는 설비명 · 판정 글 · 표지 · 영역 꼬리표 · 기둥 이름을 비킨다.
+  const improve = printPinInput(input.improve)
+  const pinBlockers = improve
+    ? [...wordBoxes, ...badgeBoxes, ...zones.map((z) => ({ x: z.x, y: z.y, w: z.w, h: z.h })),
+      ...columns.map((c) => ({ x: c.x - c.w / 2, y: c.y - c.h / 2, w: c.w, h: c.h }))]
+      .map((box) => ({ x: box.x * mpu, y: box.y * mpu, w: box.w * mpu, h: box.h * mpu }))
+    : []
+  const pins = improve
+    ? printPinSpots(printPinGroups(printPinShown(improve.pins, view), mpu), pinBlockers,
+      { x: view.x * mpu, y: view.top * mpu, w: view.w * mpu, h: view.h * mpu })
+    : null
   return {
     sheet,
     view,
@@ -976,6 +996,7 @@ function printLayout(input, missing) {
     badges,
     bandPrefix: prefix,
     hiddenNames,
+    ...(pins ? { pins } : {}),
   }
 }
 
@@ -1004,4 +1025,209 @@ function printPageCss(sheet) {
     '.lp-sheet:last-child { break-after: auto; }',
     '.lp-sheet > svg { position: absolute; display: block; overflow: hidden; }',
   ].join('\n')
+}
+
+// ---------------------------------------------------------------- 개선 핀 겹(개선 지도 섬의 「레이아웃 인쇄」 — data `improve` 가 있을 때만)
+// 개선 지도 섬이 레이아웃 인쇄에 얹는 핀 겹의 셈이다. 머리는 화면 핀과 같은 뜻(진행 중 빈 머리 · 완료 찬 머리, 분류 색 + 글자)이고,
+// 종이에서 가까운 핀은 숫자 원 하나로 묶는다 — 묶는 거리는 화면 px 가 아니라 종이 mm 라 1칸 mm 가 커지면(장수를 늘리면) 묶음이
+// 갈라진다(C2 「핀 · 묶음 수까지 같은 길로」). 머리는 설비명 · 판정 글 · 표지 · 영역 꼬리표 · 기둥 이름을 덮지 않는 자리로 비키고, 비킨
+// 머리는 핀 자리(닻 점)와 끌줄로 잇는다. 보기 종류(핀 · 밀도 · 구역)와 상관없이 핀 겹이고, 도면 밖 카드 · 넣는 중 점선 핀 · 연 핀 테는
+// 싣지 않는다(종이에 자리가 없거나 화면 상태다).
+// 좌표: 받는 핀은 다른 재료처럼 도면 단위(칸)이고 위가 0 이다(편집기가 `H() - y` 로 뒤집어 넘긴다). 돌려주는 자리는 그 좌표를 1칸
+// mpu mm 로 늘인 종이 mm 다(원점은 칸 원점 — 쪽마다 viewBox 만 바뀌므로 한 벌로 모든 쪽에 쓴다). 분류 색은 편집기가 밝은 색으로 풀어
+// 넘긴다 — 이 파일은 `improve_pins.js` 를 부르지 않는다(node 시험이 이 파일만 돈다).
+
+// 핀 겹 기본값(mm · pt). 값을 바꾸면 이 표 한 곳을 고친다.
+// - headMm: 핀 머리 지름 · countMm: 숫자 원 지름.
+// - clusterMm: 두 핀의 종이 거리가 이 안이면(경계 포함) 한 숫자 원이다 — 숫자 원 지름보다 넓어 따로 선 머리끼리 덮지 않는다.
+// - leaderMinMm: 비킨 머리에서 닻 점까지 끌줄이 머리 밖으로 보일 가장 짧은 길이.
+// - fontPt: 분류 글자 · 수(머리에 안 들면 그 안으로 줄인다 — 그리기).
+// - lineMm: 머리 테 · 끌줄 굵기 · anchorMm: 닻 점 지름 · rings: 비킬 자리를 찾는 둘레 수(둘레마다 머리 반지름 한 걸음 멀어진다).
+const PRINT_PIN_SETTINGS = Object.freeze({
+  headMm: 3.4,
+  countMm: 4.2,
+  clusterMm: 4.6,
+  leaderMinMm: 1.6,
+  fontPt: 5.5,
+  lineMm: 0.25,
+  anchorMm: 0.9,
+  rings: 8,
+})
+
+// 범례 견본 모양(`printTitleCells` 의 swatch look) — 빈 머리 · 찬 머리 · 숫자 원 · 분류 견본(분류 색 + 글자).
+const PRINT_PIN_LOOKS = Object.freeze(['imp-doing', 'imp-done', 'imp-cluster', 'imp-cat'])
+
+// 비킬 쪽 — 위부터 시계 방향(덮는 넓이가 같으면 이 차례).
+const PRINT_PIN_TURNS = Object.freeze([[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]])
+
+// 받은 개선 재료 → 믿을 꼴 {pins, cats}. 객체가 아니면 null(개선 섬이 아님). 핀은 번호(1 이상 정수 — 거듭되면 앞 줄)와 수 자리가
+// 있는 줄만이고 상태는 done 이 아니면 doing, 분류는 1 이상 정수가 아니면 null 이다. 분류는 id 가 맞는 줄만(거듭되면 앞 줄)이고
+// 글자 · 색 · 이름은 글이 아니면 빈 글이다.
+function printPinInput(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const list = (value) => (Array.isArray(value) ? value : [])
+  const whole = (value) => (Number.isInteger(value) && value > 0 ? value : null)
+  const real = (value) => typeof value === 'number' && Number.isFinite(value)
+  const text = (value) => (typeof value === 'string' ? value : '')
+  const pins = []
+  const nos = new Set()
+  for (const pin of list(raw.pins)) {
+    const no = pin && typeof pin === 'object' ? whole(pin.no) : null
+    if (no === null || nos.has(no) || !real(pin.x) || !real(pin.y)) continue
+    nos.add(no)
+    pins.push({ no, x: pin.x, y: pin.y, state: pin.state === 'done' ? 'done' : 'doing', cat: whole(pin.cat) })
+  }
+  const cats = []
+  const ids = new Set()
+  for (const cat of list(raw.cats)) {
+    const id = cat && typeof cat === 'object' ? whole(cat.id) : null
+    if (id === null || ids.has(id)) continue
+    ids.add(id)
+    cats.push({ id, letter: text(cat.letter), color: text(cat.color), name: text(cat.name) })
+  }
+  return { pins, cats }
+}
+
+// 찍을 범위 view {x, top, w, h}(칸) 안의 핀(경계 위 포함).
+function printPinShown(pins, view) {
+  return pins.filter((pin) => pin.x >= view.x - 1e-9 && pin.x <= view.x + view.w + 1e-9
+    && pin.y >= view.top - 1e-9 && pin.y <= view.top + view.h + 1e-9)
+}
+
+// 핀 [{no, x, y, state, cat}](칸, 위가 0) → 묶음 [{x, y, count, nos, state, cat}](x · y 는 종이 mm — 칸 × 1칸 mpu mm). 번호 오름
+// 차례로 핀을 보며 앞선 묶음의 첫 핀(가장 작은 번호)에서 종이 거리 clusterMm 안이면 그 묶음에 넣고, 들 묶음이 없으면 새 묶음을 연다 —
+// 입력 차례와 상관없이 같은 묶음이고, 첫 핀에서 재므로 넣을수록 묶음이 번지지 않는다(화면 `improveCluster` 와 같은 규칙에 거리만 종이
+// mm). x · y 는 묶인 핀 자리의 평균, nos 는 번호 오름이다. 하나면 count 1 · 그 핀의 state · cat, 묶음이면 state · cat 은 null.
+function printPinGroups(pins, mpu, settings = PRINT_PIN_SETTINGS) {
+  const reach = settings.clusterMm * settings.clusterMm
+  const groups = []
+  const sorted = [...pins].sort((a, b) => a.no - b.no || a.x - b.x || a.y - b.y)
+  for (const pin of sorted) {
+    const at = { x: pin.x * mpu, y: pin.y * mpu }
+    const near = groups.find(({ seed }) => (seed.x - at.x) ** 2 + (seed.y - at.y) ** 2 <= reach + 1e-9)
+    if (near) near.members.push({ pin, at })
+    else groups.push({ seed: at, members: [{ pin, at }] })
+  }
+  return groups.map(({ members }) => {
+    const count = members.length
+    const one = count === 1 ? members[0].pin : null
+    return {
+      x: members.reduce((sum, member) => sum + member.at.x, 0) / count,
+      y: members.reduce((sum, member) => sum + member.at.y, 0) / count,
+      count,
+      nos: members.map((member) => member.pin.no),
+      state: one ? one.state : null,
+      cat: one ? (one.cat ?? null) : null,
+    }
+  })
+}
+
+// 머리 반지름(mm) — 핀 하나는 headMm, 숫자 원은 countMm 의 절반.
+function printPinRadius(group, settings = PRINT_PIN_SETTINGS) {
+  return (group.count > 1 ? settings.countMm : settings.headMm) / 2
+}
+
+// 머리 자리 — 묶음 groups(`printPinGroups` 의 것)마다 머리 가운데 {hx, hy}(종이 mm)를 정한다. 머리(지름 네모로 잰다)는 blockers
+// [{x, y, w, h}](종이 mm — 설비명 · 판정 글 · 표지 · 영역 꼬리표 · 기둥 이름)와 앞서 놓은 머리 · 다른 묶음의 닻 점을 덮지 않고, sheet
+// {x, y, w, h}(종이 mm — 찍을 범위를 1칸 mm 로 늘인 것, 없으면 끝 없음)를 넘지 않는다. 먼저 제자리(닻 위)에 깨끗이 서는 머리를 받은
+// 차례로 세운다. 남은 머리의 후보는 닻 둘레(첫 둘레는 끌줄이 머리 밖으로 leaderMinMm 보이는 거리, 그다음 둘레마다 반지름 한 걸음 —
+// rings 둘레까지, 둘레마다 위부터 시계 방향 `PRINT_PIN_TURNS`)와 그 둘레 안 막는 상자의 네 변 바로 바깥(닻 쪽으로 맞댄 자리 — 이름 줄
+// 사이 좁은 틈을 둘레 걸음이 건너뛰지 않게)이다. 첫 둘레보다 가까운 후보는 그 거리로 밀고 가장 먼 둘레 밖 후보는 버린다. 후보 가운데
+// 범위 밖으로 나가는 몫이 가장 적고, 그다음 덮는 넓이가 가장 적고, 그다음 닻에서 가장 가까운 자리(같으면 앞 차례 — 제자리가 맨
+// 앞)에 세운다. 머리가 닻을 덮지 못할 만큼 비켰으면 moved 다(그리기가 닻 점과 끌줄을 단다). [{…group, hx, hy, ax, ay, moved}](ax ·
+// ay = 묶음 자리, 받은 차례).
+function printPinSpots(groups, blockers, sheet, settings = PRINT_PIN_SETTINGS) {
+  const room = sheet ? { x: sheet.x, y: sheet.y, w: sheet.w, h: sheet.h } : null
+  const square = (x, y, r) => ({ x: x - r, y: y - r, w: r * 2, h: r * 2 })
+  // 가운데 value 를 [low, low + span] 안으로 — 반지름 r 머리가 다 들게(범위가 머리보다 좁으면 가운데).
+  const hold = (value, low, span, r) => (span >= r * 2 ? Math.min(Math.max(value, low + r), low + span - r) : low + span / 2)
+  const fit = (at, r) => (room ? { x: hold(at.x, room.x, room.w, r), y: hold(at.y, room.y, room.h, r) } : at)
+  const anchors = groups.map((group) => square(group.x, group.y, settings.anchorMm / 2))
+  const placed = []
+  const spots = groups.map(() => null)
+  const score = (at, r, walls) => {
+    const rect = square(at.x, at.y, r)
+    const outside = room ? Math.max(rect.w * rect.h - printOverlap(rect, room), 0) : 0
+    return [outside, printOverlapSum(rect, walls) + printOverlapSum(rect, placed)]
+  }
+  const clean = (value) => value[0] <= 1e-9 && value[1] <= 1e-9
+  groups.forEach((group, index) => {
+    const r = printPinRadius(group, settings)
+    const at = fit({ x: group.x, y: group.y }, r)
+    if (!clean(score(at, r, blockers))) return
+    spots[index] = at
+    placed.push(square(at.x, at.y, r))
+  })
+  // 앞 값부터 견준다(1e-9 안이면 같음).
+  const less = (a, b) => {
+    for (let k = 0; k < a.length; k += 1) if (Math.abs(a[k] - b[k]) > 1e-9) return a[k] < b[k]
+    return false
+  }
+  groups.forEach((group, index) => {
+    if (spots[index]) return
+    const r = printPinRadius(group, settings)
+    const first = r + settings.leaderMinMm
+    const far = first + (settings.rings - 1) * r
+    // 가장 먼 둘레의 머리에 닿지 않는 막는 상자는 어느 후보와도 겹치지 않는다.
+    const reach = far + r
+    const near = (box) => box.x < group.x + reach && group.x - reach < box.x + box.w && box.y < group.y + reach && group.y - reach < box.y + box.h
+    const walls = [...blockers.filter(near), ...anchors.filter((box, at) => at !== index && near(box))]
+    const raw = []
+    for (let ring = 0; ring < settings.rings; ring += 1) {
+      const step = first + ring * r
+      for (const [dx, dy] of PRINT_PIN_TURNS) {
+        const unit = Math.hypot(dx, dy)
+        raw.push({ x: group.x + (dx / unit) * step, y: group.y + (dy / unit) * step })
+      }
+    }
+    const along = (value, low, span) => Math.min(Math.max(value, low), low + span)
+    const touch = r + 1e-6
+    for (const box of [...walls, ...placed.filter(near)]) {
+      raw.push(
+        { x: along(group.x, box.x, box.w), y: box.y - touch },
+        { x: along(group.x, box.x, box.w), y: box.y + box.h + touch },
+        { x: box.x - touch, y: along(group.y, box.y, box.h) },
+        { x: box.x + box.w + touch, y: along(group.y, box.y, box.h) },
+      )
+    }
+    let best = null
+    const look = (at) => {
+      const spot = fit(at, r)
+      const key = [...score(spot, r, walls), Math.hypot(spot.x - group.x, spot.y - group.y)]
+      if (!best || less(key, best.key)) best = { at: spot, key }
+    }
+    look({ x: group.x, y: group.y })
+    for (const at of raw) {
+      const gap = Math.hypot(at.x - group.x, at.y - group.y)
+      if (gap <= 1e-9 || gap > far + 1e-9) continue
+      look(gap < first ? { x: group.x + ((at.x - group.x) / gap) * first, y: group.y + ((at.y - group.y) / gap) * first } : at)
+    }
+    spots[index] = best.at
+    placed.push(square(best.at.x, best.at.y, r))
+  })
+  return groups.map((group, index) => {
+    const at = spots[index]
+    const moved = Math.hypot(at.x - group.x, at.y - group.y) > printPinRadius(group, settings) + 1e-9
+    return { ...group, hx: at.x, hy: at.y, ax: group.x, ay: group.y, moved }
+  })
+}
+
+// 범례 칸(`printTitleCells` 의 entries 꼴 — 편집기가 Space 범례 뒤에 붙인다) — 빈 머리(진행 중) · 찬 머리(완료) · 숫자 원(묶음)과, 핀이
+// 쓴 분류마다 분류 견본(분류 색 + 글자, 받은 분류 차례) · 분류 없음(분류가 없거나 모르는 분류의 핀이 있을 때만 — 회색, 글자 없음).
+// 핀이 없으면 [](종이에 핀 겹이 없다). 낱말 words 는 섬 낱말(doing · done · cluster · none)이고 look 은 `PRINT_PIN_LOOKS` 넷이다.
+function printPinLegend(raw, words) {
+  const data = printPinInput(raw)
+  if (!data || !data.pins.length) return []
+  const said = words || {}
+  const [doing, done, cluster, cat] = PRINT_PIN_LOOKS
+  const used = new Set(data.pins.map((pin) => pin.cat))
+  const entries = [
+    { look: doing, label: String(said.doing || '') },
+    { look: done, label: String(said.done || '') },
+    { look: cluster, label: String(said.cluster || '') },
+  ]
+  for (const one of data.cats) if (used.has(one.id)) entries.push({ look: cat, label: one.name, fill: one.color, letter: one.letter })
+  const known = new Set(data.cats.map((one) => one.id))
+  if (data.pins.some((pin) => pin.cat === null || !known.has(pin.cat))) entries.push({ look: cat, label: String(said.none || ''), fill: '' })
+  return entries
 }

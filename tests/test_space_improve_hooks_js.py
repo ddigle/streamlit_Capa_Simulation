@@ -844,13 +844,13 @@ def test_pins_redraw_each_round_and_zoom_and_the_focus_waits_for_the_stage() -> 
 
 
 def test_the_find_box_the_print_and_the_legend_know_the_improve_layer() -> None:
-    """개선 섬은 「설비 찾기」 칸 · 목록과 「레이아웃 인쇄」 단추를 숨긴다(`is-imp` 서식 —
-    칸이 inline-flex 라 hidden 으로는 안 숨고, 서버가 `print` 칸을 걷어도 단추는 「인쇄 재료
-    없음」 으로 잠긴 채 서므로 단추를 싼 풍선 자리째 걷는다 — 계획 5-2 「섬에서 걷는 칸」). 인쇄
-    그림은 개선 겹을 떠 낸 사본에서도 걷고, 종이 인쇄에서도 숨긴다. 범례는 Space 줄 뒤에 개선
-    묶음을 붙이고, 같은 값이면 다시 그리지 않는 견줌에 개선 줄도 든다."""
+    """개선 섬은 「설비 찾기」 칸 · 목록을 숨긴다(`is-imp` 서식 — 칸이 inline-flex 라 hidden
+    으로는 안 숨는다 — 계획 5-2 「섬에서 걷는 칸」). 「레이아웃 인쇄」 단추는 다시 선다(S7 — 서버가
+    `print` 칸을 싣고, 핀 겹은 인쇄 문서가 따로 그린다). 화면 개선 겹은 인쇄 그림을 떠 낸 사본에서
+    걷고, 종이 인쇄에서도 숨긴다. 범례는 Space 줄 뒤에 개선 묶음을 붙이고, 같은 값이면 다시 그리지
+    않는 견줌에 개선 줄도 든다."""
     assert ".sle.is-imp .sle-find, .sle.is-imp .sle-find-list { display: none !important; }" in CSS
-    assert ".sle.is-imp .sle-tiphost:has(> .sle-print-toggle) { display: none !important; }" in CSS
+    assert ".sle-tiphost:has(> .sle-print-toggle)" not in CSS
     assert re.search(
         r'<span class="sle-tiphost[^"]*"[^>]*><button type="button" class="sle-print-toggle"', HTML
     )
