@@ -33,13 +33,14 @@ from test_web_equipment_tables import app  # noqa: F401 — 합성 fleet 사본�
 from test_web_shared_rest import restore  # noqa: F401 — DB 경로 · 편집본 책 되돌림
 
 from capa_simulation import settings
-from capa_simulation.api import calc_entry, grade_preview, identity_gate, write_gate
+from capa_simulation.api import calc_entry, grade_preview, identity_gate, shell_manifest, write_gate
 from capa_simulation.api.host import create_host
 from capa_simulation.audit import recorder
 from capa_simulation.auth import grades, request_context, runtime
 from capa_simulation.auth.identity import Identity
 
 V = "/api/v1"
+SUPPORT_BOX = "production_support"
 PREVIEW = identity_gate.PREVIEW_HEADER
 
 
@@ -249,18 +250,22 @@ def test_me_off_the_operational_server_has_no_preview(host: Any) -> None:
 
 
 def test_the_menu_drops_admin_and_unfinished_screens_while_previewing(
-    host: Any, signed_in: list[str]
+    host: Any, signed_in: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """지금 `test_a_preview_hides_the_unfinished_screens_too` — 보는 등급의 사이드바(구현 중 화면 ·
-    Admin Area 가 빠짐), 머리를 거두면(끝내기) 다시 선다."""
+    Admin Area 가 빠짐 — 구현 중 화면뿐인 새 화면 상자 「생산 지원」 도 상자째), 머리를
+    거두면(끝내기) 다시 선다. 상자 판정(저장 자리)은 열어 두어 구현 중 거름만 보게 한다."""
+    monkeypatch.setattr(shell_manifest, "gate_open", lambda gate: True)
     _status, body = _get(host, "/shell/manifest")
     assert body["data"]["admin_locked"] is False and body["data"]["hide_unfinished"] is False
+    assert SUPPORT_BOX in [group["slug"] for group in body["data"]["react_groups"]]
     for grade in request_context.PREVIEW_GRADES:
         _status, body = _get(host, "/shell/manifest", preview=grade)
         data = body["data"]
         assert data["admin_locked"] is True and data["hide_unfinished"] is True, grade
         labels = [item[0] for item in data["blocks"]["shell/menu"]["items"]]
         assert "Admin Area" not in labels
+        assert SUPPORT_BOX not in [group["slug"] for group in data["react_groups"]], grade
     _status, body = _get(host, "/shell/manifest")
     assert body["data"]["admin_locked"] is False
 

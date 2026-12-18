@@ -664,6 +664,28 @@ def test_purge_removes_every_key_of_the_number_and_keeps_the_row(
     assert store.create_card(draft(), who=A).no == 3
 
 
+def test_purge_finishes_when_missing_keys_answer_a_codeless_404(
+    drive: MemoryDrive, make: Make
+) -> None:
+    store = make(drive)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    hidden = store.hide_card(1, who=A)
+    real_delete = drive.delete
+
+    def codeless_missing(key: str) -> None:
+        if key not in drive.objects:
+            raise s3_small.S3Failure(s3_small.KIND_OTHER, 404, "")
+        real_delete(key)
+
+    drive.delete = codeless_missing  # type: ignore[method-assign]
+    plan = store.purge_plan(1)
+    assert store.purge_card(1, expect_rev=hidden.rev, who=A) == len(plan.keys)
+    assert drive.keys("improve/cards/1/") == [S.purged_key(1)]
+    assert drive.keys("improve/photos/1/") == []
+    assert 1 in store.read_index().purged and store.paused_for() == 0.0
+
+
 def test_purge_backs_off_when_a_newer_revision_lands(drive: MemoryDrive, make: Make) -> None:
     store = make(drive)
     store.create_card(draft(), who=A)
@@ -1274,14 +1296,59 @@ def test_the_first_write_takes_the_careful_path_then_trusts_the_probe(
     assert ("HEAD", S.card_key(1, 2), False) not in tail[:write]
 
 
-def test_writes_before_a_probe_head_first(drive: MemoryDrive, make: Make, tmp_path: Path) -> None:
+def test_the_seed_write_probes_first_then_trusts_the_probe(
+    drive: MemoryDrive, make: Make, tmp_path: Path
+) -> None:
     store = make(drive, seed_path=seed(tmp_path, [{"name": "분류 1", "letter": "1"}]))
-    store.read_categories()
-    assert store.probe() is None
+    assert store.read_categories().seeded
+    probe = store.probe()
+    assert probe is not None and probe.conditional == "지킴"
+    order = [(call.method, call.key) for call in drive.calls]
+    probed = next(at for at, (_, key) in enumerate(order) if key.startswith(S.PROBE_PREFIX))
+    assert probed < order.index(("PUT", S.category_key(1)))
     keys = [
         (call.method, call.if_none_match) for call in drive.calls if call.key == S.category_key(1)
     ]
-    assert keys[-2:] == [("HEAD", False), ("PUT", True)]
+    assert keys == [("HEAD", False), ("PUT", True)]
+
+
+def test_without_the_capability_the_seed_write_does_not_probe(
+    drive: MemoryDrive, make: Make, tmp_path: Path
+) -> None:
+    path = seed(tmp_path, [{"name": "분류 1", "letter": "1"}])
+    store = make(drive, conditional_put=False, seed_path=path)
+    assert store.read_categories().seeded and store.probe() is None
+    keys = [
+        (call.method, call.if_none_match) for call in drive.calls if call.key == S.category_key(1)
+    ]
+    assert keys[-2:] == [("HEAD", False), ("PUT", False)]
+
+
+def test_a_store_that_refuses_the_condition_header_writes_without_it(
+    drive: MemoryDrive, make: Make, tmp_path: Path
+) -> None:
+    refused: list[str] = []
+    real_put = drive.put
+
+    def refuse_header(key: str, body: bytes, **kwargs: object) -> str:
+        if kwargs["if_none_match"]:
+            refused.append(key)
+            raise s3_small.S3Failure(s3_small.KIND_OTHER, 400, "InvalidArgument")
+        return real_put(key, body, **kwargs)  # type: ignore[arg-type]
+
+    drive.put = refuse_header  # type: ignore[method-assign]
+    store = make(drive, seed_path=seed(tmp_path, [{"name": "분류 1", "letter": "1"}]))
+    assert store.read_categories().seeded
+    probe = store.probe()
+    assert probe is not None and probe.line() == "조건쓰기 거절 · 없는키 404 · 지우기 됨"
+    store.create_card(draft(cat=1), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    store.edit_card(1, base_rev=2, change=S.CardChange(text="x"), who=A)
+    assert len(refused) == 1 and refused[0].startswith(S.PROBE_PREFIX)
+    for key in (S.card_key(1, 3), S.photo_key(1, 1, "v"), S.photo_key(1, 1, "t")):
+        assert key in drive.objects
+        calls = [call.method for call in drive.calls if call.key == key]
+        assert calls[-2:] == ["HEAD", "PUT"], key
 
 
 def test_a_store_that_ignores_the_condition_heads_first(drive: MemoryDrive, make: Make) -> None:

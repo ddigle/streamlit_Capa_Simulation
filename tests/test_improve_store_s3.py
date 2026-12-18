@@ -301,6 +301,23 @@ def test_purge_deletes_only_under_the_number_and_matches_the_preview(mock_s3: Mo
     assert objects(mock, "improve/photos/1/") == {}
 
 
+def test_purge_finishes_on_a_store_that_answers_missing_deletes_with_a_codeless_404(
+    mock_s3: Mock,
+) -> None:
+    mock, target = mock_s3
+    store = server(target)
+    store.create_card(draft(), who=A)
+    store.add_photo(1, "before", view=VIEW, thumb=THUMB, who=A, today=TODAY)
+    hidden = store.hide_card(1, who=A)
+    plan = store.purge_plan(1)
+    fault = mock.force_on("DELETE", "improve/photos/1/", after=2, times=10_000, status=404, code="")
+    assert store.purge_card(1, expect_rev=hidden.rev, who=A) == len(plan.keys)
+    assert fault.times < 10_000
+    assert list(objects(mock, "improve/cards/1/")) == [S.purged_key(1)]
+    assert objects(mock, "improve/photos/1/") == {}
+    assert 1 in store.read_index().purged
+
+
 def test_remove_deletes_nothing_and_restore_brings_the_slot_back(mock_s3: Mock) -> None:
     mock, target = mock_s3
     store = server(target)
@@ -384,7 +401,7 @@ def _put(drive: S.S3Drive, key: str, body: bytes, limit: int) -> str:
 
 
 # --- 탐침 · 처음 · 다시 짓기 · 읽기 검사 ---------------------------------------------------------
-def test_the_first_write_before_a_probe_heads_first(mock_s3: Mock, tmp_path: Path) -> None:
+def test_the_seed_write_probes_first_then_trusts_the_probe(mock_s3: Mock, tmp_path: Path) -> None:
     _, target = mock_s3
     seed = tmp_path / "seed.json"
     seed.write_text(
@@ -393,12 +410,12 @@ def test_the_first_write_before_a_probe_heads_first(mock_s3: Mock, tmp_path: Pat
     spy = Spy(S.S3Drive(target))
     store = S.ImproveStore(spy, conditional_put=True, seed_path=seed)
     book = store.read_categories()
-    assert book.seeded and store.probe() is None
-    calls = [(method, cond) for method, key, cond in spy.calls if key == S.category_key(1)]
-    assert calls[-2:] == [("HEAD", False), ("PUT", True)]
-    store.create_card(draft(cat=1), who=A)
     probe = store.probe()
-    assert probe is not None and probe.line() == "조건쓰기 지킴 · 없는키 404 · 지우기 됨"
+    assert book.seeded and probe is not None
+    assert probe.line() == "조건쓰기 지킴 · 없는키 404 · 지우기 됨"
+    calls = [(method, cond) for method, key, cond in spy.calls if key == S.category_key(1)]
+    assert calls == [("HEAD", False), ("PUT", True)]
+    store.create_card(draft(cat=1), who=A)
     write = spy.calls.index(("PUT", S.card_key(1, 1), True))
     assert spy.calls[write - 1] != ("HEAD", S.card_key(1, 1), False)
 

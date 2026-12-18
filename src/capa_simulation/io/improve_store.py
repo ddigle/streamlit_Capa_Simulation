@@ -15,8 +15,9 @@ improve/_probe/<token>                  탐침 — 쓰고 곧바로 지움
   (LIST)은 부르지 않는다. 번호 차례와 판에 적힌 정수만으로 모두 찾는다.
 - **넣기만.** 한 쓰기가 카드 판 하나다(`r<N+1>` 을 새 객체로). 덮어쓰지 않으므로 버전 관리 없는
   버킷에서도 앞 판이 남는다. 새 객체는 조건부로 쓴다 — 능력 파일이 참이고 탐침이 「지킴」 이면
-  `If-None-Match: *` 만, 탐침 전이거나 「무시」 면 HEAD 로 없음을 본 뒤 그 머리를, 능력이 거짓이면
-  HEAD 뒤 그냥 PUT 한다.
+  `If-None-Match: *` 만, 탐침 전이거나 「무시」 면 HEAD 로 없음을 본 뒤 그 머리를, 탐침이
+  「거절」(저장소가 그 머리를 오류로 돌려보냄)이거나 능력이 거짓이면 HEAD 뒤 그냥 PUT 한다. 분류
+  첫 판(씨앗)도 능력이 참이면 탐침 뒤에 쓴다.
 - **요약은 파생물.** 쓸 때마다 `ver` 를 하나 올리고, 메모리 ETag 를 HEAD 로 대 본 뒤 다르면 다시
   읽어 합친다(줄 수는 줄지 않는다 — 지운 카드는 `purged` 줄). 첫 읽기에서 `next` 부터 앞으로 주워
   (`REBUILD_GAP`) 요약 뒤에 쓰인 카드를 다시 짓는다. 판 쓰기가 412 를 받으면 그 카드를 앞으로 주워
@@ -491,7 +492,7 @@ class PurgePlan:
 @dataclass(frozen=True)
 class ProbeResult:
     at: datetime
-    conditional: Literal["지킴", "무시"] | None
+    conditional: Literal["지킴", "무시", "거절"] | None
     missing: Literal["404", "403"] | None
     delete: Literal["됨", "거절"] | None
 
@@ -1375,11 +1376,16 @@ class ImproveStore:
         raise self._error_of(failure)
 
     def _delete(self, key: str) -> None:
+        """객체 하나를 지운다. 오류 코드 없는 404(`NoSuchKey` 를 싣지 않는 저장소)도 없는 키 — 지운
+        것으로 본다(영구 지우기는 없을 수 있는 사진 칸 키까지 지운다 — `purge_keys`)."""
         try:
             self.drive.delete(key)
         except S3Failure as caught:
             failure = caught
         else:
+            self._fine()
+            return
+        if failure.kind == s3_small.KIND_OTHER and failure.status == 404:
             self._fine()
             return
         raise self._error_of(failure)
@@ -1409,8 +1415,10 @@ class ImproveStore:
         raise self._error_of(failure)
 
     def _put_new(self, key: str, body: bytes, *, content_type: str, max_bytes: int) -> bool:
-        """새 객체로만 쓴다 — 들어갔으면 참, 이미 있으면(남의 것) 거짓."""
-        trusted = self.conditional_put and (self.probe() or _NO_PROBE).conditional == "지킴"
+        """새 객체로만 쓴다 — 들어갔으면 참, 이미 있으면(남의 것) 거짓. 조건 머리는 능력이 참이고
+        탐침이 「거절」 이 아닐 때만 싣는다."""
+        conditional = (self.probe() or _NO_PROBE).conditional
+        trusted = self.conditional_put and conditional == "지킴"
         if not trusted and self._head(key) is not None:
             return False
         try:
@@ -1419,7 +1427,7 @@ class ImproveStore:
                 body,
                 content_type=content_type,
                 max_bytes=max_bytes,
-                if_none_match=self.conditional_put,
+                if_none_match=self.conditional_put and conditional != "거절",
             )
         except S3Failure as caught:
             failure = caught
@@ -1466,7 +1474,9 @@ class ImproveStore:
             raise self._error_of(failure)
         return None
 
-    def _probe_conditional(self, key: str) -> Literal["지킴", "무시"]:
+    def _probe_conditional(self, key: str) -> Literal["지킴", "무시", "거절"]:
+        """방금 쓴 키에 조건 머리를 싣고 다시 쓴다 — 412 · 409 면 지킴, 덮이면 무시, 그 밖의 거절
+        (400 · 403 따위 — 같은 키를 머리 없이는 막 썼으니 머리를 받지 않는 것)이면 거절."""
         try:
             self.drive.put(key, b"{}", content_type=JSON_TYPE, max_bytes=64, if_none_match=True)
         except S3Failure as caught:
@@ -1477,7 +1487,7 @@ class ImproveStore:
             return "지킴"
         if village_saves.store_down(failure):
             raise self._error_of(failure)
-        return "무시"
+        return "거절"
 
     def _probe_delete(self, key: str) -> Literal["됨", "거절"]:
         try:
@@ -1776,7 +1786,8 @@ class ImproveStore:
                 self._settle(held)
 
     def _seed(self) -> CategoryBook:
-        """씨앗으로 첫 분류 판(분류 잠금 안). 빈 씨앗 · 끄개 read 면 쓰지 않는다. 진 쪽은 이긴 판을
+        """씨앗으로 첫 분류 판(분류 잠금 안). 빈 씨앗 · 끄개 read 면 쓰지 않는다. 능력이 참이면
+        탐침을 먼저 돈다 — 조건 머리를 거절하는 저장소에서도 첫 판이 서게. 진 쪽은 이긴 판을
         읽는다."""
         items = seed_items(self.seed_path)
         if not items or switch() != "on":
@@ -1785,6 +1796,8 @@ class ImproveStore:
         if len(body) > CATEGORY_MAX_BYTES:
             return CategoryBook(0, ())
         key = category_key(1)
+        if self.conditional_put:
+            self.ensure_probe()
         if self._put_new(key, body, content_type=JSON_TYPE, max_bytes=CATEGORY_MAX_BYTES):
             book = CategoryBook(1, items, seeded=True, seed_bytes=len(body))
         else:

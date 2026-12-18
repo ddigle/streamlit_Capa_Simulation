@@ -25,8 +25,9 @@ BigDataQuery 자동 로그인 계정 객체(`io/bdq_login_store`)도 이 경계�
   그쪽 403 이 저장소의 인증 거절로 읽힌다. 3xx 는 그 밖 응답으로 올린다.
 - **`If-None-Match: *` 는 능력 파일과 탐침이 지킴을 보인 곳에서만 싣는다** — 부르는 쪽이
   `put_object(..., if_none_match=True)` 로 고른다(기본은 싣지 않음). 탐침 전이거나 탐침이
-  「무시」 를 보였으면 부르는 쪽이 `head_object` 로 없음을 먼저 본다(`io/improve_store`). 이미
-  있으면 412(또는 409 `ConditionalRequestConflict`)이고 `KIND_PRECONDITION` 으로 올린다.
+  「무시」 를 보였으면 부르는 쪽이 `head_object` 로 없음을 먼저 보고, 「거절」 을 보였으면 머리를
+  싣지 않는다(`io/improve_store`). 이미 있으면 412(또는 409 `ConditionalRequestConflict`)이고
+  `KIND_PRECONDITION` 으로 올린다.
   `If-Match` 는 보내지 않는다 — 확인하지 못한 능력은 없는 것으로 본다(`docs/objectstore_setup.md`
   2단계). 조건을 싣지 않는 쪽의 덮어쓰기 막기도 부르는 쪽이 `head_object` 로 한다.
 - 실패는 `S3Failure` 하나이고 까닭 분류 · HTTP 상태 · 저장소 오류 코드만 담는다. 키 · 서명 · 주소 ·
