@@ -453,10 +453,18 @@ def test_the_editor_draws_the_pin_layer_last_outside_the_screen_layer() -> None:
     # 혼자 선 종이 핀은 분류 글자, 묶음은 수다(화면 핀과 달리 — 2026-12-18 「화면은 색만 ·
     # 종이는 글자」).
     assert "const mark = single ? String((cat && cat.letter) || '') : String(pin.count)" in layer
+    # 인쇄 범례 견본도 분류 글자를 넘겨받아 그린다 — 화면 견본에서 글자를 걷은 뒤에도 종이 몫이다.
     swatch = section[
-        section.index("function printSwatch(") : section.index("function printBandSvg(")
+        section.index("function printSwatch(") : section.index("function printPinSwatch(")
     ]
-    assert "if (PRINT_PIN_LOOKS.includes(look)) return printPinSwatch(" in swatch
+    assert (
+        "if (PRINT_PIN_LOOKS.includes(look)) "
+        "return printPinSwatch({ look, fill, letter }, x, y, size, pal)"
+    ) in swatch
+    pin_swatch = section[
+        section.index("function printPinSwatch(") : section.index("function printBandSvg(")
+    ]
+    assert "look === 'imp-cat' ? String(letter || '')" in pin_swatch
 
 
 def test_the_fit_file_never_calls_the_screen_pin_file() -> None:
