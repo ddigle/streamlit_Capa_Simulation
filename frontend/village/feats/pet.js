@@ -194,12 +194,12 @@ function alive(k, now) {
 // 두고 처음 뜬 때는 곧바로 · 그 뒤로는 서서히 옮긴다(glide). box 는 이름표 상자(draw.js tagBox — 글꼴은 부르는 쪽이 맞춰 둠). 막은 사람의 것은 자리도 없다
 export function petSpread(box, place, glide) {
   if (!shown.size) return;
-  const now = performance.now(), spr = heartSprite(), w = spr.width * V.S, up = 2 * V.dpr + (spr.height + HEART_UP) * V.S, list = [];
+  const now = performance.now(), spr = heartSprite(), w = spr.width * V.S, up = 2 * V.dpr + (spr.height + HEART_UP) * V.S, tags = [];
   for (const k of [...shown.keys()]) {
     const q = alive(k, now); if (!q || shut(k)) continue;
-    const b = box(calledOf(q), ...tagAt(q)); if (b) list.push([k, b]);
+    const b = box(calledOf(q), ...tagAt(q)); if (b) tags.push([k, b]);
   }
-  for (const [k, b] of list.sort((p, q) => q[1].y - p[1].y)) {
+  for (const [k, b] of tags.sort((p, q) => q[1].y - p[1].y)) {
     const all = { x: b.x, y: b.y - up / 2, w: Math.max(b.w, w), h: b.h + up }, [x, y] = place(all), m = lift.get(k) || {};
     lift.set(k, { rise: glide(m.rise, y === all.y ? 0 : (b.rawY - y - up / 2) / V.S), aside: glide(m.aside, x === all.x ? 0 : (x - b.rawX) / V.S) });
   }
