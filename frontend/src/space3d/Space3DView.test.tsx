@@ -113,6 +113,8 @@ vi.mock('./renderer.ts', () => ({
         fake.picks.push([x, y])
         return hold.pick
       },
+      setPins: () => undefined,
+      pinScreens: () => [],
       resize: () => undefined,
       render: () => {
         fake.renders += 1

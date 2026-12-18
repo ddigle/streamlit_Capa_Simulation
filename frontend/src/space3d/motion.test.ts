@@ -1,4 +1,4 @@
-// Purpose: 시험 — 3D 보기 움직임 · 시선(motion.ts): 방향 규약(three 카메라와 맞댐) · 벽 따라 미끄러짐 · 모서리 · 큰 dt 뚫림 없음 · 도면 묶음 · 시선 가장 가까운 것 · 가림 · 원뿔 · 통로 띠 · 키 묶음.
+// Purpose: 시험 — 3D 보기 움직임 · 시선(motion.ts): 방향 규약(three 카메라와 맞댐) · 벽 따라 미끄러짐 · 모서리 · 큰 dt 뚫림 없음 · 도면 묶음 · 시선 가장 가까운 것 · 가림 · 원뿔 · 핀 가림 줄(firstBlock) · 통로 띠 · 키 묶음.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { TOKENS } from '../tokens/gen/tokens.ts'
@@ -7,6 +7,7 @@ import {
   MAX_STEP_S,
   MOVE_CODES,
   STILL,
+  firstBlock,
   forwardOf,
   gazeTarget,
   isFree,
@@ -445,6 +446,29 @@ describe('시선 — 눈길이 향한 설비', () => {
     )
     expect(gazeTarget(pose(3, 5), broken)?.id).toBe('U1')
     expect(gazeTarget(pose(Number.NaN, 5), broken)).toBeNull()
+  })
+})
+
+describe('핀 가림 줄 — firstBlock', () => {
+  const eye = { x: 3, y: EYE_M, z: 5 }
+
+  it('줄을 막는 설비 겉면까지의 거리를 낸다(설비 U1 은 x 6 에서 시작)', () => {
+    expect(firstBlock(eye, { x: 9, y: EYE_M, z: 5 }, SCENE)).toBeCloseTo(3, 6)
+  })
+
+  it('설비 위로 지나는 줄(높이 2.4 위)은 막지 않는다', () => {
+    expect(firstBlock({ x: 3, y: 3, z: 5 }, { x: 9, y: 3.3, z: 5 }, SCENE)).toBeNull()
+  })
+
+  it('기둥 · 벽도 막고, 줄 끝보다 먼 것은 막지 않는다', () => {
+    expect(firstBlock({ x: 10.3, y: EYE_M, z: 11 }, { x: 10.3, y: EYE_M, z: 6 }, SCENE)).toBeCloseTo(11 - 8.6, 6)
+    expect(firstBlock(eye, { x: 5, y: EYE_M, z: 5 }, SCENE)).toBeNull()
+    expect(firstBlock({ x: 3, y: EYE_M, z: 1 }, { x: 3, y: EYE_M, z: -2 }, SCENE)).toBeCloseTo(1, 6)
+  })
+
+  it('길이 0 · 수가 아닌 점은 null', () => {
+    expect(firstBlock(eye, eye, SCENE)).toBeNull()
+    expect(firstBlock(eye, { x: Number.NaN, y: 0, z: 0 }, SCENE)).toBeNull()
   })
 })
 
