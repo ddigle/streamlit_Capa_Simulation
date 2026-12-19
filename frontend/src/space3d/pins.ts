@@ -2,9 +2,12 @@
 // 핀 자리는 답 JSON 칸 그대로(편집기 칸 · 원점 왼쪽 아래)이고, 장면 점은 설비 상자와 같은 식(scene.ts scenePoint)으로 뒤집는다.
 // 화면 고르기 · 조준은 그리는 쪽이 투영한 화면 점(CSS px)을 받아 고른다 — 가린 핀(hidden)은 고르지 않는다.
 // 반경은 끝을 넣는다(거리 ≤ 반경). 같은 거리면 깊이가 가까운 쪽, 그것도 같으면 번호가 작은 쪽이다(같은 입력 → 같은 답).
+// 머리 칠(pinPaint)은 진행 중 빈 머리 · 완료 찬 머리이고 테는 분류 색이다. 화면 핀은 분류를 색만으로 나타낸다 — 분류 글자를 그리지 않는다(이름은 작은 창 · 읽기 이름).
+import type { ImproveState } from '../improve/types.ts'
+import { TOKENS } from '../tokens/gen/tokens.ts'
 import { PIN_M } from './dims.ts'
 import { scenePoint } from './scene.ts'
-import type { Vec2 } from './types.ts'
+import type { Vec2, ViewerTheme } from './types.ts'
 
 /** 둘러보기 · 큰 지도에서 누른 점과 핀 머리 사이 고르는 반경(CSS px). */
 export const PIN_PICK_PX = 14
@@ -96,4 +99,21 @@ export function aimPin(
 /** 핀 머리 깊이 시험 — 걷기만 참(설비 뒤 핀이 가려짐), 둘러보기 · 큰 지도는 거짓(늘 보임). */
 export function pinDepthTest(mode: ViewMode): boolean {
   return mode === 'walk'
+}
+
+const PIN_HEX = /^#[0-9A-Fa-f]{6}$/
+
+/** 분류 색 → #RRGGBB — #RRGGBB 는 그대로, 색 열쇠(blue · rose …)는 그 테마의 Space 표지 글 색(카드 창 catColors.css · 도면 핀과 같은 표), 그 밖은 빈 글(분류 없음). */
+export function pinHex(color: string, theme: ViewerTheme): string {
+  if (PIN_HEX.test(color)) return color.toUpperCase()
+  const named: Readonly<Record<string, string>> = TOKENS.palettes[theme].SPACE_MARK_TEXT_COLORS
+  return Object.hasOwn(named, color) ? (named[color] ?? '') : ''
+}
+
+/** 핀 머리 칠 — 테 · 바탕 색(#RRGGBB). 진행 중은 빈 머리(바탕 = 겉면 색), 완료는 찬 머리(바탕 = 분류 색), 테는 늘 분류 색이다.
+ *  분류가 없으면 분류 색 대신 흐린 글자색이다(도면 핀 --sle-muted 와 같은 뜻). */
+export function pinPaint(pin: { state: ImproveState; color: string }, theme: ViewerTheme): { ring: string; fill: string } {
+  const palette = TOKENS.palettes[theme]
+  const tone = pinHex(pin.color, theme) || palette.TEXT_MUTED
+  return { ring: tone, fill: pin.state === 'done' ? tone : palette.SURFACE }
 }

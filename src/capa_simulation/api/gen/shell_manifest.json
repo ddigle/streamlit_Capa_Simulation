@@ -679,11 +679,11 @@
    "condition_tabs": null,
    "equipment_scenario": null,
    "equipment_scenario_tabs": null,
-   "implementing": true,
-   "unfinished": true,
+   "implementing": false,
+   "unfinished": false,
    "pending_source": null,
-   "in_progress": true,
-   "wip_title": "구현 중"
+   "in_progress": false,
+   "wip_title": ""
   },
   {
    "id": "improve_cards",
@@ -702,11 +702,34 @@
    "condition_tabs": null,
    "equipment_scenario": null,
    "equipment_scenario_tabs": null,
-   "implementing": true,
-   "unfinished": true,
+   "implementing": false,
+   "unfinished": false,
    "pending_source": null,
-   "in_progress": true,
-   "wip_title": "구현 중"
+   "in_progress": false,
+   "wip_title": ""
+  },
+  {
+   "id": "improve_report",
+   "href": "improve_report",
+   "path": "/improve_report",
+   "title": "개선 보고",
+   "tab_label": "개선 보고",
+   "has_guide": false,
+   "howto": null,
+   "icon": "summarize",
+   "default": false,
+   "reads_scenario": false,
+   "reads_period": false,
+   "has_condition_cards": false,
+   "has_page_conditions": true,
+   "condition_tabs": null,
+   "equipment_scenario": null,
+   "equipment_scenario_tabs": null,
+   "implementing": false,
+   "unfinished": false,
+   "pending_source": null,
+   "in_progress": false,
+   "wip_title": ""
   }
  ],
  "home": "home",
@@ -770,7 +793,8 @@
    "after": "production_progress",
    "pages": [
     "improve_map",
-    "improve_cards"
+    "improve_cards",
+    "improve_report"
    ],
    "gate": "improve"
   }

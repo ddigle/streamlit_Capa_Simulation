@@ -1,4 +1,4 @@
-// Purpose: 3D 보기 그리는 쪽 — 장면 모형(FloorScene)을 three 로 세워 걷기 · 둘러보기 카메라로 그리고, 시선 강조 · 화면 자리 · 누름 고르기 · 풀기를 맡는다(createViewer).
+// Purpose: 3D 보기 그리는 쪽 — 장면 모형(FloorScene)을 three 로 세워 걷기 · 둘러보기 카메라로 그리고, 시선 강조 · 개선 카드 핀 겹 · 화면 자리 · 누름 고르기 · 풀기를 맡는다(createViewer).
 // 꼴은 반도체 클린룸 라인 디지털 트윈을 본보기로 한다 — 격자 무늬 에폭시 바닥, 판넬 벽과 걸레받이, FFU 천장과 조명 띠, 콘크리트 기둥,
 // 받침 · 모서리 선 · 신호등 · 이름판이 달린 설비 상자(설비 테 — 반입 전 반투명 · 점선, 반출/이설 예정 바닥 두 겹 테와 둘러보기의 윗면 두 겹 테 · 정지 중과 판정의 두 빗금 · 바닥색으로 섞은 흐림, 표지는 signs.ts), 문 · 반입구 구멍의 금속 틀과 통로 빛 판 · 안내판, 바닥 칠(영역 · 동선 · 발자국 ·
 // 베이 · 도형 · 글자). 둘러보기는 천장을 걷고 벽을 낮춘 돌하우스다. 정적인 것은 재료마다 한 기하로 묶고(묶음 짓개 Batch — 합친 기하와
@@ -34,6 +34,8 @@ import {
   ORBIT_ZOOM_STEP,
   PANEL_M,
   PASSAGE_M,
+  PIN_FOOT_M,
+  PIN_HEAD_PX,
   PLINTH_M,
   PORTAL_DEPTH_M,
   PRE_DASH_M,
@@ -60,17 +62,20 @@ import {
   DECAL_LAYER,
   buildLabelAtlas,
   createMaterialKit,
+  canvas2d,
   dimHex,
   edgeColor,
   hatchTone,
   makeSignTexture,
   parseHex,
   shadeHex,
+  texture,
   type LabelAtlas,
   type LabelEntry,
   type MaterialKit,
 } from './materials.ts'
 import { lookDirection } from './motion.ts'
+import { pinDepthTest, pinPaint, type ScreenPin } from './pins.ts'
 import { sidePlate, signPanel, unitFaces, unitTopM } from './plates.ts'
 import { unitRing } from './scene.ts'
 import { planSigns, plateLayout, signGeometry, signMaterial, signMeasure, signShape, signTexture } from './signs.ts'
@@ -92,6 +97,7 @@ import {
   type Viewer,
   type ViewerInfo,
   type ViewerOptions,
+  type ViewerPin,
   type ViewerTheme,
   type ViewMode,
 } from './types.ts'
@@ -1634,6 +1640,203 @@ function panelSpotM(unit: Pick<UnitBox, 'height'>): number {
   return unitTopM(unit) + 0.3
 }
 
+// ── 개선 카드 핀 ─────────────────────────────────────────────────────────────
+
+/** 핀 머리 그림판 한 칸(px) · 한 줄 칸 수 — 같은 칠의 핀은 한 칸을 나눈다. */
+const PIN_CELL_PX = 64
+const PIN_ROW_CELLS = 8
+/** 핀 머리 그리는 차례 — 뜬 표지(SIGN_ORDER) 위. */
+export const PIN_ORDER = 14
+/** 핀 세로 줄 그리는 차례 — 통로 안내 스프라이트(12) 뒤 · 뜬 표지(SIGN_ORDER) 앞, 늘 머리(PIN_ORDER) 앞이다. 줄은 깊이를 쓰지 않아
+ *  걷기(머리 깊이 시험 켬)에서도 머리가 제 줄 위에 그려진다 — 줄이 깊이를 쓰면 올려다볼 때 머리 가운데 아래로 줄이 비친다. */
+export const PIN_LINE_ORDER = 12.5
+
+/** 핀 머리 한 칸 — 칠(pinPaint)뿐이다. 화면 핀은 분류를 색만으로 나타내 글자를 그리지 않는다. */
+export type PinCell = { ring: string; fill: string }
+
+/** 핀 머리 칸 짜임(순수) — 같은 칠은 한 칸이다. of[i] 는 핀 i 의 칸. */
+export function planPinCells(pins: readonly Pick<ViewerPin, 'state' | 'color'>[], theme: ViewerTheme): { cells: PinCell[]; of: number[] } {
+  const cells: PinCell[] = []
+  const seen = new Map<string, number>()
+  const of = pins.map((pin) => {
+    const cell: PinCell = pinPaint(pin, theme)
+    const key = `${cell.ring}|${cell.fill}`
+    const found = seen.get(key)
+    if (found !== undefined) return found
+    cells.push(cell)
+    seen.set(key, cells.length - 1)
+    return cells.length - 1
+  })
+  return { cells, of }
+}
+
+/** 칸 i 의 UV — 그림판 왼쪽 위부터 한 줄 PIN_ROW_CELLS 칸. */
+export function pinCellUv(index: number, count: number): { u0: number; v0: number; u1: number; v1: number } {
+  const rows = Math.max(1, Math.ceil(count / PIN_ROW_CELLS))
+  const pageH = 2 ** Math.ceil(Math.log2(rows * PIN_CELL_PX))
+  const pageW = PIN_ROW_CELLS * PIN_CELL_PX
+  const x = (index % PIN_ROW_CELLS) * PIN_CELL_PX
+  const y = Math.floor(index / PIN_ROW_CELLS) * PIN_CELL_PX
+  return { u0: x / pageW, u1: (x + PIN_CELL_PX) / pageW, v1: 1 - y / pageH, v0: 1 - (y + PIN_CELL_PX) / pageH }
+}
+
+function pinTexture(cells: readonly PinCell[], anisotropy: number): THREE.CanvasTexture {
+  const rows = Math.max(1, Math.ceil(cells.length / PIN_ROW_CELLS))
+  const { canvas, ctx } = canvas2d(PIN_ROW_CELLS * PIN_CELL_PX, 2 ** Math.ceil(Math.log2(rows * PIN_CELL_PX)))
+  const half = PIN_CELL_PX / 2
+  cells.forEach((cell, i) => {
+    const cx = (i % PIN_ROW_CELLS) * PIN_CELL_PX + half
+    const cy = Math.floor(i / PIN_ROW_CELLS) * PIN_CELL_PX + half
+    ctx.beginPath()
+    ctx.arc(cx, cy, half - 6, 0, Math.PI * 2)
+    ctx.fillStyle = cell.fill
+    ctx.fill()
+    ctx.lineWidth = 6
+    ctx.strokeStyle = cell.ring
+    ctx.stroke()
+  })
+  return texture(canvas, false, anisotropy)
+}
+
+/** 핀 머리 꼭짓점 셰이더 — 네 꼭짓점이 머리 점 하나에 있고 화면에서 PIN_HEAD_PX 로 편다(거리와 상관없이 같은 크기 — 뜬 표지 셰이더 꼴). */
+function pinVertex(source: string): string {
+  return source
+    .replace(
+      '#include <common>',
+      `#include <common>
+attribute vec2 pinCorner;
+uniform vec2 viewHalf;`,
+    )
+    .replace(
+      '#include <project_vertex>',
+      `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+gl_Position = projectionMatrix * mvPosition;
+gl_Position.xy += pinCorner * ${PIN_HEAD_PX.toFixed(1)} / viewHalf * gl_Position.w;`,
+    )
+}
+
+/** 핀 겹 — 머리(늘 카메라를 보는 기하 하나) · 세로 줄(LineSegments 하나) · 이 겹이 만든 자원. */
+export type PinLayer = { root: THREE.Group; head: THREE.Mesh; line: THREE.LineSegments; disposables: { dispose(): void }[] }
+
+/**
+ * 핀 겹을 짓는다(핀이 없으면 null) — 머리는 분류 색 동그라미(진행 중 빈 · 완료 찬 — 글자 없음)이고 깊이 시험은 보는 법(pinDepthTest — 걷기만 켬)을 따른다. 세로 줄은
+ * 바닥 위에서 머리까지이고 깊이 시험을 늘 켠다(걷기에서 설비 뒤 줄이 가려짐). 줄은 깊이를 쓰지 않고 머리 앞 차례(PIN_LINE_ORDER)에 그린다 —
+ * 머리가 제 줄에 가리지 않는다. viewHalf 는 뜬 표지와 같은 캔버스 반 크기다.
+ */
+export function buildPins(pins: readonly ViewerPin[], theme: ViewerTheme, mode: ViewMode, viewHalf: { value: THREE.Vector2 }, anisotropy: number): PinLayer | null {
+  if (pins.length === 0) return null
+  const plan = planPinCells(pins, theme)
+  const map = pinTexture(plan.cells, anisotropy)
+  const position: number[] = []
+  const uv: number[] = []
+  const corner: number[] = []
+  const index: number[] = []
+  const linePosition: number[] = []
+  const lineColor: number[] = []
+  pins.forEach((pin, i) => {
+    const cell = plan.cells[plan.of[i] ?? 0]
+    if (!cell) return
+    const at = pinCellUv(plan.of[i] ?? 0, plan.cells.length)
+    const base = position.length / 3
+    for (const [x, y] of [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ] as const) {
+      position.push(pin.base.x, pin.top, pin.base.y)
+      uv.push(x < 0 ? at.u0 : at.u1, y < 0 ? at.v0 : at.v1)
+      corner.push(x, y)
+    }
+    index.push(base, base + 1, base + 2, base, base + 2, base + 3)
+    linePosition.push(pin.base.x, PIN_FOOT_M, pin.base.y, pin.base.x, pin.top, pin.base.y)
+    const tone = linear(cell.ring)
+    lineColor.push(tone.r, tone.g, tone.b, tone.r, tone.g, tone.b)
+  })
+  const headGeo = new THREE.BufferGeometry()
+  headGeo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  headGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  headGeo.setAttribute('pinCorner', new THREE.Float32BufferAttribute(corner, 2))
+  headGeo.setIndex(index)
+  const headMat = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.05, depthWrite: false, depthTest: pinDepthTest(mode), toneMapped: false, fog: false })
+  headMat.onBeforeCompile = (shader) => {
+    shader.uniforms['viewHalf'] = viewHalf
+    shader.vertexShader = pinVertex(shader.vertexShader)
+  }
+  const head = new THREE.Mesh(headGeo, headMat)
+  head.renderOrder = PIN_ORDER
+  head.frustumCulled = false
+  const lineGeo = new THREE.BufferGeometry()
+  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePosition, 3))
+  lineGeo.setAttribute('color', new THREE.Float32BufferAttribute(lineColor, 3))
+  const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, toneMapped: false, depthTest: true, depthWrite: false, transparent: true })
+  const line = new THREE.LineSegments(lineGeo, lineMat)
+  line.renderOrder = PIN_LINE_ORDER
+  const root = new THREE.Group()
+  root.name = 'improve-pins'
+  root.add(line, head)
+  return { root, head, line, disposables: [map, headGeo, headMat, lineGeo, lineMat] }
+}
+
+/** 핀 머리의 화면 자리(투영만 — 가림은 부르는 쪽). depth 는 카메라에서 머리까지 거리(m). */
+export function projectPins(pins: readonly ViewerPin[], camera: THREE.PerspectiveCamera, width: number, height: number): ScreenPin[] {
+  return pins.map((pin) => {
+    const v = new THREE.Vector3(pin.base.x, pin.top, pin.base.y)
+    const depth = v.distanceTo(camera.position)
+    const view = v.clone().applyMatrix4(camera.matrixWorldInverse)
+    const behind = view.z > -camera.near
+    v.project(camera)
+    const at = ndcToScreen(v.x, v.y, v.z, behind, width, height)
+    return { no: pin.no, sx: at.x, sy: at.y, depth, hidden: !at.visible }
+  })
+}
+
+/** 얹은 핀과 그 겹 — 장면 뿌리를 다시 지으면 attach 로 새 뿌리에 다시 얹고(테마 색 · 깊이 시험을 지금 것으로), 뿌리를 걷으면(null) 겹을 푼다.
+ *  createViewer 가 쥐고, WebGL 없이 시험한다. */
+export class PinShelf {
+  pins: readonly ViewerPin[] = []
+  layer: PinLayer | null = null
+  private root: THREE.Object3D | null = null
+  private readonly viewHalf: { value: THREE.Vector2 }
+  private readonly anisotropy: number
+
+  constructor(viewHalf: { value: THREE.Vector2 }, anisotropy: number) {
+    this.viewHalf = viewHalf
+    this.anisotropy = anisotropy
+  }
+
+  /** 핀을 바꿔 얹는다(빈 배열 = 걷음). */
+  set(pins: readonly ViewerPin[], theme: ViewerTheme, mode: ViewMode): void {
+    this.pins = [...pins]
+    this.place(theme, mode)
+  }
+
+  /** 새 뿌리에 다시 얹는다 — null 이면 겹만 푼다(핀은 쥔 채). */
+  attach(root: THREE.Object3D | null, theme: ViewerTheme, mode: ViewMode): void {
+    this.root = root
+    this.place(theme, mode)
+  }
+
+  /** 보는 법이 바뀜 — 머리 깊이 시험만 고친다(걷기만 켬). */
+  setMode(mode: ViewMode): void {
+    if (this.layer) (this.layer.head.material as THREE.MeshBasicMaterial).depthTest = pinDepthTest(mode)
+  }
+
+  private drop(): void {
+    if (!this.layer) return
+    this.layer.root.removeFromParent()
+    for (const item of this.layer.disposables) item.dispose()
+    this.layer = null
+  }
+
+  private place(theme: ViewerTheme, mode: ViewMode): void {
+    this.drop()
+    if (!this.root) return
+    this.layer = buildPins(this.pins, theme, mode, this.viewHalf, this.anisotropy)
+    if (this.layer) this.root.add(this.layer.root)
+  }
+}
+
 // ── 그리는 쪽 ───────────────────────────────────────────────────────────────
 
 function openContext(canvas: HTMLCanvasElement): WebGL2RenderingContext {
@@ -1692,6 +1895,8 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       : null
 
   let built: Built | null = null
+  // 얹은 개선 카드 핀 — 장면을 다시 지으면(층 · 테마) 새 뿌리에 다시 얹는다.
+  const pinShelf = new PinShelf(kit.viewHalf, anisotropy)
   let mode: ViewMode = 'walk'
   let pose: Pose = { x: 0, y: 0, yaw: 0, pitch: 0 }
   let highlight: string | null = null
@@ -1761,6 +1966,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
 
   function disposeBuilt(): void {
     if (!built) return
+    pinShelf.attach(null, theme, mode)
     built.ring?.geometry.dispose()
     world.remove(built.root)
     for (const d of built.disposables) d.dispose()
@@ -1787,6 +1993,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
     applyMode()
     placeMe()
     applyHighlight(highlight)
+    pinShelf.attach(built.root, theme, mode)
   }
 
   /** 설비 하나의 몸통 색을 바꾼다 — 실물이면 불투명 메시, 반입 전이면 반투명 메시의 그 인스턴스. */
@@ -1871,6 +2078,7 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       mode = next
       orbit.finish(floorSize(), cssW / cssH)
       applyMode()
+      pinShelf.setMode(mode)
       updateCamera()
     },
     setPose(next: Pose) {
@@ -1937,6 +2145,13 @@ export function createViewer(canvas: HTMLCanvasElement, options: ViewerOptions):
       const order = hit.object === built.bodies ? built.bodyUnits : hit.object === built.ghosts ? built.ghostUnits : null
       const at = order?.[hit.instanceId]
       return at === undefined ? null : (built.units[at]?.id ?? null)
+    },
+    setPins(next: readonly ViewerPin[]) {
+      if (disposed) return
+      pinShelf.set(next, theme, mode)
+    },
+    pinScreens(): ScreenPin[] {
+      return pinShelf.layer ? projectPins(pinShelf.pins, camera, cssW, cssH) : []
     },
     resize(widthPx: number, heightPx: number) {
       if (disposed) return

@@ -9,7 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final, Literal
 
@@ -23,10 +23,6 @@ from capa_simulation.module_registry import ModuleScan
 # `(구현중)`·`(구현 중)`·`(DB 셋팅중)` 세 표기가 섞여 있었고 페이지 본문 제목과도
 # 달랐다. 본문이 이미 쓰고 있던 표기로 통일했다.
 IMPLEMENTING_SUFFIX = "(구현중)"
-
-# 개선 카드 「구현 중」 — 화면 선언과 창구(api/improve_gate)가 함께 읽는 한 곳. S4 에서 이 줄을
-# 지운다.
-IMPROVE_UNFINISHED: Final = True
 
 
 def _implementing(title: str) -> str:
@@ -602,12 +598,14 @@ SIDEBAR_GROUPS: tuple[SidebarGroupSpec, ...] = (
     SidebarGroupSpec("dynamic_capa", DYNAMIC_CAPA, DYNAMIC_CAPA_SUBPAGES),
 )
 
-# 목록 → 개선 지도 주소 인자(screen_links 표가 이 상수를 가리킨다 — 화면은 FE/improve/link.ts).
+# 목록 → 개선 지도 · 개선 지도 가장자리 → 목록(find 는 카드 번호 찾기) 주소 인자(screen_links 표가
+# 이 상수를 가리킨다 — 화면은 FE/improve/link.ts).
 IMPROVE_FLOOR_PARAM: Final = "floor"
 IMPROVE_CARD_PARAM: Final = "card"
 IMPROVE_FROM_PARAM: Final = "from"
 IMPROVE_TO_PARAM: Final = "to"
 IMPROVE_CATS_PARAM: Final = "cats"
+IMPROVE_FIND_PARAM: Final = "find"
 
 
 @dataclass(frozen=True)
@@ -633,7 +631,6 @@ IMPROVE_MAP = PageSpec(
     reads_scenario=False,
     reads_period=False,
     has_page_conditions=True,
-    in_progress=IMPROVE_UNFINISHED,
 )
 IMPROVE_CARDS = PageSpec(
     "frontend/src/screens/improve_cards",
@@ -642,7 +639,13 @@ IMPROVE_CARDS = PageSpec(
     reads_scenario=False,
     reads_period=False,
     has_page_conditions=True,
-    in_progress=IMPROVE_UNFINISHED,
+)
+# 개선 보고 — 카드 목록 선언을 그대로 따르고 화면 폴더 · 이름 · 그림만 다르다.
+IMPROVE_REPORT = replace(
+    IMPROVE_CARDS,
+    path="frontend/src/screens/improve_report",
+    title="개선 보고",
+    icon=":material/summarize:",
 )
 REACT_GROUPS: tuple[ReactGroupSpec, ...] = (
     ReactGroupSpec(
@@ -650,7 +653,7 @@ REACT_GROUPS: tuple[ReactGroupSpec, ...] = (
         "생산 지원",
         ":material/handyman:",
         "production_progress",
-        (IMPROVE_MAP, IMPROVE_CARDS),
+        (IMPROVE_MAP, IMPROVE_CARDS, IMPROVE_REPORT),
     ),
 )
 REACT_SPECS: tuple[PageSpec, ...] = tuple(page for group in REACT_GROUPS for page in group.pages)

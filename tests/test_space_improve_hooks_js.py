@@ -47,12 +47,22 @@ SAMPLE: dict[str, Any] = json.loads(
            {"id": 2, "letter": "2", "name": "분류 2", "color": "#1565C0", "retired": true}],
   "placing": false, "draft": null, "open": 9,
   "focus": {"no": 4, "token": "t-1"},
-  "words": {"doing": "진행 중", "done": "완료", "cluster": "카드", "none": "분류 없음", "legend": "개선 카드"}}}"""  # noqa: E501
+  "words": {"doing": "진행 중", "done": "완료", "cluster": "카드", "none": "분류 없음", "legend": "개선 카드",
+            "outside": "구역 밖", "off": "도면 밖"},
+  "mode": "pin",
+  "cells": [{"col": 1, "row": 0, "count": 2}, {"col": 4, "row": 2, "count": 1}],
+  "cellSize": 10,
+  "zones": {"zones": [{"name": "DEMO-Z1", "count": 2, "x": 0, "y": 0, "w": 30, "h": 10},
+                      {"name": "DEMO-Z2", "count": 1, "x": 30, "y": 10, "w": 20, "h": 20}], "outside": 0},
+  "edges": [{"no": 11, "x": -3.0, "y": 5.0, "title": "합성 카드 11"}],
+  "range": {"from": "2026-11-18", "to": "2026-12-18"}}}"""  # noqa: E501
 )
 # 섬 → 화면 사건 값 표본(섬 data 의 epoch 는 "e-1").
 POINT = {"epoch": "e-1", "x": 21.3, "y": 7.0}
 PIN = {"epoch": "e-1", "no": 9}
 CANCEL = {"epoch": "e-1"}
+OFF = {"epoch": "e-1", "no": 11}
+WORDS = ("doing", "done", "cluster", "none", "legend", "outside", "off")
 DEFAULTS = {"clusterPx": 24, "splitZoom": 1.6, "maxZoom": 8}
 
 
@@ -107,7 +117,7 @@ def test_the_sample_island_data_reads_back_as_it_was_with_the_default_settings()
     read = _pure({"data": [SAMPLE["improve"]]})["data"][0]
     assert read == {
         **SAMPLE["improve"],
-        "settings": {**DEFAULTS, "shadeSteps": 5, "edgeInsetPx": 10},
+        "settings": {**DEFAULTS, "shadeSteps": 5, "edgeInsetPx": 10, "edgeGapPx": 24},
     }
 
 
@@ -155,7 +165,7 @@ def test_broken_fields_read_as_empty_values() -> None:
         None,
         None,
     )
-    assert first["words"] == {"doing": "", "done": "완료", "cluster": "", "none": "", "legend": ""}
+    assert first["words"] == {**dict.fromkeys(WORDS, ""), "done": "완료"}
     assert {name: first["settings"][name] for name in DEFAULTS} == {**DEFAULTS, "maxZoom": 4}
     empty = {
         "pins": [],
@@ -164,10 +174,71 @@ def test_broken_fields_read_as_empty_values() -> None:
         "draft": None,
         "open": None,
         "focus": None,
-        "words": dict.fromkeys(("doing", "done", "cluster", "none", "legend"), ""),
+        "words": dict.fromkeys(WORDS, ""),
+        "mode": "pin",
+        "cells": [],
+        "cellSize": 0,
+        "zones": None,
+        "edges": [],
+        "range": None,
     }
     for other in read[1:]:
         assert {key: other[key] for key in empty} == empty
+
+
+def test_the_view_kind_counts_and_edges_read_only_their_right_shapes() -> None:
+    """보기 종류는 모르면 핀, 밀도 칸은 0 이상 정수 칸 · 1 이상 수만(같은 칸은 앞 줄), 칸 크기는
+    양수가 아니면 0, 구역은 꼴이 아니면 null 이고 줄은 이름 글 · 0 이상 수 · 양수 크기만(구역 밖은
+    0 이상 정수가 아니면 0), 가장자리는 번호 · 자리가 맞는 줄만(번호가 거듭되면 앞 줄), 범위는
+    날짜 둘이 from ≤ to 일 때만이다."""
+    broken = {
+        "mode": "heat",
+        "cells": [
+            {"col": 1, "row": 0, "count": 2},
+            {"col": 1, "row": 0, "count": 9},
+            {"col": -1, "row": 0, "count": 1},
+            {"col": 2, "row": 1.5, "count": 1},
+            {"col": 3, "row": 0, "count": 0},
+            "칸",
+        ],
+        "cellSize": -10,
+        "zones": {
+            "zones": [
+                {"name": "DEMO-Z1", "count": 0, "x": 0, "y": 0, "w": 30, "h": 10},
+                {"name": 1, "count": 1, "x": 0, "y": 0, "w": 1, "h": 1},
+                {"name": "DEMO-Z3", "count": -1, "x": 0, "y": 0, "w": 1, "h": 1},
+                {"name": "DEMO-Z4", "count": 1, "x": 0, "y": 0, "w": 0, "h": 1},
+            ],
+            "outside": "2",
+        },
+        "edges": [
+            {"no": 11, "x": -3, "y": 5, "title": "합성 카드 11"},
+            {"no": 11, "x": 0, "y": 0, "title": "거듭"},
+            {"no": 12, "x": "1", "y": 0},
+            {"no": 13, "x": 120, "y": 0, "title": 13},
+        ],
+        "range": {"from": "2026-12-18", "to": "2026-11-18"},
+    }
+    density = {"mode": "density", "zones": [], "range": {"from": "2026-11-18", "to": "2026-12"}}
+    read = _pure({"data": [broken, density, {**density, "mode": "zone", "cellSize": 2.5}]})["data"]
+    first = read[0]
+    assert first["mode"] == "pin"
+    assert first["cells"] == [{"col": 1, "row": 0, "count": 2}]
+    assert first["cellSize"] == 0
+    assert first["zones"] == {
+        "zones": [{"name": "DEMO-Z1", "count": 0, "x": 0, "y": 0, "w": 30, "h": 10}],
+        "outside": 0,
+    }
+    assert first["edges"] == [
+        {"no": 11, "x": -3, "y": 5, "title": "합성 카드 11"},
+        {"no": 13, "x": 120, "y": 0, "title": ""},
+    ]
+    assert first["range"] is None
+    assert [(one["mode"], one["zones"], one["range"]) for one in read[1:]] == [
+        ("density", None, None),
+        ("zone", None, None),
+    ]
+    assert read[2]["cellSize"] == 2.5
 
 
 def test_a_pressed_point_becomes_a_cell_point_with_one_decimal() -> None:
@@ -226,6 +297,8 @@ def test_a_press_places_while_placing_and_opens_a_pin_or_splits_a_cluster_otherw
                 [{"pin": 9}, False, at, canvas],
                 [{"cluster": "c3"}, False, at, canvas],
                 [None, False, at, canvas],
+                [{"edge": 11}, False, at, canvas],
+                [{"edge": 11}, True, at, canvas],
             ]
         }
     )
@@ -236,6 +309,8 @@ def test_a_press_places_while_placing_and_opens_a_pin_or_splits_a_cluster_otherw
         {"act": "pin", "no": 9},
         {"act": "cluster", "key": "c3"},
         None,
+        {"act": "off", "no": 11},
+        {"act": "point", "x": 21.3, "y": 7},
     ]
 
 
@@ -252,6 +327,7 @@ def test_keys_cancel_placing_and_press_a_focused_pin_or_cluster() -> None:
                 ["Enter", True, {"pin": 9}, False],
                 ["Enter", False, None, False],
                 ["ArrowLeft", False, {"pin": 9}, False],
+                ["Enter", False, {"edge": 11}, False],
             ]
         }
     )
@@ -263,6 +339,7 @@ def test_keys_cancel_placing_and_press_a_focused_pin_or_cluster() -> None:
         None,
         None,
         None,
+        {"act": "off", "no": 11},
     ]
 
 
@@ -317,16 +394,17 @@ def test_the_split_zoom_rises_until_the_pin_stands_alone_and_stops_at_the_maximu
 
 
 def test_the_legend_rows_list_retired_categories_only_while_a_pin_uses_them() -> None:
-    """범례 묶음 — 머리 · 빈 핀 · 찬 핀 · 숫자 원 · 분류(받은 차례, 숨김 분류는 이 층 핀이 쓸 때만)
-    · 분류 없음(분류 없는 핀이 있을 때만)."""
+    """범례 묶음(핀 갈래) — 머리 · 빈 핀 · 찬 핀 · 숫자 원 · 분류(받은 차례, 숨김 분류는 이 층
+    핀이 쓸 때만 — 이름 · 색만, 글자는 싣지 않는다) · 분류 없음(분류 없는 핀이 있을 때만) · 도면
+    밖(가장자리 표지가 있을 때만)."""
     head = [
         {"kind": "head", "text": "개선 카드"},
         {"kind": "doing", "text": "진행 중"},
         {"kind": "done", "text": "완료"},
         {"kind": "cluster", "text": "카드"},
     ]
-    one = {"kind": "cat", "letter": "1", "text": "분류 1", "color": "#2E7D32"}
-    two = {"kind": "cat", "letter": "2", "text": "분류 2", "color": "#1565C0"}
+    one = {"kind": "cat", "text": "분류 1", "color": "#2E7D32"}
+    two = {"kind": "cat", "text": "분류 2", "color": "#1565C0"}
     none = {"kind": "none", "text": "분류 없음"}
     pins = SAMPLE["improve"]["pins"]
     out = _pure(
@@ -338,7 +416,12 @@ def test_the_legend_rows_list_retired_categories_only_while_a_pin_uses_them() ->
             ]
         }
     )
-    assert out["legend"] == [[*head, one, two, none], [*head, one], [*head, one, none]]
+    edge = {"kind": "edge", "text": "도면 밖"}
+    assert out["legend"] == [
+        [*head, one, two, none, edge],
+        [*head, one, edge],
+        [*head, one, none, edge],
+    ]
 
 
 def test_colours_labels_and_sizes() -> None:
@@ -400,6 +483,8 @@ def test_colours_labels_and_sizes() -> None:
 
 _HOOKS = (
     "function drawImprove(",
+    "function improveShadeMark(",
+    "function improveEdgeMark(",
     "function improveMark(",
     "function improveDraftMark(",
     "function improveTargetOf(",
@@ -477,6 +562,8 @@ const look = (node) => ({
   no: node.dataset.no || null,
   key: node.dataset.key || null,
   aria: node.attrs['aria-label'] || null,
+  tip: node.children.filter((child) => child.tag === 'title')
+    .map((child) => child.textContent)[0] || null,
   hidden: node.attrs['aria-hidden'] || null,
   tab: node.attrs.tabindex || null,
   role: node.attrs.role || null,
@@ -486,6 +573,14 @@ const look = (node) => ({
     .map((child) => child.textContent).join('') || node.textContent || null,
   rings: node.children.filter((child) => child.tag === 'circle')
     .map((child) => [child.attrs.class || null, Number(child.attrs.r)]),
+  side: node.dataset.side || null,
+  box: node.children.filter((child) => child.tag === 'rect')
+    .map((child) => ['x', 'y', 'width', 'height'].map((name) => Number(child.attrs[name])))[0]
+    || null,
+  count: node.children.filter((child) => child.tag === 'g').map((child) => {
+    const [text] = child.children
+    return [child.attrs.transform, text.attrs.class, text.textContent]
+  })[0] || null,
 })
 """
 
@@ -579,15 +674,17 @@ def _hooks(*cases: dict[str, Any]) -> list[dict[str, Any]]:
 
 def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     """1칸 10px(배율 1) — 3 · 4 는 숫자 원 c3(「카드 2 · 분류 1」), 9 는 혼자 핀이다. 9 는
-    완료(찬 꼴) · 숨김 분류 2 의 색과 글자 · 연 카드(`is-open`) · 「9 합성 카드 9 · 완료 · 분류
-    2」. 핀 · 숫자 원은 Tab 자리(단추)이고 화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로
-    줄인다(y 뒤집음). 점선 핀은 묶음 밖 · 누름 없음 · 읽기 이름 없음이다."""
+    완료(찬 꼴) · 숨김 분류 2 의 색(글자 없음 — 분류는 색만, UI-ACC-03 예외) · 연 카드
+    (`is-open`) · 읽기 이름 「9 합성 카드 9 · 완료 · 분류 2」. 핀 · 숫자 원은 Tab 자리(단추)이고
+    화면 px 크기라 칸 자리로 옮긴 뒤 1px = upp 칸으로 줄인다(y 뒤집음). 핀 · 숫자 원 · 가장자리
+    표지의 읽기 이름은 마우스 풍선(SVG `<title>`) 하나가 나른다. 점선 핀은 묶음 밖 · 누름 없음 ·
+    읽기 이름 없음이다."""
     (drawn,) = _hooks(
         {"data": _improve(draft={"x": 21.3, "y": 7.0}), "steps": [{"do": "draw"}]},
     )
-    cluster, pin, draft = drawn["drawn"]
+    cluster, pin, edge, draft = drawn["drawn"]
     assert cluster["cls"] == ["sle-imp-cluster"] and cluster["key"] == "c3"
-    assert (cluster["aria"], cluster["text"], cluster["tab"], cluster["role"]) == (
+    assert (cluster["tip"], cluster["text"], cluster["tab"], cluster["role"]) == (
         "카드 2 · 분류 1",
         "2",
         "0",
@@ -595,28 +692,43 @@ def test_pins_and_clusters_are_drawn_in_screen_px_with_their_marks() -> None:
     )
     assert _moves(cluster["move"]) == pytest.approx([12.6, 55.95, 0.1])
     assert pin["cls"] == ["is-done", "is-open", "sle-imp-pin"] and pin["no"] == "9"
-    assert (pin["aria"], pin["text"], pin["color"]) == (
+    assert (pin["tip"], pin["text"], pin["color"]) == (
         "9 합성 카드 9 · 완료 · 분류 2",
-        "2",
+        None,
         "#1565C0",
     )
     assert pin["move"] == "translate(40 40) scale(0.1)"
     assert pin["rings"] == [["sle-imp-ring", 12], ["sle-imp-dot", 8]]
     assert draft["cls"] == ["sle-imp-draft"] and draft["hidden"] == "true"
-    assert (draft["tab"], draft["aria"]) == (None, None)
+    assert (draft["tab"], draft["aria"], draft["tip"]) == (None, None, None)
     assert draft["move"] == "translate(21.3 53) scale(0.1)"
+    # 도면 밖 카드 11(x −3) — 왼 변 안쪽 10px(= 1칸) · 핀 높이, 화살은 왼쪽, Tab 자리(단추).
+    assert edge["cls"] == ["sle-imp-edge"] and edge["no"] == "11" and edge["side"] == "left"
+    assert (edge["tip"], edge["text"], edge["tab"], edge["role"]) == (
+        "도면 밖 11 합성 카드 11",
+        "←",
+        "0",
+        "button",
+    )
+    assert _moves(edge["move"]) == pytest.approx([1, 55, 0.1])
+    # 읽기 이름은 `<title>` 하나다 — `aria-label` 을 함께 달면 같은 글이 설명으로도 나가 화면 읽기
+    # 프로그램이 두 번 읽는다.
+    assert [mark["aria"] for mark in (cluster, pin, edge)] == [None, None, None]
 
 
-def test_an_uncategorised_pin_is_grey_without_a_letter_and_a_doing_pin_is_hollow() -> None:
-    """확대해 3 · 4 가 갈라지면 — 3 은 진행 중(빈 꼴) · 분류 1 색과 글자, 4 는 분류 없음(회색 · 글자
-    없음). 색 키 분류는 섬 `markColors` 로 푼다."""
+def test_a_pin_shows_its_category_by_colour_alone_and_a_doing_pin_is_hollow() -> None:
+    """확대해 3 · 4 가 갈라지면 — 3 은 진행 중(빈 꼴) · 분류 1 색, 4 는 분류 없음(회색). 화면 핀은
+    분류 글자를 그리지 않고(색만 — UI-ACC-03 예외, 글자는 종이 몫) 분류 이름은 읽기 이름에 남는다.
+    색 키 분류는 섬 `markColors` 로 푼다."""
     cats = [{**SAMPLE["improve"]["cats"][0], "color": "blue"}, SAMPLE["improve"]["cats"][1]]
     (drawn,) = _hooks({"data": _improve(cats=cats), "upp": 0.002, "steps": [{"do": "draw"}]})
-    three, four, _nine = drawn["drawn"]
+    three, four, _nine, _edge = drawn["drawn"]
     assert three["cls"] == ["is-doing", "sle-imp-pin"]
-    assert (three["text"], three["color"]) == ("1", "#1f77b4")
+    assert (three["text"], three["color"]) == (None, "#1f77b4")
+    assert three["tip"] == "3 합성 카드 3 · 진행 중 · 분류 1"
     assert four["cls"] == ["is-done", "is-none", "sle-imp-pin"]
     assert (four["text"], four["color"]) == (None, None)
+    assert four["tip"] == "4 합성 카드 4 · 완료"
 
 
 def test_the_same_picture_is_not_redrawn_and_a_held_focus_follows_the_split() -> None:
@@ -637,7 +749,7 @@ def test_the_same_picture_is_not_redrawn_and_a_held_focus_follows_the_split() ->
         {"improve": False, "data": None, "steps": [{"do": "draw"}]},
     )
     assert held["redraws"] == 2
-    assert [mark["no"] or mark["key"] for mark in held["split"]] == ["3", "4", "9"]
+    assert [mark["no"] or mark["key"] for mark in held["split"]] == ["3", "4", "9", "11"]
     assert held["focused"]["no"] == "3"
     assert plain["drawn"] == [] and plain["redraws"] == 0
 
@@ -752,7 +864,7 @@ def test_the_focus_token_fits_once_and_waits_while_the_pin_is_missing() -> None:
 
 def test_the_legend_lines_reach_the_page_as_text_with_pin_swatches() -> None:
     """범례 개선 묶음 — 머리 줄 하나와 줄마다 핀 꼴 견본(`.sle-imp-key`, 읽지 않음) + 글. 분류
-    견본은 색과 글자를 싣고, 글은 `textContent` 로만 단다."""
+    견본은 핀처럼 색 점만(글자 없음)이고 분류 이름은 글이 나른다. 글은 `textContent` 로만 단다."""
     (legend,) = _hooks({"data": SAMPLE["improve"], "steps": [{"do": "legend"}]})
     head, *rows = legend["legend"]
     assert head["cls"] == ["sle-imp-legend-head"] and head["text"] == "개선 카드"
@@ -760,13 +872,153 @@ def test_the_legend_lines_reach_the_page_as_text_with_pin_swatches() -> None:
         ("is-doing", "", None, "진행 중"),
         ("is-done", "", None, "완료"),
         ("is-cluster", "2", None, "카드"),
-        ("is-cat", "1", "#2E7D32", "분류 1"),
-        ("is-cat", "2", "#1565C0", "분류 2"),
+        ("is-cat", "", "#2E7D32", "분류 1"),
+        ("is-cat", "", "#1565C0", "분류 2"),
         ("is-none", "", None, "분류 없음"),
+        ("is-edge", "→", None, "도면 밖"),
     ]
     assert all(row["cls"] == ["sle-legend-item"] and row["hidden"] == "true" for row in rows)
     assert all("sle-imp-key" in row["swatch"] for row in rows)
     assert "innerHTML" not in _js_decl("function improveLegendNode(")
+
+
+def test_screen_pins_and_legend_swatches_draw_no_category_letter() -> None:
+    """화면 핀 · 범례 분류 견본은 분류 글자를 읽지도 칠하지도 않는다 — 분류는 색만(UI-ACC-03 예외,
+    2026-12-18 사용자 결정). 분류 이름은 읽기 이름 · 범례 글이 나르고, 섬 data 의 글자 칸은 종이
+    몫이 쓰므로 그대로 읽는다(표본 그대로 읽힘 시험이 본다). 숫자 원의 수 · 가장자리 표지 화살은
+    글자 그대로다."""
+    for head in ("function improveMark(", "function improveLegendNode("):
+        assert "letter" not in _js_decl(head), head
+    legend_rows = IMPROVE_JS.split("\nfunction improveLegendRows(")[1].split("\n}\n")[0]
+    assert "kind: 'cat'" in legend_rows and "letter" not in legend_rows
+    assert ".sle-imp-pin.is-doing text" not in CSS and ".sle-imp-pin.is-done text" not in CSS
+    assert ".sle-imp-cluster text { fill: var(--sle-surface); }" in CSS
+    assert ".sle-imp-edge text { fill: var(--sle-text); }" in CSS
+
+
+def test_the_legend_rows_of_density_and_zones_are_shade_spans_and_the_outside() -> None:
+    """밀도 · 구역 갈래의 범례 — 머리 뒤 칠한 진하기 단계마다 「카드 최소~최대」(같으면 수 하나 ·
+    단계 오름), 구역은 끝에 「구역 밖 n」(1 이상일 때만). 핀 · 분류 · 도면 밖 줄은 서지 않는다."""
+    zones = {"zones": [*SAMPLE["improve"]["zones"]["zones"]], "outside": 3}
+    out = _pure(
+        {
+            "legend": [
+                _improve(mode="density"),
+                _improve(mode="zone"),
+                _improve(mode="zone", zones=zones),
+                _improve(mode="density", cells=[]),
+                _improve(mode="zone", zones=None),
+            ]
+        }
+    )
+    head = {"kind": "head", "text": "개선 카드"}
+    assert out["legend"] == [
+        [
+            head,
+            {"kind": "shade", "level": 3, "text": "카드 1"},
+            {"kind": "shade", "level": 5, "text": "카드 2"},
+        ],
+        [
+            head,
+            {"kind": "shade", "level": 3, "text": "카드 1"},
+            {"kind": "shade", "level": 5, "text": "카드 2"},
+        ],
+        [
+            head,
+            {"kind": "shade", "level": 3, "text": "카드 1"},
+            {"kind": "shade", "level": 5, "text": "카드 2"},
+            {"kind": "outside", "text": "구역 밖 3"},
+        ],
+        [head],
+        [head],
+    ]
+
+
+def test_density_and_zones_paint_unpressable_boxes_and_hide_pins_and_edges() -> None:
+    """밀도 갈래 — 표본 칸 (1, 0) · (4, 2) 를 칸 10 네모로(y 뒤집음 · 단계 `lv-5` · `lv-3`)
+    칠하고, 짧은 변이 화면 22px 이상이면 가운데 수 글자(테두리 글자)를 단다. 구역 갈래는 영역
+    상자를 칠한다. 두 갈래 모두 핀 · 숫자 원 · 가장자리 표지가 서지 않고 점선 핀은 선다. 칠은 읽지
+    않는 겹이고 누름은 지금 보기 누름(거짓)이다."""
+    draft = {"x": 21.3, "y": 7.0}
+    density, zone, small = _hooks(
+        {
+            "data": _improve(mode="density", draft=draft),
+            "steps": [{"do": "draw"}, {"do": "press", "at": {"x": 15, "top": 55}}],
+        },
+        {"data": _improve(mode="zone"), "steps": [{"do": "draw"}]},
+        {"data": _improve(mode="density"), "upp": 0.5, "steps": [{"do": "draw"}]},
+    )
+    first, second, dotted = density["drawn"]
+    assert first["cls"] == ["lv-5", "sle-imp-cell"] and first["key"] == "1:0"
+    assert (first["hidden"], first["tab"], first["aria"]) == ("true", None, None)
+    assert first["box"] == [10, 50, 10, 10]
+    assert first["count"] == ["translate(15 55) scale(0.1)", "sle-imp-count", "2"]
+    assert second["cls"] == ["lv-3", "sle-imp-cell"] and second["box"] == [40, 30, 10, 10]
+    assert dotted["cls"] == ["sle-imp-draft"]
+    assert density["pressed"] == [False] and density["sent"] == []
+    assert [(mark["cls"], mark["box"]) for mark in zone["drawn"]] == [
+        (["lv-5", "sle-imp-zone"], [0, 50, 30, 10]),
+        (["lv-3", "sle-imp-zone"], [30, 30, 20, 20]),
+    ]
+    assert zone["drawn"][1]["count"][2] == "1"
+    # 1칸 2px — 칸 10 은 화면 20px 라 수 글자가 없다(범례 단계 폭이 나른다).
+    assert [mark["count"] for mark in small["drawn"]] == [None, None]
+
+
+def test_a_density_cell_over_the_canvas_edge_is_cut_and_an_empty_zone_is_not_painted() -> None:
+    """도면 밖으로 걸친 칸은 잘라 칠하고 통째로 밖인 칸은 뺀다. 0 건 영역은 0 단계(칠 없음) · 수
+    글자 없음이다. 칸 크기가 0 이면 밀도 겹이 없다."""
+    cells = [{"col": 8, "row": 4, "count": 1}, {"col": 10, "row": 0, "count": 1}]
+    zones = {
+        "zones": [{"name": "DEMO-Z0", "count": 0, "x": 0, "y": 0, "w": 50, "h": 50}],
+        "outside": 0,
+    }
+    cut, empty, none = _hooks(
+        {
+            "data": _improve(mode="density", cells=cells, cellSize=12),
+            "steps": [{"do": "draw"}],
+        },
+        {"data": _improve(mode="zone", zones=zones), "steps": [{"do": "draw"}]},
+        {"data": _improve(mode="density", cellSize=0), "steps": [{"do": "draw"}]},
+    )
+    # 캔버스 100 × 60, 칸 12 — (8, 4) 는 x 96 ~ 100 만(너비 4), (10, 0) 은 x 120 이라 빠진다.
+    assert [mark["box"] for mark in cut["drawn"]] == [[96, 0, 4, 12]]
+    assert [mark["cls"] for mark in empty["drawn"]] == [["lv-0", "sle-imp-zone"]]
+    assert empty["drawn"][0]["count"] is None
+    assert none["drawn"] == []
+
+
+def test_an_edge_mark_sends_the_sample_off_event_by_press_and_key() -> None:
+    """가장자리 표지를 누르거나 초점을 두고 Enter 를 누르면 `improveOff` 표본(11 — epoch e-1)이다.
+    넣는 동안 표지 위 누름은 자리다. 다시 그려도 표지에 둔 초점은 같은 번호의 새 표지로 간다."""
+    pressed, placing, held = _hooks(
+        {
+            "data": SAMPLE["improve"],
+            "steps": [
+                {"do": "draw"},
+                {"do": "press", "no": "11"},
+                {"do": "key", "key": "Enter", "no": "11"},
+            ],
+        },
+        {
+            "data": _improve(placing=True),
+            "steps": [{"do": "draw"}, {"do": "press", "no": "11", "at": {"x": 1, "top": 55}}],
+        },
+        {
+            "data": SAMPLE["improve"],
+            "steps": [
+                {"do": "draw"},
+                {"do": "focusMark", "no": "11"},
+                {"do": "upp", "upp": 0.05},
+                {"do": "draw", "as": "again"},
+                {"do": "focused"},
+            ],
+        },
+    )
+    assert pressed["pressed"] == [True] and pressed["keyed"] == [[True, True]]
+    assert pressed["sent"] == [["improveOff", OFF], ["improveOff", OFF]]
+    assert placing["sent"] == [["improvePoint", {"epoch": "e-1", "x": 1, "y": 5}]]
+    assert held["focused"]["no"] == "11" and held["focused"]["cls"] == ["sle-imp-edge"]
 
 
 # ------------------------------------------------------------------------------- 둘레 글자
@@ -792,7 +1044,7 @@ def test_the_hooks_stand_only_when_the_screen_puts_improve_on_the_island() -> No
     assert "improveSeen: new Set()," in JS
     # 저장 줄 깃발만 화면 명령(`HOST_COMMAND`)을 받는다 — 개선 섬은 명령이 없다.
     assert "  if (SAVE_ROW) {\n" in between("  S.onHostCommand = null\n", "  // ---")
-    for name in ("improvePoint", "improvePin", "improveCancel"):
+    for name in ("improvePoint", "improvePin", "improveCancel", "improveOff"):
         assert JS.count(f"setTriggerValue('{name}'") == 1, name
 
 
@@ -844,13 +1096,13 @@ def test_pins_redraw_each_round_and_zoom_and_the_focus_waits_for_the_stage() -> 
 
 
 def test_the_find_box_the_print_and_the_legend_know_the_improve_layer() -> None:
-    """개선 섬은 「설비 찾기」 칸 · 목록과 「레이아웃 인쇄」 단추를 숨긴다(`is-imp` 서식 —
-    칸이 inline-flex 라 hidden 으로는 안 숨고, 서버가 `print` 칸을 걷어도 단추는 「인쇄 재료
-    없음」 으로 잠긴 채 서므로 단추를 싼 풍선 자리째 걷는다 — 계획 5-2 「섬에서 걷는 칸」). 인쇄
-    그림은 개선 겹을 떠 낸 사본에서도 걷고, 종이 인쇄에서도 숨긴다. 범례는 Space 줄 뒤에 개선
-    묶음을 붙이고, 같은 값이면 다시 그리지 않는 견줌에 개선 줄도 든다."""
+    """개선 섬은 「설비 찾기」 칸 · 목록을 숨긴다(`is-imp` 서식 — 칸이 inline-flex 라 hidden
+    으로는 안 숨는다 — 계획 5-2 「섬에서 걷는 칸」). 「레이아웃 인쇄」 단추는 다시 선다(S7 — 서버가
+    `print` 칸을 싣고, 핀 겹은 인쇄 문서가 따로 그린다). 화면 개선 겹은 인쇄 그림을 떠 낸 사본에서
+    걷고, 종이 인쇄에서도 숨긴다. 범례는 Space 줄 뒤에 개선 묶음을 붙이고, 같은 값이면 다시 그리지
+    않는 견줌에 개선 줄도 든다."""
     assert ".sle.is-imp .sle-find, .sle.is-imp .sle-find-list { display: none !important; }" in CSS
-    assert ".sle.is-imp .sle-tiphost:has(> .sle-print-toggle) { display: none !important; }" in CSS
+    assert ".sle-tiphost:has(> .sle-print-toggle)" not in CSS
     assert re.search(
         r'<span class="sle-tiphost[^"]*"[^>]*><button type="button" class="sle-print-toggle"', HTML
     )

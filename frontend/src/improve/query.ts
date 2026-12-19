@@ -1,4 +1,4 @@
-// Purpose: 개선 화면 창구 질의 짓기 — 지도 · 목록 질의 낱말과 차례, 보는 날까지 기본 범위, 날짜 칸 끝을 한 곳에서 짓는다.
+// Purpose: 개선 화면 창구 질의 짓기 — 지도 · 목록 · 보고 질의 낱말과 차례, 보는 날까지 기본 범위, 날짜 칸 끝을 한 곳에서 짓는다.
 // 질의의 여럿 값(분류 · 층)은 낱말을 되풀이한다(cats=1&cats=none — 서버가 getlist 로 읽는다). 주소 링크(link.ts)는 쉼표로 잇는 한 낱말이라 꼴이 다르다.
 import { dayIndex, dayText, type DayRange } from '../ui/stlike/dateRange.ts'
 import type { ImproveState } from './types.ts'
@@ -7,6 +7,11 @@ import type { ImproveState } from './types.ts'
 export const DEFAULT_DAYS = 30
 /** 날짜 칸 앞 끝 — 기준 해 − RANGE_YEARS 의 1월 1일. */
 export const RANGE_YEARS = 10
+/** 같은 범위인가(양 끝). */
+export function sameRange(a: DayRange, b: DayRange): boolean {
+  return a.start === b.start && a.end === b.end
+}
+
 /** 분류 없음의 질의 낱말(서버 improve_views.NO_CATEGORY). */
 export const NO_CATEGORY = 'none'
 /** 목록 범위 「전체」 의 질의 값(서버 improve_views.ALL_RANGE). */
@@ -86,5 +91,14 @@ export function cardsQuery(filter: CardsFilter): string {
   const words = filter.q.trim()
   if (words) query.set('q', words)
   if (filter.hidden) query.set('hidden', '1')
+  return query.toString()
+}
+
+/** 개선 보고 질의(R20 · R21) — 차례 from · to · floor(여럿) · cats(여럿). 빈 끝은 싣지 않는다(서버 기본 — 끝은 오늘, 시작은 보는 날까지 기본 범위). */
+export function reportQuery(args: { range: DayRange; floors: string[]; cats: (number | null)[] }): string {
+  const query = new URLSearchParams()
+  setRange(query, args.range)
+  for (const floor of args.floors) query.append('floor', floor)
+  appendCats(query, args.cats)
   return query.toString()
 }

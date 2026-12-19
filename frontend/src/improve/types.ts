@@ -98,7 +98,8 @@ export type ImprovePin = {
 }
 export type ImproveOffPin = { no: number; x: number; y: number; title: string; reason: OffPlanReason }
 export type ImproveCell = { col: number; row: number; count: number }
-export type ImproveZones = { zones: { name: string; count: number }[]; outside: number }
+/** 구역 수 — 그날 공식 영역마다 한 줄(도면 차례 · 0 도), 자리는 그 영역 상자(칸 단위 · 원점 왼쪽 아래). 합 + outside = 도면 안 핀 수. */
+export type ImproveZones = { zones: { name: string; count: number; x: number; y: number; w: number; h: number }[]; outside: number }
 export type ImproveTallyShort = { total: number; done: number; doing: number }
 export type ImproveRangeEcho = { asof: string; from: string; to: string }
 /** 개선 지도가 열 수 있는 층(R16 이 받는 낱말 전부 · FAB 차례). */
@@ -113,6 +114,8 @@ export type ImproveMapFloor = {
     off_plan: ImproveOffPin[]
     cells: ImproveCell[] | null
     zones: ImproveZones | null
+    /** 밀도 칸 한 변(칸 단위) — 칸 (col, row) 은 [col·size, (col+1)·size) × [row·size, (row+1)·size). */
+    cell_size: number
     tally: ImproveTallyShort
   }
   floor_list: ImproveFloorRef[]
@@ -219,5 +222,7 @@ export type ImproveReportView = {
   categories: ImproveCategory[]
   store: ImproveStore
   ver: number | null
+  /** 사이드바 「층」 고르기 판 — 개선 지도와 같은 층 목록(R15 · R16 의 floor_list). */
+  floor_list: ImproveFloorRef[]
   meta: Meta
 }

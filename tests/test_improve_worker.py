@@ -208,7 +208,7 @@ def test_a_resting_round_makes_no_storage_call_and_no_audit_line(
     assert improve_cleanup.last_tally() is None
 
 
-def test_a_ready_round_counts_without_deleting_and_leaves_one_system_line(
+def test_a_ready_round_is_the_deleting_round_and_leaves_one_system_line(
     rig: Rig, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     drive = MemoryDrive()
@@ -219,7 +219,7 @@ def test_a_ready_round_counts_without_deleting_and_leaves_one_system_line(
     _tick_until(rig, FIRST, lambda: rig.improve_lines())
 
     assert drive.calls, "자리 ready 에서는 요약을 읽는다"
-    assert drive.count("DELETE") == 0
+    assert drive.count("DELETE") == 0, "31일 넘은 카드가 없으면 지움 회차도 DELETE 0"
     assert rig.improve_lines() == [
         {
             "ev": EVENT,
@@ -229,7 +229,7 @@ def test_a_ready_round_counts_without_deleting_and_leaves_one_system_line(
         }
     ]
     tally = improve_cleanup.last_tally()
-    assert tally is not None and tally.deleted is False
+    assert tally is not None and tally.deleted is True
     spec = audit_events.spec_of(EVENT)
     assert spec is not None and spec.cat == "system"
     assert set(rig.improve_lines()[0]["det"]) == spec.det_keys

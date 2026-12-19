@@ -1,6 +1,6 @@
-// Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」 와 접힌 카드 창 펴기 단추, 사이드바 조회 조건(기간 · 층 · 분류 · 상태). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
+// Purpose: 개선 지도 화면 — 탭 줄 바로 아래 옆 판(왼쪽 도면 섬 · 오른쪽 카드 창), 섬 첫 줄 「카드 넣기」 와 접힌 카드 창 펴기 단추, 사이드바 조회 조건(기간 · 층 · 분류 · 상태) · 층 보기의 화면 조작 상자(보기 종류 — 핀 · 밀도 · 구역). 섬 사건(점 · 핀 · 풀림 · 층 열기 · 기준일)으로 카드 창을 열고, 도면 밖 가장자리 표지는 카드 목록의 그 번호로 가며, 목록에서 넘어온 주소(층 · 카드 · 범위 · 분류)를 받는다.
 // 카드 창의 머리 줄(제목 · 자리 · 닫기)과 빈 옆 판 값 한 줄은 옆 판 머리(접기 단추 앞)에 선다 — 접기 단추가 혼자 한 줄을 차지하지 않는다(UI-LAY-13 · UI-LAY-09).
-// 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 와 까닭 오류 사건 알림이다. 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
+// 저장소가 off 면 Alarm 상태 한 줄(IM-11), unset · error 면 섬 위 「데이터 Error」 와 까닭 오류 사건 알림이다. 층 보기 「레이아웃 인쇄」 의 빠진 설비명 · 실패도 Space 현황처럼 알림창 한 줄이다(printNote). 카드 창에 저장하지 않은 초안이 있으면 넘어옴 · 다른 핀 · 층 옮김 앞에서 한 번 묻는다.
 // 다시 읽기가 거절 · 실패면 마지막으로 받은 보기를 둔 채(섬 · 카드 창 · 쓰던 초안) 알림과 낡음 표지만 낸다 — 「데이터 Error」 는 한 번도 받지 못했을 때만이다.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -9,14 +9,15 @@ import { IMPROVE_KEY } from '../../improve/api.ts'
 import { CardWindow } from '../../improve/CardWindow.tsx'
 import { CARD_TEXT } from '../../improve/cardText.ts'
 import { ImproveCatsField, ImproveFloorField, ImproveStateField } from '../../improve/Conditions.tsx'
-import { dropMapLink, readMapLink, type MapLink } from '../../improve/link.ts'
+import { cardsHref, dropMapLink, readMapLink, type MapLink } from '../../improve/link.ts'
 import type { PrepDeps } from '../../improve/photoPrep.ts'
 import { dayBounds, followRange, localDay, mapQuery } from '../../improve/query.ts'
 import { MARK_TEXT, storeMark, useStoreAlarm, writeLocked } from '../../improve/storeState.ts'
 import type { ImproveCard } from '../../improve/types.ts'
 import { PageConditionRow } from '../../shell/Sidebar.tsx'
-import { SidebarPageCondition } from '../../shell/slots.tsx'
-import { useEditorAssets } from '../../space/api.ts'
+import { openAddress } from '../../shell/navigate.ts'
+import { SidebarPageBox, SidebarPageCondition } from '../../shell/slots.tsx'
+import { postPrintNote, useEditorAssets } from '../../space/api.ts'
 import type { IslandEvent, ModuleLoader } from '../../space/bridge.ts'
 import { SpaceIsland } from '../../space/SpaceIsland.tsx'
 import { alertsStore } from '../../state/alerts.ts'
@@ -27,6 +28,7 @@ import { SHELL_TEXT } from '../../text/shell.ts'
 import { DataErrorMark } from '../../ui/DataErrorMark.tsx'
 import { Button } from '../../ui/kit/Button.tsx'
 import { ConfirmDialog } from '../../ui/kit/ConfirmDialog.tsx'
+import { Segmented } from '../../ui/kit/Segmented.tsx'
 import { EmptyLine } from '../../ui/kit/StateLine.tsx'
 import { readSideHeld, SidePane, writeSideHeld } from '../../ui/SidePane.tsx'
 import { DateRangeField } from '../../ui/stlike/DateRangeField.tsx'
@@ -37,24 +39,29 @@ import {
   FIRST_VIEW,
   isFloorView,
   islandImprove,
+  MAP_MODES,
   nextFocusToken,
   rangeAfterApply,
   readAsOf,
   readCancel,
   readNavigate,
+  readOff,
   readPin,
   readPoint,
+  readPrintNote,
   type CardOpen,
   type MapAnswerData,
   type MapDraft,
   type MapFocus,
+  type MapMode,
   type MapView,
 } from './mapState.ts'
-import { MAP_PATH, MAP_TEXT, PAGE, SCREEN, TITLE } from './texts.ts'
+import { MAP_PATH, MAP_TEXT, PAGE, SCREEN, TITLE, VIEW_TEXT } from './texts.ts'
 import './improve_map.css'
 
 const SIDE_STORE = 'capa.improve.side.v1'
 const SIDE_STACK_MEDIA = '(max-width: 640px)'
+const MODE_OPTIONS = MAP_MODES.map((mode) => ({ value: mode, label: VIEW_TEXT[mode] }))
 const SIDE_KEYS = {
   frame: 'improve_map_frame',
   left: 'improve_map_left',
@@ -156,7 +163,8 @@ export default function ImproveMap(props: ImproveMapProps) {
   // 목록에서 넘어옴 — 처음 그릴 때 · 주소가 바뀔 때(popstate) · 숨었다 다시 보일 때 이 화면 주소면 읽고 걷는다.
   const applyLink = useCallback(
     (link: MapLink) => {
-      patchView({ floor: link.floor, range: link.range, cats: link.cats })
+      // 카드를 띄우러 오면 핀 갈래로 선다(밀도 · 구역 갈래에는 핀이 없다).
+      patchView({ floor: link.floor, range: link.range, cats: link.cats, ...(link.card === null ? {} : { mode: 'pin' as const }) })
       setPlacing(false)
       setDraft(null)
       if (link.card === null) {
@@ -248,14 +256,31 @@ export default function ImproveMap(props: ImproveMapProps) {
       } else if (event.name === 'improvePin') {
         const no = readPin(event.value, epoch)
         if (no !== null) guard(() => openCard(no))
+      } else if (event.name === 'improveOff') {
+        const no = readOff(event.value, epoch)
+        const plan = floorView?.improve
+        if (no !== null && plan) openAddress(cardsHref({ find: no, floor: plan.floor, range: { start: plan.from, end: plan.to } }))
       } else if (event.name === 'improveCancel') {
         if (readCancel(event.value, epoch)) setPlacing(false)
       } else if (event.name === 'navigate') {
         const floor = readNavigate(event.value, epoch)
         if (floor) goFloor(floor)
+      } else if (event.name === 'printNote') {
+        // 층 보기 「레이아웃 인쇄」 의 빠진 설비명 · 인쇄 문서 실패 — Space 현황과 같은 길(글 · 종류 · 코드는 서버 print-note 가 짓는다).
+        const note = readPrintNote(event.value, epoch)
+        const floor = floorView?.improve.floor
+        if (!note || !floor) return
+        const raise = (code: string, level: 'info' | 'error', text: string) =>
+          alertsStore.getState().ingest([{ code, kind: 'event', level, short: text, full: text }], PAGE)
+        postPrintNote(floor, note).then(
+          (answer) => {
+            if (answer.text && answer.code) raise(answer.code, answer.kind, answer.text)
+          },
+          () => raise('FL-04', 'error', SHELL_TEXT.failed),
+        )
       }
     },
-    [epoch, echoAsof, guard, goFloor, openCard, openDraft],
+    [epoch, echoAsof, floorView, guard, goFloor, openCard, openDraft],
   )
 
   const onSaved = useCallback(
@@ -271,7 +296,10 @@ export default function ImproveMap(props: ImproveMapProps) {
     [queryClient, closeCard],
   )
 
-  const improve = useMemo(() => (shown ? islandImprove({ view: shown, placing: placingOn, draft, open, focus }) : null), [shown, placingOn, draft, open, focus])
+  const improve = useMemo(
+    () => (shown ? islandImprove({ view: shown, placing: placingOn, draft, open, focus, mode: view.mode }) : null),
+    [shown, placingOn, draft, open, focus, view.mode],
+  )
   const extra = useMemo(() => (improve ? { improve } : null), [improve])
 
   if (scene?.kind === 'stop') {
@@ -370,6 +398,19 @@ export default function ImproveMap(props: ImproveMapProps) {
       >
         {side}
       </SidePane>
+      {floorView ? (
+        <SidebarPageBox screen={SCREEN} name="improve_view" title={VIEW_TEXT.box} icon="layers">
+          <Segmented<MapMode>
+            label={VIEW_TEXT.label}
+            options={MODE_OPTIONS}
+            value={view.mode}
+            onChange={(mode) => patchView({ mode })}
+            size="sm"
+            name="improve_map_mode"
+            testId="improve-map-mode"
+          />
+        </SidebarPageBox>
+      ) : null}
       <SidebarPageCondition>
         <PageConditionRow
           slug="improve_range"

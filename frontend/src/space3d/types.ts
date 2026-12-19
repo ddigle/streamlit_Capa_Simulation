@@ -2,8 +2,10 @@
 // 짓는 쪽 scene.ts, 쓰는 쪽 motion.ts · renderer.ts · Space3DView.tsx. 좌표는 도면 m(도면 칸 × CELL_M)이고 원점은 도면 왼쪽 위,
 // x 는 오른쪽 · y 는 아래쪽이다. 3D 로는 X = x, Z = y, Y 가 위다. 방향 yaw 는 도면에서 앞 방향이 (cos yaw, sin yaw) 인 각도
 // (0 = 오른쪽, π/2 = 아래쪽)이고 pitch 는 위로 들수록 양수다.
+import type { ImproveState } from '../improve/types.ts'
 import type { EditorData } from '../space/bridge.ts'
 import type { LiveMark } from '../space/live.ts'
+import type { ScenePin, ScreenPin } from './pins.ts'
 import type { PaintKey, UnitMark, UnitSign } from './unitPaint.ts'
 
 export type Vec2 = { x: number; y: number }
@@ -131,6 +133,10 @@ export type ViewerInfo = { drawCalls: number; triangles: number; frameMs: number
 /** 둘러보기 카메라 자리 — 보는 곳(도면 m)과 그 둘레 구면(방향각 · 고개 · 거리). */
 export type OrbitPose = { x: number; y: number; az: number; el: number; dist: number }
 
+/** 그리는 쪽에 얹는 개선 카드 핀 — 장면 핀에 상태(진행 중 = 빈 머리 · 완료 = 찬 머리) · 분류 색(#RRGGBB 또는 도면 요소 색 열쇠 — 그리는 쪽이 테마 색으로
+ *  푼다, 빈 글 = 분류 없음)을 더한 것. 화면 핀은 분류를 색만으로 나타낸다 — 분류 글자는 싣지 않는다(이름은 작은 창 · 읽기 이름이 맡는다). */
+export type ViewerPin = ScenePin & { state: ImproveState; color: string }
+
 /** 둘러보기에서 옮겨 갈 곳 — 그 자리를 봄(close 면 설비 둘레가 보일 만큼 다가섬) · 처음 맞춤. */
 export type OrbitGoal = { kind: 'look'; x: number; y: number; close?: boolean } | { kind: 'fit' }
 
@@ -161,6 +167,10 @@ export interface Viewer {
   project(unitId: string): ScreenPoint | null
   /** 둘러보기에서 누른 자리의 설비(없으면 null). */
   pickAt(clientX: number, clientY: number): string | null
+  /** 개선 카드 핀을 얹는다(빈 배열 = 걷음). 장면을 다시 지어도(층 · 테마) 그리는 쪽이 다시 얹는다. */
+  setPins(pins: readonly ViewerPin[]): void
+  /** 얹은 핀 머리의 화면 자리(칸 왼쪽 위 기준 CSS px) — 투영만 한다: hidden 은 카메라 뒤 · 칸 밖이고, 걷기의 가림(벽 · 기둥 · 설비)은 부르는 쪽이 motion.firstBlock 으로 본다. */
+  pinScreens(): ScreenPin[]
   resize(widthPx: number, heightPx: number): void
   render(): void
   readonly info: ViewerInfo

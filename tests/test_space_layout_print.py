@@ -522,11 +522,14 @@ def test_the_print_payload_is_light_whatever_the_theme() -> None:
         "assumption",
         "missing",
         "missingMore",
+        "improveRange",
     ):
         assert words[key] == space_layout_editor.PRINT_WORDS[key]
     assert "{date}" in words["asOf"] and "{mm}" in words["scale"] and "{n}" in words["page"]
     assert words["missing"] == "이름 빠짐 {n} — {names}"
     assert words["missingMore"] == "{names} 외 {n}"
+    # 개선 섬의 조회 범위 칸 — 편집기가 `{from}` · `{to}` 에 범위 끝 날짜를 끼운다(S7).
+    assert "{from}" in words["improveRange"] and "{to}" in words["improveRange"]
 
 
 def test_the_recolor_table_maps_dark_group_colours_and_is_empty_in_light() -> None:

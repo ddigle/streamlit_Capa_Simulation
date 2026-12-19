@@ -6,21 +6,26 @@
   `services/improve_tally`, 보고 덩이 · 메일 글 · 층 작은 그림은 `services/improve_report`, 엑셀은
   `services/improve_xlsx` 가 짓는다. 이 모듈은 질의를 읽고 저장소에서 요약 · 분류 · 카드 판을 읽어
   넘기고 답 꼴(`frontend/src/improve/types.ts`)로 옮길 뿐이다 — 전 · 후 날짜를 스스로 견주지 않는다.
-- **차례.** 끄개 off → 404(`improve_gate.closed`), 「구현 중」 이면 403 멈춤(`hidden` ·
-  `unfinished_answer`). 보기(`/views/…` · 핀)는 자리가 off · unset 이어도 거절하지 않고 200 에
-  `store.state` 를 싣는다 — 저장소를 부르지 않아(S3 0) 운영이 아닌 서버에서 잠긴 빈 지도로 선다.
+- **차례.** 끄개 off → 404(`improve_gate.closed`). 보기(`/views/…` · 핀)는 자리가 off · unset 이어도
+  거절하지 않고 200 에 `store.state` 를 싣는다 — 저장소를 부르지 않아(S3 0) 운영이 아닌 서버에서
+  잠긴 빈 지도로 선다.
   엑셀 둘은 실을 칸이 없어 읽기 거절(`read_refusal` — 자리 off 404 · unset 503)이다.
 - **저장소는 읽기 칸 안에서만**(`improve_gate.call(gates().read, …)`). 요약 · 분류를 못 읽으면
   (못 읽음 · 저장소 안 됨 · 더 새 꼴) 보기는 200 + `store.error` · 빈 목록 · `ver: null` · 쓰기
   잠금이고, 엑셀은 거절 봉투다. 글이 드는 몫(엑셀 · 보고의 완료 카드)은 카드 판을 읽기 칸으로
   하나씩 차례로 모은다 — 못 읽은 카드는 글이 비고 보고는 `unreadable` 에 싣는다.
 - **도면은 공식 문맥**(`improve_plan.official_context` — 요청의 설비 시나리오 쌍을 보지 않는다). 섬
-  data 는 Space 보기 그대로이되 레이아웃 인쇄(`print`) · 호기 정보 창(`sheet`) 칸을 걷는다. 핀
-  덩이는 따로 `improve` 칸이다. 3D 핀(`/improve/pins`)만 요청 쌍을 보아 가정 배치면 빈 핀 + 잠금
-  까닭이고, 층을 바꿀 때마다 부르므로 요약은 메모리 것을 쓴다(분류 판 확인 HEAD 하나는 남는다 —
-  저장 바닥에 메모리만 읽는 분류 길이 없다).
+  data 는 Space 보기 그대로이되 호기 정보 창(`sheet`) 칸만 걷는다 — 레이아웃 인쇄(`print`) 칸은
+  남아 층 도면 인쇄가 핀 겹을 얹어 쓴다(FAB 에는 섬이 인쇄를 세우지 않는다). 핀 덩이는 따로
+  `improve` 칸이다. 3D 핀(`/improve/pins`)만 요청 쌍을 보아 가정 배치면 빈 핀 + 잠금 까닭이고,
+  층을 바꿀 때마다 부르므로 요약은 메모리 것을 쓴다(분류 판 확인 HEAD 하나는 남는다 — 저장
+  바닥에 메모리만 읽는 분류 길이 없다).
 - **판 번호.** 엑셀 둘은 질의 `v` 가 지금 요약 `ver` 와 다르면 409 `stale` 이다(본 목록과 받는
   파일이 같은 판).
+- **개선 지도 수.** 층 답은 도면 안 핀만으로 센 밀도 칸 · 구역 수를 보기 종류와 상관없이 늘
+  싣는다(칸 합 = 핀 수 = 구역 합 + 구역 밖). FAB 답은 층 블록 셋째 줄 「개선 n」 을 섬 `linkStats`
+  에 덧쓴다(n ≥ 1 인 활성 층만 — 블록 열쇠는 `fab_layout.floor_label`, n 은 `improve.floors`
+  그대로).
 """
 
 from __future__ import annotations
@@ -73,10 +78,15 @@ QUERY_MAX: Final = improve_store.TITLE_MAX
 XLSX_TYPE: Final = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 NO_CATEGORY: Final = "none"
 ALL_RANGE: Final = "all"
+# FAB 층 블록 셋째 줄(섬 `linkStats` 의 `short` 칸 — 블록 글자 · 풍선이 함께 읽는다).
+FAB_LINE: Final = "개선 {n:,}"
 STATES: Final[tuple[State, ...]] = ("doing", "done")
-# 섬 data 에서 걷는 칸 — 레이아웃 인쇄 · 호기 정보 창(개선 지도에는 없다).
-ISLAND_DROPS: Final = frozenset({"print", "sheet"})
+# 섬 data 에서 걷는 칸 — 호기 정보 창(개선 지도에는 없다).
+ISLAND_DROPS: Final = frozenset({"sheet"})
 _DAY: Final = re.compile(r"\d{4}-\d{2}-\d{2}")
+# 찾기 「#<번호>」 — 그 번호 카드만(자리 · 제목 글은 보지 않음). 개선 지도 가장자리 → 카드
+# 목록 링크가 쓴다.
+_NUMBER_ONLY: Final = re.compile(r"#(\d+)")
 
 
 # --------------------------------------------------------------------------- 질의
@@ -231,9 +241,13 @@ def _shown(row: IndexRow) -> IndexRow:
 
 
 def _matches(row: IndexRow, words: str) -> bool:
-    """찾기 — 제목 · 자리 · 쓴 사람에 글이 드는가(대소문자 무시), 또는 카드 번호 그대로."""
+    """찾기 — 제목 · 자리 · 쓴 사람에 글이 드는가(대소문자 무시), 또는 카드 번호 그대로.
+    「#<번호>」 는 그 번호 카드만이다(번호가 든 자리 이름 · 제목은 걸리지 않음)."""
     if not words:
         return True
+    number = _NUMBER_ONLY.fullmatch(words)
+    if number:
+        return row.no == int(number.group(1))
     folded = words.casefold()
     texts = (row.title, row.place, row.author)
     return words == str(row.no) or any(folded in text.casefold() for text in texts)
@@ -331,7 +345,7 @@ def _floor_list() -> list[dict[str, str]]:
 
 # --------------------------------------------------------------------------- 도면(스레드 풀)
 def _island(payload: dict[str, Any]) -> dict[str, Any]:
-    """Space 보기 섬 data 에서 인쇄 · 호기 정보 창 칸을 걷는다."""
+    """Space 보기 섬 data 에서 호기 정보 창 칸(`ISLAND_DROPS`)을 걷는다 — 인쇄 칸은 남긴다."""
     data = {key: value for key, value in payload["data"].items() if key not in ISLAND_DROPS}
     return {**payload, "data": data}
 
@@ -376,6 +390,62 @@ def _plans(day: date, floors: Sequence[str]) -> dict[str, FloorPlan]:
     return improve_plan.floor_plans(day, floors)
 
 
+def _floor_zones(day: date, floor: str) -> tuple[PlanBox, ...] | None:
+    """그날 공식 도면 한 층의 영역(도면 차례). 캔버스를 저장하지 않은 층 · 모르는 층은 None."""
+    plan = _plans(day, (floor,)).get(floor)
+    return None if plan is None else plan.zones
+
+
+def _fab_lines(editor: dict[str, Any], floors: Mapping[str, int]) -> dict[str, Any]:
+    """FAB 섬 `linkStats` 에 층마다 셋째 줄 「개선 n」(`short`)을 덧쓴 새 섬 — n ≥ 1 인 활성
+    층만(비활성 층 칸은 그대로). 받은 섬은 건드리지 않는다."""
+    from capa_simulation.services.fab_layout import floor_from_param, floor_label
+
+    data = editor["data"]
+    given = data.get("linkStats")
+    stats = {label: dict(cell) for label, cell in (given or {}).items()}
+    for word, count in floors.items():
+        key = floor_from_param(word)
+        cell = None if key is None else stats.get(floor_label(key))
+        if cell is None or count < 1 or "inactive" in cell:
+            continue
+        cell["short"] = FAB_LINE.format(n=count)
+    return {**editor, "data": {**data, "linkStats": stats}}
+
+
+def _cells_json(
+    rows: Sequence[IndexRow],
+    floor: str,
+    span: tuple[date, date],
+    day: date,
+    frame: FloorFrame | None = None,
+) -> list[dict[str, int]]:
+    """밀도 칸 — 도면 안 핀 줄만 센다(합 = 핀 수). 칸 번호는 그 층 도면 안 칸으로 죈다(테 위 핀)."""
+    canvas = None if frame is None else (frame.canvas_w, frame.canvas_h)
+    cells = improve_tally.cell_counts(rows, floor, span[0], span[1], day, canvas=canvas)
+    return [{"col": cell.col, "row": cell.row, "count": cell.count} for cell in cells]
+
+
+def _zones_json(
+    rows: Sequence[IndexRow],
+    floor: str,
+    zones: Sequence[PlanBox] | None,
+    span: tuple[date, date],
+    day: date,
+) -> dict[str, Any]:
+    """구역 수 — 그날 공식 영역마다 한 줄(도면 차례 · 0 도 싣고, 자리는 그 영역 상자) + 구역 밖.
+    도면 안 핀 줄만 센다(합 + 구역 밖 = 핀 수). 도면이 없으면 영역 없이 모두 구역 밖이다."""
+    boxes = tuple(zones or ())
+    counted = improve_tally.zone_counts(rows, floor, boxes, span[0], span[1], day)
+    return {
+        "zones": [
+            {"name": box.name, "count": item.count, "x": box.x, "y": box.y, "w": box.w, "h": box.h}
+            for box, item in zip(boxes, counted.zones, strict=True)
+        ],
+        "outside": counted.outside,
+    }
+
+
 # --------------------------------------------------------------------------- 처리기 꼴
 class _Answered(Exception):
     """처리기 안에서 이미 지은 거절 봉투 — 그대로 낸다."""
@@ -401,14 +471,12 @@ def _caught(error: Exception) -> JSONResponse | None:
 
 
 async def _view(build: Callable[[], Awaitable[dict[str, Any]]]) -> JSONResponse:
-    """보기 — 끄개 off 404 · 「구현 중」 403 뒤(자리는 보지 않는다) 봉투."""
+    """보기 — 끄개 off 404 뒤(자리는 보지 않는다) 봉투."""
     from capa_simulation.api.app import envelope
 
     shut = improve_gate.closed()
     if shut is not None:
         return shut
-    if improve_gate.hidden():
-        return improve_gate.unfinished_answer()
     try:
         return envelope(await build())
     except Exception as error:
@@ -419,7 +487,7 @@ async def _view(build: Callable[[], Awaitable[dict[str, Any]]]) -> JSONResponse:
 
 
 async def _file(build: Callable[[], Awaitable[Response]]) -> Response:
-    """엑셀 — 끄개 · 「구현 중」 · 자리(읽기 거절) 뒤 바이트, 거절은 봉투."""
+    """엑셀 — 끄개 · 자리(읽기 거절) 뒤 바이트, 거절은 봉투."""
     refused = improve_gate.read_refusal()
     if refused is not None:
         return refused
@@ -477,7 +545,7 @@ async def _current(request: Request) -> tuple[ImproveStore, Index, CategoryBook]
 
 # --------------------------------------------------------------------------- R15 · R16 개선 지도
 async def fab_route(request: Request) -> JSONResponse:
-    """GET /views/improve_map/fab — FAB 섬 · 층마다 범위 안 카드 수."""
+    """GET /views/improve_map/fab — FAB 섬(층 블록 셋째 줄 「개선 n」) · 층마다 범위 안 카드 수."""
 
     async def build() -> dict[str, Any]:
         asof = _day(request, "asof")
@@ -489,7 +557,7 @@ async def fab_route(request: Request) -> JSONResponse:
         rows = _chosen(shelf.rows, day=day, cats=cats, state=state)
         floors = improve_tally.floor_counts(rows, start, end, day)
         return {
-            "editor": editor,
+            "editor": _fab_lines(editor, floors),
             "improve": {
                 **_echo(day, start, end),
                 "floors": [_floor_count(word, count) for word, count in floors.items()],
@@ -506,7 +574,8 @@ async def fab_route(request: Request) -> JSONResponse:
 
 
 async def floor_route(request: Request) -> JSONResponse:
-    """GET /views/improve_map/floors/{floor} — 층 섬 · 핀 덩이 · 도면 밖 카드."""
+    """GET /views/improve_map/floors/{floor} — 층 섬 · 핀 덩이 · 도면 밖 카드 · 밀도 칸 · 구역
+    수."""
 
     async def build() -> dict[str, Any]:
         floor = _floor_word(str(request.path_params["floor"]))
@@ -518,13 +587,14 @@ async def floor_route(request: Request) -> JSONResponse:
         start, end = _span(request, day)
         shelf = await _shelf()
         rows = _chosen(shelf.rows, day=day, floors=(floor,), cats=cats, state=state)
+        zones = await run_in_threadpool(_floor_zones, day, floor)
         who = _who()
-        pins: list[dict[str, Any]] = []
+        drawn: list[IndexRow] = []
         off: list[dict[str, Any]] = []
         for row in improve_tally.in_view(rows, start, end, day):
             reason = improve_around.off_plan(frame, row.x, row.y)
             if reason is None:
-                pins.append(_pin(row, day, who))
+                drawn.append(row)
             else:
                 off.append(
                     {"no": row.no, "x": row.x, "y": row.y, "title": row.title, "reason": reason}
@@ -535,10 +605,11 @@ async def floor_route(request: Request) -> JSONResponse:
                 **_echo(day, start, end),
                 "floor": floor,
                 "label": improve_gate.floor_label(floor),
-                "pins": pins,
+                "pins": [_pin(row, day, who) for row in drawn],
                 "off_plan": off,
-                "cells": None,
-                "zones": None,
+                "cells": _cells_json(drawn, floor, (start, end), day, frame),
+                "cell_size": improve_tally.DENSITY_CELL,
+                "zones": _zones_json(drawn, floor, zones, (start, end), day),
                 "tally": _tally_short(rows, start, end, day),
             },
             "floor_list": _floor_list(),
@@ -832,6 +903,7 @@ async def report_route(request: Request) -> JSONResponse:
             "doing": [_report_line(line) for line in report.doing],
             "listed": [_report_line(line) for line in report.listed],
             "unreadable": sorted(missed),
+            "floor_list": _floor_list(),
             "mail": report.mail,
             "categories": _categories(shelf),
             "store": improve_gate.store_json(shelf.error),

@@ -192,6 +192,33 @@ def test_cell_edges_and_size() -> None:
         cell_counts(rows, "C1-1F", START, END, DAY, size=0.0)
 
 
+def test_cells_on_the_canvas_edge_are_held_in_the_last_inside_cell() -> None:
+    """도면 밖 판정은 테 위 · 테 밖 아주 조금을 도면 안으로 본다 — 도면(400 × 300칸)을
+    주면 오른 · 위 테 위 핀과 테 밖 아주 조금 밖 핀이 그려지는 마지막 칸에 세여 칸 합 =
+    핀 수다. 변이 칸 크기의 배수가 아니면 마지막 칸은 잘린 칸(40 = ceil(405 / 10) - 1)이다."""
+    rows = (
+        doing_row(1, "C1-1F", 400.0, 150.0, None, D(2026, 12, 1), "가"),
+        doing_row(2, "C1-1F", 120.0, 300.0, None, D(2026, 12, 1), "나"),
+        doing_row(3, "C1-1F", 400.0, 300.0, None, D(2026, 12, 1), "다"),
+        doing_row(4, "C1-1F", -1e-10, -1e-10, None, D(2026, 12, 1), "라"),
+        doing_row(5, "C1-1F", 395.0, 295.0, None, D(2026, 12, 1), "마"),
+    )
+    held = cell_counts(rows, "C1-1F", START, END, DAY, canvas=(400.0, 300.0))
+    assert held == (
+        CellCount(0, 0, 1),
+        CellCount(12, 29, 1),
+        CellCount(39, 15, 1),
+        CellCount(39, 29, 2),
+    )
+    assert sum(cell.count for cell in held) == len(rows)
+    assert max(cell.col for cell in held) * DENSITY_CELL < 400.0
+    assert cell_counts(rows[:1], "C1-1F", START, END, DAY, canvas=(405.0, 300.0)) == (
+        CellCount(40, 15, 1),
+    )
+    # 도면을 주지 않으면 지금처럼 floor 그대로다.
+    assert cell_counts(rows[:1], "C1-1F", START, END, DAY) == (CellCount(40, 15, 1),)
+
+
 def test_zone_counts_take_the_smallest_holding_zone_and_add_up() -> None:
     zones = [
         PlanBox("DEMO 영역 큰", x=0.0, y=0.0, w=120.0, h=60.0),

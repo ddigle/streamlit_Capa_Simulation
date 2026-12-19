@@ -13,7 +13,7 @@ import json
 import re
 import zipfile
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,7 +25,7 @@ from improve_shapes import API_TYPES, Shapes, improve_shapes, type_table
 from starlette.applications import Starlette
 from starlette.routing import Mount, Route
 
-from capa_simulation import navigation, settings
+from capa_simulation import settings
 from capa_simulation.api import heavy_gate, improve_gate, improve_plan, improve_views, space_editor
 from capa_simulation.api.app import ApiHeaders
 from capa_simulation.auth import grades, request_context
@@ -33,7 +33,7 @@ from capa_simulation.io import bucket_place
 from capa_simulation.io import improve_store as S
 from capa_simulation.io.bucket_place import PlaceInfo
 from capa_simulation.io.s3_small import S3Target
-from capa_simulation.services import improve_range, improve_report
+from capa_simulation.services import improve_range, improve_report, improve_tally
 from capa_simulation.services.improve_around import FloorFrame, FloorPlan, PlanBox
 
 TODAY = date(2026, 12, 18)
@@ -232,9 +232,9 @@ def test_every_answer_matches_the_types_file(stocked: Lab, shapes: Shapes) -> No
     assert report["done"] and report["doing"] and report["sketches"]
 
 
-def test_island_data_has_no_print_or_sheet_and_the_view_routes_are_heavy() -> None:
+def test_island_data_keeps_print_but_has_no_sheet_and_the_view_routes_are_heavy() -> None:
     payload = {"key": "k", "data": {"scope": "floor", "print": {}, "sheet": None}, "events": []}
-    assert improve_views._island(payload) == {"key": "k", "data": {"scope": "floor"}, "events": []}
+    assert improve_views._island(payload) == {**payload, "data": {"scope": "floor", "print": {}}}
     for path in (*VIEW_PATHS, "/improve/cards.xlsx", "/improve/report.xlsx"):
         route = path.partition("?")[0]
         scope = {"type": "http", "method": "GET", "path": f"/api/v1{route}", "root_path": "/api/v1"}
@@ -259,14 +259,15 @@ def test_switch_off_closes_every_route(lab: Lab, monkeypatch: pytest.MonkeyPatch
     assert lab.drive.calls == [] and lab.built == []
 
 
-def test_unfinished_screens_stop_people_below_the_developer(
-    lab: Lab, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("grade", [grades.VIEWER, grades.EDITOR, grades.MANAGER])
+def test_every_grade_reads_the_opened_views(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch, grade: str
 ) -> None:
-    assert navigation.IMPROVE_UNFINISHED
-    monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grades.MANAGER))
-    for path in (*VIEW_PATHS, *XLSX_PATHS):
-        assert lab.refusal(path) == (403, improve_gate.UNFINISHED), path
-    assert lab.drive.calls == []
+    """「구현 중」 을 걷은 판 — 열람부터 모든 보기 · 엑셀이 열린다(멈춤 글 없음)."""
+    monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grade))
+    ver = stocked.data("/views/improve_cards")["ver"]
+    for path in (*VIEW_PATHS, f"/improve/cards.xlsx?v={ver}", f"/improve/report.xlsx?v={ver}"):
+        assert stocked.get(path).status == 200, path
 
 
 @pytest.mark.parametrize(
@@ -421,11 +422,117 @@ def test_the_floor_map_splits_pins_from_cards_off_the_plan(
     assert improve["off_plan"] == [
         {"no": 5, "x": 110.0, "y": 40.0, "title": "DEMO-EQP-01 곁 바닥 정리", "reason": "canvas"}
     ]
-    assert improve["cells"] is None and improve["zones"] is None
+    # 밀도 칸 · 구역 수는 도면 안 핀만 센다(도면 밖 카드 5 는 빠진다) — 대역 도면은 영역이 없다.
+    assert improve["cells"] == [{"col": 1, "row": 4, "count": 2}]
+    assert improve["cell_size"] == improve_tally.DENSITY_CELL
+    assert improve["zones"] == {"zones": [], "outside": 2}
     assert improve["tally"] == {"total": 3, "done": 1, "doing": 2}
     assert data["editor"] == _island("floor")
     assert set(data["notices"]) == set(improve_gate.photo_notices())
     assert data["limits"] == improve_gate.limits_json()
+
+
+ZONES = (
+    PlanBox(name="DEMO-Z1", x=0.0, y=0.0, w=60.0, h=60.0),
+    PlanBox(name="DEMO-Z2", x=30.0, y=0.0, w=10.0, h=10.0),
+    PlanBox(name="", x=0.0, y=0.0, w=5.0, h=5.0),
+    PlanBox(name="DEMO-Z1", x=80.0, y=0.0, w=10.0, h=10.0),
+)
+
+
+def test_density_cells_and_zone_counts_add_up_to_the_pins(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """칸 합 = 핀 수 = 구역 합 + 구역 밖(같은 질의) — 도면 밖 카드(5)는 어느 수에도 들지 않는다.
+    핀 하나는 품은 영역 가운데 가장 작은 하나에만 들고, 영역은 도면 차례 그대로 0 · 빈 이름 · 겹친
+    이름도 한 줄씩 자리 상자와 함께 선다. 도면은 섬과 같은 보는 날의 것이다."""
+    assert _card(stocked.store, x=35.0, y=5.0) == 7
+    assert _card(stocked.store, x=70.0, y=50.0) == 8
+    seen: list[tuple[date, tuple[str, ...]]] = []
+
+    def plans(day: date, floors: Any) -> dict[str, FloorPlan]:
+        seen.append((day, tuple(floors)))
+        plan = _plan(FLOOR, day, stocked.frames[FLOOR])
+        return {FLOOR: replace(plan, zones=ZONES)}
+
+    monkeypatch.setattr(improve_views, "_plans", plans)
+    improve = stocked.data(f"/views/improve_map/floors/{FLOOR}?asof=2026-12-17")["improve"]
+    assert seen == [(date(2026, 12, 17), (FLOOR,))]
+    assert _nos(improve["pins"]) == [1, 2, 7, 8] and _nos(improve["off_plan"]) == [5]
+    assert improve["cells"] == [
+        {"col": 1, "row": 4, "count": 2},
+        {"col": 3, "row": 0, "count": 1},
+        {"col": 7, "row": 5, "count": 1},
+    ]
+    zones = improve["zones"]
+    assert zones == {
+        "zones": [
+            {"name": "DEMO-Z1", "count": 2, "x": 0.0, "y": 0.0, "w": 60.0, "h": 60.0},
+            {"name": "DEMO-Z2", "count": 1, "x": 30.0, "y": 0.0, "w": 10.0, "h": 10.0},
+            {"name": "", "count": 0, "x": 0.0, "y": 0.0, "w": 5.0, "h": 5.0},
+            {"name": "DEMO-Z1", "count": 0, "x": 80.0, "y": 0.0, "w": 10.0, "h": 10.0},
+        ],
+        "outside": 1,
+    }
+    pins = len(improve["pins"])
+    assert sum(cell["count"] for cell in improve["cells"]) == pins
+    assert sum(zone["count"] for zone in zones["zones"]) + zones["outside"] == pins
+    # 분류 · 상태로 거른 질의도 같은 줄로 센다.
+    done = stocked.data(f"/views/improve_map/floors/{FLOOR}?state=done")["improve"]
+    assert _nos(done["pins"]) == [2]
+    assert done["cells"] == [{"col": 1, "row": 4, "count": 1}]
+    assert done["zones"]["zones"][0]["count"] == 1 and done["zones"]["outside"] == 0
+
+
+def test_a_pin_on_the_canvas_edge_is_counted_in_a_drawn_density_cell(stocked: Lab) -> None:
+    """도면(100 × 60칸)의 오른 · 위 테 위 핀은 도면 안 핀이고, 밀도 칸도 섬이 그리는 마지막
+    칸(9, 5)에 센다 — 칸 열 10 · 줄 6 은 도면 밖 너비 0 칸이라 섬이 그리지 않아 수가
+    사라진다."""
+    assert _card(stocked.store, x=100.0, y=60.0) == 7
+    improve = stocked.data(f"/views/improve_map/floors/{FLOOR}")["improve"]
+    assert 7 in _nos(improve["pins"]) and 7 not in _nos(improve["off_plan"])
+    assert {"col": 9, "row": 5, "count": 1} in improve["cells"]
+    assert sum(cell["count"] for cell in improve["cells"]) == len(improve["pins"])
+    assert all(cell["col"] * improve["cell_size"] < 100.0 for cell in improve["cells"])
+
+
+def test_a_floor_without_a_plan_counts_every_pin_outside_the_zones(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(improve_views, "_plans", lambda day, floors: {})
+    improve = stocked.data(f"/views/improve_map/floors/{FLOOR}")["improve"]
+    assert improve["zones"] == {"zones": [], "outside": len(improve["pins"])} and improve["pins"]
+
+
+def test_the_fab_blocks_get_a_third_line_of_cards_on_active_floors(
+    stocked: Lab, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FAB 섬 `linkStats` 의 층 칸에 「개선 n」(`short`) — n 은 `improve.floors` 그대로, 비활성 층 ·
+    카드 없는 층 칸은 그대로다. 받은 섬은 바뀌지 않는다(Space 현황과 같은 섬 짓기)."""
+    other_label = improve_gate.floor_label(_other())
+    stats = {
+        "C1 2F": {"placed": "배치 3대", "unplaced": None, "occupancy": "점유율 1.0%"},
+        other_label: {
+            "placed": "배치 1대",
+            "unplaced": None,
+            "occupancy": None,
+            "inactive": "DEMO",
+        },
+        "C3 9F": {"placed": "배치 2대", "unplaced": None, "occupancy": None},
+    }
+    island = {"key": "demo-fab", "data": {"scope": "fab", "linkStats": stats}, "events": []}
+    before = json.dumps(island, sort_keys=True)
+    monkeypatch.setattr(improve_views, "_fab_island", lambda asof, theme: (island, TODAY))
+    fab = stocked.data("/views/improve_map/fab")
+    counts = {item["floor"]: item["count"] for item in fab["improve"]["floors"]}
+    assert counts == {FLOOR: 3, _other(): 1}
+    lines = fab["editor"]["data"]["linkStats"]
+    assert lines["C1 2F"] == {**stats["C1 2F"], "short": improve_views.FAB_LINE.format(n=3)}
+    assert lines["C1 2F"]["short"] == "개선 3"
+    assert lines[other_label] == stats[other_label]
+    assert lines["C3 9F"] == stats["C3 9F"]
+    assert json.dumps(island, sort_keys=True) == before
+    assert improve_views.FAB_LINE.format(n=1234) == "개선 1,234"
 
 
 # --------------------------------------------------------------------------- 카드 목록
@@ -441,6 +548,9 @@ def test_the_card_list_filters_with_the_range_services(stocked: Lab) -> None:
     assert listed("?cats=none") == []
     assert listed("?q=%EB%B0%B0%EA%B4%80") == [2]
     rows = {row["no"]: row for row in stocked.data("/views/improve_cards")["rows"]}
+    assert listed("?q=1") == [1, 2, 5, 6]  # 번호 1 + 「1」 이 든 제목 · 자리 · 쓴 사람
+    assert listed("?q=%231") == [1]  # 「#1」 은 그 번호 카드만(가장자리 → 목록 링크)
+    assert listed("?q=%2399") == [] and listed("?q=%23") == []
     assert rows[5]["off_plan"] == "canvas" and rows[1]["off_plan"] is None
     assert rows[2]["state"] == "done" and rows[2]["after"] == "2026-12-05"
     assert rows[2]["thumb"] == "/improve/photos/2/1.t.jpg" and rows[1]["thumb"] is None
@@ -450,7 +560,6 @@ def test_the_card_list_filters_with_the_range_services(stocked: Lab) -> None:
 def test_hidden_cards_are_listed_for_managers_only(
     stocked: Lab, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(navigation, "IMPROVE_UNFINISHED", False)
     monkeypatch.setattr(grades, "_SOURCE", lambda: grades.Caller(grades.MANAGER))
     hidden = stocked.data("/views/improve_cards?hidden=1&range=all")
     assert _nos(hidden["rows"]) == [4] and hidden["rows"][0]["hidden"] is True
@@ -624,6 +733,41 @@ def test_the_real_islands_use_the_official_context(
     assert seen and all(seen)
     pins = json.loads(http(app, "GET", f"/api/v1/improve/pins?floor={floor}").body)["data"]
     assert pins["locked"] is None and pins["store"]["state"] == "off"
+
+
+def test_the_floor_view_print_flag_and_the_pins_lock_read_the_same_pair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """3D 「개선 카드」 단추는 켜기 전 잠김을 Space 층 보기 data 의 인쇄 가정 표지
+    (`print.assumption`)로 정한다 — 같은 요청 쌍에서 핀 잠김(`locked`)과 같은 판정이다
+    (가정 쌍은 둘 다, 공식은 둘 다 아님)."""
+    from test_space_layout_overlay_page import _overlay
+
+    from capa_simulation.api import app as app_module
+    from capa_simulation.api.equipment_scenarios import EquipmentPairGate
+    from capa_simulation.api.space_draft import STORE
+    from capa_simulation.persistence.equipment_cache import clear_equipment_repository
+
+    monkeypatch.setitem(app_module._SERVED, "data_dir", str(tmp_path))
+    monkeypatch.setattr(bucket_place, "place", lambda: PlaceInfo("off", None, False))
+    monkeypatch.setattr(settings, "EQUIPMENT_DUCKDB_PATH", tmp_path / "equipment.duckdb")
+    monkeypatch.setattr(settings, "DUCKDB_PATH", tmp_path / "equipment_simulation.duckdb")
+    STORE.clear()
+    clear_equipment_repository()
+    _, setup = _overlay(tmp_path)
+    routes = [*improve_views.ROUTES, *space_editor.routes()]
+    app = ApiHeaders(EquipmentPairGate(Starlette(routes=[Mount("/api/v1", routes=routes)])))
+    seen: dict[str, tuple[bool, bool]] = {}
+    for name, headers in (("가정", {"x-capa-eq": f"{setup}:"}), ("공식", {})):
+        view = http(app, "GET", "/api/v1/space/floors/C1-1F/view", headers=headers)
+        assert view.status == 200, view.text
+        printed = json.loads(view.body)["data"]["editor"]["data"]["print"]
+        pins = http(app, "GET", "/api/v1/improve/pins?floor=C1-1F", headers=headers)
+        assert pins.status == 200, pins.text
+        seen[name] = (printed["assumption"], json.loads(pins.body)["data"]["locked"] is not None)
+    STORE.clear()
+    clear_equipment_repository()
+    assert seen == {"가정": (True, True), "공식": (False, False)}
 
 
 def _ts_texts(source: str, name: str) -> dict[str, str]:

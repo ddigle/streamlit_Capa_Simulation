@@ -1,0 +1,22 @@
+/* 개선 보고 화면 — 작업 줄 · 미리 보기 사이는 덩이 간격. 쪽 모양은 그림자 뿌리 안 쪽 CSS(sheet.ts)라 여기 없다. 메일 글 칸은 고른 글을 읽기만 하는 칸이다. */
+.imr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--capa-block-gap);
+  min-width: 0;
+}
+.imr-body {
+  min-width: 0;
+}
+.imr-mail-area {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 10rem;
+  padding: 6px 10px;
+  border: var(--capa-bar-outline-width) solid var(--st-border-color);
+  border-radius: var(--st-base-radius);
+  background: var(--st-secondary-background-color);
+  color: var(--st-text-color);
+  font: inherit;
+  resize: vertical;
+}

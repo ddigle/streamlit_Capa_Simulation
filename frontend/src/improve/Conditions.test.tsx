@@ -1,8 +1,8 @@
-// Purpose: 시험 — 개선 화면 사이드바 「분류」 · 「상태」 칸의 값 글, 고르기 판의 초안 → 「적용」 과 곧 적용(분류 칩 색 점), 잠긴 칸의 까닭 풍선을 본다.
+// Purpose: 시험 — 개선 화면 사이드바 「분류」 · 「상태」 · 여럿 고르는 「층」 칸의 값 글, 고르기 판의 초안 → 「적용」 과 곧 적용(분류 칩 색 점), 잠긴 칸의 까닭 풍선을 본다.
 import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { catsText, ImproveCatsField, ImproveStateField, stateText } from './Conditions.tsx'
-import type { ImproveCategory, ImproveState } from './types.ts'
+import { catsText, floorsText, floorsWithPicked, ImproveCatsField, ImproveFloorsField, ImproveStateField, stateText } from './Conditions.tsx'
+import type { ImproveCategory, ImproveFloorRef, ImproveState } from './types.ts'
 
 afterEach(() => cleanup())
 
@@ -25,6 +25,39 @@ describe('값 글', () => {
 
   it('상태는 「전체」 · 「진행 중」 · 「완료」', () => {
     expect([null, 'doing', 'done'].map((value) => stateText(value as ImproveState | null))).toEqual(['전체', '진행 중', '완료'])
+  })
+
+  it('층은 모두면 「전체」, 하나면 판의 이름(없으면 낱말), 여럿이면 「n개」 — 판 밖 고른 층은 끝에 낱말 그대로', () => {
+    const list: ImproveFloorRef[] = [
+      { floor: 'C1-2F', label: 'C1 2F' },
+      { floor: 'C1-10F', label: 'C1 10F' },
+    ]
+    expect([floorsText([], list), floorsText(['C1-10F'], list), floorsText(['C2-1F'], list), floorsText(['C1-2F', 'C1-10F'], list)]).toEqual(['전체', 'C1 10F', 'C2-1F', '2개'])
+    expect(floorsWithPicked(list, ['C2-1F', 'C1-2F'])).toEqual([...list, { floor: 'C2-1F', label: 'C2-1F' }])
+    expect(floorsWithPicked(list, ['C1-2F'])).toEqual(list)
+  })
+})
+
+describe('여럿 고르는 층 칸', () => {
+  it('접두로 칸 · 판 · 단추 이름을 짓고, 판 차례로 칩을 세워 초안 → 「적용」 이 판 차례 값을 돌려준다(같으면 「적용」 잠김)', () => {
+    const applied: string[][] = []
+    const list: ImproveFloorRef[] = [
+      { floor: 'C1-1F', label: 'C1 1F' },
+      { floor: 'C1-2F', label: 'C1 2F' },
+    ]
+    const view = render(<ImproveFloorsField prefix="improve_report" choices={list} value={['C3-1F']} onApply={(floors) => void applied.push(floors)} />)
+    const row = field(view.container, 'improve_report_floors')
+    expect(row.textContent).toContain('C3-1F')
+    fireEvent.click(row)
+    const box = document.querySelector<HTMLElement>('[data-testid="improve-report-floors-window"]')!
+    expect([...box.querySelectorAll('[data-key^="C"]')].map((node) => node.getAttribute('data-key'))).toEqual(['C1-1F', 'C1-2F', 'C3-1F'])
+    const apply = document.querySelector<HTMLButtonElement>('[data-key="improve_report_floors_apply"]')!
+    expect(apply.disabled || apply.getAttribute('aria-disabled') === 'true').toBe(true)
+    fireEvent.click(within(box).getByText('C1 2F'))
+    fireEvent.click(within(box).getByText('C1 1F'))
+    fireEvent.click(document.querySelector<HTMLButtonElement>('[data-key="improve_report_floors_apply"]')!)
+    expect(applied).toEqual([['C1-1F', 'C1-2F', 'C3-1F']])
+    expect(document.querySelector('[data-testid="improve-report-floors-window"]')).toBeNull()
   })
 })
 

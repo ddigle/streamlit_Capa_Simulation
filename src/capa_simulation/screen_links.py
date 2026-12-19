@@ -96,6 +96,7 @@ SCREENS: Final[tuple[ScreenAddress, ...]] = (
     # 새 화면(React) 전용 — 화면 선언은 `navigation.REACT_SPECS`(지금 앱 메뉴 밖).
     ScreenAddress("improve_map", "improve_map", "개선 지도"),
     ScreenAddress("improve_cards", "improve_cards", "카드 목록"),
+    ScreenAddress("improve_report", "improve_report", "개선 보고"),
 )
 
 _DETAIL_STATE = "src/capa_simulation/process_detail_state.py"
@@ -260,6 +261,39 @@ LINK_PARAMS: Final[tuple[LinkParam, ...]] = (
         "cats",
         "목록이 고른 분류(id · none, 쉼표)",
         f"{_IMPROVE_NAV}:IMPROVE_CATS_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    # 개선 지도 가장자리(도면 밖 카드) → 카드 목록 — 그 번호로 찾은 꼴로 연다.
+    LinkParam(
+        "improve_cards",
+        "find",
+        "찾기 칸에 넣을 카드 번호",
+        f"{_IMPROVE_NAV}:IMPROVE_FIND_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_cards",
+        "floor",
+        "고를 층(C1-2F) — 지도가 보던 층",
+        f"{_IMPROVE_NAV}:IMPROVE_FLOOR_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_cards",
+        "from",
+        "지도가 보던 범위(YYYY-MM-DD) — 시작",
+        f"{_IMPROVE_NAV}:IMPROVE_FROM_PARAM",
+        (_IMPROVE_LINK,),
+        (_IMPROVE_LINK,),
+    ),
+    LinkParam(
+        "improve_cards",
+        "to",
+        "지도가 보던 범위(YYYY-MM-DD) — 끝",
+        f"{_IMPROVE_NAV}:IMPROVE_TO_PARAM",
         (_IMPROVE_LINK,),
         (_IMPROVE_LINK,),
     ),

@@ -168,5 +168,9 @@ export const TOWER_SHORT_M = 0.6
 
 /** 3D 개선 카드 핀 머리 높이 — 설비 상자(≤ 2.8) 위 · 신호등 꼭대기(4.085) 안 · 조명 띠(4.15) 아래. */
 export const PIN_M = 3.3
+/** 핀 머리 지름(CSS px — 거리와 상관없이 같은 크기, 도면 핀 IMPROVE_PIN_LOOK.ring × 2 둘레). */
+export const PIN_HEAD_PX = 24
+/** 핀 세로 줄 아래 끝(바닥 칠 위로 조금 띄움, m). */
+export const PIN_FOOT_M = 0.02
 /** 천장 조명 띠가 천장에서 내려온 깊이. */
 export const LIGHT_DROP_M = 0.05

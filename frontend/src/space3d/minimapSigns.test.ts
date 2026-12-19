@@ -1,9 +1,10 @@
-// Purpose: 지도의 빗금 · 흐림 · 표지 글 · 덧표시 · 굵은 테 시험 — 자리 셈(기운 쪽 · 작은 상자에서 숨김 · 이름 아래 줄 · 글과 겹치는 덧표시 빠짐 · 순회 번호에 자리를 내줌)과, 부른 일을 적는 가짜 그림판으로 본 실제 그림.
+// Purpose: 지도의 빗금 · 흐림 · 표지 글 · 덧표시 · 굵은 테 시험 — 자리 셈(기운 쪽 · 작은 상자에서 숨김 · 이름 아래 줄 · 글과 겹치는 덧표시 빠짐 · 순회 번호에 자리를 내줌)과, 부른 일을 적는 가짜 그림판으로 본 실제 그림(큰 지도 개선 카드 핀은 분류 색 동그라미만 — 글자 없음).
 import { cleanup, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bareFace, BigMap, bigMapSize, hatchLines, MAP_HATCH_MIN_PX, MAP_LABEL_PX, MAP_RING_MIN_PX, markDots, Minimap, nameBoxes, signBoxes, strongRing } from './Minimap.tsx'
+import { bareFace, BigMap, bigMapSize, hatchLines, MAP_HATCH_MIN_PX, MAP_LABEL_PX, MAP_PIN_R_PX, MAP_RING_MIN_PX, markDots, Minimap, nameBoxes, signBoxes, strongRing, type MapPin } from './Minimap.tsx'
 import { TOKENS } from '../tokens/gen/tokens.ts'
+import { PIN_M } from './dims.ts'
 import { DEMO_FLOORS, DEMO_IDS, demoFloorPaintData } from './fixtures.ts'
 import { buildScene } from './scene.ts'
 import type { TourMark } from './tour.ts'
@@ -291,5 +292,40 @@ describe('지도에 실제로 그린 것', () => {
     expect(current()).toEqual(['3'])
     expect(plan().dataset['tourDots']).toBe('1,2,3,4')
     expect([count('고장'), count('−14%')]).toEqual([1, 1])
+  })
+
+  it('큰 지도 개선 카드 핀은 분류 색 동그라미(진행 중 빈 · 완료 찬)만 그리고 글자를 쓰지 않는다 — 분류 이름은 읽기 이름(label)이 맡는다', () => {
+    const pins: MapPin[] = [
+      { no: 1, base: { x: 3, y: 3 }, top: PIN_M, state: 'doing', color: 'blue', label: '1 DEMO 카드 1 · 진행 중 · 안전' },
+      { no: 2, base: { x: 9, y: 3 }, top: PIN_M, state: 'done', color: 'green', label: '2 DEMO 카드 2 · 완료 · 5S' },
+      { no: 3, base: { x: 15, y: 3 }, top: PIN_M, state: 'done', color: '', label: '3 DEMO 카드 3 · 완료' },
+    ]
+    const draw = (with_: readonly MapPin[] | undefined) => {
+      const logs = pads((text) => text.length * 6)
+      render(createElement(BigMap, { ...base(scene), room, onClose: () => undefined, pins: with_ }))
+      const acts = [...logs.values()].flat()
+      cleanup()
+      vi.restoreAllMocks()
+      return acts
+    }
+    const plain = draw(undefined)
+    const marked = draw(pins)
+    const words = (acts: readonly Act[]) => acts.filter((act) => act.op === 'fillText' || act.op === 'strokeText').map((act) => String(act.args[0]))
+    // 핀을 얹어도 쓰는 글은 같다 — 핀은 글자를 더하지 않는다.
+    expect(words(marked)).toEqual(words(plain))
+    const heads = marked.filter((act) => act.op === 'arc' && act.args[2] === MAP_PIN_R_PX)
+    expect(heads.map((act) => [act.args[0], act.args[1]])).toEqual(pins.map((pin) => [pin.base.x * fit.scale, pin.base.y * fit.scale]))
+    // 머리마다 동그라미 뒤 칠 · 테 — 진행 중은 겉면 바탕 · 분류 색 테, 완료는 분류 색으로 참, 분류 없음은 흐린 글자색.
+    const paintOf = (head: Act) => {
+      const after = marked.slice(marked.indexOf(head) + 1)
+      return [after.find((act) => act.op === 'fill')?.fill, after.find((act) => act.op === 'stroke')?.stroke]
+    }
+    const blue = t.SPACE_MARK_TEXT_COLORS.blue
+    const green = t.SPACE_MARK_TEXT_COLORS.green
+    expect(heads.map(paintOf)).toEqual([
+      [t.SURFACE, blue],
+      [green, green],
+      [t.TEXT_MUTED, t.TEXT_MUTED],
+    ])
   })
 })

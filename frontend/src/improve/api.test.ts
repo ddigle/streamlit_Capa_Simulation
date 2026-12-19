@@ -1,10 +1,12 @@
-// Purpose: 시험 — 개선 카드 창구 부르기의 경로 · 방법 · 머리 꼴(사진 올리기 octet-stream · 나눔 자리 · 열쇠), 사진 받기의 동시 2장 · 503 한 번 다시 · 걷기, 엑셀 409 를 본다.
+// Purpose: 시험 — 개선 카드 창구 부르기의 경로 · 방법 · 머리 꼴(사진 올리기 octet-stream · 나눔 자리 · 열쇠), 사진 받기의 동시 2장 · 503 한 번 다시 · 걷기 · 못 받은 까닭(없음 · 일시), 엑셀(목록 · 보고) 409 를 본다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.ts'
 import {
   createCard,
   downloadCardsXlsx,
+  downloadReportXlsx,
   editCard,
+  fetchPhoto,
   hideCard,
   loadPhoto,
   PHOTO_PARALLEL,
@@ -16,6 +18,7 @@ import {
   readMapFab,
   readMapFloor,
   readPurgePreview,
+  readReport,
   removePhoto,
   restoreCard,
   restorePhoto,
@@ -76,6 +79,16 @@ describe('경로 · 방법', () => {
       'GET /api/v1/improve/cards/5/purge_preview',
       'GET /api/v1/improve/categories',
       'GET /api/v1/improve/around?floor=C1-2F&x=3.5&y=7&asof=2026-03-01',
+    ])
+  })
+
+  it('보고 보기는 GET /views/improve_report + 질의 그대로다', async () => {
+    serve(() => ok())
+    await readReport('from=2026-11-18&to=2026-12-18&floor=C1-1F&floor=C1-2F&cats=none')
+    await readReport('')
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      'GET /api/v1/views/improve_report?from=2026-11-18&to=2026-12-18&floor=C1-1F&floor=C1-2F&cats=none',
+      'GET /api/v1/views/improve_report',
     ])
   })
 
@@ -189,6 +202,30 @@ describe('사진 받기', () => {
     expect(await Promise.all([first, second, fourth])).toEqual(['blob:demo', 'blob:demo', 'blob:demo'])
   })
 
+  it('fetchPhoto 는 못 받은 까닭을 가른다 — 4xx 는 없음, 503 두 번 · 그 밖은 일시, 걷으면 aborted', async () => {
+    serve(() => new Response(JSON.stringify({ data: null, error: 'gone', message: '' }), { status: 404, headers: API }))
+    expect(await fetchPhoto('/improve/photos/1/1.t.jpg')).toEqual({ kind: 'missing' })
+    serve(() => busy('0'))
+    expect(await fetchPhoto('/improve/photos/1/2.t.jpg')).toEqual({ kind: 'later' })
+    serve(() => new Response('', { status: 500, headers: API }))
+    expect(await fetchPhoto('/improve/photos/1/3.t.jpg')).toEqual({ kind: 'later' })
+    serve(() => jpeg())
+    expect(await fetchPhoto('/improve/photos/1/4.t.jpg')).toEqual({ kind: 'got', url: 'blob:demo' })
+    const stop = new AbortController()
+    stop.abort()
+    expect(await fetchPhoto('/improve/photos/1/5.t.jpg', stop.signal)).toEqual({ kind: 'aborted' })
+  })
+
+  it('로그인이 끝난 401(앱 머리를 단 거절)은 없음이 아니라 일시다 — 400 · 403 · 410 은 없음 그대로', async () => {
+    const refused = (status: number, code: string) => () => new Response(JSON.stringify({ data: null, error: code, message: '' }), { status, headers: API })
+    serve(refused(401, 'login_required'))
+    expect(await fetchPhoto('/improve/photos/1/6.t.jpg')).toEqual({ kind: 'later' })
+    for (const [status, code] of [[400, 'bad_query'], [403, 'forbidden'], [410, 'gone']] as const) {
+      serve(refused(status, code))
+      expect(await fetchPhoto('/improve/photos/1/7.t.jpg')).toEqual({ kind: 'missing' })
+    }
+  })
+
   it('이미 걷은 신호면 부르지 않는다', async () => {
     serve(() => jpeg())
     const stop = new AbortController()
@@ -222,5 +259,15 @@ describe('엑셀', () => {
   it('판 머리가 없는 답은 던진다', async () => {
     serve(() => new Response('x', { status: 200 }))
     await expect(downloadCardsXlsx('', 1)).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('보고 엑셀은 /improve/report.xlsx 에 보고 질의 + v — 이름이 없으면 improve_report.xlsx, 409 는 ok=false', async () => {
+    serve(() => new Response(new Blob([new Uint8Array(3)]), { headers: { 'X-Capa-Api': '1' } }))
+    const answer = await downloadReportXlsx('from=2026-11-18&floor=C1-2F', 7)
+    expect(calls[0]!.url).toBe('/api/v1/improve/report.xlsx?from=2026-11-18&floor=C1-2F&v=7')
+    expect(answer.ok && answer.name).toBe('improve_report.xlsx')
+    serve(() => new Response(JSON.stringify({ data: { notices: [] }, error: 'stale', message: 'DEMO 바뀜' }), { status: 409, headers: API }))
+    const stale = await downloadReportXlsx('', 8)
+    expect(!stale.ok && stale.answer).toMatchObject({ ok: false, status: 409, code: 'stale' })
   })
 })

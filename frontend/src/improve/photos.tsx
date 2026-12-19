@@ -12,8 +12,8 @@ export type StagedPhoto = { id: string; view: Blob; thumb: Blob }
 /** 사진을 못 받았을 때(두 번째 503 · 끊김 — 중단 밖) 부르는 쪽 일 — 칸은 빈 채 두고 알림은 부르는 쪽이 낸다. */
 export type PhotoFail = (() => void) | undefined
 
-/** 서버 사진 주소(API_PREFIX 를 뺀 꼴)를 받아 객체 주소로 — 주소가 바뀌거나 내려가면 놓는다. 못 받으면 `onFail`. */
-function usePhoto(path: string | null, onFail?: PhotoFail): string | null {
+/** 서버 사진 주소(API_PREFIX 를 뺀 꼴)를 받아 객체 주소로 — 주소가 바뀌거나 내려가면 놓는다. 못 받으면 `onFail`. 3D 작은 창(PinWindow)도 이 하나를 쓴다. */
+export function usePhoto(path: string | null, onFail?: PhotoFail): string | null {
   const [url, setUrl] = useState<string | null>(null)
   const failRef = useRef(onFail)
   useEffect(() => {

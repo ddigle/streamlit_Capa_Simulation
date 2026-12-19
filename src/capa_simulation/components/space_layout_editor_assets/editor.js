@@ -51,7 +51,8 @@ export default function (component) {
   // 낱말 깃발(`words`)은 한 걸음 거꾸로의 이름 「실행 취소」 를 「되돌리기」 로 쓴다(낱말 표 N-1 — 2026-12-13 보드 D0-WHEN W-WORDS 나).
   const REACT_FLAGS = data.reactFlags && typeof data.reactFlags === 'object' ? data.reactFlags : {}
   // 개선 지도 섬 — 화면(React 개선 지도)이 보기 data 에 `improve` 칸을 얹은 때만 선다(지금 앱 · Space 현황은 이 칸이 없어 지금 꼴
-  // 그대로다). 핀 겹 · 넣기 누름 · 키 · 맞춤 · 범례 묶음과 첫 줄 lead 칸이 이 갈래이고, 순수 셈은 `improve_pins.js` 다.
+  // 그대로다). 핀 겹(보기 종류 — 핀 · 밀도 · 구역, 도면 밖 가장자리 표지) · 넣기 누름 · 키 · 맞춤 · 범례 묶음과 첫 줄 lead 칸이 이
+  // 갈래이고, 순수 셈은 `improve_pins.js` 다.
   const IMPROVE = VIEW && data.improve !== null && typeof data.improve === 'object'
   const IMP = IMPROVE ? improveData(data.improve) : null
   const EVEN_GAP = REACT_FLAGS.evenGap === true && !VIEW
@@ -9199,11 +9200,13 @@ export default function (component) {
     legendBox.replaceChildren(...nodes)
   }
   // ---------------------------------------------------------------- 개선 지도 핀(개선 섬 — data `improve` 가 있을 때만)
-  // 핀 · 숫자 원 · 넣는 중 점선 핀을 `.sle-imp` 겹(견주기 위 · 덧그림 아래)에 그린다. 묶음은 지금 그림 배율(1칸 px)로 `improveCluster` 가
-  // 가르고, 핀은 화면 px 크기(`IMPROVE_PIN_LOOK` — 배율을 따르지 않음)라 배율 · 무대 크기가 바뀌면 다시 그린다. 같은 그림이면 건드리지
-  // 않는다(`S.improveKey`). 초점을 쥔 핀 · 숫자 원은 다시 그린 뒤 같은 번호를 품은 새 것으로 돌려준다(키보드로 고르던 자리를 잃지 않게).
-  // 누름 · 키 · 맞춤은 순수 셈(`improvePressPlan` · `improveKeyPlan` · `improveFocusPlan`)이 정하고 여기서는 사건과 화면 옮기기만 한다.
-  // 배율 · 묶음은 브라우저 안 보기 상태라 보내지 않는다(UI-PRF-04).
+  // 보기 종류(`IMP.mode`)마다 한 겹을 `.sle-imp`(견주기 위 · 덧그림 아래)에 그린다 — 핀은 핀 · 숫자 원 · 도면 밖 가장자리 표지, 밀도는
+  // 서버가 센 칸 네모, 구역은 그날 영역 상자다(밀도 · 구역 칠은 누름을 받지 않는다). 넣는 중 점선 핀은 세 갈래 모두 선다. 묶음은 지금
+  // 그림 배율(1칸 px)로 `improveCluster` 가 가르고, 핀 · 표지 · 수 글자는 화면 px 크기(`IMPROVE_PIN_LOOK` — 배율을 따르지 않음)라
+  // 배율 · 무대 크기가 바뀌면 다시 그린다. 같은 그림이면 건드리지 않는다(`S.improveKey`). 초점을 쥔 핀 · 숫자 원 · 표지는 다시 그린
+  // 뒤 같은 번호를 품은 새 것으로 돌려준다(키보드로 고르던 자리를 잃지 않게). 누름 · 키 · 맞춤은 순수 셈(`improvePressPlan` ·
+  // `improveKeyPlan` · `improveFocusPlan`)이 정하고 여기서는 사건과 화면 옮기기만 한다. 배율 · 묶음 · 칠은 브라우저 안 보기 상태라
+  // 보내지 않는다(셈은 서버 — UI-PRF-04).
   function drawImprove() {
     if (!IMPROVE || !S.canvas) {
       if (impLayer.firstChild) impLayer.replaceChildren()
@@ -9211,21 +9214,75 @@ export default function (component) {
       return
     }
     const upp = unitsPerPx()
-    const key = JSON.stringify([S.epoch, H(), Math.round(100 / upp), IMP.pins, IMP.cats, IMP.draft, IMP.open, IMP.words, IMP.settings.clusterPx, markColors])
+    const key = JSON.stringify([
+      S.epoch, W(), H(), Math.round(100 / upp), IMP.mode, IMP.pins, IMP.cats, IMP.draft, IMP.open, IMP.words, IMP.settings.clusterPx,
+      IMP.cells, IMP.cellSize, IMP.zones, IMP.edges, markColors,
+    ])
     if (S.improveKey === key) return
     S.improveKey = key
-    S.improveClusters = improveCluster(IMP.pins, H(), 1 / upp, IMP.settings.clusterPx)
+    const pinMode = IMP.mode === 'pin'
+    S.improveClusters = pinMode ? improveCluster(IMP.pins, H(), 1 / upp, IMP.settings.clusterPx) : []
     const active = svg.getRootNode().activeElement
     const held = active && active.__nos && impLayer.contains(active) ? active.__nos[0] : null
-    const nodes = S.improveClusters.map((group) => improveMark(group, upp))
+    const nodes = []
+    const steps = IMP.settings.shadeSteps
+    if (IMP.mode === 'density') {
+      for (const box of improveDensityBoxes(IMP.cells, IMP.cellSize, { w: W(), h: H() }, steps)) nodes.push(improveShadeMark(box, 'sle-imp-cell', upp))
+    } else if (IMP.mode === 'zone' && IMP.zones) {
+      for (const box of improveZoneBoxes(IMP.zones.zones, steps)) nodes.push(improveShadeMark(box, 'sle-imp-zone', upp))
+    }
+    if (pinMode) {
+      nodes.push(...S.improveClusters.map((group) => improveMark(group, upp)))
+      const spots = improveEdgeSpots(IMP.edges, { w: W(), h: H() }, 1 / upp)
+      nodes.push(...spots.map((spot) => improveEdgeMark(spot, upp)))
+    }
     if (IMP.draft) nodes.push(improveDraftMark(IMP.draft, upp))
     impLayer.replaceChildren(...nodes)
     const back = held === null ? null : nodes.find((node) => node.__nos && node.__nos.includes(held))
     if (back) back.focus({ preventScroll: true })
   }
-  // 묶음 하나 — 핀 하나면 핀(진행 중은 테만 · 완료는 찬 꼴, 분류 색 + 글자 — 분류 없음은 회색 · 글자 없음, 연 카드면 `is-open`), 둘
-  // 이상이면 숫자 원. 상태를 색만으로 나르지 않는다 — 빈 · 찬 꼴과 글자 · 수가 함께 간다(UI-ACC-03). 읽기 이름에는 분류 이름도 싣는다
-  // (`improvePinLabel` · `improveClusterLabel` — 분류 없으면 뺀다).
+  // 밀도 칸 · 구역 상자 하나 — 진하기 단계(`lv-<n>` — 0 단계는 칠하지 않음)로 칠한 네모와, 짧은 변이 화면에서 `countRoom` px 이상이고
+  // 수가 1 이상이면 가운데 수 글자(화면 px 크기 · 테두리 글자 — 칠 위에서도 읽힘, UI-ACC-03). 읽지 않는 겹이다(수는 범례 · 목록이
+  // 나른다). 칸은 원점 왼쪽 아래라 y 를 뒤집는다.
+  function improveShadeMark(box, kind, upp) {
+    const node = el('g', { class: `${kind} lv-${box.level}`, 'aria-hidden': 'true' })
+    node.dataset.key = box.key
+    node.append(el('rect', { x: box.x, y: H() - box.y - box.h, width: box.w, height: box.h }))
+    if (box.count > 0 && Math.min(box.w, box.h) / upp >= IMPROVE_PIN_LOOK.countRoom) {
+      const label = el('g', { transform: `translate(${box.x + box.w / 2} ${H() - box.y - box.h / 2}) scale(${upp})` })
+      const text = el('text', { class: 'sle-imp-count', 'font-size': IMPROVE_PIN_LOOK.font })
+      text.textContent = String(box.count)
+      label.append(text)
+      node.append(label)
+    }
+    return node
+  }
+  // 도면 밖 가장자리 표지 하나(`improveEdgeSpots` 자리 — 넘어간 변 안쪽) — 테 원 + 그 변을 가리키는 화살. Tab 자리(단추)이고 읽기
+  // 이름은 「도면 밖 <번호> <제목>」(SVG `<title>` 하나가 마우스 풍선까지 나른다), 누름 · Enter 가 `improveOff`(카드 목록의 그 번호)다.
+  // 화면 px 크기라 이름표를 덮는 넓이가 핀만하다.
+  function improveEdgeMark(spot, upp) {
+    const edge = IMP.edges.find((one) => one.no === spot.no)
+    const node = el('g', {
+      class: 'sle-imp-edge', tabindex: 0, role: 'button',
+      transform: `translate(${spot.px * upp} ${spot.py * upp}) scale(${upp})`,
+    })
+    node.__nos = [spot.no]
+    node.dataset.no = String(spot.no)
+    node.dataset.side = spot.side
+    const name = improveEdgeLabel(edge, IMP.words)
+    node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }))
+    const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
+    text.textContent = IMPROVE_EDGE_ARROWS[spot.side]
+    const tip = el('title')
+    tip.textContent = name
+    node.append(text, tip)
+    return node
+  }
+  // 묶음 하나 — 핀 하나면 핀(진행 중은 테만 · 완료는 찬 꼴, 분류 색 — 분류 없음은 회색, 연 카드면 `is-open`), 둘 이상이면 숫자 원.
+  // 상태는 빈 · 찬 꼴로도 가르고 숫자 원은 수를 싣는다(UI-ACC-03). 분류는 색만이고 글자를 그리지 않는다 — 이름은 읽기 이름
+  // (`improvePinLabel` · `improveClusterLabel` — 분류 없으면 뺀다) · 범례 · 카드 창이 나른다(UI-ACC-03 예외, 분류 글자는 종이 몫).
+  // 마우스 풍선은 도면 호기 · 블록처럼 SVG `<title>`(브라우저 풍선 — UI-NAV-04 예외)이고 읽기 이름도 이 하나가 나른다 —
+  // `aria-label` 을 함께 달면 같은 글이 설명으로도 나가 화면 읽기 프로그램이 두 번 읽는다(가장자리 표지도 같다).
   function improveMark(group, upp) {
     const single = group.count === 1
     const node = el('g', {
@@ -9233,13 +9290,15 @@ export default function (component) {
       transform: `translate(${group.x} ${H() - group.y}) scale(${upp})`,
     })
     node.__nos = group.nos
-    const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
     if (!single) {
       node.dataset.key = group.key
-      node.setAttribute('aria-label', improveClusterLabel(group, IMP.words, IMP.pins, IMP.cats))
+      const name = improveClusterLabel(group, IMP.words, IMP.pins, IMP.cats)
       node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring + 3 }), el('circle', { class: 'sle-imp-disc', r: IMPROVE_PIN_LOOK.cluster }))
+      const text = el('text', { 'font-size': IMPROVE_PIN_LOOK.font })
       text.textContent = String(group.count)
-      node.append(text)
+      const tip = el('title')
+      tip.textContent = name
+      node.append(text, tip)
       return node
     }
     const pin = IMP.pins.find((each) => each.no === group.nos[0])
@@ -9250,10 +9309,10 @@ export default function (component) {
     node.classList.toggle('is-none', !color)
     node.classList.toggle('is-open', IMP.open === pin.no)
     if (color) node.style.setProperty('--imp-c', color)
-    node.setAttribute('aria-label', improvePinLabel(pin, IMP.words, IMP.cats))
-    node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }))
-    text.textContent = cat ? cat.letter : ''
-    if (text.textContent) node.append(text)
+    const name = improvePinLabel(pin, IMP.words, IMP.cats)
+    const tip = el('title')
+    tip.textContent = name
+    node.append(el('circle', { class: 'sle-imp-ring', r: IMPROVE_PIN_LOOK.ring }), el('circle', { class: 'sle-imp-dot', r: IMPROVE_PIN_LOOK.pin }), tip)
     return node
   }
   // 넣는 중 점선 핀 — 저장 · 취소까지 남는다(화면이 `draft` 를 걷을 때까지). 묶음에 넣지 않고 누름도 받지 않는다.
@@ -9262,20 +9321,23 @@ export default function (component) {
     node.append(el('circle', { r: IMPROVE_PIN_LOOK.pin }))
     return node
   }
-  // 누른 것 — 핀 {pin: 번호} · 숫자 원 {cluster: 열쇠} · 그 밖 null. 포인터 캡처 뒤 대상이 캔버스로 바뀌므로 누를 때(`pointerdown`) 잰다.
+  // 누른 것 — 핀 {pin: 번호} · 숫자 원 {cluster: 열쇠} · 가장자리 표지 {edge: 번호} · 그 밖 null. 포인터 캡처 뒤 대상이 캔버스로
+  // 바뀌므로 누를 때(`pointerdown`) 잰다.
   function improveTargetOf(node) {
-    const mark = node && node.closest ? node.closest('.sle-imp-pin, .sle-imp-cluster') : null
+    const mark = node && node.closest ? node.closest('.sle-imp-pin, .sle-imp-cluster, .sle-imp-edge') : null
     if (!mark || !impLayer.contains(mark)) return null
+    if (mark.classList.contains('sle-imp-edge')) return { edge: Number(mark.dataset.no) }
     return mark.dataset.key ? { cluster: mark.dataset.key } : { pin: Number(mark.dataset.no) }
   }
-  // 보기에서 끌지 않은 누름 — 넣는 중이면 자리(`improvePoint` — 칸 점 소수 1자리), 핀은 카드(`improvePin`), 숫자 원은 섬 안 확대다. 할
-  // 일이 없으면 거짓(지금 보기 누름 — FAB 층 블록 열기). 넣기는 FAB 에서 오지 않는다(화면이 잠금).
+  // 보기에서 끌지 않은 누름 — 넣는 중이면 자리(`improvePoint` — 칸 점 소수 1자리), 핀은 카드(`improvePin`), 가장자리 표지는 목록의
+  // 그 번호(`improveOff`), 숫자 원은 섬 안 확대다. 할 일이 없으면 거짓(지금 보기 누름 — FAB 층 블록 열기). 넣기는 FAB 에서 오지
+  // 않는다(화면이 잠금).
   function improvePress(drag) {
     const point = drag.at ? improveCanvasPoint(drag.at.x, drag.at.top, H(), 1) : null
     const plan = improvePressPlan(drag.imp, IMP.placing && !FAB, point, { w: W(), h: H() })
     return improveAct(plan)
   }
-  // 키 — 넣는 중 Esc 는 취소(`improveCancel`), 핀 · 숫자 원의 Enter · Space 는 누름과 같다.
+  // 키 — 넣는 중 Esc 는 취소(`improveCancel`), 핀 · 숫자 원 · 가장자리 표지의 Enter · Space 는 누름과 같다.
   function improveKey(event) {
     const modified = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
     const plan = improveKeyPlan(event.key, modified, improveTargetOf(event.target), IMP.placing && !FAB)
@@ -9286,6 +9348,7 @@ export default function (component) {
     if (!plan) return false
     if (plan.act === 'point') setTriggerValue('improvePoint', { epoch: S.epoch, x: plan.x, y: plan.y })
     else if (plan.act === 'pin') setTriggerValue('improvePin', { epoch: S.epoch, no: plan.no })
+    else if (plan.act === 'off') setTriggerValue('improveOff', { epoch: S.epoch, no: plan.no })
     else if (plan.act === 'cancel') setTriggerValue('improveCancel', { epoch: S.epoch })
     else if (plan.act === 'cluster') improveZoomInto(plan.key)
     S.improveActAt = Date.now()
@@ -9316,7 +9379,8 @@ export default function (component) {
     const mark = [...impLayer.children].find((node) => node.__nos && node.__nos.includes(plan.no))
     if (mark) attractTo([mark.getBoundingClientRect()], 'pick')
   }
-  // 범례 끝 개선 묶음 한 줄(`improveLegendRows`) — 견본은 핀과 같은 꼴(`.sle-imp-key`)이고 글은 `textContent` 로만 단다.
+  // 범례 끝 개선 묶음 한 줄(`improveLegendRows`) — 견본은 핀 · 표지 · 칠과 같은 꼴(`.sle-imp-key` — 진하기 줄은 `lv-<n>`, 분류는 핀처럼
+  // 색 점만)이고 글은 `textContent` 로만 단다.
   function improveLegendNode(row) {
     if (row.kind === 'head') {
       const head = document.createElement('div')
@@ -9330,10 +9394,11 @@ export default function (component) {
     swatch.setAttribute('aria-hidden', 'true')
     swatch.className = `sle-imp-key is-${row.kind}`
     if (row.kind === 'cluster') swatch.textContent = '2'
+    if (row.kind === 'shade') swatch.classList.add(`lv-${row.level}`)
+    if (row.kind === 'edge') swatch.textContent = IMPROVE_EDGE_ARROWS.right
     if (row.kind === 'cat') {
       const color = improveColor(row.color, markColors)
       if (color) swatch.style.setProperty('--imp-c', color)
-      swatch.textContent = row.letter
     }
     const text = document.createElement('span')
     text.textContent = row.text
@@ -9464,7 +9529,7 @@ export default function (component) {
     return printPickView(expanded(selectedItems()), { w: W(), h: H() }, baseBox(), margin(), MAX_ZOOM)
   }
   // 도면 재료 — 그 날 보이는 호기(기준일 · 겹쳐 숨김은 화면과 같은 판정 `__visible` — 모듈은 Main 설비명 `group` 을 싣고 한 객체로
-  // 모으는 것은 순수 셈 `printObjects` 다), 이름 있는 기둥, 영역.
+  // 모으는 것은 순수 셈 `printObjects` 다), 이름 있는 기둥, 영역. 개선 섬이면 핀 재료(`improve` — `printPinMaterial`)도 싣는다.
   function printMaterial() {
     const units = []
     for (const item of S.items.values()) {
@@ -9492,15 +9557,28 @@ export default function (component) {
       if (item.kind === 'column' && item.label) columns.push({ ...box, label: String(item.label) })
       if (item.kind === 'zone') zones.push({ ...box, label: (item.label || '영역') + (item.keepOut ? ' · 설비 금지' : ''), align: item.labelAlign })
     }
-    return { units, columns, zones }
+    return { units, columns, zones, ...(IMPROVE && !FAB ? { improve: printPinMaterial() } : {}) }
+  }
+  // 개선 섬의 핀 재료(순수 셈 `printLayout` 의 improve) — 화면이 넘긴 도면 안 핀(번호 · 자리 · 상태 · 분류 — y 는 위가 0 인 칸으로
+  // 뒤집는다)과 분류(글자 · 이름 · 색). 분류 색 키는 지금 테마 색으로 푼 뒤(`improveColor`) 밝은 색 표(`print.recolor`)로 바꾼다 — 어두운
+  // 테마여도 종이는 밝다. 넣는 중 점선 핀 · 연 핀 · 도면 밖 카드는 싣지 않는다.
+  function printPinMaterial() {
+    const recolor = (PRINT && PRINT.recolor) || {}
+    return {
+      pins: IMP.pins.map((pin) => ({ no: pin.no, x: pin.x, y: H() - pin.y, state: pin.state, cat: pin.cat })),
+      cats: IMP.cats.map((cat) => ({ id: cat.id, letter: cat.letter, name: cat.name, color: printRecolor(improveColor(cat.color, markColors), recolor) })),
+    }
   }
   // 제목 칸 재료 — 낱말(`print.words`) · 범례 칸(화면 범례 `data.legend` 와 같은 글) · 값(기준일 · 인쇄일 · 가정 배치). 칸은 순수 셈
-  // `printTitleCells` 가 짓는다(여기서는 값만 모은다).
+  // `printTitleCells` 가 짓는다(여기서는 값만 모은다). 개선 섬은 범례 칸 뒤에 핀 견본(`printPinLegend` — 핀이 쓴 분류만)을, 값에 화면이
+  // 넘긴 조회 범위(`IMP.range` — 있을 때만 제목 칸 한 칸)를 더한다.
   function printTitle() {
     const entries = data.legend && Array.isArray(data.legend.entries) ? data.legend.entries : []
     const values = { asOf: S.asOf || data.asOf || '', today: data.today || '', assumption: Boolean(PRINT && PRINT.assumption),
       live: { mark: LIVE_MARK, notes: LIVE_NOTES } }
-    return { words: PRINT && PRINT.words, entries, values }
+    if (!IMPROVE || FAB) return { words: PRINT && PRINT.words, entries, values }
+    const pins = printPinLegend(printPinMaterial(), IMP.words)
+    return { words: PRINT && PRINT.words, entries: [...entries, ...pins], values: { ...values, improveRange: IMP.range || null } }
   }
   // 쪽 하나의 제목 칸 칸 — 짜기가 정한 1칸 · 쪽 · 뗀 앞글자를 끼운다.
   function printBandCells(values) {
@@ -9599,8 +9677,10 @@ export default function (component) {
     }
     return parts.join('\n')
   }
-  // 범례 견본(제목 칸 SVG, mm) — 화면 범례(테 · 빗금 · 비가동 · 「!」)와 같은 뜻의 모양을 밝은 팔레트 색으로.
-  function printSwatch({ look, fill, hatch }, x, y, size, pal, recolor) {
+  // 범례 견본(제목 칸 SVG, mm) — 화면 범례(테 · 빗금 · 비가동 · 「!」)와 같은 뜻의 모양을 밝은 팔레트 색으로. 개선 섬의 핀 견본은
+  // `printPinSwatch` 다.
+  function printSwatch({ look, fill, hatch, letter }, x, y, size, pal, recolor) {
+    if (PRINT_PIN_LOOKS.includes(look)) return printPinSwatch({ look, fill, letter }, x, y, size, pal)
     const s = size
     const top = y - s / 2
     const nodes = []
@@ -9632,6 +9712,24 @@ export default function (component) {
       if (hatch) nodes.push(el('path', { d: liveHatch(x, top, s * 1.3, s, s * 0.32), fill: 'none', stroke: pal['unit-default-ink'], 'stroke-opacity': 0.55, 'stroke-width': s * 0.08 }))
     }
     return nodes
+  }
+  // 핀 견본(제목 칸 SVG, mm) — 화면 범례 `.sle-imp-key` 와 같은 꼴에 분류 글자를 더한다(화면 핀 · 견본은 분류 색만 — UI-ACC-03 예외,
+  // 종이는 색 + 글자). 진행 중은 회색 테만 · 완료는 회색으로 찬 원, 숫자 원은 글자색 원 + 「2」, 분류는 분류 색으로 찬 원 + 분류
+  // 글자(분류 없음은 회색 · 글자 없음). 색은 이미 밝은 색이다(`printPinMaterial`).
+  function printPinSwatch({ look, fill, letter }, x, y, size, pal) {
+    const r = size / 2
+    const ring = el('circle', { cx: x + r, cy: y, r: r * 0.9 })
+    const paint = { 'imp-doing': [pal.surface, pal.muted], 'imp-done': [pal.muted, 'none'], 'imp-cluster': [pal.text, 'none'] }[look]
+      || [fill || pal.muted, 'none']
+    ring.style.setProperty('fill', paint[0])
+    ring.style.setProperty('stroke', paint[1])
+    ring.style.setProperty('stroke-width', `${r * 0.3}`)
+    const mark = look === 'imp-cluster' ? '2' : look === 'imp-cat' ? String(letter || '') : ''
+    if (!mark) return [ring]
+    const text = el('text', { x: x + r, y, 'font-size': size * 0.62, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central' })
+    text.style.setProperty('fill', pal.surface)
+    text.textContent = mark
+    return [ring, text]
   }
   // 쪽 하나의 제목 칸(SVG, mm 단위) — 칸 글 · 범례 견본, 여러 장이면 오른쪽 끝에 전체 속 이 쪽 자리. 자리는 순수 셈
   // `printBandPage`(짜기가 잡은 띠 높이 · 글 폭 그대로)이고 여기서는 그리기만 한다.
@@ -9833,7 +9931,55 @@ export default function (component) {
       labels.append(text)
     }
     base.append(labels)
+    // 개선 섬의 핀 겹 — 이름표 위 맨 위 겹(짜기가 이름을 비킨 자리).
+    if (plan.pins) base.append(printPinLayer(plan, em, pal))
     return base
+  }
+  // 개선 핀 겹(SVG, 칸 — 짜기 `printPinSpots` 의 종이 mm 를 1칸 mm 로 나눈다). 비킨 머리의 끌줄 · 닻 점을 먼저, 머리를 위에 그린다.
+  // 진행 중은 흰 속에 분류 색 테와 글자, 완료는 분류 색으로 찬 머리에 흰 글자, 분류 없음은 회색 · 글자 없음, 묶음은 글자색 원에 흰
+  // 수다 — 빈 · 찬 꼴과 글자 · 수가 함께 가 색만으로 나르지 않는다(UI-ACC-03). 화면 겹(`.sle-imp`)과 class 를 나누지 않는다(그 겹은
+  // 떠 낸 사본에서 걷히고 인쇄 서식에서도 숨는다). 칠은 인라인 서식이다 — 인쇄 문서로 옮긴 편집기 서식이 덮지 않게.
+  function printPinLayer(plan, em, pal) {
+    const look = PRINT_PIN_SETTINGS
+    const k = 1 / plan.mpu
+    const cats = new Map(printPinMaterial().cats.map((cat) => [cat.id, cat]))
+    const layer = el('g', { class: 'lp-pins' })
+    const paint = (node, fill, stroke, width) => {
+      node.style.setProperty('fill', fill)
+      node.style.setProperty('stroke', stroke)
+      if (width) node.style.setProperty('stroke-width', `${width}`)
+      return node
+    }
+    for (const pin of plan.pins) {
+      if (!pin.moved) continue
+      layer.append(paint(el('line', { x1: pin.ax * k, y1: pin.ay * k, x2: pin.hx * k, y2: pin.hy * k }), 'none', pal.text, look.lineMm * k))
+      layer.append(paint(el('circle', { cx: pin.ax * k, cy: pin.ay * k, r: (look.anchorMm / 2) * k }), pal.text, 'none'))
+    }
+    for (const pin of plan.pins) {
+      const single = pin.count === 1
+      const r = (single ? look.headMm : look.countMm) / 2
+      const cat = single ? cats.get(pin.cat) : null
+      const color = (cat && cat.color) || pal.muted
+      const head = el('circle', { class: single ? 'lp-pin' : 'lp-pin-count', cx: pin.hx * k, cy: pin.hy * k, r: (r - look.lineMm / 2) * k })
+      const mark = single ? String((cat && cat.letter) || '') : String(pin.count)
+      let ink = pal.surface
+      if (!single) paint(head, pal.text, pal.surface, look.lineMm * k)
+      else if (pin.state === 'done') paint(head, color, pal.surface, look.lineMm * k)
+      else {
+        paint(head, pal.surface, color, look.lineMm * 1.6 * k)
+        ink = color
+      }
+      head.dataset.nos = pin.nos.join(' ')
+      layer.append(head)
+      if (!mark) continue
+      // 글자는 머리 안(지름의 0.7)에 들게 줄인다 — 세 자리 수도 원을 넘지 않는다.
+      const size = Math.min(look.fontPt * PRINT_PT_MM, (r * 1.4) / Math.max(em(mark, 700), 1e-9))
+      const text = el('text', { x: pin.hx * k, y: pin.hy * k, 'font-size': size * k, 'font-weight': 700, 'text-anchor': 'middle', 'dominant-baseline': 'central' })
+      text.style.setProperty('fill', ink)
+      text.textContent = mark
+      layer.append(text)
+    }
+    return layer
   }
   // 인쇄 전용 문서 글 — 쪽마다 도면 SVG(viewBox = 그 쪽 범위) + 제목 칸. 서식을 읽지 못하면 null(그리면 테 · 표지가 망가진다).
   function printDocument(plan, em) {

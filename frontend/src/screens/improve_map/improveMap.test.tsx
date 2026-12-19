@@ -1,9 +1,9 @@
-// Purpose: 시험 — 개선 지도 화면(넣기 손짓 · 풀림 · 점선 핀이 저장 · 취소까지 · 핀 → 카드 창 · 카드 창 머리 줄이 옆 판 머리(접기 단추 줄) · 잠김 풍선 · 「데이터 Error」 · 저장소 없음 상태 알림과 해소 · 목록에서 넘어옴 · 도면에 없는 층 · 기간 칩 따라감 ↔ 멈춤 · 화면 칸 조건 · 떠날 때 한 번 묻기 · 구현 중 · 끔 멈춤).
+// Purpose: 시험 — 개선 지도 화면(넣기 손짓 · 풀림 · 점선 핀이 저장 · 취소까지 · 핀 → 카드 창 · 카드 창 머리 줄이 옆 판 머리(접기 단추 줄) · 잠김 풍선 · 「데이터 Error」 · 저장소 없음 상태 알림과 해소 · 목록에서 넘어옴 · 도면에 없는 층 · 기간 칩 따라감 ↔ 멈춤 · 화면 칸 조건 · 보기 종류 상자 · 섬에 넘기는 분류 재료 · 도면 밖 표지 → 카드 목록 · 떠날 때 한 번 묻기 · 끔 멈춤).
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImproveCard, ImproveCan, ImproveStore } from '../../improve/types.ts'
-import { PageConditionSlotContext } from '../../shell/slots.tsx'
+import { PageBoxSlotContext, PageConditionSlotContext } from '../../shell/slots.tsx'
 import type { ComponentArgs, EditorModule } from '../../space/bridge.ts'
 import { alertsStore } from '../../state/alerts.ts'
 import { localEditsStore } from '../../state/localEdits.ts'
@@ -60,7 +60,23 @@ let viewStatus: { status: number; error: string; message: string; data: unknown 
 function floorAnswer(url: string, floor: string) {
   return {
     editor: { key: `improve|${floor}|1`, data: { epoch: 'e-1', mode: 'view' }, events: ['improvePoint', 'improvePin', 'improveCancel', 'navigate'] },
-    improve: { ...echoOf(url), floor, label: floor.replace('-', ' '), pins: [pin(3, 12.5, 4.0, 'doing', 1), pin(4, 12.7, 4.1, 'done', null), pin(9, 40.0, 20.0, 'done', 2)], off_plan: [], cells: null, zones: null, tally: { total: 3, done: 2, doing: 1 } },
+    improve: {
+      ...echoOf(url),
+      floor,
+      label: floor.replace('-', ' '),
+      pins: [pin(3, 12.5, 4.0, 'doing', 1), pin(4, 12.7, 4.1, 'done', null), pin(9, 40.0, 20.0, 'done', 2)],
+      off_plan: [
+        { no: 11, x: -3.0, y: 5.0, title: '합성 카드 11', reason: 'canvas' },
+        { no: 12, x: 5.0, y: 5.0, title: '합성 카드 12', reason: 'floor_off' },
+      ],
+      cells: [
+        { col: 1, row: 0, count: 2 },
+        { col: 4, row: 2, count: 1 },
+      ],
+      zones: { zones: [{ name: 'DEMO-Z1', count: 3, x: 0, y: 0, w: 50, h: 30 }], outside: 0 },
+      cell_size: 10,
+      tally: { total: 3, done: 2, doing: 1 },
+    },
     floor_list: FLOOR_LIST,
     categories: CATS,
     store,
@@ -162,6 +178,12 @@ beforeEach(() => {
         delete cards[9]
         return Promise.resolve(envelope({ no: 9, objects: 1, ver: 9, notices: [note('IM-05', '카드 9를 영구히 지웠습니다')], beside: null }))
       }
+      if (method === 'POST' && path === '/space/floors/C1-2F/print-note') {
+        const body = JSON.parse(String(init?.body)) as { failed?: boolean; hidden?: number }
+        if (body.failed) return Promise.resolve(envelope({ text: 'C1 2F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다 — 다시 눌러 봅니다', kind: 'error', code: 'SY-ERR' }))
+        if (body.hidden) return Promise.resolve(envelope({ text: `C1 2F 레이아웃 인쇄 · 설비명 ${body.hidden}개를 빼고 찍었습니다`, kind: 'info', code: 'SY-INFO' }))
+        return Promise.resolve(envelope({ text: null, kind: 'info', code: null }))
+      }
       const no = /^\/improve\/cards\/(\d+)$/.exec(path)?.[1]
       const found = no ? cards[Number(no)] : undefined
       if (method === 'GET' && found) return Promise.resolve(envelope({ card: found, ver: 7 }))
@@ -180,17 +202,21 @@ function setup(view: Partial<MapView> = {}) {
   const module: EditorModule = { default: (component) => void calls.push(component) }
   const slot = document.createElement('div')
   document.body.appendChild(slot)
+  const box = document.createElement('div')
+  document.body.appendChild(box)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const rendered = render(
     <QueryClientProvider client={client}>
-      <PageConditionSlotContext.Provider value={slot}>
-        <ImproveMap loadModule={() => Promise.resolve(module)} />
-      </PageConditionSlotContext.Provider>
+      <PageBoxSlotContext.Provider value={box}>
+        <PageConditionSlotContext.Provider value={slot}>
+          <ImproveMap loadModule={() => Promise.resolve(module)} />
+        </PageConditionSlotContext.Provider>
+      </PageBoxSlotContext.Provider>
     </QueryClientProvider>,
   )
   const latest = () => calls.at(-1) as ComponentArgs
   const improve = () => latest().data['improve'] as Record<string, unknown>
-  return { view: rendered, calls, latest, improve, slot, client }
+  return { view: rendered, calls, latest, improve, slot, box, client }
 }
 
 const add = () => document.querySelector('[data-testid="improve-map-add"]') as HTMLButtonElement
@@ -523,12 +549,115 @@ describe('개선 지도 — 넘어옴 · 조건', () => {
   })
 
   it.each([
-    [403, 'unfinished_hidden', { screen: 'improve_map', stop: { text: '구현 중인 화면입니다', home: 'HOME 으로' } }, '구현 중인 화면입니다'],
     [404, 'improve_off', null, '개선 카드를 끈 서버입니다'],
   ])('%s %s — 멈춤 글과 「HOME 으로」 만', async (status, error, data, text) => {
     viewStatus = { status, error, message: text, data }
     const { view } = setup({ floor: 'C1-2F' })
     await waitFor(() => expect(view.container.querySelector('[data-key="unfinished_stop"]')?.textContent).toContain(text))
     expect([view.getByText('HOME 으로'), view.container.querySelector('[data-key="improve_map_frame"]')]).toEqual([expect.anything(), null])
+  })
+})
+
+describe('개선 지도 — 보기 종류 · 도면 밖', () => {
+  const modeBox = (box: HTMLElement) => box.querySelector('[data-key="sidebar_page_box_improve_view"]')
+  const modeButton = (box: HTMLElement, label: string) =>
+    [...box.querySelectorAll<HTMLElement>('[data-testid="improve-map-mode"] button, [data-testid="improve-map-mode"] [role="radio"]')].find((item) => item.textContent?.includes(label)) ?? null
+
+  it('층 보기에서만 상자 「개선 지도」 · 보기 종류(핀 · 밀도 · 구역)가 서고, 고른 갈래가 섬 data 에 실린다 — 다시 읽지 않는다', async () => {
+    const { calls, improve, box } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    await waitFor(() => expect(modeBox(box)).not.toBeNull())
+    expect(modeBox(box)?.textContent).toContain('개선 지도')
+    expect(['핀', '밀도', '구역'].map((label) => modeButton(box, label) !== null)).toEqual([true, true, true])
+    expect([improve()['mode'], improve()['cellSize'], (improve()['edges'] as { no: number }[]).map((edge) => edge.no)]).toEqual(['pin', 10, [11]])
+    const reads = floorReads().length
+    fireEvent.click(modeButton(box, '밀도') as HTMLElement)
+    await waitFor(() => expect(improve()['mode']).toBe('density'))
+    expect(readScreenValue<MapView>('improve_map', 'view', FIRST_VIEW).mode).toBe('density')
+    expect(floorReads().length).toBe(reads)
+    fireEvent.click(modeButton(box, '구역') as HTMLElement)
+    await waitFor(() => expect(improve()['mode']).toBe('zone'))
+    expect(improve()['zones']).toEqual({ zones: [{ name: 'DEMO-Z1', count: 3, x: 0, y: 0, w: 50, h: 30 }], outside: 0 })
+  })
+
+  // 섬은 이 시험에서 가짜 모듈이라 핀 그림은 node 시험(tests/test_space_improve_hooks_js.py — 화면 핀 · 범례 견본에 분류 글자 없음, 읽기
+  // 이름에 분류 이름)이 본다. 여기서는 화면이 섬에 넘기는 재료만 본다.
+  it('섬에 넘기는 분류는 이름(읽기 이름 · 범례)과 글자(종이 몫)를 함께 싣고, 핀은 분류 번호만 싣는다 — 화면 핀은 색만(UI-ACC-03 예외)', async () => {
+    const { calls, improve } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    await waitFor(() => expect(improve()['pins']).toHaveLength(3))
+    const cats = improve()['cats'] as { id: number; name: string; letter: string; color: string }[]
+    expect(cats.map((cat) => [cat.id, cat.name, cat.letter, cat.color])).toEqual([
+      [1, '분류 1', '1', 'blue'],
+      [2, '분류 2', '2', 'rose'],
+      [3, '분류 3', '3', 'green'],
+    ])
+    const pins = improve()['pins'] as Record<string, unknown>[]
+    expect(pins.map((one) => [one['no'], one['cat'], Object.keys(one).sort()])).toEqual([
+      [3, 1, ['cat', 'no', 'state', 'title', 'x', 'y']],
+      [4, null, ['cat', 'no', 'state', 'title', 'x', 'y']],
+      [9, 2, ['cat', 'no', 'state', 'title', 'x', 'y']],
+    ])
+  })
+
+  it('FAB 에서는 상자가 서지 않는다', async () => {
+    const { calls, box } = setup()
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    expect(modeBox(box)).toBeNull()
+  })
+
+  it('목록에서 카드를 띄우러 오면 핀 갈래로 선다', async () => {
+    window.history.replaceState(null, '', '/improve_map?floor=C1-2F&card=9')
+    const { calls, improve } = setup({ floor: 'C1-2F', mode: 'zone' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    await waitFor(() => expect(improve()['mode']).toBe('pin'))
+  })
+
+  it('가장자리 표지 사건(improveOff)이면 카드 목록을 그 번호 · 층 · 보는 범위로 연다 — 옛 epoch 는 버린다', async () => {
+    const { calls, latest } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    act(() => latest().setTriggerValue('improveOff', { epoch: 'e-0', no: 11 }))
+    expect(window.location.pathname).toBe('/improve_map')
+    act(() => latest().setTriggerValue('improveOff', { epoch: 'e-1', no: 11 }))
+    await waitFor(() => expect(window.location.pathname).toBe('/improve_cards'))
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({ find: '11', floor: 'C1-2F', from: '2026-11-18', to: TODAY })
+  })
+})
+
+describe('개선 지도 — 레이아웃 인쇄 알림', () => {
+  const notes = () => alertsStore.getState().rows.map((row) => [row.code, row.level, row.full])
+  const asked = () => requested.filter((line) => line.startsWith('POST /space/floors/'))
+
+  it('인쇄 문서를 짓지 못함(failed) · 빠진 설비명(hidden)은 Space 현황과 같은 창구 글로 알림창 한 줄씩이다 — 옛 epoch · 알릴 것 없음은 조용하다', async () => {
+    const { calls, latest } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0))
+    await waitFor(() => expect(latest().data['epoch']).toBe('e-1'))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-0', failed: true }))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', failed: true }))
+    await waitFor(() => expect(notes()).toEqual([['SY-ERR', 'error', 'C1 2F 레이아웃 인쇄 · 인쇄 문서를 만들지 못했습니다 — 다시 눌러 봅니다']]))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', hidden: 3, minPt: 3 }))
+    await waitFor(() => expect(notes()).toHaveLength(2))
+    expect(notes()).toContainEqual(['SY-INFO', 'info', 'C1 2F 레이아웃 인쇄 · 설비명 3개를 빼고 찍었습니다'])
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', hidden: 0 }))
+    await waitFor(() => expect(asked()).toHaveLength(3))
+    expect(asked().every((line) => line === 'POST /space/floors/C1-2F/print-note')).toBe(true)
+    expect(notes()).toHaveLength(2)
+  })
+
+  it('창구가 실패하면 FL-04 한 줄이고, FAB(층 보기 아님)에서는 묻지 않는다', async () => {
+    const { latest } = setup({ floor: 'C1-2F' })
+    await waitFor(() => expect(latest()?.data['epoch']).toBe('e-1'))
+    const fetched = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => (String(input).includes('/print-note') ? Promise.reject(new Error('끊김')) : fetched(input, init))))
+    act(() => latest().setTriggerValue('printNote', { epoch: 'e-1', failed: true }))
+    await waitFor(() => expect(notes().map((row) => row[0])).toEqual(['FL-04']))
+    cleanup()
+    vi.stubGlobal('fetch', fetched)
+    const fab = setup()
+    await waitFor(() => expect(fab.latest()?.data['epoch']).toBe('e-fab'))
+    act(() => fab.latest().setTriggerValue('printNote', { epoch: 'e-fab', failed: true }))
+    await act(async () => Promise.resolve())
+    expect(asked()).toEqual([])
+    expect(notes().map((row) => row[0])).toEqual(['FL-04'])
   })
 })

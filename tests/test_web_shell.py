@@ -267,17 +267,18 @@ def _react_box(listed: dict[str, Any]) -> dict[str, Any] | None:
     )
 
 
-def test_react_screens_ride_in_the_screens_list_with_the_one_unfinished_flag() -> None:
-    """새 화면 전용 둘은 화면 선언 칸에 실리고 「구현 중」 은 `navigation.IMPROVE_UNFINISHED` 한
-    곳을 따른다. 공통 줄은 읽지 않고 화면 칸 조건(`has_page_conditions`)을 세운다."""
+def test_react_screens_ride_in_the_screens_list_opened_to_everyone() -> None:
+    """새 화면 전용 화면은 화면 선언 칸에 실리고 「구현 중」 이 아니다(모두에게 연 판). 공통 줄은
+    읽지 않고 화면 칸 조건(`has_page_conditions`)을 세운다."""
     by_id = shell_manifest.screens_by_id()
     assert [Path(spec.path).stem for spec in navigation.REACT_SPECS] == [
         "improve_map",
         "improve_cards",
+        "improve_report",
     ]
     for spec in navigation.REACT_SPECS:
         item = by_id[Path(spec.path).stem]
-        assert item["unfinished"] is bool(navigation.IMPROVE_UNFINISHED)
+        assert item["unfinished"] is False
         assert item["has_page_conditions"] is True and item["has_condition_cards"] is False
         assert item["reads_scenario"] is False and item["reads_period"] is False
         assert item["title"] == spec.title and item["has_guide"] is False
@@ -291,7 +292,7 @@ def test_react_screens_ride_in_the_screens_list_with_the_one_unfinished_flag() -
             "title": "생산 지원",
             "icon": "handyman",
             "after": "production_progress",
-            "pages": ["improve_map", "improve_cards"],
+            "pages": ["improve_map", "improve_cards", "improve_report"],
             "gate": "improve",
         }
     ]
@@ -308,18 +309,21 @@ def test_the_developer_sees_the_react_box_after_its_declared_group(
         "title": "생산 지원",
         "icon": "handyman",
         "after": "production_progress",
-        "pages": ["improve_map", "improve_cards"],
+        "pages": ["improve_map", "improve_cards", "improve_report"],
     }
     assert all("gate" not in group for group in listed["react_groups"])
 
 
-def test_a_viewer_loses_the_whole_box_while_its_screens_are_unfinished(
+def test_a_viewer_gets_the_whole_box_now_that_its_screens_are_open(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """운영 서버의 개발자가 아닌 사람(「구현 중」 화면을 볼 수 없는 등급)도 상자와 화면을 모두
+    받는다."""
     monkeypatch.delenv("CAPA_IMPROVE", raising=False)
     monkeypatch.setattr(request_context, "screen_allowed", lambda action: False)
-    assert navigation.IMPROVE_UNFINISHED
-    assert _react_box(shell_manifest.manifest()) is None
+    box = _react_box(shell_manifest.manifest())
+    assert box is not None
+    assert box["pages"] == [Path(spec.path).stem for spec in navigation.REACT_SPECS]
 
 
 def test_the_box_closes_on_an_operational_server_without_a_store_place(
@@ -368,7 +372,7 @@ def test_the_box_place_follows_the_groups_this_request_can_see(
     }
     [box] = shell_manifest.react_groups(base, opened, True, visible)
     assert box["after"] == "execution_management"
-    assert box["pages"] == ["improve_map", "improve_cards"]
+    assert box["pages"] == ["improve_map", "improve_cards", "improve_report"]
     [first] = shell_manifest.react_groups(base, opened, True, set())
     assert first["after"] is None
     assert shell_manifest.declarations()["react_groups"][0]["after"] == "production_progress"

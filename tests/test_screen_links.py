@@ -156,8 +156,8 @@ def test_fixed_values_match_the_app_constants() -> None:
 
 
 def test_the_improve_map_link_words_are_the_navigation_constants() -> None:
-    """목록 → 개선 지도 다섯 낱말은 `navigation` 상수 그대로이고, 짓고 읽는 곳은 화면 소스 한
-    파일이다."""
+    """목록 → 개선 지도 다섯 낱말 · 개선 지도 가장자리 → 목록 네 낱말은 `navigation` 상수
+    그대로이고, 짓고 읽는 곳은 화면 소스 한 파일이다."""
     params = screen_links.params_of("improve_map")
 
     assert [param.name for param in params] == [
@@ -170,4 +170,13 @@ def test_the_improve_map_link_words_are_the_navigation_constants() -> None:
     for param in params:
         assert param.makers == param.readers == ("frontend/src/improve/link.ts",)
         assert param.source.startswith("src/capa_simulation/navigation.py:IMPROVE_")
-    assert screen_links.params_of("improve_cards") == ()
+    cards = screen_links.params_of("improve_cards")
+    assert [param.name for param in cards] == [
+        navigation.IMPROVE_FIND_PARAM,
+        navigation.IMPROVE_FLOOR_PARAM,
+        navigation.IMPROVE_FROM_PARAM,
+        navigation.IMPROVE_TO_PARAM,
+    ]
+    for param in cards:
+        assert param.makers == param.readers == ("frontend/src/improve/link.ts",)
+        assert param.source.startswith("src/capa_simulation/navigation.py:IMPROVE_")

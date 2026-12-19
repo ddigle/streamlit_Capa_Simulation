@@ -1,7 +1,7 @@
 // Purpose: 시험 — 카드 목록 표 짓기: 칸 차례 · 글(분류 「글자 이름」 · 분류 없음 · 상태 · 빈 날짜 · 「도면 밖」 표지와 머리 풍선), 숨긴 카드 줄 표지, 분류 색 칸 표지, 층 고르기 판의 층 모으기.
 import { describe, expect, it } from 'vitest'
 import type { ImproveCategory, ImproveListRow } from '../../improve/types.ts'
-import { CAT_COLUMN, catText, cardsTable, cellMarks, floorChoices, floorsText, rowMarks, seenFloors, THUMB_COLUMN } from './table.ts'
+import { CAT_COLUMN, catText, cardsTable, cellMarks, floorChoices, rowMarks, seenFloors, THUMB_COLUMN } from './table.ts'
 
 const CATS: ImproveCategory[] = [
   { id: 1, name: '분류 1', letter: '1', order: 0, retired: false, color: 'blue' },
@@ -77,9 +77,5 @@ describe('카드 목록 표', () => {
       { floor: 'C1-10F', label: 'C1 10F' },
       { floor: 'C2-1F', label: 'C2-1F' },
     ])
-    const count = (n: number) => `${n}개`
-    expect(floorsText([], first, '전체', count)).toBe('전체')
-    expect(floorsText(['C1-10F'], first, '전체', count)).toBe('C1 10F')
-    expect(floorsText(['C1-2F', 'C1-10F'], first, '전체', count)).toBe('2개')
   })
 })

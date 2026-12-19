@@ -304,6 +304,24 @@ function hiddenByUnit(o: Vec3, d: Vec3, distance: number, units: readonly UnitBo
   return false
 }
 
+/**
+ * 두 점 사이 줄(from → to)을 처음 막는 것(벽 · 기둥 · 설비 상자)까지의 거리(m) — 없으면 null. 출발점이 상자 안이면 0 이다. 줄 길이보다 먼 것은
+ * 막지 않는다(null). 개선 카드 핀의 걷기 가림(pins.occluded)이 핀 머리까지의 거리와 견준다.
+ */
+export function firstBlock(from: Vec3, to: Vec3, scene: GazeScene): number | null {
+  const ray: Vec3 = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z }
+  const length = Math.hypot(ray.x, ray.y, ray.z)
+  if (!(length > 0) || !Number.isFinite(length)) return null
+  const way: Vec3 = { x: ray.x / length, y: ray.y / length, z: ray.z / length }
+  let nearest = nearestBlock(from, way, scene)
+  for (const unit of scene.units) {
+    const box = unitBox3(unit)
+    const t = box ? rayEnter(from, way, box) : null
+    if (t !== null && t < nearest) nearest = t
+  }
+  return nearest <= length ? nearest : null
+}
+
 /** 그 자리(at)의 눈에서 설비 겉면의 점이 보이는가 — 벽 · 기둥 · 다른 설비가 먼저 닿으면 가린 것이다. */
 export function seesPoint(at: Vec2, point: Vec3, unit: UnitBox, scene: GazeScene): boolean {
   const eye: Vec3 = { x: at.x, y: EYE_M, z: at.y }

@@ -1,5 +1,6 @@
-// Purpose: 3D 보기의 화면 글 한 벌 — 켜기 이름 · 잠김 까닭 · 풍선 · 지도 · 찾기 · 순회 · 기준일 · 알림 · 데이터 창 꼬리표 · 테 이름을 한 곳에 둔다.
+// Purpose: 3D 보기의 화면 글 한 벌 — 켜기 이름 · 잠김 까닭 · 풍선 · 지도 · 찾기 · 순회 · 기준일 · 알림 · 데이터 창 꼬리표 · 테 이름 · 개선 카드 핀을 한 곳에 둔다.
 // 글은 쉬운 말이다. 설명 · 조작법은 풍선(help)과 Guide 몫이고 화면에 늘 띄우지 않는다(UI-TXT-01). 상태 글은 알림(알림창 · Alarm)으로 간다.
+import { DEFAULT_DAYS } from '../improve/query.ts'
 
 /** 알림 코드 — 잠긴 통로 · 3D 를 끈 까닭 · 설 자리가 없는 설비. 층 사용 초안으로 옮기지 않은 경고는 층 목록 경고 코드(FL-03)를 그대로 쓴다. */
 export const SPACE3D_CODES = { portal: 'SP3D-PORTAL', off: 'SP3D-OFF', stand: 'SP3D-STAND', held: 'FL-03' } as const
@@ -98,6 +99,19 @@ export const SPACE3D_TEXT = {
   saidTour: (index: number, count: number, name: string, words: readonly string[]) => [`순회 ${index} / ${count}`, name, ...words].join(' · '),
   /** 발치 범례 줄의 접근성 이름. */
   legend: '범례',
+  /** 개선 카드 — 머리 줄 켜기 · 발치 범위 칸 이름 · 작은 창(접근성 이름 · 전 · 후 사진 · 「자세히」 · 닫기). 조작법은 Guide 몫이다(풍선 높이 끝 — 위 help). */
+  improve: '개선 카드',
+  improveRange: '카드 기간',
+  /** 범위 칸 칩 — 개선 지도 「기간」 칩과 같은 낱말(UI-CON-02). */
+  improveFollow: { label: `${DEFAULT_DAYS}일`, group: '보는 날까지', aria: `보는 날까지 ${DEFAULT_DAYS}일` },
+  pinWindow: '개선 카드 핀',
+  pinBefore: '전',
+  pinAfter: '후',
+  pinDates: '날짜',
+  pinDetail: '자세히',
+  pinClose: '닫기',
+  /** 핀 읽기 이름 — 「<번호> <제목> · <상태> · <분류>」(도면 핀과 같은 꼴 — 분류가 없으면 뺌). */
+  pinLabel: (no: number, title: string, state: string, cat: string | null) => [[String(no), title].filter(Boolean).join(' '), state, ...(cat ? [cat] : [])].join(' · '),
   /** 덧표시 낱말 — 도면 풍선과 같은 낱말 · 차례(UI-CON-02). */
   mark: { stopped: '정지 중', delay: '지연', storage: '보관', offline: '운영 비가동', flag: '미확인(오늘 기준)' },
 } as const

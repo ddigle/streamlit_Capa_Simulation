@@ -3,6 +3,7 @@ import { DEFAULT_DAYS } from '../../improve/query.ts'
 import type { ImproveState } from '../../improve/types.ts'
 
 export const SCREEN = 'improve_cards'
+export const CARDS_PATH = '/improve_cards'
 /** 알림 줄의 화면 칸(Alarm 「그 화면으로」). */
 export const PAGE = { title: '카드 목록', href: 'improve_cards' } as const
 
@@ -36,7 +37,6 @@ export const ACTION = {
 
 export const FIELD = {
   range: '기간',
-  floors: '층',
   q: '찾기',
   hidden: '숨긴 카드',
   /** 기간 칩 — 오늘까지 기본 범위(서버 기본과 같은 셈) · 범위 없이. */
@@ -46,10 +46,6 @@ export const FIELD = {
   chipAll: '전체',
   /** 범위를 싣지 않은 칸 글. */
   all: '전체',
-  /** 층 값 칸 글(모두). */
-  allFloors: '전체',
-  count: (n: number) => `${n}개`,
-  apply: '적용',
 } as const
 
 export const WINDOW = {

@@ -1,5 +1,6 @@
-// Purpose: 개선 화면 사이드바 조건 칸 셋 — 「분류」(여럿 고르기 판 → 「적용」), 「상태」(셋 가운데 하나 — 고르면 곧 적용), 개선 지도 「층」(FAB · 층 하나 — 고르면 곧 옮김).
-// 세 칸 모두 껍데기 화면 칸 한 줄(PageConditionRow)이고, 판은 공용 팝업 · 칩 고르기 · 고르기 묶음이다. 화면은 SidebarPageCondition 안에 둔다.
+// Purpose: 개선 화면 사이드바 조건 칸 넷 — 「분류」(여럿 고르기 판 → 「적용」), 「상태」(셋 가운데 하나 — 고르면 곧 적용), 개선 지도 「층」(FAB · 층 하나 — 고르면 곧 옮김),
+// 카드 목록 · 개선 보고 「층」(여럿 고르기 판 → 「적용」). 네 칸 모두 껍데기 화면 칸 한 줄(PageConditionRow)이고, 판은 공용 팝업 · 칩 고르기 · 고르기 묶음이다.
+// 화면은 SidebarPageCondition 안에 둔다.
 import { useState } from 'react'
 import { PageConditionRow } from '../shell/Sidebar.tsx'
 import { Button } from '../ui/kit/Button.tsx'
@@ -41,6 +42,20 @@ export function catsText(value: readonly (number | null)[], categories: readonly
   const [only] = value
   if (only === null || only === undefined) return CONDITION_TEXT.none
   return categories.find((item) => item.id === only)?.name ?? String(only)
+}
+
+/** 여럿 고르는 층 칸 값 글 — 모두면 「전체」, 하나면 판의 이름(없으면 낱말), 여럿이면 「n개」. */
+export function floorsText(picked: readonly string[], choices: readonly ImproveFloorRef[]): string {
+  if (!picked.length) return CONDITION_TEXT.all
+  if (picked.length > 1) return CONDITION_TEXT.many.replace('{n}', String(picked.length))
+  const only = picked[0] ?? ''
+  return choices.find((item) => item.floor === only)?.label ?? only
+}
+
+/** 층 고르기 판 — 받은 차례에 고른 층(판 밖이면 끝에 낱말 그대로)을 더한다. */
+export function floorsWithPicked(choices: readonly ImproveFloorRef[], picked: readonly string[]): ImproveFloorRef[] {
+  const known = new Set(choices.map((item) => item.floor))
+  return [...choices, ...picked.filter((floor) => !known.has(floor)).map((floor) => ({ floor, label: floor }))]
 }
 
 /** 상태 칸 값 글. */
@@ -214,6 +229,63 @@ export function ImproveFloorField(props: {
           }}
         />
       </Dialog>
+    </>
+  )
+}
+
+function FloorsWindow(props: { prefix: string; picked: readonly string[]; choices: readonly ImproveFloorRef[]; onApply: (floors: string[]) => void; onClose: () => void }) {
+  const [draft, setDraft] = useState<readonly string[]>(props.picked)
+  const { prefix } = props
+  const same = draft.length === props.picked.length && draft.every((floor) => props.picked.includes(floor))
+  const apply = () => {
+    props.onApply(props.choices.map((choice) => choice.floor).filter((floor) => draft.includes(floor)))
+    props.onClose()
+  }
+  return (
+    <Dialog
+      open
+      size="sm"
+      kind="picker"
+      title={CONDITION_TEXT.floor}
+      icon="layers"
+      onClose={props.onClose}
+      name={`${prefix}_floors_window`}
+      testId={`${prefix.replaceAll('_', '-')}-floors-window`}
+      footer={<Button label={CONDITION_TEXT.apply} kind="primary" disabled={same} name={`${prefix}_floors_apply`} onClick={apply} />}
+    >
+      <Pills
+        label={CONDITION_TEXT.floor}
+        name={`${prefix}_floors_pick`}
+        options={props.choices.map((choice) => ({ value: choice.floor, label: choice.label, name: choice.floor }))}
+        selected={draft}
+        onPress={(floor) => setDraft(draft.includes(floor) ? draft.filter((item) => item !== floor) : [...draft, floor])}
+      />
+    </Dialog>
+  )
+}
+
+/** 카드 목록 · 개선 보고 「층」 — 값 칸을 누르면 여럿 고르기 판(초안 → 「적용」, 고른 차례가 아니라 판 차례로 돌려준다). prefix 는 화면 접두로 칸 slug · 판 ·
+ *  단추 이름이 이것을 쓴다(「improve」 → improve_floors · improve_floors_window · improve-floors-window). choices 는 판 차례 그대로 선다. */
+export function ImproveFloorsField(props: {
+  prefix: string
+  choices: readonly ImproveFloorRef[]
+  value: readonly string[]
+  onApply: (floors: string[]) => void
+  stale?: boolean | undefined
+}) {
+  const [open, setOpen] = useState(false)
+  const choices = floorsWithPicked(props.choices, props.value)
+  return (
+    <>
+      <PageConditionRow
+        slug={`${props.prefix}_floors`}
+        name={CONDITION_TEXT.floor}
+        icon="layers"
+        value={floorsText(props.value, choices)}
+        stale={props.stale ?? false}
+        onOpen={() => setOpen(true)}
+      />
+      {open ? <FloorsWindow prefix={props.prefix} picked={props.value} choices={choices} onApply={props.onApply} onClose={() => setOpen(false)} /> : null}
     </>
   )
 }
