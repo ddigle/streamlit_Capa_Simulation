@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import io
 import sys
-from contextlib import redirect_stdout
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, redirect_stdout
 from pathlib import Path
 from typing import Any
 
@@ -278,3 +280,91 @@ def test_the_web_block_title_replaces_only_the_title() -> None:
 
     assert screens.WEB_BLOCK_TITLE in web and screens.BLOCK_TITLE not in web
     assert web.count("\n") == block.count("\n")
+
+
+# ------------------------------------------------------ 새 판 — 항목 뒤 정리가 끝나지 않을 때
+
+
+def test_a_web_teardown_that_does_not_end_is_cut_with_the_block_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """결과 블록을 다 쓴 뒤 브라우저 닫기가 돌아오지 않으면 감시가 한도에 프로세스를 끝낸다(사내
+    Windows 에서 블록 뒤 끝나지 않은 실행). 항목 칸 · 「기록 n」 은 그대로, 셋째 머리 줄은 멈춤
+    까닭, 종료 2. 진짜는 `exit_now` 에서 끝난다 — 시험은 그 자리에서 막힌 닫기를 풀어 남은 길을
+    본다."""
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    (copy / screens.WEB_SIMULATION_DB).write_bytes(b"")
+    output = tmp_path / "out" / "screens-web.md"
+    release = threading.Event()
+    exits: list[int] = []
+    calls: list[str] = []
+
+    def fake_exit(code: int) -> None:
+        exits.append(code)
+        release.set()
+
+    class FakeApp:
+        base_url = "http://127.0.0.1:8799/"
+        started_seconds = 1.0
+
+        def __enter__(self) -> FakeApp:
+            calls.append("start")
+            return self
+
+        def __exit__(self, *exc: object) -> None:
+            calls.append("stop")
+
+    class FakePage:
+        def on(self, event: str, handler: object) -> None:
+            pass
+
+    @contextmanager
+    def hanging_browser(
+        sync_api: object, channel: str, *, closing: Callable[[], None] | None = None
+    ) -> Iterator[object]:
+        yield FakePage()
+        assert closing is not None
+        closing()
+        calls.append("close")
+        assert release.wait(30)
+
+    item = screens.Item("only", "하나뿐인 항목", lambda screen: "있음")
+    monkeypatch.setattr(screens, "WEB_ITEMS", (item,))
+    monkeypatch.setattr(screens, "load_playwright", lambda directory: object())
+    monkeypatch.setattr(screens, "web_preflight", lambda args, paths: None)
+    monkeypatch.setattr(screens, "web_app", lambda *args, **kwargs: FakeApp())
+    monkeypatch.setattr(screens, "open_browser", hanging_browser)
+    monkeypatch.setattr(
+        screens, "_web_migration_snapshot", lambda paths: (frozenset(), frozenset())
+    )
+    monkeypatch.setattr(screens.WebScreen, "enter", lambda self, timeout=0.0: 2.0)
+    monkeypatch.setattr(screens.WebScreen, "app_problem", lambda self, timeout=0.0: None)
+    monkeypatch.setattr(screens.WebScreen, "settle", lambda self: None)
+    monkeypatch.setattr(screens, "TEARDOWN_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(screens, "exit_now", fake_exit)
+
+    code, _out = _run(
+        [
+            "--ui",
+            "web",
+            "--web-data-dir",
+            str(copy),
+            "--playwright-dir",
+            str(tmp_path / "pw"),
+            "--output",
+            str(output),
+        ]
+    )
+
+    assert exits == [screens.EXIT_NOT_READY]
+    assert code == screens.EXIT_NOT_READY
+    assert calls == ["start", "close", "stop"]
+    block = output.read_text(encoding="utf-8")
+    assert screens.WEB_BLOCK_TITLE in block
+    assert "항목 1 — 기록 1 · 미기록 0 · 안 함 0" in block
+    assert screens.teardown_stop_reason(0.2) in block
+    assert "| 하나뿐인 항목 | 없음 | 있음 |" in block
+    err = capsys.readouterr().err
+    assert screens.teardown_stop_reason(0.2) in err
+    assert screens.TEARDOWN_APP_PROGRESS in err

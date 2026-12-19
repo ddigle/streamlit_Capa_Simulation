@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
@@ -255,6 +256,222 @@ def test_ctrl_c_leaves_closing_to_the_driver() -> None:
 
     assert not browser.closed
     assert driver.exited
+
+
+@pytest.mark.parametrize("raised", [None, ValueError, KeyboardInterrupt])
+def test_the_closing_hook_runs_before_the_browser_closes_on_every_way_out(
+    raised: type[BaseException] | None,
+) -> None:
+    """정리 감시는 닫기 앞에서 걸린다 — 닫기(`browser.close()`)와 드라이버 끝에는 한도가 없다."""
+    order: list[str] = []
+
+    class OrderedBrowser(_FakeBrowser):
+        def close(self) -> None:
+            order.append("close")
+            super().close()
+
+    api = SimpleNamespace(sync_playwright=lambda: _FakeDriver(OrderedBrowser()))
+
+    try:
+        with screens.open_browser(api, "chrome", closing=lambda: order.append("closing")):
+            if raised is not None:
+                raise raised
+    except (ValueError, KeyboardInterrupt):
+        pass
+
+    assert order == (["closing"] if raised is KeyboardInterrupt else ["closing", "close"])
+
+
+def test_the_teardown_watch_ends_the_process_after_its_limit() -> None:
+    exits: list[int] = []
+    ended = threading.Event()
+    notes: list[str] = []
+
+    def exit_process(code: int) -> None:
+        exits.append(code)
+        ended.set()
+
+    watch = screens.TeardownWatch(0.05, exit_process=exit_process)
+    watch.start(lambda: notes.append("까닭"))
+
+    assert ended.wait(10)
+    watch.join(10)
+    assert exits == [screens.EXIT_NOT_READY]
+    assert notes == ["까닭"]
+    assert watch.expired
+
+
+def test_the_teardown_watch_ends_the_process_even_if_the_note_fails() -> None:
+    exits: list[int] = []
+
+    def broken_note() -> None:
+        raise OSError("쓰기 실패")
+
+    watch = screens.TeardownWatch(0.05, exit_process=exits.append)
+    watch.start(broken_note)
+    watch.join(10)
+
+    assert exits == [screens.EXIT_NOT_READY]
+
+
+def test_a_cancelled_teardown_watch_does_not_end_the_process() -> None:
+    exits: list[int] = []
+    watch = screens.TeardownWatch(5.0, exit_process=exits.append)
+
+    watch.start(lambda: None)
+    watch.cancel()
+    watch.join(10)
+    # 거둔 뒤에는 다시 걸지 않는다.
+    watch.start(lambda: None)
+    watch.join(10)
+
+    assert exits == []
+    assert not watch.expired
+
+
+def test_a_teardown_that_does_not_end_is_cut_with_the_block_kept(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """항목을 다 돈 뒤 닫기가 돌아오지 않으면 감시가 한도에 끊는다 — 항목 칸은 그대로, 셋째 머리
+    줄이 멈춤 까닭, 종료 2(진짜는 `exit_now` 에서 프로세스가 끝난다 — 시험은 막힌 닫기를 푼다)."""
+    release = threading.Event()
+    exits: list[int] = []
+
+    def fake_exit(code: int) -> None:
+        exits.append(code)
+        release.set()
+
+    run = _Run(monkeypatch, [Item("first", "첫 항목", lambda screen: "있음")])
+
+    @contextmanager
+    def hanging_browser(
+        sync_api: object, channel: str, *, closing: Callable[[], None] | None = None
+    ) -> Iterator[object]:
+        yield object()
+        assert closing is not None
+        closing()
+        assert release.wait(30)
+
+    monkeypatch.setattr(screens, "open_browser", hanging_browser)
+    monkeypatch.setattr(screens, "TEARDOWN_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(screens, "exit_now", fake_exit)
+    output = tmp_path / "screens.md"
+
+    code = screens.main(["--playwright-dir", str(tmp_path), "--output", str(output)])
+
+    assert exits == [screens.EXIT_NOT_READY]
+    assert code == screens.EXIT_NOT_READY
+    assert run.calls == ["start", "stop"]
+    block = output.read_text(encoding="utf-8")
+    assert "항목 1 — 기록 1 · 미기록 0 · 안 함 0" in block
+    assert screens.teardown_stop_reason(0.2) in block
+    assert "| 첫 항목 | 없음 | 있음 |" in block
+
+
+def test_a_teardown_that_ends_leaves_no_watch_behind(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    exits: list[int] = []
+    events: list[str] = []
+    watches: list[screens.TeardownWatch] = []
+
+    class RecordedWatch(screens.TeardownWatch):
+        def __init__(self, seconds: float) -> None:
+            super().__init__(seconds, exit_process=exits.append)
+            watches.append(self)
+
+        def start(self, on_expire: Callable[[], None]) -> None:
+            events.append("start")
+            super().start(on_expire)
+
+        def cancel(self) -> None:
+            events.append("cancel")
+            super().cancel()
+
+    _Run(monkeypatch, [Item("first", "첫 항목", lambda screen: "있음")])
+    monkeypatch.setattr(screens, "TeardownWatch", RecordedWatch)
+
+    code = screens.main(["--playwright-dir", str(tmp_path)])
+    [watch] = watches
+    watch.join(10)
+
+    assert code == screens.EXIT_OK
+    assert events == ["start", "cancel"]
+    assert exits == []
+    assert not watch.expired
+
+
+def test_the_script_entry_flushes_its_output_before_it_ends() -> None:
+    """스크립트 진입은 해석기 끝을 거치지 않고 끝난다(`exit_now`) — 그 앞에 찍은 글은 다 나간다."""
+    completed = subprocess.run(
+        [sys.executable, str(PROJECT_ROOT / "scripts" / "check_deploy_screens.py"), "--list"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+
+    assert completed.returncode == screens.EXIT_OK
+    assert completed.stdout == screens.render_item_list(ITEMS) + "\n"
+
+
+def _wait_ended_on_windows(pid: int) -> bool:
+    """그 프로세스가 10초 안에 끝났나(이미 없으면 참). 남았으면 끝내고 거짓."""
+    if sys.platform != "win32":
+        raise AssertionError("Windows 만")
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    synchronize_and_terminate = 0x00100000 | 0x0001
+    handle = kernel32.OpenProcess(synchronize_and_terminate, False, pid)
+    if not handle:
+        return True
+    try:
+        if kernel32.WaitForSingleObject(ctypes.c_void_p(handle), 10_000) == 0:
+            return True
+        kernel32.TerminateProcess(ctypes.c_void_p(handle), 1)
+        return False
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Job Object 는 Windows 만")
+def test_children_started_after_joining_the_own_job_end_with_the_script() -> None:
+    # 스크립트가 제 잡에 든 뒤 띄운 자식(드라이버 · 브라우저 자리)과, 그 안에 겹쳐 만든 앱 잡에
+    # 넣은 자식(확인용 앱 자리)이 모두 스크립트와 함께 끝난다 — 앱 잡을 겹쳐 만들지 못하면 앱이
+    # 뜨지 않으므로(`AppStartError`) 넣기도 본다.
+    code = (
+        "import subprocess, sys; "
+        f"sys.path.insert(0, {str(PROJECT_ROOT / 'scripts')!r}); "
+        "import check_deploy_screens as s; "
+        "joined = s.join_own_job(); "
+        "quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, "
+        "stderr=subprocess.DEVNULL); "
+        "sleep = [sys.executable, '-c', 'import time; time.sleep(60)']; "
+        "plain = subprocess.Popen(sleep, **quiet); "
+        "job = s._create_kill_on_close_job(); "
+        "app = subprocess.Popen(sleep, creationflags=s._CREATE_SUSPENDED, **quiet); "
+        "adopted = job is not None and s._adopt_and_resume(job, app); "
+        "print(int(joined), int(adopted), plain.pid, app.pid, flush=True); "
+        "s.exit_now(0)"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=120,
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
+
+    joined, adopted, plain, app = completed.stdout.split()
+    assert (joined, adopted) == ("1", "1")
+    assert _wait_ended_on_windows(int(plain))
+    assert _wait_ended_on_windows(int(app))
 
 
 # ---------------------------------------------------------------------------------- 사전 확인
@@ -1058,8 +1275,12 @@ class _Run:
                 calls.append("stop")
 
         @contextmanager
-        def fake_browser(sync_api: object, channel: str) -> Iterator[object]:
+        def fake_browser(
+            sync_api: object, channel: str, *, closing: Callable[[], None] | None = None
+        ) -> Iterator[object]:
             yield object()
+            if closing is not None:
+                closing()
 
         monkeypatch.setattr(screens, "ITEMS", tuple(items))
         monkeypatch.setattr(screens, "load_playwright", lambda directory: object())

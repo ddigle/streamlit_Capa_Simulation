@@ -27,9 +27,12 @@ shadow root 안이라 `document.querySelector` 로 닿지 않는다(로케이터
 **종료 코드.** 0 끝까지 돎 · 2 준비 안 됨·멈춤(경로·Playwright·포트·DB 를 열지 못함·앱 기동·
 앱 오류 화면·브라우저·예산 넘음·예상 밖 예외 — 예외는 종류만 찍는다) · 3 미룸(사용자 앱이 떠 있거나,
 떠 있는지 살피지 못함 — 앱을 끄지 않는다). 미룸을 1 로 두지 않는 것은 강제 종료와 파이썬의 처리 안
-된 예외가 1 로 끝나기 때문이다. `--output` 은 경로 검사를 지나면 곧바로 「확인 시작 — 아직 항목
-없음」으로 덮어쓰고(지난 실행의 블록이 남지 않게), 일찍 끝나면 「미룸 — …」·「멈춤 — …」 한 줄로,
-항목이 돌면 그때마다 전체 블록으로 바꾼다.
+된 예외가 1 로 끝나기 때문이다. 항목을 다 돈 뒤 정리(브라우저 닫기 · 드라이버 끝 ·
+앱 끄기)가 `TEARDOWN_TIMEOUT_SECONDS` 안에 끝나지 않으면 감시가 프로세스를 끝내 2 다(셋째
+머리 줄 「멈춤 — 항목 뒤 정리가 …」 · 항목 칸은 그대로 — `TeardownWatch`). `--output` 은
+경로 검사를 지나면 곧바로 「확인 시작 — 아직 항목 없음」으로 덮어쓰고(지난 실행의 블록이 남지
+않게), 일찍 끝나면 「미룸 — …」·「멈춤 — …」 한 줄로, 항목이 돌면 그때마다 전체 블록으로
+바꾼다.
 
 **하는 일.** 사용자 앱이 떠 있는지 먼저 본다 — `streamlit run … app.py`(또는 운영 진입점
 `capa_server.py`) 프로세스, 그리고
@@ -60,7 +63,8 @@ shadow root 안이라 `document.querySelector` 로 닿지 않는다(로케이터
 - **15분 예산 안에 끝난다.** `--budget-minutes`(기본 15 — 배포끼리 견주려고 그대로 둔다)는
   스크립트 시작부터 재고, 넘긴 뒤의 항목은 「미기록 — 시간 예산 넘음」으로 남긴다. `--output` 은
   항목마다 다시 써서 중간에 끊겨도 그때까지 돈 칸이 남는다. 스크립트가 강제로 끝나도 띄운 앱이
-  남지 않게 Windows 는 Job Object, Linux 는 `PR_SET_PDEATHSIG` 로 묶는다.
+  남지 않게 Windows 는 Job Object, Linux 는 `PR_SET_PDEATHSIG` 로 묶는다. Windows 는 스크립트 자신도
+  잡에 넣어 Playwright 드라이버 · 브라우저가 함께 끝난다(`join_own_job`).
 
 **항목 더하는 법**(통합자가 배포마다 7장을 쓰며 더한다). 함수 하나를 쓰고 `ITEMS` 에 한 줄을 더한다.
 
@@ -105,7 +109,7 @@ from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
-from typing import IO, Any, Final, Protocol
+from typing import IO, Any, Final, NoReturn, Protocol
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
@@ -193,6 +197,10 @@ VIEWPORT: Final = (1600, 1000)
 START_TIMEOUT_SECONDS: Final = 180.0
 INTRO_TIMEOUT_SECONDS: Final = 180.0
 STOP_TIMEOUT_SECONDS: Final = 15.0
+# 항목을 다 돈 뒤 정리(브라우저 닫기 · Playwright 드라이버 끝 · 앱 끄기 · 마지막 블록)의 한도
+# (`TeardownWatch`). 앱 끄기는 신호 · 죽이기 · 콘솔 · 포트 기다림이 각각 `STOP_TIMEOUT_SECONDS` 라
+# 그 네 배를 넉넉히 넘긴다.
+TEARDOWN_TIMEOUT_SECONDS: Final = 120.0
 # 항목 하나 안의 Playwright 기다림(클릭·나타남) 기본값.
 ACTION_TIMEOUT_MS: Final = 30_000
 
@@ -1124,12 +1132,15 @@ def _same_path(left: Path, right: Path) -> bool:
 # 핸들이 닫히면(스크립트가 어떻게 끝나든) 잡 안의 프로세스가 모두 끝난다. venv 의 python.exe 는 본
 # 해석기를 자식으로 띄우므로 그 자식까지 잡에 들게 앱을 멈춘 채 만들어 잡에 넣은 뒤 깨운다.
 _CREATE_SUSPENDED = 0x00000004
+_JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800
 _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
 _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
 
 
-def _create_kill_on_close_job() -> int | None:
-    """닫히면 안의 프로세스를 끝내는 잡 핸들. Windows 가 아니거나 만들지 못하면 None."""
+def _create_kill_on_close_job(*, breakaway: bool = False) -> int | None:
+    """닫히면 안의 프로세스를 끝내는 잡 핸들. Windows 가 아니거나 만들지 못하면 None. `breakaway` 면
+    스스로 빠지겠다고 청한 자식(`CREATE_BREAKAWAY_FROM_JOB`)만 빠지게 둔다(청하지 않은 자식은 잡에
+    든다)."""
     if sys.platform != "win32":
         return None
     import ctypes
@@ -1171,6 +1182,8 @@ def _create_kill_on_close_job() -> int | None:
         return None
     info = _Extended()
     info.BasicLimitInformation.LimitFlags = _JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    if breakaway:
+        info.BasicLimitInformation.LimitFlags |= _JOB_OBJECT_LIMIT_BREAKAWAY_OK
     if not kernel32.SetInformationJobObject(
         wintypes.HANDLE(job),
         _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION,
@@ -1207,6 +1220,47 @@ def _close_job(job: int) -> None:
     from ctypes import wintypes
 
     ctypes.WinDLL("kernel32").CloseHandle(wintypes.HANDLE(job))
+
+
+# 이 스크립트 자신이 든 잡(`join_own_job`). 닫지 않는다 — 닫으면 이 스크립트도 끝난다. 프로세스가
+# 끝날 때 운영체제가 닫는다.
+_OWN_JOB: int | None = None
+
+
+def join_own_job() -> bool:
+    """Windows: 이 스크립트를 닫히면 안의 프로세스를 끝내는 잡에 넣는다(한 번).
+
+    든 뒤 띄우는 프로세스 — Playwright 드라이버와 브라우저 — 가 같은 잡에 들어, 스크립트가
+    어떻게 끝나든(정상 · 정리 감시의 끊기 · 셸 한도의 강제 종료) 함께 끝난다. 드라이버는 이
+    스크립트의 표준 오류를 물려받으므로 남으면 부른 셸(또는 확인 묶음)이 끝을 기다린다. 확인용
+    앱은 제 잡을 이 잡 안에 겹쳐 만든다. Windows 가 아니거나 넣지 못하면 False(전과 같이 돈다 —
+    예외도 올리지 않는다)."""
+    global _OWN_JOB
+    if sys.platform != "win32":
+        return False
+    if _OWN_JOB is not None:
+        return True
+    job: int | None = None
+    try:
+        job = _create_kill_on_close_job(breakaway=True)
+        if job is None:
+            return False
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        own = wintypes.HANDLE(kernel32.GetCurrentProcess())
+        joined = bool(kernel32.AssignProcessToJobObject(wintypes.HANDLE(job), own))
+    except Exception:  # noqa: BLE001 — 넣지 못하면 전과 같이 돈다
+        joined = False
+    if not joined:
+        if job is not None:
+            # 아무도 들지 않은 잡이라 닫아도 끝나는 것이 없다.
+            _close_job(job)
+        return False
+    _OWN_JOB = job
+    return True
 
 
 def _die_with_parent() -> None:
@@ -7025,16 +7079,23 @@ def run_web(args: argparse.Namespace, began: float) -> int:
         return EXIT_NOT_READY
     output = OutputFile(args.output)
     output.note("확인 시작(새 화면) — 아직 항목 없음")
+    watch = TeardownWatch(TEARDOWN_TIMEOUT_SECONDS)
     try:
-        return _check_web(args, items, began, output)
+        return _check_web(args, items, began, output, watch)
     except Exception as exc:  # noqa: BLE001 — 문구 대신 종류만
         print(f"예상 밖 오류로 멈췄습니다 — {type(exc).__name__}")
         output.note(f"멈춤 — 예상 밖 오류({type(exc).__name__})")
         return EXIT_NOT_READY
+    finally:
+        watch.cancel()
 
 
 def _check_web(
-    args: argparse.Namespace, items: list[Item], began: float, output: OutputFile
+    args: argparse.Namespace,
+    items: list[Item],
+    began: float,
+    output: OutputFile,
+    watch: TeardownWatch,
 ) -> int:
     sync_api = load_playwright(args.playwright_dir) if args.playwright_dir is not None else None
     if sync_api is None:
@@ -7071,6 +7132,16 @@ def _check_web(
         _progress(f"· {outcome.item.title} — {outcome.seconds:.1f}초")
         emit()
 
+    def give_up() -> None:
+        """정리 감시가 끊기 직전 — 블록 머리에 까닭을 적어 다시 쓴다(항목 칸은 그대로)."""
+        reason = teardown_stop_reason(watch.seconds)
+        facts.stop_reason = facts.stop_reason or reason
+        _progress(reason)
+        emit()
+
+    def closing() -> None:
+        watch.start(give_up)
+
     code = EXIT_OK
     _progress(f"새 서버 확인용 앱을 {APP_ADDRESS}:{args.port} 에 띄웁니다 …")
     console = ConsoleCounter(CONSOLE_NEEDLES)
@@ -7079,7 +7150,7 @@ def _check_web(
             facts.started_seconds = app.started_seconds
             emit()
             try:
-                with open_browser(sync_api, args.channel) as page:
+                with open_browser(sync_api, args.channel, closing=closing) as page:
                     screen = WebScreen(page, app.base_url, shots=args.shots)
                     screen.console = console
                     facts.entered_seconds = screen.enter()
@@ -7100,11 +7171,12 @@ def _check_web(
                 print(f"브라우저로 들어가지 못했습니다 — {type(exc).__name__}")
                 facts.stop_reason = f"멈춤 — 브라우저로 들어가지 못했습니다({type(exc).__name__})"
                 code = EXIT_NOT_READY
+            _progress(TEARDOWN_APP_PROGRESS)
     except AppStartError as exc:
         print(f"앱이 뜨지 않았습니다 — {exc}")
         output.note(f"멈춤 — 앱이 뜨지 않았습니다: {exc}")
         return EXIT_NOT_READY
-    if over_budget_count(outcomes):
+    if over_budget_count(outcomes) or watch.expired:
         code = EXIT_NOT_READY
     after = _web_migration_snapshot(paths)
     if before is not None and after is not None:
@@ -7198,22 +7270,102 @@ def _progress(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
 
 
+# 정리 단계 진행 줄 — 다음에 정리가 걸리면 마지막 줄이 어느 단계인지 말한다(마지막 블록이 찍혔으면
+# 정리는 끝났다).
+TEARDOWN_BROWSER_PROGRESS: Final = "정리 — 브라우저를 닫습니다 …"
+TEARDOWN_APP_PROGRESS: Final = "정리 — 확인용 앱을 끕니다 …"
+
+
+def teardown_stop_reason(seconds: float) -> str:
+    """정리 감시가 끊은 실행의 셋째 머리 줄 꼬리(고정 글자와 초만)."""
+    return f"멈춤 — 항목 뒤 정리가 {_duration(seconds)} 안에 끝나지 않아 끊음(항목 칸은 그대로)"
+
+
+def exit_now(code: int) -> NoReturn:
+    """표준 출력 · 오류를 비우고 해석기 끝을 거치지 않고 프로세스를 끝낸다.
+
+    해석기 끝(남은 스레드 기다림 · atexit · 객체 정리)에서 걸리면 감시 스레드도 돌지 못하므로 정리는
+    부르기 전에 다 한다. 띄운 앱은 Job(Windows) · `PR_SET_PDEATHSIG`(Linux)가, 드라이버 · 브라우저는
+    이 스크립트의 잡(`join_own_job` — Windows)이 함께 끝낸다."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+    os._exit(code)
+
+
+class TeardownWatch:
+    """항목을 다 돈 뒤의 정리를 지켜보다가 `seconds` 안에 끝나지 않으면 프로세스를 끝낸다.
+
+    Playwright 동기 호출(`browser.close()` · `sync_playwright` 나가기 — 드라이버가 끝날 때까지
+    읽는다)은 한도가 없고 다른 스레드에서 끊을 수도 없다. 항목 칸은 이미 `--output` 에 있으므로
+    기다리지 않고 끝낸다 — `start` 가 데몬 스레드 하나를 세우고, 한도를 넘기면 `on_expire`(블록
+    머리에 까닭을 다시 쓴다)를 부른 뒤 `exit_now(EXIT_NOT_READY)`. 정리를 마쳤거나 정리 앞에서
+    끝나면 `cancel`."""
+
+    def __init__(
+        self, seconds: float, *, exit_process: Callable[[int], object] | None = None
+    ) -> None:
+        self.seconds = seconds
+        self.expired = False
+        self._exit_process = exit_process
+        self._cancelled = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self, on_expire: Callable[[], None]) -> None:
+        """감시를 건다(한 번만 — 거둔 뒤에는 걸지 않는다)."""
+        if self._thread is not None or self._cancelled.is_set():
+            return
+        self._thread = threading.Thread(
+            target=self._watch, args=(on_expire,), name="capa-screens-teardown", daemon=True
+        )
+        self._thread.start()
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+
+    def join(self, timeout: float) -> None:
+        if self._thread is not None:
+            self._thread.join(timeout)
+
+    def _watch(self, on_expire: Callable[[], None]) -> None:
+        if self._cancelled.wait(self.seconds):
+            return
+        self.expired = True
+        try:
+            on_expire()
+        except Exception:  # noqa: BLE001 — 끝내기가 먼저다(문구는 남기지 않는다)
+            pass
+        (self._exit_process or exit_now)(EXIT_NOT_READY)
+
+
 @contextmanager
-def open_browser(sync_api: Any, channel: str) -> Iterator[Any]:
+def open_browser(
+    sync_api: Any, channel: str, *, closing: Callable[[], None] | None = None
+) -> Iterator[Any]:
     """헤드리스 브라우저의 새 페이지. 나갈 때 브라우저를 닫는다.
 
     `Ctrl+C`(KeyboardInterrupt)가 Playwright 호출 안에서 나면 `browser.close()` 가 끝나지 않는
     기다림에 빠져 뒤의 앱 끄기까지 막는다(사외 재현). 그때는 닫지 않고 `sync_playwright` 의 정리에
     넘긴다 — 드라이버가 브라우저를 함께 끝낸다. 보통 예외와 정상 끝에서만 닫는다.
+
+    페이지를 다 쓰고 나갈 때(정상 · 예외 · `Ctrl+C` 모두) 닫기 앞에서 `closing` 을 부르고 진행 줄을
+    찍는다 — 부르는 쪽이 정리 감시(`TeardownWatch.start`)를 건다.
     """
     with sync_api.sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=channel or None, headless=True)
         try:
-            context = browser.new_context(
-                viewport={"width": VIEWPORT[0], "height": VIEWPORT[1]}, locale="ko-KR"
-            )
-            context.set_default_timeout(ACTION_TIMEOUT_MS)
-            yield context.new_page()
+            try:
+                context = browser.new_context(
+                    viewport={"width": VIEWPORT[0], "height": VIEWPORT[1]}, locale="ko-KR"
+                )
+                context.set_default_timeout(ACTION_TIMEOUT_MS)
+                yield context.new_page()
+            finally:
+                if closing is not None:
+                    closing()
+                _progress(TEARDOWN_BROWSER_PROGRESS)
         except Exception:
             browser.close()
             raise
@@ -7336,15 +7488,24 @@ def run(argv: Sequence[str] | None = None) -> int:
         return EXIT_NOT_READY
     output = OutputFile(args.output)
     output.note("확인 시작 — 아직 항목 없음")
+    watch = TeardownWatch(TEARDOWN_TIMEOUT_SECONDS)
     try:
-        return _check(args, items, began, output)
+        return _check(args, items, began, output, watch)
     except Exception as exc:  # noqa: BLE001 — 문구 대신 종류만
         print(f"예상 밖 오류로 멈췄습니다 — {type(exc).__name__}")
         output.note(f"멈춤 — 예상 밖 오류({type(exc).__name__})")
         return EXIT_NOT_READY
+    finally:
+        watch.cancel()
 
 
-def _check(args: argparse.Namespace, items: list[Item], began: float, output: OutputFile) -> int:
+def _check(
+    args: argparse.Namespace,
+    items: list[Item],
+    began: float,
+    output: OutputFile,
+    watch: TeardownWatch,
+) -> int:
     sync_api = load_playwright(args.playwright_dir) if args.playwright_dir is not None else None
     if sync_api is None:
         print(INSTALL_HINT)
@@ -7379,6 +7540,16 @@ def _check(args: argparse.Namespace, items: list[Item], began: float, output: Ou
         _progress(f"· {outcome.item.title} — {outcome.seconds:.1f}초")
         emit()
 
+    def give_up() -> None:
+        """정리 감시가 끊기 직전 — 블록 머리에 까닭을 적어 다시 쓴다(항목 칸은 그대로)."""
+        reason = teardown_stop_reason(watch.seconds)
+        facts.stop_reason = facts.stop_reason or reason
+        _progress(reason)
+        emit()
+
+    def closing() -> None:
+        watch.start(give_up)
+
     code = EXIT_OK
     _progress(f"확인용 앱을 {APP_ADDRESS}:{args.port} 에 띄웁니다 …")
     # 앱 콘솔은 정한 경고 글이 든 줄 수만 센다(`ConsoleCounter` — 글은 파일에도 남기지 않는다).
@@ -7389,7 +7560,7 @@ def _check(args: argparse.Namespace, items: list[Item], began: float, output: Ou
             _progress(f"앱이 섰습니다({app.started_seconds:.1f}초). 브라우저로 들어갑니다 …")
             emit()
             try:
-                with open_browser(sync_api, args.channel) as page:
+                with open_browser(sync_api, args.channel, closing=closing) as page:
                     screen = Screen(page, app.base_url, shots=args.shots)
                     screen.console = console
                     facts.entered_seconds = screen.enter()
@@ -7410,6 +7581,7 @@ def _check(args: argparse.Namespace, items: list[Item], began: float, output: Ou
                 print(f"브라우저로 들어가지 못했습니다 — {type(exc).__name__}")
                 facts.stop_reason = f"멈춤 — 브라우저로 들어가지 못했습니다({type(exc).__name__})"
                 code = EXIT_NOT_READY
+            _progress(TEARDOWN_APP_PROGRESS)
     except AppStartError as exc:
         print(f"앱이 뜨지 않았습니다 — {exc}")
         output.note(f"멈춤 — 앱이 뜨지 않았습니다: {exc}")
@@ -7419,7 +7591,7 @@ def _check(args: argparse.Namespace, items: list[Item], began: float, output: Ou
             f"확인용 앱 프로세스가 남았을 수 있습니다 — 포트 "
             f"{with_subject_particle(str(args.port))} 아직 열려 있습니다"
         )
-    if over_budget_count(outcomes):
+    if over_budget_count(outcomes) or watch.expired:
         code = EXIT_NOT_READY
     after = _migration_snapshot()
     if before is not None and after is not None:
@@ -7434,7 +7606,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     미룸을 1 로 두지 않는 것은 강제 종료(Windows `TerminateProcess`)와 파이썬의 처리 안 된 예외가
     1 로 끝나기 때문이다. 예상 밖 예외는 종류만 찍고 2 로 끝낸다(문구에는 식별값이 실릴 수 있다).
-    `Ctrl+C` 는 그대로 올린다 — 띄운 앱은 그 사이 `with` 가 끈다.
+    `Ctrl+C` 는 그대로 올린다 — 띄운 앱은 그 사이 `with` 가 끈다. 정리 감시가 끊은 실행도 2 다
+    (`TeardownWatch` — 모듈 설명 「종료 코드」).
     """
     _use_utf8_stdout()
     try:
@@ -7445,4 +7618,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    # 정리는 `main` 안에서 끝났다 — 해석기 끝을 거치지 않는다(`exit_now`). 드라이버 · 브라우저는
+    # 이 스크립트의 잡에 들어 함께 끝난다(Windows — `join_own_job`).
+    join_own_job()
+    exit_now(main())
